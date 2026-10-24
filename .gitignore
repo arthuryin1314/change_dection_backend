@@ -9,6 +9,7 @@ __pycache__/
 
 # pytest
 .pytest_cache/
+.tmp/
 
 # Ruff 缓存
 .ruff_cache/

@@ -17,6 +17,7 @@ bcrypt>=3.2.2,<4.1        # 兼容现有 passlib 1.7.4 的后端初始化和密�
 
 # 环境变量管理
 python-dotenv>=1.0.0
+PyYAML>=6.0.2             # 仅安全解析模型包 manifest，不执行模型代码
 
 # 可选：数据验证增强（FastAPI 已内置，按需添加）
 pydantic>=2.5.2

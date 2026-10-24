@@ -1,19 +1,28 @@
 from typing import Annotated
+import asyncio
+import json
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from pydantic import ValidationError
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.datastructures import UploadFile
 
 from config.db_config import get_db
 from crud.system_models import list_system_models
-from models.system_models import SystemModel
+from models.system_models import SystemModel, SystemModelVersion
 from models.users import User
 from schemas.ml_models import MLModelListItem, MLModelListResponse, MLModelUpdateRequest, ModelType, ModelVersionSummary
 from utils.get_user_by_token import get_current_user
 from utils.model_permissions import require_model_admin
+from services.model_packages import InvalidModelPackage, ModelPackageTooLarge, parse_model_package
+from services.model_registry import receive_model_version
+from utils.model_asset_storage import ModelAssetStore, get_model_asset_store
+from utils.model_upload_request import BoundedModelUploadRoute
 from utils.response import error_response, success_response
 
 
-router = APIRouter(prefix="/api/models", tags=["models"])
+router = APIRouter(prefix="/api/models", tags=["models"], route_class=BoundedModelUploadRoute)
 Database = Annotated[AsyncSession, Depends(get_db)]
 CurrentUser = Annotated[User, Depends(get_current_user)]
 
@@ -57,9 +66,58 @@ async def update_model(model_id: int, payload: MLModelUpdateRequest, db: Databas
     return success_response(message="目录信息已更新")
 
 
-@router.post("/upload", summary="模型包上传（尚未开放）", dependencies=[Depends(require_model_admin)])
-async def upload_model():
-    return error_response(503, "模型包上传将在后续版本开放")
+@router.post("/upload", summary="接收不可变模型版本 ZIP 包", dependencies=[Depends(require_model_admin)])
+async def upload_model(request: Request, db: Database, store: Annotated[ModelAssetStore, Depends(get_model_asset_store)]):
+    # Manually parse after admin dependency resolution; unauthorized callers do
+    # not make the multipart parser consume or spool their model assets.
+    async with request.form(max_files=1, max_fields=4, max_part_size=64 * 1024) as form:
+        if set(form) - {"file", "model_id", "model_name", "description", "tags"} or len(form.multi_items()) != len(form):
+            raise HTTPException(422, "上传字段非法或重复")
+        upload = form.get("file")
+        if not isinstance(upload, UploadFile) or upload.filename is None or not upload.filename.lower().endswith(".zip"):
+            raise HTTPException(422, "请选择 ZIP 模型包")
+        raw_model_id = form.get("model_id")
+        metadata = None
+        model_id = None
+        try:
+            if raw_model_id is not None:
+                if not isinstance(raw_model_id, str) or not raw_model_id.isascii() or not raw_model_id.isdecimal() or int(raw_model_id) < 1:
+                    raise ValueError("无效 model_id")
+                model_id = int(raw_model_id)
+                if set(form) - {"file", "model_id"}:
+                    raise ValueError("追加版本不能同时修改目录信息")
+            else:
+                tags = form.get("tags", "[]")
+                if not isinstance(tags, str):
+                    raise ValueError("无效 tags")
+                metadata = MLModelUpdateRequest.model_validate({
+                    "model_name": form.get("model_name"), "description": form.get("description"),
+                    "tags": json.loads(tags),
+                })
+        except (ValueError, ValidationError) as exc:
+            raise HTTPException(422, "新模型需要合法的名称、描述和 JSON 标签数组；追加版本仅需 model_id") from exc
+        try:
+            package = await asyncio.to_thread(parse_model_package, upload.file)
+        except ModelPackageTooLarge as exc:
+            raise HTTPException(413, str(exc)) from exc
+        except InvalidModelPackage as exc:
+            raise HTTPException(422, str(exc)) from exc
+        try:
+            version = await receive_model_version(db, package, store, model_id=model_id, metadata=metadata)
+        finally:
+            await asyncio.to_thread(package.close)
+    return success_response(message="模型包已接收，等待构建", data={
+        "model_id": version.model_id, "version_id": version.id,
+        "version": version.version, "status": version.status,
+    })
+
+
+@router.get("/{model_id}/versions", summary="模型版本公开状态摘要")
+async def list_versions(model_id: int, db: Database, current_user: CurrentUser):
+    if await db.get(SystemModel, model_id) is None:
+        raise HTTPException(404, "模型不存在")
+    versions = (await db.scalars(select(SystemModelVersion).where(SystemModelVersion.model_id == model_id).order_by(SystemModelVersion.id.desc()))).all()
+    return success_response(data={"items": [ModelVersionSummary.model_validate(version).model_dump(mode="json") for version in versions]})
 
 
 @router.delete("/{model_id}", summary="不支持物理删除模型", dependencies=[Depends(require_model_admin)])

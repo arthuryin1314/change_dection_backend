@@ -55,6 +55,7 @@ def catalog():
                     (1, 10, '{"identity_sha256":"before"}', '{"identity_sha256":"after"}');
             """)
             cursor.execute(MIGRATION.read_text(encoding="utf-8"))
+            cursor.execute(Path("migrations/011_model_package_assets.sql").read_text(encoding="utf-8"))
         engine = create_async_engine(
             os.environ["DATABASE_URL"], poolclass=NullPool,
             connect_args={"server_settings": {"search_path": schema}},

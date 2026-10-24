@@ -32,7 +32,7 @@ def test_regular_user_cannot_mutate_catalog_even_with_invalid_payload(method, pa
 
 
 @pytest.mark.parametrize("method,path,status", [
-    ("post", "/api/models/upload", 503),
+    ("post", "/api/models/upload", 422),
     ("delete", "/api/models/1", 405),
 ])
 def test_legacy_asset_mutations_are_disabled_for_admins_too(method, path, status):
@@ -42,3 +42,29 @@ def test_legacy_asset_mutations_are_disabled_for_admins_too(method, path, status
     with TestClient(app) as client:
         response = getattr(client, method)(path)
     assert response.status_code == status
+
+
+def test_model_upload_bounds_declared_and_streamed_multipart_body(monkeypatch):
+    from utils import model_upload_request
+    monkeypatch.setattr(model_upload_request, "UPLOAD_BODY_LIMIT", 100)
+    app = FastAPI()
+    app.include_router(ml_models.router)
+    app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=7, is_admin=True)
+    with TestClient(app) as client:
+        assert client.post("/api/models/upload", content=b"x" * 101).status_code == 413
+        response = client.post("/api/models/upload", content=iter([b"x" * 60, b"x" * 60]), headers={"Content-Type": "multipart/form-data; boundary=x"})
+        assert response.status_code == 413
+
+
+def test_non_admin_upload_is_rejected_before_body_is_consumed():
+    app = FastAPI()
+    app.include_router(ml_models.router)
+    app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=7, is_admin=False)
+
+    def body():
+        raise AssertionError("unauthorized upload body must not be consumed")
+        yield b"never"
+
+    with TestClient(app) as client:
+        response = client.post("/api/models/upload", content=body(), headers={"Content-Type": "multipart/form-data; boundary=x"})
+    assert response.status_code == 403
