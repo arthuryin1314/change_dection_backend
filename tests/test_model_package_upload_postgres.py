@@ -47,6 +47,92 @@ def upload(client, manifest=None, **fields):
     return client.post("/api/models/upload", data=fields, files={"file": ("model.zip", package_bytes(manifest), "application/zip")})
 
 
+def test_delete_removes_all_versions_attempts_and_private_assets_but_keeps_history(uploads):
+    connection, client, user, store = uploads
+    first = upload(client, model_name="待删除模型").json()["data"]
+    upload(client, valid_manifest(version="2.0.0"), model_id=first["model_id"])
+    other = upload(client, model_name="保留模型").json()["data"]
+    with connection.cursor() as cursor:
+        cursor.execute("UPDATE system_model_versions SET status='AVAILABLE', image_digest=%s WHERE model_id=%s", ("sha256:" + "c" * 64, first["model_id"]))
+        cursor.execute("UPDATE system_models SET production_version_id=%s WHERE id=%s", (first["version_id"], first["model_id"]))
+        cursor.execute("INSERT INTO model_build_attempts (version_id, stage, container_name, finished_at) VALUES (%s, 'AVAILABLE', 'completed-test', now())", (first["version_id"],))
+        cursor.execute("SELECT source_snapshot FROM classification_results")
+        history = cursor.fetchall()
+    user.is_admin = False
+    assert client.delete(f'/api/models/{first["model_id"]}').status_code == 403
+    assert len(list(store.root.iterdir())) == 3
+    user.is_admin = True
+    response = client.delete(f'/api/models/{first["model_id"]}')
+    assert response.status_code == 200, response.text
+    assert response.json()["data"] == {"cleanup_pending": False}
+    assert len(list(store.root.iterdir())) == 1
+    assert client.get("/api/models/list").json()["data"]["items"][0]["id"] == other["model_id"]
+    assert client.get(f'/api/models/{first["model_id"]}/versions').status_code == 404
+    assert client.delete(f'/api/models/{first["model_id"]}').status_code == 404
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT count(*) FROM system_model_versions WHERE model_id=%s", (first["model_id"],))
+        assert cursor.fetchone() == (0,)
+        cursor.execute("SELECT count(*) FROM model_build_attempts")
+        assert cursor.fetchone() == (0,)
+        cursor.execute("SELECT source_snapshot FROM classification_results")
+        assert cursor.fetchall() == history
+
+
+@pytest.mark.parametrize("status", ["UPLOADING", "BUILDING", "VALIDATING"])
+def test_delete_rejects_processing_versions(uploads, status):
+    connection, client, _, store = uploads
+    item = upload(client, model_name="处理中模型").json()["data"]
+    with connection.cursor() as cursor:
+        cursor.execute("UPDATE system_model_versions SET status=%s WHERE id=%s", (status, item["version_id"]))
+    assert client.delete(f'/api/models/{item["model_id"]}').status_code == 409
+    assert client.get("/api/models/list").json()["data"]["total"] == 1
+    assert len(list(store.root.iterdir())) == 1
+
+
+def test_delete_rejects_unfinished_cleanup_and_referenced_versions_without_losing_assets(uploads):
+    connection, client, _, store = uploads
+    item = upload(client, model_name="有依赖模型").json()["data"]
+    with connection.cursor() as cursor:
+        cursor.execute("UPDATE system_model_versions SET status='BUILD_FAILED' WHERE id=%s", (item["version_id"],))
+        cursor.execute("INSERT INTO model_build_attempts (version_id, stage, container_name) VALUES (%s, 'FAILED', 'cleanup-pending')", (item["version_id"],))
+    response = client.delete(f'/api/models/{item["model_id"]}')
+    assert response.status_code == 409
+    assert "未清理" in response.json()["detail"]
+    with connection.cursor() as cursor:
+        cursor.execute("UPDATE model_build_attempts SET finished_at=now()")
+        # Exercise a real historical FK, including rollback of already deleted
+        # build attempts. Future runtime history must use a restrictive FK.
+        cursor.execute("CREATE TABLE runtime_history (version_id INTEGER REFERENCES system_model_versions(id) ON DELETE RESTRICT)")
+        cursor.execute("INSERT INTO runtime_history VALUES (%s)", (item["version_id"],))
+    response = client.delete(f'/api/models/{item["model_id"]}')
+    assert response.status_code == 409
+    assert "引用" in response.json()["detail"]
+    assert len(list(store.root.iterdir())) == 1
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT count(*) FROM model_build_attempts")
+        assert cursor.fetchone() == (1,)
+    assert client.get("/api/models/list").json()["data"]["total"] == 1
+
+
+def test_delete_reports_asset_cleanup_failure_without_restoring_broken_catalog(uploads, caplog):
+    connection, client, _, store = uploads
+    item = upload(client, model_name="文件清理异常模型").json()["data"]
+    with connection.cursor() as cursor:
+        cursor.execute("UPDATE system_model_versions SET status='BUILD_FAILED' WHERE id=%s", (item["version_id"],))
+
+    class UnavailableCleanup:
+        def remove(self, key):
+            raise OSError("storage unavailable")
+
+    client.app.dependency_overrides[get_model_asset_store] = lambda: UnavailableCleanup()
+    response = client.delete(f'/api/models/{item["model_id"]}')
+    assert response.status_code == 200
+    assert response.json()["data"] == {"cleanup_pending": True}
+    assert client.get("/api/models/list").json()["data"]["total"] == 0
+    assert len(list(store.root.iterdir())) == 1
+    assert "资产待清理" in caplog.text
+
+
 def test_admin_receives_immutable_versions_and_users_see_only_safe_summaries(uploads):
     _, client, user, store = uploads
     response = upload(client, model_name="测试模型", description="模型说明", tags='["RGB"]')

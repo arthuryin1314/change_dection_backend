@@ -1,16 +1,67 @@
 """Receive immutable versions and accept trusted build-worker validation results."""
 import asyncio
+import logging
 import re
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models.system_models import SystemModel, SystemModelVersion
+from models.system_models import ModelBuildAttempt, SystemModel, SystemModelVersion
 from schemas.ml_models import MLModelUpdateRequest
 from services.model_packages import ModelPackage
 from utils.model_asset_storage import ModelAssetStore
+
+
+async def delete_registered_model(db: AsyncSession, model_id: int, store: ModelAssetStore) -> bool:
+    """Delete an idle catalog entry; return whether private asset cleanup remains.
+
+    Lock model then versions, matching upload/publication. Worker claims and
+    retries also lock versions, so their status cannot change under this check.
+    Files are removed only after a positively acknowledged database commit.
+    """
+    try:
+        model = await db.scalar(select(SystemModel).where(SystemModel.id == model_id).with_for_update())
+        if model is None:
+            raise HTTPException(404, "模型不存在或已删除")
+        versions = (await db.scalars(select(SystemModelVersion).where(
+            SystemModelVersion.model_id == model_id,
+        ).order_by(SystemModelVersion.id).with_for_update())).all()
+        if any(version.status in ("UPLOADING", "BUILDING", "VALIDATING") for version in versions):
+            raise HTTPException(409, "模型仍有待构建、构建中或验证中的版本，请等待处理完成后再删除")
+        version_ids = [version.id for version in versions]
+        unfinished = await db.scalar(select(ModelBuildAttempt.id).where(
+            ModelBuildAttempt.version_id.in_(version_ids), ModelBuildAttempt.finished_at.is_(None),
+        ).limit(1))
+        if unfinished is not None:
+            raise HTTPException(409, "模型仍有未清理的运行任务，请先恢复 Worker 完成清理")
+        storage_keys = [version.storage_key for version in versions if version.storage_key is not None]
+        model.production_version_id = None
+        await db.flush()
+        await db.execute(delete(ModelBuildAttempt).where(ModelBuildAttempt.version_id.in_(version_ids)))
+        await db.execute(delete(SystemModelVersion).where(SystemModelVersion.model_id == model_id))
+        await db.delete(model)
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        if getattr(exc.orig, "sqlstate", None) == "23503":
+            raise HTTPException(409, "模型或版本仍被历史结果或其他记录引用，不能删除") from exc
+        raise
+    except BaseException:
+        await db.rollback()
+        raise
+
+    cleanup_pending = False
+    for key in storage_keys:
+        try:
+            await asyncio.to_thread(store.remove, key)
+        except Exception:
+            # The registry deletion is already durable. Report partial cleanup
+            # and retain its opaque key for operations; never report full success.
+            cleanup_pending = True
+            logging.getLogger(__name__).exception("模型 %s 已删除，资产待清理：%s", model_id, key)
+    return cleanup_pending
 
 
 async def receive_model_version(

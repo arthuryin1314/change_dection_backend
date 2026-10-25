@@ -33,7 +33,6 @@ def test_regular_user_cannot_mutate_catalog_even_with_invalid_payload(method, pa
 
 @pytest.mark.parametrize("method,path,status", [
     ("post", "/api/models/upload", 422),
-    ("delete", "/api/models/1", 405),
 ])
 def test_legacy_asset_mutations_are_disabled_for_admins_too(method, path, status):
     app = FastAPI()

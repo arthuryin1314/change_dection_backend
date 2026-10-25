@@ -17,10 +17,10 @@ from schemas.ml_models import MLModelListItem, MLModelListResponse, MLModelUpdat
 from utils.get_user_by_token import get_current_user
 from utils.model_permissions import require_model_admin
 from services.model_packages import InvalidModelPackage, ModelPackageTooLarge, parse_model_package
-from services.model_registry import receive_model_version
+from services.model_registry import delete_registered_model, receive_model_version
 from utils.model_asset_storage import ModelAssetStore, get_model_asset_store
 from utils.model_upload_request import BoundedModelUploadRoute
-from utils.response import error_response, success_response
+from utils.response import success_response
 
 
 router = APIRouter(prefix="/api/models", tags=["models"], route_class=BoundedModelUploadRoute)
@@ -160,6 +160,10 @@ async def retry_validation(model_id: int, version_id: int, db: Database):
     return success_response(message="已排队，将使用原始资产重新构建和验证", data={"status": version.status})
 
 
-@router.delete("/{model_id}", summary="不支持物理删除模型", dependencies=[Depends(require_model_admin)])
-async def delete_model(model_id: int):
-    return error_response(405, "不支持物理删除模型，请使用后续开放的版本下线功能")
+@router.delete("/{model_id}", summary="删除模型及全部版本", dependencies=[Depends(require_model_admin)])
+async def delete_model(model_id: int, db: Database, store: Annotated[ModelAssetStore, Depends(get_model_asset_store)]):
+    cleanup_pending = await delete_registered_model(db, model_id, store)
+    return success_response(
+        message="模型已删除，部分文件清理失败，请联系管理员查看服务端日志" if cleanup_pending else "模型及全部版本已删除",
+        data={"cleanup_pending": cleanup_pending},
+    )
