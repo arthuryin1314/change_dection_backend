@@ -66,6 +66,7 @@ class ModelManifest(ContractModel):
     classes: list[ClassDefinition] = Field(min_length=2, max_length=255)
     # Source probability-channel index -> canonical output class id.
     class_mapping: list[int] = Field(min_length=2, max_length=255)
+    threshold: float | None = Field(default=None, ge=0, le=1)
     output: OutputContract
     input_bands: list[Annotated[int, Field(ge=1, le=1024)]] = Field(min_length=1, max_length=64)
     input_dtype: Literal["float32", "float64", "uint8", "uint16", "int16"]
@@ -103,6 +104,12 @@ class ModelManifest(ContractModel):
         if self.model_type == "land-cover":
             if self.output.contract != "land-cover-6/v1" or [item.name for item in self.classes] != list(CLASS_NAMES):
                 raise ValueError("地物识别必须声明 land-cover-6/v1 的规范六类类别表")
+            if self.threshold is not None:
+                raise ValueError("地物识别使用融合后 argmax，不声明 threshold")
+        elif (self.output.contract != "change-detection-2/v1"
+              or [item.name for item in self.classes] != ["未变化", "变化"]
+              or self.threshold is None):
+            raise ValueError("变化检测必须声明 change-detection-2/v1 二类表及显式 threshold")
         if self.resources.gpu_count > 0 and (self.cuda is None or not self.cuda.strip()):
             raise ValueError("GPU 模型必须声明 CUDA 约束")
         paths = self.weights + self.configs

@@ -23,6 +23,18 @@ def valid_manifest(**overrides):
     return manifest
 
 
+def change_manifest(**overrides):
+    manifest = valid_manifest(
+        model_type="change-detection", inputs=2,
+        classes=[{"id": 0, "name": "未变化"}, {"id": 1, "name": "变化"}],
+        class_mapping=[0, 1], threshold=0.5,
+        output={"contract": "change-detection-2/v1", "dtype": "uint8", "nodata": 255,
+                "prediction": "probabilities"},
+    )
+    manifest.update(overrides)
+    return manifest
+
+
 def package_bytes(manifest=None, *, extra=None):
     files = {
         "manifest.yml": yaml.safe_dump(valid_manifest() if manifest is None else manifest, allow_unicode=True).encode(),

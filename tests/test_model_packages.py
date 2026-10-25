@@ -5,7 +5,7 @@ from zipfile import ZipFile, ZipInfo
 
 import pytest
 
-from tests.model_package_fixtures import package_bytes, valid_manifest
+from tests.model_package_fixtures import change_manifest, package_bytes, valid_manifest
 from services.model_packages import InvalidModelPackage, ModelPackageTooLarge, PackageLimits, parse_model_package
 
 
@@ -59,7 +59,7 @@ def test_rejects_invalid_inference_contract(field, value):
 def test_allows_explicit_channel_mapping_and_two_input_models():
     mapped = parse_model_package(BytesIO(package_bytes(valid_manifest(class_mapping=[5, 4, 3, 2, 1, 0]))))
     assert mapped.manifest.class_mapping == [5, 4, 3, 2, 1, 0]
-    change = parse_model_package(BytesIO(package_bytes(valid_manifest(model_type="change-detection", inputs=2))))
+    change = parse_model_package(BytesIO(package_bytes(change_manifest())))
     assert change.manifest.inputs == 2
 
 
