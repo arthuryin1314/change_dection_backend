@@ -62,6 +62,22 @@ class SystemModelVersion(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class ModelBuildAttempt(Base):
+    """Mutable operational evidence, separate from immutable model identity."""
+    __tablename__ = "model_build_attempts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    version_id: Mapped[int] = mapped_column(ForeignKey("system_model_versions.id", ondelete="RESTRICT"), index=True)
+    stage: Mapped[str] = mapped_column(String(32))
+    container_name: Mapped[str] = mapped_column(String(100), unique=True)
+    image_digest: Mapped[str | None] = mapped_column(Text)
+    logs: Mapped[str] = mapped_column(Text, default="", server_default="")
+    failure: Mapped[dict | None] = mapped_column(JSON)
+    result: Mapped[dict | None] = mapped_column(JSON)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 # Keep automatic initialization and SQL migration behavior identical.
 IMMUTABLE_VERSION_SQL = """
 CREATE OR REPLACE FUNCTION enforce_system_model_version_identity() RETURNS trigger AS $$

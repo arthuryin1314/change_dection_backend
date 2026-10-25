@@ -27,14 +27,14 @@ def uploads(catalog, tmp_path, request):
     connection, client, user = catalog
     if request.param == "orm":
         from models.Base import Base
-        from models.system_models import SystemModel, SystemModelVersion
+        from models.system_models import ModelBuildAttempt, SystemModel, SystemModelVersion
         with connection.cursor() as cursor:
             cursor.execute("SELECT current_schema()")
             schema = cursor.fetchone()[0]
-            cursor.execute("DROP TABLE system_models, system_model_versions CASCADE")
+            cursor.execute("DROP TABLE model_build_attempts, system_models, system_model_versions CASCADE")
         engine = create_engine(os.environ["DATABASE_URL"].replace("postgresql+asyncpg://", "postgresql+psycopg2://", 1), connect_args={"options": f"-csearch_path={schema}"})
         try:
-            Base.metadata.create_all(engine, tables=[SystemModel.__table__, SystemModelVersion.__table__])
+            Base.metadata.create_all(engine, tables=[SystemModel.__table__, SystemModelVersion.__table__, ModelBuildAttempt.__table__])
         finally:
             engine.dispose()
     user.is_admin = True

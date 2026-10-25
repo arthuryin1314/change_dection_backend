@@ -77,7 +77,7 @@ def main() -> int:
                             cursor.execute(migration.read_text(encoding="utf-8"))
                     result = subprocess.run(
                         [
-                            sys.executable, "-m", "pytest", "tests", "-q",
+                            sys.executable, "-m", "pytest", *(sys.argv[1:] or ["tests", "-q"]),
                             "-p", "no:cacheprovider", "--tb=short",
                             "--basetemp=" + str(Path(scratch) / "pytest"),
                         ],

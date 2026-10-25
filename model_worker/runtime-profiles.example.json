@@ -1,0 +1,22 @@
+{
+  "profiles": [
+    {
+      "id": "torch271-cu128",
+      "image_digest": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7",
+      "framework": {"name": "pytorch", "version": "2.7.1"},
+      "cuda": "12.8",
+      "dependency_sha256": ["9031c1a51ec82377fab3b67176ae74923fdfb130d5c97c7e8c201025aa72a9a9"],
+      "build_context": null,
+      "architectures": ["sm_75", "sm_80", "sm_86", "sm_90", "sm_100", "sm_120"],
+      "minimum_driver": {"Windows": "570.65", "Linux": "570.26"},
+      "minimum_free_mb": 2048
+    }
+  ],
+  "timeout_seconds": 90,
+  "build_timeout_seconds": 600,
+  "max_cpu_cores": 16,
+  "max_memory_mb": 16384,
+  "max_gpu_count": 1,
+  "shm_mb": 64,
+  "pids_limit": 128
+}

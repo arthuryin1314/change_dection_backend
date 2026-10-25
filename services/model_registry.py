@@ -110,5 +110,12 @@ async def complete_model_validation(
     version.status = "AVAILABLE"
     if model.production_version_id is None:
         model.production_version_id = version.id
-    await db.commit()
+    commit = asyncio.create_task(db.commit())
+    try:
+        await asyncio.shield(commit)
+    except asyncio.CancelledError:
+        # Finish an already-sent COMMIT before Worker decides whether to record
+        # failure; the durable row may already be AVAILABLE.
+        await commit
+        raise
     return version

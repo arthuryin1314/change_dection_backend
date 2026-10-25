@@ -3,6 +3,7 @@ import asyncio
 import json
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.encoders import jsonable_encoder
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,7 +11,7 @@ from starlette.datastructures import UploadFile
 
 from config.db_config import get_db
 from crud.system_models import list_system_models
-from models.system_models import SystemModel, SystemModelVersion
+from models.system_models import ModelBuildAttempt, SystemModel, SystemModelVersion
 from models.users import User
 from schemas.ml_models import MLModelListItem, MLModelListResponse, MLModelUpdateRequest, ModelType, ModelVersionSummary
 from utils.get_user_by_token import get_current_user
@@ -118,6 +119,45 @@ async def list_versions(model_id: int, db: Database, current_user: CurrentUser):
         raise HTTPException(404, "模型不存在")
     versions = (await db.scalars(select(SystemModelVersion).where(SystemModelVersion.model_id == model_id).order_by(SystemModelVersion.id.desc()))).all()
     return success_response(data={"items": [ModelVersionSummary.model_validate(version).model_dump(mode="json") for version in versions]})
+
+
+async def _version(db: AsyncSession, model_id: int, version_id: int, *, lock: bool = False):
+    query = select(SystemModelVersion).where(SystemModelVersion.id == version_id, SystemModelVersion.model_id == model_id)
+    if lock:
+        query = query.with_for_update()
+    version = await db.scalar(query)
+    if version is None:
+        raise HTTPException(404, "模型版本不存在")
+    return version
+
+
+@router.get("/{model_id}/versions/{version_id}/diagnostics", dependencies=[Depends(require_model_admin)])
+async def build_diagnostics(model_id: int, version_id: int, db: Database):
+    version = await _version(db, model_id, version_id)
+    attempts = (await db.scalars(select(ModelBuildAttempt).where(ModelBuildAttempt.version_id == version_id).order_by(ModelBuildAttempt.id.desc()))).all()
+    return success_response(data=jsonable_encoder({
+        "version_id": version.id, "version": version.version, "status": version.status,
+        "image_digest": version.image_digest,
+        "identity": {key: getattr(version, key) for key in ("package_sha256", "dependency_sha256", "code_config_sha256", "weight_sha256", "manifest_sha256")},
+        "attempts": [{key: getattr(attempt, key) for key in (
+            "id", "stage", "image_digest", "logs", "failure", "result", "started_at", "finished_at",
+        )} for attempt in attempts],
+    }))
+
+
+@router.post("/{model_id}/versions/{version_id}/retry", dependencies=[Depends(require_model_admin)])
+async def retry_validation(model_id: int, version_id: int, db: Database):
+    version = await _version(db, model_id, version_id, lock=True)
+    if version.status not in ("BUILD_FAILED", "VALIDATION_FAILED") or version.package_sha256 is None:
+        raise HTTPException(409, "只有构建或验证失败的不可变模型包可以重试")
+    unfinished = await db.scalar(select(ModelBuildAttempt.id).where(
+        ModelBuildAttempt.version_id == version_id, ModelBuildAttempt.finished_at.is_(None),
+    ).limit(1))
+    if unfinished is not None:
+        raise HTTPException(409, "上次容器或工作目录尚未清理，请先恢复 Worker")
+    version.status = "UPLOADING"
+    await db.commit()
+    return success_response(message="已排队，将使用原始资产重新构建和验证", data={"status": version.status})
 
 
 @router.delete("/{model_id}", summary="不支持物理删除模型", dependencies=[Depends(require_model_admin)])
