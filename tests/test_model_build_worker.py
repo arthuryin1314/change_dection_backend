@@ -66,7 +66,7 @@ def test_failed_validation_can_retry_same_assets_and_publish_with_private_diagno
             assert success["attempts"][0]["result"] == {"valid_pixels": 62, "inputs": 1}
             item = client.get("/api/models/list").json()["data"]["items"][0]
             assert item["production_version_id"] == first["version_id"]
-            assert item["business_capabilities"] == []
+            assert item["business_capabilities"] == ["land-cover"]
             assert client.post(path + "/retry").status_code == 409
             assert not await worker.run_once()
         finally:

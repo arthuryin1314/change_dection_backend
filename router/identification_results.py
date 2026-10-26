@@ -15,6 +15,8 @@ from rasterio.errors import CRSError
 from rasterio._err import CPLE_BaseError
 from rasterio.warp import transform_bounds
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
+from models.inference_jobs import InferenceJob
 
 from config.db_config import AsyncSessionLocal, get_db
 from crud import classification_results as crud_results
@@ -218,6 +220,11 @@ async def create_identification_result(
     runtime: InferenceRuntime = Depends(get_inference_runtime),
 ):
     runtime.ensure_available()
+    if runtime.uses_model_registry:
+        row, job = await runtime.submit(db, payload.image_id, payload.model_id, current_user.id)
+        return api_response(200 if row.status == SUCCEEDED else 202, "识别成功" if row.status == SUCCEEDED else "识别任务已排队", {
+            "result_id": row.id, "status": row.status, "task_status": job.status,
+        })
     image = await crud_images.get_image_by_id(db, payload.image_id, current_user.id)
     if image is None:
         raise HTTPException(status_code=404, detail="影像不存在")
@@ -294,12 +301,13 @@ def _iso(value):
 
 
 def _serialize_result(row) -> dict:
+    registry_model = row.source_snapshot is not None and "version_id" in row.source_snapshot["model"]
     data = {
         "result_id": row.id,
         "status": row.status,
         "source_image_id": row.source_image_id,
         "source_model_id": row.source_model_id,
-        "model_available": row.source_model_id is not None,
+        "model_available": registry_model or row.source_model_id is not None,
         "source": row.source_snapshot,
         "identity_sha256": row.identity_sha256,
         "image_content_sha256": row.image_content_sha256,
@@ -351,7 +359,9 @@ def _history_render_status(row) -> str:
 def _serialize_history_item(row) -> dict:
     return {
         "result_id": row.id,
-        "model_available": row.source_model_id is not None,
+        "model_available": row.source_model_id is not None or (
+            row.source_snapshot is not None and "version_id" in row.source_snapshot["model"]
+        ),
         "source": row.source_snapshot,
         "completed_at": _iso(row.completed_at),
         "area_status": row.area_status,
@@ -647,6 +657,7 @@ async def get_identification_result(
     result_id: str,
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
+    runtime: InferenceRuntime = Depends(get_inference_runtime),
 ):
     row = await crud_results.get_result_by_id(db, result_id, current_user.id)
     if row is None:
@@ -656,7 +667,13 @@ async def get_identification_result(
         await db.commit()
         row.status = "FAILED"
         row.failure_detail = "识别结果文件缺失或损坏"
-    return api_response(200, "查询成功", _serialize_result(row))
+    data = _serialize_result(row)
+    if runtime.uses_model_registry:
+        job = await db.scalar(select(InferenceJob).where(InferenceJob.result_id == row.id))
+        if job is not None:
+            data.update(task_status=job.status, failure=job.failure,
+                        source_model_id=row.source_snapshot["model"]["id"], model_available=True)
+    return api_response(200, "查询成功", data)
 
 
 @router.get("/{result_id}/render")

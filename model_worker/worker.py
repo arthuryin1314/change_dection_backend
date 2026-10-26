@@ -18,10 +18,11 @@ LOG_LIMIT = 32 * 1024
 
 
 class BuildWorker:
-    def __init__(self, sessions, store, runtime, work_root: Path):
+    def __init__(self, sessions, store, runtime, work_root: Path, gpu_pool=None):
         self.sessions, self.store, self.runtime = sessions, store, runtime
         self.work_root = work_root.resolve()
         self.work_root.mkdir(parents=True, exist_ok=True)
+        self.gpu_pool = gpu_pool
 
     async def recover(self):
         """Called under the CLI's singleton DB lock after a crashed worker."""
@@ -67,7 +68,23 @@ class BuildWorker:
                 attempt.logs = logs[-LOG_LIMIT:]
                 attempt.stage = version.status = "VALIDATING"
                 await db.commit()
-                result, logs = await self._blocking(self.runtime.validate, manifest, digest, workspace, name)
+                if self.gpu_pool is None:
+                    result, logs = await self._blocking(self.runtime.validate, manifest, digest, workspace, name)
+                else:
+                    while True:
+                        candidates = await self._blocking(self.runtime.gpu_candidates, manifest, digest) if manifest.resources.gpu_count else []
+                        async with self.gpu_pool.acquire(candidates, manifest.resources.gpu_count) as devices:
+                            if devices is not None:
+                                self.runtime.assigned_devices = devices
+                                attempt.result = {"gpu_devices": devices}
+                                await db.commit()
+                                try:
+                                    result, logs = await self._blocking(self.runtime.validate, manifest, digest, workspace, name)
+                                    await self._blocking(self.runtime.cleanup, name)
+                                finally:
+                                    self.runtime.assigned_devices = None
+                                break
+                        await asyncio.sleep(2)
                 attempt.logs = (attempt.logs + "\n" + logs)[-LOG_LIMIT:]
                 # Successful publication is allowed only after cleanup succeeds.
                 await asyncio.to_thread(self.runtime.cleanup, name)
@@ -111,8 +128,8 @@ class BuildWorker:
         return True
 
     @staticmethod
-    async def _blocking(function, *args):
-        task = asyncio.create_task(asyncio.to_thread(function, *args))
+    async def _blocking(function, *args, **kwargs):
+        task = asyncio.create_task(asyncio.to_thread(function, *args, **kwargs))
         try:
             return await asyncio.shield(task)
         except asyncio.CancelledError:
@@ -134,17 +151,21 @@ class BuildWorker:
         self._remove_workspace(name)
 
     def _materialize(self, version, workspace):
-        model = workspace / "model"
-        model.mkdir(parents=True)
-        for asset in version.asset_index:
-            destination = model / package_path(asset["path"])
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            with self.store.open_asset(version.storage_key, asset["sha256"]) as source, destination.open("xb") as target:
-                digest = hashlib.sha256()
-                size = 0
-                while chunk := source.read(1024 * 1024):
-                    target.write(chunk)
-                    digest.update(chunk)
-                    size += len(chunk)
-            if digest.hexdigest() != asset["sha256"] or size != asset["size"]:
-                raise RuntimeFailure("ASSET_CHANGED", "模型资产已改变，需要重新上传新版本")
+        materialize_assets(self.store, version, workspace)
+
+
+def materialize_assets(store, version, workspace):
+    model = workspace / "model"
+    model.mkdir(parents=True)
+    for asset in version.asset_index:
+        destination = model / package_path(asset["path"])
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        with store.open_asset(version.storage_key, asset["sha256"]) as source, destination.open("xb") as target:
+            digest = hashlib.sha256()
+            size = 0
+            while chunk := source.read(1024 * 1024):
+                target.write(chunk)
+                digest.update(chunk)
+                size += len(chunk)
+        if digest.hexdigest() != asset["sha256"] or size != asset["size"]:
+            raise RuntimeFailure("ASSET_CHANGED", "模型资产已改变，需要重新上传新版本")

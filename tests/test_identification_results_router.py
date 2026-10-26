@@ -388,7 +388,8 @@ def test_history_with_removed_model_keeps_saved_result_and_cannot_rerun(tmp_path
     from utils.exception_handler import register_exception_handlers
 
     client, db = _make_client()
-    del client.app.dependency_overrides[identification_results.get_inference_runtime]
+    from services.inference_runtime import UnavailableInferenceRuntime
+    client.app.dependency_overrides[identification_results.get_inference_runtime] = UnavailableInferenceRuntime
     register_exception_handlers(client.app)
     row = _stored_result(tmp_path)
     row.source_model_id = None

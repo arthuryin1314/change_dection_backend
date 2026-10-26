@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Literal
 import asyncio
 import json
 
@@ -36,9 +36,10 @@ async def list_models(
     pageSize: Annotated[int, Query(ge=1, le=100)] = 10,
     keyword: Annotated[str, Query(max_length=255)] = "",
     modelType: ModelType | None = None,
+    business: Literal["land-cover"] | None = None,
 ):
     rows, total = await list_system_models(
-        db, page=page, page_size=pageSize, keyword=keyword.strip(), model_type=modelType,
+        db, page=page, page_size=pageSize, keyword=keyword.strip(), model_type=modelType, business=business,
     )
     data = MLModelListResponse(
         items=[MLModelListItem(
@@ -46,9 +47,11 @@ async def list_models(
             description=model.description, tags=model.tags,
             production_version_id=model.production_version_id,
             version=ModelVersionSummary.model_validate(version) if version is not None else None,
-            # Runtime/selector integration belongs to later tickets. Technical
-            # availability alone must not enable a business action.
-            business_capabilities=[], updated_at=model.updated_at,
+            business_capabilities=["land-cover"] if (
+                model.model_type == "land-cover" and version is not None
+                and model.production_version_id == version.id and version.status == "AVAILABLE"
+                and version.image_digest is not None and version.package_sha256 is not None
+            ) else [], updated_at=model.updated_at,
         ) for model, version in rows],
         total=total, page=page, pageSize=pageSize, can_manage=current_user.is_admin,
     )

@@ -139,6 +139,6 @@ def test_formal_upload_becomes_technically_available_and_first_production(upload
     assert items[0]["production_version_id"] == version["version_id"]
     assert items[0]["version"]["version"] == "1.0.0"
     assert items[0]["version"]["status"] == "AVAILABLE"
-    assert items[0]["business_capabilities"] == []
+    assert items[0]["business_capabilities"] == ["land-cover"]
     assert not list(jobs.iterdir())
     assert _command(["docker", "ps", "-aq", "--filter", "label=rs.model-validation=true"]).stdout.strip() == ""

@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from model_worker.config import WorkerConfig
 from model_worker.runtime import DockerRuntime
 from model_worker.worker import BuildWorker
+from model_worker.gpu_queue import GpuPool
 from utils.model_asset_storage import LocalModelAssetStore
 
 
@@ -28,7 +29,8 @@ async def serve(args):
             try:
                 worker = BuildWorker(async_sessionmaker(connection, expire_on_commit=False),
                                      LocalModelAssetStore(Path(os.environ.get("MODEL_ASSET_DIR", "uploads/private-model-assets"))),
-                                     DockerRuntime(WorkerConfig.read(args.config), rebuild=args.rebuild), args.work_dir)
+                                     DockerRuntime(WorkerConfig.read(args.config), rebuild=args.rebuild), args.work_dir,
+                                     gpu_pool=GpuPool(async_sessionmaker(async_engine, expire_on_commit=False)))
                 await worker.recover()
                 while not args.recover_only:
                     processed = await worker.run_once()

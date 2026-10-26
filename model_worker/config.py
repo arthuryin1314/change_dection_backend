@@ -40,6 +40,7 @@ class WorkerConfig(BaseModel):
     max_gpu_count: int = Field(default=1, ge=0)
     shm_mb: int = Field(default=64, gt=0, le=1024)
     pids_limit: int = Field(default=128, gt=0, le=1024)
+    max_output_mb: int = Field(default=4096, gt=0, le=1048576)
 
     @classmethod
     def read(cls, path: Path):

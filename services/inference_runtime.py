@@ -1,7 +1,7 @@
 """Boundary between the Web backend and model execution.
 
-The production implementation is deliberately unavailable until the inference
-Worker is connected. Tests inject a runtime without loading model frameworks.
+Production requests use the durable registry queue. The predictor methods are
+retained for existing injected-runtime consumers; Web never loads frameworks.
 """
 
 from contextlib import AbstractContextManager
@@ -24,6 +24,8 @@ class ModelLoadError(RuntimeError):
 
 
 class InferenceRuntime(Protocol):
+    uses_model_registry: bool
+
     def ensure_available(self) -> None: ...
 
     def open_predictor(
@@ -42,6 +44,8 @@ class InferenceRuntime(Protocol):
 
 
 class UnavailableInferenceRuntime:
+    uses_model_registry = False
+
     def ensure_available(self) -> None:
         raise InferenceUnavailableError()
 
@@ -66,4 +70,5 @@ UNAVAILABLE_RUNTIME = UnavailableInferenceRuntime()
 
 
 def get_inference_runtime() -> InferenceRuntime:
-    return UNAVAILABLE_RUNTIME
+    from services.queued_inference import QUEUED_RUNTIME
+    return QUEUED_RUNTIME

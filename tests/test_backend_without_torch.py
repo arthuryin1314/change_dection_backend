@@ -44,12 +44,14 @@ def test_inference_requests_fail_before_database_or_file_work(
     from main import app
     from config.db_config import get_db
     from utils.get_user_by_token import get_current_user
+    from services.inference_runtime import get_inference_runtime, UnavailableInferenceRuntime
 
     async def database_without_operations():
         yield SimpleNamespace()
 
     monkeypatch.setitem(app.dependency_overrides, get_db, database_without_operations)
     monkeypatch.setitem(app.dependency_overrides, get_current_user, lambda: SimpleNamespace(id=7))
+    monkeypatch.setitem(app.dependency_overrides, get_inference_runtime, UnavailableInferenceRuntime)
     response = TestClient(app).post(path, json=payload)
     assert response.status_code == 503
     assert response.json()["code"] == 503
