@@ -118,10 +118,12 @@ async def upload_model(request: Request, db: Database, store: Annotated[ModelAss
 
 @router.get("/{model_id}/versions", summary="模型版本公开状态摘要")
 async def list_versions(model_id: int, db: Database, current_user: CurrentUser):
-    if await db.get(SystemModel, model_id) is None:
+    model = await db.get(SystemModel, model_id)
+    if model is None:
         raise HTTPException(404, "模型不存在")
     versions = (await db.scalars(select(SystemModelVersion).where(SystemModelVersion.model_id == model_id).order_by(SystemModelVersion.id.desc()))).all()
-    return success_response(data={"items": [ModelVersionSummary.model_validate(version).model_dump(mode="json") for version in versions]})
+    return success_response(data={"production_version_id": model.production_version_id,
+                                  "items": [ModelVersionSummary.model_validate(version).model_dump(mode="json") for version in versions]})
 
 
 async def _version(db: AsyncSession, model_id: int, version_id: int, *, lock: bool = False):
@@ -170,3 +172,37 @@ async def delete_model(model_id: int, db: Database, store: Annotated[ModelAssetS
         message="模型已删除，部分文件清理失败，请联系管理员查看服务端日志" if cleanup_pending else "模型及全部版本已删除",
         data={"cleanup_pending": cleanup_pending},
     )
+
+
+async def _locked_model(db: AsyncSession, model_id: int) -> SystemModel:
+    # The submission and validation paths take the same model-first lock: a
+    # submit resolves either side of a switch, never a partially updated state.
+    model = await db.scalar(select(SystemModel).where(SystemModel.id == model_id).with_for_update())
+    if model is None:
+        raise HTTPException(404, "模型不存在")
+    return model
+
+
+@router.post("/{model_id}/versions/{version_id}/production", summary="切换生产版本", dependencies=[Depends(require_model_admin)])
+async def switch_production_version(model_id: int, version_id: int, db: Database):
+    model = await _locked_model(db, model_id)
+    version = await _version(db, model_id, version_id, lock=True)
+    if (version.status != "AVAILABLE" or version.image_digest is None
+            or version.package_sha256 is None or version.manifest is None or version.storage_key is None):
+        raise HTTPException(409, "只有已验证且资产完整的可用版本可以设为生产版本")
+    model.production_version_id = version.id
+    await db.commit()
+    return success_response(message="生产版本已切换，历史结果保持原版本", data={"production_version_id": version.id})
+
+
+@router.post("/{model_id}/versions/{version_id}/offline", summary="下线模型版本", dependencies=[Depends(require_model_admin)])
+async def offline_model_version(model_id: int, version_id: int, db: Database):
+    model = await _locked_model(db, model_id)
+    version = await _version(db, model_id, version_id, lock=True)
+    if version.status not in ("AVAILABLE", "OFFLINE"):
+        raise HTTPException(409, "只有已验证的可用版本可以下线")
+    if model.production_version_id == version.id:
+        model.production_version_id = None
+    version.status = "OFFLINE"
+    await db.commit()
+    return success_response(message="版本已下线，已提交任务和历史引用的资产继续保留", data={"production_version_id": model.production_version_id})

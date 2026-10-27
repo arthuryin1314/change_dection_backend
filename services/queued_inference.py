@@ -43,6 +43,8 @@ class QueuedInferenceRuntime(UnavailableInferenceRuntime):
             raise HTTPException(422, "该模型没有可调用的地物识别生产版本")
         manifest = ModelManifest.model_validate(version.manifest)
         image_hash = await asyncio.to_thread(resolve_content_sha256, image.img_path)
+        # Immutable package identity covers the entire input/normalization and
+        # spatial contract (bands, dtype, size divisor, tile, overlap, mapping).
         parameters = {"tile_size": manifest.tile_size, "overlap": manifest.overlap,
                       "model_version_id": version.id, "package_sha256": version.package_sha256}
         identity = ResultIdentity(user_id, image_hash.sha256, version.weight_sha256, parameters, pipeline_version="rs-runner/v1")
@@ -77,7 +79,7 @@ class QueuedInferenceRuntime(UnavailableInferenceRuntime):
             raise HTTPException(409, "上次推理任务尚未完成清理，请等待 Worker 恢复后重试")
         elif job.status == "SUCCEEDED":
             from router.identification_results import _row_is_reusable
-            if row.status != "SUCCEEDED" or not await asyncio.to_thread(_row_is_reusable, row):
+            if row.status != "SUCCEEDED" or not await asyncio.to_thread(_row_is_reusable, row, verify_pixels=True):
                 self._requeue(row, job, image.img_path)
         await db.commit()
         return row, job

@@ -11,6 +11,7 @@ from affine import Affine
 from pyproj import CRS as PyprojCRS, Transformer
 from pyproj.exceptions import ProjError
 from rasterio.crs import CRS
+from rasterio.enums import Compression
 from rasterio.windows import Window
 
 
@@ -123,10 +124,10 @@ def stored_classification_validation_error(
                 return f"classes.tif 分块不匹配: {classes_ds.block_shapes}"
             if valid_ds.block_shapes != [(256, 256)]:
                 return f"valid_mask.tif 分块不匹配: {valid_ds.block_shapes}"
-            if classes_ds.compression.name != "deflate":
-                return f"classes.tif 压缩不匹配: {classes_ds.compression.name}"
-            if valid_ds.compression.name != "deflate":
-                return f"valid_mask.tif 压缩不匹配: {valid_ds.compression.name}"
+            if classes_ds.compression != Compression.deflate:
+                return f"classes.tif 压缩不匹配: {classes_ds.compression}"
+            if valid_ds.compression != Compression.deflate:
+                return f"valid_mask.tif 压缩不匹配: {valid_ds.compression}"
 
             if verify_pixels:
                 for _, window in classes_ds.block_windows(1):

@@ -195,7 +195,7 @@ def _stored_grid(row) -> tuple[StoredClassification, RasterGrid] | None:
     )
 
 
-def _row_is_reusable(row, *, timeout_seconds: float = 2) -> bool:
+def _row_is_reusable(row, *, timeout_seconds: float = 2, verify_pixels: bool = False) -> bool:
     stored_grid = _stored_grid(row)
     if stored_grid is None:
         return False
@@ -203,7 +203,7 @@ def _row_is_reusable(row, *, timeout_seconds: float = 2) -> bool:
         stored_grid[0].directory,
         timeout_seconds=timeout_seconds,
     ):
-        return validate_stored_classification(*stored_grid, verify_pixels=False)
+        return validate_stored_classification(*stored_grid, verify_pixels=verify_pixels)
 
 
 async def is_result_reusable(db, result_id: str, user_id: int) -> bool:

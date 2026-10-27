@@ -16,6 +16,8 @@ from utils.get_user_by_token import get_current_user
     ("post", "/api/models/upload"),
     ("put", "/api/models/1"),
     ("delete", "/api/models/1"),
+    ("post", "/api/models/1/versions/2/production"),
+    ("post", "/api/models/1/versions/2/offline"),
 ])
 def test_regular_user_cannot_mutate_catalog_even_with_invalid_payload(method, path):
     app = FastAPI()

@@ -615,3 +615,204 @@ def test_standalone_cli_persists_failure_without_web_model_registration(inferenc
         assert data["failure"]["code"] == "WORKER_INTERRUPTED"
     else:
         assert data["failure"]["code"] in ("IMAGE_MISSING", "WORKER_ERROR")
+
+
+@pytest.fixture
+def production_env(inference_env):
+    # A supported geographic grid also verifies preserved, nonempty areas.
+    with rasterio.open(inference_env.source, "r+") as image:
+        image.crs = "EPSG:4326"
+        image.transform = from_origin(110, 30, .01, .01)
+    return inference_env
+
+
+def test_admin_switches_production_and_offlines_without_changing_history(production_env):
+    env = production_env
+    first = register(env)
+    old_result = submit(env, first)
+    consumer = worker(env, Containers())
+    assert asyncio.run(consumer.run_once())
+    before = env.client.get(f"/api/identification-results/history/{old_result}").json()["data"]
+    assert before["area_status"] == "SUCCEEDED"
+    second = env.client.post("/api/models/upload", data={"model_id": first["model_id"]},
+                             files={"file": ("v2.zip", gpu_package(version="2.0.0"), "application/zip")}).json()["data"]
+    base = f'/api/models/{first["model_id"]}/versions'
+    production = f'{base}/{second["version_id"]}/production'
+    offline = f'{base}/{first["version_id"]}/offline'
+    env.user.is_admin = False
+    assert env.client.post(production).status_code == 403
+    assert env.client.post(offline).status_code == 403
+    env.user.is_admin = True
+    assert env.client.post(production).status_code == 409
+    with env.connection.cursor() as cursor:
+        cursor.execute("UPDATE system_model_versions SET status='AVAILABLE', image_digest=%s WHERE id=%s", (GPU_IMAGE, second["version_id"]))
+    response = env.client.post(production)
+    assert response.status_code == 200, response.text
+    versions = env.client.get(base).json()["data"]
+    assert versions["production_version_id"] == second["version_id"]
+    assert env.client.post(offline).status_code == 200
+    assert {item["id"]: item["status"] for item in env.client.get(base).json()["data"]["items"]}[first["version_id"]] == "OFFLINE"
+    assert env.client.post(f'{base}/{first["version_id"]}/production').status_code == 409
+    next_result = submit(env, first)
+    assert next_result != old_result
+    assert asyncio.run(consumer.run_once())
+    assert env.client.get(f"/api/identification-results/{next_result}").json()["data"]["source"]["model"]["version_id"] == second["version_id"]
+    after = env.client.get(f"/api/identification-results/history/{old_result}").json()["data"]
+    for key in ("source", "class_area_m2", "completed_at", "grid"):
+        assert after[key] == before[key]
+    assert after["model_available"] is False
+    assert env.client.delete(f'/api/models/{first["model_id"]}').status_code == 409
+    assert len(list(env.store.root.iterdir())) == 2
+    assert env.client.post(f'{base}/{second["version_id"]}/offline').status_code == 200
+    assert env.client.get(base).json()["data"]["production_version_id"] is None
+    assert env.client.get("/api/models/list", params={"business": "land-cover"}).json()["data"]["items"] == []
+    assert env.client.post("/api/identification-results", json={"image_id": env.image_id, "model_id": first["model_id"]}).status_code == 422
+    assert not asyncio.run(consumer.run_once())
+
+
+@pytest.mark.parametrize("asset,damage", [
+    ("classes.tif", "missing"), ("valid_mask.tif", "missing"),
+    ("classes.tif", "invalid_pixels"), ("valid_mask.tif", "invalid_pixels"),
+    ("classes.tif", "unreadable"),
+    ("classes.tif", "uncompressed"), ("valid_mask.tif", "uncompressed"),
+])
+def test_repeat_submission_reuses_only_complete_valid_outputs(production_env, asset, damage):
+    env = production_env
+    model = register(env)
+    result_id = submit(env, model)
+    consumer = worker(env, Containers())
+    assert asyncio.run(consumer.run_once())
+    before = env.client.get(f"/api/identification-results/history/{result_id}").json()["data"]
+    hit = env.client.post("/api/identification-results", json={"image_id": env.image_id, "model_id": model["model_id"]})
+    assert hit.status_code == 200, hit.text
+    assert hit.json()["data"]["result_id"] == result_id
+    assert not asyncio.run(consumer.run_once())
+    assert env.client.get(f"/api/identification-results/history/{result_id}").json()["data"]["completed_at"] == before["completed_at"]
+    path = env.root / "results" / result_id / asset
+    if damage == "missing":
+        path.unlink()
+    elif damage == "unreadable":
+        path.write_bytes(b"invalid geotiff")
+    elif damage == "uncompressed":
+        with rasterio.open(path) as ds:
+            values, profile = ds.read(), ds.profile.copy()
+        profile.pop("compress")
+        with rasterio.open(path, "w", **profile) as ds:
+            ds.write(values)
+    else:
+        with rasterio.open(path, "r+") as ds:
+            values = ds.read(1)
+            values[0, 0] = 99
+            ds.write(values, 1)
+    with TestClient(env.client.app, raise_server_exceptions=False) as client:
+        retry = client.post("/api/identification-results", json={"image_id": env.image_id, "model_id": model["model_id"]})
+    assert retry.status_code == 202, retry.text
+    assert retry.json()["data"]["result_id"] == result_id
+    assert asyncio.run(consumer.run_once())
+    assert env.client.get(f"/api/identification-results/{result_id}").json()["data"]["status"] == "SUCCEEDED"
+
+
+@pytest.mark.parametrize("change", ["input_contract", "spatial_parameters", "image_content", "image_grid"])
+def test_reuse_miss_on_changed_input_contract_spatial_parameters_or_image(production_env, change):
+    from io import BytesIO
+    from zipfile import ZipFile
+    import yaml
+    from tests.worker_fixtures import zipped
+
+    env = production_env
+    first = register(env)
+    old_result = submit(env, first)
+    consumer = worker(env, Containers())
+    assert asyncio.run(consumer.run_once())
+    before = env.client.get(f"/api/identification-results/history/{old_result}").json()["data"]
+    if change in ("input_contract", "spatial_parameters"):
+        with ZipFile(BytesIO(gpu_package())) as archive:
+            manifest = yaml.safe_load(archive.read("manifest.yml"))
+            files = {name: archive.read(name) for name in archive.namelist() if name not in ("manifest.yml", "environment.yml")}
+        manifest["version"] = "2.0.0"
+        if change == "input_contract":
+            manifest["normalization"] = {"scale": 0.5, "offset": 1.0}
+        else:
+            manifest["tile_size"] = 64
+            manifest["overlap"] = 16
+        new = env.client.post("/api/models/upload", data={"model_id": first["model_id"]},
+                              files={"file": ("v2.zip", zipped(manifest, files), "application/zip")}).json()["data"]
+        with env.connection.cursor() as cursor:
+            cursor.execute("UPDATE system_model_versions SET status='AVAILABLE', image_digest=%s WHERE id=%s", (GPU_IMAGE, new["version_id"]))
+        assert env.client.post(f'/api/models/{first["model_id"]}/versions/{new["version_id"]}/production').status_code == 200
+    else:
+        with rasterio.open(env.source, "r+") as image:
+            if change == "image_content":
+                pixels = image.read()
+                pixels[:, 0, 0] = 8
+                image.write(pixels)
+            else:
+                image.transform = from_origin(110.1, 30, .01, .01)
+    new_result = submit(env, first)
+    assert new_result != old_result
+    assert asyncio.run(consumer.run_once())
+    after = env.client.get(f"/api/identification-results/history/{old_result}").json()["data"]
+    for key in ("source", "class_area_m2", "completed_at", "grid"):
+        assert after[key] == before[key]
+    hit = env.client.post("/api/identification-results", json={"image_id": env.image_id, "model_id": first["model_id"]})
+    assert hit.status_code == 200
+    assert hit.json()["data"]["result_id"] == new_result
+    assert not asyncio.run(consumer.run_once())
+
+
+def test_switch_back_reuses_original_identity_and_metadata_edits_keep_cache(production_env):
+    env = production_env
+    first = register(env)
+    result_id = submit(env, first)
+    consumer = worker(env, Containers())
+    assert asyncio.run(consumer.run_once())
+    assert env.client.put(f'/api/models/{first["model_id"]}', json={"model_name": "更改目录名称", "description": "只改目录", "tags": ["生产"]}).status_code == 200
+    second = env.client.post("/api/models/upload", data={"model_id": first["model_id"]},
+                             files={"file": ("v2.zip", gpu_package(version="2.0.0"), "application/zip")}).json()["data"]
+    with env.connection.cursor() as cursor:
+        cursor.execute("UPDATE system_model_versions SET status='AVAILABLE', image_digest=%s WHERE id=%s", (GPU_IMAGE, second["version_id"]))
+    base = f'/api/models/{first["model_id"]}/versions'
+    assert env.client.post(f'{base}/{second["version_id"]}/production').status_code == 200
+    assert env.client.post(f'{base}/{first["version_id"]}/production').status_code == 200
+    hit = env.client.post("/api/identification-results", json={"image_id": env.image_id, "model_id": first["model_id"]})
+    assert hit.status_code == 200
+    assert hit.json()["data"]["result_id"] == result_id
+    assert not asyncio.run(consumer.run_once())
+
+
+def test_offline_preserves_already_queued_job_and_rejects_other_models_version(production_env):
+    env = production_env
+    first = register(env)
+    other = register(env)
+    result_id = submit(env, first)
+    base = f'/api/models/{first["model_id"]}/versions'
+    for action in ("production", "offline"):
+        assert env.client.post(f'{base}/{other["version_id"]}/{action}').status_code == 404
+    assert env.client.post(f'{base}/{first["version_id"]}/offline').status_code == 200
+    assert env.client.post(f'{base}/{first["version_id"]}/offline').status_code == 200
+    assert env.client.post("/api/identification-results", json={"image_id": env.image_id, "model_id": first["model_id"]}).status_code == 422
+    assert asyncio.run(worker(env, Containers()).run_once())
+    detail = env.client.get(f"/api/identification-results/history/{result_id}").json()["data"]
+    assert detail["status"] == "SUCCEEDED"
+    assert detail["source"]["model"]["version_id"] == first["version_id"]
+    assert env.client.delete(f'/api/models/{first["model_id"]}').status_code == 409
+
+
+def test_concurrent_production_switches_leave_exactly_one_callable_version(production_env):
+    env = production_env
+    first = register(env)
+    second = env.client.post("/api/models/upload", data={"model_id": first["model_id"]},
+                             files={"file": ("v2.zip", gpu_package(version="2.0.0"), "application/zip")}).json()["data"]
+    with env.connection.cursor() as cursor:
+        cursor.execute("UPDATE system_model_versions SET status='AVAILABLE', image_digest=%s WHERE id=%s", (GPU_IMAGE, second["version_id"]))
+    base = f'/api/models/{first["model_id"]}/versions'
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = list(pool.map(lambda version: env.client.post(f'{base}/{version}/production'), [first["version_id"], second["version_id"]]))
+    assert [response.status_code for response in responses] == [200, 200]
+    versions = env.client.get(base).json()["data"]
+    assert versions["production_version_id"] in (first["version_id"], second["version_id"])
+    catalog = env.client.get("/api/models/list", params={"business": "land-cover"}).json()["data"]
+    assert len(catalog["items"]) == 1
+    assert catalog["items"][0]["version"]["id"] == versions["production_version_id"]
+    result_id = submit(env, first)
+    assert env.client.get(f"/api/identification-results/{result_id}").json()["data"]["source"]["model"]["version_id"] == versions["production_version_id"]
