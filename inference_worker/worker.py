@@ -19,6 +19,7 @@ from models.system_models import SystemModelVersion
 from schemas.model_manifest import ModelManifest
 from services.classification_generation import _metadata
 from utils.classification_storage import AtomicClassificationWriter, RasterGrid
+from utils.classification_area import summarize_classification_area_m2
 from utils.content_hash import resolve_content_sha256
 
 
@@ -123,6 +124,14 @@ class InferenceWorker:
             if job.status != "RUNNING" or job.worker_id != self.worker_id:
                 raise RuntimeFailure("OWNERSHIP_LOST", "推理任务所有权已失效")
             stored, metadata = await self._blocking(self._publish, workspace, result_id)
+            try:
+                areas = await self._blocking(summarize_classification_area_m2, stored.classes_path, stored.valid_mask_path)
+                row.class_area_m2, row.area_status, row.area_failure_detail = areas, "SUCCEEDED", None
+            except Exception:
+                logger.exception("分类面积统计失败 result=%s", result_id)
+                row.class_area_m2, row.area_status = None, "FAILED"
+                row.area_failure_detail = "面积统计失败，请联系管理员"
+            row.area_completed_at = datetime.now(timezone.utc)
             await self._blocking(self._remove_workspace, name)
             job.status, job.finished_at = "SUCCEEDED", datetime.now(timezone.utc)
             row.status, row.completed_at, row.failure_detail = "SUCCEEDED", job.finished_at, None

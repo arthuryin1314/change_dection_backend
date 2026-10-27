@@ -156,6 +156,121 @@ def submit(env, model):
     return response.json()["data"]["result_id"]
 
 
+def test_history_keeps_complete_production_identity_and_hides_private_hashes(inference_env):
+    env = inference_env
+    model = register(env)
+    result_id = submit(env, model)
+    assert asyncio.run(worker(env, Containers()).run_once())
+    detail = env.client.get(f"/api/identification-results/history/{result_id}").json()["data"]
+    identity = detail["source"]["model"]
+    assert identity["version_id"] == model["version_id"]
+    assert identity["version"] == "1.0.0"
+    assert identity["image_digest"] == GPU_IMAGE
+    assert len(identity["code_config_sha256"]) == 64
+    assert len(identity["weight_sha256"]) == 64
+    assert detail["grid"]["width"] == 9
+    assert detail["completed_at"] is not None
+    with env.connection.cursor() as cursor:
+        cursor.execute("UPDATE system_model_versions SET status='OFFLINE' WHERE id=%s", (model["version_id"],))
+        cursor.execute("UPDATE system_models SET production_version_id=NULL WHERE id=%s", (model["model_id"],))
+    env.user.is_admin = False
+    for path in (f"/{result_id}", f"/history/{result_id}", "/history"):
+        response = env.client.get("/api/identification-results" + path)
+        assert response.status_code == 200, response.text
+        data = response.json()["data"]
+        item = data["items"][0] if path == "/history" else data
+        assert item["model_available"] is False
+        assert item["source"]["model"] == {"id": model["model_id"], "name": identity["name"],
+                                           "version_id": model["version_id"], "version": "1.0.0"}
+        serialized = json.dumps(item)
+        for secret in (identity["code_config_sha256"], identity["weight_sha256"], GPU_IMAGE):
+            assert secret not in serialized
+        assert "package_sha256" not in serialized
+    env.user.is_admin = True
+    restored = env.client.get(f"/api/identification-results/history/{result_id}").json()["data"]
+    assert restored["source"]["model"] == identity
+
+
+def test_completed_history_already_contains_six_areas_excluding_nodata(inference_env):
+    env = inference_env
+    with rasterio.open(env.source, "w", driver="GTiff", width=9, height=1, count=3,
+                       dtype="uint8", crs="EPSG:4326", transform=from_origin(110, 30, .01, .01), nodata=0) as ds:
+        pixels = np.full((3, 1, 9), 5, dtype=np.uint8)
+        pixels[:, 0, [1, 7, 8]] = 0
+        ds.write(pixels)
+
+    class SixClasses(Containers):
+        def validate(self, *args, **kwargs):
+            report, logs = super().validate(*args, **kwargs)
+            workspace = args[2]
+            with rasterio.open(workspace / "output" / "mask.tif", "r+") as ds:
+                ds.write(np.array([[0, 255, 1, 2, 3, 4, 5, 255, 255]], dtype=np.uint8), 1)
+            return report, logs
+
+    result_id = submit(env, register(env))
+    assert asyncio.run(worker(env, SixClasses()).run_once())
+    detail = env.client.get(f"/api/identification-results/history/{result_id}").json()["data"]
+    assert detail["area_status"] == "SUCCEEDED"
+    # WGS84 geodesic area of a 0.01° cell at 29.99–30°N, independently
+    # recorded by the existing geographic-area worked example.
+    assert detail["class_area_m2"] == pytest.approx([1069626.783188343] * 6, rel=1e-10)
+    assert detail["area_completed_at"] is not None
+    assert detail["grid"]["bounds"] == pytest.approx([110, 29.99, 110.09, 30])
+    with env.connection.cursor() as cursor:
+        cursor.execute("SELECT classes_path, valid_mask_path FROM classification_results WHERE id=%s", (result_id,))
+        classes_path, valid_path = cursor.fetchone()
+    with rasterio.open(classes_path) as classes, rasterio.open(valid_path) as valid:
+        assert classes.crs.to_epsg() == 4326
+        assert classes.transform == from_origin(110, 30, .01, .01)
+        assert valid.read(1).tolist() == [[1, 0, 1, 1, 1, 1, 1, 0, 0]]
+
+
+def test_production_switch_keeps_history_pinned_and_never_enqueues_inference(inference_env):
+    env = inference_env
+    model = register(env)
+    result_id = submit(env, model)
+    runtime = Containers()
+    consumer = worker(env, runtime)
+    assert asyncio.run(consumer.run_once())
+    before = env.client.get(f"/api/identification-results/history/{result_id}").json()["data"]
+    upload = env.client.post("/api/models/upload", data={"model_id": model["model_id"]},
+                            files={"file": ("v2.zip", gpu_package(version="2.0.0"), "application/zip")})
+    assert upload.status_code == 200, upload.text
+    version_id = upload.json()["data"]["version_id"]
+    with env.connection.cursor() as cursor:
+        cursor.execute("UPDATE system_model_versions SET status='AVAILABLE', image_digest=%s WHERE id=%s", (GPU_IMAGE, version_id))
+        cursor.execute("UPDATE system_models SET production_version_id=%s WHERE id=%s", (version_id, model["model_id"]))
+    env.source.unlink()
+    after = env.client.get(f"/api/identification-results/history/{result_id}").json()["data"]
+    listing = env.client.get("/api/identification-results/history").json()["data"]
+    assert after["source"] == before["source"]
+    assert after["class_area_m2"] == before["class_area_m2"]
+    assert after["completed_at"] == before["completed_at"]
+    assert after["model_available"] is False
+    assert listing["items"][0]["model_available"] is False
+    assert asyncio.run(consumer.run_once()) is False
+
+
+def test_legacy_queue_history_resolves_exact_version_without_rewriting_snapshot(inference_env):
+    env = inference_env
+    model = register(env)
+    result_id = submit(env, model)
+    assert asyncio.run(worker(env, Containers()).run_once())
+    detail = env.client.get(f"/api/identification-results/history/{result_id}").json()["data"]
+    snapshot = detail["source"]
+    snapshot["model"] = {key: value for key, value in snapshot["model"].items()
+                         if key in ("id", "name", "version_id", "version")}
+    with env.connection.cursor() as cursor:
+        cursor.execute("UPDATE classification_results SET source_snapshot=%s WHERE id=%s", (json.dumps(snapshot), result_id))
+        cursor.execute("UPDATE system_model_versions SET status='OFFLINE' WHERE id=%s", (model["version_id"],))
+    restored = env.client.get(f"/api/identification-results/history/{result_id}").json()["data"]
+    assert restored["source"]["model"]["image_digest"] == GPU_IMAGE
+    assert restored["source"]["model"]["version_id"] == model["version_id"]
+    with env.connection.cursor() as cursor:
+        cursor.execute("SELECT source_snapshot FROM classification_results WHERE id=%s", (result_id,))
+        assert cursor.fetchone()[0] == snapshot
+
+
 def test_pinned_production_job_is_queued_then_succeeds_and_can_render_preview(inference_env):
     env = inference_env
     model = register(env)

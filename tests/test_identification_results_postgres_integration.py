@@ -204,7 +204,7 @@ def test_postgres_api_create_complete_read_reuse_and_authorization(
 
     app = FastAPI()
     app.include_router(identification_results.router)
-    app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=user_id)
+    app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=user_id, is_admin=True)
     runtime = FakeInferenceRuntime(_fake_predictor)
     app.dependency_overrides[identification_results.get_inference_runtime] = lambda: runtime
     monkeypatch.setattr(
@@ -349,7 +349,7 @@ def test_postgres_api_create_complete_read_reuse_and_authorization(
             assert history_after_failure.json()["data"]["total"] == 2
 
             app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(
-                id=user_id + 1_000_000
+                id=user_id + 1_000_000, is_admin=False
             )
             denied = client.get(f"/api/identification-results/{result_id}")
             assert denied.status_code == 404

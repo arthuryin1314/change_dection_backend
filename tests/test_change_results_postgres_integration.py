@@ -476,7 +476,7 @@ def test_postgres_change_api_persists_reloads_deduplicates_and_authorizes(tmp_pa
     app.include_router(change_results.router)
     # Exercise retained orchestration with a fake runtime behind the phase-one gate.
     app.dependency_overrides[change_results.require_change_creation] = lambda: None
-    app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=seeded["user_id"])
+    app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=seeded["user_id"], is_admin=True)
 
     try:
         with TestClient(app) as client:

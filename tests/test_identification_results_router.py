@@ -56,7 +56,7 @@ class FakeDatabase:
 
 def _make_client(db=None, current_user=None):
     database = db or FakeDatabase()
-    user = current_user if current_user is not None else SimpleNamespace(id=7)
+    user = current_user if current_user is not None else SimpleNamespace(id=7, is_admin=True)
 
     async def override_db():
         yield database
@@ -70,6 +70,7 @@ def _make_client(db=None, current_user=None):
 
 
 class ExpiringCurrentUser:
+    is_admin = True
     def __init__(self, db):
         self.db = db
 
@@ -579,10 +580,10 @@ def test_area_requests_serialize_large_raster_scans(tmp_path):
             try:
                 await asyncio.gather(
                     identification_results.calculate_identification_result_areas(
-                        "before", "c" * 64, FakeDatabase(), SimpleNamespace(id=7)
+                        "before", "c" * 64, FakeDatabase(), SimpleNamespace(id=7, is_admin=True)
                     ),
                     identification_results.calculate_identification_result_areas(
-                        "after", "c" * 64, FakeDatabase(), SimpleNamespace(id=7)
+                        "after", "c" * 64, FakeDatabase(), SimpleNamespace(id=7, is_admin=True)
                     ),
                 )
             finally:
@@ -855,6 +856,53 @@ def test_area_failure_is_persisted_without_invalidating_classification(tmp_path)
     assert save_failure.await_args.kwargs["completed_at"] == row.completed_at
     invalidate.assert_not_awaited()
     assert row.status == SUCCEEDED
+
+
+@pytest.mark.parametrize("is_admin", [False, True])
+def test_area_file_error_and_saved_history_expose_diagnostics_only_to_admin(tmp_path, is_admin):
+    client, _ = _make_client(current_user=SimpleNamespace(id=7, is_admin=is_admin))
+    row = _stored_result(tmp_path)
+    row.area_status, row.class_area_m2 = "NOT_COMPUTED", None
+    Path(row.classes_path).unlink()
+
+    async def save_failure(db, **fields):
+        row.area_status = "FAILED"
+        row.area_failure_detail = fields["detail"]
+        row.area_completed_at = fields["area_completed_at"]
+        return True
+
+    with patch.object(identification_results.crud_results, "get_result_by_id", new=AsyncMock(return_value=row)), patch.object(
+        identification_results.crud_results, "mark_area_failed", new=save_failure,
+    ), patch.object(identification_results.crud_results, "get_succeeded_history_by_id", new=AsyncMock(return_value=row)):
+        failed = client.post("/api/identification-results/result-1/areas", params={"identity_sha256": "c" * 64})
+        history = client.get("/api/identification-results/history/result-1")
+
+    assert failed.status_code == 422
+    assert history.status_code == 200
+    assert row.area_status == "FAILED"
+    assert "classes.tif" in row.area_failure_detail
+    details = (failed.json()["detail"], history.json()["data"]["area_failure_detail"])
+    for detail in details:
+        if is_admin:
+            assert "classes.tif" in detail
+        else:
+            assert detail == "面积统计失败，请联系管理员"
+            assert str(tmp_path) not in detail
+    assert history.json()["data"]["status"] == "SUCCEEDED"
+
+
+@pytest.mark.parametrize("is_admin", [False, True])
+def test_area_timeout_exposes_only_public_retry_reason_to_regular_user(tmp_path, is_admin):
+    client, _ = _make_client(current_user=SimpleNamespace(id=7, is_admin=is_admin))
+    row = _stored_result(tmp_path)
+    row.area_status, row.class_area_m2 = "NOT_COMPUTED", None
+    diagnostic = f"等待结果锁超时: {row.classes_path}"
+    with patch.object(identification_results.crud_results, "get_result_by_id", new=AsyncMock(return_value=row)), patch.object(
+        identification_results, "summarize_classification_area_m2", side_effect=TimeoutError(diagnostic),
+    ):
+        response = client.post("/api/identification-results/result-1/areas", params={"identity_sha256": "c" * 64})
+    assert response.status_code == 409
+    assert response.json()["detail"] == (diagnostic if is_admin else "面积统计暂时繁忙，请稍后重试")
 
 
 def test_area_request_rejects_stale_identity_before_scanning(tmp_path):

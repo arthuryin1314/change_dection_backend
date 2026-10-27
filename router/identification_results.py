@@ -17,6 +17,7 @@ from rasterio.warp import transform_bounds
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from models.inference_jobs import InferenceJob
+from models.system_models import SystemModel, SystemModelVersion
 
 from config.db_config import AsyncSessionLocal, get_db
 from crud import classification_results as crud_results
@@ -337,6 +338,41 @@ def _serialize_result(row) -> dict:
     return data
 
 
+async def _serialize_result_for_user(db, row, is_admin: bool) -> dict:
+    data = _serialize_result(row)
+    if row.source_snapshot is not None and "version_id" in row.source_snapshot["model"]:
+        source = row.source_snapshot
+        model = dict(source["model"])
+        # Older queue results only saved version_id/version. Resolve that exact
+        # immutable version, never the model's current production identity.
+        version = await db.get(SystemModelVersion, model["version_id"])
+        logical_model = await db.get(SystemModel, model["id"])
+        data["model_available"] = (
+            logical_model is not None and version is not None
+            and logical_model.production_version_id == version.id
+            and version.status == "AVAILABLE" and version.image_digest is not None
+        )
+        if version is not None:
+            for key in ("image_digest", "code_config_sha256", "weight_sha256", "package_sha256"):
+                if key not in model:
+                    model[key] = getattr(version, key)
+        data["source"] = {"image": dict(source["image"]), "model": model}
+        data["source_model_id"] = model["id"]
+    if not is_admin:
+        data.pop("weight_content_sha256")
+        if data["area_failure_detail"] is not None:
+            data["area_failure_detail"] = "面积统计失败，请联系管理员"
+        data["inference_parameters"] = {
+            key: value for key, value in row.inference_parameters.items() if key != "package_sha256"
+        }
+        if data["source"] is not None:
+            model = data["source"]["model"]
+            data["source"] = {"image": dict(data["source"]["image"]), "model": {
+                key: value for key, value in model.items() if key in ("id", "name", "version_id", "version")
+            }}
+    return data
+
+
 def _crs_label(value: str | None) -> str:
     if value is None:
         return "未记录"
@@ -356,13 +392,12 @@ def _history_render_status(row) -> str:
     return "AVAILABLE"
 
 
-def _serialize_history_item(row) -> dict:
+async def _serialize_history_item(db, row, is_admin: bool) -> dict:
+    detail = await _serialize_result_for_user(db, row, is_admin)
     return {
         "result_id": row.id,
-        "model_available": row.source_model_id is not None or (
-            row.source_snapshot is not None and "version_id" in row.source_snapshot["model"]
-        ),
-        "source": row.source_snapshot,
+        "model_available": detail["model_available"],
+        "source": detail["source"],
         "completed_at": _iso(row.completed_at),
         "area_status": row.area_status,
     }
@@ -385,7 +420,7 @@ async def list_identification_history(
         200,
         "查询成功",
         {
-            "items": [_serialize_history_item(row) for row in rows],
+            "items": [await _serialize_history_item(db, row, current_user.is_admin) for row in rows],
             "total": total,
             "page": page,
             "page_size": page_size,
@@ -406,7 +441,7 @@ async def get_identification_history(
     )
     if row is None:
         raise HTTPException(status_code=404, detail="历史记录不存在或无权访问")
-    data = _serialize_result(row)
+    data = await _serialize_result_for_user(db, row, current_user.is_admin)
     data["crs_label"] = await asyncio.to_thread(_crs_label, row.crs)
     data["render_status"] = _history_render_status(row)
     data["render_grid"] = None
@@ -509,6 +544,7 @@ async def resolve_identification_result(
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
+    is_admin = current_user.is_admin
     try:
         resolution = await resolve_identification_for_change(
             db,
@@ -533,7 +569,7 @@ async def resolve_identification_result(
     return api_response(
         200,
         "查询成功",
-        {"status": SUCCEEDED, "result": _serialize_result(resolution.row)},
+        {"status": SUCCEEDED, "result": await _serialize_result_for_user(db, resolution.row, is_admin)},
     )
 
 def _serialize_area(
@@ -567,6 +603,7 @@ async def calculate_identification_result_areas(
     current_user=Depends(get_current_user),
 ):
     user_id = current_user.id
+    is_admin = current_user.is_admin
     row = await crud_results.get_result_by_id(db, result_id, user_id)
     if row is None:
         raise HTTPException(status_code=404, detail="识别结果不存在")
@@ -607,8 +644,11 @@ async def calculate_identification_result_areas(
                 valid_mask_path,
             )
     except TimeoutError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+        logger.warning("面积统计等待超时 result=%s", result_id, exc_info=True)
+        detail = str(exc) if is_admin else "面积统计暂时繁忙，请稍后重试"
+        raise HTTPException(status_code=409, detail=detail) from exc
     except Exception as exc:
+        logger.exception("面积统计失败 result=%s", result_id)
         area_completed_at = _utc_now()
         changed = await crud_results.mark_area_failed(
             db,
@@ -623,7 +663,8 @@ async def calculate_identification_result_areas(
             await db.rollback()
             raise HTTPException(status_code=409, detail="识别结果已更新，请重新查询") from exc
         await db.commit()
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        detail = str(exc) if is_admin else "面积统计失败，请联系管理员"
+        raise HTTPException(status_code=422, detail=detail) from exc
 
     area_completed_at = _utc_now()
     changed = await crud_results.mark_area_succeeded(
@@ -659,6 +700,7 @@ async def get_identification_result(
     current_user=Depends(get_current_user),
     runtime: InferenceRuntime = Depends(get_inference_runtime),
 ):
+    is_admin = current_user.is_admin
     row = await crud_results.get_result_by_id(db, result_id, current_user.id)
     if row is None:
         raise HTTPException(status_code=404, detail="识别结果不存在")
@@ -667,12 +709,11 @@ async def get_identification_result(
         await db.commit()
         row.status = "FAILED"
         row.failure_detail = "识别结果文件缺失或损坏"
-    data = _serialize_result(row)
+    data = await _serialize_result_for_user(db, row, is_admin)
     if runtime.uses_model_registry:
         job = await db.scalar(select(InferenceJob).where(InferenceJob.result_id == row.id))
         if job is not None:
-            data.update(task_status=job.status, failure=job.failure,
-                        source_model_id=row.source_snapshot["model"]["id"], model_available=True)
+            data.update(task_status=job.status, failure=job.failure)
     return api_response(200, "查询成功", data)
 
 

@@ -50,6 +50,10 @@ class QueuedInferenceRuntime(UnavailableInferenceRuntime):
         snapshot = result_source_snapshot(image.id, image.image_name, model.id, model.model_name)
         snapshot["model"]["version_id"] = version.id
         snapshot["model"]["version"] = version.version
+        snapshot["model"].update(image_digest=version.image_digest,
+                                  code_config_sha256=version.code_config_sha256,
+                                  weight_sha256=version.weight_sha256,
+                                  package_sha256=version.package_sha256)
         await db.execute(insert(ClassificationResult).values(
             id=result_id, user_id=user_id, source_image_id=image.id, source_model_id=None,
             source_snapshot=snapshot, identity_sha256=identity.sha256(), image_content_sha256=image_hash.sha256,
