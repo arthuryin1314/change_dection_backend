@@ -1,0 +1,62 @@
+{
+  "source": "模型库/变化检测/open-cd-main",
+  "version": "1.1.0",
+  "files": [
+    {
+      "path": "opencd/registry.py",
+      "upstream_sha256": "cc823b6d78740dc499effd47b65ce383f2978ed97e8a7ae01f789c825e8f181c"
+    },
+    {
+      "path": "opencd/version.py",
+      "upstream_sha256": "a2d7b02fcab7321edd138e6fc854eb85bd89b7462e55d7ad8cfc5efff61d4297"
+    },
+    {
+      "path": "opencd/models/data_preprocessor.py",
+      "upstream_sha256": "5f3f11bcceb63d1720d73b6f3356dbb35484d4d6f3240b51ecf0477f18fedad5"
+    },
+    {
+      "path": "opencd/models/change_detectors/siamencoder_decoder.py",
+      "upstream_sha256": "64d7e7d2603c95ed3bdfa17024002fc70794716df8dc1848cd9bfaa69dbf5fc6"
+    },
+    {
+      "path": "opencd/models/change_detectors/dual_input_encoder_decoder.py",
+      "upstream_sha256": "af214799069883b6380c859d0908f993a0c8909ea6399ef39b1c9e2b03a91706"
+    },
+    {
+      "path": "opencd/models/backbones/interaction_mit.py",
+      "upstream_sha256": "ca460c8457bb15c1a532e4444433c40de2a68a50c36214e8921dc01b057273f1"
+    },
+    {
+      "path": "opencd/models/decode_heads/changer.py",
+      "upstream_sha256": "5830e025e5be51ae9811de58d11c077aa6667b757e55a7b99a1b620ca4eb9cd2"
+    },
+    {
+      "path": "opencd/models/necks/feature_fusion.py",
+      "upstream_sha256": "02b3e79d6aa53460ceb078e05cf1c79b9d64fbdb26f9ed51cd6e70181cc89845"
+    },
+    {
+      "path": "opencd/models/utils/interaction_layer.py",
+      "upstream_sha256": "c22d04fd7a7b8097e2351d8d68c38d56540bac295037321103bb409c8dd9ab8a"
+    },
+    {
+      "path": "opencd/models/utils/builder.py",
+      "upstream_sha256": "481733a02530ae67a774dd2db670e3772a94ef44995b92f2c18993e745791dad"
+    }
+  ],
+  "config_source": "configs/_base_/models/changer_mit-b0.py",
+  "training_config": "configs/changer/changer_ex_mit-b0_256x256_100e_tz92_cd.py",
+  "weights": {
+    "path": "work_dirs/changer_ex_mit-b0_256x256_100e_tz92_cd/best_mIoU_epoch_88.pth",
+    "sha256": "14e27c9b5edd3be8c3e9478b735427e671378afbb6288244e583be8139290401"
+  },
+  "evidence": {
+    "normalization": "predict_large_changer.py: model.data_preprocessor mean/std; RGB T1|T2, no BGR reversal",
+    "probabilities": "predict_large_changer.py: encode_decode then softmax(dim=1), change class index 1"
+  },
+  "source_changes": [
+    "仅保留当前模型推理注册组件；不导入 mmdet、CGNet 或训练工具。",
+    "Changer exchange 索引放到输入设备。",
+    "配置保留训练架构与损失，移除数据、训练循环、预训练下载。"
+  ],
+  "license": "Apache-2.0; full upstream LICENSE retained in config.json license_notice because model package parser permits declared JSON configs."
+}
