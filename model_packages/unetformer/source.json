@@ -1,0 +1,6 @@
+{
+  "source": "模型库/地物识别模型库/地物识别模型库/3. UNetFormer/Unetformer/GeoSeg-main",
+  "weights": {"path": "model_weights/voc/unetformer-r18-512crop-ms-epoch100/unetformer-r18-512crop-ms-epoch100.ckpt", "sha256": "2dd82589848f87685dbd3bb9b6b482927254f153f61f652759b2c3d3c43904c3"},
+  "evidence": {"normalization": "inference_huge_image.py:InferenceDataset albu.Normalize()", "tiling": "inference_huge_image.py patch-height/width=512, no overlap"},
+  "source_changes": "仅保留 UNetFormer 前向与 ImageNet 块归一化；GeoTIFF 读写、整图拼接和调色板输出由 rs_runner 负责。"
+}

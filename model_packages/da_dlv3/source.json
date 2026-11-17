@@ -1,0 +1,6 @@
+{
+  "source": "模型库/地物识别模型库/地物识别模型库/1. DA-DLV3+（创新模型）/DA-DLV3+",
+  "weights": {"path": "logs/VOC2025_DA-DLV3+/best_epoch_weights.pth", "sha256": "82fb5f88152243874749f94b115b023fc6fd9950567458fa659087c5f3e1ad56"},
+  "evidence": {"normalization": "predict_large_image.py:_predict_tile preprocess_input (RGB / 255)", "tiling": "predict_large_image.py SlidingWindowPredictor (512, 128)"},
+  "source_changes": "仅保留模型前向和块内预处理；GeoTIFF 读写、整图拼接和彩色输出由 rs_runner 负责。"
+}

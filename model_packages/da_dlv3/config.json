@@ -1,0 +1,1 @@
+{"num_classes": 6, "backbone": "mobilenet", "downsample_factor": 16, "use_dcn": true, "use_dapsa": true, "use_cbam": false, "use_ca": true}

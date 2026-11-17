@@ -1,0 +1,1 @@
+{"vit_name": "ViT-B_32", "num_classes": 6, "input_size": 512, "n_skip": 0, "vit_patches_size": 32}

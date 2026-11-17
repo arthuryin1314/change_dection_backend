@@ -1,0 +1,25 @@
+model_type: land-cover
+version: 1.0.0
+entrypoint: adapter:ModelAdapter
+inputs: 1
+classes:
+  - {id: 0, name: 其他／背景}
+  - {id: 1, name: 水系}
+  - {id: 2, name: 林地}
+  - {id: 3, name: 道路}
+  - {id: 4, name: 种植土地}
+  - {id: 5, name: 房屋建筑}
+class_mapping: [0, 1, 2, 3, 4, 5]
+output: {contract: land-cover-6/v1, dtype: uint8, nodata: 255, prediction: probabilities}
+input_bands: [1, 2, 3]
+input_dtype: uint8
+normalization: {scale: 0.00392156862745098, offset: 0}
+tile_size: 512
+overlap: 0
+size_divisor: 32
+batch_size: 1
+framework: {name: pytorch, version: 2.7.1}
+cuda: '12.8'
+resources: {cpu_cores: 2, memory_mb: 6144, gpu_count: 1}
+weights: [weights/best_model.pth]
+configs: [config.json]

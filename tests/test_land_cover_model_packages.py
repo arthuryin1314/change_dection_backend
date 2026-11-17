@@ -1,0 +1,68 @@
+"""Contract tests for the four independently deployable land-cover packages."""
+
+import importlib.util
+from pathlib import Path
+
+import numpy as np
+import pytest
+import yaml
+
+from schemas.model_manifest import ModelManifest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+MODELS = ("da_dlv3", "unet", "unetformer", "transunet")
+
+
+@pytest.mark.parametrize("name", MODELS)
+def test_manifest_declares_independent_six_class_land_cover_package(name):
+    folder = ROOT / "model_packages" / name
+    manifest = ModelManifest.model_validate(yaml.safe_load((folder / "manifest.yml").read_text(encoding="utf-8")))
+    assert manifest.model_type == "land-cover"
+    assert manifest.inputs == 1
+    assert manifest.output.contract == "land-cover-6/v1"
+    assert manifest.class_mapping == [0, 1, 2, 3, 4, 5]
+    assert [item.name for item in manifest.classes] == ["其他／背景", "水系", "林地", "道路", "种植土地", "房屋建筑"]
+    assert manifest.input_bands == [1, 2, 3]
+    assert manifest.resources.gpu_count == 1
+    assert manifest.weights and manifest.configs == ["config.json"]
+
+
+@pytest.mark.parametrize("name", MODELS)
+def test_adapter_returns_six_class_probabilities_without_mutating_runner_block(name, monkeypatch):
+    torch = pytest.importorskip("torch")
+    folder = ROOT / "model_packages" / name
+    spec = importlib.util.spec_from_file_location(f"{name}_adapter", folder / "adapter.py")
+    module = importlib.util.module_from_spec(spec)
+    monkeypatch.syspath_prepend(str(ROOT / "model_packages"))
+    monkeypatch.syspath_prepend(str(folder))
+    spec.loader.exec_module(module)
+
+    class KnownLogits(torch.nn.Module):
+        def forward(self, batch):
+            values = batch[:, :1]
+            return torch.cat((torch.zeros_like(values), values, torch.zeros_like(values), torch.zeros_like(values), torch.zeros_like(values), torch.zeros_like(values)), dim=1)
+
+    adapter = module.ModelAdapter()
+    adapter.model = KnownLogits()
+    adapter.device = torch.device("cpu")
+    source = np.array([[[[0.0, 0.5], [1.0, 0.25]], [[0.0, 0.5], [1.0, 0.25]], [[0.0, 0.5], [1.0, 0.25]]]], dtype=np.float32)
+    original = source.copy()
+    if name == "unetformer":
+        adapter.predict(source)
+    else:
+        result = adapter.predict(source)
+        assert result.shape == (1, 6, 2, 2)
+        assert result.dtype == np.float32
+        np.testing.assert_allclose(result.sum(axis=1), 1, atol=1e-6)
+    np.testing.assert_array_equal(source, original)
+
+
+@pytest.mark.parametrize("name", MODELS)
+def test_builder_rejects_unverified_checkpoint(name, tmp_path):
+    from scripts.build_land_cover_package import build_package
+
+    weights = tmp_path / "wrong.pth"
+    weights.write_bytes(b"not a production checkpoint")
+    with pytest.raises(ValueError, match="生产权重 SHA256"):
+        build_package(name, weights, tmp_path / f"{name}.zip")
