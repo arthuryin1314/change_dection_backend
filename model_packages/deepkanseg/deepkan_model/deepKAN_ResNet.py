@@ -362,7 +362,7 @@ class Decoder(nn.Module):
         x = self.b2(x)
 
         x = self.p1(x, res1)
-        
+
         x = self.segmentation_head(x)
         x = F.interpolate(x, size=(h, w), mode='bilinear', align_corners=False)
 
@@ -391,14 +391,14 @@ class DW_bn_relu(nn.Module):
         x = x.flatten(2).transpose(1, 2)
 
         return x
-    
+
 class KANLayer(nn.Module):
     def __init__(self, in_features, hidden_features=None, out_features=None, act_layer=nn.GELU, drop=0., no_kan=False):
         super().__init__()
         out_features = out_features or in_features
         hidden_features = hidden_features or in_features
         self.dim = in_features
-        
+
         grid_size=5
         spline_order=3
         scale_noise=0.1
@@ -444,7 +444,7 @@ class KANLayer(nn.Module):
                         base_activation=base_activation,
                         grid_eps=grid_eps,
                         grid_range=grid_range,
-                    ) 
+                    )
 
         else:
             self.fc1 = nn.Linear(in_features, hidden_features)
@@ -472,7 +472,7 @@ class KANLayer(nn.Module):
             m.weight.data.normal_(0, math.sqrt(2.0 / fan_out))
             if m.bias is not None:
                 m.bias.data.zero_()
-    
+
 
     def forward(self, x, H, W):
         # pdb.set_trace()
@@ -491,7 +491,7 @@ class KANLayer(nn.Module):
         # # TODO
         # x = x.reshape(B,N,C).contiguous()
         # x = self.dwconv_4(x, H, W)
-    
+
         return x
 
 class KANBlock(nn.Module):
@@ -548,7 +548,7 @@ class UNetFormer(nn.Module):
         # self.layers.append(self.backbone.layer1)
         # self.layers.append(self.backbone.layer2)
         # self.layers.append(self.backbone.layer3)
-        # self.layers.append(self.backbone.layer4)        
+        # self.layers.append(self.backbone.layer4)
         encoder_channels = (64, 128, 256, 512)
 
         self.KANblocks = nn.ModuleList()
@@ -585,7 +585,7 @@ class UNetFormer(nn.Module):
         x = x.flatten(2).transpose(1,2)
         for i in range(len(self.KANblocks)):
             x = self.KANblocks[i](x, H, W)
-            
+
         x = x.reshape(B, H, W, -1).permute(0, 3, 1, 2).contiguous()
         x = ress[3] + x
 

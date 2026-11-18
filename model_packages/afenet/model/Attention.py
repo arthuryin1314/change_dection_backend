@@ -43,4 +43,3 @@ class CrossAttention(nn.Module):
 
         out = self.project_out(out)
         return out
-

@@ -559,5 +559,3 @@ class AFENet(nn.Module):
         res1, res2, res3, res4 = self.backbone(x)
         x = self.decoder(x, res1, res2, res3, res4, h, w)
         return x
-
-
