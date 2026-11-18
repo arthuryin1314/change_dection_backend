@@ -1,0 +1,11 @@
+# 模型包产物归档
+
+构建或重新生成地物识别模型包后，先完成包解析和权重哈希校验，再将最终 `.zip` 归档到模型库对应目录：
+
+- `DA-DLV3+` → `E:\change_detection\模型库\地物识别模型库\地物识别模型库\1. DA-DLV3+（创新模型）\DA-DLV3+`
+- `U-Net` → `E:\change_detection\模型库\地物识别模型库\地物识别模型库\2. U-Net\unet-pytorch-main`
+- `UNetFormer` → `E:\change_detection\模型库\地物识别模型库\地物识别模型库\3. UNetFormer\Unetformer\GeoSeg-main`
+- `TransUNet` → `E:\change_detection\模型库\地物识别模型库\地物识别模型库\4. TransUnet\4. TransUnet\TransUNet-main`
+
+后端 `.tmp` 目录只用于构建和验收中间产物。完成验收时，核对归档 ZIP 与构建输出的 SHA256 一致，并在验收记录中写明最终归档路径。
+
