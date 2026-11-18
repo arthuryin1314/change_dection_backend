@@ -1,10 +1,64 @@
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from einops import rearrange, repeat
+from torchvision.models import resnet18
 
-from timm.models.layers import DropPath, to_2tuple, trunc_normal_
-import timm
+
+def trunc_normal_(tensor, mean=0., std=1., a=-2., b=2.):
+    return nn.init.trunc_normal_(tensor, mean=mean, std=std, a=a, b=b)
+
+
+class DropPath(nn.Module):
+    def __init__(self, drop_prob=0.):
+        super().__init__()
+        self.drop_prob = float(drop_prob)
+
+    def forward(self, x):
+        if self.drop_prob == 0. or not self.training:
+            return x
+        keep_prob = 1. - self.drop_prob
+        shape = (x.shape[0],) + (1,) * (x.ndim - 1)
+        random_tensor = keep_prob + torch.rand(shape, dtype=x.dtype, device=x.device)
+        return x.div(keep_prob) * random_tensor.floor()
+
+
+class _FeatureInfo:
+    def __init__(self, channels):
+        self._channels = channels
+
+    def channels(self):
+        return self._channels
+
+
+class _ResNet18Features(nn.Module):
+    """Timm-compatible feature-only ResNet-18 wrapper.
+
+    The checkpoint uses the standard ResNet state-dict names. Keeping the
+    layers directly on this module preserves those names while avoiding a
+    runtime dependency on timm.
+    """
+
+    def __init__(self):
+        super().__init__()
+        backbone = resnet18(weights=None)
+        self.conv1 = backbone.conv1
+        self.bn1 = backbone.bn1
+        self.relu = backbone.relu
+        self.maxpool = backbone.maxpool
+        self.layer1 = backbone.layer1
+        self.layer2 = backbone.layer2
+        self.layer3 = backbone.layer3
+        self.layer4 = backbone.layer4
+        self.feature_info = _FeatureInfo([64, 128, 256, 512])
+
+    def forward(self, x):
+        x = self.relu(self.bn1(self.conv1(x)))
+        x = self.maxpool(x)
+        res1 = self.layer1(x)
+        res2 = self.layer2(res1)
+        res3 = self.layer3(res2)
+        res4 = self.layer4(res3)
+        return [res1, res2, res3, res4]
 
 
 class ConvBNReLU(nn.Sequential):
@@ -153,8 +207,12 @@ class GlobalLocalAttention(nn.Module):
         B, C, Hp, Wp = x.shape
         qkv = self.qkv(x)
 
-        q, k, v = rearrange(qkv, 'b (qkv h d) (hh ws1) (ww ws2) -> qkv (b hh ww) h (ws1 ws2) d', h=self.num_heads,
-                            d=C//self.num_heads, hh=Hp//self.ws, ww=Wp//self.ws, qkv=3, ws1=self.ws, ws2=self.ws)
+        hh, ww = Hp // self.ws, Wp // self.ws
+        qkv = qkv.reshape(B, 3, self.num_heads, C // self.num_heads, hh, self.ws, ww, self.ws)
+        qkv = qkv.permute(1, 0, 4, 6, 2, 5, 7, 3).reshape(
+            3, B * hh * ww, self.num_heads, self.ws * self.ws, C // self.num_heads
+        )
+        q, k, v = qkv[0], qkv[1], qkv[2]
 
         dots = (q @ k.transpose(-2, -1)) * self.scale
 
@@ -167,8 +225,8 @@ class GlobalLocalAttention(nn.Module):
         attn = dots.softmax(dim=-1)
         attn = attn @ v
 
-        attn = rearrange(attn, '(b hh ww) h (ws1 ws2) d -> b (h d) (hh ws1) (ww ws2)', h=self.num_heads,
-                         d=C//self.num_heads, hh=Hp//self.ws, ww=Wp//self.ws, ws1=self.ws, ws2=self.ws)
+        attn = attn.reshape(B, hh, ww, self.num_heads, self.ws, self.ws, C // self.num_heads)
+        attn = attn.permute(0, 3, 6, 1, 4, 2, 5).reshape(B, C, Hp, Wp)
 
         attn = attn[:, :, :H, :W]
 
@@ -359,8 +417,9 @@ class UNetFormer(nn.Module):
                  ):
         super().__init__()
 
-        self.backbone = timm.create_model(backbone_name, features_only=True, output_stride=32,
-                                          out_indices=(1, 2, 3, 4), pretrained=pretrained)
+        if backbone_name != 'swsl_resnet18':
+            raise ValueError(f'仅支持已打包的 swsl_resnet18 兼容骨干，收到: {backbone_name}')
+        self.backbone = _ResNet18Features()
         encoder_channels = self.backbone.feature_info.channels()
 
         self.decoder = Decoder(encoder_channels, decode_channels, dropout, window_size, num_classes)

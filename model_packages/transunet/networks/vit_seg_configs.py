@@ -1,11 +1,21 @@
-import ml_collections
+class ConfigDict(dict):
+    """Small attribute-access mapping used by the packaged model config."""
+
+    def __getattr__(self, name):
+        try:
+            return self[name]
+        except KeyError as error:
+            raise AttributeError(name) from error
+
+    def __setattr__(self, name, value):
+        self[name] = value
 
 def get_b16_config():
     """Returns the ViT-B/16 configuration."""
-    config = ml_collections.ConfigDict()
-    config.patches = ml_collections.ConfigDict({'size': (16, 16)})
+    config = ConfigDict()
+    config.patches = ConfigDict({'size': (16, 16)})
     config.hidden_size = 768
-    config.transformer = ml_collections.ConfigDict()
+    config.transformer = ConfigDict()
     config.transformer.mlp_dim = 3072
     config.transformer.num_heads = 12
     config.transformer.num_layers = 12
@@ -26,10 +36,10 @@ def get_b16_config():
 
 def get_testing():
     """Returns a minimal configuration for testing."""
-    config = ml_collections.ConfigDict()
-    config.patches = ml_collections.ConfigDict({'size': (16, 16)})
+    config = ConfigDict()
+    config.patches = ConfigDict({'size': (16, 16)})
     config.hidden_size = 1
-    config.transformer = ml_collections.ConfigDict()
+    config.transformer = ConfigDict()
     config.transformer.mlp_dim = 1
     config.transformer.num_heads = 1
     config.transformer.num_layers = 1
@@ -43,7 +53,7 @@ def get_r50_b16_config():
     """Returns the Resnet50 + ViT-B/16 configuration."""
     config = get_b16_config()
     config.patches.grid = (16, 16)
-    config.resnet = ml_collections.ConfigDict()
+    config.resnet = ConfigDict()
     config.resnet.num_layers = (3, 4, 9)
     config.resnet.width_factor = 1
 
@@ -68,10 +78,10 @@ def get_b32_config():
 
 def get_l16_config():
     """Returns the ViT-L/16 configuration."""
-    config = ml_collections.ConfigDict()
-    config.patches = ml_collections.ConfigDict({'size': (16, 16)})
+    config = ConfigDict()
+    config.patches = ConfigDict({'size': (16, 16)})
     config.hidden_size = 1024
-    config.transformer = ml_collections.ConfigDict()
+    config.transformer = ConfigDict()
     config.transformer.mlp_dim = 4096
     config.transformer.num_heads = 16
     config.transformer.num_layers = 24
@@ -93,7 +103,7 @@ def get_r50_l16_config():
     """Returns the Resnet50 + ViT-L/16 configuration. customized """
     config = get_l16_config()
     config.patches.grid = (16, 16)
-    config.resnet = ml_collections.ConfigDict()
+    config.resnet = ConfigDict()
     config.resnet.num_layers = (3, 4, 9)
     config.resnet.width_factor = 1
 
@@ -115,10 +125,10 @@ def get_l32_config():
 
 def get_h14_config():
     """Returns the ViT-L/16 configuration."""
-    config = ml_collections.ConfigDict()
-    config.patches = ml_collections.ConfigDict({'size': (14, 14)})
+    config = ConfigDict()
+    config.patches = ConfigDict({'size': (14, 14)})
     config.hidden_size = 1280
-    config.transformer = ml_collections.ConfigDict()
+    config.transformer = ConfigDict()
     config.transformer.mlp_dim = 5120
     config.transformer.num_heads = 16
     config.transformer.num_layers = 32
