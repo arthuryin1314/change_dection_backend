@@ -39,6 +39,18 @@ MODELS = {
         "files": ["adapter.py", "config.json", "environment.yml", "manifest.yml", "land_cover_adapter_contract.py",
                   "networks/__init__.py", "networks/vit_seg_configs.py", "networks/vit_seg_modeling.py", "networks/vit_seg_modeling_resnet_skip.py"],
     },
+    "afenet": {
+        "title": "AFENet", "weight": "best_epoch_weights.pth",
+        "sha256": "e8bcb931bb32e65e1c4582fef938a4fc23a67fed5f4489dfe86c9695e21db266",
+        "files": ["adapter.py", "config.json", "environment.yml", "manifest.yml", "land_cover_adapter_contract.py",
+                  "model/__init__.py", "model/AFENet.py", "model/AFSIM.py", "model/Attention.py", "model/tensor_ops.py"],
+    },
+    "deepkanseg": {
+        "title": "DeepKANSeg", "weight": "best_miou_weights.pth",
+        "sha256": "2666bf46ef0037a143930b90e64bbf24ec5cdd0b6df20b9590c40f58ffc53589",
+        "files": ["adapter.py", "config.json", "environment.yml", "manifest.yml", "land_cover_adapter_contract.py",
+                  "deepkan_model/__init__.py", "deepkan_model/deepKAN_ResNet.py", "deepkan_model/kan.py"],
+    },
 }
 
 

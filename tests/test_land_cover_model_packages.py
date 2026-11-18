@@ -11,7 +11,7 @@ from schemas.model_manifest import ModelManifest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-MODELS = ("da_dlv3", "unet", "unetformer", "transunet")
+MODELS = ("da_dlv3", "unet", "unetformer", "transunet", "afenet", "deepkanseg")
 
 
 @pytest.mark.parametrize("name", MODELS)
@@ -48,13 +48,10 @@ def test_adapter_returns_six_class_probabilities_without_mutating_runner_block(n
     adapter.device = torch.device("cpu")
     source = np.array([[[[0.0, 0.5], [1.0, 0.25]], [[0.0, 0.5], [1.0, 0.25]], [[0.0, 0.5], [1.0, 0.25]]]], dtype=np.float32)
     original = source.copy()
-    if name == "unetformer":
-        adapter.predict(source)
-    else:
-        result = adapter.predict(source)
-        assert result.shape == (1, 6, 2, 2)
-        assert result.dtype == np.float32
-        np.testing.assert_allclose(result.sum(axis=1), 1, atol=1e-6)
+    result = adapter.predict(source)
+    assert result.shape == (1, 6, 2, 2)
+    assert result.dtype == np.float32
+    np.testing.assert_allclose(result.sum(axis=1), 1, atol=1e-6)
     np.testing.assert_array_equal(source, original)
 
 

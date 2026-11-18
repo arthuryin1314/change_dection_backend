@@ -1,0 +1,8 @@
+{
+  "source": "模型库/地物识别模型库/地物识别模型库/6. AFENet/AFENet-main",
+  "weights": {
+    "path": "logs/voc2025/best_epoch_weights.pth",
+    "sha256": "e8bcb931bb32e65e1c4582fef938a4fc23a67fed5f4489dfe86c9695e21db266"
+  },
+  "source_changes": "仅保留 AFENet 前向与 ImageNet 块归一化；GeoTIFF 读写、切片、重叠融合和分类掩膜输出由 rs_runner 负责。"
+}
