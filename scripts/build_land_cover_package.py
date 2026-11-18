@@ -99,7 +99,8 @@ def main():
     parser.add_argument("--weights", type=Path, required=True)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    output = ROOT / ".tmp" / "ticket65" / (args.model + "-1.0.0.zip") if args.output is None else args.output
+    ticket_dir = "ticket66" if args.model in {"afenet", "deepkanseg"} else "ticket65"
+    output = ROOT / ".tmp" / ticket_dir / (args.model + "-1.0.0.zip") if args.output is None else args.output
     print(json.dumps({"output": str(output.resolve()), **build_package(args.model, args.weights, output)}, ensure_ascii=False, indent=2))
 
 
