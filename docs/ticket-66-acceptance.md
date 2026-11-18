@@ -12,8 +12,8 @@ AFENet 和 DeepKANSeg 各自作为独立的 `land-cover` 模型包接入统一�
 
 | 模型 | ZIP | 权重 SHA256 | `package_sha256` | ZIP 文件 SHA256 |
 |---|---|---|---|---|
-| AFENet | `E:/change_detection/模型库/地物识别模型库/地物识别模型库/6. AFENet/AFENet-main/afenet-1.0.0.zip` | `e8bcb931bb32e65e1c4582fef938a4fc23a67fed5f4489dfe86c9695e21db266` | `5c0f4e36fb1c0708002f43b52f3d54bf3f332ba818c7a01d4f65c28fb26bc03d` | `2825a2389b24bbdac010629f94a4f91e6b4c7b818cfe961eba8461e23f4ba254` |
-| DeepKANSeg | `E:/change_detection/模型库/地物识别模型库/地物识别模型库/7. DeepKANSeg/DeepKANSeg/deepkanseg-1.0.0.zip` | `2666bf46ef0037a143930b90e64bbf24ec5cdd0b6df20b9590c40f58ffc53589` | `c2156960adea78cd049bab92cf26231240af2803e8adca16f688e4c2ef2c24e5` | `0307978772456836e1e6750af8a890d2f70e46e32ea8ea2e59e32c64e2a018b1` |
+| AFENet | `E:/change_detection/模型库/地物识别模型库/地物识别模型库/6. AFENet/AFENet-main/afenet-1.0.0.zip` | `e8bcb931bb32e65e1c4582fef938a4fc23a67fed5f4489dfe86c9695e21db266` | `69fe24dc9338a555b40a8f2799dc7449f82dd5cc8bd2ebf3e57e1b08048a9683` | `663ebaf1a9b22d80bcd4e252645a16403c021306ed374b34c668da32e12de5f4` |
+| DeepKANSeg | `E:/change_detection/模型库/地物识别模型库/地物识别模型库/7. DeepKANSeg/DeepKANSeg/deepkanseg-1.0.0.zip` | `2666bf46ef0037a143930b90e64bbf24ec5cdd0b6df20b9590c40f58ffc53589` | `37e64909bbed55303fbc14650f2abcf21c319c553ab8957cbf7061a2ead62619` | `971c9da62dc57894098aee7e647ea1e92b14d485e75d1e60c409a31ce0e50b52` |
 
 两份包的 `dependency_sha256` 都是 `1b945353377e56f997f9edb8b9b1ca1fb1cb49b4d874980b7bfe9490e7e43f24`，对应 `torch271-cu128` 已批准运行环境。重新构包时使用：
 
