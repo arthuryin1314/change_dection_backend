@@ -1,0 +1,8 @@
+{
+  "source": "模型库/地物识别模型库/地物识别模型库/5. SAM_RS/SAM_RS",
+  "weights": {
+    "path": "results_VOC2025/last.pth",
+    "sha256": "2860d0fb9a288590df023ec76f51578ba7a83f030ea0296b870a3872f284b68c"
+  },
+  "source_changes": "复用 SAM_RS 的 VOC2025 六类 UNetFormer checkpoint；适配器仅负责权重加载、CUDA 前向和六类概率输出，GeoTIFF 读取、切片、重叠融合与分类掩膜输出由 rs_runner 负责。"
+}

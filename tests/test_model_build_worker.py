@@ -7,9 +7,58 @@ import pytest
 import psycopg2
 
 from tests.test_model_package_upload_postgres import _sessions, upload, uploads  # noqa: F401
+from tests.model_package_fixtures import valid_manifest
 
 pytest_plugins = ("tests.test_system_model_catalog_postgres",)
 pytestmark = pytest.mark.skipif(os.environ.get("RUN_POSTGRES_INTEGRATION") != "1", reason="需要隔离 PostgreSQL")
+
+
+def test_sam_rs_validation_failure_is_recorded_and_does_not_block_next_model(uploads):
+    from model_worker.runtime import RuntimeFailure
+    from model_worker.worker import BuildWorker
+
+    connection, client, _, store = uploads
+    sam_manifest = valid_manifest(
+        version="1.0.0",
+        tile_size=512,
+        overlap=128,
+        resources={"cpu_cores": 4, "memory_mb": 8192, "gpu_count": 1},
+        framework={"name": "pytorch", "version": "2.7.1"},
+        cuda="12.8",
+    )
+    sam = upload(client, sam_manifest, model_name="SAM_RS").json()["data"]
+    other = upload(client, valid_manifest(version="1.0.0"), model_name="另一个地物模型").json()["data"]
+    engine, sessions = _sessions(connection)
+
+    class Runtime:
+        def prepare(self, manifest, dependency_sha256, pinned_digest):
+            return "sha256:" + "a" * 64, "synthetic environment"
+
+        def validate(self, manifest, image_digest, workspace, name):
+            if manifest.resources.memory_mb == 8192:
+                raise RuntimeFailure("SAM_RS_UNAVAILABLE", "SAM_RS 暂不兼容当前运行环境")
+            return {"valid_pixels": 62, "inputs": 1}, "synthetic validation passed"
+
+        def cleanup(self, name):
+            pass
+
+    async def process():
+        try:
+            worker = BuildWorker(sessions, store, Runtime(), store.root.parent / "jobs")
+            assert await worker.run_once()
+            assert await worker.run_once()
+        finally:
+            await engine.dispose()
+
+    asyncio.run(process())
+    sam_status = client.get(f'/api/models/{sam["model_id"]}/versions/{sam["version_id"]}/diagnostics').json()["data"]
+    other_status = client.get(f'/api/models/{other["model_id"]}/versions/{other["version_id"]}/diagnostics').json()["data"]
+    assert sam_status["status"] == "VALIDATION_FAILED"
+    assert sam_status["attempts"][0]["failure"] == {
+        "code": "SAM_RS_UNAVAILABLE",
+        "message": "SAM_RS 暂不兼容当前运行环境",
+    }
+    assert other_status["status"] == "AVAILABLE"
 
 
 def test_failed_validation_can_retry_same_assets_and_publish_with_private_diagnostics(uploads):
