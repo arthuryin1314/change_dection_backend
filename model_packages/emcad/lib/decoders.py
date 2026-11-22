@@ -3,8 +3,7 @@ import torch.nn as nn
 from functools import partial
 
 import math
-from timm.models.layers import trunc_normal_tf_
-from timm.models.helpers import named_apply
+from emcad_compat_timm import trunc_normal_tf_, named_apply
 
 
 def gcd(a, b):

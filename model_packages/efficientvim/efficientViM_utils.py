@@ -1,7 +1,7 @@
 import torch
 import torch.nn as nn
 # from timm.layers import SqueezeExcite
-from timm.models.layers import SqueezeExcite
+from efficientvim_compat_timm import SqueezeExcite
 
 class LayerNorm2D(nn.Module):
     """LayerNorm for channels of 2D tensor(B C H W)"""

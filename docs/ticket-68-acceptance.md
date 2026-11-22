@@ -10,10 +10,10 @@ WSSNet_Tiny、EMCAD、SelfReg-UNet 和 EfficientViM 已分别接入统一的单�
 
 | 模型 | ZIP | 权重 SHA256 | `package_sha256` | ZIP 文件 SHA256 | `dependency_sha256` |
 |---|---|---|---|---|---|
-| WSSNet_Tiny | `E:/change_detection/模型库/地物识别模型库/地物识别模型库/8. WSSNet_Tiny/WSSNet_Tiny/wssnet_tiny-1.0.0.zip` | `058fb12556c29e66c5f8b2b7a7e2cad3d5da814b7f8fa90507208ad7e96a86ba` | `e299b00015d1cdc3779bca4d6d28bb7fe25764ad01433994d7cfc2a4aee223c1` | `51f385985df4e4d352741f486ce9e8ef462e42cba83c867eef130a643b4ad920` | `9f02cc6fc933ed269d3d4cd3548b70305128178b298ddf82f84120895487a9fd` |
-| EMCAD | `E:/change_detection/模型库/地物识别模型库/地物识别模型库/9. EMCAD/EMCAD/emcad-1.0.0.zip` | `770aadfad5e6511f9c556fa1af04b6a9f8feee712f6cedd5f5dab3bc2020c801` | `8642950c1ca8e357d475dd3527a0e57928059e93df0e301e9f3282652febccc6` | `5b4aea180b1d4b42c4ecae76f0d278bfcf0f0abbad8d42ea0af85537d5b2a76c` | `7bc35746b4edb287f1b56b10ec615e58259ef65f24fec706f1ae6e93d97dd5ac` |
-| SelfReg-UNet | `E:/change_detection/模型库/地物识别模型库/地物识别模型库/10. SelfReg-UNet/SelfReg-UNet/selfreg_unet-1.0.0.zip` | `faa201800f2212d734af9af69f94e4b784955953e6d06ada694e4f2175606c0b` | `c68494d898c46bebd4439ac0118cfed29b6e6196c115b9dd10ae8c4508eb8e38` | `5675be581761e2151e550e3e9721fbf165f05f09d795c65308c496058224bfa8` | `729996b8c70b5eda162e4baac2828a5d78855aec7df0527e67b3abbe767e5b23` |
-| EfficientViM | `E:/change_detection/模型库/地物识别模型库/地物识别模型库/11. EfficientViM/EfficientViM/efficientvim-1.0.0.zip` | `085eedf21076a3109220af60ec7680821455b31fd186ec9a9bc518cf83a8a3c1` | `87bf29481b7143cfd98f28bfe14e441bbf408159f996b3239c0dfa43d493fc89` | `8bb2eb63f31c006b6abc96135866a3c6606dc279308602e3cdf834fbbb0349c7` | `2ca8061e84404b302302ff4356573249b12c41bc93579b1a700f2990730dd1de` |
+| WSSNet_Tiny | `E:/change_detection/模型库/地物识别模型库/地物识别模型库/8. WSSNet_Tiny/WSSNet_Tiny/wssnet_tiny-1.0.0.zip` | `058fb12556c29e66c5f8b2b7a7e2cad3d5da814b7f8fa90507208ad7e96a86ba` | `92b0cc4d882abab99e88387aa605fe5eca5e9287a0d4ba90611592898e7e68e2` | `e168fc8ff6dc79dc201d9d1449124e40f6f8ca7ce427c581db8ee39364250e42` | `1b945353377e56f997f9edb8b9b1ca1fb1cb49b4d874980b7bfe9490e7e43f24` |
+| EMCAD | `E:/change_detection/模型库/地物识别模型库/地物识别模型库/9. EMCAD/EMCAD/emcad-1.0.0.zip` | `770aadfad5e6511f9c556fa1af04b6a9f8feee712f6cedd5f5dab3bc2020c801` | `e56a082002559ce1b0777391c334b7ee7fd1cdc62235acc98120e2060354b55a` | `e3bbf25536baa66441ff62befbe7afec5da60a97c0503a9c35feb6839da25ed6` | `1b945353377e56f997f9edb8b9b1ca1fb1cb49b4d874980b7bfe9490e7e43f24` |
+| SelfReg-UNet | `E:/change_detection/模型库/地物识别模型库/地物识别模型库/10. SelfReg-UNet/SelfReg-UNet/selfreg_unet-1.0.0.zip` | `faa201800f2212d734af9af69f94e4b784955953e6d06ada694e4f2175606c0b` | `8d7b0d899643322c38c5cab38f482042d724941202588e328e8346185bda0303` | `38aaec93a47e9b22aa36fca40d927f183006691f405d92c626cbe16343b6f82a` | `1b945353377e56f997f9edb8b9b1ca1fb1cb49b4d874980b7bfe9490e7e43f24` |
+| EfficientViM | `E:/change_detection/模型库/地物识别模型库/地物识别模型库/11. EfficientViM/EfficientViM/efficientvim-1.0.0.zip` | `085eedf21076a3109220af60ec7680821455b31fd186ec9a9bc518cf83a8a3c1` | `31e49e52de1ab29149a764f0c6db878684550cfafe642d744542fda2bd7cfd53` | `e5806bf3637a2ffdec3b4593f75f9202a10d163341c45ae80ce9a8091986f8ee` | `1b945353377e56f997f9edb8b9b1ca1fb1cb49b4d874980b7bfe9490e7e43f24` |
 
 ## 自动验证
 
@@ -33,7 +33,7 @@ npm run type-check
 npm run build
 ```
 
-当前环境没有 mmcv/mmseg、Docker、PostgreSQL 和 CUDA GPU。EfficientViM 的实际模型加载和四模型正式 Worker 验收需要批准的隔离运行环境。
+四个模型包已移除对运行镜像外部 `timm`、`einops`、mmcv 和 mmseg 的运行时依赖，四份环境声明哈希统一为已批准的 `torch271-cu128` profile。当前本机仍缺少 Docker、PostgreSQL 和 CUDA GPU，正式 Worker 验收需要批准的隔离运行环境。
 
 ## 手动验收
 

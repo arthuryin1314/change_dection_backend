@@ -1,8 +1,12 @@
 import torch
 import torch.nn as nn
 import torch.utils.checkpoint as checkpoint
-from einops import rearrange
-from timm.models.layers import DropPath, to_2tuple, trunc_normal_
+from selfreg_compat_timm import DropPath, to_2tuple, trunc_normal_
+
+
+def rearrange_pixel_expand(value, scale, channels):
+    batch, height, width, _ = value.shape
+    return value.view(batch, height, width, scale, scale, channels).permute(0, 1, 3, 2, 4, 5).contiguous()
 
 
 class Mlp(nn.Module):
@@ -350,7 +354,7 @@ class PatchExpand(nn.Module):
         assert L == H * W, "input feature has wrong size"
 
         x = x.view(B, H, W, C)
-        x = rearrange(x, 'b h w (p1 p2 c)-> b (h p1) (w p2) c', p1=2, p2=2, c=C//4)
+        x = rearrange_pixel_expand(x, 2, C // 4).view(B, H * 2, W * 2, C // 4)
         x = x.view(B,-1,C//4)
         x= self.norm(x)
 
@@ -376,7 +380,9 @@ class FinalPatchExpand_X4(nn.Module):
         assert L == H * W, "input feature has wrong size"
 
         x = x.view(B, H, W, C)
-        x = rearrange(x, 'b h w (p1 p2 c)-> b (h p1) (w p2) c', p1=self.dim_scale, p2=self.dim_scale, c=C//(self.dim_scale**2))
+        x = rearrange_pixel_expand(x, self.dim_scale, C // (self.dim_scale ** 2)).view(
+            B, H * self.dim_scale, W * self.dim_scale, C // (self.dim_scale ** 2)
+        )
         x = x.view(B,-1,self.output_dim)
         x= self.norm(x)
 

@@ -110,3 +110,25 @@ def test_wssnet_adapter_restores_runner_tile_shape(monkeypatch):
 
     assert result.shape == (1, 6, 512, 512)
     np.testing.assert_allclose(result.sum(axis=1), 1, atol=1e-6)
+
+
+@pytest.mark.parametrize("name,compat", [
+    ("emcad", "emcad_compat_timm.py"),
+    ("selfreg_unet", "selfreg_compat_timm.py"),
+    ("efficientvim", "efficientvim_compat_timm.py"),
+])
+def test_issue68_packages_vendor_missing_runtime_helpers(monkeypatch, tmp_path, name, compat):
+    from scripts import build_land_cover_package as builder
+
+    weights = tmp_path / f"{name}.pth"
+    weights.write_bytes(b"test weights")
+    digest = hashlib.sha256(weights.read_bytes()).hexdigest()
+    monkeypatch.setitem(builder.MODELS[name], "sha256", digest)
+
+    output = tmp_path / f"{name}.zip"
+    package = builder.build_package(name, weights, output)
+
+    assert package["dependency_sha256"] == "1b945353377e56f997f9edb8b9b1ca1fb1cb49b4d874980b7bfe9490e7e43f24"
+    with ZipFile(output) as archive:
+        assert compat in archive.namelist()
+        assert "environment.yml" in archive.namelist()

@@ -4,3 +4,4 @@ dependencies:
   - pytorch=2.7.1
   - cuda=12.8
   - numpy=2.4.6
+  - torchvision=0.22.1

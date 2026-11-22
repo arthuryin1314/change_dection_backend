@@ -61,14 +61,14 @@ MODELS = {
     "emcad": {
         "title": "EMCAD", "weight": "emcad_best.pth",
         "sha256": "770aadfad5e6511f9c556fa1af04b6a9f8feee712f6cedd5f5dab3bc2020c801",
-        "files": ["adapter.py", "config.json", "environment.yml", "manifest.yml", "land_cover_adapter_contract.py"] +
+        "files": ["adapter.py", "config.json", "environment.yml", "manifest.yml", "land_cover_adapter_contract.py", "emcad_compat_timm.py"] +
                  [path.relative_to(ROOT / "model_packages" / "emcad").as_posix()
                   for path in (ROOT / "model_packages" / "emcad").rglob("lib/*.py")],
     },
     "selfreg_unet": {
         "title": "SelfReg-UNet", "weight": "selfreg_unet_best.pth",
         "sha256": "faa201800f2212d734af9af69f94e4b784955953e6d06ada694e4f2175606c0b",
-        "files": ["adapter.py", "config.json", "environment.yml", "manifest.yml", "land_cover_adapter_contract.py"] +
+        "files": ["adapter.py", "config.json", "environment.yml", "manifest.yml", "land_cover_adapter_contract.py", "selfreg_compat_timm.py"] +
                  [path.relative_to(ROOT / "model_packages" / "selfreg_unet").as_posix()
                   for path in (ROOT / "model_packages" / "selfreg_unet").rglob("network/*.py")],
     },
@@ -76,7 +76,7 @@ MODELS = {
         "title": "EfficientViM", "weight": "efficientvim_best.pth",
         "sha256": "085eedf21076a3109220af60ec7680821455b31fd186ec9a9bc518cf83a8a3c1",
         "files": ["adapter.py", "config.json", "environment.yml", "manifest.yml", "land_cover_adapter_contract.py",
-                  "efficientViM.py", "efficientViM_utils.py", "configs/efficientvim.py"],
+                  "efficientvim_compat_timm.py", "efficientvim_compat_mm.py", "efficientViM.py", "efficientViM_utils.py", "configs/efficientvim.py"],
     },
 }
 

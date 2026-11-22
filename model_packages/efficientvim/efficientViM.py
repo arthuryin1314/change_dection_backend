@@ -1,9 +1,8 @@
-from timm.models.vision_transformer import trunc_normal_
-from mmseg.models.builder import BACKBONES
+from efficientvim_compat_timm import trunc_normal_
+from efficientvim_compat_mm import BACKBONES, get_root_logger, load_checkpoint
 import torch.nn as nn
 import torch
-from mmseg.utils import get_root_logger
-from mmcv.runner import _load_checkpoint
+_load_checkpoint = load_checkpoint
 from torch.nn.modules.batchnorm import _BatchNorm
 
 from efficientViM_utils import LayerNorm1D, LayerNorm2D, ConvLayer1D, ConvLayer2D, FFN, Stem, PatchMerging
