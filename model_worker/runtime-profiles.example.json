@@ -7,7 +7,11 @@
       "cuda": "12.8",
       "dependency_sha256": [
         "9031c1a51ec82377fab3b67176ae74923fdfb130d5c97c7e8c201025aa72a9a9",
-        "1b945353377e56f997f9edb8b9b1ca1fb1cb49b4d874980b7bfe9490e7e43f24"
+        "1b945353377e56f997f9edb8b9b1ca1fb1cb49b4d874980b7bfe9490e7e43f24",
+        "9f02cc6fc933ed269d3d4cd3548b70305128178b298ddf82f84120895487a9fd",
+        "7bc35746b4edb287f1b56b10ec615e58259ef65f24fec706f1ae6e93d97dd5ac",
+        "729996b8c70b5eda162e4baac2828a5d78855aec7df0527e67b3abbe767e5b23",
+        "2ca8061e84404b302302ff4356573249b12c41bc93579b1a700f2990730dd1de"
       ],
       "build_context": null,
       "architectures": ["sm_75", "sm_80", "sm_86", "sm_90", "sm_100", "sm_120"],

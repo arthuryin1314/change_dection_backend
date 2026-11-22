@@ -1,5 +1,6 @@
 """Approved environment and hardware constraints at the runtime boundary."""
 from io import BytesIO
+from pathlib import Path
 import subprocess
 
 import pytest
@@ -8,6 +9,27 @@ from model_worker.config import WorkerConfig
 from model_worker.runtime import DockerRuntime, RuntimeFailure
 from services.model_packages import parse_model_package
 from tests.worker_fixtures import DEPENDENCY_HASH, GPU_IMAGE, gpu_config, gpu_package
+
+
+ISSUE68_DEPENDENCY_HASHES = (
+    "9f02cc6fc933ed269d3d4cd3548b70305128178b298ddf82f84120895487a9fd",
+    "7bc35746b4edb287f1b56b10ec615e58259ef65f24fec706f1ae6e93d97dd5ac",
+    "729996b8c70b5eda162e4baac2828a5d78855aec7df0527e67b3abbe767e5b23",
+    "2ca8061e84404b302302ff4356573249b12c41bc93579b1a700f2990730dd1de",
+)
+
+
+@pytest.mark.parametrize("dependency_sha256", ISSUE68_DEPENDENCY_HASHES)
+def test_issue68_package_dependencies_are_approved(dependency_sha256):
+    config = WorkerConfig.read(Path("model_worker/runtime-profiles.example.json"))
+    matches = [
+        profile for profile in config.profiles
+        if profile.framework.name == "pytorch"
+        and profile.framework.version == "2.7.1"
+        and profile.cuda == "12.8"
+        and dependency_sha256 in profile.dependency_sha256
+    ]
+    assert len(matches) == 1
 
 
 @pytest.mark.parametrize("field,value", [("dependency", "0" * 64), ("framework", {"name": "pytorch", "version": "2.7.0"}), ("cuda", "12.6")])
