@@ -85,3 +85,28 @@ def test_wssnet_builder_includes_nested_model_sources(monkeypatch, tmp_path):
         names = set(archive.namelist())
     assert "models/modules/state_space.py" in names
     assert "models/modules/wavelet.py" in names
+
+
+def test_wssnet_adapter_restores_runner_tile_shape(monkeypatch):
+    torch = pytest.importorskip("torch")
+    folder = ROOT / "model_packages" / "wssnet_tiny"
+    spec = importlib.util.spec_from_file_location("wssnet_tile_shape_adapter", folder / "adapter.py")
+    module = importlib.util.module_from_spec(spec)
+    monkeypatch.syspath_prepend(str(ROOT / "model_packages"))
+    monkeypatch.syspath_prepend(str(folder))
+    spec.loader.exec_module(module)
+
+    class HalfResolutionLogits(torch.nn.Module):
+        def forward(self, batch):
+            height, width = batch.shape[-2:]
+            return torch.zeros((batch.shape[0], 6, height // 2, width // 2), device=batch.device)
+
+    adapter = module.ModelAdapter()
+    adapter.model = HalfResolutionLogits()
+    adapter.device = torch.device("cpu")
+    source = np.zeros((1, 3, 512, 512), dtype=np.float32)
+
+    result = adapter.predict(source)
+
+    assert result.shape == (1, 6, 512, 512)
+    np.testing.assert_allclose(result.sum(axis=1), 1, atol=1e-6)

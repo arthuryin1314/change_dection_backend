@@ -7,6 +7,7 @@ import sys
 
 import numpy as np
 import torch
+import torch.nn.functional as F
 
 from land_cover_adapter_contract import logits_to_probabilities
 
@@ -48,4 +49,6 @@ class ModelAdapter:
         tensor = torch.from_numpy(values.copy()).to(self.device)
         with torch.inference_mode():
             logits = self.model(tensor)
+        if logits.shape[-2:] != tensor.shape[-2:]:
+            logits = F.interpolate(logits, size=tensor.shape[-2:], mode="bilinear", align_corners=False)
         return logits_to_probabilities(logits)
