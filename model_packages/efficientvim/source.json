@@ -1,0 +1,8 @@
+{
+  "source": "模型库/地物识别模型库/地物识别模型库/四模型独立训练包_20261015/EfficientViM-main/segmentation",
+  "weights": {
+    "path": "EfficientViM-main/weights/VOC2025/best_mIoU_iter_4503.pth",
+    "sha256": "085eedf21076a3109220af60ec7680821455b31fd186ec9a9bc518cf83a8a3c1"
+  },
+  "source_changes": "保留 EfficientViM 原生 MMSeg EncoderDecoder 推理与六类概率输出；GeoTIFF 读写、切片、重叠融合和分类掩膜输出由 rs_runner 负责。"
+}

@@ -1,0 +1,8 @@
+{
+  "source": "模型库/地物识别模型库/地物识别模型库/四模型独立训练包_20261015/SelfReg-UNet-main/src/train_acdc",
+  "weights": {
+    "path": "outputs_four_models/VOC2025/SelfReg-UNet/best.pth",
+    "sha256": "faa201800f2212d734af9af69f94e4b784955953e6d06ada694e4f2175606c0b"
+  },
+  "source_changes": "保留 SwinUnet 推理与六类概率输出；GeoTIFF 读写、切片、重叠融合和分类掩膜输出由 rs_runner 负责。"
+}

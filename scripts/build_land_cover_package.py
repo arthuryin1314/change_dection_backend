@@ -51,6 +51,33 @@ MODELS = {
         "files": ["adapter.py", "config.json", "environment.yml", "manifest.yml", "land_cover_adapter_contract.py",
                   "deepkan_model/__init__.py", "deepkan_model/deepKAN_ResNet.py", "deepkan_model/kan.py"],
     },
+    "wssnet_tiny": {
+        "title": "WSSNet_Tiny", "weight": "wssnet_tiny_best.pth",
+        "sha256": "058fb12556c29e66c5f8b2b7a7e2cad3d5da814b7f8fa90507208ad7e96a86ba",
+        "files": ["adapter.py", "config.json", "environment.yml", "manifest.yml", "land_cover_adapter_contract.py"] +
+                 [path.relative_to(ROOT / "model_packages" / "wssnet_tiny").as_posix()
+                  for path in (ROOT / "model_packages" / "wssnet_tiny").rglob("models/*.py")],
+    },
+    "emcad": {
+        "title": "EMCAD", "weight": "emcad_best.pth",
+        "sha256": "770aadfad5e6511f9c556fa1af04b6a9f8feee712f6cedd5f5dab3bc2020c801",
+        "files": ["adapter.py", "config.json", "environment.yml", "manifest.yml", "land_cover_adapter_contract.py"] +
+                 [path.relative_to(ROOT / "model_packages" / "emcad").as_posix()
+                  for path in (ROOT / "model_packages" / "emcad").rglob("lib/*.py")],
+    },
+    "selfreg_unet": {
+        "title": "SelfReg-UNet", "weight": "selfreg_unet_best.pth",
+        "sha256": "faa201800f2212d734af9af69f94e4b784955953e6d06ada694e4f2175606c0b",
+        "files": ["adapter.py", "config.json", "environment.yml", "manifest.yml", "land_cover_adapter_contract.py"] +
+                 [path.relative_to(ROOT / "model_packages" / "selfreg_unet").as_posix()
+                  for path in (ROOT / "model_packages" / "selfreg_unet").rglob("network/*.py")],
+    },
+    "efficientvim": {
+        "title": "EfficientViM", "weight": "efficientvim_best.pth",
+        "sha256": "085eedf21076a3109220af60ec7680821455b31fd186ec9a9bc518cf83a8a3c1",
+        "files": ["adapter.py", "config.json", "environment.yml", "manifest.yml", "land_cover_adapter_contract.py",
+                  "efficientViM.py", "efficientViM_utils.py", "configs/efficientvim.py"],
+    },
 }
 
 
@@ -99,7 +126,8 @@ def main():
     parser.add_argument("--weights", type=Path, required=True)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    ticket_dir = "ticket66" if args.model in {"afenet", "deepkanseg"} else "ticket65"
+    ticket_dir = "ticket68" if args.model in {"wssnet_tiny", "emcad", "selfreg_unet", "efficientvim"} \
+        else ("ticket66" if args.model in {"afenet", "deepkanseg"} else "ticket65")
     output = ROOT / ".tmp" / ticket_dir / (args.model + "-1.0.0.zip") if args.output is None else args.output
     print(json.dumps({"output": str(output.resolve()), **build_package(args.model, args.weights, output)}, ensure_ascii=False, indent=2))
 

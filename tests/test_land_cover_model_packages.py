@@ -11,7 +11,10 @@ from schemas.model_manifest import ModelManifest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-MODELS = ("da_dlv3", "unet", "unetformer", "transunet", "afenet", "deepkanseg")
+MODELS = (
+    "da_dlv3", "unet", "unetformer", "transunet", "afenet", "deepkanseg",
+    "wssnet_tiny", "emcad", "selfreg_unet", "efficientvim",
+)
 
 
 @pytest.mark.parametrize("name", MODELS)
