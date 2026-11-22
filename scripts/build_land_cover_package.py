@@ -56,7 +56,7 @@ MODELS = {
         "sha256": "058fb12556c29e66c5f8b2b7a7e2cad3d5da814b7f8fa90507208ad7e96a86ba",
         "files": ["adapter.py", "config.json", "environment.yml", "manifest.yml", "land_cover_adapter_contract.py"] +
                  [path.relative_to(ROOT / "model_packages" / "wssnet_tiny").as_posix()
-                  for path in (ROOT / "model_packages" / "wssnet_tiny").rglob("models/*.py")],
+                  for path in (ROOT / "model_packages" / "wssnet_tiny" / "models").rglob("*.py")],
     },
     "emcad": {
         "title": "EMCAD", "weight": "emcad_best.pth",

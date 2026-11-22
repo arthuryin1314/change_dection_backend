@@ -1,7 +1,9 @@
 """Contract tests for the four independently deployable land-cover packages."""
 
 import importlib.util
+import hashlib
 from pathlib import Path
+from zipfile import ZipFile
 
 import numpy as np
 import pytest
@@ -66,3 +68,20 @@ def test_builder_rejects_unverified_checkpoint(name, tmp_path):
     weights.write_bytes(b"not a production checkpoint")
     with pytest.raises(ValueError, match="生产权重 SHA256"):
         build_package(name, weights, tmp_path / f"{name}.zip")
+
+
+def test_wssnet_builder_includes_nested_model_sources(monkeypatch, tmp_path):
+    from scripts import build_land_cover_package as builder
+
+    weights = tmp_path / "wssnet.pth"
+    weights.write_bytes(b"test weights")
+    digest = hashlib.sha256(weights.read_bytes()).hexdigest()
+    monkeypatch.setitem(builder.MODELS["wssnet_tiny"], "sha256", digest)
+
+    output = tmp_path / "wssnet.zip"
+    builder.build_package("wssnet_tiny", weights, output)
+
+    with ZipFile(output) as archive:
+        names = set(archive.namelist())
+    assert "models/modules/state_space.py" in names
+    assert "models/modules/wavelet.py" in names
