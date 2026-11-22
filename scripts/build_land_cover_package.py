@@ -128,7 +128,7 @@ def main():
     args = parser.parse_args()
     ticket_dir = "ticket68" if args.model in {"wssnet_tiny", "emcad", "selfreg_unet", "efficientvim"} \
         else ("ticket66" if args.model in {"afenet", "deepkanseg"} else "ticket65")
-    output = ROOT / ".tmp" / ticket_dir / (args.model + "-1.0.0.zip") if args.output is None else args.output
+    output = ROOT / ".tmp" / ticket_dir / (args.model + "-1.0.1.zip") if args.output is None else args.output
     print(json.dumps({"output": str(output.resolve()), **build_package(args.model, args.weights, output)}, ensure_ascii=False, indent=2))
 
 
