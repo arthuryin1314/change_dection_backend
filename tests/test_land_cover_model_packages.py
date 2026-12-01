@@ -3,6 +3,8 @@
 import importlib.util
 import hashlib
 from pathlib import Path
+from shutil import copytree, ignore_patterns
+import sys
 from zipfile import ZipFile
 
 import numpy as np
@@ -85,6 +87,27 @@ def test_wssnet_builder_includes_nested_model_sources(monkeypatch, tmp_path):
         names = set(archive.namelist())
     assert "models/modules/state_space.py" in names
     assert "models/modules/wavelet.py" in names
+
+
+def test_cli_names_default_zip_after_packaged_manifest_version(tmp_path, monkeypatch):
+    from scripts import build_land_cover_package as builder
+
+    folder = tmp_path / "model_packages" / "wssnet_tiny"
+    copytree(ROOT / "model_packages" / "wssnet_tiny", folder, ignore=ignore_patterns("__pycache__"))
+    manifest_path = folder / "manifest.yml"
+    manifest = yaml.safe_load(manifest_path.read_text(encoding="utf-8"))
+    manifest["version"] = "2.3.4"
+    manifest_path.write_text(yaml.safe_dump(manifest), encoding="utf-8")
+    weights = tmp_path / "weight.pth"
+    weights.write_bytes(b"test weight")
+    monkeypatch.setitem(builder.MODELS["wssnet_tiny"], "sha256", hashlib.sha256(weights.read_bytes()).hexdigest())
+    monkeypatch.setattr(builder, "ROOT", tmp_path)
+    monkeypatch.setattr(sys, "argv", ["builder", "--model", "wssnet_tiny", "--weights", str(weights)])
+
+    builder.main()
+
+    with ZipFile(tmp_path / ".tmp/ticket68/wssnet_tiny-2.3.4.zip") as archive:
+        assert yaml.safe_load(archive.read("manifest.yml"))["version"] == "2.3.4"
 
 
 def test_wssnet_adapter_restores_runner_tile_shape(monkeypatch):

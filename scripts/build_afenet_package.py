@@ -3,7 +3,10 @@
 from argparse import ArgumentParser
 from pathlib import Path
 
-from build_land_cover_package import build_package
+if __package__:
+    from .build_land_cover_package import archive_filename, build_package
+else:
+    from build_land_cover_package import archive_filename, build_package
 
 
 def main():
@@ -11,7 +14,7 @@ def main():
     parser.add_argument("--weights", type=Path, required=True)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    output = args.output or Path(".tmp/ticket66/afenet-1.0.0.zip")
+    output = args.output or Path(".tmp/ticket66") / archive_filename("afenet")
     print(build_package("afenet", args.weights, output))
 
 

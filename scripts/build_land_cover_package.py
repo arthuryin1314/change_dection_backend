@@ -9,8 +9,11 @@ import sys
 from tempfile import NamedTemporaryFile
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from schemas.model_manifest import ModelManifest  # noqa: E402
 from services.model_packages import parse_model_package  # noqa: E402
 
 
@@ -81,6 +84,12 @@ MODELS = {
 }
 
 
+def archive_filename(model: str, *, stem: str | None = None) -> str:
+    source = ROOT / "model_packages" / model / "manifest.yml"
+    manifest = ModelManifest.model_validate(yaml.safe_load(source.read_text(encoding="utf-8")))
+    return f"{stem or model}-{manifest.version}.zip"
+
+
 def build_package(model: str, weights: Path, output: Path) -> dict:
     spec = MODELS[model]
     with weights.open("rb") as source:
@@ -128,7 +137,7 @@ def main():
     args = parser.parse_args()
     ticket_dir = "ticket68" if args.model in {"wssnet_tiny", "emcad", "selfreg_unet", "efficientvim"} \
         else ("ticket66" if args.model in {"afenet", "deepkanseg"} else "ticket65")
-    output = ROOT / ".tmp" / ticket_dir / (args.model + "-1.0.1.zip") if args.output is None else args.output
+    output = args.output or ROOT / ".tmp" / ticket_dir / archive_filename(args.model)
     print(json.dumps({"output": str(output.resolve()), **build_package(args.model, args.weights, output)}, ensure_ascii=False, indent=2))
 
 

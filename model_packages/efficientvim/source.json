@@ -4,5 +4,6 @@
     "path": "EfficientViM-main/weights/VOC2025/best_mIoU_iter_4503.pth",
     "sha256": "085eedf21076a3109220af60ec7680821455b31fd186ec9a9bc518cf83a8a3c1"
   },
-  "source_changes": "保留 EfficientViM 原生 MMSeg EncoderDecoder 推理与六类概率输出；GeoTIFF 读写、切片、重叠融合和分类掩膜输出由 rs_runner 负责。"
+  "training_config": "voc2025_multiclass_auto.py（生产权重 meta.config）",
+  "source_changes": "使用 PyTorch 复现原生 MMSeg EncoderDecoder、四级 FPN 和 FPNHead 的逐级双线性上采样，输出六类概率。GeoTIFF 读写、切片、重叠融合和分类掩膜输出由 rs_runner 负责。"
 }

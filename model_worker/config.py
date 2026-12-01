@@ -5,7 +5,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from schemas.model_manifest import Framework
+from schemas.model_manifest import Framework, ModelManifest
 
 Digest = Annotated[str, StringConstraints(pattern=r"^sha256:[0-9a-f]{64}$")]
 Hash = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
@@ -41,6 +41,15 @@ class WorkerConfig(BaseModel):
     shm_mb: int = Field(default=64, gt=0, le=1024)
     pids_limit: int = Field(default=128, gt=0, le=1024)
     max_output_mb: int = Field(default=4096, gt=0, le=1048576)
+
+    def matching_profiles(
+        self, manifest: ModelManifest, dependency_sha256: str | None, pinned_digest: str | None,
+    ) -> list[RuntimeProfile]:
+        return [profile for profile in self.profiles if (
+            profile.framework == manifest.framework and profile.cuda == manifest.cuda
+            and dependency_sha256 in profile.dependency_sha256
+            and (pinned_digest is None or profile.image_digest in (None, pinned_digest))
+        )]
 
     @classmethod
     def read(cls, path: Path):

@@ -1,5 +1,6 @@
 """EfficientViM adapter for the shared single-input land-cover runner."""
 
+from functools import partial
 from pathlib import Path
 import sys
 
@@ -59,13 +60,15 @@ class _FPN(nn.Module):
 class _FPNHead(nn.Module):
     def __init__(self):
         super().__init__()
+        # MMSeg FPNHead upsamples after each convolution above the finest level.
+        upsample = partial(nn.Upsample, scale_factor=2, mode="bilinear", align_corners=False)
         self.scale_heads = nn.ModuleList([
             nn.Sequential(_ConvBatchNorm(256, 128)),
-            nn.Sequential(_ConvBatchNorm(256, 128)),
-            nn.Sequential(_ConvBatchNorm(256, 128), nn.Identity(), _ConvBatchNorm(128, 128)),
+            nn.Sequential(_ConvBatchNorm(256, 128), upsample()),
+            nn.Sequential(_ConvBatchNorm(256, 128), upsample(), _ConvBatchNorm(128, 128), upsample()),
             nn.Sequential(
-                _ConvBatchNorm(256, 128), nn.Identity(), _ConvBatchNorm(128, 128),
-                nn.Identity(), _ConvBatchNorm(128, 128),
+                _ConvBatchNorm(256, 128), upsample(), _ConvBatchNorm(128, 128), upsample(),
+                _ConvBatchNorm(128, 128), upsample(),
             ),
         ])
         self.conv_seg = nn.Conv2d(128, 6, 1)

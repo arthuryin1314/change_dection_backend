@@ -54,10 +54,7 @@ class DockerRuntime:
         return self.prepare(manifest, dependency_sha256, image_digest)
 
     def prepare(self, manifest, dependency_sha256, pinned_digest):
-        profiles = [profile for profile in self.config.profiles if (
-            profile.framework == manifest.framework and profile.cuda == manifest.cuda
-            and dependency_sha256 in profile.dependency_sha256
-            and (pinned_digest is None or profile.image_digest is None or profile.image_digest == pinned_digest))]
+        profiles = self.config.matching_profiles(manifest, dependency_sha256, pinned_digest)
         if len(profiles) != 1:
             raise RuntimeFailure("ENVIRONMENT_NOT_APPROVED", "依赖哈希、框架、CUDA 或已绑定镜像未匹配唯一受控运行环境")
         profile = profiles[0]
