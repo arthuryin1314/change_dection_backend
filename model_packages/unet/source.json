@@ -1,0 +1,6 @@
+{
+  "source": "模型库/地物识别模型库/地物识别模型库/2. U-Net/unet-pytorch-main",
+  "weights": {"path": "logs_unet2025/best_epoch_weights.pth", "sha256": "99e5532d10117349d2a64f434549eb43ccb35db4bab57f31d0ebe49ff1919077"},
+  "evidence": {"normalization": "predict_large.py:predict_tile preprocess_input (RGB / 255)", "tiling": "predict_large.py tile_size=512 overlap=64"},
+  "source_changes": "仅保留模型前向和块内预处理；GeoTIFF 读写、整图拼接和颜色输出由 rs_runner 负责。"
+}

@@ -20,6 +20,7 @@ from crud import images as crud_images
 from crud import ml_models as crud_models
 from services.change_orchestration import schedule_change_orchestration
 from services.change_report import ReportError, build_change_report
+from services.inference_runtime import InferenceUnavailableError
 from utils.change_result_errors import (
     CHANGE_RESULT_NOT_RETRYABLE,
     REQUEST_ID_CONFLICT,
@@ -423,6 +424,7 @@ def _serialize_history_item(row) -> dict:
         "completed_at": _iso(row.completed_at),
         "calculated_at": _iso(row.calculated_at),
         "result_status": _history_result_status(row),
+        "model_available": row.source_model_id is not None,
         "before": _normalize_snapshot(row.before_snapshot),
         "after": _normalize_snapshot(row.after_snapshot),
     }
@@ -486,7 +488,9 @@ async def get_change_history(
             "变化历史结果数据不完整",
             {"result_id": result_id, "status": "INCOMPLETE"},
         )
-    return api_response(200, "查询成功", _serialize(row, row.request_id))
+    data = _serialize(row, row.request_id)
+    data["model_available"] = row.source_model_id is not None
+    return api_response(200, "查询成功", data)
 
 
 @router.get("/history/{result_id}/artifacts/{artifact_name}")
@@ -582,11 +586,21 @@ async def _claim(
     return api_response(202, "变化分析任务已接收", _serialize(claim.row, request_id))
 
 
+class ChangeDetectionDisabledError(InferenceUnavailableError):
+    error_code = "CHANGE_DETECTION_DISABLED"
+    message = "第一阶段暂不支持新建变化检测任务"
+
+
+def require_change_creation() -> None:
+    raise ChangeDetectionDisabledError()
+
+
 @router.post("")
 async def create_change_result(
     payload: CreateChangeResultRequest,
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
+    _creation_enabled: None = Depends(require_change_creation),
 ):
     user_id = current_user.id
     request_id = str(payload.request_id)
@@ -633,6 +647,7 @@ async def retry_change_result(
     payload: RetryChangeResultRequest,
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
+    _creation_enabled: None = Depends(require_change_creation),
 ):
     user_id = current_user.id
     original_request_id = str(request_id)

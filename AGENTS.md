@@ -87,3 +87,7 @@ The canonical triage labels use their default names: `needs-triage`, `needs-info
 ### Domain docs
 
 This is a single-context repository using root-level `CONTEXT.md` and `docs/adr/`. See `docs/agents/domain.md`.
+
+### Model artifacts
+
+模型包构建、重新打包或验收时，遵循 `docs/agents/model-artifacts.md`，将最终 ZIP 归档到模型库中对应模型目录，并核对 SHA256。

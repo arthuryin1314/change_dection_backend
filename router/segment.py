@@ -10,12 +10,18 @@ from typing import Annotated, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from PIL import Image
 from pydantic import BaseModel, Field, field_validator
+from pyproj.exceptions import CRSError as ProjectionError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.db_config import get_db
 from crud import images as crud_images
 from crud import ml_models as crud_ml_models
-from utils import deeplab_service
+from services.inference_runtime import (
+    InferenceRuntime,
+    InferenceUnavailableError,
+    ModelLoadError,
+    get_inference_runtime,
+)
 from utils.get_user_by_token import get_current_user
 from utils.response import success_response
 from utils.tif_reader import NoOverlapError, UnsupportedSrsError, _cap_dimensions, read_tif_rgb_window
@@ -97,8 +103,26 @@ async def segment_image(
     payload: SegmentRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user=Depends(get_current_user),
+    runtime: InferenceRuntime = Depends(get_inference_runtime),
 ):
     try:
+        runtime.ensure_available()
+        if runtime.uses_model_registry:
+            from utils.classification_render import render_classification_png, RenderBoundsError
+            row, _ = await runtime.submit(db, payload.image_id, payload.model_id, current_user.id)
+            row = await runtime.wait(db, row.id)
+            try:
+                png = await asyncio.to_thread(render_classification_png,
+                    row.classes_path, row.valid_mask_path, bbox=payload.bbox, width=payload.width,
+                    height=payload.height, srs=payload.srs,
+                    classes=payload.classes if payload.classes is not None else list(range(6)))
+            except RenderBoundsError as exc:
+                raise HTTPException(422, str(exc)) from exc
+            except ProjectionError as exc:
+                raise HTTPException(422, f"srs 不被支持: {payload.srs}") from exc
+            return success_response(message="识别成功", data={
+                "image": "data:image/png;base64," + base64.b64encode(png).decode("ascii"), "bbox": payload.bbox,
+            })
         image = await crud_images.get_image_by_id(db, payload.image_id, current_user.id)
         if image is None:
             raise HTTPException(status_code=404, detail="影像不存在")
@@ -138,14 +162,14 @@ async def segment_image(
 
         try:
             result_png = await asyncio.to_thread(
-                deeplab_service.segment_rgba_png,
+                runtime.segment_rgba_png,
                 tif_result.image,
                 payload.model_id,
                 model.weight_file_path,
                 payload.classes,
                 weight_sha256=model.weight_content_sha256,
             )
-        except deeplab_service.ModelLoadError as exc:
+        except ModelLoadError as exc:
             logger.warning(
                 "模型权重不兼容: model_id=%s weight_file_path=%s",
                 payload.model_id,
@@ -169,7 +193,7 @@ async def segment_image(
                 "bbox": payload.bbox,
             },
         )
-    except HTTPException:
+    except (HTTPException, InferenceUnavailableError):
         raise
     except Exception:
         logger.exception(

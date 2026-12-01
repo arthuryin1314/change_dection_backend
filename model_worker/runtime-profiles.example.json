@@ -1,0 +1,36 @@
+{
+  "profiles": [
+    {
+      "id": "torch271-cu128",
+      "image_digest": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7",
+      "framework": {"name": "pytorch", "version": "2.7.1"},
+      "cuda": "12.8",
+      "dependency_sha256": [
+        "9031c1a51ec82377fab3b67176ae74923fdfb130d5c97c7e8c201025aa72a9a9",
+        "1b945353377e56f997f9edb8b9b1ca1fb1cb49b4d874980b7bfe9490e7e43f24"
+      ],
+      "build_context": null,
+      "architectures": ["sm_75", "sm_80", "sm_86", "sm_90", "sm_100", "sm_120"],
+      "minimum_driver": {"Windows": "570.65", "Linux": "570.26"},
+      "minimum_free_mb": 2048
+    },
+    {
+      "id": "opencd110-torch271-cu128",
+      "image_digest": "sha256:01c37f01ce37de34856e4c53b153b352c8c571d845203922437d49a3e24d777b",
+      "framework": {"name": "pytorch", "version": "2.7.1"},
+      "cuda": "12.8",
+      "dependency_sha256": ["6f0cf7c63b98740059f7aabff0ff86d63fa00d99e2aaaad71d350ddc732113d5"],
+      "build_context": null,
+      "architectures": ["sm_75", "sm_80", "sm_86", "sm_90", "sm_100", "sm_120"],
+      "minimum_driver": {"Windows": "570.65", "Linux": "570.26"},
+      "minimum_free_mb": 2048
+    }
+  ],
+  "timeout_seconds": 90,
+  "build_timeout_seconds": 600,
+  "max_cpu_cores": 16,
+  "max_memory_mb": 16384,
+  "max_gpu_count": 1,
+  "shm_mb": 64,
+  "pids_limit": 128
+}

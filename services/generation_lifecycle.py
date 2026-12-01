@@ -1,8 +1,9 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import or_, update
+from sqlalchemy import exists, or_, update
 
 from models.classification_results import ClassificationResult
+from models.inference_jobs import InferenceJob
 from services.classification_generation import GenerationOutcome
 from services.identification_results import FAILED, LEASE_DURATION, PROCESSING, SUCCEEDED
 
@@ -16,6 +17,7 @@ async def recover_expired_processing_results(session_factory, *, now: datetime) 
         update(ClassificationResult)
         .where(
             ClassificationResult.status == PROCESSING,
+            ~exists().where(InferenceJob.result_id == ClassificationResult.id),
             or_(
                 ClassificationResult.lease_expires_at.is_(None),
                 ClassificationResult.lease_expires_at <= now,

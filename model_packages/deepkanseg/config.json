@@ -1,0 +1,1 @@
+{"decode_channels": 64, "dropout": 0.1, "backbone_name": "resnet18", "pretrained": false, "window_size": 8, "num_classes": 6}

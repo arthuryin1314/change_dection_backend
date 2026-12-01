@@ -1,0 +1,9 @@
+name: torch271-cu128
+dependencies:
+  - python=3.11.13
+  - pytorch=2.7.1
+  - cuda=12.8
+  - numpy=2.4.6
+  - rasterio=1.4.4
+  - pydantic=2.14.1
+  - pyyaml=6.0.3

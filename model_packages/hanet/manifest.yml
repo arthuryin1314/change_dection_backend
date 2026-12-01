@@ -1,0 +1,22 @@
+model_type: change-detection
+version: 1.0.0
+entrypoint: adapter:ModelAdapter
+inputs: 2
+classes:
+  - {id: 0, name: 未变化}
+  - {id: 1, name: 变化}
+class_mapping: [0, 1]
+threshold: 0.5
+output: {contract: change-detection-2/v1, dtype: uint8, nodata: 255, prediction: probabilities}
+input_bands: [1, 2, 3]
+input_dtype: float32
+normalization: {scale: 1, offset: 0}
+tile_size: 256
+overlap: 48
+size_divisor: 32
+batch_size: 1
+framework: {name: pytorch, version: 2.7.1}
+cuda: '12.8'
+resources: {cpu_cores: 2, memory_mb: 4096, gpu_count: 1}
+weights: [weights/best_mIoU_epoch_91.pth]
+configs: [config.json]

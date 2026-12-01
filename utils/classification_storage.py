@@ -1,5 +1,6 @@
 import shutil
 from dataclasses import dataclass
+from math import isfinite
 from pathlib import Path
 from typing import Callable
 from uuid import uuid4
@@ -8,7 +9,9 @@ import numpy as np
 import rasterio
 from affine import Affine
 from pyproj import CRS as PyprojCRS, Transformer
+from pyproj.exceptions import ProjError
 from rasterio.crs import CRS
+from rasterio.enums import Compression
 from rasterio.windows import Window
 
 
@@ -35,21 +38,33 @@ def _stored_paths(directory: Path) -> StoredClassification:
     )
 
 
-def _dataset_matches_grid(dataset, grid: RasterGrid) -> bool:
+def crs_matches_grid(actual_crs: CRS | None, grid: RasterGrid) -> bool:
+    """Compare GeoTIFF CRS in raster x/y coordinates, including GDAL rewrites.
+
+    The fallback preserves the existing sub-pixel grid check, but requires a
+    operation with reported accuracy zero, without a ballpark datum substitution.
+    """
+    if actual_crs is None:
+        return False
     expected_crs = CRS.from_user_input(grid.crs)
-    actual_epsg = dataset.crs.to_epsg()
+    actual_epsg = actual_crs.to_epsg()
     expected_epsg = expected_crs.to_epsg()
     crs_matches = (
         actual_epsg == expected_epsg
         if actual_epsg is not None and expected_epsg is not None
-        else dataset.crs == expected_crs
+        else actual_crs == expected_crs
     )
     if not crs_matches:
-        transformer = Transformer.from_crs(
-            PyprojCRS.from_wkt(expected_crs.to_wkt()),
-            PyprojCRS.from_wkt(dataset.crs.to_wkt()),
-            always_xy=True,
-        )
+        try:
+            transformer = Transformer.from_crs(
+                PyprojCRS.from_wkt(expected_crs.to_wkt()),
+                PyprojCRS.from_wkt(actual_crs.to_wkt()),
+                always_xy=True, allow_ballpark=False,
+            )
+        except ProjError:
+            return False
+        if transformer.accuracy != 0:
+            return False
         sample_pixels = (
             (0, 0),
             (grid.width / 2, grid.height / 2),
@@ -60,15 +75,20 @@ def _dataset_matches_grid(dataset, grid: RasterGrid) -> bool:
         for column, row in sample_pixels:
             x, y = grid.transform * (column, row)
             transformed_x, transformed_y = transformer.transform(x, y)
-            if abs(transformed_x - x) > tolerance or abs(transformed_y - y) > tolerance:
+            if (not isfinite(transformed_x) or not isfinite(transformed_y)
+                    or abs(transformed_x - x) > tolerance or abs(transformed_y - y) > tolerance):
                 crs_matches = False
                 break
+    return crs_matches
+
+
+def _dataset_matches_grid(dataset, grid: RasterGrid) -> bool:
     return (
         dataset.count == 1
         and dataset.dtypes == ("uint8",)
         and dataset.width == grid.width
         and dataset.height == grid.height
-        and crs_matches
+        and crs_matches_grid(dataset.crs, grid)
         and dataset.transform.almost_equals(grid.transform)
     )
 
@@ -104,10 +124,10 @@ def stored_classification_validation_error(
                 return f"classes.tif 分块不匹配: {classes_ds.block_shapes}"
             if valid_ds.block_shapes != [(256, 256)]:
                 return f"valid_mask.tif 分块不匹配: {valid_ds.block_shapes}"
-            if classes_ds.compression.name != "deflate":
-                return f"classes.tif 压缩不匹配: {classes_ds.compression.name}"
-            if valid_ds.compression.name != "deflate":
-                return f"valid_mask.tif 压缩不匹配: {valid_ds.compression.name}"
+            if classes_ds.compression != Compression.deflate:
+                return f"classes.tif 压缩不匹配: {classes_ds.compression}"
+            if valid_ds.compression != Compression.deflate:
+                return f"valid_mask.tif 压缩不匹配: {valid_ds.compression}"
 
             if verify_pixels:
                 for _, window in classes_ds.block_windows(1):

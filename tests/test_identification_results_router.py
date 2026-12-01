@@ -2,6 +2,8 @@ import asyncio
 import hashlib
 import io
 import os
+import threading
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -9,6 +11,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import numpy as np
 import pytest
+from httpx import ASGITransport, AsyncClient
 from rasterio.crs import CRS as RasterioCRS
 from rasterio.transform import array_bounds
 from affine import Affine
@@ -21,6 +24,7 @@ from PIL import Image
 
 from config.db_config import get_db
 from router import identification_results
+from tests.fake_inference_runtime import FakeInferenceRuntime
 from services.identification_results import (
     PROCESSING,
     SUCCEEDED,
@@ -31,6 +35,7 @@ from services.identification_results import (
 from utils.classification_contract import inference_parameters
 from utils.classification_storage import RasterGrid, write_classification_result
 from utils.get_user_by_token import get_current_user
+from utils import classification_area
 
 
 class FakeDatabase:
@@ -51,19 +56,21 @@ class FakeDatabase:
 
 def _make_client(db=None, current_user=None):
     database = db or FakeDatabase()
-    user = current_user if current_user is not None else SimpleNamespace(id=7)
+    user = current_user if current_user is not None else SimpleNamespace(id=7, is_admin=True)
 
     async def override_db():
         yield database
 
     app = FastAPI()
     app.include_router(identification_results.router)
+    app.dependency_overrides[identification_results.get_inference_runtime] = FakeInferenceRuntime
     app.dependency_overrides[get_db] = override_db
     app.dependency_overrides[get_current_user] = lambda: user
     return TestClient(app), database
 
 
 class ExpiringCurrentUser:
+    is_admin = True
     def __init__(self, db):
         self.db = db
 
@@ -74,8 +81,9 @@ class ExpiringCurrentUser:
         return 7
 
 
-def _sources():
-    weight_path = Path(__file__).parents[1] / "weights" / "best_epoch_weights.pth"
+def _sources(tmp_path):
+    weight_path = tmp_path / "fixture.pth"
+    weight_path.write_bytes(b"fake weight for source identity")
     image = SimpleNamespace(
         id=1,
         user_id=7,
@@ -116,10 +124,10 @@ def _claim(status=PROCESSING, should_start=True):
     )
 
 
-def test_post_returns_202_and_schedules_only_after_database_commit():
+def test_post_returns_202_and_schedules_only_after_database_commit(tmp_path):
     client, db = _make_client()
-    image, model = _sources()
-    scheduled = Mock(side_effect=lambda request, owner: setattr(db, "scheduled_after_commit", db.committed))
+    image, model = _sources(tmp_path)
+    scheduled = Mock(side_effect=lambda request, owner, runtime: setattr(db, "scheduled_after_commit", db.committed))
 
     with patch.object(
         identification_results.crud_images,
@@ -148,9 +156,9 @@ def test_post_returns_202_and_schedules_only_after_database_commit():
     scheduled.assert_called_once()
 
 
-def test_post_captures_source_names_outside_result_identity():
+def test_post_captures_source_names_outside_result_identity(tmp_path):
     client, _ = _make_client()
-    image, model = _sources()
+    image, model = _sources(tmp_path)
     store = Mock()
 
     with patch.object(
@@ -201,9 +209,9 @@ def test_old_generation_callback_does_not_unregister_replacement_task():
         identification_results._generation_tasks.pop("result-1", None)
 
 
-def test_post_reuses_succeeded_identity_without_scheduling():
+def test_post_reuses_succeeded_identity_without_scheduling(tmp_path):
     client, _ = _make_client()
-    image, model = _sources()
+    image, model = _sources(tmp_path)
 
     with patch.object(
         identification_results.crud_images,
@@ -302,7 +310,7 @@ def _stored_result(tmp_path, *, status=SUCCEEDED, grid=None):
 
 def test_resolve_returns_complete_identity_match_without_writing_database(tmp_path):
     client, db = _make_client()
-    image, model = _sources()
+    image, model = _sources(tmp_path)
     row = _stored_result(tmp_path)
     matched = _claim(SUCCEEDED, False).record
     lookup = AsyncMock(return_value=matched)
@@ -340,6 +348,7 @@ def test_resolve_returns_complete_identity_match_without_writing_database(tmp_pa
 
 def test_history_lists_saved_results_and_reads_detail_without_writing(tmp_path):
     client, db = _make_client()
+    del client.app.dependency_overrides[identification_results.get_inference_runtime]
     row = _stored_result(tmp_path)
 
     with patch.object(
@@ -360,6 +369,7 @@ def test_history_lists_saved_results_and_reads_detail_without_writing(tmp_path):
     assert listing.json()["data"] == {
         "items": [{
             "result_id": "result-1",
+            "model_available": True,
             "source": row.source_snapshot,
             "completed_at": "2026-09-06T00:00:00+00:00",
             "area_status": "SUCCEEDED",
@@ -373,6 +383,30 @@ def test_history_lists_saved_results_and_reads_detail_without_writing(tmp_path):
     assert detail.json()["data"]["render_status"] == "AVAILABLE"
     assert db.committed is False
     assert db.flushed is False
+
+
+def test_history_with_removed_model_keeps_saved_result_and_cannot_rerun(tmp_path):
+    from utils.exception_handler import register_exception_handlers
+
+    client, db = _make_client()
+    from services.inference_runtime import UnavailableInferenceRuntime
+    client.app.dependency_overrides[identification_results.get_inference_runtime] = UnavailableInferenceRuntime
+    register_exception_handlers(client.app)
+    row = _stored_result(tmp_path)
+    row.source_model_id = None
+    with patch.object(identification_results.crud_results, "list_succeeded_history", new=AsyncMock(return_value=([row], 1))), patch.object(
+        identification_results.crud_results, "get_succeeded_history_by_id", new=AsyncMock(return_value=row),
+    ):
+        listing = client.get("/api/identification-results/history").json()["data"]
+        detail = client.get("/api/identification-results/history/result-1").json()["data"]
+        retry = client.post("/api/identification-results", json={"image_id": 1, "model_id": 11})
+    assert listing["items"][0]["model_available"] is False
+    assert detail["model_available"] is False
+    assert detail["source"] == row.source_snapshot
+    assert detail["class_area_m2"] == [1, 2, 3, 4, 5, 6]
+    assert detail["render_status"] == "AVAILABLE"
+    assert retry.status_code == 503
+    assert db.committed is False
 
 
 def test_history_detail_reports_missing_saved_files_without_invalidating_result(tmp_path):
@@ -398,9 +432,9 @@ def test_history_detail_reports_missing_saved_files_without_invalidating_result(
     invalidate.assert_not_awaited()
 
 
-def test_resolve_missing_identity_does_not_create_or_schedule_result():
+def test_resolve_missing_identity_does_not_create_or_schedule_result(tmp_path):
     client, db = _make_client()
-    image, model = _sources()
+    image, model = _sources(tmp_path)
 
     with patch.object(
         identification_results.crud_images,
@@ -431,10 +465,10 @@ def test_resolve_missing_identity_does_not_create_or_schedule_result():
     scheduled.assert_not_called()
 
 
-def test_resolve_snapshots_current_user_before_releasing_read_transaction():
+def test_resolve_snapshots_current_user_before_releasing_read_transaction(tmp_path):
     db = FakeDatabase()
     client, _ = _make_client(db, ExpiringCurrentUser(db))
-    image, model = _sources()
+    image, model = _sources(tmp_path)
 
     with patch.object(
         identification_results.crud_images,
@@ -496,6 +530,67 @@ def test_area_request_computes_saved_grid_and_commits_complete_summary(tmp_path)
     assert db.committed is True
     assert saved.await_args.kwargs["lease_owner"] == "worker"
     assert saved.await_args.kwargs["completed_at"] == row.completed_at
+
+
+def test_area_requests_serialize_large_raster_scans(tmp_path):
+    rows = {
+        "before": _stored_result(tmp_path / "before"),
+        "after": _stored_result(tmp_path / "after"),
+    }
+    for row in rows.values():
+        row.id = row.id + row.id
+        row.area_status = "NOT_COMPUTED"
+        row.class_area_m2 = None
+
+    active = 0
+    peak = 0
+
+    async def lookup(db, result_id, user_id):
+        return rows[result_id]
+
+    async def save(*args, **kwargs):
+        return True
+
+    def scan(*args):
+        nonlocal active, peak
+        active += 1
+        peak = max(peak, active)
+        import time
+
+        time.sleep(0.02)
+        active -= 1
+        return [1, 2, 3, 4, 5, 6]
+
+    async def run():
+        original_semaphore = identification_results._classification_raster_semaphore
+        identification_results._classification_raster_semaphore = asyncio.Semaphore(1)
+        with patch.object(
+            identification_results.crud_results,
+            "get_result_by_id",
+            new=lookup,
+        ), patch.object(
+            identification_results.crud_results,
+            "mark_area_succeeded",
+            new=save,
+        ), patch.object(
+            identification_results,
+            "summarize_classification_area_m2",
+            new=scan,
+        ):
+            try:
+                await asyncio.gather(
+                    identification_results.calculate_identification_result_areas(
+                        "before", "c" * 64, FakeDatabase(), SimpleNamespace(id=7, is_admin=True)
+                    ),
+                    identification_results.calculate_identification_result_areas(
+                        "after", "c" * 64, FakeDatabase(), SimpleNamespace(id=7, is_admin=True)
+                    ),
+                )
+            finally:
+                identification_results._classification_raster_semaphore = original_semaphore
+
+    asyncio.run(run())
+    assert peak == 1
 
 
 def test_area_request_rejects_result_replaced_during_scan(tmp_path):
@@ -604,9 +699,87 @@ def test_render_rejects_failed_or_unready_result(tmp_path):
 
     assert response.status_code == 409
 
+def test_first_render_waits_for_area_scan_then_history_and_reuse_render(tmp_path):
+    rows = {period: _stored_result(tmp_path / period) for period in ("before", "after")}
+    for period, row in rows.items():
+        row.id = period
+        row.area_status = "NOT_COMPUTED"
+        row.class_area_m2 = None
+    acquired = threading.Event()
+    release = threading.Event()
+    original_lock = classification_area.classification_result_lock
+
+    @contextmanager
+    def hold_area_lock(*args, **kwargs):
+        with original_lock(*args, **kwargs):
+            acquired.set()
+            assert release.wait(10), "area scan was not released"
+            yield
+
+    async def lookup(db, result_id, user_id):
+        return rows[result_id]
+
+    async def save(db, **kwargs):
+        row = rows[kwargs["result_id"]]
+        row.area_status = SUCCEEDED
+        row.class_area_m2 = kwargs["class_area_m2"]
+        row.area_completed_at = kwargs["area_completed_at"]
+        return True
+
+    async def run():
+        client, _ = _make_client()
+        with patch.object(identification_results, "_classification_raster_semaphore", asyncio.Semaphore(1)), patch.object(
+            identification_results.crud_results, "get_result_by_id", new=lookup,
+        ), patch.object(
+            identification_results.crud_results, "mark_area_succeeded", new=save,
+        ), patch.object(classification_area, "classification_result_lock", new=hold_area_lock):
+            async with AsyncClient(transport=ASGITransport(app=client.app, raise_app_exceptions=False), base_url="http://test") as http:
+                params = {"bbox": "110,29.99,110.02,30", "width": 2, "height": 1, "classes": [0, 1]}
+                area = asyncio.create_task(http.post("/api/identification-results/before/areas", params={"identity_sha256": "c" * 64}))
+                try:
+                    assert await asyncio.to_thread(acquired.wait, 5)
+
+                    async def finish_scan():
+                        # Exceed the real validation lock timeout, as a first large scan does.
+                        await asyncio.sleep(2.2)
+                        release.set()
+
+                    before, after, _ = await asyncio.gather(
+                        http.get("/api/identification-results/before/render", params=params),
+                        http.get("/api/identification-results/after/render", params=params),
+                        finish_scan(),
+                    )
+                    assert (await area).status_code == 200
+                    assert [before.status_code, after.status_code] == [200, 200]
+                    assert np.asarray(Image.open(io.BytesIO(before.content)))[:, :, 3].any()
+                    history = await http.get("/api/identification-results/before/render", params=params)
+                    assert history.status_code == 200
+                    cached_area = await http.post("/api/identification-results/before/areas", params={"identity_sha256": "c" * 64})
+                    assert cached_area.status_code == 200
+                    reused = await http.get("/api/identification-results/before/render", params=params)
+                    assert reused.content == history.content == before.content
+                finally:
+                    release.set()
+                    await area
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("busy_step", ["_row_is_reusable", "render_classification_png"])
+def test_render_maps_busy_file_lock_to_retryable_409(tmp_path, busy_step):
+    client, _ = _make_client()
+    row = _stored_result(tmp_path)
+    with patch.object(identification_results.crud_results, "get_result_by_id", new=AsyncMock(return_value=row)), patch.object(
+        identification_results, busy_step, side_effect=TimeoutError("等待识别结果文件锁超时"),
+    ):
+        response = client.get("/api/identification-results/result-1/render", params={"bbox": "110,29.99,110.02,30", "width": 2, "height": 1})
+    assert response.status_code == 409
+    assert response.json()["detail"] == "等待识别结果文件锁超时"
+
+
 def test_resolve_unavailable_result_does_not_invalidate_or_write(tmp_path):
     client, db = _make_client()
-    image, model = _sources()
+    image, model = _sources(tmp_path)
     row = _stored_result(tmp_path)
 
     with patch.object(
@@ -685,6 +858,53 @@ def test_area_failure_is_persisted_without_invalidating_classification(tmp_path)
     assert row.status == SUCCEEDED
 
 
+@pytest.mark.parametrize("is_admin", [False, True])
+def test_area_file_error_and_saved_history_expose_diagnostics_only_to_admin(tmp_path, is_admin):
+    client, _ = _make_client(current_user=SimpleNamespace(id=7, is_admin=is_admin))
+    row = _stored_result(tmp_path)
+    row.area_status, row.class_area_m2 = "NOT_COMPUTED", None
+    Path(row.classes_path).unlink()
+
+    async def save_failure(db, **fields):
+        row.area_status = "FAILED"
+        row.area_failure_detail = fields["detail"]
+        row.area_completed_at = fields["area_completed_at"]
+        return True
+
+    with patch.object(identification_results.crud_results, "get_result_by_id", new=AsyncMock(return_value=row)), patch.object(
+        identification_results.crud_results, "mark_area_failed", new=save_failure,
+    ), patch.object(identification_results.crud_results, "get_succeeded_history_by_id", new=AsyncMock(return_value=row)):
+        failed = client.post("/api/identification-results/result-1/areas", params={"identity_sha256": "c" * 64})
+        history = client.get("/api/identification-results/history/result-1")
+
+    assert failed.status_code == 422
+    assert history.status_code == 200
+    assert row.area_status == "FAILED"
+    assert "classes.tif" in row.area_failure_detail
+    details = (failed.json()["detail"], history.json()["data"]["area_failure_detail"])
+    for detail in details:
+        if is_admin:
+            assert "classes.tif" in detail
+        else:
+            assert detail == "面积统计失败，请联系管理员"
+            assert str(tmp_path) not in detail
+    assert history.json()["data"]["status"] == "SUCCEEDED"
+
+
+@pytest.mark.parametrize("is_admin", [False, True])
+def test_area_timeout_exposes_only_public_retry_reason_to_regular_user(tmp_path, is_admin):
+    client, _ = _make_client(current_user=SimpleNamespace(id=7, is_admin=is_admin))
+    row = _stored_result(tmp_path)
+    row.area_status, row.class_area_m2 = "NOT_COMPUTED", None
+    diagnostic = f"等待结果锁超时: {row.classes_path}"
+    with patch.object(identification_results.crud_results, "get_result_by_id", new=AsyncMock(return_value=row)), patch.object(
+        identification_results, "summarize_classification_area_m2", side_effect=TimeoutError(diagnostic),
+    ):
+        response = client.post("/api/identification-results/result-1/areas", params={"identity_sha256": "c" * 64})
+    assert response.status_code == 409
+    assert response.json()["detail"] == (diagnostic if is_admin else "面积统计暂时繁忙，请稍后重试")
+
+
 def test_area_request_rejects_stale_identity_before_scanning(tmp_path):
     client, db = _make_client()
     row = _stored_result(tmp_path)
@@ -732,7 +952,7 @@ def test_reusability_validation_is_offloaded_from_async_request_loop():
 
 def test_resolve_recomputes_changed_source_hash_without_persisting_cache(tmp_path):
     client, db = _make_client()
-    image, model = _sources()
+    image, model = _sources(tmp_path)
     changed_source = tmp_path / "changed-source.tif"
     changed_source.write_bytes(b"changed-image-content")
     image.img_path = str(changed_source)
@@ -789,7 +1009,7 @@ def test_resolve_exposes_matching_unready_status_without_writing(
     expected,
 ):
     client, db = _make_client()
-    image, model = _sources()
+    image, model = _sources(tmp_path)
     row = _stored_result(tmp_path, status=status)
     row.failure_detail = failure_detail
 
@@ -821,8 +1041,8 @@ def test_resolve_exposes_matching_unready_status_without_writing(
     assert db.committed is False
 
 
-def test_change_resolver_distinguishes_previous_source_version():
-    image, model = _sources()
+def test_change_resolver_distinguishes_previous_source_version(tmp_path):
+    image, model = _sources(tmp_path)
     db = FakeDatabase()
     old = SimpleNamespace(id="old-version")
 

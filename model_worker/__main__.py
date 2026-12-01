@@ -1,0 +1,68 @@
+"""python -m model_worker --config /trusted/runtime-profiles.json [--once]"""
+from argparse import ArgumentParser
+import asyncio
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import async_sessionmaker
+
+from model_worker.config import WorkerConfig
+from model_worker.runtime import DockerRuntime
+from model_worker.worker import BuildWorker
+from model_worker.gpu_queue import GpuPool
+from utils.model_asset_storage import LocalModelAssetStore
+
+
+async def serve(args):
+    from config.db_config import async_engine
+
+    # One serial build worker is sufficient for phase 1. A session lock dies
+    # with its DB connection, permitting safe, explicit startup recovery.
+    try:
+        async with async_engine.connect() as connection:
+            acquired = await connection.scalar(text("SELECT pg_try_advisory_lock(580058)"))
+            await connection.commit()
+            if not acquired:
+                raise RuntimeError("已有构建 Worker 持有锁")
+            try:
+                worker = BuildWorker(async_sessionmaker(connection, expire_on_commit=False),
+                                     LocalModelAssetStore(Path(os.environ.get("MODEL_ASSET_DIR", "uploads/private-model-assets"))),
+                                     DockerRuntime(WorkerConfig.read(args.config), rebuild=args.rebuild), args.work_dir,
+                                     gpu_pool=GpuPool(async_sessionmaker(async_engine, expire_on_commit=False)))
+                await worker.recover()
+                while not args.recover_only:
+                    processed = await worker.run_once()
+                    if args.once:
+                        break
+                    if not processed:
+                        await asyncio.sleep(2)
+            finally:
+                await connection.execute(text("SELECT pg_advisory_unlock(580058)"))
+                await connection.commit()
+    finally:
+        await async_engine.dispose()
+
+
+def main():
+    root = Path(__file__).resolve().parents[1]
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("--config", type=Path, required=True)
+    parser.add_argument("--work-dir", type=Path, default=root / ".tmp" / "model-build-jobs")
+    parser.add_argument("--once", action="store_true", help="处理最多一个待构建版本后退出")
+    parser.add_argument("--rebuild", action="store_true", help="从受控离线目录重建环境，并核对原镜像摘要")
+    parser.add_argument("--recover-only", action="store_true", help="只清理中断尝试并标记失败，不消费新任务")
+    parser.add_argument("--env-file", type=Path, help="显式环境文件；手动验收使用隔离工具生成的 worker.env")
+    args = parser.parse_args()
+    if args.env_file is not None:
+        if not args.env_file.is_file():
+            raise RuntimeError("Worker环境文件不存在")
+        load_dotenv(args.env_file, override=True, interpolate=False)
+    else:
+        load_dotenv(root / ".env")
+    asyncio.run(serve(args))
+
+
+if __name__ == "__main__":
+    main()

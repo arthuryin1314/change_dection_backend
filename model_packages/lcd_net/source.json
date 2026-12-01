@@ -1,0 +1,29 @@
+{
+  "source": "模型库/变化检测/LCD-Net-main",
+  "files": [
+    {
+      "path": "network/LCD_Net.py",
+      "upstream_sha256": "a16789ee1ce8931a4de450f9d4ac9fc4005b31d4655fcf867b5a1795a35932f6"
+    },
+    {
+      "path": "network/MobileNetV2.py",
+      "upstream_sha256": "ace24528adcf577dbd4498a8d73f4a6dbd028be915b600465d85683a298f0bb2"
+    }
+  ],
+  "license": "上游本地项目未附独立 LICENSE；保留现有源码来源，本票不新增许可声明。",
+  "weights": {
+    "path": "output/binary92/LCD_Net_best_iou.pth",
+    "sha256": "107cb9a00768bc70e3eafca89659150364f9570cfd35957b7bc34e87ecb4c6b6"
+  },
+  "evidence": {
+    "normalization": "predict_large.py:86-88 (RGB x/127.5-1)",
+    "head": "predict_large.py:90-91 (sigmoid(preds[0]))",
+    "tiling": "predict_large.py:58 (tile=256, overlap=48, threshold=0.5)"
+  },
+  "source_changes": [
+    "LCD_Net.py: mobilenet_v2(pretrained=False)，完整生产权重严格加载，无联网预训练下载。",
+    "LCD_Net.py: ChannelExchange 掩膜与输入位于相同设备。",
+    "LCD_Net.py: 移除仅 __main__ 使用的 thop 开发分析入口。",
+    "构包时文本统一 UTF-8/LF；不保留 predict_large.py、--ref 或 GDAL 自动重采样脚本。"
+  ]
+}

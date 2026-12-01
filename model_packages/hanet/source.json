@@ -1,0 +1,45 @@
+{
+  "source": "模型库/变化检测/open-cd-main",
+  "version": "1.1.0",
+  "files": [
+    {
+      "path": "opencd/registry.py",
+      "upstream_sha256": "cc823b6d78740dc499effd47b65ce383f2978ed97e8a7ae01f789c825e8f181c"
+    },
+    {
+      "path": "opencd/version.py",
+      "upstream_sha256": "a2d7b02fcab7321edd138e6fc854eb85bd89b7462e55d7ad8cfc5efff61d4297"
+    },
+    {
+      "path": "opencd/models/data_preprocessor.py",
+      "upstream_sha256": "5f3f11bcceb63d1720d73b6f3356dbb35484d4d6f3240b51ecf0477f18fedad5"
+    },
+    {
+      "path": "opencd/models/change_detectors/siamencoder_decoder.py",
+      "upstream_sha256": "64d7e7d2603c95ed3bdfa17024002fc70794716df8dc1848cd9bfaa69dbf5fc6"
+    },
+    {
+      "path": "opencd/models/change_detectors/dual_input_encoder_decoder.py",
+      "upstream_sha256": "af214799069883b6380c859d0908f993a0c8909ea6399ef39b1c9e2b03a91706"
+    },
+    {
+      "path": "opencd/models/backbones/hanet.py",
+      "upstream_sha256": "9cdbb545e32d798a30a4539a35ea75f1f0b52e6cc728a808e0e79b32fef5b918"
+    }
+  ],
+  "config_source": "configs/_base_/models/hanet.py",
+  "training_config": "configs/hanet/hanet_256x256_100e_tz92_cd.py",
+  "weights": {
+    "path": "work_dirs/hanet_256x256_100e_tz92_cd/best_mIoU_epoch_91.pth",
+    "sha256": "7c3427b662c1f74f53488fb7afc6a120f80552bc6d21ed89aa176485dfc1b10e"
+  },
+  "evidence": {
+    "normalization": "predict_large_hanet.py: model.data_preprocessor mean/std; RGB T1|T2, no BGR reversal",
+    "probabilities": "predict_large_hanet.py: encode_decode then softmax(dim=1), change class index 1"
+  },
+  "source_changes": [
+    "仅保留当前模型推理注册组件；不导入 mmdet、CGNet 或训练工具。",
+    "配置保留训练架构与损失，移除数据、训练循环、预训练下载。"
+  ],
+  "license": "Apache-2.0; full upstream LICENSE retained in config.json license_notice because model package parser permits declared JSON configs."
+}

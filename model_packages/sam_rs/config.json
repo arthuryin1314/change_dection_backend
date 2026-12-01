@@ -1,0 +1,1 @@
+{"num_classes": 6, "backbone_name": "swsl_resnet18", "pretrained": false, "decode_channels": 64, "dropout": 0.1, "window_size": 8}

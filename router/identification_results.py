@@ -15,6 +15,9 @@ from rasterio.errors import CRSError
 from rasterio._err import CPLE_BaseError
 from rasterio.warp import transform_bounds
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
+from models.inference_jobs import InferenceJob
+from models.system_models import SystemModel, SystemModelVersion
 
 from config.db_config import AsyncSessionLocal, get_db
 from crud import classification_results as crud_results
@@ -22,6 +25,7 @@ from crud import images as crud_images
 from crud import ml_models as crud_ml_models
 from crud.identification_results import SqlAlchemyClaimStore
 from services.classification_generation import GenerationRequest, run_generation
+from services.inference_runtime import InferenceRuntime, get_inference_runtime
 from services.generation_lifecycle import SqlAlchemyGenerationLifecycle
 from services.identification_results import (
     PROCESSING,
@@ -49,6 +53,10 @@ RESULT_STORAGE_ROOT = Path(
     os.environ.get("CLASSIFICATION_RESULT_DIR", "uploads/classification_results")
 )
 _generation_tasks: dict[str, set[asyncio.Task]] = {}
+# Rasterio/GDAL can make large temporary allocations while reading a result.
+# Keep result reads serial so concurrent area and render requests cannot exhaust
+# or destabilize the Uvicorn worker at the same time.
+_classification_raster_semaphore = asyncio.Semaphore(1)
 
 
 class CreateIdentificationResultRequest(BaseModel):
@@ -148,13 +156,15 @@ def _generation_done(result_id: str, task: asyncio.Task) -> None:
         )
 
 
-def _schedule_generation(request: GenerationRequest, lease_owner: str) -> None:
+def _schedule_generation(
+    request: GenerationRequest, lease_owner: str, runtime: InferenceRuntime
+) -> None:
     lifecycle = SqlAlchemyGenerationLifecycle(
         AsyncSessionLocal,
         request.result_id,
         lease_owner,
     )
-    task = asyncio.create_task(run_generation(request, lifecycle))
+    task = asyncio.create_task(run_generation(request, lifecycle, runtime=runtime))
     _generation_tasks.setdefault(request.result_id, set()).add(task)
     task.add_done_callback(lambda done: _generation_done(request.result_id, done))
 
@@ -185,7 +195,7 @@ def _stored_grid(row) -> tuple[StoredClassification, RasterGrid] | None:
     )
 
 
-def _row_is_reusable(row, *, timeout_seconds: float = 2) -> bool:
+def _row_is_reusable(row, *, timeout_seconds: float = 2, verify_pixels: bool = False) -> bool:
     stored_grid = _stored_grid(row)
     if stored_grid is None:
         return False
@@ -193,7 +203,7 @@ def _row_is_reusable(row, *, timeout_seconds: float = 2) -> bool:
         stored_grid[0].directory,
         timeout_seconds=timeout_seconds,
     ):
-        return validate_stored_classification(*stored_grid, verify_pixels=False)
+        return validate_stored_classification(*stored_grid, verify_pixels=verify_pixels)
 
 
 async def is_result_reusable(db, result_id: str, user_id: int) -> bool:
@@ -208,7 +218,14 @@ async def create_identification_result(
     payload: CreateIdentificationResultRequest,
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
+    runtime: InferenceRuntime = Depends(get_inference_runtime),
 ):
+    runtime.ensure_available()
+    if runtime.uses_model_registry:
+        row, job = await runtime.submit(db, payload.image_id, payload.model_id, current_user.id)
+        return api_response(200 if row.status == SUCCEEDED else 202, "识别成功" if row.status == SUCCEEDED else "识别任务已排队", {
+            "result_id": row.id, "status": row.status, "task_status": job.status,
+        })
     image = await crud_images.get_image_by_id(db, payload.image_id, current_user.id)
     if image is None:
         raise HTTPException(status_code=404, detail="影像不存在")
@@ -265,7 +282,7 @@ async def create_identification_result(
             inference_parameters=inference_parameters(),
             storage_root=RESULT_STORAGE_ROOT,
         )
-        _schedule_generation(request, lease_owner)
+        _schedule_generation(request, lease_owner, runtime)
 
     return api_response(
         202,
@@ -285,11 +302,13 @@ def _iso(value):
 
 
 def _serialize_result(row) -> dict:
+    registry_model = row.source_snapshot is not None and "version_id" in row.source_snapshot["model"]
     data = {
         "result_id": row.id,
         "status": row.status,
         "source_image_id": row.source_image_id,
         "source_model_id": row.source_model_id,
+        "model_available": registry_model or row.source_model_id is not None,
         "source": row.source_snapshot,
         "identity_sha256": row.identity_sha256,
         "image_content_sha256": row.image_content_sha256,
@@ -319,6 +338,41 @@ def _serialize_result(row) -> dict:
     return data
 
 
+async def _serialize_result_for_user(db, row, is_admin: bool) -> dict:
+    data = _serialize_result(row)
+    if row.source_snapshot is not None and "version_id" in row.source_snapshot["model"]:
+        source = row.source_snapshot
+        model = dict(source["model"])
+        # Older queue results only saved version_id/version. Resolve that exact
+        # immutable version, never the model's current production identity.
+        version = await db.get(SystemModelVersion, model["version_id"])
+        logical_model = await db.get(SystemModel, model["id"])
+        data["model_available"] = (
+            logical_model is not None and version is not None
+            and logical_model.production_version_id == version.id
+            and version.status == "AVAILABLE" and version.image_digest is not None
+        )
+        if version is not None:
+            for key in ("image_digest", "code_config_sha256", "weight_sha256", "package_sha256"):
+                if key not in model:
+                    model[key] = getattr(version, key)
+        data["source"] = {"image": dict(source["image"]), "model": model}
+        data["source_model_id"] = model["id"]
+    if not is_admin:
+        data.pop("weight_content_sha256")
+        if data["area_failure_detail"] is not None:
+            data["area_failure_detail"] = "面积统计失败，请联系管理员"
+        data["inference_parameters"] = {
+            key: value for key, value in row.inference_parameters.items() if key != "package_sha256"
+        }
+        if data["source"] is not None:
+            model = data["source"]["model"]
+            data["source"] = {"image": dict(data["source"]["image"]), "model": {
+                key: value for key, value in model.items() if key in ("id", "name", "version_id", "version")
+            }}
+    return data
+
+
 def _crs_label(value: str | None) -> str:
     if value is None:
         return "未记录"
@@ -338,10 +392,12 @@ def _history_render_status(row) -> str:
     return "AVAILABLE"
 
 
-def _serialize_history_item(row) -> dict:
+async def _serialize_history_item(db, row, is_admin: bool) -> dict:
+    detail = await _serialize_result_for_user(db, row, is_admin)
     return {
         "result_id": row.id,
-        "source": row.source_snapshot,
+        "model_available": detail["model_available"],
+        "source": detail["source"],
         "completed_at": _iso(row.completed_at),
         "area_status": row.area_status,
     }
@@ -364,7 +420,7 @@ async def list_identification_history(
         200,
         "查询成功",
         {
-            "items": [_serialize_history_item(row) for row in rows],
+            "items": [await _serialize_history_item(db, row, current_user.is_admin) for row in rows],
             "total": total,
             "page": page,
             "page_size": page_size,
@@ -385,7 +441,7 @@ async def get_identification_history(
     )
     if row is None:
         raise HTTPException(status_code=404, detail="历史记录不存在或无权访问")
-    data = _serialize_result(row)
+    data = await _serialize_result_for_user(db, row, current_user.is_admin)
     data["crs_label"] = await asyncio.to_thread(_crs_label, row.crs)
     data["render_status"] = _history_render_status(row)
     data["render_grid"] = None
@@ -488,6 +544,7 @@ async def resolve_identification_result(
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
+    is_admin = current_user.is_admin
     try:
         resolution = await resolve_identification_for_change(
             db,
@@ -512,7 +569,7 @@ async def resolve_identification_result(
     return api_response(
         200,
         "查询成功",
-        {"status": SUCCEEDED, "result": _serialize_result(resolution.row)},
+        {"status": SUCCEEDED, "result": await _serialize_result_for_user(db, resolution.row, is_admin)},
     )
 
 def _serialize_area(
@@ -546,6 +603,7 @@ async def calculate_identification_result_areas(
     current_user=Depends(get_current_user),
 ):
     user_id = current_user.id
+    is_admin = current_user.is_admin
     row = await crud_results.get_result_by_id(db, result_id, user_id)
     if row is None:
         raise HTTPException(status_code=404, detail="识别结果不存在")
@@ -579,14 +637,18 @@ async def calculate_identification_result_areas(
     generation_completed_at = row.completed_at
     await db.rollback()
     try:
-        areas = await asyncio.to_thread(
-            summarize_classification_area_m2,
-            classes_path,
-            valid_mask_path,
-        )
+        async with _classification_raster_semaphore:
+            areas = await asyncio.to_thread(
+                summarize_classification_area_m2,
+                classes_path,
+                valid_mask_path,
+            )
     except TimeoutError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+        logger.warning("面积统计等待超时 result=%s", result_id, exc_info=True)
+        detail = str(exc) if is_admin else "面积统计暂时繁忙，请稍后重试"
+        raise HTTPException(status_code=409, detail=detail) from exc
     except Exception as exc:
+        logger.exception("面积统计失败 result=%s", result_id)
         area_completed_at = _utc_now()
         changed = await crud_results.mark_area_failed(
             db,
@@ -601,7 +663,8 @@ async def calculate_identification_result_areas(
             await db.rollback()
             raise HTTPException(status_code=409, detail="识别结果已更新，请重新查询") from exc
         await db.commit()
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        detail = str(exc) if is_admin else "面积统计失败，请联系管理员"
+        raise HTTPException(status_code=422, detail=detail) from exc
 
     area_completed_at = _utc_now()
     changed = await crud_results.mark_area_succeeded(
@@ -635,7 +698,9 @@ async def get_identification_result(
     result_id: str,
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
+    runtime: InferenceRuntime = Depends(get_inference_runtime),
 ):
+    is_admin = current_user.is_admin
     row = await crud_results.get_result_by_id(db, result_id, current_user.id)
     if row is None:
         raise HTTPException(status_code=404, detail="识别结果不存在")
@@ -644,7 +709,12 @@ async def get_identification_result(
         await db.commit()
         row.status = "FAILED"
         row.failure_detail = "识别结果文件缺失或损坏"
-    return api_response(200, "查询成功", _serialize_result(row))
+    data = await _serialize_result_for_user(db, row, is_admin)
+    if runtime.uses_model_registry:
+        job = await db.scalar(select(InferenceJob).where(InferenceJob.result_id == row.id))
+        if job is not None:
+            data.update(task_status=job.status, failure=job.failure)
+    return api_response(200, "查询成功", data)
 
 
 @router.get("/{result_id}/render")
@@ -666,7 +736,7 @@ async def render_identification_result(
     row = await crud_results.get_result_by_id(db, result_id, current_user.id)
     if row is None:
         raise HTTPException(status_code=404, detail="识别结果不存在")
-    if row.status != SUCCEEDED or not await asyncio.to_thread(_row_is_reusable, row):
+    if row.status != SUCCEEDED:
         raise HTTPException(status_code=409, detail="识别结果尚不可用")
     try:
         def render_under_lock():
@@ -681,7 +751,13 @@ async def render_identification_result(
                     classes=selected,
                 )
 
-        image = await asyncio.to_thread(render_under_lock)
+        async with _classification_raster_semaphore:
+            # Validation takes the same file lock as area scans; queue it too.
+            if not await asyncio.to_thread(_row_is_reusable, row):
+                raise HTTPException(status_code=409, detail="识别结果尚不可用")
+            image = await asyncio.to_thread(render_under_lock)
+    except TimeoutError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except (RenderBoundsError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return Response(content=image, media_type="image/png")

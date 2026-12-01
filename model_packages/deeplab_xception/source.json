@@ -1,0 +1,29 @@
+{
+  "source": "E:\\change_detection\\模型库\\地物识别模型库\\地物识别模型库\\0. DeeplabV3-plus\\deeplabv3-plus-pytorch-main",
+  "files": [
+    {
+      "path": "nets/deeplabv3_plus.py",
+      "upstream_sha256": "b8818ef2f42de1117bfc03aa6230ed67999a106cca4d688ddab35e29eba2f0df"
+    },
+    {
+      "path": "nets/xception.py",
+      "upstream_sha256": "636b347395a2392d55e8f829ff71b381d1445bc1cb70c3e3ba881bbe3debf3b4"
+    },
+    {
+      "path": "nets/mobilenetv2.py",
+      "upstream_sha256": "ac49803a7acd54d12df110f73289ae3835ab0f3b2ec1ab533bb653adf9ad0def"
+    }
+  ],
+  "license": "MIT, Copyright (c) 2021 Bubbliiiing; full notice retained in each vendored source",
+  "weights": {
+    "path": "production_weights/best_epoch_weights.pth",
+    "sha256": "7bd7e4e82257e14c999ac28b1d3d52e307dc465b29461843910d1a9e747c474e"
+  },
+  "evidence": {
+    "classes": "predict.py:36, deeplab.py:79-86",
+    "normalization": "utils/utils.py:63-65 (RGB / 255)",
+    "architecture": "deeplab.py:33-48 (6 classes, xception, 512, stride 16)",
+    "tiling": "platform classification_contract.py: INFERENCE_TILE_SIZE=512, INFERENCE_OVERLAP=128; platform runner owns native-grid padding/fusion"
+  },
+  "source_changes": "Full MIT license comment prepended; trailing whitespace removed; network implementation unchanged."
+}

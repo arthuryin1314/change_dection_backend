@@ -1,0 +1,8 @@
+{
+  "source": "模型库/地物识别模型库/地物识别模型库/四模型独立训练包_20261015/WSSNet_project_page-main/WSSNet",
+  "weights": {
+    "path": "outputs_four_models/VOC2025/WSSNet_Tiny/best.pth",
+    "sha256": "058fb12556c29e66c5f8b2b7a7e2cad3d5da814b7f8fa90507208ad7e96a86ba"
+  },
+  "source_changes": "保留 WSSNet-Tiny 前向与六类概率输出；GeoTIFF 读写、切片、重叠融合和分类掩膜输出由 rs_runner 负责。"
+}
