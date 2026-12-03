@@ -164,6 +164,8 @@ def test_models_validate_fail_and_offline_independently_and_stay_out_of_business
         return client.get(f'/api/models/{version["model_id"]}/versions/{version["version_id"]}/diagnostics').json()["data"]
 
     for name, path in paths.items():
+        with ZipFile(path) as archive:
+            manifest = yaml.safe_load(archive.read("manifest.yml"))
         with path.open("rb") as stream:
             response = client.post("/api/models/upload", data={"model_name": "HANet" if name == "hanet" else "Changer"},
                                    files={"file": (name + ".zip", stream, "application/zip")})
@@ -172,7 +174,9 @@ def test_models_validate_fail_and_offline_independently_and_stay_out_of_business
         assert asyncio.run(process())
         record = diagnostics(versions[name])
         assert record["status"] == "AVAILABLE", json.dumps(record, ensure_ascii=False)
-        assert record["attempts"][0]["result"]["valid_pixels"] == 61
+        # The alignment fixture overlaps by 7 × 7 cells, with five masked cells.
+        expected_valid_pixels = 44 if manifest.get("alignment") is not None else 61
+        assert record["attempts"][0]["result"]["valid_pixels"] == expected_valid_pixels
         assert record["attempts"][0]["result"]["gpu_count"] == 1
         assert '"strict_weights": true' in record["attempts"][0]["logs"]
     assert diagnostics(versions["hanet"])["image_digest"] == diagnostics(versions["changer"])["image_digest"]

@@ -1,4 +1,4 @@
-"""Build independent #64 HANet/Changer ZIPs without importing Torch."""
+"""Build independent HANet and Changer ZIPs without importing Torch."""
 from argparse import ArgumentParser
 import hashlib
 import json
@@ -7,6 +7,8 @@ from shutil import copyfileobj
 import sys
 from tempfile import NamedTemporaryFile
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -26,6 +28,8 @@ def build_package(model: str, weights: Path, output: Path) -> dict:
             raise ValueError("生产权重 SHA256 不匹配；仅接受当前模型已核验的检查点")
     assets = ROOT / "model_packages" / model
     files = {name: assets / name for name in ("adapter.py", "config.json", "environment.yml", "manifest.yml")}
+    # Bundle the validated LCD-Net implementation so each ZIP can align on its own.
+    files["alignment.py"] = assets.parent / "lcd_net" / "alignment.py"
     files.update({path.relative_to(assets).as_posix(): path for path in (assets / "opencd").rglob("*.py")})
     weight_path = "weights/" + checkpoint
     files[weight_path] = weights
@@ -63,7 +67,11 @@ def main():
     parser.add_argument("--weights", type=Path, required=True)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    output = ROOT / ".tmp" / "ticket64" / (args.model + "-1.0.0.zip") if args.output is None else args.output
+    output = args.output
+    if output is None:
+        manifest_path = ROOT / "model_packages" / args.model / "manifest.yml"
+        version = yaml.safe_load(manifest_path.read_text(encoding="utf-8"))["version"]
+        output = ROOT / ".tmp" / "opencd" / f"{args.model}-{version}.zip"
     print(json.dumps({"output": str(output.resolve()), **build_package(args.model, args.weights, output)},
                      ensure_ascii=False, indent=2))
 
