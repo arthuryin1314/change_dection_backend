@@ -1,0 +1,98 @@
+"""Spatial checks for the optional first-grid-nearest/v1 package contract."""
+from contextlib import contextmanager
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import numpy as np
+import rasterio
+from rasterio.vrt import WarpedVRT
+from rasterio.warp import transform_bounds
+
+
+class NoSpatialOverlapError(ValueError):
+    """The original raster bounds do not overlap."""
+
+
+class NoCommonValidPixelsError(ValueError):
+    """The inputs have no shared valid cells on the result grid."""
+
+
+class AlignmentValidationError(ValueError):
+    """The model package could not produce conforming aligned rasters."""
+
+
+ALIGNMENT_FAILURES = {
+    NoSpatialOverlapError: (3, "NO_SPATIAL_OVERLAP", "两期影像的覆盖外框没有重叠，请重新选择影像"),
+    NoCommonValidPixelsError: (4, "NO_COMMON_VALID_PIXELS", "两期影像的覆盖外框相交，但没有共同有效像素，请重新选择影像"),
+    AlignmentValidationError: (5, "ALIGNMENT_VALIDATION_FAILED", "模型包对齐结果校验失败，请检查模型包"),
+}
+
+
+def same_grid(dataset, reference):
+    if dataset.crs is None:
+        return False
+    epsg = reference.crs.to_epsg()
+    return ((dataset.crs == reference.crs or (epsg is not None and dataset.crs.to_epsg() == epsg))
+            and (dataset.transform, dataset.res, dataset.shape) == (reference.transform, reference.res, reference.shape))
+
+
+def check_overlap(before, after):
+    west, south, east, north = transform_bounds(after.crs, before.crs, *after.bounds)
+    bounds = before.bounds
+    if max(west, bounds.left) >= min(east, bounds.right) or max(south, bounds.bottom) >= min(north, bounds.top):
+        raise NoSpatialOverlapError(ALIGNMENT_FAILURES[NoSpatialOverlapError][2])
+
+
+def band_validity(dataset, bands, window):
+    return (dataset.read_masks(bands, window=window) > 0).all(axis=0)
+
+
+def warp_to_grid(dataset, reference, *, nodata):
+    # Both the imagery and the independently checked validity raster use nearest
+    # source centers. A tiny nonzero tolerance keeps GDAL's VRT transformer active.
+    # Validity uses the original band masks; automatic alpha would erase valid
+    # RGB samples where an explicit nodata value takes precedence over alpha.
+    return WarpedVRT(dataset, crs=reference.crs, transform=reference.transform,
+                     width=reference.width, height=reference.height, tolerance=1e-10,
+                     src_nodata=nodata, nodata=nodata, src_alpha=-1)
+
+
+@contextmanager
+def after_validity_on_first_grid(before, after, bands, scratch: Path):
+    """Read selected-band validity by window, including GDAL masks and holes."""
+    if same_grid(after, before):
+        yield lambda window: band_validity(after, bands, window)
+        return
+
+    # Warping RGB nodata alone can merge independent band masks. Collapse the
+    # source masks first, then warp the resulting one-bit validity raster.
+    with TemporaryDirectory(dir=scratch, prefix=".source-valid-") as directory:
+        path = Path(directory) / "valid.tif"
+        with rasterio.open(path, "w", driver="GTiff", count=1, dtype="uint8", nodata=0,
+                           width=after.width, height=after.height, crs=after.crs, transform=after.transform,
+                           tiled=True, compress="deflate", nbits=1, BIGTIFF="IF_SAFER") as validity:
+            for _, window in validity.block_windows(1):
+                validity.write(band_validity(after, bands, window).astype(np.uint8), 1, window=window)
+        with rasterio.open(path) as validity, warp_to_grid(validity, before, nodata=0) as warped:
+            yield lambda window: warped.read(1, window=window) == 1
+
+
+def validate_alignment(originals, aligned, bands, scratch):
+    before, after = originals
+    for label, dataset in zip(("前期", "后期"), aligned):
+        if dataset.driver != "GTiff" or max(bands) > dataset.count or not same_grid(dataset, before):
+            raise AlignmentValidationError(f"{label}对齐影像校验失败，CRS、仿射变换、像素尺寸或行列数与前期原始网格不一致")
+
+    has_common = False
+    with after_validity_on_first_grid(before, after, bands, scratch) as after_valid:
+        for _, window in aligned[0].block_windows(1):
+            expected_before = band_validity(before, bands, window)
+            expected_after = after_valid(window)
+            common = expected_before & expected_after
+            for (expected, dataset) in zip((expected_before, expected_after), aligned):
+                prepared_mask = band_validity(dataset, bands, window)
+                if np.any(prepared_mask & ~expected) or np.any(common & ~prepared_mask):
+                    raise AlignmentValidationError("包返回的有效掩膜与原始影像共同有效范围不一致")
+            has_common |= bool(common.any())
+    if not has_common:
+        raise NoCommonValidPixelsError(ALIGNMENT_FAILURES[NoCommonValidPixelsError][2])

@@ -5,13 +5,14 @@ from contextlib import ExitStack
 from dataclasses import dataclass
 import os
 from pathlib import Path
-from tempfile import NamedTemporaryFile
-from typing import Protocol
+from tempfile import NamedTemporaryFile, TemporaryDirectory
+from typing import Protocol, runtime_checkable
 
 import rasterio
 from rasterio.windows import Window
 
 from schemas.model_manifest import ModelManifest
+from .alignment import AlignmentValidationError, check_overlap, validate_alignment
 
 
 class AdapterContractError(ValueError):
@@ -30,6 +31,11 @@ class Adapter(Protocol):
     def load(self) -> None: ...
 
     def predict(self, batch: np.ndarray, *additional: np.ndarray) -> np.ndarray: ...
+
+
+@runtime_checkable
+class AligningAdapter(Adapter, Protocol):
+    def align_pair(self, inputs: tuple[Path, Path], outputs: tuple[Path, Path], bands: list[int]) -> None: ...
 
 
 @dataclass(frozen=True)
@@ -101,6 +107,24 @@ def _read_tile(dataset, manifest, x, y):
     return padded, valid
 
 
+def _prepare_pair(stack, datasets, sources, output, adapter, bands):
+    check_overlap(*datasets)
+    if not isinstance(adapter, AligningAdapter):
+        raise AlignmentValidationError("模型包声明 alignment，但缺少 align_pair 入口")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    scratch = Path(stack.enter_context(TemporaryDirectory(dir=output.parent, prefix=".alignment-")))
+    paths = scratch / "before.tif", scratch / "after.tif"
+    try:
+        adapter.align_pair((sources[0], sources[1]), paths, bands)
+        if any(not path.is_file() or path.is_symlink() for path in paths):
+            raise ValueError("未返回两幅对齐影像")
+        aligned = [stack.enter_context(rasterio.open(path)) for path in paths]
+    except Exception as error:
+        raise AlignmentValidationError("模型包未能生成对齐影像，请检查模型包") from error
+    validate_alignment(datasets, aligned, bands, scratch)
+    return aligned
+
+
 def run(manifest: ModelManifest, input_paths: list[Path], output_path: Path, adapter: Adapter) -> RunResult:
     """Load once, infer aligned tiles, fuse probabilities in one bounded strip.
 
@@ -118,15 +142,19 @@ def run(manifest: ModelManifest, input_paths: list[Path], output_path: Path, ada
     with ExitStack() as stack:
         stack.enter_context(rasterio.Env(GDAL_CACHEMAX=16 * 1024 * 1024))
         datasets = [stack.enter_context(rasterio.open(path)) for path in sources]
-        source = datasets[0]
         for dataset in datasets:
             if dataset.driver != "GTiff" or dataset.crs is None:
                 raise RunnerInputError("输入必须为带 CRS 的 GeoTIFF")
             if max(manifest.input_bands) > dataset.count:
                 raise RunnerInputError("input_bands 超出影像波段数")
-            if (dataset.crs, dataset.transform, dataset.width, dataset.height, dataset.res) != (
-                    source.crs, source.transform, source.width, source.height, source.res):
-                raise RunnerInputError("两期 CRS/transform/像素尺寸/网格必须一致，不自动重采样")
+        source = datasets[0]
+        if manifest.alignment is not None:
+            datasets = _prepare_pair(stack, datasets, sources, output, adapter, manifest.input_bands)
+        else:
+            for dataset in datasets[1:]:
+                if (dataset.crs, dataset.transform, dataset.width, dataset.height, dataset.res) != (
+                        source.crs, source.transform, source.width, source.height, source.res):
+                    raise RunnerInputError("两期 CRS/transform/像素尺寸/网格必须一致，不自动重采样")
         try:
             adapter.load()
         except Exception as error:

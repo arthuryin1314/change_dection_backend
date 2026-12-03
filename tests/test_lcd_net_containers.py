@@ -63,6 +63,8 @@ actual = controlled.predict(raw, np.full_like(raw, 127.5))
 np.testing.assert_allclose(actual[:,1], [[[0.26894143,0.5,0.7310586]]]*2, rtol=0, atol=1e-7)
 np.testing.assert_allclose(actual[:,0], [[[0.7310586,0.5,0.2689414]]]*2, rtol=0, atol=1e-7)
 manifest = ModelManifest.model_validate(yaml.safe_load(Path('/model/manifest.yml').read_text()))
+# This contract check also exercises the pre-alignment same-grid route.
+manifest = manifest.model_copy(update={'alignment': None})
 with TemporaryDirectory() as scratch:
     folder = Path(scratch)
     a = np.zeros((3,3,5), dtype=np.uint8)
@@ -158,11 +160,14 @@ def test_lcd_upload_is_technically_available_but_excluded_from_business_catalog(
     from model_worker.config import WorkerConfig
     from model_worker.runtime import DockerRuntime, _command
     from model_worker.worker import BuildWorker
+    from services.model_packages import parse_model_package
 
     connection, client, user, store = uploads
+    with formal_lcd_package.open("rb") as source, parse_model_package(source) as package:
+        expected_valid_pixels = 44 if package.manifest.alignment is not None else 61
     with formal_lcd_package.open("rb") as source:
         response = client.post("/api/models/upload", data={"model_name": "LCD-Net"},
-                               files={"file": ("lcd-net-1.0.0.zip", source, "application/zip")})
+                               files={"file": (formal_lcd_package.name, source, "application/zip")})
     assert response.status_code == 200, response.text
     version = response.json()["data"]
     engine, sessions = _sessions(connection)
@@ -180,7 +185,7 @@ def test_lcd_upload_is_technically_available_but_excluded_from_business_catalog(
     diagnostics = client.get(path + "/diagnostics").json()["data"]
     assert diagnostics["status"] == "AVAILABLE", json.dumps(diagnostics, ensure_ascii=False)
     attempt = diagnostics["attempts"][0]
-    assert attempt["result"]["valid_pixels"] == 61
+    assert attempt["result"]["valid_pixels"] == expected_valid_pixels
     assert attempt["result"]["gpu_count"] == 1
     assert '"strict_weights": true' in attempt["logs"]
     assert '"model_device": "cuda:0"' in attempt["logs"]

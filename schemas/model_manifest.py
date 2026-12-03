@@ -63,6 +63,7 @@ class ModelManifest(ContractModel):
     version: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,99}$")]
     entrypoint: str = Field(max_length=255)
     inputs: Literal[1, 2]
+    alignment: Literal["first-grid-nearest/v1"] | None = None
     classes: list[ClassDefinition] = Field(min_length=2, max_length=255)
     # Source probability-channel index -> canonical output class id.
     class_mapping: list[int] = Field(min_length=2, max_length=255)
@@ -102,6 +103,8 @@ class ModelManifest(ContractModel):
         if ids != list(range(len(ids))) or sorted(self.class_mapping) != ids:
             raise ValueError("classes 必须连续编号，class_mapping 必须是类别编号的双射")
         if self.model_type == "land-cover":
+            if self.alignment is not None:
+                raise ValueError("仅双时相变化检测可以声明 alignment")
             if self.output.contract != "land-cover-6/v1" or [item.name for item in self.classes] != list(CLASS_NAMES):
                 raise ValueError("地物识别必须声明 land-cover-6/v1 的规范六类类别表")
             if self.threshold is not None:

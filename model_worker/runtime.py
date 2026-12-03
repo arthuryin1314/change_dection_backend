@@ -15,6 +15,7 @@ import rasterio
 from rasterio.transform import from_origin
 
 from model_worker.config import WorkerConfig
+from rs_runner.alignment import ALIGNMENT_FAILURES, after_validity_on_first_grid, band_validity
 from utils.classification_storage import RasterGrid, crs_matches_grid
 
 
@@ -26,6 +27,7 @@ class RuntimeFailure(Exception):
 
 
 ROOT = Path(__file__).resolve().parents[1]
+ALIGNMENT_EXIT_ERRORS = {status: (code, detail) for status, code, detail in ALIGNMENT_FAILURES.values()}
 
 
 def _command(arguments, *, timeout=30, check=True):
@@ -91,7 +93,7 @@ class DockerRuntime:
             raise RuntimeFailure("CLEANUP_FAILED", "无法确认验证容器是否存在", existing.stderr)
         _command(["docker", "rm", "--force", name])
 
-    def validate(self, manifest, image_digest, workspace, name, *, source_path=None):
+    def validate(self, manifest, image_digest, workspace, name, *, source_path=None, source_paths=None):
         config = self.config
         resources = manifest.resources
         if (resources.cpu_cores > config.max_cpu_cores or resources.memory_mb > config.max_memory_mb
@@ -102,30 +104,46 @@ class DockerRuntime:
         for directory in (input_dir, output_dir, runtime):
             directory.mkdir()
             directory.chmod(0o777 if directory == output_dir else 0o755)
-        for relative in ("rs_runner/__init__.py", "schemas/model_manifest.py", "utils/classification_contract.py", "model_worker/container_entry.py"):
+        for relative in ("rs_runner/__init__.py", "rs_runner/alignment.py", "schemas/model_manifest.py",
+                         "utils/classification_contract.py", "model_worker/container_entry.py"):
             target = runtime / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / relative, target)
-        if source_path is None:
+        if source_path is not None:
+            if source_paths is not None:
+                raise ValueError("source_path 和 source_paths 只能指定一项")
+            source_paths = (source_path,)
+        if source_paths is None:
             inputs = self._inputs(manifest, input_dir)
         else:
-            target = input_dir / "0.tif"
-            shutil.copyfile(source_path, target)
-            target.chmod(0o644)
-            inputs = [target]
+            if len(source_paths) != manifest.inputs:
+                raise ValueError(f"需要 {manifest.inputs} 幅输入影像")
+            inputs = []
+            for index, supplied in enumerate(source_paths):
+                target = input_dir / f"{index}.tif"
+                shutil.copyfile(supplied, target)
+                target.chmod(0o644)
+                if manifest.alignment is not None:
+                    sidecar = supplied.with_name(supplied.name + ".msk")
+                    if sidecar.is_file():
+                        target_mask = target.with_name(target.name + ".msk")
+                        shutil.copyfile(sidecar, target_mask)
+                        target_mask.chmod(0o644)
+                inputs.append(target)
         devices = self._gpu_devices(profile, resources.gpu_count) if self.assigned_devices is None else self.assigned_devices
-        label = "rs.model-validation=true" if source_path is None else "rs.model-inference=true"
+        label = "rs.model-validation=true" if source_paths is None else "rs.model-inference=true"
         # Business outputs can exceed the tiny validation fixture limit.
         output_limit = 16777216
-        if source_path is not None:
-            with rasterio.open(source_path) as source:
+        if source_paths is not None:
+            with rasterio.open(inputs[0]) as source:
                 output_limit = min(config.max_output_mb * 1024 * 1024, source.width * source.height + 16777216)
+        file_limit = output_limit if manifest.alignment is None else config.max_output_mb * 1024 * 1024
         options = ["docker", "create", "--name", name, "--label", label,
                    "--user", "65534:65534", "--network", "none", "--read-only", "--cap-drop", "ALL",
                    "--security-opt", "no-new-privileges", "--cpus", str(resources.cpu_cores),
                    "--memory", f"{resources.memory_mb}m", "--memory-swap", f"{resources.memory_mb}m",
                    "--shm-size", f"{config.shm_mb}m", "--pids-limit", str(config.pids_limit),
-                   "--ulimit", f"fsize={output_limit}:{output_limit}", "--ulimit", "nofile=256:256",
+                   "--ulimit", f"fsize={file_limit}:{file_limit}", "--ulimit", "nofile=256:256",
                    "--tmpfs", "/tmp:rw,noexec,nosuid,size=64m,mode=1777",
                    "--log-driver", "local", "--log-opt", "max-size=1m", "--log-opt", "max-file=2",
                    "--env", "PYTHONDONTWRITEBYTECODE=1", "--env", "PYTHONUNBUFFERED=1", "--env", "HOME=/tmp",
@@ -153,9 +171,11 @@ class DockerRuntime:
             if state["OOMKilled"]:
                 raise RuntimeFailure("OOM", "验证容器超过内存限制", logs)
             if state["ExitCode"] != 0:
+                if manifest.alignment is not None and state["ExitCode"] in ALIGNMENT_EXIT_ERRORS:
+                    raise RuntimeFailure(*ALIGNMENT_EXIT_ERRORS[state["ExitCode"]], logs)
                 raise RuntimeFailure("NONZERO_EXIT", f'验证容器非零退出：{state["ExitCode"]}', logs)
             report = self._check_output(manifest, inputs, output_dir / "mask.tif", limit=output_limit,
-                                        business=source_path is not None)
+                                        business=source_paths is not None)
             report["gpu_count"] = len(devices)
             return report, logs
         except RuntimeFailure as error:
@@ -177,12 +197,18 @@ class DockerRuntime:
             path = directory / f"{index}.tif"
             count = max(manifest.input_bands)
             data = np.full((count, 7, 9), index + 1, dtype=manifest.input_dtype)
+            transform = from_origin(500000, 3200000, 0.8, 0.8)
+            if manifest.alignment is not None:
+                transform = from_origin(500002, 3200000, 2, 2) if index else from_origin(500000, 3200000, 1, 1)
             with rasterio.open(path, "w", driver="GTiff", width=9, height=7, count=count,
                                dtype=manifest.input_dtype, crs="EPSG:4528", nodata=0,
-                               transform=from_origin(500000, 3200000, 0.8, 0.8)) as dataset:
-                data[:, 1, 2] = 0
-                if index:
-                    data[:, 5, 7] = 0
+                               transform=transform) as dataset:
+                if index and manifest.alignment is not None:
+                    data[:, 1, 1] = 0
+                else:
+                    data[:, 1, 2] = 0
+                    if index:
+                        data[:, 5, 7] = 0
                 dataset.write(data)
             paths.append(path)
         return paths
@@ -206,22 +232,32 @@ class DockerRuntime:
                         raise RuntimeFailure("SPATIAL_METADATA_MISMATCH", "输出类型、CRS、transform、尺寸或 nodata 不符合契约")
                     raise ValueError("输出类型、CRS、transform、尺寸或 nodata 不符合契约")
                 histogram, valid_pixels = {}, 0
+                after_valid = None
+                if manifest.alignment is not None:
+                    after_valid = stack.enter_context(after_validity_on_first_grid(first, sources[1], manifest.input_bands, path.parent))
                 for _, window in first.block_windows(1):
-                    valid = np.logical_and.reduce([(source.read_masks(manifest.input_bands, window=window) > 0).all(axis=0) for source in sources])
+                    if after_valid is None:
+                        valid = np.logical_and.reduce([band_validity(source, manifest.input_bands, window) for source in sources])
+                    else:
+                        valid = band_validity(first, manifest.input_bands, window) & after_valid(window)
                     data = output.read(1, window=window)
                     if np.any((data != 255) & (data >= len(manifest.classes))):
                         if business:
                             raise RuntimeFailure("CLASS_OUT_OF_RANGE", "输出类别超出声明范围")
                         raise ValueError("输出类别范围或有效掩膜不符合契约")
-                    if not np.array_equal(data != 255, valid):
+                    if not np.array_equal(data != 255, valid) or (
+                            after_valid is not None and not np.array_equal(output.read_masks(1, window=window) > 0, valid)):
                         raise ValueError("输出有效掩膜不符合契约")
                     classes, counts = np.unique(data, return_counts=True)
                     for class_id, count in zip(classes, counts):
                         key = str(class_id)
                         histogram[key] = histogram.get(key, 0) + int(count)
                     valid_pixels += int(valid.sum())
-                return {"inputs": len(inputs), "valid_pixels": valid_pixels, "histogram": histogram,
-                        "shape": [output.height, output.width], "crs": str(output.crs), "transform": list(output.transform)[:6]}
+                report = {"inputs": len(inputs), "valid_pixels": valid_pixels, "histogram": histogram,
+                          "shape": [output.height, output.width], "crs": str(output.crs), "transform": list(output.transform)[:6]}
+                if after_valid is not None:
+                    report["pixel_size"] = list(output.res)
+                return report
         except RuntimeFailure:
             raise
         except Exception as error:

@@ -3,10 +3,13 @@ import json
 
 import torch
 
+from alignment import align_pair
 from network.LCD_Net import LCD_Net
 
 
 class ModelAdapter:
+    align_pair = staticmethod(align_pair)
+
     def load(self):
         torch.set_num_threads(2)
         torch.backends.cuda.matmul.allow_tf32 = False
