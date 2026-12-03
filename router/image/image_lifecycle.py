@@ -11,6 +11,7 @@ from typing import BinaryIO
 from uuid import uuid4
 
 from crud import images as crud_images
+from crud.users import get_user_by_id
 from router.image import upload_sessions
 from router.image.upload_sessions import (
     CHUNKS_DIR_NAME,
@@ -23,6 +24,7 @@ from router.image.upload_sessions import (
     save_session as _save_meta,
     session_dir as _session_dir,
 )
+from services.binary_artifacts import binary_storage_root
 from utils.date_parser import parse_capture_date
 from utils.content_hash import ContentHash
 from utils.geoserver_utils import delete_geotiff_layer, get_tif_bbox_wgs84, publish_geotiff_layer
@@ -498,6 +500,8 @@ def _prepare_cleanup(
     boundary_paths: list[str],
     layer_names: list[str],
     expected_boundary_paths: list[str],
+    *,
+    binary_result_ids: tuple[str, ...] = (),
 ) -> str:
     operation_id = uuid4().hex
     _save_operation({
@@ -510,6 +514,7 @@ def _prepare_cleanup(
         "boundary_paths": boundary_paths,
         "layer_names": layer_names,
         "expected_boundary_paths": expected_boundary_paths,
+        "binary_result_ids": binary_result_ids,
         "created_at": int(time.time()),
     })
     return operation_id
@@ -572,6 +577,22 @@ def _validate_permanent_asset_paths(paths: list[str]) -> None:
         raise WorkflowInputError("影像资产路径不在 uploads 目录内")
 
 
+def _remove_binary_result_directory(result_id: str) -> bool:
+    if not _OPERATION_ID_RE.fullmatch(result_id):
+        return False
+    directory = binary_storage_root() / result_id
+    try:
+        if directory.is_symlink():
+            directory.unlink(missing_ok=True)
+        else:
+            shutil.rmtree(directory)
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+    return True
+
+
 async def finish_cleanup(operation_id: str) -> bool:
     try:
         operation = _load_operation(operation_id)
@@ -587,6 +608,10 @@ async def finish_cleanup(operation_id: str) -> bool:
         path for path in operation["boundary_paths"]
         if not _remove_permanent_asset(path)
     ]
+    operation["binary_result_ids"] = [
+        result_id for result_id in operation.get("binary_result_ids", [])
+        if not await asyncio.to_thread(_remove_binary_result_directory, result_id)
+    ]
     remaining_layers = []
     for layer_name in operation["layer_names"]:
         try:
@@ -595,7 +620,7 @@ async def finish_cleanup(operation_id: str) -> bool:
             remaining_layers.append(layer_name)
     operation["layer_names"] = remaining_layers
 
-    if any(operation[field] for field in ("image_paths", "boundary_paths", "layer_names")):
+    if any(operation[field] for field in ("image_paths", "boundary_paths", "layer_names", "binary_result_ids")):
         _save_operation(operation)
         return False
     _discard_cleanup(operation_id)
@@ -691,6 +716,8 @@ async def delete_image(db, user_id: int, image_id: int) -> bool:
 async def prepare_user_image_deletion(
     db,
     user_id: int,
+    *,
+    binary_result_ids: tuple[str, ...] = (),
 ) -> PreparedUserImageDeletion:
     deleted = await crud_images.delete_images_by_user_with_files(db, user_id)
     _validate_permanent_asset_paths([
@@ -705,6 +732,7 @@ async def prepare_user_image_deletion(
         deleted["boundary_paths"],
         deleted["layer_names"],
         [],
+        binary_result_ids=binary_result_ids,
     )
     return PreparedUserImageDeletion(operation_id, deleted["deleted_count"])
 
@@ -743,6 +771,15 @@ async def recover_cleanup_operations(session_factory) -> None:
                     )
                     continue
                 await finish_cleanup(operation["operation_id"])
+                continue
+            if operation["status"] == "prepared" and operation["kind"] == "user_image_delete":
+                # An account may have results even after all its images were deleted.
+                owner_exists = await get_user_by_id(db, operation["user_id"], lock=True) is not None
+                await db.rollback()
+                if owner_exists:
+                    _discard_cleanup(operation["operation_id"])
+                else:
+                    await finish_cleanup(operation["operation_id"])
                 continue
             if operation["status"] == "prepared" and operation["kind"] != "compensation":
                 existing_count = await crud_images.count_images_by_ids(

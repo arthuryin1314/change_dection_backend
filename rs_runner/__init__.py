@@ -12,7 +12,10 @@ import rasterio
 from rasterio.windows import Window
 
 from schemas.model_manifest import ModelManifest
-from .alignment import AlignmentValidationError, check_overlap, validate_alignment
+from .alignment import (
+    ALIGNMENT_FAILURES, AlignmentValidationError, NoCommonValidPixelsError,
+    band_validity, check_overlap, validate_alignment,
+)
 
 
 class AdapterContractError(ValueError):
@@ -21,6 +24,16 @@ class AdapterContractError(ValueError):
 
 class RunnerInputError(ValueError):
     """Inputs do not satisfy the declared raster contract."""
+
+
+class SameGridRequiredError(RunnerInputError):
+    """A paired package without alignment requires matching input grids."""
+
+
+PAIRED_INPUT_FAILURES = {
+    **ALIGNMENT_FAILURES,
+    SameGridRequiredError: (6, "SAME_GRID_REQUIRED", "该模型需要网格一致的两期影像，请重新选择影像"),
+}
 
 
 class AdapterExecutionError(RuntimeError):
@@ -150,11 +163,15 @@ def run(manifest: ModelManifest, input_paths: list[Path], output_path: Path, ada
         source = datasets[0]
         if manifest.alignment is not None:
             datasets = _prepare_pair(stack, datasets, sources, output, adapter, manifest.input_bands)
-        else:
-            for dataset in datasets[1:]:
-                if (dataset.crs, dataset.transform, dataset.width, dataset.height, dataset.res) != (
-                        source.crs, source.transform, source.width, source.height, source.res):
-                    raise RunnerInputError("两期 CRS/transform/像素尺寸/网格必须一致，不自动重采样")
+        elif len(datasets) == 2:
+            after = datasets[1]
+            if (after.crs, after.transform, after.width, after.height, after.res) != (
+                    source.crs, source.transform, source.width, source.height, source.res):
+                raise SameGridRequiredError("两期 CRS/transform/像素尺寸/网格必须一致，不自动重采样")
+            if not any(np.any(band_validity(source, manifest.input_bands, window)
+                              & band_validity(after, manifest.input_bands, window))
+                       for _, window in source.block_windows(1)):
+                raise NoCommonValidPixelsError(ALIGNMENT_FAILURES[NoCommonValidPixelsError][2])
         try:
             adapter.load()
         except Exception as error:

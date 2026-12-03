@@ -30,11 +30,11 @@ pytestmark = pytest.mark.skipif(os.environ.get("RUN_POSTGRES_INTEGRATION") != "1
 
 
 @pytest.fixture(params=["migration", "orm"])
-def inference_env(tmp_path, request):
+def inference_env(tmp_path, request, monkeypatch):
     from config.db_config import get_db
     from main import app as metadata_app  # noqa: F401
     from models.Base import Base
-    from router import identification_results, ml_models, segment
+    from router import binary_change_tasks, identification_results, ml_models, segment, users
     from utils.get_user_by_token import get_current_user
     from utils.model_asset_storage import LocalModelAssetStore, get_model_asset_store
 
@@ -50,7 +50,9 @@ def inference_env(tmp_path, request):
     if request.param == "migration":
         with connection.cursor() as cursor:
             cursor.execute("DROP TABLE inference_jobs")
+            cursor.execute("DROP TABLE binary_change_results")
             cursor.execute(Path("migrations/013_inference_jobs.sql").read_text(encoding="utf-8"))
+            cursor.execute(Path("migrations/014_binary_change_tasks.sql").read_text(encoding="utf-8"))
     async_engine = create_async_engine(os.environ["DATABASE_URL"], poolclass=NullPool,
                                      connect_args={"server_settings": {"search_path": schema + ",public"}})
     sessions = async_sessionmaker(async_engine, expire_on_commit=False)
@@ -69,7 +71,7 @@ def inference_env(tmp_path, request):
     application = FastAPI()
     from utils.exception_handler import register_exception_handlers
     register_exception_handlers(application)
-    for router in (ml_models.router, identification_results.router, segment.router):
+    for router in (ml_models.router, identification_results.router, segment.router, binary_change_tasks.router, users.router):
         application.include_router(router)
 
     async def db():
@@ -81,12 +83,15 @@ def inference_env(tmp_path, request):
     application.dependency_overrides[get_db] = db
     application.dependency_overrides[get_current_user] = lambda: user
     application.dependency_overrides[get_model_asset_store] = lambda: store
+    artifact_root = tmp_path / "artifacts"
+    monkeypatch.setenv("CHANGE_RESULT_ARTIFACT_DIR", str(artifact_root))
     original_root = identification_results.RESULT_STORAGE_ROOT
     identification_results.RESULT_STORAGE_ROOT = tmp_path / "results"
     try:
         with TestClient(application) as client:
             yield SimpleNamespace(connection=connection, client=client, sessions=sessions, store=store,
-                                  source=source, image_id=image_id, root=tmp_path, user=user)
+                                  source=source, image_id=image_id, root=tmp_path, user=user,
+                                  binary_root=artifact_root / "binary-change")
     finally:
         identification_results.RESULT_STORAGE_ROOT = original_root
         asyncio.run(async_engine.dispose())

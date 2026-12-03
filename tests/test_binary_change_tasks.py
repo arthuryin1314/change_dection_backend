@@ -1,0 +1,536 @@
+import asyncio
+from concurrent.futures import ThreadPoolExecutor
+import os
+import shutil
+from threading import Barrier, Event
+
+import numpy as np
+import pytest
+import rasterio
+from fastapi.testclient import TestClient
+from rasterio.transform import from_origin
+
+from tests.model_package_fixtures import change_manifest
+from tests.test_inference_worker import Containers, inference_env
+from tests.worker_fixtures import GPU_IMAGE, zipped
+
+
+pytestmark = pytest.mark.skipif(
+    os.environ.get("RUN_POSTGRES_INTEGRATION") != "1", reason="需要隔离 PostgreSQL"
+)
+
+TASKS = "/api/binary-change-tasks"
+
+
+def pair(env):
+    after = env.root / "after.tif"
+    shutil.copyfile(env.source, after)
+    with rasterio.open(after, "r+") as image:
+        pixels = image.read()
+        pixels[:, 0, 0] = 7
+        pixels[:, 3, 4] = 0
+        image.write(pixels)
+    with env.connection.cursor() as cursor:
+        cursor.execute("UPDATE images SET capture_date='2025-01-01' WHERE id=%s", (env.image_id,))
+        cursor.execute(
+            "INSERT INTO images (user_id,image_name,img_path,capture_date) "
+            "VALUES (%s,'后期',%s,'2025-01-01') RETURNING id",
+            (env.user.id, str(after)),
+        )
+        after_id = cursor.fetchone()[0]
+    return {"before_image_id": env.image_id, "after_image_id": after_id}
+
+
+def switch_owner(env):
+    with env.connection.cursor() as cursor:
+        cursor.execute(
+            "INSERT INTO user_info (username,phone,password,is_admin) "
+            "VALUES ('陌生用户','13900000061','fixture',false) RETURNING id"
+        )
+        env.user.id = cursor.fetchone()[0]
+    env.user.is_admin = False
+
+
+def register_binary(env, *, version="1.0.0", threshold=0.25, weight=b"first", model_id=None):
+    manifest = change_manifest(version=version, threshold=threshold, alignment="first-grid-nearest/v1")
+    package = zipped(manifest, {"adapter.py": b"fixture", "weights/model.pth": weight, "config.json": b"{}"})
+    response = env.client.post(
+        "/api/models/upload", data={"model_name": "二值检测"} if model_id is None else {"model_id": model_id},
+        files={"file": ("change.zip", package, "application/zip")},
+    )
+    assert response.status_code == 200, response.text
+    model = response.json()["data"]
+    with env.connection.cursor() as cursor:
+        cursor.execute(
+            "UPDATE system_model_versions SET status='AVAILABLE', image_digest=%s WHERE id=%s",
+            (GPU_IMAGE, model["version_id"]),
+        )
+    if model_id is None:
+        path = f'/api/models/{model["model_id"]}/versions/{model["version_id"]}/production'
+        response = env.client.post(path)
+        assert response.status_code == 200, response.text
+    return model
+
+
+def submit(env, request, code=202):
+    response = env.client.post(TASKS, json=request)
+    assert response.status_code == code, response.text
+    return response.json()["data"]
+
+
+def status(env, task_id):
+    response = env.client.get(f"{TASKS}/{task_id}")
+    assert response.status_code == 200, response.text
+    return response.json()["data"]
+
+
+def result(env, task_id):
+    response = env.client.get(f"{TASKS}/{task_id}/result")
+    assert response.status_code == 200, response.text
+    return response.json()["data"]
+
+
+class BinaryContainers(Containers):
+    def __init__(self):
+        super().__init__()
+        self.observed = []
+        self.cleanup_started, self.cleanup_release = Event(), Event()
+        self.cleanup_release.set()
+        self.fail_cleanup = False
+
+    def validate(self, manifest, image_digest, workspace, name, *, source_paths, cleanup_on_exit):
+        from model_worker.runtime import RuntimeFailure
+
+        assert not cleanup_on_exit
+        weight = (workspace / "model" / "weights" / "model.pth").read_bytes()
+        with rasterio.open(source_paths[0]) as first, rasterio.open(source_paths[1]) as after:
+            self.observed.append((weight, manifest.threshold, first.read(1)[0, 0], after.read(1)[0, 0]))
+            self.started.set()
+            assert self.release.wait(10), "测试未释放容器"
+            if self.failure is not None:
+                raise RuntimeFailure(self.failure, "受控容器失败")
+            valid = (first.read_masks() > 0).all(axis=0) & (after.read_masks() > 0).all(axis=0)
+            output = workspace / "output"
+            output.mkdir()
+            profile = first.profile.copy()
+            profile.update(count=1, nodata=255)
+            with rasterio.open(output / "mask.tif", "w", **profile) as target:
+                probability = {b"first": 0.5, b"second": 0.75}[weight]
+                target.write(np.where(valid, int(probability >= manifest.threshold), 255).astype(np.uint8), 1)
+            return {
+                "shape": [first.height, first.width], "crs": str(first.crs),
+                "transform": list(first.transform)[:6], "valid_pixels": int(valid.sum()),
+            }, ""
+
+    def cleanup(self, name):
+        from model_worker.runtime import RuntimeFailure
+
+        self.cleanup_started.set()
+        assert self.cleanup_release.wait(10), "测试未释放容器清理"
+        if self.fail_cleanup:
+            raise RuntimeFailure("CLEANUP_FAILED", "受控清理暂不可用")
+        super().cleanup(name)
+
+
+def consumer(env, runtime):
+    from inference_worker.worker import InferenceWorker
+
+    return InferenceWorker(
+        env.sessions, env.store, runtime, env.root / "jobs", env.root / "results",
+        binary_storage_root=env.binary_root,
+    )
+
+
+def concurrent_submissions(env, request):
+    start = Barrier(2)
+
+    def post():
+        with TestClient(env.client.app) as client:
+            start.wait(timeout=10)
+            return client.post(TASKS, json=request)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(post), pool.submit(post)]
+        responses = [future.result(timeout=10) for future in futures]
+    for response in responses:
+        assert response.status_code == 202, response.text
+    return [response.json()["data"] for response in responses]
+
+
+def test_binary_task_submission_is_owner_scoped_ordered_and_durable(inference_env):
+    env = inference_env
+    request = {**pair(env), "model_id": register_binary(env)["model_id"]}
+    invalid = env.client.post(TASKS, json={**request, "after_image_id": env.image_id})
+    assert invalid.status_code == 422, invalid.text
+
+    first = env.client.post(TASKS, json=request)
+    assert first.status_code == 202, first.text
+    queued = first.json()["data"]
+    assert queued["status"] == "QUEUED"
+    task_id = queued["task_id"]
+    assert env.client.post(TASKS, json=request).json()["data"]["task_id"] == task_id
+    status = env.client.get(f"{TASKS}/{task_id}")
+    assert status.status_code == 200, status.text
+    assert status.json()["data"]["status"] == "QUEUED"
+    assert env.client.get(f"{TASKS}/{task_id}/result").status_code == 404
+    assert env.client.get(f"{TASKS}/history").json()["data"]["items"] == []
+
+    reversed_request = {**request, "before_image_id": request["after_image_id"], "after_image_id": env.image_id}
+    reversed_task = env.client.post(TASKS, json=reversed_request)
+    assert reversed_task.status_code == 202, reversed_task.text
+    assert reversed_task.json()["data"]["task_id"] != task_id
+
+    switch_owner(env)
+    assert env.client.post(TASKS, json=request).status_code == 404
+    assert env.client.get(f"{TASKS}/{task_id}").status_code == 404
+    assert env.client.get(f"{TASKS}/{task_id}/result").status_code == 404
+
+
+def test_concurrent_requests_share_one_task_before_during_and_after_container_run(inference_env):
+    env = inference_env
+    model = register_binary(env)
+    request = {**pair(env), "model_id": model["model_id"]}
+    first, second = concurrent_submissions(env, request)
+    task_id = first["task_id"]
+    assert second["task_id"] == task_id
+    assert env.client.delete(f'/api/models/{model["model_id"]}').status_code == 409
+
+    runtime = BinaryContainers()
+    runtime.release.clear()
+    runtime.cleanup_release.clear()
+    worker = consumer(env, runtime)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        potentially_running = pool.submit(asyncio.run, worker.run_once())
+        try:
+            assert runtime.started.wait(10)
+            assert submit(env, request)["status"] == "RUNNING"
+            assert submit(env, request)["task_id"] == task_id
+            assert env.client.delete(f'/api/models/{model["model_id"]}').status_code == 409
+            runtime.release.set()
+            assert runtime.cleanup_started.wait(10)
+            finalizing = submit(env, request)
+            assert (finalizing["task_id"], finalizing["status"]) == (task_id, "RUNNING")
+            assert env.client.delete(f'/api/models/{model["model_id"]}').status_code == 409
+        finally:
+            runtime.release.set()
+            runtime.cleanup_release.set()
+        assert potentially_running.result(timeout=10)
+
+    assert runtime.observed == [(b"first", 0.25, 5, 7)]
+    assert status(env, task_id)["status"] == "SUCCEEDED"
+    assert submit(env, request, 200)["task_id"] == task_id
+    assert not asyncio.run(worker.run_once())
+    saved = result(env, task_id)
+    assert saved["artifact"]["valid_pixels"] == 61
+    response = env.client.get(saved["raster_url"])
+    assert response.status_code == 200, response.text
+    with rasterio.MemoryFile(response.content) as memory, memory.open() as raster:
+        pixels = raster.read(1)
+        assert (raster.width, raster.height, raster.nodata) == (9, 7, 255)
+        assert (pixels[0, 0], pixels[1, 2], pixels[3, 4]) == (1, 255, 255)
+    history = env.client.get(f"{TASKS}/history").json()["data"]
+    assert history["total"] == 1
+    assert history["items"][0]["task_id"] == task_id
+    switch_owner(env)
+    assert env.client.get(f"{TASKS}/{task_id}/result").status_code == 404
+    assert env.client.get(saved["raster_url"]).status_code == 404
+    assert env.client.get(f"{TASKS}/history").json()["data"]["total"] == 0
+
+
+def test_production_switch_while_version_is_pinned_but_task_is_not_written(inference_env, monkeypatch):
+    from router import ml_models
+    from services import binary_change_tasks
+
+    env = inference_env
+    v1 = register_binary(env)
+    v2 = register_binary(env, model_id=v1["model_id"], version="2.0.0", threshold=0.85, weight=b"second")
+    request = {**pair(env), "model_id": v1["model_id"]}
+    pinned, allow_create, switching = Event(), Event(), Event()
+    resolve, lock = binary_change_tasks.resolve_binary_production, ml_models._locked_model
+
+    async def pause_creation(db, model_id):
+        resolved = await resolve(db, model_id)
+        pinned.set()
+        assert await asyncio.to_thread(allow_create.wait, 10), "测试未释放排队事务"
+        return resolved
+
+    async def observe_switch(db, model_id):
+        switching.set()
+        return await lock(db, model_id)
+
+    monkeypatch.setattr(binary_change_tasks, "resolve_binary_production", pause_creation)
+    monkeypatch.setattr(ml_models, "_locked_model", observe_switch)
+    switch_url = f'/api/models/{v1["model_id"]}/versions/{v2["version_id"]}/production'
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        submit_v1 = pool.submit(submit, env, request)
+        try:
+            assert pinned.wait(10)
+            switch = pool.submit(env.client.post, switch_url)
+            assert switching.wait(10)
+        finally:
+            allow_create.set()
+        first = submit_v1.result(timeout=10)
+        switched = switch.result(timeout=10)
+        assert switched.status_code == 200, switched.text
+
+    second = submit(env, request)
+    assert first["task_id"] != second["task_id"]
+    for task, version, threshold in ((first, v1, 0.25), (second, v2, 0.85)):
+        assert task["source"]["model"]["version_id"] == version["version_id"]
+        assert task["source"]["model"]["threshold"] == threshold
+    runtime = BinaryContainers()
+    worker = consumer(env, runtime)
+    assert asyncio.run(worker.run_once())
+    assert asyncio.run(worker.run_once())
+    assert not asyncio.run(worker.run_once())
+    assert runtime.observed == [(b"first", 0.25, 5, 7), (b"second", 0.85, 5, 7)]
+    for task in (first, second):
+        assert result(env, task["task_id"])["source"]["model"] == task["source"]["model"]
+    assert env.client.get(f"{TASKS}/history").json()["data"]["total"] == 2
+
+
+def test_switch_production_while_v1_is_running_does_not_change_its_weights(inference_env):
+    env = inference_env
+    v1 = register_binary(env)
+    v2 = register_binary(env, model_id=v1["model_id"], version="2.0.0", threshold=0.85, weight=b"second")
+    request = {**pair(env), "model_id": v1["model_id"]}
+    first = submit(env, request)
+    runtime = BinaryContainers()
+    runtime.release.clear()
+    worker = consumer(env, runtime)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        running = pool.submit(asyncio.run, worker.run_once())
+        try:
+            assert runtime.started.wait(10)
+            switch_url = f'/api/models/{v1["model_id"]}/versions/{v2["version_id"]}/production'
+            switched = env.client.post(switch_url)
+            assert switched.status_code == 200, switched.text
+            second = submit(env, request)
+            assert second["task_id"] != first["task_id"]
+            assert status(env, first["task_id"])["source"]["model"]["version_id"] == v1["version_id"]
+            assert status(env, first["task_id"])["status"] == "RUNNING"
+        finally:
+            runtime.release.set()
+        assert running.result(timeout=10)
+    assert asyncio.run(worker.run_once())
+    assert runtime.observed == [(b"first", 0.25, 5, 7), (b"second", 0.85, 5, 7)]
+    for task, version, threshold, pixel in ((first, v1, 0.25, 1), (second, v2, 0.85, 0)):
+        saved = result(env, task["task_id"])
+        assert saved["source"]["model"]["version_id"] == version["version_id"]
+        assert saved["source"]["model"]["threshold"] == threshold
+        response = env.client.get(saved["raster_url"])
+        assert response.status_code == 200, response.text
+        with rasterio.MemoryFile(response.content) as memory, memory.open() as raster:
+            assert raster.read(1)[0, 0] == pixel
+
+
+@pytest.mark.parametrize("damage", ["missing", "truncated", "wrong-grid", "sidecar"])
+def test_concurrent_retry_of_incomplete_result_only_runs_one_replacement(inference_env, damage):
+    env = inference_env
+    request = {**pair(env), "model_id": register_binary(env)["model_id"]}
+    runtime = BinaryContainers()
+    worker = consumer(env, runtime)
+    first = submit(env, request)
+    assert asyncio.run(worker.run_once())
+    task_id = first["task_id"]
+    before = result(env, task_id)
+    assert submit(env, request, 200)["finished_at"] == before["finished_at"]
+    assert not asyncio.run(worker.run_once())
+
+    raster = env.binary_root / task_id / "binary.tif"
+    if damage == "missing":
+        raster.unlink()
+    elif damage == "truncated":
+        raster.write_bytes(raster.read_bytes()[:96])
+    elif damage == "wrong-grid":
+        with rasterio.open(raster, "r+") as replacement:
+            replacement.transform = from_origin(500002, 3200000, .8, .8)
+    else:
+        with rasterio.Env(GDAL_TIFF_INTERNAL_MASK=False):
+            with rasterio.open(raster, "r+") as replacement:
+                replacement.write_mask(np.full((7, 9), 255, dtype=np.uint8))
+        assert raster.with_suffix(".tif.msk").is_file()
+    assert env.client.get(f"{TASKS}/{task_id}/result").status_code == 409
+    first_retry, second_retry = concurrent_submissions(env, request)
+    assert first_retry["task_id"] == second_retry["task_id"]
+    assert env.client.get(f"{TASKS}/history").json()["data"]["total"] == 0
+    assert asyncio.run(worker.run_once())
+    assert not asyncio.run(worker.run_once())
+    assert len(runtime.observed) == 2
+    assert result(env, first_retry["task_id"])["artifact"]["valid_pixels"] == 61
+    assert env.client.get(f"{TASKS}/history").json()["data"]["total"] == 1
+
+
+def test_changing_input_bytes_or_image_record_breaks_reuse(inference_env):
+    env = inference_env
+    request = {**pair(env), "model_id": register_binary(env)["model_id"]}
+    runtime = BinaryContainers()
+    worker = consumer(env, runtime)
+    first = submit(env, request)
+    assert asyncio.run(worker.run_once())
+
+    with rasterio.open(env.source, "r+") as image:
+        pixels = image.read()
+        pixels[:, 0, 0] = 9
+        image.write(pixels)
+    changed = submit(env, request)
+    assert changed["task_id"] != first["task_id"]
+    assert asyncio.run(worker.run_once())
+    with env.connection.cursor() as cursor:
+        cursor.execute(
+            "INSERT INTO images (user_id,image_name,img_path,capture_date) "
+            "VALUES (%s,'同内容的新记录',%s,'2025-01-01') RETURNING id",
+            (env.user.id, str(env.source)),
+        )
+        replacement_id = cursor.fetchone()[0]
+    replaced = submit(env, {**request, "before_image_id": replacement_id})
+    assert replaced["task_id"] not in {first["task_id"], changed["task_id"]}
+    assert asyncio.run(worker.run_once())
+    assert [run[2] for run in runtime.observed] == [5, 9, 9]
+
+
+def test_no_common_valid_pixels_reports_reselection_without_success_history(inference_env):
+    env = inference_env
+    model = register_binary(env)
+    request = {**pair(env), "model_id": model["model_id"]}
+    task_id = submit(env, request)["task_id"]
+    runtime = BinaryContainers()
+    runtime.failure = "NO_COMMON_VALID_PIXELS"
+    assert asyncio.run(consumer(env, runtime).run_once())
+    failed = status(env, task_id)
+    assert failed["status"] == "FAILED"
+    assert failed["failure"]["code"] == "NO_COMMON_VALID_PIXELS"
+    assert "重新选择" in failed["failure"]["message"]
+    assert env.client.get(f"{TASKS}/history").json()["data"]["total"] == 0
+    assert env.client.delete(f'/api/models/{model["model_id"]}').status_code == 200
+    assert status(env, task_id)["failure"] == failed["failure"]
+
+
+@pytest.mark.parametrize("other_success", [False, True])
+def test_timed_out_task_protects_model_until_worker_confirms_cleanup(inference_env, other_success):
+    from model_worker.runtime import RuntimeFailure
+
+    env = inference_env
+    model = register_binary(env)
+    request = {**pair(env), "model_id": model["model_id"]}
+    runtime = BinaryContainers()
+    worker = consumer(env, runtime)
+    if other_success:
+        reversed_request = {**request, "before_image_id": request["after_image_id"], "after_image_id": request["before_image_id"]}
+        other_id = submit(env, reversed_request)["task_id"]
+        assert asyncio.run(worker.run_once())
+
+    task_id = submit(env, request)["task_id"]
+    model_url = f'/api/models/{model["model_id"]}'
+    runtime.failure = "TIMEOUT"
+    runtime.fail_cleanup = True
+    try:
+        asyncio.run(worker.run_once())
+    except RuntimeFailure as error:
+        assert error.code == "CLEANUP_FAILED"
+    failed = status(env, task_id)
+    assert failed["status"] == "TIMEOUT"
+    assert failed["failure"]["code"] == "TIMEOUT"
+    assert failed["cleanup_pending"]
+    assert submit(env, request, 200)["task_id"] == task_id
+    assert env.client.delete(model_url).status_code == 409
+    assert env.client.get(f"{TASKS}/history").json()["data"]["total"] == int(other_success)
+
+    runtime.fail_cleanup = False
+    asyncio.run(worker.recover())
+    recovered = status(env, task_id)
+    assert recovered["failure"] == failed["failure"]
+    assert not recovered["cleanup_pending"]
+    deletion = env.client.delete(model_url)
+    assert deletion.status_code == (409 if other_success else 200), deletion.text
+    if other_success:
+        assert result(env, other_id)["source"]["model"]["version_id"] == model["version_id"]
+    assert status(env, task_id)["failure"] == failed["failure"]
+
+
+def test_account_closure_keeps_version_protected_until_failed_container_is_cleaned(inference_env, monkeypatch):
+    from model_worker.runtime import RuntimeFailure
+    from router.image import image_lifecycle
+
+    env = inference_env
+    model = register_binary(env)
+    request = {**pair(env), "model_id": model["model_id"]}
+    operations = env.root / "operations"
+    operations.mkdir()
+    monkeypatch.setattr(image_lifecycle, "IMAGE_DIR", env.root)
+    monkeypatch.setattr(image_lifecycle, "OPERATION_DIR", operations)
+    task_id = submit(env, request)["task_id"]
+    runtime = BinaryContainers()
+    runtime.failure = "TIMEOUT"
+    runtime.fail_cleanup = True
+    worker = consumer(env, runtime)
+    try:
+        asyncio.run(worker.run_once())
+    except RuntimeFailure as error:
+        assert error.code == "CLEANUP_FAILED"
+    assert status(env, task_id)["cleanup_pending"]
+
+    closed = env.client.delete("/api/users/deleteUser")
+    assert closed.status_code == 409, closed.text
+    assert env.source.is_file()
+    assert env.client.delete(f'/api/models/{model["model_id"]}').status_code == 409
+
+    runtime.fail_cleanup = False
+    asyncio.run(worker.recover())
+    assert status(env, task_id)["status"] == "TIMEOUT"
+    closed = env.client.delete("/api/users/deleteUser")
+    assert closed.status_code == 200, closed.text
+    assert env.client.get(f"{TASKS}/{task_id}").status_code == 404
+
+
+def test_restart_after_account_closure_cleans_only_its_saved_binary_results(inference_env, monkeypatch):
+    from router.image import image_lifecycle
+
+    env = inference_env
+    model = register_binary(env)
+    owner_id = env.user.id
+    request = {**pair(env), "model_id": model["model_id"]}
+    owned_task = submit(env, request)["task_id"]
+    runtime = BinaryContainers()
+    worker = consumer(env, runtime)
+    assert asyncio.run(worker.run_once())
+    owned_result = env.binary_root / owned_task / "binary.tif"
+
+    switch_owner(env)
+    other_user_id = env.user.id
+    with env.connection.cursor() as cursor:
+        cursor.execute(
+            "INSERT INTO images (user_id,image_name,img_path) "
+            "SELECT %s,image_name,img_path FROM images WHERE user_id=%s ORDER BY id RETURNING id",
+            (other_user_id, owner_id),
+        )
+        before_id, after_id = (row[0] for row in cursor.fetchall())
+    other_task = submit(env, {**request, "before_image_id": before_id, "after_image_id": after_id})["task_id"]
+    assert asyncio.run(worker.run_once())
+    other_result = env.binary_root / other_task / "binary.tif"
+
+    operations = env.root / "operations"
+    operations.mkdir()
+    monkeypatch.setattr(image_lifecycle, "OPERATION_DIR", operations)
+    monkeypatch.setattr(image_lifecycle.upload_sessions, "TMP_UPLOAD_DIR", env.root / "isolated-tmp-uploads")
+
+    async def interrupted_cleanup(operation_id):
+        raise OSError("模拟注销事务提交后进程退出")
+
+    env.user.id = owner_id
+    with env.connection.cursor() as cursor:
+        cursor.execute("DELETE FROM images WHERE user_id=%s", (owner_id,))
+    with monkeypatch.context() as failure:
+        failure.setattr(image_lifecycle, "finish_cleanup", interrupted_cleanup)
+        closed = env.client.delete("/api/users/deleteUser")
+    assert closed.status_code == 200, closed.text
+    assert env.client.get(f"{TASKS}/{owned_task}/result").status_code == 404
+    assert owned_result.is_file()
+    assert list(operations.glob("*.json"))
+
+    asyncio.run(image_lifecycle.recover_cleanup_operations(env.sessions))
+    assert not owned_result.parent.exists()
+    assert not list(operations.glob("*.json"))
+    assert other_result.is_file()
+    env.user.id = other_user_id
+    assert result(env, other_task)["status"] == "SUCCEEDED"

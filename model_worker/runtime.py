@@ -15,7 +15,8 @@ import rasterio
 from rasterio.transform import from_origin
 
 from model_worker.config import WorkerConfig
-from rs_runner.alignment import ALIGNMENT_FAILURES, after_validity_on_first_grid, band_validity
+from rs_runner import PAIRED_INPUT_FAILURES
+from rs_runner.alignment import after_validity_on_first_grid, band_validity
 from utils.classification_storage import RasterGrid, crs_matches_grid
 
 
@@ -27,7 +28,7 @@ class RuntimeFailure(Exception):
 
 
 ROOT = Path(__file__).resolve().parents[1]
-ALIGNMENT_EXIT_ERRORS = {status: (code, detail) for status, code, detail in ALIGNMENT_FAILURES.values()}
+PAIRED_INPUT_EXIT_ERRORS = {status: (code, detail) for status, code, detail in PAIRED_INPUT_FAILURES.values()}
 
 
 def _command(arguments, *, timeout=30, check=True):
@@ -93,7 +94,8 @@ class DockerRuntime:
             raise RuntimeFailure("CLEANUP_FAILED", "无法确认验证容器是否存在", existing.stderr)
         _command(["docker", "rm", "--force", name])
 
-    def validate(self, manifest, image_digest, workspace, name, *, source_path=None, source_paths=None):
+    def validate(self, manifest, image_digest, workspace, name, *, source_path=None, source_paths=None,
+                 cleanup_on_exit=True):
         config = self.config
         resources = manifest.resources
         if (resources.cpu_cores > config.max_cpu_cores or resources.memory_mb > config.max_memory_mb
@@ -123,12 +125,11 @@ class DockerRuntime:
                 target = input_dir / f"{index}.tif"
                 shutil.copyfile(supplied, target)
                 target.chmod(0o644)
-                if manifest.alignment is not None:
-                    sidecar = supplied.with_name(supplied.name + ".msk")
-                    if sidecar.is_file():
-                        target_mask = target.with_name(target.name + ".msk")
-                        shutil.copyfile(sidecar, target_mask)
-                        target_mask.chmod(0o644)
+                sidecar = supplied.with_name(supplied.name + ".msk")
+                if sidecar.is_file():
+                    target_mask = target.with_name(target.name + ".msk")
+                    shutil.copyfile(sidecar, target_mask)
+                    target_mask.chmod(0o644)
                 inputs.append(target)
         devices = self._gpu_devices(profile, resources.gpu_count) if self.assigned_devices is None else self.assigned_devices
         label = "rs.model-validation=true" if source_paths is None else "rs.model-inference=true"
@@ -167,23 +168,26 @@ class DockerRuntime:
                 if time.monotonic() >= deadline:
                     raise RuntimeFailure("TIMEOUT", "验证容器超过运行时限")
                 time.sleep(0.2)
-            logs = self._logs(name)
             if state["OOMKilled"]:
-                raise RuntimeFailure("OOM", "验证容器超过内存限制", logs)
+                raise RuntimeFailure("OOM", "验证容器超过内存限制")
             if state["ExitCode"] != 0:
-                if manifest.alignment is not None and state["ExitCode"] in ALIGNMENT_EXIT_ERRORS:
-                    raise RuntimeFailure(*ALIGNMENT_EXIT_ERRORS[state["ExitCode"]], logs)
-                raise RuntimeFailure("NONZERO_EXIT", f'验证容器非零退出：{state["ExitCode"]}', logs)
+                if manifest.inputs == 2 and state["ExitCode"] in PAIRED_INPUT_EXIT_ERRORS:
+                    raise RuntimeFailure(*PAIRED_INPUT_EXIT_ERRORS[state["ExitCode"]])
+                raise RuntimeFailure("NONZERO_EXIT", f'验证容器非零退出：{state["ExitCode"]}')
             report = self._check_output(manifest, inputs, output_dir / "mask.tif", limit=output_limit,
                                         business=source_paths is not None)
             report["gpu_count"] = len(devices)
-            return report, logs
+            return report, self._logs(name)
         except RuntimeFailure as error:
-            error.logs = (error.logs + "\n" + self._logs(name))[-32768:]
+            try:
+                error.logs = (error.logs + "\n" + self._logs(name))[-32768:]
+            except (OSError, RuntimeFailure):
+                # Diagnostics may be unavailable when the engine stops responding.
+                pass
             raise
         finally:
-            # The caller retains Worker/GPU ownership until cleanup returns.
-            self.cleanup(name)
+            if cleanup_on_exit:
+                self.cleanup(name)
 
     @staticmethod
     def _logs(name):

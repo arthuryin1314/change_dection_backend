@@ -18,8 +18,10 @@ async def get_user_by_telNum(db:AsyncSession,telNum:str):
     return result.scalar_one_or_none()
 
 
-async def get_user_by_id(db: AsyncSession, user_id: int):
+async def get_user_by_id(db: AsyncSession, user_id: int, *, lock: bool = False):
     query = select(User).where(User.id == user_id)
+    if lock:
+        query = query.with_for_update()
     result = await db.execute(query)
     return result.scalar_one_or_none()
 

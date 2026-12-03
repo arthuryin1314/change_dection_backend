@@ -34,6 +34,12 @@ def _stubs(monkeypatch, *, user=True, cleanup=False):
         AsyncMock(return_value={"user_id": 7}),
     )
     monkeypatch.setattr(
+        account_closure, "has_unfinished_binary_tasks", AsyncMock(return_value=False),
+    )
+    monkeypatch.setattr(
+        account_closure, "binary_result_ids_for_owner", AsyncMock(return_value=()),
+    )
+    monkeypatch.setattr(
         account_closure.image_lifecycle,
         "prepare_user_image_deletion",
         AsyncMock(return_value=SimpleNamespace(operation_id="op-1", deleted_count=3)),
@@ -62,7 +68,7 @@ def test_closing_missing_account_rolls_back_without_committing(monkeypatch):
     finish_cleanup.assert_not_awaited()
 
 
-def test_closing_account_does_not_cleanup_when_commit_fails(monkeypatch):
+def test_closing_account_retains_cleanup_record_when_commit_fails(monkeypatch):
     finish_cleanup = _stubs(monkeypatch)
     cancel_cleanup = Mock()
     monkeypatch.setattr(account_closure.image_lifecycle, "cancel_cleanup", cancel_cleanup)
@@ -75,7 +81,7 @@ def test_closing_account_does_not_cleanup_when_commit_fails(monkeypatch):
     db.commit.assert_awaited_once()
     db.rollback.assert_awaited_once()
     finish_cleanup.assert_not_awaited()
-    cancel_cleanup.assert_called_once_with("op-1")
+    cancel_cleanup.assert_not_called()
 
 
 def test_closing_account_succeeds_when_post_commit_cleanup_fails(monkeypatch):
