@@ -23,6 +23,8 @@ PyYAML>=6.0.2             # 仅安全解析模型包 manifest，不执行模型�
 pydantic>=2.5.2
 rasterio>=1.3.9            # 读取 TIF bbox
 pyproj>=3.7.0              # 像元地表面积与坐标系比例因子
+Fiona>=1.10.1              # GeoPackage 和 Shapefile 矢量写出
+Shapely>=2.1.0             # 图斑几何校验与边界处理
 
 # 可选：Redis 缓存（如果用到）
 redis>=5.0.1

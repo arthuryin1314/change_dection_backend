@@ -4,10 +4,12 @@ import math
 import os
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 from affine import Affine
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from pyproj import CRS
 from pyproj.exceptions import CRSError as ProjectionError
@@ -16,6 +18,8 @@ from rasterio._err import CPLE_BaseError
 from rasterio.warp import transform_bounds
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+from starlette.background import BackgroundTask
+from starlette.concurrency import run_in_threadpool
 from models.inference_jobs import InferenceJob
 from models.system_models import SystemModel, SystemModelVersion
 
@@ -33,6 +37,7 @@ from services.identification_results import (
     ResultIdentity,
     claim_identification_result,
 )
+from services.identification_vector_export import MissingIdentificationRasterError, export_identification_vector
 from utils.classification_render import RenderBoundsError, render_classification_png
 from utils.classification_result_lock import classification_result_lock
 from utils.classification_contract import inference_parameters, ordered_class_definitions
@@ -43,6 +48,7 @@ from utils.classification_area import (
 from utils.classification_storage import RasterGrid, StoredClassification, validate_stored_classification
 from utils.content_hash import ContentHash, resolve_content_sha256
 from utils.get_user_by_token import get_current_user
+from utils.raster_vector_export import VectorFormat
 from utils.response import api_response
 from utils.result_source import result_source_snapshot
 
@@ -54,7 +60,7 @@ RESULT_STORAGE_ROOT = Path(
 )
 _generation_tasks: dict[str, set[asyncio.Task]] = {}
 # Rasterio/GDAL can make large temporary allocations while reading a result.
-# Keep result reads serial so concurrent area and render requests cannot exhaust
+# Keep result reads serial so concurrent area, render and export requests cannot exhaust
 # or destabilize the Uvicorn worker at the same time.
 _classification_raster_semaphore = asyncio.Semaphore(1)
 
@@ -761,6 +767,48 @@ async def render_identification_result(
     except (RenderBoundsError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return Response(content=image, media_type="image/png")
+
+
+@router.get("/{result_id}/vector", response_class=FileResponse)
+async def download_identification_vector(
+    result_id: str,
+    format: VectorFormat,
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(get_current_user),
+) -> FileResponse:
+    row = await crud_results.get_succeeded_history_by_id(db, result_id, current_user.id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="识别结果不存在或无权访问")
+    missing_raster = "缺少原始结果栅格，无法导出矢量"
+    if row.classes_path is None or row.valid_mask_path is None:
+        raise HTTPException(status_code=409, detail=missing_raster)
+    classes_path, valid_mask_path = Path(row.classes_path), Path(row.valid_mask_path)
+    await db.rollback()
+
+    def make_download() -> FileResponse:
+        temporary = TemporaryDirectory(prefix="identification-vector-")
+        try:
+            path = export_identification_vector(classes_path, valid_mask_path, Path(temporary.name), format)
+            return FileResponse(
+                path,
+                media_type="application/geopackage+sqlite3" if format == "gpkg" else "application/zip",
+                filename=f"identification-{result_id}{path.suffix}",
+                background=BackgroundTask(temporary.cleanup),
+            )
+        except Exception:
+            temporary.cleanup()
+            raise
+
+    try:
+        async with _classification_raster_semaphore:
+            return await run_in_threadpool(make_download)
+    except MissingIdentificationRasterError as exc:
+        raise HTTPException(status_code=409, detail=missing_raster) from exc
+    except TimeoutError as exc:
+        raise HTTPException(status_code=409, detail="矢量导出暂时繁忙，请稍后重试") from exc
+    except Exception as exc:
+        logger.exception("识别矢量导出失败 result=%s", result_id)
+        raise HTTPException(status_code=422, detail="矢量导出失败，请检查识别结果栅格") from exc
 
 
 async def stop_generation_tasks() -> None:

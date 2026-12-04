@@ -8,13 +8,17 @@ from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
+from zipfile import ZipFile
 
+import fiona
 import numpy as np
 import pytest
 from httpx import ASGITransport, AsyncClient
+from pyproj import CRS, Transformer
 from rasterio.crs import CRS as RasterioCRS
 from rasterio.transform import array_bounds
 from affine import Affine
+from shapely.geometry import Point, shape
 
 os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://user:pass@localhost/test")
 
@@ -79,6 +83,106 @@ class ExpiringCurrentUser:
         if self.db.rolled_back:
             raise RuntimeError("current_user was accessed after rollback")
         return 7
+
+
+@pytest.mark.parametrize("file_format, media_type", [
+    ("gpkg", "application/geopackage+sqlite3"), ("shp", "application/zip"),
+])
+@pytest.mark.parametrize("crs, transform", [
+    ("EPSG:4326", Affine(0.01, 0, 120, 0, -0.01, 32)),
+    ("EPSG:2227", Affine(100, 0, 6550000, 0, -100, 1950000)),
+    ("EPSG:4807", Affine(0.01, 0, 2, 0, -0.01, 50)),
+])
+def test_identification_vector_download_preserves_saved_pixels_and_crs(
+    tmp_path, file_format, media_type, crs, transform,
+):
+    client, db = _make_client()
+    result_id = "a" * 32
+    classes = np.zeros((6, 8), dtype=np.uint8)
+    classes[0, :2] = 1
+    classes[1, 2] = 1
+    classes[2, 4] = 4
+    # The inner NoData cell touches the outside NoData cell at one corner.
+    classes[3:, 5:] = [[5, 5, 5], [5, 0, 5], [5, 5, 0]]
+    valid = (classes > 0).astype(np.uint8)
+    valid[2, 0] = 1
+    stored = write_classification_result(
+        tmp_path, result_id, RasterGrid(8, 6, crs, transform), classes, valid,
+    )
+    source_paths = (stored.classes_path, stored.valid_mask_path)
+    original_bytes = [path.read_bytes() for path in source_paths]
+    lookup = AsyncMock(return_value=SimpleNamespace(
+        classes_path=str(stored.classes_path), valid_mask_path=str(stored.valid_mask_path),
+    ))
+    with patch.object(identification_results.crud_results, "get_succeeded_history_by_id", lookup):
+        response = client.get(f"/api/identification-results/{result_id}/vector", params={"format": file_format})
+
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == media_type
+    assert response.headers["content-disposition"].startswith("attachment;")
+    suffix = "gpkg" if file_format == "gpkg" else "zip"
+    assert f"identification-{result_id}.{suffix}" in response.headers["content-disposition"]
+    lookup.assert_awaited_once_with(db, result_id, 7)
+    assert [path.read_bytes() for path in source_paths] == original_bytes
+
+    vector_path = tmp_path / "download.gpkg"
+    if file_format == "gpkg":
+        vector_path.write_bytes(response.content)
+    else:
+        with ZipFile(io.BytesIO(response.content)) as archive:
+            assert {Path(name).suffix for name in archive.namelist()} == {".shp", ".shx", ".dbf", ".prj", ".cpg"}
+            assert all(Path(name).name == name for name in archive.namelist())
+            archive.extractall(tmp_path)
+        vector_path, = tmp_path.glob("*.shp")
+    source_crs = CRS.from_user_input(crs)
+    to_lon_lat = Transformer.from_crs(source_crs, source_crs.geodetic_crs, always_xy=True)
+    geod = source_crs.get_geod()
+    # NTF (Paris) uses grads, where 200 grads is a half-turn.
+    degrees_per_unit = 0.9 if crs == "EPSG:4807" else 1
+
+    def cell_area(row, column):
+        x, y = zip(*(transform @ corner for corner in (
+            (column, row), (column + 1, row), (column + 1, row + 1), (column, row + 1),
+        )))
+        lon, lat = to_lon_lat.transform(x, y)
+        return abs(geod.polygon_area_perimeter(
+            np.asarray(lon) * degrees_per_unit, np.asarray(lat) * degrees_per_unit,
+        )[0])
+
+    with fiona.open(vector_path) as collection:
+        assert CRS.from_wkt(collection.crs_wkt).equals(source_crs, ignore_axis_order=True)
+        features = [(shape(feature.geometry), feature.properties) for feature in collection]
+    assert len(features) == 5
+    expected = {
+        ((0, 0), (0, 1)): "水系", ((1, 2),): "水系", ((2, 0),): "其他／背景", ((2, 4),): "种植土地",
+        ((3, 5), (3, 6), (3, 7), (4, 5), (4, 7), (5, 5), (5, 6)): "房屋建筑",
+    }
+    observed = {}
+    for geometry, properties in features:
+        assert geometry.is_valid
+        covered = tuple((row, column) for row, column in np.ndindex(classes.shape)
+                        if geometry.contains(Point(transform @ (column + 0.5, row + 0.5))))
+        observed[covered] = properties["class_name"]
+        assert properties["area_m2"] == pytest.approx(sum(cell_area(*cell) for cell in covered), rel=1e-6)
+    assert observed == expected
+
+
+def test_identification_vector_download_requires_own_saved_raster(tmp_path):
+    client, _ = _make_client()
+    result_id = "b" * 32
+    url = f"/api/identification-results/{result_id}/vector?format=gpkg"
+
+    with patch.object(identification_results.crud_results, "get_succeeded_history_by_id", new=AsyncMock(return_value=None)):
+        response = client.get(url)
+    assert response.status_code == 404
+
+    for classes_path in (None, str(tmp_path / "missing.tif")):
+        old = SimpleNamespace(classes_path=classes_path, valid_mask_path=str(tmp_path / "valid.tif"),
+                              crs="EPSG:4326", transform=[1, 0, 120, 0, -1, 32], raster_width=1, raster_height=1)
+        with patch.object(identification_results.crud_results, "get_succeeded_history_by_id", new=AsyncMock(return_value=old)):
+            response = client.get(url)
+        assert response.status_code == 409
+        assert response.json()["detail"] == "缺少原始结果栅格，无法导出矢量"
 
 
 def _sources(tmp_path):
