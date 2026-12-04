@@ -2,23 +2,28 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
 import os
 from io import BytesIO
+from math import isfinite
 from pathlib import Path
 import shutil
 from tempfile import TemporaryDirectory
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypedDict
 
 from affine import Affine
 import numpy as np
 from PIL import Image
+from pyproj.exceptions import ProjError
 import rasterio
 from rasterio.enums import MaskFlags
 from rasterio.errors import RasterioError
+from rasterio.windows import Window
 
 from rs_runner.alignment import ALIGNMENT_FAILURES, NoCommonValidPixelsError
 from utils.classification_storage import RasterGrid, crs_matches_grid
 from utils.content_hash import resolve_content_sha256
+from utils.pixel_area import UnsupportedAreaGridError, pixel_area_at_cells_m2, pixel_area_axis_m2
 
 
 if TYPE_CHECKING:
@@ -27,6 +32,13 @@ if TYPE_CHECKING:
 
 class BinaryArtifactError(ValueError):
     """The binary output cannot be saved as one verifiable GeoTIFF."""
+
+
+class BinaryAreaSummary(TypedDict):
+    changed_pixels: int
+    changed_area_m2: float | None
+    valid_area_m2: float | None
+    change_ratio: float | None
 
 
 def binary_storage_root() -> Path:
@@ -89,21 +101,83 @@ def is_binary_artifact_reusable(root: Path, result_id: str | int, metadata: Bina
         return False
 
 
-def count_binary_changes(path: Path) -> int:
+def _binary_area_axis(raster, crs):
+    try:
+        # Web Mercator has constant longitude increments along unrotated rows.
+        # Its ground scale changes by latitude, so measure one cell per row.
+        if raster.crs.to_epsg() == 3857 and raster.transform.b == raster.transform.d == 0:
+            rows = np.arange(raster.height)
+            return "row", pixel_area_at_cells_m2(crs, raster.transform, rows, np.zeros_like(rows))
+        return pixel_area_axis_m2(crs, raster.transform, raster.shape)
+    except (ProjError, UnsupportedAreaGridError):
+        return None
+
+
+@lru_cache(maxsize=64)
+def summarize_binary_areas(path: Path, sha256: str) -> BinaryAreaSummary:
+    """Summarize the saved raster; its verified hash keys the read-only cache."""
+    changed_pixels = 0
+    changed_area = valid_area = 0.0
     with rasterio.open(path) as raster:
-        return sum(
-            int(np.count_nonzero(raster.read(1, window=window) == 1))
-            for _, window in raster.block_windows(1)
-        )
+        crs = raster.crs.to_wkt()
+        area_axis = _binary_area_axis(raster, crs)
+        if area_axis is not None:
+            axis, areas = area_axis
+            change_counts = np.zeros(areas.size, dtype=np.int64)
+            valid_counts = np.zeros_like(change_counts)
+        # Bounded row groups also avoid thousands of reads from stripped TIFFs.
+        rows_per_window = max(1, 1_048_576 // raster.width)
+        for row_off in range(0, raster.height, rows_per_window):
+            height = min(rows_per_window, raster.height - row_off)
+            window = Window(0, row_off, raster.width, height)
+            pixels = raster.read(1, window=window)
+            changed = pixels == 1
+            valid = (pixels == 0) | changed
+            if area_axis is not None:
+                if axis == "column":
+                    change_counts += changed.sum(axis=0)
+                    valid_counts += valid.sum(axis=0)
+                else:
+                    change_counts[row_off : row_off + height] = changed.sum(axis=1)
+                    valid_counts[row_off : row_off + height] = valid.sum(axis=1)
+                continue
+            changed_pixels += int(changed.sum())
+            if valid_area is None:
+                continue
+            rows, cols = np.nonzero(valid)
+            try:
+                weights = pixel_area_at_cells_m2(crs, raster.transform, rows + row_off, cols)
+            except (ProjError, UnsupportedAreaGridError):
+                changed_area = valid_area = None
+            else:
+                changed_area += float(weights[changed[rows, cols]].sum())
+                valid_area += float(weights.sum())
+        if area_axis is not None:
+            changed_pixels = int(change_counts.sum())
+            changed_area = float(change_counts @ areas)
+            valid_area = float(valid_counts @ areas)
+    if valid_area is None or not isfinite(valid_area) or valid_area <= 0:
+        return {"changed_pixels": changed_pixels, "changed_area_m2": None, "valid_area_m2": None, "change_ratio": None}
+    return {
+        "changed_pixels": changed_pixels,
+        "changed_area_m2": changed_area,
+        "valid_area_m2": valid_area,
+        "change_ratio": changed_area / valid_area,
+    }
 
 
-def render_binary_preview(path: Path) -> bytes:
+def render_binary_preview(path: Path, *, nodata_gray: int | None = None) -> bytes:
     with rasterio.open(path) as raster:
         scale = min(1.0, 2048 / max(raster.width, raster.height))
         shape = (max(1, round(raster.height * scale)), max(1, round(raster.width * scale)))
         pixels = raster.read(1, out_shape=shape)
-    luminance = Image.fromarray((pixels == 1).astype("uint8") * 255)
-    alpha = Image.fromarray((pixels != 255).astype("uint8") * 255)
+    luminance = (pixels == 1).astype("uint8") * 255
+    if nodata_gray is None:
+        alpha = Image.fromarray((pixels != 255).astype("uint8") * 255)
+        image = Image.merge("LA", (Image.fromarray(luminance), alpha))
+    else:
+        luminance[pixels == 255] = nodata_gray
+        image = Image.fromarray(luminance)
     with BytesIO() as png:
-        Image.merge("LA", (luminance, alpha)).save(png, format="PNG")
+        image.save(png, format="PNG")
         return png.getvalue()

@@ -1,0 +1,36 @@
+{
+  "type": "FeatureCollection",
+  "name": "ticket75-v1",
+  "crs": {"type": "name", "properties": {"name": "EPSG:6933"}},
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {"role": "before"},
+      "geometry": {"type": "Polygon", "coordinates": [
+        [[11200000,3498800],[11201400,3498800],[11201400,3500000],[11200000,3500000],[11200000,3498800]]
+      ]}
+    },
+    {
+      "type": "Feature",
+      "properties": {"role": "after"},
+      "geometry": {"type": "Polygon", "coordinates": [
+        [[11200200,3498900],[11201600,3498900],[11201600,3499900],[11200200,3499900],[11200200,3498900]]
+      ]}
+    },
+    {
+      "type": "Feature",
+      "properties": {"role": "common_valid"},
+      "geometry": {"type": "Polygon", "coordinates": [
+        [[11200200,3498900],[11201400,3498900],[11201400,3499900],[11200200,3499900],[11200200,3498900]],
+        [[11200600,3499200],[11200600,3499600],[11201100,3499600],[11201100,3499200],[11200600,3499200]]
+      ]}
+    },
+    {
+      "type": "Feature",
+      "properties": {"role": "change"},
+      "geometry": {"type": "Polygon", "coordinates": [
+        [[11200300,3499000],[11200500,3499000],[11200500,3499400],[11200300,3499400],[11200300,3499000]]
+      ]}
+    }
+  ]
+}

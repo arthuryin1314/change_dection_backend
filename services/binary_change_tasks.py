@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud import images
-from models.binary_change_results import BinaryChangeResult
+from models.binary_change_results import BinaryArtifactMetadata, BinaryChangeResult
 from models.inference_jobs import InferenceJob
 from models.system_models import SystemModel, SystemModelVersion
 from models.users import User
@@ -74,10 +74,13 @@ async def resolve_binary_production(db: AsyncSession, model_id: int) -> dict:
     }
 
 
-async def reusable_artifact(row: BinaryChangeResult) -> bool:
-    return row.artifact is not None and await asyncio.to_thread(
-        is_binary_artifact_reusable, binary_storage_root(), row.id, row.artifact,
-    )
+async def get_reusable_artifact(row: BinaryChangeResult) -> BinaryArtifactMetadata | None:
+    artifact = row.artifact
+    if artifact is not None and await asyncio.to_thread(
+        is_binary_artifact_reusable, binary_storage_root(), row.id, artifact,
+    ):
+        return artifact
+    return None
 
 
 async def has_unfinished_binary_tasks(db: AsyncSession, user_id: int) -> bool:
@@ -129,7 +132,7 @@ async def submit_binary_task(
         job = (await db.execute(select(InferenceJob).where(InferenceJob.binary_result_id == row.id))).scalar_one()
         retry = job.status in ("FAILED", "TIMEOUT") and job.finished_at is not None
         if job.status == "SUCCEEDED":
-            retry = not await reusable_artifact(row)
+            retry = await get_reusable_artifact(row) is None
         if retry:
             row.inputs, row.artifact = inputs, None
             job.image_path, job.version_id = inputs[0]["path"], model["version_id"]

@@ -212,3 +212,31 @@ def pixel_area_axis_m2(
             ),
         )
     raise UnsupportedAreaGridError("CRS 必须是投影坐标系或经纬度坐标系")
+
+
+@lru_cache(maxsize=8)
+def _geodetic_grid(crs_wkt: str):
+    crs = CRS.from_wkt(crs_wkt)
+    geodetic = crs.geodetic_crs
+    if geodetic is None or not geodetic.is_geographic:
+        raise UnsupportedAreaGridError("CRS 缺少地理坐标参考")
+    return Transformer.from_crs(crs, geodetic, always_xy=True), geodetic.get_geod()
+
+
+def pixel_area_at_cells_m2(crs_wkt: str, transform: Affine, rows, columns) -> np.ndarray:
+    """Measure cell-corner polygons for grids that cannot reuse one area axis."""
+    if not len(rows):
+        return np.empty(0, dtype=np.float64)
+    transformer, geod = _geodetic_grid(crs_wkt)
+    corner_cols = columns[:, np.newaxis] + [0, 1, 1, 0]
+    corner_rows = rows[:, np.newaxis] + [0, 0, 1, 1]
+    x = transform.a * corner_cols + transform.b * corner_rows + transform.c
+    y = transform.d * corner_cols + transform.e * corner_rows + transform.f
+    longitudes, latitudes = transformer.transform(x, y, errcheck=True)
+    areas = np.fromiter(
+        (abs(geod.polygon_area_perimeter(lon, lat)[0]) for lon, lat in zip(longitudes, latitudes)),
+        dtype=np.float64,
+        count=len(rows),
+    )
+    _require_positive_finite(areas)
+    return areas

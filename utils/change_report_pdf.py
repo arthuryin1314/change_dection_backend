@@ -55,6 +55,18 @@ def format_crs_label(value):
     return f"EPSG:{epsg}" if epsg is not None else text
 
 
+def _format_report_number(number, decimals):
+    if number == 0:
+        return "0"
+    quantum = Decimal(1).scaleb(-decimals)
+    if number < quantum:
+        return f"<{quantum:f}"
+    formatted = f"{number.quantize(quantum, rounding=ROUND_HALF_UP):f}"
+    if "." in formatted:
+        formatted = formatted.rstrip("0").rstrip(".")
+    return formatted
+
+
 def format_area_m2(value, unit):
     if unit not in FACTORS:
         raise ValueError("unit 必须为 m2、ha 或 km2")
@@ -63,16 +75,7 @@ def format_area_m2(value, unit):
     number = Decimal(str(value))
     if not number.is_finite() or number < 0:
         raise ValueError("面积必须为有限非负数")
-    if number == 0:
-        return "0"
-    converted = number * FACTORS[unit]
-    quantum = Decimal(1).scaleb(-DECIMALS[unit])
-    if converted < quantum:
-        return f"<{quantum:f}"
-    formatted = f"{converted.quantize(quantum, rounding=ROUND_HALF_UP):f}"
-    if "." in formatted:
-        formatted = formatted.rstrip("0").rstrip(".")
-    return formatted
+    return _format_report_number(number * FACTORS[unit], DECIMALS[unit])
 
 def register_font():
     if FONT not in pdfmetrics.getRegisteredFontNames():
@@ -219,4 +222,55 @@ def build_pdf(report):
         canvas.setSubject("变化检测结果报告")
 
     SimpleDocTemplate(output,pagesize=A4,rightMargin=PAGE_MARGIN_HORIZONTAL,leftMargin=PAGE_MARGIN_HORIZONTAL,topMargin=PAGE_MARGIN_VERTICAL,bottomMargin=PAGE_MARGIN_VERTICAL).build(story, onFirstPage=set_metadata)
+    return output.getvalue()
+
+
+def build_binary_pdf(task_id, model, periods, change_png, areas):
+    register_font()
+    body = ParagraphStyle("binary-body", fontName=FONT, fontSize=10, leading=15)
+    title = ParagraphStyle("binary-title", parent=body, fontSize=19, leading=25)
+    heading = ParagraphStyle("binary-heading", parent=body, fontSize=13, leading=19)
+
+    def p(value, style=body):
+        return Paragraph(safe_text(value), style)
+
+    report_title = "二值变化检测报告"
+    output = io.BytesIO()
+    document = SimpleDocTemplate(
+        output, pagesize=A4, title=report_title, author="变化检测系统",
+        leftMargin=PAGE_MARGIN_HORIZONTAL, rightMargin=PAGE_MARGIN_HORIZONTAL,
+        topMargin=PAGE_MARGIN_VERTICAL, bottomMargin=PAGE_MARGIN_VERTICAL,
+    )
+    story = [
+        p(report_title, title),
+        p(f"结果编号 {task_id}"),
+        p(f"模型 {model['name']}　版本 {model['version']}　阈值 {model['threshold']}"),
+        Spacer(1, 8),
+    ]
+    if areas["change_ratio"] is None:
+        story.append(p("坐标信息无法用于面积计算"))
+    else:
+        ratio = _format_report_number(Decimal(str(areas["change_ratio"])) * 100, 2)
+        values = [
+            f"{format_area_m2(areas['changed_area_m2'], 'ha')} 公顷",
+            f"{format_area_m2(areas['valid_area_m2'], 'ha')} 公顷",
+            f"{ratio}%",
+        ]
+        story.append(_table([
+            [p("变化面积"), p("共同有效面积"), p("变化占比")],
+            [p(value) for value in values],
+        ], [55 * mm] * 3))
+    photo_cells = []
+    for label, (source, png) in zip(("前期原图", "后期原图"), periods):
+        photo_cells.append([
+            p(label, heading), p(source["name"]), p(source["capture_date"]),
+            _fit_image(png, 76 * mm, 65 * mm),
+        ])
+    photos = Table([photo_cells], colWidths=[82 * mm] * 2, style=[("VALIGN", (0, 0), (-1, -1), "TOP")])
+    story.extend([
+        Spacer(1, 12), photos, Spacer(1, 12), p("黑白变化图", heading),
+        p("白色表示变化，黑色表示未变化，灰色表示无数据。"),
+        Spacer(1, 5), _fit_image(change_png, 164 * mm, 98 * mm),
+    ])
+    document.build(story)
     return output.getvalue()

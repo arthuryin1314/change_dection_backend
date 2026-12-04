@@ -13,6 +13,7 @@ import rasterio
 from fastapi.testclient import TestClient
 from PIL import Image
 from psycopg2.extras import Json
+from affine import Affine
 from rasterio.transform import from_origin
 
 from tests.model_package_fixtures import change_manifest
@@ -339,6 +340,8 @@ def test_production_switch_while_version_is_pinned_but_task_is_not_written(infer
 
 
 def test_switch_production_while_v1_is_running_does_not_change_its_weights(inference_env):
+    from pypdf import PdfReader
+
     env = inference_env
     v1 = register_binary(env)
     v2 = register_binary(env, model_id=v1["model_id"], version="2.0.0", threshold=0.85, weight=b"second")
@@ -368,6 +371,8 @@ def test_switch_production_while_v1_is_running_does_not_change_its_weights(infer
         assert saved["source"]["model"]["version_id"] == version["version_id"]
         assert saved["source"]["model"]["threshold"] == threshold
         assert saved["changed_pixels"] == (61 if pixel else 0)
+        # This legacy fixture places EPSG:4528 pixels outside its projection domain.
+        assert (saved["changed_area_m2"], saved["valid_area_m2"], saved["change_ratio"]) == (None, None, None)
         preview = env.client.get(saved["preview_url"])
         assert preview.status_code == 200, preview.text
         assert preview.headers["content-type"] == "image/png"
@@ -380,6 +385,9 @@ def test_switch_production_while_v1_is_running_does_not_change_its_weights(infer
         assert response.status_code == 200, response.text
         with rasterio.MemoryFile(response.content) as memory, memory.open() as raster:
             assert raster.read(1)[0, 0] == pixel
+    report = env.client.get(saved["report_url"])
+    assert report.status_code == 200, report.text
+    assert "坐标信息无法用于面积计算" in PdfReader(BytesIO(report.content)).pages[0].extract_text()
     history = env.client.get(f"{TASKS}/history").json()["data"]
     assert {item["task_id"] for item in history["items"]} == {first["task_id"], second["task_id"]}
     with env.connection.cursor() as cursor:
@@ -388,6 +396,116 @@ def test_switch_production_while_v1_is_running_does_not_change_its_weights(infer
     assert result(env, first["task_id"])["changed_pixels"] == 61
     switch_owner(env)
     assert env.client.get(saved["preview_url"]).status_code == 404
+
+
+def seed_saved_binary_result(env, labels, crs, transform):
+    from utils.content_hash import resolve_content_sha256
+
+    sources = pair(env)
+    height, width = labels.shape
+    profile = dict(driver="GTiff", width=width, height=height, dtype="uint8", crs=crs, transform=transform)
+    for path, channel in ((env.source, 0), (env.root / "after.tif", 2)):
+        rgb = np.full((3, height, width), 30, dtype=np.uint8)
+        rgb[channel] = 180
+        rgb[:, labels == 255] = 0
+        with rasterio.open(path, "w", count=3, nodata=0, **profile) as raster:
+            raster.write(rgb)
+    request = {**sources, "model_id": register_binary(env)["model_id"]}
+    task_id = submit(env, request)["task_id"]
+    output = env.binary_root / task_id / "binary.tif"
+    output.parent.mkdir(parents=True)
+    with rasterio.open(output, "w", count=1, nodata=255, **profile) as raster:
+        raster.write(labels, 1)
+    with env.connection.cursor() as cursor:
+        # Historical results predate the saved changed_pixels field.
+        cursor.execute("UPDATE binary_change_results SET artifact=%s WHERE id=%s", (Json({
+            "width": width, "height": height, "crs": crs, "transform": list(transform)[:6],
+            "nodata": 255, "valid_pixels": int((labels != 255).sum()), "sha256": resolve_content_sha256(output).sha256,
+        }), task_id))
+        cursor.execute("UPDATE inference_jobs SET status='SUCCEEDED', finished_at=now() WHERE binary_result_id=%s",
+                       (task_id,))
+    return task_id
+
+
+@pytest.mark.parametrize("changed_label", [1, 0])
+def test_saved_binary_result_areas_exclude_nodata_holes(inference_env, changed_label):
+    labels = np.zeros((10, 11), dtype=np.uint8)
+    labels[:8, 0] = 255
+    labels[3:5, 4] = 255
+    labels[1:3, 5:9] = changed_label
+    task_id = seed_saved_binary_result(inference_env, labels, "EPSG:6933", from_origin(100000, 3100000, 100, 100))
+
+    saved = result(inference_env, task_id)
+    # EPSG:6933 preserves area. The reference polygons cover 100 full 100 m squares,
+    # of which the 4-by-2 rectangle contributes exactly eight hectares.
+    assert saved["valid_area_m2"] == pytest.approx(1_000_000, abs=0.1)
+    assert saved["changed_area_m2"] == pytest.approx(changed_label * 80_000, abs=0.1)
+    assert saved["change_ratio"] == pytest.approx(changed_label * 0.08, abs=1e-7)
+    assert saved["changed_pixels"] == changed_label * 8
+
+
+@pytest.mark.parametrize(("crs", "transform", "changed", "valid", "ratio"), [
+    # Each equal-area parallelogram covers 10,200 m² by independently applying the determinant.
+    ("EPSG:6933", Affine(100, 20, 100000, 10, -100, 3100000), 10_200, 40_800, 0.25),
+    # WGS84 ellipsoidal strip areas after inverse spherical Mercator; the wider
+    # southern row contributes more ground area than the northern row.
+    ("EPSG:3857", from_origin(100000, 6000000, 1000, 1000), 459266.8617, 1837172.7236, 0.2499856741),
+])
+def test_binary_result_areas_for_rotated_or_variable_scale_grids(inference_env, crs, transform, changed, valid, ratio):
+    labels = np.array([[1, 0, 0], [0, 255, 255]], dtype=np.uint8)
+    task_id = seed_saved_binary_result(inference_env, labels, crs, transform)
+
+    saved = result(inference_env, task_id)
+    assert saved["changed_area_m2"] == pytest.approx(changed, abs=0.1)
+    assert saved["valid_area_m2"] == pytest.approx(valid, abs=0.1)
+    assert saved["change_ratio"] == pytest.approx(ratio, abs=1e-8)
+
+
+@pytest.mark.parametrize("changed_label", [1, 0])
+def test_saved_binary_report_contains_originals_and_saved_mask_in_order(inference_env, changed_label):
+    from pypdf import PdfReader
+
+    env = inference_env
+    labels = np.zeros((10, 11), dtype=np.uint8)
+    labels[:8, 0] = 255
+    labels[3:5, 4] = 255
+    labels[1:3, 5:9] = changed_label
+    task_id = seed_saved_binary_result(env, labels, "EPSG:6933", from_origin(100000, 3100000, 100, 100))
+    saved = result(env, task_id)
+    version = saved["source"]["model"]
+    v2 = register_binary(env, model_id=version["id"], version="2.0.0", threshold=0.85, weight=b"second")
+    switch_url = f'/api/models/{version["id"]}/versions/{v2["version_id"]}/production'
+    assert env.client.post(switch_url).status_code == 200
+    history = env.client.get(f"{TASKS}/history").json()["data"]["items"]
+    assert [item["task_id"] for item in history] == [task_id]
+
+    report = env.client.get(saved["report_url"])
+    assert report.status_code == 200, report.text
+    assert report.headers["content-type"] == "application/pdf"
+    pages = PdfReader(BytesIO(report.content)).pages
+    assert len(pages) == 1
+    page = pages[0]
+    text = page.extract_text()
+    assert text.index("前期原图") < text.index("后期原图") < text.index("黑白变化图")
+    assert "1.0.0" in text and "2.0.0" not in text
+    assert {f"{changed_label * 8} 公顷", "100 公顷", f"{changed_label * 8}%"} <= set(text.splitlines())
+    image_names = [args[0] for args, operation in page.get_contents().operations if operation == b"Do"]
+    before, after, mask = [page.images[name].image.convert("RGB") for name in image_names]
+    assert before.getpixel((2, 0))[0] > before.getpixel((2, 0))[2]
+    assert after.getpixel((2, 0))[2] > after.getpixel((2, 0))[0]
+    assert mask.getpixel((5, 1)) == (changed_label * 255,) * 3
+    assert mask.getpixel((2, 0)) == (0, 0, 0)
+    hole = mask.getpixel((4, 3))
+    assert hole == mask.getpixel((0, 0))
+    assert hole not in ((255, 255, 255), (0, 0, 0))
+    with rasterio.open(env.root / "after.tif", "r+") as raster:
+        modified = raster.read(1)
+        modified[0, 1] = 240
+        raster.write(modified, 1)
+    assert env.client.get(saved["report_url"]).status_code == 409
+    assert result(env, task_id)["changed_pixels"] == changed_label * 8
+    switch_owner(env)
+    assert env.client.get(saved["report_url"]).status_code == 404
 
 
 @pytest.mark.parametrize("damage", ["missing", "truncated", "wrong-grid", "sidecar"])

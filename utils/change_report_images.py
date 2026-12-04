@@ -20,13 +20,14 @@ def _normalize_joint(bands):
         return np.zeros(bands.shape, dtype=np.uint8)
     return np.clip(np.nan_to_num((bands - low) / (high - low) * 255, nan=0), 0, 255).astype(np.uint8)
 
-def read_report_rgb(path, max_side=1600):
+def read_report_rgb(path, max_side=1600, *, allow_grayscale=False):
     with rasterio.open(path) as dataset:
-        if dataset.count < 3:
+        if dataset.count < 3 and not allow_grayscale:
             raise ValueError("原始影像少于三个波段")
         scale = min(1.0, max_side / max(dataset.width, dataset.height))
         height, width = max(1, round(dataset.height * scale)), max(1, round(dataset.width * scale))
-        bands = dataset.read([1,2,3], out_shape=(3,height,width), resampling=rasterio.enums.Resampling.bilinear)
+        indexes = [1, 2, 3] if dataset.count >= 3 else [1, 1, 1]
+        bands = dataset.read(indexes, out_shape=(3,height,width), resampling=rasterio.enums.Resampling.bilinear)
     rgb = np.moveaxis(_normalize_joint(bands.astype(np.float32)), 0, -1)
     output = io.BytesIO()
     Image.fromarray(rgb, mode="RGB").save(output, format="PNG")

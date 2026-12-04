@@ -2,3 +2,5 @@
 # Only trailing whitespace is exempt; other whitespace checks remain enabled.
 model_packages/hanet/opencd/** whitespace=-blank-at-eol
 model_packages/changer/opencd/** whitespace=-blank-at-eol
+
+tests/fixtures/ticket75/reference.geojson text eol=lf

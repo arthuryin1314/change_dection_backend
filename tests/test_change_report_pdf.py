@@ -9,6 +9,7 @@ from utils.change_report_pdf import (
     FONT,
     PAGE_MARGIN_HORIZONTAL,
     _matrix_col_widths,
+    build_binary_pdf,
     build_pdf,
     format_area_m2,
     register_font,
@@ -60,6 +61,22 @@ def test_cid_font_smoke_generates_pdf():
     canvas.drawString(72, 760, safe_text('影像🛰️.tif 生僻字𠮷 繁體'))
     canvas.save()
     assert output.getvalue().startswith(b'%PDF')
+
+
+def test_binary_pdf_rounds_change_ratio_to_match_the_result_page():
+    from PIL import Image as PILImage
+    from pypdf import PdfReader
+
+    image = BytesIO()
+    PILImage.new("RGB", (1, 1), "white").save(image, format="PNG")
+    png = image.getvalue()
+    document = build_binary_pdf(
+        "test", {"name": "二值模型", "version": "1.0.0", "threshold": 0.25},
+        [({"name": "原图", "capture_date": None}, png)] * 2, png,
+        {"changed_area_m2": 10_000, "valid_area_m2": 320_000, "change_ratio": 1 / 32},
+    )
+
+    assert "3.13%" in PdfReader(BytesIO(document)).pages[0].extract_text()
 
 
 def test_pdf_contains_persisted_transition_page_and_legacy_note():

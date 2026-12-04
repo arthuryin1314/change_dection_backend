@@ -1,10 +1,12 @@
 import asyncio
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, PositiveInt
+from rasterio.errors import RasterioError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,8 +14,11 @@ from config.db_config import get_db
 from models.binary_change_results import BinaryChangeResult
 from models.inference_jobs import InferenceJob
 from models.users import User
-from services.binary_artifacts import binary_artifact_path, binary_storage_root, count_binary_changes, render_binary_preview
-from services.binary_change_tasks import reusable_artifact, submit_binary_task
+from services.binary_artifacts import (
+    binary_artifact_path, binary_storage_root, render_binary_preview, summarize_binary_areas,
+)
+from services.binary_change_report import BinaryReportSourceError, build_binary_change_report
+from services.binary_change_tasks import get_reusable_artifact, submit_binary_task
 from utils.get_user_by_token import get_current_user
 from utils.inference_failures import inference_failure_message
 from utils.response import api_response
@@ -99,38 +104,60 @@ async def _get_saved_result(db: AsyncSession, user_id: int, task_id: str):
     row, job = await _get_task(db, user_id, task_id)
     if job.status != "SUCCEEDED":
         raise HTTPException(404, "二值变化检测任务暂无成功结果")
-    if not await reusable_artifact(row):
+    artifact = await get_reusable_artifact(row)
+    if artifact is None:
         raise HTTPException(409, "二值变化检测结果文件缺失或损坏，请重新提交")
-    return row, job
+    return row, job, artifact
+
+
+async def _get_result_areas(path: Path, sha256: str):
+    try:
+        return await asyncio.to_thread(summarize_binary_areas, path, sha256)
+    except (OSError, RasterioError) as exc:
+        raise HTTPException(409, "二值变化检测结果文件缺失或损坏，请重新提交") from exc
 
 
 @router.get("/{task_id}/result")
 async def get_result(task_id: str, db: Database, current_user: CurrentUser):
-    row, job = await _get_saved_result(db, current_user.id, task_id)
-    # Earlier results predate the histogram snapshot. Read the validated labels when needed.
-    changed_pixels = row.artifact.get("changed_pixels")
-    if changed_pixels is None:
-        changed_pixels = await asyncio.to_thread(count_binary_changes, binary_artifact_path(binary_storage_root(), row.id))
+    row, job, artifact = await _get_saved_result(db, current_user.id, task_id)
+    path = binary_artifact_path(binary_storage_root(), row.id)
+    areas = await _get_result_areas(path, artifact["sha256"])
     return api_response(200, "查询成功", {
         **_serialize(row, job),
-        "artifact": {key: value for key, value in row.artifact.items() if key not in ("sha256", "changed_pixels")},
-        "changed_pixels": changed_pixels,
+        "artifact": {key: value for key, value in artifact.items() if key not in ("sha256", "changed_pixels")},
+        **areas,
         "preview_url": f"{router.prefix}/{row.id}/result/preview",
         "raster_url": f"{router.prefix}/{row.id}/result/raster",
+        "report_url": f"{router.prefix}/{row.id}/result/report.pdf",
     })
 
 
 @router.get("/{task_id}/result/preview")
 async def get_preview(task_id: str, db: Database, current_user: CurrentUser):
-    row, _ = await _get_saved_result(db, current_user.id, task_id)
+    row, _, _ = await _get_saved_result(db, current_user.id, task_id)
     png = await asyncio.to_thread(render_binary_preview, binary_artifact_path(binary_storage_root(), row.id))
     return Response(content=png, media_type="image/png", headers={"Cache-Control": "no-store"})
 
 
 @router.get("/{task_id}/result/raster")
 async def download_raster(task_id: str, db: Database, current_user: CurrentUser):
-    row, _ = await _get_saved_result(db, current_user.id, task_id)
+    row, _, _ = await _get_saved_result(db, current_user.id, task_id)
     return FileResponse(
         binary_artifact_path(binary_storage_root(), row.id), media_type="image/tiff",
         filename=f"binary-change-{row.id}.tif",
     )
+
+
+@router.get("/{task_id}/result/report.pdf", response_class=Response,
+            responses={200: {"content": {"application/pdf": {}}}})
+async def get_report(task_id: str, db: Database, current_user: CurrentUser) -> Response:
+    row, _, artifact = await _get_saved_result(db, current_user.id, task_id)
+    path = binary_artifact_path(binary_storage_root(), row.id)
+    areas = await _get_result_areas(path, artifact["sha256"])
+    try:
+        pdf = await asyncio.to_thread(build_binary_change_report, row.id, row.inputs, row.model, path, areas)
+    except BinaryReportSourceError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except (OSError, RasterioError) as exc:
+        raise HTTPException(409, "二值变化检测结果文件缺失或损坏，请重新提交") from exc
+    return Response(content=pdf, media_type="application/pdf", headers={"Cache-Control": "no-store"})
