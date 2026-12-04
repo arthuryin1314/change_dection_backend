@@ -1,12 +1,14 @@
 """Spatial checks for the optional first-grid-nearest/v1 package contract."""
 from contextlib import contextmanager
+from math import isclose
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import numpy as np
 import rasterio
+from rasterio.errors import CRSError, TransformError
 from rasterio.vrt import WarpedVRT
-from rasterio.warp import transform_bounds
+from rasterio.warp import transform, transform_bounds
 
 
 class NoSpatialOverlapError(ValueError):
@@ -28,12 +30,50 @@ ALIGNMENT_FAILURES = {
 }
 
 
+def _equivalent_geotiff_crs(actual, reference):
+    # The TIFF driver can reorder projected axes and round ellipsoid flattening.
+    # Compare the full definitions so a different datum, unit or projection
+    # cannot pass on the strength of a coordinate transformation alone.
+    definitions = [crs.to_dict(projjson=True) for crs in (actual, reference.crs)]
+    ellipsoids = []
+    for definition in definitions:
+        if definition["type"] != "ProjectedCRS":
+            return False
+        axes = definition["coordinate_system"]["axis"]
+        if sorted(axis["direction"] for axis in axes) != ["east", "north"]:
+            return False
+        axes.sort(key=lambda axis: axis["direction"])
+        datum = definition["base_crs"].get("datum")
+        if datum is None or "ellipsoid" not in datum or "inverse_flattening" not in datum["ellipsoid"]:
+            return False
+        ellipsoids.append(datum["ellipsoid"])
+    actual_ellipsoid, reference_ellipsoid = ellipsoids
+    if not isclose(actual_ellipsoid["inverse_flattening"], reference_ellipsoid["inverse_flattening"],
+                   rel_tol=0, abs_tol=1e-10):
+        return False
+    actual_ellipsoid["inverse_flattening"] = reference_ellipsoid["inverse_flattening"]
+    if definitions[0] != definitions[1]:
+        return False
+
+    points = ((0, 0), (reference.width / 2, reference.height / 2), (reference.width, reference.height))
+    xs, ys = zip(*(reference.transform * point for point in points))
+    try:
+        actual_xs, actual_ys = transform(reference.crs, actual, xs, ys)
+    except (CRSError, TransformError):
+        return False
+    tolerance = min(reference.res) * 1e-6
+    return all(abs(x - actual_x) <= tolerance and abs(y - actual_y) <= tolerance
+               for x, y, actual_x, actual_y in zip(xs, ys, actual_xs, actual_ys))
+
+
 def same_grid(dataset, reference):
-    if dataset.crs is None:
+    if dataset.crs is None or reference.crs is None:
+        return False
+    if (dataset.transform, dataset.res, dataset.shape) != (reference.transform, reference.res, reference.shape):
         return False
     epsg = reference.crs.to_epsg()
-    return ((dataset.crs == reference.crs or (epsg is not None and dataset.crs.to_epsg() == epsg))
-            and (dataset.transform, dataset.res, dataset.shape) == (reference.transform, reference.res, reference.shape))
+    return (dataset.crs == reference.crs or (epsg is not None and dataset.crs.to_epsg() == epsg)
+            or _equivalent_geotiff_crs(dataset.crs, reference))
 
 
 def check_overlap(before, after):

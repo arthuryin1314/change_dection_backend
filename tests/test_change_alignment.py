@@ -1,5 +1,6 @@
 import hashlib
 import json
+from pathlib import Path
 import sys
 
 import numpy as np
@@ -9,6 +10,7 @@ from rasterio.enums import ColorInterp
 from rasterio.errors import NodataShadowWarning
 from rasterio.transform import from_origin
 
+from model_worker.runtime import DockerRuntime
 from model_packages.lcd_net.alignment import align_pair as lcd_align_pair
 from rs_runner import run
 from rs_runner.alignment import AlignmentValidationError, NoCommonValidPixelsError, NoSpatialOverlapError
@@ -56,6 +58,49 @@ def test_aligned_result_preserves_first_grid_known_feature_and_nodata_holes(tmp_
         np.testing.assert_array_equal(saved.read(1), expected)
         np.testing.assert_array_equal(saved.read_masks(1) > 0, np.array(expected) != 255)
     assert result.valid_pixels == 11
+
+
+def test_aligned_result_accepts_gdal_rewrite_of_original_cgcs2000_metadata(tmp_path):
+    manifest = ModelManifest.model_validate(change_manifest(alignment="first-grid-nearest/v1"))
+    fixtures = Path(__file__).parent / "fixtures"
+    inputs = [fixtures / f"cgcs2000-zone40-{period}.tif" for period in ("2024", "2025")]
+    output = tmp_path / "result.tif"
+    result = run(manifest, inputs, output, ComparePair())
+
+    expected = np.full((7, 9), 255, dtype=np.uint8)
+    expected[:5, :8] = 0
+    expected[1, 2] = 255
+    with rasterio.open(inputs[0]) as source, rasterio.open(output) as saved:
+        assert (saved.transform, saved.shape, saved.res, saved.nodata) == (source.transform, (7, 9), (1, 1), 255)
+        assert saved.crs.to_epsg() == 4528
+        np.testing.assert_array_equal(saved.read(1), expected)
+    assert result.valid_pixels == 39
+    report = DockerRuntime._check_output(manifest, inputs, output, business=True)
+    assert report["histogram"] == {"0": 39, "255": 24}
+
+
+@pytest.mark.parametrize("crs", [
+    "+proj=tmerc +lat_0=0 +lon_0=120 +k=1 +x_0=40500000 +y_0=0 +datum=NAD83 +units=m +type=crs",
+    "+proj=tmerc +lat_0=0 +lon_0=120.0001 +k=1 +x_0=40500000 +y_0=0 +ellps=GRS80 +units=m +type=crs",
+])
+def test_alignment_rejects_different_crs_on_the_same_affine_grid(tmp_path, crs):
+    manifest = ModelManifest.model_validate(change_manifest(alignment="first-grid-nearest/v1"))
+    fixtures = Path(__file__).parent / "fixtures"
+    inputs = [fixtures / f"cgcs2000-zone40-{period}.tif" for period in ("2024", "2025")]
+
+    class ChangedCRS(ComparePair):
+        def align_pair(self, paths, outputs, bands):
+            lcd_align_pair(paths, outputs, bands)
+            with rasterio.open(outputs[0], "r+") as dataset:
+                dataset.crs = crs
+
+        def load(self):
+            pytest.fail("不同的 CRS 必须在加载模型前失败")
+
+    output = tmp_path / "result.tif"
+    with pytest.raises(AlignmentValidationError, match="CRS"):
+        run(manifest, inputs, output, ChangedCRS())
+    assert not output.exists()
 
 
 def test_aligned_rgba_preserves_valid_rgb_when_nodata_shadows_alpha(tmp_path):

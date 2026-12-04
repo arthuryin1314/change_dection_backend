@@ -60,3 +60,9 @@ DeepLabV3+ 使用同日、同内容的两个独立影像记录完成分类对比
 ```powershell
 & 'E:/anaconda3/envs/change-detection-web/python.exe' -X utf8 scripts/verify_torch_free_backend.py tests/test_binary_change_tasks.py tests/test_change_registry_workflow.py -q
 ```
+
+### CGCS2000 真实影像对齐回归
+
+从二值页面提交 2024 年裁剪影像（1 米）与 2025 年裁剪影像（0.8 米），使用 LCD-Net 1.1.0、阈值 0.5 和 3600 秒的大图推理配置。离开提交页后，从统一历史找回并下载 GeoTIFF。下载结果沿用前期网格，EPSG:4528、21,141 列 × 22,649 行。逐块统计得到 474,015,741 个未变化像素、4,762,970 个变化像素和 43,798 个 NoData 像素。抽查的 361 个位置均与原两期影像的共同有效性一致。
+
+快速复验使用 `tests/test_change_alignment.py` 和两份保留原始 GeoKeys 的小图，覆盖 GeoTIFF 重写后的等价坐标系、不同基准、中央经线变化、错位及掩膜不符。
