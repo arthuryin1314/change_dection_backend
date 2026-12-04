@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import os
+from io import BytesIO
 from pathlib import Path
 import shutil
 from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
 
 from affine import Affine
+import numpy as np
+from PIL import Image
 import rasterio
 from rasterio.enums import MaskFlags
 from rasterio.errors import RasterioError
@@ -68,6 +71,8 @@ def persist_binary_artifact(
             "width": width, "height": height, "crs": report["crs"], "transform": report["transform"],
             "nodata": 255, "valid_pixels": report["valid_pixels"], "sha256": resolve_content_sha256(temporary).sha256,
         }
+        if "histogram" in report:
+            metadata["changed_pixels"] = report["histogram"].get("1", 0)
         _check_raster(temporary, metadata)
         temporary.replace(target)
     return metadata
@@ -82,3 +87,23 @@ def is_binary_artifact_reusable(root: Path, result_id: str | int, metadata: Bina
         return resolve_content_sha256(path).sha256 == metadata["sha256"]
     except (KeyError, OSError, RasterioError, TypeError, ValueError):
         return False
+
+
+def count_binary_changes(path: Path) -> int:
+    with rasterio.open(path) as raster:
+        return sum(
+            int(np.count_nonzero(raster.read(1, window=window) == 1))
+            for _, window in raster.block_windows(1)
+        )
+
+
+def render_binary_preview(path: Path) -> bytes:
+    with rasterio.open(path) as raster:
+        scale = min(1.0, 2048 / max(raster.width, raster.height))
+        shape = (max(1, round(raster.height * scale)), max(1, round(raster.width * scale)))
+        pixels = raster.read(1, out_shape=shape)
+    luminance = Image.fromarray((pixels == 1).astype("uint8") * 255)
+    alpha = Image.fromarray((pixels != 255).astype("uint8") * 255)
+    with BytesIO() as png:
+        Image.merge("LA", (luminance, alpha)).save(png, format="PNG")
+        return png.getvalue()

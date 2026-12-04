@@ -1,5 +1,5 @@
 """Owner-scoped inputs and saved output for binary change detection."""
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 from sqlalchemy import BigInteger, ForeignKey, JSON, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
@@ -14,6 +14,7 @@ class BinaryArtifactMetadata(TypedDict):
     transform: list[float]
     nodata: int
     valid_pixels: int
+    changed_pixels: NotRequired[int]
     sha256: str
 
 

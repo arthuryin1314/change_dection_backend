@@ -34,7 +34,7 @@ def inference_env(tmp_path, request, monkeypatch):
     from config.db_config import get_db
     from main import app as metadata_app  # noqa: F401
     from models.Base import Base
-    from router import binary_change_tasks, identification_results, ml_models, segment, users
+    from router import binary_change_tasks, change_results, identification_results, ml_models, segment, users
     from utils.get_user_by_token import get_current_user
     from utils.model_asset_storage import LocalModelAssetStore, get_model_asset_store
 
@@ -71,7 +71,8 @@ def inference_env(tmp_path, request, monkeypatch):
     application = FastAPI()
     from utils.exception_handler import register_exception_handlers
     register_exception_handlers(application)
-    for router in (ml_models.router, identification_results.router, segment.router, binary_change_tasks.router, users.router):
+    for router in (ml_models.router, identification_results.router, segment.router,
+                   binary_change_tasks.router, change_results.router, users.router):
         application.include_router(router)
 
     async def db():

@@ -28,12 +28,12 @@ import pytest
                 "request_id": "90f0bdba-6b7e-4a45-a078-dce12340f6d2",
                 "before_image_id": 1, "after_image_id": 2, "model_id": 1,
             },
-            "CHANGE_DETECTION_DISABLED",
+            "INFERENCE_UNAVAILABLE",
         ),
         (
             "/api/change-results/90f0bdba-6b7e-4a45-a078-dce12340f6d2/retry",
             {"request_id": "16328ca2-acde-4f57-a8f5-201cbeec84f1"},
-            "CHANGE_DETECTION_DISABLED",
+            "INFERENCE_UNAVAILABLE",
         ),
     ],
 )

@@ -1,5 +1,7 @@
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
+from io import BytesIO
+import json
 import os
 import shutil
 from threading import Barrier, Event
@@ -8,6 +10,7 @@ import numpy as np
 import pytest
 import rasterio
 from fastapi.testclient import TestClient
+from PIL import Image
 from rasterio.transform import from_origin
 
 from tests.model_package_fixtures import change_manifest
@@ -120,6 +123,7 @@ class BinaryContainers(Containers):
             return {
                 "shape": [first.height, first.width], "crs": str(first.crs),
                 "transform": list(first.transform)[:6], "valid_pixels": int(valid.sum()),
+                "histogram": {str(int(probability >= manifest.threshold)): int(valid.sum())},
             }, ""
 
     def cleanup(self, name):
@@ -184,6 +188,49 @@ def test_binary_task_submission_is_owner_scoped_ordered_and_durable(inference_en
     assert env.client.post(TASKS, json=request).status_code == 404
     assert env.client.get(f"{TASKS}/{task_id}").status_code == 404
     assert env.client.get(f"{TASKS}/{task_id}/result").status_code == 404
+
+
+def test_unified_history_paginates_across_modes_and_keeps_legacy_detail(inference_env):
+    env = inference_env
+    request = {**pair(env), "model_id": register_binary(env)["model_id"]}
+    binary = submit(env, request)["task_id"]
+    assert asyncio.run(consumer(env, BinaryContainers()).run_once())
+    legacy_matrix = [[3, 2, 0, 0, 0, 0], [2, 3, 0, 0, 0, 0]] + [[0] * 6 for _ in range(4)]
+    with env.connection.cursor() as cursor:
+        cursor.execute(
+            """INSERT INTO change_results
+                (request_id, user_id, calculation_version, grid_policy_version,
+                 status, phase, submitted_inputs, lease_owner, started_at, heartbeat_at,
+                 completed_at, calculated_at, created_at, before_snapshot, matrix_m2)
+                VALUES ('legacy', %s, 'test', 'test', 'SUCCEEDED', 'SUCCEEDED', '{}',
+                        'legacy', '2025-01-03', '2025-01-03', '2025-01-03', '2025-01-03', '2025-01-03',
+                        '{"source":{"image":{"name":"旧前期"},"model":{"name":"旧模型"}}}', %s) RETURNING id""",
+            (env.user.id, json.dumps(legacy_matrix)),
+        )
+        legacy = cursor.fetchone()[0]
+    base = "/api/change-results/history"
+    first = env.client.get(f"{base}/unified", params={"page_size": 1})
+    assert first.status_code == 200, first.text
+    data = first.json()["data"]
+    assert (data["total"], data["page"], data["page_size"]) == (2, 1, 1)
+    assert [(item["mode"], item["result_id"]) for item in data["items"]] == [("binary", binary)]
+    binary_source = data["items"][0]["source"]
+    assert binary_source["model"]["name"] == "二值检测"
+    assert binary_source["after"]["capture_date"] == "2025-01-01"
+    second = env.client.get(f"{base}/unified", params={"page_size": 1, "page": 2}).json()["data"]
+    classification = second["items"][0]
+    assert (classification["mode"], classification["result_id"]) == ("classification", legacy)
+    assert classification["result_status"] == "AVAILABLE"
+    assert classification["model_available"] is False
+    assert classification["source"]["before"] == {"name": "旧前期", "capture_date": None}
+    assert classification["source"]["model"]["name"] == "旧模型"
+    for mode, result_id in (("binary", binary), ("classification", legacy)):
+        filtered = env.client.get(f"{base}/unified", params={"mode": mode}).json()["data"]
+        assert (filtered["total"], filtered["items"][0]["result_id"]) == (1, result_id)
+    assert env.client.get(f"{base}/{legacy}").json()["data"]["matrix_m2"] == legacy_matrix
+    switch_owner(env)
+    assert env.client.get(f"{base}/unified").json()["data"]["total"] == 0
+    assert env.client.get(f"{base}/{legacy}").status_code == 404
 
 
 def test_concurrent_requests_share_one_task_before_during_and_after_container_run(inference_env):
@@ -318,10 +365,27 @@ def test_switch_production_while_v1_is_running_does_not_change_its_weights(infer
         saved = result(env, task["task_id"])
         assert saved["source"]["model"]["version_id"] == version["version_id"]
         assert saved["source"]["model"]["threshold"] == threshold
+        assert saved["changed_pixels"] == (61 if pixel else 0)
+        preview = env.client.get(saved["preview_url"])
+        assert preview.status_code == 200, preview.text
+        assert preview.headers["content-type"] == "image/png"
+        with Image.open(BytesIO(preview.content)) as png:
+            rgba = png.convert("RGBA")
+            assert rgba.getpixel((0, 0)) == (pixel * 255, pixel * 255, pixel * 255, 255)
+            assert rgba.getpixel((2, 1))[3] == 0
+            assert rgba.getpixel((4, 3))[3] == 0
         response = env.client.get(saved["raster_url"])
         assert response.status_code == 200, response.text
         with rasterio.MemoryFile(response.content) as memory, memory.open() as raster:
             assert raster.read(1)[0, 0] == pixel
+    history = env.client.get(f"{TASKS}/history").json()["data"]
+    assert {item["task_id"] for item in history["items"]} == {first["task_id"], second["task_id"]}
+    with env.connection.cursor() as cursor:
+        cursor.execute("UPDATE binary_change_results SET artifact=(artifact::jsonb - 'changed_pixels')::json WHERE id=%s",
+                       (first["task_id"],))
+    assert result(env, first["task_id"])["changed_pixels"] == 61
+    switch_owner(env)
+    assert env.client.get(saved["preview_url"]).status_code == 404
 
 
 @pytest.mark.parametrize("damage", ["missing", "truncated", "wrong-grid", "sidecar"])

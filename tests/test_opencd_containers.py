@@ -137,7 +137,7 @@ def test_real_opencd_adapter_probability_contract_without_compiled_ops(formal_op
 
 
 @pytest.mark.parametrize("affected", ["hanet", "changer"])
-def test_models_validate_fail_and_offline_independently_and_stay_out_of_business_catalog(uploads, affected, tmp_path):
+def test_models_validate_fail_and_offline_independently_in_binary_business_catalog(uploads, affected, tmp_path):
     from model_worker.config import WorkerConfig
     from model_worker.runtime import DockerRuntime
     from model_worker.worker import BuildWorker
@@ -185,7 +185,7 @@ def test_models_validate_fail_and_offline_independently_and_stay_out_of_business
         items = client.get("/api/models/list").json()["data"]["items"]
         assert {item["model_name"] for item in items} == {"HANet", "Changer"}
         for item in items:
-            assert item["model_type"] == "change-detection" and item["business_capabilities"] == []
+            assert item["model_type"] == "change-detection" and item["business_capabilities"] == ["binary-change"]
             assert item["version"]["status"] == "AVAILABLE"
         for query in ({"business": "land-cover"}, {"modelType": "land-cover"}):
             assert client.get("/api/models/list", params=query).json()["data"]["total"] == 0

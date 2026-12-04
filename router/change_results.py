@@ -6,6 +6,7 @@ import zipfile
 from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
+from typing import Annotated
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
@@ -20,7 +21,7 @@ from crud import images as crud_images
 from crud import ml_models as crud_models
 from services.change_orchestration import schedule_change_orchestration
 from services.change_report import ReportError, build_change_report
-from services.inference_runtime import InferenceUnavailableError
+from services.inference_runtime import get_inference_runtime
 from utils.change_result_errors import (
     CHANGE_RESULT_NOT_RETRYABLE,
     REQUEST_ID_CONFLICT,
@@ -34,6 +35,7 @@ from utils.classification_contract import (
 )
 from utils.get_user_by_token import get_current_user
 from utils.response import api_response
+from models.users import User
 from utils.transition_matrix import (
     CALCULATION_VERSION as ANALYSIS_CALCULATION_VERSION,
     GRID_POLICY_VERSION as ANALYSIS_GRID_POLICY_VERSION,
@@ -152,6 +154,34 @@ async def _submitted_inputs(
     }
 
 
+async def _submitted_registry_inputs(
+    db: AsyncSession, user_id: int, payload: CreateChangeResultRequest, runtime, *, version_id: int | None = None,
+) -> dict:
+    before = await crud_images.get_image_by_id(db, payload.before_image_id, user_id)
+    after = await crud_images.get_image_by_id(db, payload.after_image_id, user_id)
+    if before is None or after is None:
+        raise HTTPException(404, "影像不存在")
+    model, version = await runtime.resolve_model(db, payload.model_id, version_id=version_id)
+    before_result, _ = await runtime.stage(db, before, model, version, user_id)
+    after_result, _ = await runtime.stage(db, after, model, version, user_id)
+    return {
+        "before_image_id": before.id,
+        "after_image_id": after.id,
+        "model_id": model.id,
+        "snapshot_metadata": {"before": _snapshot_metadata(before), "after": _snapshot_metadata(after)},
+        "before": {"result_id": before_result.id, "identity_sha256": before_result.identity_sha256},
+        "after": {"result_id": after_result.id, "identity_sha256": after_result.identity_sha256},
+        "model": {
+            "id": model.id, "name": model.model_name,
+            "version": version.version, "version_id": version.id,
+        },
+        "analysis_contract": {
+            "calculation_version": ANALYSIS_CALCULATION_VERSION,
+            "grid_policy_version": ANALYSIS_GRID_POLICY_VERSION,
+        },
+    }
+
+
 def _preparation_key(user_id: int, submitted: dict) -> str:
     inputs = {
         key: value
@@ -218,6 +248,7 @@ def _serialize_transition(row) -> dict | None:
 
 
 def _serialize(row, request_id: str) -> dict:
+    model = row.submitted_inputs.get("model", {})
     data = {
         "result_id": row.id,
         "request_id": request_id,
@@ -226,7 +257,7 @@ def _serialize(row, request_id: str) -> dict:
         "inputs": {
             "before_image_id": row.before_image_id,
             "after_image_id": row.after_image_id,
-            "model_id": row.source_model_id,
+            "model_id": model["id"] if "version_id" in model else row.source_model_id,
         },
         "periods": {
             "before": _period_status(row, "before"),
@@ -417,14 +448,14 @@ def _history_result_status(row) -> str:
     return "AVAILABLE"
 
 
-def _serialize_history_item(row) -> dict:
+def _serialize_history_item(row, model_available: bool) -> dict:
     return {
         "result_id": row.id,
         "request_id": row.request_id,
         "completed_at": _iso(row.completed_at),
         "calculated_at": _iso(row.calculated_at),
         "result_status": _history_result_status(row),
-        "model_available": row.source_model_id is not None,
+        "model_available": model_available,
         "before": _normalize_snapshot(row.before_snapshot),
         "after": _normalize_snapshot(row.after_snapshot),
     }
@@ -443,16 +474,52 @@ async def list_change_history(
         offset=(page - 1) * page_size,
         limit=page_size,
     )
+    model_availability = await crud_results.get_history_model_availability(db, rows)
     return api_response(
         200,
         "查询成功",
         {
-            "items": [_serialize_history_item(row) for row in rows],
+            "items": [_serialize_history_item(row, model_availability[row.id]) for row in rows],
             "total": total,
             "page": page,
             "page_size": page_size,
         },
     )
+
+
+def _history_image_summary(snapshot: dict | None) -> dict:
+    source = {} if snapshot is None else snapshot
+    return {"name": source.get("name"), "capture_date": source.get("capture_date")}
+
+
+@router.get("/history/unified")
+async def list_unified_history(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+    mode: crud_results.HistoryMode | None = None,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+):
+    rows, total = await crud_results.list_unified_history(
+        db, current_user.id, mode=mode, offset=(page - 1) * page_size, limit=page_size,
+    )
+    return api_response(200, "查询成功", {
+        "items": [{
+            "mode": row.mode,
+            "result_id": row.classification_id if row.mode == "classification" else row.binary_id,
+            "completed_at": _iso(row.completed_at),
+            "result_status": "AVAILABLE" if row.available else "INCOMPLETE",
+            "model_available": row.model_available,
+            "source": {
+                "before": _history_image_summary(row.before),
+                "after": _history_image_summary(row.after),
+                "model": {"name": row.model_name},
+            },
+        } for row in rows],
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+    })
 
 
 @router.get("/history/{result_id}/report.pdf")
@@ -489,7 +556,8 @@ async def get_change_history(
             {"result_id": result_id, "status": "INCOMPLETE"},
         )
     data = _serialize(row, row.request_id)
-    data["model_available"] = row.source_model_id is not None
+    model_availability = await crud_results.get_history_model_availability(db, [row])
+    data["model_available"] = model_availability[row.id]
     return api_response(200, "查询成功", data)
 
 
@@ -586,13 +654,9 @@ async def _claim(
     return api_response(202, "变化分析任务已接收", _serialize(claim.row, request_id))
 
 
-class ChangeDetectionDisabledError(InferenceUnavailableError):
-    error_code = "CHANGE_DETECTION_DISABLED"
-    message = "第一阶段暂不支持新建变化检测任务"
-
-
-def require_change_creation() -> None:
-    raise ChangeDetectionDisabledError()
+def require_change_creation(runtime=Depends(get_inference_runtime)):
+    runtime.ensure_available()
+    return runtime
 
 
 @router.post("")
@@ -600,7 +664,7 @@ async def create_change_result(
     payload: CreateChangeResultRequest,
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
-    _creation_enabled: None = Depends(require_change_creation),
+    runtime=Depends(require_change_creation),
 ):
     user_id = current_user.id
     request_id = str(payload.request_id)
@@ -631,7 +695,13 @@ async def create_change_result(
                 {"request_id": request_id, "error_code": REQUEST_ID_CONFLICT},
             )
         return api_response(202, "变化分析任务已接收", _serialize(row, request_id))
-    submitted = await _submitted_inputs(db, user_id, payload)
+    if payload.before_image_id == payload.after_image_id:
+        raise HTTPException(422, "请选择两条不同的影像记录")
+    submitted = (
+        await _submitted_registry_inputs(db, user_id, payload, runtime)
+        if runtime is not None and runtime.uses_model_registry
+        else await _submitted_inputs(db, user_id, payload)
+    )
     return await _claim(
         db,
         request_id=request_id,
@@ -647,7 +717,7 @@ async def retry_change_result(
     payload: RetryChangeResultRequest,
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
-    _creation_enabled: None = Depends(require_change_creation),
+    runtime=Depends(require_change_creation),
 ):
     user_id = current_user.id
     original_request_id = str(request_id)
@@ -693,6 +763,15 @@ async def retry_change_result(
         after_image_id=submitted["after_image_id"],
         model_id=submitted["model_id"],
     )
+    if runtime is not None and runtime.uses_model_registry:
+        model = submitted["model"]
+        if "version_id" not in model:
+            raise HTTPException(409, "原任务所用模型版本已不可用，请重新提交")
+        restaged = await _submitted_registry_inputs(db, user_id, retry_payload, runtime, version_id=model["version_id"])
+        if any(restaged[period]["identity_sha256"] != submitted[period]["identity_sha256"]
+               for period in ("before", "after")):
+            raise HTTPException(409, "原任务的影像内容已变化，请重新提交")
+        submitted = {**submitted, "before": restaged["before"], "after": restaged["after"]}
     return await _claim(
         db,
         request_id=new_request_id,

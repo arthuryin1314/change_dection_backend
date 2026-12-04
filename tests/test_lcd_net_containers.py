@@ -156,7 +156,7 @@ def test_real_lcd_adapter_probability_contract_and_paired_geotiffs(formal_lcd_pa
         runtime.cleanup(name)
 
 
-def test_lcd_upload_is_technically_available_but_excluded_from_business_catalog(uploads, formal_lcd_package):
+def test_lcd_upload_is_available_in_binary_business_catalog(uploads, formal_lcd_package):
     from model_worker.config import WorkerConfig
     from model_worker.runtime import DockerRuntime, _command
     from model_worker.worker import BuildWorker
@@ -195,7 +195,7 @@ def test_lcd_upload_is_technically_available_but_excluded_from_business_catalog(
         assert item["model_name"] == "LCD-Net" and item["model_type"] == "change-detection"
         assert item["version"]["status"] == "AVAILABLE"
         assert item["production_version_id"] == version["version_id"]
-        assert item["business_capabilities"] == []
+        assert item["business_capabilities"] == ["binary-change"]
         for query in ({"business": "land-cover"}, {"modelType": "land-cover"}):
             assert client.get("/api/models/list", params=query).json()["data"]["total"] == 0
     assert not list(jobs.iterdir())
