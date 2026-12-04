@@ -16,7 +16,9 @@ from rasterio.transform import from_origin
 
 from model_worker.config import WorkerConfig
 from rs_runner import PAIRED_INPUT_FAILURES
-from rs_runner.alignment import after_validity_on_first_grid, band_validity
+from rs_runner.alignment import (
+    ALIGNMENT_CHECKS, ALIGNMENT_VALIDATION_FAILED, after_validity_on_first_grid, band_validity,
+)
 from utils.classification_storage import RasterGrid, crs_matches_grid
 
 
@@ -25,10 +27,35 @@ class RuntimeFailure(Exception):
         super().__init__(message)
         self.code = code
         self.logs = logs
+        self.alignment_diagnostic = None
 
 
 ROOT = Path(__file__).resolve().parents[1]
 PAIRED_INPUT_EXIT_ERRORS = {status: (code, detail) for status, code, detail in PAIRED_INPUT_FAILURES.values()}
+
+
+def _alignment_diagnostic(logs):
+    # A model package can also write container logs. Keep only fixed vocabulary
+    # and bounded structure, even if the runner's own line is unavailable.
+    for line in reversed(logs.splitlines()):
+        if not line.startswith("{") or len(line) > 512:
+            continue
+        try:
+            entry = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if entry.get("code") != ALIGNMENT_VALIDATION_FAILED:
+            continue
+        source, checks = entry.get("source"), entry.get("checks")
+        if (source in ("before", "after", "pair") and isinstance(checks, list)
+                and 0 < len(checks) <= len(ALIGNMENT_CHECKS)
+                and all(isinstance(check, str) and check in ALIGNMENT_CHECKS for check in checks)
+                and len(set(checks)) == len(checks)):
+            return {"source": source, "checks": checks}
+        # An older runner may emit only the public failure code. Disregard
+        # anything the adapter printed before the final failure record.
+        break
+    return None
 
 
 def _command(arguments, *, timeout=30, check=True):
@@ -181,6 +208,8 @@ class DockerRuntime:
         except RuntimeFailure as error:
             try:
                 error.logs = (error.logs + "\n" + self._logs(name))[-32768:]
+                if error.code == ALIGNMENT_VALIDATION_FAILED:
+                    error.alignment_diagnostic = _alignment_diagnostic(error.logs)
             except (OSError, RuntimeFailure):
                 # Diagnostics may be unavailable when the engine stops responding.
                 pass
@@ -192,7 +221,7 @@ class DockerRuntime:
     @staticmethod
     def _logs(name):
         result = _command(["docker", "logs", "--tail", "150", name], check=False)
-        return (result.stdout + result.stderr)[-32768:]
+        return (result.stdout + "\n" + result.stderr)[-32768:]
 
     @staticmethod
     def _inputs(manifest, directory):

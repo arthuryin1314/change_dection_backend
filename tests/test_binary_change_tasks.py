@@ -4,6 +4,7 @@ from io import BytesIO
 import json
 import os
 import shutil
+import subprocess
 from threading import Barrier, Event
 
 import numpy as np
@@ -11,11 +12,12 @@ import pytest
 import rasterio
 from fastapi.testclient import TestClient
 from PIL import Image
+from psycopg2.extras import Json
 from rasterio.transform import from_origin
 
 from tests.model_package_fixtures import change_manifest
 from tests.test_inference_worker import Containers, inference_env
-from tests.worker_fixtures import GPU_IMAGE, zipped
+from tests.worker_fixtures import GPU_IMAGE, gpu_config, zipped
 
 
 pytestmark = pytest.mark.skipif(
@@ -468,6 +470,92 @@ def test_no_common_valid_pixels_reports_reselection_without_success_history(infe
     assert env.client.get(f"{TASKS}/history").json()["data"]["total"] == 0
     assert env.client.delete(f'/api/models/{model["model_id"]}').status_code == 200
     assert status(env, task_id)["failure"] == failed["failure"]
+
+
+@pytest.mark.parametrize("checks", [["crs", "shape"], ["private/token=do-not-log"], None])
+def test_binary_alignment_diagnostic_survives_worker_cleanup_without_reaching_task_api(
+    inference_env, monkeypatch, caplog, checks,
+):
+    from model_worker.config import WorkerConfig
+    from model_worker.runtime import DockerRuntime
+
+    env = inference_env
+    model = register_binary(env)
+    request = {**pair(env), "model_id": model["model_id"]}
+    task_id = submit(env, request)["task_id"]
+    env.user.is_admin = False
+    profile = gpu_config()["profiles"][0]
+    profile.update(framework={"name": "pytorch", "version": "2.5"}, cuda=None)
+    runtime = DockerRuntime(WorkerConfig.model_validate({"profiles": [profile]}))
+    code = "ALIGNMENT_VALIDATION_FAILED"
+    legacy_message = "private/token=do-not-log"
+    diagnostic = {"code": code, "message": legacy_message}
+    if checks is not None:
+        diagnostic.update(source="after", checks=checks, internal_path="/private/input.tif")
+
+    def docker(arguments, **kwargs):
+        command = arguments[1:3]
+        if command == ["image", "inspect"]:
+            stdout, stderr = json.dumps([{"Id": GPU_IMAGE}]), ""
+        elif command[0] == "inspect":
+            stdout = '[{"State":{"Running":false,"OOMKilled":false,"ExitCode":5}}]'
+            stderr = ""
+        elif command[0] == "logs":
+            preceding = json.dumps({"code": code, "source": "before", "checks": ["transform"]})
+            stdout, stderr = preceding + "\n" + legacy_message, json.dumps(diagnostic)
+        else:
+            assert command[0] in {"create", "start", "container", "rm"}, arguments
+            stdout, stderr = "", ""
+        return subprocess.CompletedProcess(arguments, 0, stdout, stderr)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(subprocess, "run", docker)
+        assert asyncio.run(consumer(env, runtime).run_once())
+    public_failure = {"code": code, "message": "两期影像对齐校验失败，请联系管理员"}
+    expected = {"source": "after", "checks": ["crs", "shape"]} if checks == ["crs", "shape"] else None
+    with env.connection.cursor() as cursor:
+        cursor.execute("SELECT id, failure FROM inference_jobs WHERE binary_result_id=%s", (task_id,))
+        job_id, failure = cursor.fetchone()
+        assert failure == {**public_failure, "alignment": expected}
+        # Older stored text must also pass through the same public message mapping.
+        legacy = {**failure, "message": legacy_message}
+        cursor.execute("UPDATE inference_jobs SET failure=%s WHERE id=%s", (Json(legacy), job_id))
+    assert not list((env.root / "jobs").iterdir())
+    assert status(env, task_id)["failure"] == public_failure
+    records = [record.getMessage() for record in caplog.records if record.name == "inference_worker.worker"]
+    assert len(records) == 1
+    assert json.loads(records[0].removeprefix("二值对齐校验失败 ")) == {
+        "job_id": job_id, "code": code, "alignment": expected,
+    }
+    retry = submit(env, request)
+    assert retry["task_id"] == task_id and retry["failure"] is None
+
+
+@pytest.mark.parametrize("code", ["ENVIRONMENT_NOT_APPROVED", "IMAGE_MISSING", "IMAGE_CHANGED"])
+def test_binary_status_explains_unavailable_deployment_while_protecting_old_messages(inference_env, code):
+    from model_worker.runtime import RuntimeFailure
+
+    env = inference_env
+    model = register_binary(env)
+    task_id = submit(env, {**pair(env), "model_id": model["model_id"]})["task_id"]
+    env.user.is_admin = False
+
+    class MissingRuntime(BinaryContainers):
+        def prepare_inference(self, manifest, dependency_sha256, image_digest):
+            raise RuntimeFailure(code, "内部镜像及批准项标识")
+
+    assert asyncio.run(consumer(env, MissingRuntime()).run_once())
+    with env.connection.cursor() as cursor:
+        cursor.execute("SELECT failure FROM inference_jobs WHERE binary_result_id=%s", (task_id,))
+        failure = cursor.fetchone()[0]
+        cursor.execute("UPDATE inference_jobs SET failure=%s WHERE binary_result_id=%s",
+                       (Json({"code": code, "message": "旧版内部镜像及批准项标识"}), task_id))
+    message = {
+        "ENVIRONMENT_NOT_APPROVED": "当前服务未配置该模型所需运行环境，请联系管理员",
+        "IMAGE_MISSING": "当前服务缺少该模型所需运行镜像，请联系管理员",
+        "IMAGE_CHANGED": "当前服务的模型运行镜像与已验证版本不一致，请联系管理员",
+    }[code]
+    assert failure == status(env, task_id)["failure"] == {"code": code, "message": message}
 
 
 @pytest.mark.parametrize("other_success", [False, True])

@@ -31,9 +31,11 @@ if __name__ == "__main__":
         main()
     except tuple(PAIRED_INPUT_FAILURES) as error:
         status, code, _ = PAIRED_INPUT_FAILURES[type(error)]
-        print(json.dumps({"code": code, "message": str(error)}, ensure_ascii=False), file=sys.stderr)
+        diagnostic = {"code": code, "message": str(error)}
         if isinstance(error, AlignmentValidationError):
             traceback.print_exc()
+            diagnostic.update(source=error.source, checks=error.checks)
+        print(json.dumps(diagnostic, ensure_ascii=False), file=sys.stderr, flush=True)
         raise SystemExit(status)
     except (AdapterContractError, AdapterExecutionError, RunnerInputError) as error:
         print(json.dumps({"code": type(error).__name__, "message": str(error)}, ensure_ascii=False), file=sys.stderr)

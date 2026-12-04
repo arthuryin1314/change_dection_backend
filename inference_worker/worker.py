@@ -1,6 +1,7 @@
 """Consume pinned inference jobs under shared GPU and per-job ownership locks."""
 import asyncio
 from datetime import datetime, timezone
+import json
 from pathlib import Path
 import shutil
 import logging
@@ -18,6 +19,7 @@ from models.classification_results import ClassificationResult
 from models.inference_jobs import InferenceJob
 from models.system_models import SystemModelVersion
 from rs_runner import PAIRED_INPUT_FAILURES
+from rs_runner.alignment import ALIGNMENT_VALIDATION_FAILED, AlignmentValidationError
 from schemas.model_manifest import ModelManifest
 from services.binary_artifacts import BinaryArtifactError, persist_binary_artifact
 from services.binary_artifacts import binary_storage_root as configured_binary_storage_root
@@ -25,24 +27,10 @@ from services.classification_generation import _metadata
 from utils.classification_storage import AtomicClassificationWriter, RasterGrid
 from utils.classification_area import summarize_classification_area_m2
 from utils.content_hash import resolve_content_sha256
+from utils.inference_failures import FAILURE_MESSAGES, inference_failure_message
 
 
 logger = logging.getLogger(__name__)
-FAILURE_MESSAGES = {
-    "TIMEOUT": "推理容器超过运行时限", "OOM": "推理容器超过内存限制",
-    "NONZERO_EXIT": "推理容器非零退出", "OUTPUT_MISSING": "推理未产生完整分类掩膜",
-    "CLASS_OUT_OF_RANGE": "输出类别超出声明范围", "SPATIAL_METADATA_MISMATCH": "输出空间元数据与输入不一致",
-    "OUTPUT_INVALID": "推理输出不符合掩膜契约", "INPUT_CHANGED": "提交后的影像内容已改变",
-    "WORKER_INTERRUPTED": "推理 Worker 已中断，清理后可重新提交", "CLEANUP_FAILED": "推理容器或输出待清理，请联系管理员",
-    "IMAGE_MISSING": "已验证的推理镜像不可用，请联系管理员", "ASSET_CHANGED": "模型资产校验失败，请联系管理员",
-    "RESOURCE_POLICY": "模型资源声明超过部署上限", "ENVIRONMENT_NOT_APPROVED": "模型运行环境未获部署批准",
-    "ENGINE_ERROR": "容器引擎不可用", "ENGINE_TIMEOUT": "容器引擎响应超时", "WORKER_ERROR": "推理 Worker 执行失败",
-    "OWNERSHIP_LOST": "推理任务已由其他 Worker 恢复",
-}
-BINARY_FAILURE_MESSAGES = {
-    "OUTPUT_MISSING": "推理未产生完整的二值变化栅格",
-    **{code: message for _, code, message in PAIRED_INPUT_FAILURES.values()},
-}
 
 
 class InferenceWorker:
@@ -230,11 +218,19 @@ class InferenceWorker:
             code = "OUTPUT_INVALID"
         else:
             code = "WORKER_ERROR"
-        logger.warning("推理任务失败 job=%s code=%s: %r", job.id, code, error)
-        message = FAILURE_MESSAGES.get(code, "推理运行失败，请联系管理员")
-        if binary:
-            message = BINARY_FAILURE_MESSAGES.get(code, message)
-        job.failure = {"code": code, "message": message}
+        message = inference_failure_message(code, binary=binary)
+        failure: dict[str, object] = {"code": code, "message": message}
+        if binary and code == ALIGNMENT_VALIDATION_FAILED:
+            diagnostic = error.alignment_diagnostic if isinstance(error, RuntimeFailure) else None
+            if isinstance(error, AlignmentValidationError):
+                diagnostic = {"source": error.source, "checks": error.checks}
+            failure["alignment"] = diagnostic
+            logger.warning("二值对齐校验失败 %s", json.dumps({
+                "job_id": job.id, "code": code, "alignment": diagnostic,
+            }))
+        else:
+            logger.warning("推理任务失败 job=%s code=%s: %r", job.id, code, error)
+        job.failure = failure
         job.status = "TIMEOUT" if code == "TIMEOUT" else "FAILED"
         if cleaned:
             job.finished_at = datetime.now(timezone.utc)
@@ -242,7 +238,9 @@ class InferenceWorker:
                 job.version_id = None
         if not binary:
             row = await db.get(ClassificationResult, job.result_id)
-            row.status, row.failure_detail, row.completed_at = "FAILED", code + ": " + message, datetime.now(timezone.utc)
+            row.status, row.failure_detail, row.completed_at = (
+                "FAILED", code + ": " + message, datetime.now(timezone.utc),
+            )
         await db.commit()
 
     @staticmethod

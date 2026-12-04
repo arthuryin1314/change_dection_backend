@@ -22,11 +22,23 @@ class NoCommonValidPixelsError(ValueError):
 class AlignmentValidationError(ValueError):
     """The model package could not produce conforming aligned rasters."""
 
+    def __init__(self, message: str, *, source: str, checks: tuple[str, ...]):
+        super().__init__(message)
+        self.source = source
+        self.checks = checks
+
+
+ALIGNMENT_VALIDATION_FAILED = "ALIGNMENT_VALIDATION_FAILED"
+ALIGNMENT_CHECKS = frozenset({
+    "crs", "transform", "resolution", "shape", "driver", "bands",
+    "mask_expanded", "mask_common_missing", "adapter_missing_alignment", "aligned_rasters_unavailable",
+})
+
 
 ALIGNMENT_FAILURES = {
     NoSpatialOverlapError: (3, "NO_SPATIAL_OVERLAP", "两期影像的覆盖外框没有重叠，请重新选择影像"),
     NoCommonValidPixelsError: (4, "NO_COMMON_VALID_PIXELS", "两期影像的覆盖外框相交，但没有共同有效像素，请重新选择影像"),
-    AlignmentValidationError: (5, "ALIGNMENT_VALIDATION_FAILED", "模型包对齐结果校验失败，请检查模型包"),
+    AlignmentValidationError: (5, ALIGNMENT_VALIDATION_FAILED, "模型包对齐结果校验失败，请检查模型包"),
 }
 
 
@@ -66,14 +78,17 @@ def _equivalent_geotiff_crs(actual, reference):
                for x, y, actual_x, actual_y in zip(xs, ys, actual_xs, actual_ys))
 
 
-def same_grid(dataset, reference):
+def _same_crs(dataset, reference):
     if dataset.crs is None or reference.crs is None:
-        return False
-    if (dataset.transform, dataset.res, dataset.shape) != (reference.transform, reference.res, reference.shape):
         return False
     epsg = reference.crs.to_epsg()
     return (dataset.crs == reference.crs or (epsg is not None and dataset.crs.to_epsg() == epsg)
             or _equivalent_geotiff_crs(dataset.crs, reference))
+
+
+def same_grid(dataset, reference):
+    return ((dataset.transform, dataset.res, dataset.shape) == (reference.transform, reference.res, reference.shape)
+            and _same_crs(dataset, reference))
 
 
 def check_overlap(before, after):
@@ -119,9 +134,16 @@ def after_validity_on_first_grid(before, after, bands, scratch: Path):
 
 def validate_alignment(originals, aligned, bands, scratch):
     before, after = originals
-    for label, dataset in zip(("前期", "后期"), aligned):
-        if dataset.driver != "GTiff" or max(bands) > dataset.count or not same_grid(dataset, before):
-            raise AlignmentValidationError(f"{label}对齐影像校验失败，CRS、仿射变换、像素尺寸或行列数与前期原始网格不一致")
+    periods = ("before", "after")
+    for source, dataset in zip(periods, aligned):
+        checks = tuple(field for field, matches in (
+            ("driver", dataset.driver == "GTiff"), ("bands", max(bands) <= dataset.count),
+            ("crs", _same_crs(dataset, before)), ("transform", dataset.transform == before.transform),
+            ("resolution", dataset.res == before.res), ("shape", dataset.shape == before.shape),
+        ) if not matches)
+        if checks:
+            raise AlignmentValidationError("对齐影像的 CRS、仿射变换、像素尺寸、行列数或格式与前期原始网格不一致",
+                                           source=source, checks=checks)
 
     has_common = False
     with after_validity_on_first_grid(before, after, bands, scratch) as after_valid:
@@ -129,10 +151,15 @@ def validate_alignment(originals, aligned, bands, scratch):
             expected_before = band_validity(before, bands, window)
             expected_after = after_valid(window)
             common = expected_before & expected_after
-            for (expected, dataset) in zip((expected_before, expected_after), aligned):
+            for source, expected, dataset in zip(periods, (expected_before, expected_after), aligned):
                 prepared_mask = band_validity(dataset, bands, window)
-                if np.any(prepared_mask & ~expected) or np.any(common & ~prepared_mask):
-                    raise AlignmentValidationError("包返回的有效掩膜与原始影像共同有效范围不一致")
+                checks = tuple(field for field, mismatches in (
+                    ("mask_expanded", np.any(prepared_mask & ~expected)),
+                    ("mask_common_missing", np.any(common & ~prepared_mask)),
+                ) if mismatches)
+                if checks:
+                    raise AlignmentValidationError("包返回的有效掩膜与原始影像共同有效范围不一致",
+                                                   source=source, checks=checks)
             has_common |= bool(common.any())
     if not has_common:
         raise NoCommonValidPixelsError(ALIGNMENT_FAILURES[NoCommonValidPixelsError][2])

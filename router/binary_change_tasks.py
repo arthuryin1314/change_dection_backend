@@ -15,6 +15,7 @@ from models.users import User
 from services.binary_artifacts import binary_artifact_path, binary_storage_root, count_binary_changes, render_binary_preview
 from services.binary_change_tasks import reusable_artifact, submit_binary_task
 from utils.get_user_by_token import get_current_user
+from utils.inference_failures import inference_failure_message
 from utils.response import api_response
 
 
@@ -44,6 +45,10 @@ async def _get_task(db: AsyncSession, user_id: int, task_id: str):
 
 def _serialize(row: BinaryChangeResult, job: InferenceJob) -> dict:
     sources = [{key: source[key] for key in ("id", "name", "capture_date")} for source in row.inputs]
+    failure = None
+    if job.failure is not None:
+        code = job.failure["code"]
+        failure = {"code": code, "message": inference_failure_message(code, binary=True)}
     return jsonable_encoder({
         "task_id": row.id,
         "status": job.status,
@@ -52,7 +57,7 @@ def _serialize(row: BinaryChangeResult, job: InferenceJob) -> dict:
             "after": sources[1],
             "model": {key: row.model[key] for key in ("id", "name", "version_id", "version", "threshold")},
         },
-        "failure": job.failure,
+        "failure": failure,
         "cleanup_pending": job.status in ("FAILED", "TIMEOUT") and job.finished_at is None,
         "started_at": job.started_at,
         "finished_at": job.finished_at,

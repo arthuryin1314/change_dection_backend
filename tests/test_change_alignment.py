@@ -98,8 +98,10 @@ def test_alignment_rejects_different_crs_on_the_same_affine_grid(tmp_path, crs):
             pytest.fail("不同的 CRS 必须在加载模型前失败")
 
     output = tmp_path / "result.tif"
-    with pytest.raises(AlignmentValidationError, match="CRS"):
+    with pytest.raises(AlignmentValidationError, match="CRS") as failure:
         run(manifest, inputs, output, ChangedCRS())
+    assert failure.value.source == "before"
+    assert failure.value.checks == ("crs",)
     assert not output.exists()
 
 
@@ -122,13 +124,14 @@ def test_aligned_rgba_preserves_valid_rgb_when_nodata_shadows_alpha(tmp_path):
         np.testing.assert_array_equal(saved.read(1), [[255, 255, 1, 1], [255, 255, 1, 1], [1, 1, 1, 1], [1, 1, 1, 1]])
 
 
-@pytest.mark.parametrize(("case", "failure", "message"), [
-    ("disjoint", NoSpatialOverlapError, "覆盖外框没有重叠"),
-    ("empty", NoCommonValidPixelsError, "没有共同有效像素"),
-    ("shifted", AlignmentValidationError, "仿射变换"),
-    ("mask_hole_filled", AlignmentValidationError, "共同有效范围不一致"),
+@pytest.mark.parametrize(("case", "failure", "message", "diagnostic"), [
+    ("disjoint", NoSpatialOverlapError, "覆盖外框没有重叠", None),
+    ("empty", NoCommonValidPixelsError, "没有共同有效像素", None),
+    ("shifted", AlignmentValidationError, "仿射变换", ("before", ("transform",))),
+    ("wrong_shape", AlignmentValidationError, "行列数", ("after", ("shape",))),
+    ("mask_hole_filled", AlignmentValidationError, "共同有效范围不一致", ("after", ("mask_expanded",))),
 ])
-def test_alignment_failures_stop_before_model_loading(tmp_path, case, failure, message):
+def test_alignment_failures_stop_before_model_loading(tmp_path, case, failure, message, diagnostic):
     manifest = ModelManifest.model_validate(change_manifest(alignment="first-grid-nearest/v1"))
     first = np.full((3, 4, 6), 10, dtype=np.uint8)
     second = np.full((3, 2, 3), 10, dtype=np.uint8)
@@ -152,6 +155,12 @@ def test_alignment_failures_stop_before_model_loading(tmp_path, case, failure, m
                 for path in outputs:
                     with rasterio.open(path, "r+") as dataset:
                         dataset.transform = from_origin(500001, 3200000, 1, 1)
+            if case == "wrong_shape":
+                with rasterio.open(outputs[1]) as dataset:
+                    profile, cropped = dataset.profile.copy(), dataset.read()[:, :, :-1]
+                profile["width"] -= 1
+                with rasterio.open(outputs[1], "w", **profile) as dataset:
+                    dataset.write(cropped)
             if case == "mask_hole_filled":
                 with rasterio.open(outputs[1], "r+") as dataset:
                     validity = dataset.read_masks(1)
@@ -165,8 +174,10 @@ def test_alignment_failures_stop_before_model_loading(tmp_path, case, failure, m
             pytest.fail("input and alignment rejection must occur before prediction")
 
     output = tmp_path / "result.tif"
-    with pytest.raises(failure, match=message):
+    with pytest.raises(failure, match=message) as error:
         run(manifest, paths, output, NoInference())
+    if diagnostic is not None:
+        assert (error.value.source, error.value.checks) == diagnostic
     assert not output.exists()
     assert not list(tmp_path.glob(".alignment-*"))
 

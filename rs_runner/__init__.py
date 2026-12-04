@@ -123,7 +123,8 @@ def _read_tile(dataset, manifest, x, y):
 def _prepare_pair(stack, datasets, sources, output, adapter, bands):
     check_overlap(*datasets)
     if not isinstance(adapter, AligningAdapter):
-        raise AlignmentValidationError("模型包声明 alignment，但缺少 align_pair 入口")
+        raise AlignmentValidationError("模型包声明 alignment，但缺少 align_pair 入口",
+                                       source="pair", checks=("adapter_missing_alignment",))
     output.parent.mkdir(parents=True, exist_ok=True)
     scratch = Path(stack.enter_context(TemporaryDirectory(dir=output.parent, prefix=".alignment-")))
     paths = scratch / "before.tif", scratch / "after.tif"
@@ -133,7 +134,8 @@ def _prepare_pair(stack, datasets, sources, output, adapter, bands):
             raise ValueError("未返回两幅对齐影像")
         aligned = [stack.enter_context(rasterio.open(path)) for path in paths]
     except Exception as error:
-        raise AlignmentValidationError("模型包未能生成对齐影像，请检查模型包") from error
+        raise AlignmentValidationError("模型包未能生成对齐影像，请检查模型包",
+                                       source="pair", checks=("aligned_rasters_unavailable",)) from error
     validate_alignment(datasets, aligned, bands, scratch)
     return aligned
 
