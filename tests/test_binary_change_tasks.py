@@ -6,16 +6,22 @@ import os
 import shutil
 import subprocess
 from threading import Barrier, Event
+from zipfile import ZipFile
 
+import fiona
 import numpy as np
 import pytest
 import rasterio
 from fastapi.testclient import TestClient
 from PIL import Image
 from psycopg2.extras import Json
+from pyproj import CRS
 from affine import Affine
 from rasterio.transform import from_origin
+from shapely.geometry import Polygon, box, shape
 
+from scripts.ticket75_acceptance import REFERENCE, RESULTS
+from scripts.ticket78_acceptance import verify_vector
 from tests.model_package_fixtures import change_manifest
 from tests.test_inference_worker import Containers, inference_env
 from tests.worker_fixtures import GPU_IMAGE, gpu_config, zipped
@@ -425,6 +431,90 @@ def seed_saved_binary_result(env, labels, crs, transform):
         cursor.execute("UPDATE inference_jobs SET status='SUCCEEDED', finished_at=now() WHERE binary_result_id=%s",
                        (task_id,))
     return task_id
+
+
+@pytest.mark.parametrize("file_format, mime_type, suffix", [
+    ("gpkg", "application/geopackage+sqlite3", "gpkg"),
+    ("shp", "application/zip", "zip"),
+])
+def test_saved_binary_vector_keeps_hole_and_diagonal_single_pixels(
+    inference_env, tmp_path, file_format, mime_type, suffix,
+):
+    env = inference_env
+    labels = np.zeros((6, 7), dtype=np.uint8)
+    labels[1:4, 1:4] = 1
+    labels[2, 2] = 255
+    labels[0, 5] = labels[1, 6] = 1
+    labels[5, :] = 255
+    task_id = seed_saved_binary_result(env, labels, "EPSG:6933", from_origin(100000, 3100000, 100, 100))
+    response = env.client.get(f"{TASKS}/{task_id}/result/vector", params={"format": file_format})
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == mime_type
+    filename = f"binary-change-{task_id}.{suffix}"
+    assert f'filename="{filename}"' in response.headers["content-disposition"]
+    path = tmp_path / filename
+    path.write_bytes(response.content)
+    if file_format == "shp":
+        with ZipFile(path) as archive:
+            assert set(archive.namelist()) == {f"binary-change.{ext}" for ext in ("shp", "shx", "dbf", "prj", "cpg")}
+            archive.extractall(tmp_path)
+        path = tmp_path / "binary-change.shp"
+
+    outer = box(100100, 3099600, 100400, 3099900)
+    hole = box(100200, 3099700, 100300, 3099800)
+    references = [
+        Polygon(outer.exterior.coords, [hole.exterior.coords]),
+        box(100500, 3099900, 100600, 3100000),
+        box(100600, 3099800, 100700, 3099900),
+    ]
+    with fiona.open(path) as layer:
+        assert CRS.from_wkt(layer.crs_wkt).equals(CRS.from_epsg(6933), ignore_axis_order=True)
+        features = [(shape(row.geometry), dict(row.properties)) for row in layer]
+    assert len(features) == len(references)
+    for reference in references:
+        [(geometry, fields)] = [(geometry, fields) for geometry, fields in features if geometry.equals(reference)]
+        assert geometry.is_valid
+        assert fields == {"change_typ": "检测到变化", "area_m2": pytest.approx(reference.area, abs=0.1)}
+
+
+@pytest.mark.parametrize("variant", ["changed", "zero"])
+def test_saved_binary_vector_matches_ticket75_reference(inference_env, tmp_path, variant):
+    env = inference_env
+    with rasterio.open(REFERENCE.with_name(RESULTS[variant])) as raster:
+        task_id = seed_saved_binary_result(env, raster.read(1), raster.crs.to_string(), raster.transform)
+    url = f"{TASKS}/{task_id}/result/vector"
+    for file_format, extension in (("gpkg", "gpkg"), ("shp", "zip")):
+        response = env.client.get(url, params={"format": file_format})
+        assert response.status_code == 200, response.text
+        path = tmp_path / f"download.{extension}"
+        path.write_bytes(response.content)
+        verify_vector(path, variant, file_format)
+
+
+def test_binary_vector_requires_owner_and_completed_saved_raster(inference_env):
+    env = inference_env
+    pending = submit(env, {**pair(env), "model_id": register_binary(env)["model_id"]})
+    pending_url = f"{TASKS}/{pending['task_id']}/result/vector?format=gpkg"
+    response = env.client.get(pending_url)
+    assert response.status_code == 404 and "任务暂无成功结果" in response.json()["message"]
+
+    task_id = seed_saved_binary_result(env, np.ones((2, 2), dtype=np.uint8), "EPSG:6933",
+                                       from_origin(100000, 3100000, 100, 100))
+    vector_url = f"{TASKS}/{task_id}/result/vector"
+    assert env.client.get(vector_url, params={"format": "geojson"}).status_code == 422
+    (env.binary_root / task_id / "binary.tif").unlink()
+    for url in (f"{TASKS}/{task_id}/result", vector_url + "?format=gpkg", vector_url + "?format=shp"):
+        response = env.client.get(url)
+        assert response.status_code == 409
+        assert response.json()["message"] == "缺少原始结果栅格，无法导出矢量"
+    for download in ("preview", "raster", "report.pdf"):
+        response = env.client.get(f"{TASKS}/{task_id}/result/{download}")
+        assert response.status_code == 409
+        assert response.json()["message"] == "二值变化检测结果文件缺失或损坏，请重新提交"
+    switch_owner(env)
+    for file_format in ("gpkg", "shp"):
+        response = env.client.get(vector_url, params={"format": file_format})
+        assert response.status_code == 404 and "任务不存在" in response.json()["message"]
 
 
 @pytest.mark.parametrize("changed_label", [1, 0])
