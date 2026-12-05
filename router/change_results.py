@@ -1,5 +1,7 @@
+import asyncio
 import hashlib
 import json
+import logging
 import os
 import tempfile
 import zipfile
@@ -12,6 +14,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,6 +24,7 @@ from crud import images as crud_images
 from crud import ml_models as crud_models
 from services.change_orchestration import schedule_change_orchestration
 from services.change_report import ReportError, build_change_report
+from services.classification_change_vector_export import export_classification_change_vector
 from services.inference_runtime import get_inference_runtime
 from utils.change_result_errors import (
     CHANGE_RESULT_NOT_RETRYABLE,
@@ -34,6 +38,7 @@ from utils.classification_contract import (
     ordered_class_definitions,
 )
 from utils.get_user_by_token import get_current_user
+from utils.raster_vector_export import VectorFormat
 from utils.response import api_response
 from models.users import User
 from utils.transition_matrix import (
@@ -43,6 +48,9 @@ from utils.transition_matrix import (
 
 
 router = APIRouter(prefix="/api/change-results", tags=["change-results"])
+logger = logging.getLogger(__name__)
+# GDAL polygonization can hold large allocations for each result.
+_vector_export_semaphore = asyncio.Semaphore(1)
 
 
 class CreateChangeResultRequest(BaseModel):
@@ -585,6 +593,56 @@ async def download_change_history_artifacts(
     if row is None or _history_result_status(row) == "INCOMPLETE":
         raise HTTPException(status_code=404, detail="历史记录不存在或无权访问")
     return _zip_download_response(row)
+
+
+@router.get("/history/{result_id}/vector", response_class=FileResponse)
+async def download_classification_change_vector(
+    result_id: int,
+    format: VectorFormat,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> FileResponse:
+    row = await crud_results.get_succeeded_history_by_id(db, result_id, current_user.id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="变化结果不存在或无权访问")
+
+    missing_raster = "缺少原始结果栅格，无法导出矢量"
+    metadata = row.artifact_metadata
+    item = metadata.get("transition_geotiff") if isinstance(metadata, dict) else None
+    filename = _DOWNLOAD_FILENAMES["transition_geotiff"]
+    if not isinstance(item, dict) or item.get("filename") != filename:
+        raise HTTPException(status_code=409, detail=missing_raster)
+    await db.rollback()
+
+    def make_download() -> FileResponse:
+        root = _artifact_root().resolve()
+        directory = (root / str(result_id)).resolve()
+        raster_path = (directory / filename).resolve()
+        if directory.parent != root or raster_path.parent != directory or not raster_path.is_file():
+            raise HTTPException(status_code=409, detail=missing_raster)
+
+        temporary = tempfile.TemporaryDirectory(prefix="classification-change-vector-")
+        try:
+            path = export_classification_change_vector(raster_path, Path(temporary.name), format)
+            return FileResponse(
+                path,
+                media_type="application/geopackage+sqlite3" if format == "gpkg" else "application/zip",
+                filename=f"classification-change-{result_id}{path.suffix}",
+                headers={"Cache-Control": "no-store"},
+                background=BackgroundTask(temporary.cleanup),
+            )
+        except Exception:
+            temporary.cleanup()
+            raise
+
+    try:
+        async with _vector_export_semaphore:
+            return await run_in_threadpool(make_download)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("分类对比矢量导出失败 result=%s", result_id)
+        raise HTTPException(status_code=422, detail="矢量导出失败，请检查原始转移栅格") from exc
 
 
 def _failure(row, request_id: str):

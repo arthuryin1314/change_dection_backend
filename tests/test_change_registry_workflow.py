@@ -1,9 +1,11 @@
 """Classification comparison through the production queue and saved-history APIs."""
 
 import asyncio
+from io import BytesIO
 import os
 import time
 from uuid import uuid4
+from zipfile import ZipFile
 
 import numpy as np
 import pytest
@@ -122,6 +124,50 @@ def test_comparison_reuses_production_classification_and_saves_spatial_swap_and_
             assert set(snapshot["source"]["model"]) == {"id", "name", "version", "version_id"}
             assert "weight_content_sha256" not in snapshot
             assert "package_sha256" not in snapshot["inference_parameters"]
+
+
+def test_comparison_preserves_a_hole_in_only_one_period_in_saved_transition(comparison_env, monkeypatch):
+    env = comparison_env
+    monkeypatch.setattr(change_orchestration, "IDENTIFICATION_WAIT_SECONDS", 0.05)
+
+    class HoleContainers(Containers):
+        def validate(self, manifest, image_digest, workspace, name, *, source_path):
+            report, message = super().validate(manifest, image_digest, workspace, name, source_path=source_path)
+            with rasterio.open(source_path) as source:
+                is_after = source.read(1)[0, 0] == 7
+            if is_after:
+                with rasterio.open(workspace / "output" / "mask.tif", "r+") as output:
+                    values = output.read(1)
+                    region = values[2:5, 3:6]
+                    region[region != 255] = 3
+                    output.write(values, 1)
+            return report, message
+
+    model = register(env)
+    request_id = str(uuid4())
+    created = env.client.post(RESULTS, json={"request_id": request_id, "model_id": model["model_id"], **pair(env)})
+    assert created.status_code == 202, created.text
+    worker = InferenceWorker(env.sessions, env.store, HoleContainers(), env.root / "jobs", env.root / "results")
+    deadline = time.monotonic() + 8
+    completed_jobs = 0
+    while completed_jobs < 2:
+        assert time.monotonic() < deadline
+        if asyncio.run(worker.run_once()):
+            completed_jobs += 1
+        else:
+            time.sleep(0.05)
+
+    saved = _result(env, request_id)
+    downloaded = env.client.get(f"{RESULTS}/history/{saved['result_id']}/download.zip")
+    assert downloaded.status_code == 200, downloaded.text
+    with ZipFile(BytesIO(downloaded.content)) as archive:
+        with rasterio.MemoryFile(archive.read("transition.tif")) as memory, memory.open() as transition:
+            assert transition.crs.to_epsg() == 4326
+            assert transition.transform == from_origin(121, 32, 0.00001, 0.00001)
+            assert (transition.height, transition.width) == (7, 9)
+            assert transition.nodata == 255
+            assert np.count_nonzero(transition.read_masks(1)) == 8
+            np.testing.assert_array_equal(transition.read(1)[2:5, 3:6], [[9, 9, 9], [9, 255, 9], [9, 9, 9]])
 
 
 def test_comparison_retry_keeps_the_original_version_after_a_production_switch(comparison_env):
