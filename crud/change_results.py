@@ -27,6 +27,32 @@ STALE_AFTER = timedelta(seconds=120)
 HistoryMode = Literal["classification", "binary"]
 
 
+class ClassificationSourceUnavailable(RuntimeError):
+    def __init__(self):
+        super().__init__("识别结果已不可用，请重新提交变化分析")
+
+
+async def lock_classification_staging(db: AsyncSession, user_id: int) -> None:
+    # Queue staging locks before/after rows in period order. Serialize that
+    # short transaction with the sorted batch-deletion locks for the same user.
+    await db.execute(select(func.pg_advisory_xact_lock(
+        func.hashtextextended(f"classification-staging:{user_id}", 0),
+    )))
+
+
+async def _lock_classification_sources(db: AsyncSession, user_id: int, result_ids, *, staged=False) -> None:
+    ids = {result_id for result_id in result_ids if result_id is not None}
+    if not ids:
+        return
+    statuses = (PROCESSING, SUCCEEDED) if staged else (SUCCEEDED,)
+    current = await db.scalars(select(ClassificationResult.id).where(
+        ClassificationResult.id.in_(ids), ClassificationResult.user_id == user_id,
+        ClassificationResult.status.in_(statuses),
+    ).order_by(ClassificationResult.id).with_for_update(read=True, key_share=True))
+    if set(current) != ids:
+        raise ClassificationSourceUnavailable()
+
+
 def _history_model_available():
     model = ChangeResult.submitted_inputs["model"]
     registered = select(SystemModelVersion.id).join(
@@ -191,6 +217,10 @@ async def claim_submission(
             request_conflict=binding.request_fingerprint != request_fingerprint,
         )
 
+    staged_ids = [submitted_inputs.get(period, {}).get("result_id") for period in ("before", "after")]
+    await _lock_classification_sources(
+        db, user_id, (*staged_ids, before_result_id, after_result_id), staged=True,
+    )
     statement = (
         insert(ChangeResult)
         .values(
@@ -361,6 +391,7 @@ async def mark_period_ready(
     result,
     now: datetime,
 ) -> bool:
+    await _lock_classification_sources(db, user_id, (result.id,))
     values = {
         f"{period}_result_id": result.id,
         f"{period}_identity_sha256": result.identity_sha256,
@@ -430,6 +461,7 @@ async def expire_request(
 
 
 async def claim_request(db: AsyncSession, *, payload, user_id: int, owner: str, now: datetime):
+    await _lock_classification_sources(db, user_id, (payload.before_result_id, payload.after_result_id))
     row = ChangeResult(
         request_id=str(payload.request_id),
         user_id=user_id,
@@ -506,6 +538,7 @@ async def mark_succeeded(
     artifact_metadata,
     now,
 ):
+    await _lock_classification_sources(db, user_id, (resolved.before.id, resolved.after.id))
     transition_snapshot = {
         "classification_scheme_version": result.classification_scheme_version,
         "nodata_value": result.nodata_value,
@@ -583,7 +616,11 @@ async def mark_succeeded(
 
     changed = await db.execute(
         _owned_processing_request(request_id, user_id, owner)
-        .where(source_is_current(resolved.before), source_is_current(resolved.after))
+        .where(
+            ChangeResult.before_result_id == resolved.before.id,
+            ChangeResult.after_result_id == resolved.after.id,
+            source_is_current(resolved.before), source_is_current(resolved.after),
+        )
         .values(**values)
     )
     if changed.rowcount != 1:

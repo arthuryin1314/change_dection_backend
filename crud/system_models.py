@@ -1,8 +1,58 @@
-from sqlalchemy import and_, case, func, select
+from sqlalchemy import String, and_, case, cast, func, literal, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from models.binary_change_results import BinaryChangeResult
+from models.change_results import ChangeResult
+from models.classification_results import ClassificationResult
+from models.inference_jobs import InferenceJob
 from models.system_models import SystemModel, SystemModelVersion
+from models.users import User
 from schemas.ml_models import BusinessCapability
+
+
+async def list_model_version_references(db: AsyncSession, version_ids: list[int], viewer_id: int):
+    active_job = InferenceJob.status.in_(("QUEUED", "RUNNING"))
+    successful_job = InferenceJob.status == "SUCCEEDED"
+    pending_cleanup = InferenceJob.finished_at.is_(None)
+    identification_type = case(
+        (successful_job & (ClassificationResult.status == "SUCCEEDED"), "identification_history"),
+        (active_job, "identification_task"),
+        (pending_cleanup, "identification_cleanup_pending"),
+        else_="identification_retry",
+    )
+    binary_type = case(
+        (successful_job, "binary_change_history"),
+        (active_job, "binary_change_task"),
+        (pending_cleanup, "binary_change_cleanup_pending"),
+        else_="binary_change_failed",
+    )
+    jobs = select(
+        InferenceJob.version_id.label("version_id"),
+        func.coalesce(ClassificationResult.user_id, BinaryChangeResult.user_id).label("user_id"),
+        case((InferenceJob.result_id.is_not(None), identification_type), else_=binary_type).label("record_type"),
+        literal(True).label("pins_version"),
+    ).select_from(InferenceJob).outerjoin(
+        ClassificationResult, ClassificationResult.id == InferenceJob.result_id,
+    ).outerjoin(BinaryChangeResult, BinaryChangeResult.id == InferenceJob.binary_result_id).where(
+        InferenceJob.version_id.in_(version_ids),
+    )
+    # Comparison records use the version through their classification results.
+    # The records are distinct, but the underlying job FK provides the pin.
+    comparison_version = ChangeResult.submitted_inputs["model"]["version_id"].as_string()
+    comparisons = select(
+        SystemModelVersion.id, ChangeResult.user_id,
+        case((ChangeResult.status == "SUCCEEDED", "classification_comparison_history"),
+             else_="classification_comparison_task"),
+        literal(False),
+    ).select_from(ChangeResult).join(SystemModelVersion, cast(SystemModelVersion.id, String) == comparison_version).where(
+        ChangeResult.status.in_(("PROCESSING", "SUCCEEDED")), SystemModelVersion.id.in_(version_ids),
+    )
+    records = union_all(jobs, comparisons).subquery()
+    columns = (records.c.version_id, User.id, User.username, User.phone, records.c.record_type, records.c.pins_version)
+    result = await db.execute(select(*columns, func.count()).select_from(records).join(
+        User, User.id == records.c.user_id,
+    ).group_by(*columns).order_by(records.c.version_id, (User.id == viewer_id).desc(), User.id, records.c.record_type))
+    return result.all()
 
 
 async def list_system_models(

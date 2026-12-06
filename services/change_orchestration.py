@@ -731,7 +731,7 @@ async def run_change_orchestration(result_id: int, user_id: int, owner: str) -> 
             },
             http_status=422,
         )
-    except (FileNotFoundError, InputVersionError) as exc:
+    except (FileNotFoundError, InputVersionError, change_crud.ClassificationSourceUnavailable) as exc:
         await _mark_failure(
             result_id,
             user_id,

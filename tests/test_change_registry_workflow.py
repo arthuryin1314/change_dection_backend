@@ -126,6 +126,65 @@ def test_comparison_reuses_production_classification_and_saves_spatial_swap_and_
             assert "package_sha256" not in snapshot["inference_parameters"]
 
 
+def test_history_deletion_removes_only_the_confirmed_records_files_and_job(comparison_env):
+    env = comparison_env
+    model = register(env)
+    images = pair(env)
+    worker = InferenceWorker(env.sessions, env.store, ComparisonContainers(), env.root / "jobs", env.root / "results")
+    request = {"request_id": str(uuid4()), "model_id": model["model_id"], **images}
+    assert env.client.post(RESULTS, json=request).status_code == 202
+    assert asyncio.run(worker.run_once())
+    assert asyncio.run(worker.run_once())
+    saved = _result(env, request["request_id"])
+    reverse = {**request, "request_id": str(uuid4()), "before_image_id": images["after_image_id"],
+               "after_image_id": images["before_image_id"]}
+    assert env.client.post(RESULTS, json=reverse).status_code == 202
+    shared = _result(env, reverse["request_id"])
+
+    comparison_history = f"{RESULTS}/history"
+    identification_history = "/api/identification-results/history"
+    result_ids = {period: saved["periods"][period]["result_id"] for period in ("before", "after")}
+    assert shared["periods"]["before"]["result_id"] == result_ids["after"]
+    assert shared["periods"]["after"]["result_id"] == result_ids["before"]
+    result_dirs = {period: env.root / "results" / value for period, value in result_ids.items()}
+    original_files = [env.source, env.root / "after.tif"]
+    result_files = [path / name for path in result_dirs.values() for name in ("classes.tif", "valid_mask.tif")]
+    expected = {path: path.read_bytes() for path in [*original_files, *result_files]}
+    artifact_root = env.binary_root.parent
+    saved_artifacts = artifact_root / str(saved["result_id"])
+    shared_artifacts = artifact_root / str(shared["result_id"])
+    shared_transition = (shared_artifacts / "transition.tif").read_bytes()
+    assert (saved_artifacts / "transition.tif").is_file()
+    assert env.client.post(f"{comparison_history}/delete-preview", json={"result_ids": ["binary:abc"]}).status_code == 422
+
+    def delete(history, result_id):
+        preview = env.client.post(f"{history}/delete-preview", json={"result_ids": [result_id]})
+        assert preview.json()["data"]["deletable_ids"] == [result_id]
+        response = env.client.post(f"{history}/delete-confirm", json={
+            "confirmation_token": preview.json()["data"]["confirmation_token"],
+        })
+        assert response.status_code == 200, response.text
+        assert response.json()["data"] == {"deleted_ids": [result_id], "skipped": []}
+
+    delete(comparison_history, saved["result_id"])
+    assert not saved_artifacts.exists()
+    assert env.client.get(f"{comparison_history}/{saved['result_id']}").status_code == 404
+    assert env.client.get(f"{RESULTS}/{request['request_id']}").status_code == 404
+    assert (shared_artifacts / "transition.tif").read_bytes() == shared_transition
+    assert {path: path.read_bytes() for path in expected} == expected
+    for result_id in result_ids.values():
+        assert env.client.get(f"{identification_history}/{result_id}").status_code == 200
+
+    delete(comparison_history, shared["result_id"])
+    delete(identification_history, result_ids["before"])
+    assert not result_dirs["before"].exists()
+    remaining = {path: content for path, content in expected.items() if path.parent != result_dirs["before"]}
+    assert {path: path.read_bytes() for path in remaining} == remaining
+    with env.connection.cursor() as cursor:
+        cursor.execute("SELECT result_id FROM inference_jobs WHERE result_id = ANY(%s)", (list(result_ids.values()),))
+        assert cursor.fetchall() == [(result_ids["after"],)]
+
+
 def test_comparison_preserves_a_hole_in_only_one_period_in_saved_transition(comparison_env, monkeypatch):
     env = comparison_env
     monkeypatch.setattr(change_orchestration, "IDENTIFICATION_WAIT_SECONDS", 0.05)

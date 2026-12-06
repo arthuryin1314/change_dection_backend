@@ -53,18 +53,23 @@ def _utc_now() -> datetime:
 
 
 def create_access_token(user_id: int, token_version: int = 0) -> str:
-    secret_key, algorithm, expire_hours = _get_jwt_settings()
+    _, _, expire_hours = _get_jwt_settings()
 
     # Expiration is configured by JWT_ACCESS_TOKEN_EXPIRE_HOURS (default: 24 hours).
     now = _utc_now()
     expire = now + timedelta(hours=expire_hours)
-    header = {"alg": algorithm, "typ": "JWT"}
     payload = {
         "sub": str(user_id),
         "ver": int(token_version),
         "iat": int(now.timestamp()),
         "exp": int(expire.timestamp()),
     }
+    return _sign_token("JWT", payload)
+
+
+def _sign_token(token_type: str, payload: dict) -> str:
+    secret_key, algorithm, _ = _get_jwt_settings()
+    header = {"alg": algorithm, "typ": token_type}
     header_part = _b64url_encode(json.dumps(header, separators=(",", ":")).encode("utf-8"))
     payload_part = _b64url_encode(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
     signing_input = f"{header_part}.{payload_part}".encode("ascii")
@@ -73,6 +78,17 @@ def create_access_token(user_id: int, token_version: int = 0) -> str:
 
 
 def verify_access_token(token: str) -> dict[str, int]:
+    try:
+        payload = _verify_token(token, "JWT")
+        return {
+            "user_id": int(payload["sub"]),
+            "token_version": int(payload.get("ver", 0)),
+        }
+    except (ValueError, KeyError, TypeError, binascii.Error):
+        raise _unauthorized()
+
+
+def _verify_token(token: str, token_type: str) -> dict:
     secret_key, algorithm, _ = _get_jwt_settings()
 
     try:
@@ -85,21 +101,33 @@ def verify_access_token(token: str) -> dict[str, int]:
         ).digest()
         actual_signature = _b64url_decode(signature_part)
         if not hmac.compare_digest(actual_signature, expected_signature):
-            raise _unauthorized()
+            raise ValueError("Invalid token signature")
 
         header = json.loads(_b64url_decode(header_part).decode("utf-8"))
-        if header.get("alg") != algorithm or header.get("typ") != "JWT":
-            raise _unauthorized()
+        if header.get("alg") != algorithm or header.get("typ") != token_type:
+            raise ValueError("Invalid token type")
 
         payload = json.loads(_b64url_decode(payload_part).decode("utf-8"))
         if int(payload["exp"]) <= int(_utc_now().timestamp()):
-            raise _unauthorized()
+            raise ValueError("Expired token")
 
-        return {
-            "user_id": int(payload["sub"]),
-            "token_version": int(payload.get("ver", 0)),
-        }
-    except HTTPException:
-        raise
-    except (ValueError, KeyError, TypeError, json.JSONDecodeError, binascii.Error):
-        raise _unauthorized()
+        return payload
+    except (AttributeError, KeyError, TypeError) as exc:
+        raise ValueError("Invalid token claims") from exc
+
+
+def create_history_deletion_token(user_id: int, history: str, result_ids: list[str] | list[int]) -> str:
+    return _sign_token("history-deletion", {
+        "sub": str(user_id), "history": history, "result_ids": result_ids,
+        "exp": int((_utc_now() + timedelta(minutes=15)).timestamp()),
+    })
+
+
+def verify_history_deletion_token(token: str, user_id: int, history: str) -> list[str] | list[int]:
+    try:
+        payload = _verify_token(token, "history-deletion")
+        if payload["sub"] != str(user_id) or payload["history"] != history:
+            raise ValueError("Token belongs to another account or history")
+        return payload["result_ids"]
+    except (ValueError, KeyError, binascii.Error) as exc:
+        raise HTTPException(status_code=422, detail="删除预览已失效，请重新预览") from exc

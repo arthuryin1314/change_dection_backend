@@ -5,6 +5,7 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Annotated
 from uuid import uuid4
 
 from affine import Affine
@@ -22,6 +23,7 @@ from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 from models.inference_jobs import InferenceJob
 from models.system_models import SystemModel, SystemModelVersion
+from models.users import User
 
 from config.db_config import AsyncSessionLocal, get_db
 from crud import classification_results as crud_results
@@ -29,6 +31,12 @@ from crud import images as crud_images
 from crud import ml_models as crud_ml_models
 from crud.identification_results import SqlAlchemyClaimStore
 from services.classification_generation import GenerationRequest, run_generation
+from services.history_deletion import (
+    HistoryDeletionConfirmation,
+    IdentificationDeletionPreview,
+    confirm_history_deletion,
+    preview_history_deletion,
+)
 from services.inference_runtime import InferenceRuntime, get_inference_runtime
 from services.generation_lifecycle import SqlAlchemyGenerationLifecycle
 from services.identification_results import (
@@ -432,6 +440,28 @@ async def list_identification_history(
             "page_size": page_size,
         },
     )
+
+
+@router.post("/history/delete-preview")
+async def preview_identification_history_deletion(
+    payload: IdentificationDeletionPreview,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+):
+    data = await preview_history_deletion(db, current_user.id, "identification", payload.result_ids)
+    return api_response(200, "删除预览成功", data)
+
+
+@router.post("/history/delete-confirm")
+async def delete_identification_history(
+    payload: HistoryDeletionConfirmation,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+):
+    data = await confirm_history_deletion(
+        db, current_user.id, "identification", payload.confirmation_token, (RESULT_STORAGE_ROOT,),
+    )
+    return api_response(200, "删除已处理", data)
 
 
 @router.get("/history/{result_id}")

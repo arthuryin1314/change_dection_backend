@@ -22,12 +22,20 @@ from config.db_config import get_db
 from crud import change_results as crud_results
 from crud import images as crud_images
 from crud import ml_models as crud_models
+from services import change_orchestration
 from services.change_orchestration import schedule_change_orchestration
 from services.change_report import ReportError, build_change_report
 from services.classification_change_vector_export import export_classification_change_vector
+from services.history_deletion import (
+    ComparisonDeletionPreview,
+    HistoryDeletionConfirmation,
+    confirm_history_deletion,
+    preview_history_deletion,
+)
 from services.inference_runtime import get_inference_runtime
 from utils.change_result_errors import (
     CHANGE_RESULT_NOT_RETRYABLE,
+    INPUT_VERSION_UNAVAILABLE,
     REQUEST_ID_CONFLICT,
 )
 from utils.classification_contract import (
@@ -170,6 +178,7 @@ async def _submitted_registry_inputs(
     if before is None or after is None:
         raise HTTPException(404, "影像不存在")
     model, version = await runtime.resolve_model(db, payload.model_id, version_id=version_id)
+    await crud_results.lock_classification_staging(db, user_id)
     before_result, _ = await runtime.stage(db, before, model, version, user_id)
     after_result, _ = await runtime.stage(db, after, model, version, user_id)
     return {
@@ -530,6 +539,29 @@ async def list_unified_history(
     })
 
 
+@router.post("/history/delete-preview")
+async def preview_comparison_history_deletion(
+    payload: ComparisonDeletionPreview,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+):
+    data = await preview_history_deletion(db, current_user.id, "classification", payload.result_ids)
+    return api_response(200, "删除预览成功", data)
+
+
+@router.post("/history/delete-confirm")
+async def delete_comparison_history(
+    payload: HistoryDeletionConfirmation,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+):
+    data = await confirm_history_deletion(
+        db, current_user.id, "classification", payload.confirmation_token,
+        (_artifact_root(), change_orchestration.SNAPSHOT_ROOT),
+    )
+    return api_response(200, "删除已处理", data)
+
+
 @router.get("/history/{result_id}/report.pdf")
 async def get_change_history_report(
     result_id: int,
@@ -680,21 +712,25 @@ async def _claim(
     after_identity_sha256: str | None = None,
 ):
     owner = f"{uuid4().hex}"
-    claim = await crud_results.claim_submission(
-        db,
-        request_id=request_id,
-        request_fingerprint=request_fingerprint,
-        preparation_key=_preparation_key(user_id, submitted),
-        submitted_inputs=submitted,
-        user_id=user_id,
-        owner=owner,
-        now=_now(),
-        retry_of_request_id=retry_of_request_id,
-        before_result_id=before_result_id,
-        before_identity_sha256=before_identity_sha256,
-        after_result_id=after_result_id,
-        after_identity_sha256=after_identity_sha256,
-    )
+    try:
+        claim = await crud_results.claim_submission(
+            db,
+            request_id=request_id,
+            request_fingerprint=request_fingerprint,
+            preparation_key=_preparation_key(user_id, submitted),
+            submitted_inputs=submitted,
+            user_id=user_id,
+            owner=owner,
+            now=_now(),
+            retry_of_request_id=retry_of_request_id,
+            before_result_id=before_result_id,
+            before_identity_sha256=before_identity_sha256,
+            after_result_id=after_result_id,
+            after_identity_sha256=after_identity_sha256,
+        )
+    except crud_results.ClassificationSourceUnavailable as exc:
+        await db.rollback()
+        return api_response(409, str(exc), {"request_id": request_id, "error_code": INPUT_VERSION_UNAVAILABLE})
     if claim.request_conflict:
         await db.rollback()
         return api_response(
