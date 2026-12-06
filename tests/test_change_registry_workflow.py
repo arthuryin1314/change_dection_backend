@@ -24,8 +24,9 @@ RESULTS = "/api/change-results"
 
 
 class ComparisonContainers(Containers):
-    def validate(self, manifest, image_digest, workspace, name, *, source_path):
-        report, message = super().validate(manifest, image_digest, workspace, name, source_path=source_path)
+    def validate(self, manifest, image_digest, workspace, name, *, source_path, cleanup_on_exit):
+        report, message = super().validate(manifest, image_digest, workspace, name,
+                                           source_path=source_path, cleanup_on_exit=cleanup_on_exit)
         with rasterio.open(source_path) as source, rasterio.open(workspace / "output" / "mask.tif", "r+") as output:
             pixels = output.read(1)
             source_pixels = source.read(1)
@@ -190,8 +191,9 @@ def test_comparison_preserves_a_hole_in_only_one_period_in_saved_transition(comp
     monkeypatch.setattr(change_orchestration, "IDENTIFICATION_WAIT_SECONDS", 0.05)
 
     class HoleContainers(Containers):
-        def validate(self, manifest, image_digest, workspace, name, *, source_path):
-            report, message = super().validate(manifest, image_digest, workspace, name, source_path=source_path)
+        def validate(self, manifest, image_digest, workspace, name, *, source_path, cleanup_on_exit):
+            report, message = super().validate(manifest, image_digest, workspace, name,
+                                               source_path=source_path, cleanup_on_exit=cleanup_on_exit)
             with rasterio.open(source_path) as source:
                 is_after = source.read(1)[0, 0] == 7
             if is_after:

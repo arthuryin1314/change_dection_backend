@@ -68,7 +68,11 @@ class InferenceWorker:
                         await db.commit()
                         continue
                     await self._blocking(self._remove_result, job.result_id)
-                    await self._fail(db, job, RuntimeFailure("WORKER_INTERRUPTED", "推理 Worker 已中断，容器清理后可重新提交"))
+                    if job.status in ("FAILED", "TIMEOUT"):
+                        job.finished_at, job.version_id = datetime.now(timezone.utc), None
+                        await db.commit()
+                    else:
+                        await self._fail(db, job, RuntimeFailure("WORKER_INTERRUPTED", "推理 Worker 已中断，容器清理后可重新提交"))
 
     async def _recover_binary(self, db, job):
         interrupted = RuntimeFailure("WORKER_INTERRUPTED", FAILURE_MESSAGES["WORKER_INTERRUPTED"])
@@ -151,7 +155,8 @@ class InferenceWorker:
                 actual = await self._blocking(resolve_content_sha256, source)
                 if actual.sha256 != row.image_content_sha256:
                     raise RuntimeFailure("INPUT_CHANGED", FAILURE_MESSAGES["INPUT_CHANGED"])
-                report, _ = await self._blocking(self.runtime.validate, manifest, digest, workspace, name, source_path=source)
+                report, _ = await self._blocking(self.runtime.validate, manifest, digest, workspace, name,
+                                                 source_path=source, cleanup_on_exit=False)
             await self._blocking(self.runtime.cleanup, name)
             container_cleanup_confirmed = True
             job = await db.scalar(select(InferenceJob).where(InferenceJob.id == job_id)
@@ -189,16 +194,13 @@ class InferenceWorker:
             if cancelled:
                 error = RuntimeFailure("WORKER_INTERRUPTED", "Worker 已停止，任务可重新提交")
             try:
-                if binary and container_cleanup_confirmed:
+                if container_cleanup_confirmed:
                     await self._blocking(self._remove_workspace, name)
                 else:
                     await self._blocking(self._cleanup, name)
                 await self._blocking(self._remove_result, result_id, binary=binary)
             except Exception as cleanup:
-                if binary:
-                    logger.warning("二值任务清理待恢复 job=%s: %r", job.id, cleanup)
-                else:
-                    error = RuntimeFailure("CLEANUP_FAILED", str(cleanup))
+                logger.warning("推理任务清理待恢复 job=%s: %r", job.id, cleanup)
                 await self._fail(db, job, error, cleaned=False)
                 raise RuntimeFailure("CLEANUP_FAILED", "任务容器或输出未清理，停止消费队列") from cleanup
             await self._fail(db, job, error)
@@ -233,9 +235,7 @@ class InferenceWorker:
         job.failure = failure
         job.status = "TIMEOUT" if code == "TIMEOUT" else "FAILED"
         if cleaned:
-            job.finished_at = datetime.now(timezone.utc)
-            if binary:
-                job.version_id = None
+            job.finished_at, job.version_id = datetime.now(timezone.utc), None
         if not binary:
             row = await db.get(ClassificationResult, job.result_id)
             row.status, row.failure_detail, row.completed_at = (

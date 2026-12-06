@@ -16,7 +16,7 @@ class InferenceJob(Base):
             name="ck_inference_jobs_single_target",
         ),
         CheckConstraint(
-            "version_id IS NOT NULL OR (binary_result_id IS NOT NULL AND status IN ('FAILED', 'TIMEOUT') AND finished_at IS NOT NULL)",
+            "version_id IS NOT NULL OR (status IN ('FAILED', 'TIMEOUT') AND finished_at IS NOT NULL)",
             name="ck_inference_jobs_pinned_version",
         ),
     )

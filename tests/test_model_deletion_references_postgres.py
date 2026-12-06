@@ -1,10 +1,11 @@
 import os
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
 from psycopg2.extras import Json
 
-from tests.test_inference_worker import register
+from tests.test_inference_worker import register, submit
 from tests.worker_fixtures import gpu_package
 from utils.get_user_by_token import get_current_user
 from utils.jwt_utils import create_access_token
@@ -71,6 +72,51 @@ def _account(user_id, username, phone, **records):
     }
 
 
+@pytest.mark.parametrize("inference_env", ["migration_014"], indirect=True)
+def test_migration_releases_finished_legacy_identifications_and_keeps_other_version_references(inference_env):
+    env = inference_env
+    deletable, protected = register(env), register(env)
+    deletable_path = f"/api/models/{deletable['model_id']}"
+    protected_path = f"/api/models/{protected['model_id']}"
+    completed = submit(env, deletable)
+    completed_path = f"/api/identification-results/{completed}"
+    failure = {"code": "TIMEOUT", "message": "推理容器超过运行时限"}
+    detail = "TIMEOUT: 推理容器超过运行时限"
+    owner = env.user.id
+    with env.connection.cursor() as cursor:
+        other = _create_user(cursor, "another-owner", "13900139001")
+        cursor.execute("UPDATE classification_results SET status='FAILED', failure_detail=%s WHERE id=%s",
+                       (detail, completed))
+        cursor.execute("UPDATE inference_jobs SET status='TIMEOUT', failure=%s, finished_at=now() WHERE result_id=%s",
+                       (Json(failure), completed))
+        version = protected["version_id"]
+        _identification(cursor, owner, version, "FAILED")
+        _identification(cursor, owner, version, "FAILED", cleaned=False)
+        _identification(cursor, owner, version, "RUNNING", cleaned=False)
+        _identification(cursor, owner, version, "SUCCEEDED")
+        invalidated = _identification(cursor, owner, version, "SUCCEEDED")
+        cursor.execute("UPDATE classification_results SET status='FAILED' WHERE id=%s", (invalidated,))
+    assert env.client.delete(deletable_path).status_code == 409
+
+    with env.connection.cursor() as cursor:
+        cursor.execute(Path("migrations/015_release_finished_identification_jobs.sql").read_text(encoding="utf-8"))
+    deleted = env.client.delete(deletable_path)
+    assert deleted.status_code == 200, deleted.text
+    original = env.client.get(completed_path).json()["data"]
+    assert (original["task_status"], original["failure"], original["failure_detail"]) == ("TIMEOUT", failure, detail)
+    assert env.client.get(f"/api/identification-results/history/{completed}").status_code == 404
+    env.user.id = other
+    assert env.client.get(completed_path).status_code == 404
+    env.user.id = owner
+
+    blocked = env.client.delete(protected_path)
+    assert blocked.status_code == 409, blocked.text
+    assert blocked.json()["data"]["versions"][0]["accounts"] == [
+        _account(owner, None, None, identification_cleanup_pending=1, identification_history=1,
+                 identification_retry=1, identification_task=1),
+    ]
+
+
 def test_model_delete_reports_versions_account_identity_and_distinct_reference_types(inference_env):
     env = inference_env
     original = register(env)
@@ -90,7 +136,7 @@ def test_model_delete_reports_versions_account_identity_and_distinct_reference_t
         _identification(cursor, ordinary, v1, "RUNNING", cleaned=False)
         _identification(cursor, ordinary, v2, "SUCCEEDED")
         _identification(cursor, admin, v2, "FAILED", cleaned=False)
-        _identification(cursor, admin, v2, "FAILED")
+        _identification(cursor, admin, None, "FAILED")
         _binary_change(cursor, admin, binary["version_id"], "SUCCEEDED")
         _binary_change(cursor, admin, binary["version_id"], "FAILED")
         _binary_change(cursor, viewer, binary["version_id"], "TIMEOUT", cleaned=False)
@@ -114,7 +160,7 @@ def test_model_delete_reports_versions_account_identity_and_distinct_reference_t
         ], "system_records": []},
         {"version_id": v2, "version": "2.0.0", "accounts": [
             _account(ordinary, "test-account", "13800138000", identification_history=1),
-            _account(admin, "Test-account", "13900139000", identification_cleanup_pending=1, identification_retry=1),
+            _account(admin, "Test-account", "13900139000", identification_cleanup_pending=1),
         ], "system_records": [{"record_type": "build_cleanup_pending", "count": 1}]},
     ]}
     response = env.client.delete(f"/api/models/{binary['model_id']}", headers=_headers(viewer))

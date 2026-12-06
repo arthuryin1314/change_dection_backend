@@ -90,6 +90,7 @@ class QueuedInferenceRuntime(UnavailableInferenceRuntime):
             db.add(job)
         elif job.status in ("FAILED", "TIMEOUT") and job.finished_at is not None:
             # Worker cleanup must be confirmed before a failed job can retry.
+            job.version_id = version.id
             self._requeue(row, job, image.img_path)
         elif job.status in ("FAILED", "TIMEOUT"):
             raise HTTPException(409, "上次推理任务尚未完成清理，请等待 Worker 恢复后重试")
