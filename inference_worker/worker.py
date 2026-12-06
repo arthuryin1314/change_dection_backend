@@ -56,7 +56,7 @@ class InferenceWorker:
                     continue
                 async with self.sessions() as db:
                     job = await db.scalar(select(InferenceJob).where(InferenceJob.id == job_id).with_for_update())
-                    if job.finished_at is not None or job.status == "QUEUED":
+                    if job is None or job.finished_at is not None or job.status == "QUEUED":
                         continue
                     if job.binary_result_id is not None:
                         await self._recover_binary(db, job)
@@ -161,7 +161,7 @@ class InferenceWorker:
             container_cleanup_confirmed = True
             job = await db.scalar(select(InferenceJob).where(InferenceJob.id == job_id)
                                   .with_for_update().execution_options(populate_existing=True))
-            if job.status != "RUNNING" or job.worker_id != self.worker_id:
+            if job is None or job.status != "RUNNING" or job.worker_id != self.worker_id:
                 raise RuntimeFailure("OWNERSHIP_LOST", "推理任务所有权已失效")
             if binary:
                 await self._blocking(self._remove_result, result_id, binary=True)
@@ -180,14 +180,15 @@ class InferenceWorker:
             job = await db.scalar(select(InferenceJob).where(InferenceJob.id == job_id)
                                   .with_for_update().execution_options(populate_existing=True))
             # Lost COMMIT acknowledgement must not overwrite a durable success.
-            if job.status == "SUCCEEDED":
+            if job is not None and job.status == "SUCCEEDED":
                 if cancelled:
                     raise asyncio.CancelledError
                 return True
-            if job.worker_id != self.worker_id or job.status != "RUNNING":
+            if job is None or job.worker_id != self.worker_id or job.status != "RUNNING":
                 # A lost lock connection may permit recovery while the old
                 # Docker thread finishes. It cannot publish or fail the new run.
-                await self._blocking(self._cleanup, name)
+                cleanup = self._remove_workspace if container_cleanup_confirmed else self._cleanup
+                await self._blocking(cleanup, name)
                 if cancelled:
                     raise asyncio.CancelledError
                 return True

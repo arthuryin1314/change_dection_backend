@@ -11,8 +11,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
 from crud.change_results import lock_classification_staging
+from models.binary_change_results import BinaryChangeResult
 from models.change_results import ChangeResult
 from models.classification_results import ClassificationResult
+from models.inference_jobs import InferenceJob
+from router.image import image_lifecycle
 from utils.classification_result_lock import classification_result_lock
 from utils.jwt_utils import create_history_deletion_token, verify_history_deletion_token
 
@@ -21,6 +24,7 @@ History = Literal["identification", "classification"]
 logger = logging.getLogger(__name__)
 IdentificationId = Annotated[str, Field(strict=True, min_length=1, max_length=32)]
 ComparisonId = Annotated[int, Field(strict=True, gt=0, le=2**63 - 1)]
+BinaryHistoryId = Annotated[str, Field(strict=True, pattern=r"^binary:[0-9a-f]{32}$")]
 
 
 class IdentificationDeletionPreview(BaseModel):
@@ -28,7 +32,7 @@ class IdentificationDeletionPreview(BaseModel):
 
 
 class ComparisonDeletionPreview(BaseModel):
-    result_ids: list[ComparisonId] = Field(min_length=1, max_length=100)
+    result_ids: list[ComparisonId | BinaryHistoryId] = Field(min_length=1, max_length=100)
 
 
 class HistoryDeletionConfirmation(BaseModel):
@@ -68,14 +72,35 @@ async def _identification_references(db: AsyncSession, user_id: int, result_ids)
     return references
 
 
-async def _select_candidates(db: AsyncSession, user_id: int, history: History, result_ids, *, lock: bool):
+async def _select_candidates(
+    db: AsyncSession, user_id: int, history: History, result_ids: list[str | int], *, lock: bool,
+):
     model = ClassificationResult if history == "identification" else ChangeResult
-    statement = select(model).where(
-        model.id.in_(result_ids), model.user_id == user_id, model.status == "SUCCEEDED",
-    ).order_by(model.id)
-    if lock:
-        statement = statement.with_for_update()
-    owned = {row.id: row for row in (await db.scalars(statement)).all()}
+    if history == "identification":
+        primary_ids = result_ids
+        binary_ids = []
+    else:
+        primary_ids = [result_id for result_id in result_ids if isinstance(result_id, int)]
+        binary_ids = [result_id.removeprefix("binary:") for result_id in result_ids if isinstance(result_id, str)]
+
+    owned = {}
+    if primary_ids:
+        statement = select(model).where(
+            model.id.in_(primary_ids), model.user_id == user_id, model.status == "SUCCEEDED",
+        ).order_by(model.id)
+        if lock:
+            statement = statement.with_for_update()
+        owned.update((row.id, row) for row in await db.scalars(statement))
+    if binary_ids:
+        binary_statement = select(BinaryChangeResult).join(
+            InferenceJob, InferenceJob.binary_result_id == BinaryChangeResult.id,
+        ).where(
+            BinaryChangeResult.id.in_(binary_ids), BinaryChangeResult.user_id == user_id,
+            InferenceJob.status == "SUCCEEDED",
+        ).order_by(BinaryChangeResult.id)
+        if lock:
+            binary_statement = binary_statement.with_for_update(of=BinaryChangeResult)
+        owned.update((f"binary:{row.id}", row) for row in await db.scalars(binary_statement))
     references = await _identification_references(db, user_id, owned) if owned and history == "identification" else {}
 
     candidates = []
@@ -86,18 +111,18 @@ async def _select_candidates(db: AsyncSession, user_id: int, history: History, r
         elif result_id in references:
             excluded.append({"result_id": result_id, "reason": "REFERENCED", "references": references[result_id]})
         else:
-            candidates.append(owned[result_id])
+            candidates.append((result_id, owned[result_id]))
     return candidates, excluded
 
 
 async def preview_history_deletion(db: AsyncSession, user_id: int, history: History, result_ids):
     candidates, excluded = await _select_candidates(db, user_id, history, result_ids, lock=False)
-    deletable_ids = [row.id for row in candidates]
+    deletable_ids = [result_id for result_id, _ in candidates]
     confirmation_token = create_history_deletion_token(user_id, history, deletable_ids) if deletable_ids else None
     return {"deletable_ids": deletable_ids, "excluded": excluded, "confirmation_token": confirmation_token}
 
 
-def _remove_result_files(history: History, roots: tuple[Path, ...], result_ids: list[str] | list[int]):
+def _remove_result_files(history: History, roots: tuple[Path, ...], result_ids: list[str | int]):
     for result_id in result_ids:
         for storage_root in roots:
             try:
@@ -123,10 +148,16 @@ async def confirm_history_deletion(
     if history == "identification":
         await lock_classification_staging(db, user_id)
     candidates, skipped = await _select_candidates(db, user_id, history, result_ids, lock=True)
-    for row in candidates:
+    binary_ids = tuple(row.id for _, row in candidates if isinstance(row, BinaryChangeResult))
+    if binary_ids:
+        binary_cleanup = image_lifecycle.prepare_binary_history_cleanup(user_id, binary_ids)
+    for _, row in candidates:
         await db.delete(row)
-    deleted_ids = [row.id for row in candidates]
+    deleted_ids = [result_id for result_id, _ in candidates]
+    primary_ids = [result_id for result_id, row in candidates if not isinstance(row, BinaryChangeResult)]
     await db.commit()
-    if deleted_ids:
-        await run_in_threadpool(_remove_result_files, history, storage_roots, deleted_ids)
+    if primary_ids:
+        await run_in_threadpool(_remove_result_files, history, storage_roots, primary_ids)
+    if binary_ids:
+        await image_lifecycle.finish_binary_history_cleanup(binary_cleanup)
     return {"deleted_ids": deleted_ids, "skipped": skipped}

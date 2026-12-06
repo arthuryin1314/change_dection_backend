@@ -116,14 +116,14 @@ def _verify_token(token: str, token_type: str) -> dict:
         raise ValueError("Invalid token claims") from exc
 
 
-def create_history_deletion_token(user_id: int, history: str, result_ids: list[str] | list[int]) -> str:
+def create_history_deletion_token(user_id: int, history: str, result_ids: list[str | int]) -> str:
     return _sign_token("history-deletion", {
         "sub": str(user_id), "history": history, "result_ids": result_ids,
         "exp": int((_utc_now() + timedelta(minutes=15)).timestamp()),
     })
 
 
-def verify_history_deletion_token(token: str, user_id: int, history: str) -> list[str] | list[int]:
+def verify_history_deletion_token(token: str, user_id: int, history: str) -> list[str | int]:
     try:
         payload = _verify_token(token, "history-deletion")
         if payload["sub"] != str(user_id) or payload["history"] != history:

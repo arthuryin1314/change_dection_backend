@@ -14,7 +14,7 @@ from rasterio.transform import from_origin
 
 from inference_worker.worker import InferenceWorker
 from services import change_orchestration
-from tests.test_binary_change_tasks import pair
+from tests.test_binary_change_tasks import BinaryContainers, TASKS, consumer, pair, register_binary, submit
 from tests.test_inference_worker import Containers, inference_env, register
 from tests.worker_fixtures import GPU_IMAGE, gpu_package
 
@@ -156,19 +156,36 @@ def test_history_deletion_removes_only_the_confirmed_records_files_and_job(compa
     shared_artifacts = artifact_root / str(shared["result_id"])
     shared_transition = (shared_artifacts / "transition.tif").read_bytes()
     assert (saved_artifacts / "transition.tif").is_file()
-    assert env.client.post(f"{comparison_history}/delete-preview", json={"result_ids": ["binary:abc"]}).status_code == 422
+    binary_request = {**images, "model_id": register_binary(env)["model_id"]}
+    binary_worker = consumer(env, BinaryContainers())
+    chosen_binary = submit(env, binary_request)["task_id"]
+    for malformed_id in (True, str(saved["result_id"]), chosen_binary, "binary:abc", "binary:../" + chosen_binary):
+        response = env.client.post(f"{comparison_history}/delete-preview", json={"result_ids": [malformed_id]})
+        assert response.status_code == 422, response.text
+    reverse_binary = {**binary_request, "before_image_id": images["after_image_id"],
+                      "after_image_id": images["before_image_id"]}
+    kept_binary = submit(env, reverse_binary)["task_id"]
+    assert asyncio.run(binary_worker.run_once())
+    assert asyncio.run(binary_worker.run_once())
+    kept_raster_url = f"{TASKS}/{kept_binary}/result/raster"
+    retained_raster = env.client.get(kept_raster_url)
+    assert retained_raster.status_code == 200, retained_raster.text
 
-    def delete(history, result_id):
-        preview = env.client.post(f"{history}/delete-preview", json={"result_ids": [result_id]})
-        assert preview.json()["data"]["deletable_ids"] == [result_id]
+    def delete(history, *result_ids):
+        preview = env.client.post(f"{history}/delete-preview", json={"result_ids": list(result_ids)})
+        assert preview.status_code == 200, preview.text
+        assert preview.json()["data"]["deletable_ids"] == list(result_ids)
         response = env.client.post(f"{history}/delete-confirm", json={
             "confirmation_token": preview.json()["data"]["confirmation_token"],
         })
         assert response.status_code == 200, response.text
-        assert response.json()["data"] == {"deleted_ids": [result_id], "skipped": []}
+        assert response.json()["data"] == {"deleted_ids": list(result_ids), "skipped": []}
 
-    delete(comparison_history, saved["result_id"])
+    delete(comparison_history, f"binary:{chosen_binary}", saved["result_id"])
     assert not saved_artifacts.exists()
+    assert not (env.binary_root / chosen_binary).exists()
+    assert env.client.get(f"{TASKS}/{chosen_binary}/result").status_code == 404
+    assert env.client.get(kept_raster_url).content == retained_raster.content
     assert env.client.get(f"{comparison_history}/{saved['result_id']}").status_code == 404
     assert env.client.get(f"{RESULTS}/{request['request_id']}").status_code == 404
     assert (shared_artifacts / "transition.tif").read_bytes() == shared_transition

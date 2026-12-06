@@ -1,8 +1,11 @@
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import asynccontextmanager
+from hashlib import sha256
 from io import BytesIO
 import json
 import os
+from pathlib import Path
 import shutil
 import subprocess
 from threading import Barrier, Event
@@ -19,7 +22,12 @@ from pyproj import CRS
 from affine import Affine
 from rasterio.transform import from_origin
 from shapely.geometry import Polygon, box, shape
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from inference_worker.worker import InferenceWorker
+from models.binary_change_results import BinaryChangeResult
+from models.inference_jobs import InferenceJob
+from router.image import image_lifecycle
 from scripts.ticket75_acceptance import REFERENCE, RESULTS
 from scripts.ticket78_acceptance import verify_vector
 from tests.model_package_fixtures import change_manifest
@@ -32,6 +40,7 @@ pytestmark = pytest.mark.skipif(
 )
 
 TASKS = "/api/binary-change-tasks"
+CHANGE_HISTORY = "/api/change-results/history"
 
 
 def pair(env):
@@ -98,6 +107,20 @@ def status(env, task_id):
 
 def result(env, task_id):
     response = env.client.get(f"{TASKS}/{task_id}/result")
+    assert response.status_code == 200, response.text
+    return response.json()["data"]
+
+
+def _deletion_preview(env, history_id):
+    response = env.client.post(f"{CHANGE_HISTORY}/delete-preview", json={"result_ids": [history_id]})
+    assert response.status_code == 200, response.text
+    return response.json()["data"]
+
+
+def _confirm_deletion(env, preview):
+    response = env.client.post(f"{CHANGE_HISTORY}/delete-confirm", json={
+        "confirmation_token": preview["confirmation_token"],
+    })
     assert response.status_code == 200, response.text
     return response.json()["data"]
 
@@ -625,14 +648,228 @@ def test_concurrent_retry_of_incomplete_result_only_runs_one_replacement(inferen
                 replacement.write_mask(np.full((7, 9), 255, dtype=np.uint8))
         assert raster.with_suffix(".tif.msk").is_file()
     assert env.client.get(f"{TASKS}/{task_id}/result").status_code == 409
+    old_history_id = f"binary:{task_id}"
+    preview = _deletion_preview(env, old_history_id)
+    assert preview["deletable_ids"] == [old_history_id]
     first_retry, second_retry = concurrent_submissions(env, request)
     assert first_retry["task_id"] == second_retry["task_id"]
+    assert first_retry["task_id"] != task_id
+    assert env.client.get(f"{TASKS}/{task_id}").status_code == 404
+    assert not raster.parent.exists()
     assert env.client.get(f"{TASKS}/history").json()["data"]["total"] == 0
     assert asyncio.run(worker.run_once())
     assert not asyncio.run(worker.run_once())
     assert len(runtime.observed) == 2
+    assert _confirm_deletion(env, preview) == {
+        "deleted_ids": [],
+        "skipped": [{"result_id": old_history_id, "reason": "NOT_AVAILABLE", "references": []}],
+    }
     assert result(env, first_retry["task_id"])["artifact"]["valid_pixels"] == 61
     assert env.client.get(f"{TASKS}/history").json()["data"]["total"] == 1
+
+
+def test_binary_history_cleanup_can_resume_and_retry_after_same_input_replacement(inference_env, monkeypatch):
+    env = inference_env
+    request = {**pair(env), "model_id": register_binary(env)["model_id"]}
+    original_images = [env.source, env.root / "after.tif"]
+    original_bytes = [path.read_bytes() for path in original_images]
+    runtime = BinaryContainers()
+    worker = consumer(env, runtime)
+    old_task_id = submit(env, request)["task_id"]
+    assert asyncio.run(worker.run_once())
+    old_directory = env.binary_root / old_task_id
+    (old_directory / "binary.tif").write_bytes(b"damaged old result")
+    old_history_id = f"binary:{old_task_id}"
+    preview = _deletion_preview(env, old_history_id)
+    assert preview["deletable_ids"] == [old_history_id]
+
+    committing, allow_commit = Event(), Event()
+    resubmitting = Event()
+    cleanup_started, allow_cleanup = Event(), Event()
+    commit = AsyncSession.commit
+    rmtree = shutil.rmtree
+    cleanup_attempts = []
+
+    async def pause_delete_commit(db):
+        if any(isinstance(row, BinaryChangeResult) and row.id == old_task_id for row in db.deleted):
+            committing.set()
+            assert await asyncio.to_thread(allow_commit.wait, 10), "测试未释放删除事务"
+        await commit(db)
+
+    def observe_submission(http_request):
+        if http_request.method == "POST" and http_request.url.path == TASKS:
+            resubmitting.set()
+
+    def pause_first_cleanup(path, *args, **kwargs):
+        if Path(path) == old_directory:
+            cleanup_attempts.append(path)
+            if len(cleanup_attempts) == 1:
+                cleanup_started.set()
+                assert allow_cleanup.wait(15), "测试未释放旧成果清理"
+                raise PermissionError("模拟旧成果文件暂时被占用")
+        return rmtree(path, *args, **kwargs)
+
+    monkeypatch.setattr(AsyncSession, "commit", pause_delete_commit)
+    monkeypatch.setattr(shutil, "rmtree", pause_first_cleanup)
+    monkeypatch.setattr(image_lifecycle.upload_sessions, "TMP_UPLOAD_DIR", env.root / "isolated-tmp-uploads")
+    env.client.event_hooks["request"].append(observe_submission)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        deletion = pool.submit(_confirm_deletion, env, preview)
+        try:
+            assert committing.wait(10)
+            rerun = pool.submit(submit, env, request)
+            assert resubmitting.wait(10)
+            allow_commit.set()
+            assert cleanup_started.wait(10)
+            assert not deletion.done()
+            replacement_id = rerun.result(timeout=10)["task_id"]
+            assert replacement_id != old_task_id
+            assert env.client.get(f"{TASKS}/{old_task_id}").status_code == 404
+            assert old_directory.is_dir()
+            assert asyncio.run(worker.run_once())
+            saved = result(env, replacement_id)
+            download = env.client.get(saved["raster_url"])
+            assert download.status_code == 200, download.text
+            raster_sha256 = sha256(download.content).hexdigest()
+        finally:
+            allow_commit.set()
+            allow_cleanup.set()
+        assert deletion.result(timeout=10) == {"deleted_ids": [old_history_id], "skipped": []}
+    assert old_directory.is_dir()
+
+    asyncio.run(image_lifecycle.retry_pending_cleanup())
+    assert len(cleanup_attempts) == 2
+    assert not old_directory.exists()
+    assert result(env, replacement_id) == saved
+    downloaded_again = env.client.get(saved["raster_url"])
+    assert downloaded_again.status_code == 200, downloaded_again.text
+    assert sha256(downloaded_again.content).hexdigest() == raster_sha256
+    assert [path.read_bytes() for path in original_images] == original_bytes
+    history = env.client.get(f"{CHANGE_HISTORY}/unified", params={"mode": "binary"}).json()["data"]
+    assert [item["result_id"] for item in history["items"]] == [replacement_id]
+    assert submit(env, request, 200)["task_id"] == replacement_id
+    assert not asyncio.run(worker.run_once())
+    assert len(runtime.observed) == 2
+
+    switch_owner(env)
+    assert env.client.get(saved["raster_url"]).status_code == 404
+    assert env.client.post(TASKS, json=request).status_code == 404
+    assert _deletion_preview(env, f"binary:{replacement_id}") == {
+        "deletable_ids": [],
+        "excluded": [{"result_id": f"binary:{replacement_id}", "reason": "NOT_AVAILABLE", "references": []}],
+        "confirmation_token": None,
+    }
+
+
+def test_worker_recovery_skips_finished_binary_task_deleted_after_initial_scan(inference_env):
+    env = inference_env
+    request = {**pair(env), "model_id": register_binary(env)["model_id"]}
+    task_id = submit(env, request)["task_id"]
+    runtime = BinaryContainers()
+    runtime.release.clear()
+    scanned, resume = Event(), Event()
+    first_session = True
+
+    @asynccontextmanager
+    async def paused_sessions():
+        nonlocal first_session
+        pause = first_session
+        first_session = False
+        async with env.sessions() as db:
+            yield db
+        if pause:
+            scanned.set()
+            assert await asyncio.to_thread(resume.wait, 10), "测试未释放 Worker 恢复"
+
+    recovery_runtime = BinaryContainers()
+    recovering = InferenceWorker(paused_sessions, env.store, recovery_runtime, env.root / "jobs", env.root / "results",
+                                 binary_storage_root=env.binary_root)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        running = pool.submit(asyncio.run, consumer(env, runtime).run_once())
+        try:
+            assert runtime.started.wait(10)
+            recovery = pool.submit(asyncio.run, recovering.recover())
+            assert scanned.wait(10)
+            runtime.release.set()
+            assert running.result(timeout=10)
+            history_id = f"binary:{task_id}"
+            preview = _deletion_preview(env, history_id)
+            assert _confirm_deletion(env, preview)["deleted_ids"] == [history_id]
+        finally:
+            runtime.release.set()
+            resume.set()
+        recovery.result(timeout=10)
+    assert env.client.get(f"{TASKS}/{task_id}").status_code == 404
+    assert not recovery_runtime.cleaned
+
+
+def test_worker_handles_binary_history_deleted_before_publish_acknowledgement(inference_env):
+    env = inference_env
+    request = {**pair(env), "model_id": register_binary(env)["model_id"]}
+    task_id = submit(env, request)["task_id"]
+    committed, allow_exception = Event(), Event()
+
+    class Database(AsyncSession):
+        async def commit(self):
+            publishing = any(isinstance(row, InferenceJob) and row.status == "SUCCEEDED"
+                             for row in self.identity_map.values())
+            await super().commit()
+            if publishing:
+                committed.set()
+                assert await asyncio.to_thread(allow_exception.wait, 10), "测试未释放 Worker 发布确认"
+                raise OSError("模拟 Worker 发布事务确认丢失")
+
+    sessions = async_sessionmaker(env.sessions.kw["bind"], class_=Database, expire_on_commit=False)
+    runtime = BinaryContainers()
+    worker = InferenceWorker(sessions, env.store, runtime, env.root / "jobs", env.root / "results",
+                             binary_storage_root=env.binary_root)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        running = pool.submit(asyncio.run, worker.run_once())
+        try:
+            assert committed.wait(10)
+            history_id = f"binary:{task_id}"
+            preview = _deletion_preview(env, history_id)
+            assert _confirm_deletion(env, preview)["deleted_ids"] == [history_id]
+        finally:
+            allow_exception.set()
+        assert running.result(timeout=10)
+    assert env.client.get(f"{TASKS}/{task_id}").status_code == 404
+    assert len(runtime.cleaned) == 1
+
+
+@pytest.mark.parametrize("committed", [False, True])
+def test_binary_history_cleanup_recovery_respects_the_database_commit(inference_env, monkeypatch, committed):
+    env = inference_env
+    request = {**pair(env), "model_id": register_binary(env)["model_id"]}
+    task_id = submit(env, request)["task_id"]
+    assert asyncio.run(consumer(env, BinaryContainers()).run_once())
+    raster_url = result(env, task_id)["raster_url"]
+    raster_path = env.binary_root / task_id / "binary.tif"
+    raster_bytes = raster_path.read_bytes()
+    preview = _deletion_preview(env, f"binary:{task_id}")
+    commit = AsyncSession.commit
+
+    async def interrupt_delete_commit(db):
+        if committed:
+            await commit(db)
+        raise OSError("模拟删除事务提交结果未返回")
+
+    monkeypatch.setattr(image_lifecycle.upload_sessions, "TMP_UPLOAD_DIR", env.root / "isolated-tmp-uploads")
+    with monkeypatch.context() as failure:
+        failure.setattr(AsyncSession, "commit", interrupt_delete_commit)
+        with pytest.raises(OSError, match="模拟删除事务提交结果未返回"):
+            _confirm_deletion(env, preview)
+
+    assert raster_path.read_bytes() == raster_bytes
+    asyncio.run(image_lifecycle.recover_cleanup_operations(env.sessions))
+    assert not list(image_lifecycle.OPERATION_DIR.glob("*.json"))
+    response = env.client.get(raster_url)
+    if committed:
+        assert response.status_code == 404, response.text
+        assert not raster_path.parent.exists()
+    else:
+        assert response.status_code == 200, response.text
+        assert response.content == raster_bytes
 
 
 def test_changing_input_bytes_or_image_record_breaks_reuse(inference_env):

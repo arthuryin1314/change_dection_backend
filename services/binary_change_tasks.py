@@ -14,6 +14,7 @@ from models.binary_change_results import BinaryArtifactMetadata, BinaryChangeRes
 from models.inference_jobs import InferenceJob
 from models.system_models import SystemModel, SystemModelVersion
 from models.users import User
+from router.image import image_lifecycle
 from schemas.model_manifest import ModelManifest
 from services.binary_artifacts import binary_storage_root, is_binary_artifact_reusable
 from utils.content_hash import resolve_content_sha256
@@ -120,6 +121,16 @@ async def submit_binary_task(
     row = await db.scalar(select(BinaryChangeResult).where(
         BinaryChangeResult.user_id == user_id, BinaryChangeResult.identity_sha256 == identity,
     ).with_for_update())
+    cleanup_operation = None
+    if row is not None:
+        job = (await db.execute(select(InferenceJob).where(InferenceJob.binary_result_id == row.id))).scalar_one()
+        if job.status == "SUCCEEDED" and await get_reusable_artifact(row) is None:
+            # A preview and any delayed cleanup still refer to the old result ID.
+            cleanup_operation = image_lifecycle.prepare_binary_history_cleanup(user_id, (row.id,))
+            await db.delete(row)
+            await db.flush()
+            row = None
+
     if row is None:
         row = BinaryChangeResult(id=uuid4().hex, user_id=user_id, identity_sha256=identity, inputs=inputs, model=model)
         job = InferenceJob(
@@ -128,15 +139,12 @@ async def submit_binary_task(
         )
         db.add(row)
         db.add(job)
-    else:
-        job = (await db.execute(select(InferenceJob).where(InferenceJob.binary_result_id == row.id))).scalar_one()
-        retry = job.status in ("FAILED", "TIMEOUT") and job.finished_at is not None
-        if job.status == "SUCCEEDED":
-            retry = await get_reusable_artifact(row) is None
-        if retry:
-            row.inputs, row.artifact = inputs, None
-            job.image_path, job.version_id = inputs[0]["path"], model["version_id"]
-            job.status, job.failure, job.started_at, job.finished_at = "QUEUED", None, None, None
-            job.container_name, job.worker_id, job.gpu_devices = None, None, []
+    elif job.status in ("FAILED", "TIMEOUT") and job.finished_at is not None:
+        row.inputs, row.artifact = inputs, None
+        job.image_path, job.version_id = inputs[0]["path"], model["version_id"]
+        job.status, job.failure, job.started_at, job.finished_at = "QUEUED", None, None, None
+        job.container_name, job.worker_id, job.gpu_devices = None, None, []
     await db.commit()
+    if cleanup_operation is not None:
+        await image_lifecycle.finish_binary_history_cleanup(cleanup_operation)
     return row, job

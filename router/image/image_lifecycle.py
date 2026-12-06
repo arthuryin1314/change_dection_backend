@@ -1,6 +1,7 @@
 import asyncio
 import hashlib
 import json
+import logging
 import re
 import shutil
 import time
@@ -10,8 +11,11 @@ from pathlib import Path
 from typing import BinaryIO
 from uuid import uuid4
 
+from sqlalchemy import select
+
 from crud import images as crud_images
 from crud.users import get_user_by_id
+from models.binary_change_results import BinaryChangeResult
 from router.image import upload_sessions
 from router.image.upload_sessions import (
     CHUNKS_DIR_NAME,
@@ -37,6 +41,7 @@ OPERATION_DIR = UPLOAD_DIR / "operations"
 ASSET_CLEANUP_INTERVAL_SECONDS = 60 * 60
 _OPERATION_ID_RE = re.compile(r"^[0-9a-fA-F]{32}$")
 _asset_cleanup_task: asyncio.Task | None = None
+logger = logging.getLogger(__name__)
 
 
 for directory in (IMAGE_DIR, SHAPEFILE_DIR, OPERATION_DIR):
@@ -737,6 +742,17 @@ async def prepare_user_image_deletion(
     return PreparedUserImageDeletion(operation_id, deleted["deleted_count"])
 
 
+def prepare_binary_history_cleanup(user_id: int, result_ids: tuple[str, ...]) -> str:
+    return _prepare_cleanup("binary_history_delete", user_id, [], [], [], [], [], binary_result_ids=result_ids)
+
+
+async def finish_binary_history_cleanup(operation_id: str) -> None:
+    try:
+        await finish_cleanup(operation_id)
+    except OSError:
+        logger.exception("二值历史记录已删除，专属文件清理待恢复 operation_id=%s", operation_id)
+
+
 def cancel_cleanup(operation_id: str) -> None:
     _discard_cleanup(operation_id)
 
@@ -777,6 +793,17 @@ async def recover_cleanup_operations(session_factory) -> None:
                 owner_exists = await get_user_by_id(db, operation["user_id"], lock=True) is not None
                 await db.rollback()
                 if owner_exists:
+                    _discard_cleanup(operation["operation_id"])
+                else:
+                    await finish_cleanup(operation["operation_id"])
+                continue
+            if operation["status"] == "prepared" and operation["kind"] == "binary_history_delete":
+                # Wait for an in-flight deletion before deciding whether the journal was committed.
+                existing = (await db.scalars(select(BinaryChangeResult.id).where(
+                    BinaryChangeResult.id.in_(operation["binary_result_ids"]),
+                ).order_by(BinaryChangeResult.id).with_for_update())).all()
+                await db.rollback()
+                if existing:
                     _discard_cleanup(operation["operation_id"])
                 else:
                     await finish_cleanup(operation["operation_id"])

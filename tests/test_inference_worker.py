@@ -35,6 +35,7 @@ def inference_env(tmp_path, request, monkeypatch):
     from main import app as metadata_app  # noqa: F401
     from models.Base import Base
     from router import binary_change_tasks, change_results, identification_results, ml_models, segment, users
+    from router.image import image_lifecycle
     from utils.get_user_by_token import get_current_user
     from utils.model_asset_storage import LocalModelAssetStore, get_model_asset_store
 
@@ -88,6 +89,7 @@ def inference_env(tmp_path, request, monkeypatch):
     application.dependency_overrides[get_model_asset_store] = lambda: store
     artifact_root = tmp_path / "artifacts"
     monkeypatch.setenv("CHANGE_RESULT_ARTIFACT_DIR", str(artifact_root))
+    monkeypatch.setattr(image_lifecycle, "OPERATION_DIR", tmp_path / "operations")
     original_root = identification_results.RESULT_STORAGE_ROOT
     identification_results.RESULT_STORAGE_ROOT = tmp_path / "results"
     try:
