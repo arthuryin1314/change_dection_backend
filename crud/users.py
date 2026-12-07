@@ -26,6 +26,22 @@ async def get_user_by_id(db: AsyncSession, user_id: int, *, lock: bool = False):
     return result.scalar_one_or_none()
 
 
+async def list_user_accounts(db: AsyncSession, is_admin: bool | None) -> list[dict[str, int | str | bool]]:
+    query = select(User.id, User.username, User.is_admin).order_by(User.id)
+    if is_admin is not None:
+        query = query.where(User.is_admin.is_(is_admin))
+    result = await db.execute(query)
+    return [dict(row) for row in result.mappings()]
+
+
+async def promote_user(db: AsyncSession, user_id: int) -> bool:
+    user = await get_user_by_id(db, user_id, lock=True)
+    if user is None:
+        return False
+    user.is_admin = True
+    return True
+
+
 async def create_user(db:AsyncSession,user_data:UserRequest):
     hashed_password = get_password_hash(user_data.password)
     user = User(
