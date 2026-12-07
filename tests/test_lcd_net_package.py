@@ -13,8 +13,16 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "model_packages" / "lcd_net"
 
 
+def lcd_manifest(*, legacy=False):
+    data = yaml.safe_load((ASSETS / "manifest.yml").read_text(encoding="utf-8"))
+    if legacy:
+        data.pop("alignment")
+        data["version"] = "1.0.0"
+    return ModelManifest.model_validate(data)
+
+
 def test_lcd_manifest_keeps_normalization_inside_adapter_and_declares_binary_output():
-    manifest = ModelManifest.model_validate(yaml.safe_load((ASSETS / "manifest.yml").read_text(encoding="utf-8")))
+    manifest = lcd_manifest()
     assert manifest.model_type == "change-detection" and manifest.inputs == 2
     assert (manifest.tile_size, manifest.overlap, manifest.threshold) == (256, 48, 0.5)
     assert manifest.input_bands == [1, 2, 3]
@@ -23,6 +31,7 @@ def test_lcd_manifest_keeps_normalization_inside_adapter_and_declares_binary_out
     assert [item.name for item in manifest.classes] == ["未变化", "变化"]
     assert manifest.output.contract == "change-detection-2/v1"
     assert manifest.resources.gpu_count == 1
+    assert (manifest.version, manifest.alignment) == ("1.1.0", "first-grid-nearest/v1")
 
 
 @pytest.fixture
@@ -70,7 +79,7 @@ def test_lcd_adapter_and_runner_preserve_pair_grid_nodata_and_threshold(tmp_path
     first[:, 0, 0] = 255
     second[:, 2, 4] = 255
     paths = [write_raster(tmp_path / "first.tif", first), write_raster(tmp_path / "second.tif", second)]
-    manifest = ModelManifest.model_validate(yaml.safe_load((ASSETS / "manifest.yml").read_text(encoding="utf-8")))
+    manifest = lcd_manifest()
     output = tmp_path / "mask.tif"
     result = run(manifest, paths, output, controlled_adapter)
     with rasterio.open(output) as target, rasterio.open(paths[0]) as source:
@@ -109,7 +118,7 @@ def test_lcd_pair_refuses_spatial_mismatch_before_model_loading(tmp_path, differ
     first = write_raster(tmp_path / "first.tif", np.zeros((3, 3, 5), dtype=np.uint8))
     second_pixels = np.zeros((3, 4 if difference == "height" else 3, 6 if difference == "width" else 5), dtype=np.uint8)
     second = write_raster(tmp_path / "second.tif", second_pixels, **overrides[difference])
-    manifest = ModelManifest.model_validate(yaml.safe_load((ASSETS / "manifest.yml").read_text(encoding="utf-8")))
+    manifest = lcd_manifest(legacy=True)
     output = tmp_path / "mask.tif"
     with pytest.raises(RunnerInputError, match="不自动重采样"):
         run(manifest, [first, second], output, MustNotLoad())
@@ -127,9 +136,15 @@ def test_formal_package_contains_only_inference_assets_and_verified_weights(form
     from services.model_packages import parse_model_package
 
     with formal_lcd_package.open("rb") as stream, parse_model_package(stream) as package:
-        assert {asset.path for asset in package.assets} == {
+        expected = {
             "adapter.py", "environment.yml", "manifest.yml", "network/LCD_Net.py", "network/MobileNetV2.py",
             "weights/LCD_Net_best_iou.pth",
         }
+        if package.manifest.alignment is not None:
+            assert package.manifest.version == "1.1.0"
+            expected.add("alignment.py")
+        else:
+            assert package.manifest.version == "1.0.0"
+        assert {asset.path for asset in package.assets} == expected
         assert next(asset.sha256 for asset in package.assets if asset.kind == "weight") == "107cb9a00768bc70e3eafca89659150364f9570cfd35957b7bc34e87ecb4c6b6"
         assert package.dependency_sha256 == "9031c1a51ec82377fab3b67176ae74923fdfb130d5c97c7e8c201025aa72a9a9"

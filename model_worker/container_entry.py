@@ -8,7 +8,8 @@ import traceback
 sys.path.insert(0, "/runtime")
 
 import yaml  # noqa: E402
-from rs_runner import AdapterContractError, AdapterExecutionError, RunnerInputError, run  # noqa: E402
+from rs_runner import AdapterContractError, AdapterExecutionError, PAIRED_INPUT_FAILURES, RunnerInputError, run  # noqa: E402
+from rs_runner.alignment import AlignmentValidationError  # noqa: E402
 from schemas.model_manifest import ModelManifest  # noqa: E402
 
 
@@ -28,6 +29,14 @@ def main():
 if __name__ == "__main__":
     try:
         main()
+    except tuple(PAIRED_INPUT_FAILURES) as error:
+        status, code, _ = PAIRED_INPUT_FAILURES[type(error)]
+        diagnostic = {"code": code, "message": str(error)}
+        if isinstance(error, AlignmentValidationError):
+            traceback.print_exc()
+            diagnostic.update(source=error.source, checks=error.checks)
+        print(json.dumps(diagnostic, ensure_ascii=False), file=sys.stderr, flush=True)
+        raise SystemExit(status)
     except (AdapterContractError, AdapterExecutionError, RunnerInputError) as error:
         print(json.dumps({"code": type(error).__name__, "message": str(error)}, ensure_ascii=False), file=sys.stderr)
         traceback.print_exc()

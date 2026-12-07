@@ -15,7 +15,6 @@ from fastapi.testclient import TestClient
 from dotenv import load_dotenv
 
 load_dotenv()
-from config.db_config import get_db
 from router import identification_results
 from tests.fake_inference_runtime import FakeInferenceRuntime
 from utils.get_user_by_token import get_current_user
@@ -311,6 +310,10 @@ def test_postgres_api_create_complete_read_reuse_and_authorization(
                 "integration-"
             )
             assert history_detail.json()["data"]["render_status"] == "AVAILABLE"
+            vector_url = f"/api/identification-results/{result_id}/vector"
+            vector = client.get(vector_url, params={"format": "gpkg"})
+            assert vector.status_code == 200
+            assert vector.content.startswith(b"SQLite format 3\x00")
 
             app.dependency_overrides[identification_results.get_inference_runtime] = lambda: runtime
             second_weight = tmp_path / "second.pth"
@@ -357,5 +360,7 @@ def test_postgres_api_create_complete_read_reuse_and_authorization(
                 f"/api/identification-results/history/{result_id}"
             )
             assert denied_history.status_code == 404
+            denied_vector = client.get(vector_url, params={"format": "gpkg"})
+            assert denied_vector.status_code == 404
     finally:
         _cleanup_sources(user_id)

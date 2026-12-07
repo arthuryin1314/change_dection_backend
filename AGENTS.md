@@ -91,3 +91,5 @@ This is a single-context repository using root-level `CONTEXT.md` and `docs/adr/
 ### Model artifacts
 
 模型包构建、重新打包或验收时，遵循 `docs/agents/model-artifacts.md`，将最终 ZIP 归档到模型库中对应模型目录，并核对 SHA256。
+
+变更模型运行环境或交付二值检测页面时，按 [业务环境验收步骤](docs/ticket-74-acceptance.md) 核对实际 Worker 配置，并记录每个目标模型从业务页面提交、从历史找回和下载的结果。验收记录注明运行环境；仅完成隔离验收时，标明业务页面待验。

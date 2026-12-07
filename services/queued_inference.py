@@ -32,15 +32,31 @@ class QueuedInferenceRuntime(UnavailableInferenceRuntime):
         image = await crud_images.get_image_by_id(db, image_id, user_id)
         if image is None:
             raise HTTPException(404, "影像不存在")
-        if not image.img_path or not Path(image.img_path).is_file():
-            raise HTTPException(422, "影像源文件不存在或不可访问")
+        model, version = await self.resolve_model(db, model_id)
+        row, job = await self.stage(db, image, model, version, user_id)
+        await db.commit()
+        return row, job
+
+    async def resolve_model(self, db, model_id, *, version_id=None):
         model = await db.scalar(select(SystemModel).where(SystemModel.id == model_id).with_for_update())
         if model is None:
             raise HTTPException(404, "模型不存在")
-        version = await db.get(SystemModelVersion, model.production_version_id) if model.production_version_id is not None else None
-        if (model.model_type != "land-cover" or version is None or version.status != "AVAILABLE"
-                or version.image_digest is None or version.package_sha256 is None or version.manifest is None):
-            raise HTTPException(422, "该模型没有可调用的地物识别生产版本")
+        selected_version = model.production_version_id if version_id is None else version_id
+        version = await db.get(SystemModelVersion, selected_version) if selected_version is not None else None
+        if (model.model_type != "land-cover" or version is None or version.model_id != model.id
+                or version.status != "AVAILABLE" or version.image_digest is None
+                or version.package_sha256 is None or version.manifest is None):
+            message = (
+                "该模型没有可调用的地物识别生产版本"
+                if version_id is None else "原任务的地物识别版本已不可用"
+            )
+            raise HTTPException(422, message)
+        return model, version
+
+    async def stage(self, db, image, model, version, user_id):
+        """Reuse or queue one classification in the caller's transaction."""
+        if not image.img_path or not Path(image.img_path).is_file():
+            raise HTTPException(422, "影像源文件不存在或不可访问")
         manifest = ModelManifest.model_validate(version.manifest)
         image_hash = await asyncio.to_thread(resolve_content_sha256, image.img_path)
         # Immutable package identity covers the entire input/normalization and
@@ -74,6 +90,7 @@ class QueuedInferenceRuntime(UnavailableInferenceRuntime):
             db.add(job)
         elif job.status in ("FAILED", "TIMEOUT") and job.finished_at is not None:
             # Worker cleanup must be confirmed before a failed job can retry.
+            job.version_id = version.id
             self._requeue(row, job, image.img_path)
         elif job.status in ("FAILED", "TIMEOUT"):
             raise HTTPException(409, "上次推理任务尚未完成清理，请等待 Worker 恢复后重试")
@@ -81,7 +98,6 @@ class QueuedInferenceRuntime(UnavailableInferenceRuntime):
             from router.identification_results import _row_is_reusable
             if row.status != "SUCCEEDED" or not await asyncio.to_thread(_row_is_reusable, row, verify_pixels=True):
                 self._requeue(row, job, image.img_path)
-        await db.commit()
         return row, job
 
     @staticmethod
@@ -91,16 +107,19 @@ class QueuedInferenceRuntime(UnavailableInferenceRuntime):
         row.status, row.failure_detail, row.completed_at = "PROCESSING", None, None
         row.area_status, row.class_area_m2, row.area_completed_at, row.area_failure_detail = "NOT_COMPUTED", None, None, None
 
-    async def wait(self, db, result_id, *, timeout_seconds=125):
-        deadline = monotonic() + timeout_seconds
-        while monotonic() < deadline:
+    async def wait(self, db, result_id, *, timeout_seconds: float | None = 125):
+        deadline = None if timeout_seconds is None else monotonic() + timeout_seconds
+        while deadline is None or monotonic() < deadline:
             row = await db.get(ClassificationResult, result_id, populate_existing=True)
+            if row is None:
+                raise HTTPException(404, "识别结果不存在")
             if row.status == "SUCCEEDED":
                 return row
             if row.status == "FAILED":
                 raise HTTPException(422, row.failure_detail)
+            # Release the transaction and its connection between polls.
             await db.rollback()
-            await asyncio.sleep(0.2)
+            await asyncio.sleep(1 if deadline is None else 0.2)
         raise InferenceUnavailableError()
 
 

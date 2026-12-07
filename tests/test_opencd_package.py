@@ -2,6 +2,7 @@
 import importlib.util
 import os
 from pathlib import Path
+from zipfile import ZipFile
 
 import numpy as np
 import pytest
@@ -16,7 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_manifest_declares_independent_binary_dual_input_model(name):
     folder = ROOT / "model_packages" / name
     manifest = ModelManifest.model_validate(yaml.safe_load((folder / "manifest.yml").read_text(encoding="utf-8")))
-    assert (manifest.model_type, manifest.inputs, manifest.version) == ("change-detection", 2, "1.0.0")
+    assert (manifest.model_type, manifest.inputs, manifest.version) == ("change-detection", 2, "1.1.0")
+    assert manifest.alignment == "first-grid-nearest/v1"
     assert manifest.class_mapping == [0, 1]
     assert [item.name for item in manifest.classes] == ["未变化", "变化"]
     assert manifest.output.contract == "change-detection-2/v1"
@@ -27,8 +29,9 @@ def test_manifest_declares_independent_binary_dual_input_model(name):
 
 
 @pytest.fixture(params=["hanet", "changer"])
-def controlled_adapter(request):
+def controlled_adapter(request, monkeypatch):
     torch = pytest.importorskip("torch", reason="无 Torch Web 环境；数值契约另由显式 GPU 测试执行")
+    monkeypatch.syspath_prepend(str(ROOT / "model_packages" / "lcd_net"))
     path = ROOT / "model_packages" / request.param / "adapter.py"
     spec = importlib.util.spec_from_file_location(request.param + "_adapter", path)
     module = importlib.util.module_from_spec(spec)
@@ -52,22 +55,47 @@ def controlled_adapter(request):
     adapter.model = KnownLogits()
     adapter.device = torch.device("cpu")
     adapter.load = lambda: None
-    return adapter
+    return request.param, adapter
 
 
 def test_predict_uses_preprocessor_buffers_rgb_pair_order_and_softmax(controlled_adapter):
+    _, adapter = controlled_adapter
     first = np.array([[8, 10, 12], [20, 20, 20], [30, 30, 30]], dtype=np.float32).reshape(1, 3, 1, 3).repeat(2, axis=0)
     second = np.array([[40, 40, 40], [50, 50, 50], [60, 60, 60]], dtype=np.float32).reshape(1, 3, 1, 3).repeat(2, axis=0)
     original = first.copy(), second.copy()
-    result = controlled_adapter.predict(first, second)
+    result = adapter.predict(first, second)
     assert result.shape == (2, 2, 1, 3) and result.dtype == np.float32
     np.testing.assert_allclose(result[:, 1], [[[0.26894143, 0.5, 0.7310586]]] * 2, atol=1e-7)
     np.testing.assert_allclose(result.sum(axis=1), 1, atol=1e-7)
     np.testing.assert_array_equal(first, original[0])
     np.testing.assert_array_equal(second, original[1])
     second[:, 0] += 10
-    np.testing.assert_allclose(controlled_adapter.predict(first, second)[:, 1],
+    np.testing.assert_allclose(adapter.predict(first, second)[:, 1],
                                [[[0.7310586, 0.8807971, 0.95257413]]] * 2, atol=1e-7)
+
+
+def test_adapter_predicts_on_first_grid_and_preserves_nodata(controlled_adapter, tmp_path):
+    import rasterio
+    from rasterio.transform import from_origin
+    from rs_runner import run
+    from tests.test_rs_runner import write_raster
+
+    name, adapter = controlled_adapter
+    path = ROOT / "model_packages" / name / "manifest.yml"
+    manifest = ModelManifest.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
+    first = np.broadcast_to(np.array([10, 20, 30], dtype=np.uint8)[:, None, None], (3, 2, 6)).copy()
+    first[1, 0, 4] = 255
+    second = np.array([[[30, 50]], [[50, 50]], [[60, 60]]], dtype=np.uint8)
+    transform = from_origin(500000, 3200000, 1, 1)
+    first_path = write_raster(tmp_path / "first.tif", first, transform=transform)
+    second_path = write_raster(tmp_path / "second.tif", second, transform=from_origin(500002, 3200000, 2, 2))
+    output = tmp_path / "mask.tif"
+    result = run(manifest, [first_path, second_path], output, adapter)
+
+    assert result.valid_pixels == 7
+    with rasterio.open(output) as saved:
+        assert (saved.crs.to_epsg(), saved.transform, saved.nodata) == (4528, transform, 255)
+        np.testing.assert_array_equal(saved.read(1), [[255, 255, 0, 0, 255, 1], [255, 255, 0, 0, 1, 1]])
 
 
 @pytest.mark.parametrize("name", ["hanet", "changer"])
@@ -79,6 +107,35 @@ def test_builder_rejects_foreign_checkpoint_without_publishing(name, tmp_path):
     with pytest.raises(ValueError, match="生产权重 SHA256"):
         build_package(name, checkpoint, tmp_path / "model.zip")
     assert not (tmp_path / "model.zip").exists()
+
+
+@pytest.mark.parametrize("name", ["hanet", "changer"])
+def test_default_zip_name_and_alignment(name, tmp_path, monkeypatch, capsys):
+    import hashlib
+    import json
+    from shutil import copyfile
+    import sys
+    from scripts import build_opencd_package as builder
+
+    for model, filenames in ((name, ("adapter.py", "config.json", "environment.yml", "manifest.yml")),
+                             ("lcd_net", ("alignment.py",))):
+        folder = tmp_path / "model_packages" / model
+        folder.mkdir(parents=True)
+        for filename in filenames:
+            copyfile(ROOT / "model_packages" / model / filename, folder / filename)
+    monkeypatch.setattr(builder, "ROOT", tmp_path)
+    title, checkpoint_name, _ = builder.MODELS[name]
+    checkpoint = tmp_path / checkpoint_name
+    checkpoint.write_bytes(b"fixture checkpoint")
+    monkeypatch.setitem(builder.MODELS, name, (title, checkpoint_name, hashlib.sha256(checkpoint.read_bytes()).hexdigest()))
+    monkeypatch.setattr(sys, "argv", ["build_opencd_package", "--model", name, "--weights", str(checkpoint)])
+
+    builder.main()
+    report = json.loads(capsys.readouterr().out)
+    assert Path(report["output"]).name == f"{name}-1.1.0.zip"
+    assert report["version"] == "1.1.0"
+    with ZipFile(report["output"]) as archive:
+        assert "alignment.py" in archive.namelist()
 
 
 @pytest.fixture(params=["hanet", "changer"])

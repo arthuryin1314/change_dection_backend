@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 
-async def serve(directory, port, images, scratch):
+async def serve(directory, port, images, scratch, ticket75_fixtures):
     from main import app
     from config.db_config import AsyncSessionLocal, async_engine
     from models.users import User
@@ -69,6 +69,11 @@ async def serve(directory, port, images, scratch):
                 state_file = directory / "state.json"
                 state = json.loads(state_file.read_text(encoding="utf-8"))
                 state["images"] = records
+                if ticket75_fixtures is not None:
+                    from scripts.ticket75_acceptance import seed_saved_results
+                    owner = users[0]
+                    owned = [record for record in records if record["user_phone"] == owner.phone]
+                    state["ticket75"] = await seed_saved_results(db, owner.id, owned, ticket75_fixtures)
                 state_file.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
                 if records:
                     print(f"已为两个验收角色登记 {len(images)} 幅影像；仅使用本次临时副本，未发布 GeoServer 图层。", flush=True)
@@ -125,6 +130,7 @@ def main():
     parser.add_argument("--port", type=int, default=8158)
     parser.add_argument("--image", type=Path, action="append", default=[],
                         help="登记到两个隔离角色的三波段 uint8 GeoTIFF，可重复指定；不发布 GeoServer")
+    parser.add_argument("--ticket75-fixtures", type=Path, help="登记 #75 样例目录中的影像和已保存成果")
     parser.add_argument("command", choices=["serve", "stop", "check"])
     args = parser.parse_args()
     directory = args.directory.resolve()
@@ -150,6 +156,10 @@ def main():
             return
         directory.mkdir(parents=True, exist_ok=True)
         images = [path.resolve(strict=True) for path in args.image]
+        if args.ticket75_fixtures is not None:
+            from scripts.ticket75_acceptance import IMAGE_NAMES
+            args.ticket75_fixtures = args.ticket75_fixtures.resolve(strict=True)
+            images.extend((args.ticket75_fixtures / f"{name}.tif").resolve(strict=True) for name in IMAGE_NAMES)
         if (directory / "worker.env").exists():
             raise RuntimeError("此目录已有验收环境；请先结束并检查原环境")
         (directory / "stop").unlink(missing_ok=True)
@@ -180,7 +190,7 @@ def main():
                 print(f"隔离验收后端：http://127.0.0.1:{args.port}；Worker环境文件：{env_file}", flush=True)
                 os.chdir(scratch)
                 try:
-                    asyncio.run(serve(directory, args.port, images, Path(scratch)))
+                    asyncio.run(serve(directory, args.port, images, Path(scratch), args.ticket75_fixtures))
                 finally:
                     os.chdir(ROOT)
                     env_file.unlink(missing_ok=True)

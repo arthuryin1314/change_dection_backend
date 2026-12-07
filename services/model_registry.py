@@ -2,19 +2,68 @@
 import asyncio
 import logging
 import re
+from collections.abc import Sequence
 
 from fastapi import HTTPException
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from crud.system_models import list_model_version_references
 from models.system_models import ModelBuildAttempt, SystemModel, SystemModelVersion
 from schemas.ml_models import MLModelUpdateRequest
 from services.model_packages import ModelPackage
 from utils.model_asset_storage import ModelAssetStore
 
 
-async def delete_registered_model(db: AsyncSession, model_id: int, store: ModelAssetStore) -> bool:
+class ModelDeletionBlocked(Exception):
+    def __init__(self, message: str, versions: list[dict]):
+        super().__init__(message)
+        self.versions = versions
+
+
+async def _check_model_deletion(db: AsyncSession, versions: Sequence[SystemModelVersion], viewer_id: int) -> None:
+    version_ids = [version.id for version in versions]
+    processing = {version.id for version in versions if version.status in ("UPLOADING", "BUILDING", "VALIDATING")}
+    unfinished = dict((await db.execute(select(ModelBuildAttempt.version_id, func.count()).where(
+        ModelBuildAttempt.version_id.in_(version_ids), ModelBuildAttempt.finished_at.is_(None),
+    ).group_by(ModelBuildAttempt.version_id))).all())
+    references = await list_model_version_references(db, version_ids, viewer_id)
+    if processing:
+        message = "模型仍有待构建、构建中或验证中的版本，请等待处理完成后再删除"
+    elif unfinished:
+        message = "模型仍有未清理的运行任务，请先恢复 Worker 完成清理"
+    elif references:
+        message = "模型仍被历史结果或任务引用，不能删除"
+    else:
+        return
+
+    accounts_by_version = {}
+    for version_id, scope, record_type, status, count in references:
+        accounts = accounts_by_version.setdefault(version_id, {})
+        account = accounts.setdefault(scope, {"scope": scope, "records": []})
+        record = {"record_type": record_type, "count": count}
+        if status is not None:
+            record["status"] = status
+        account["records"].append(record)
+
+    details = []
+    for version in versions:
+        system_records = []
+        if version.id in processing:
+            system_records.append({"record_type": "version_processing", "count": 1})
+        elif version.id in unfinished:
+            system_records.append({"record_type": "build_cleanup_pending", "count": unfinished[version.id]})
+        accounts = list(accounts_by_version.get(version.id, {}).values())
+        if accounts or system_records:
+            details.append({
+                "version_id": version.id, "version": version.version,
+                "accounts": accounts, "system_records": system_records,
+            })
+    raise ModelDeletionBlocked(message, details)
+
+
+async def delete_registered_model(db: AsyncSession, model_id: int, store: ModelAssetStore, viewer_id: int) -> bool:
     """Delete an idle catalog entry; return whether private asset cleanup remains.
 
     Lock model then versions, matching upload/publication. Worker claims and
@@ -28,14 +77,8 @@ async def delete_registered_model(db: AsyncSession, model_id: int, store: ModelA
         versions = (await db.scalars(select(SystemModelVersion).where(
             SystemModelVersion.model_id == model_id,
         ).order_by(SystemModelVersion.id).with_for_update())).all()
-        if any(version.status in ("UPLOADING", "BUILDING", "VALIDATING") for version in versions):
-            raise HTTPException(409, "模型仍有待构建、构建中或验证中的版本，请等待处理完成后再删除")
+        await _check_model_deletion(db, versions, viewer_id)
         version_ids = [version.id for version in versions]
-        unfinished = await db.scalar(select(ModelBuildAttempt.id).where(
-            ModelBuildAttempt.version_id.in_(version_ids), ModelBuildAttempt.finished_at.is_(None),
-        ).limit(1))
-        if unfinished is not None:
-            raise HTTPException(409, "模型仍有未清理的运行任务，请先恢复 Worker 完成清理")
         storage_keys = [version.storage_key for version in versions if version.storage_key is not None]
         model.production_version_id = None
         await db.flush()

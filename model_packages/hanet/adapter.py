@@ -5,6 +5,13 @@ import torch
 
 
 class ModelAdapter:
+    @staticmethod
+    def align_pair(inputs, outputs, bands):
+        # The GeoTIFF runner is available when the container invokes alignment.
+        from alignment import align_pair
+
+        align_pair(inputs, outputs, bands)
+
     def load(self):
         import numpy as np
         from numpy._core.multiarray import _reconstruct, scalar

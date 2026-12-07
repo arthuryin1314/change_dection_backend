@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from affine import Affine
+from fastapi import HTTPException
 from config.db_config import AsyncSessionLocal
 from crud import change_results as change_crud
 from crud import classification_results as classification_crud
@@ -170,8 +171,7 @@ def _orchestration_identity(
     payload = {
         "before_identity_sha256": before_identity_sha256,
         "after_identity_sha256": after_identity_sha256,
-        "calculation_version": contract["calculation_version"],
-        "grid_policy_version": contract["grid_policy_version"],
+        **contract,
     }
     canonical = json.dumps(
         payload,
@@ -194,7 +194,8 @@ def _source_snapshot(submitted: dict, period: str) -> ResultSourceSnapshot:
 def _change_source_snapshot(row, submitted: dict, period: str) -> dict:
     metadata = submitted.get("snapshot_metadata") or {}
     image_meta = metadata.get(period) or {}
-    model_meta = metadata.get("model") or {}
+    model = submitted.get("model", {})
+    model_meta = model if "version_id" in model else (metadata.get("model") or {})
     return {
         "image": {
             "id": submitted[f"{period}_image_id"],
@@ -210,6 +211,7 @@ def _change_source_snapshot(row, submitted: dict, period: str) -> dict:
         "model": {
             "id": submitted["model_id"],
             "name": model_meta.get("name"),
+            **{key: model_meta[key] for key in ("version", "version_id") if key in model_meta},
         },
     }
 
@@ -496,6 +498,10 @@ async def _execute(result_id: int, user_id: int, owner: str) -> None:
             "after": row.after_result_id,
         }
 
+    if "version_id" in submitted.get("model", {}):
+        await _execute_registry(result_id, user_id, owner, submitted)
+        return
+
     reused = {
         period: await _load_reusable_classification(
             carried_result_ids[period],
@@ -581,6 +587,54 @@ async def _execute(result_id: int, user_id: int, owner: str) -> None:
             ):
                 return
 
+    await _publish_result(result_id, user_id, owner, submitted, period_results)
+
+
+async def _execute_registry(result_id: int, user_id: int, owner: str, submitted: dict) -> None:
+    contract = _validate_analysis_contract(submitted)
+    # Different source records can share one cached classification. Keep both
+    # selected records in the comparison identity so its snapshots stay correct.
+    contract = {
+        **contract, "before_image_id": submitted["before_image_id"], "after_image_id": submitted["after_image_id"],
+    }
+    before_identity = submitted["before"]["identity_sha256"]
+    after_identity = submitted["after"]["identity_sha256"]
+    async with AsyncSessionLocal() as db:
+        winner = await change_crud.set_frozen_identity(
+            db,
+            result_id=result_id,
+            user_id=user_id,
+            owner=owner,
+            orchestration_identity_sha256=_orchestration_identity(before_identity, after_identity, contract),
+            before_identity_sha256=before_identity,
+            after_identity_sha256=after_identity,
+            frozen_inputs={period: submitted[period] for period in PERIODS},
+            now=_now(),
+        )
+    if winner is None or winner.id != result_id:
+        return
+
+    runtime = get_inference_runtime()
+    period_results = {}
+    for period in PERIODS:
+        async with AsyncSessionLocal() as db:
+            if not await change_crud.set_phase(
+                db, result_id=result_id, user_id=user_id, owner=owner, phase=f"ENSURING_{period.upper()}", now=_now(),
+            ):
+                return
+            try:
+                period_result = await runtime.wait(db, submitted[period]["result_id"], timeout_seconds=None)
+            except HTTPException as exc:
+                raise IdentificationExecutionError(period, str(exc.detail)) from exc
+            period_results[period] = period_result
+            if not await change_crud.mark_period_ready(
+                db, result_id=result_id, user_id=user_id, owner=owner, period=period, result=period_result, now=_now(),
+            ):
+                return
+    await _publish_result(result_id, user_id, owner, submitted, period_results)
+
+
+async def _publish_result(result_id: int, user_id: int, owner: str, submitted: dict, period_results: dict) -> None:
     async with AsyncSessionLocal() as db:
         if not await change_crud.set_phase(
             db,
@@ -677,7 +731,7 @@ async def run_change_orchestration(result_id: int, user_id: int, owner: str) -> 
             },
             http_status=422,
         )
-    except (FileNotFoundError, InputVersionError) as exc:
+    except (FileNotFoundError, InputVersionError, change_crud.ClassificationSourceUnavailable) as exc:
         await _mark_failure(
             result_id,
             user_id,

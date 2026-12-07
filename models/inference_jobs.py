@@ -11,11 +11,22 @@ class InferenceJob(Base):
     __tablename__ = "inference_jobs"
     __table_args__ = (
         CheckConstraint("status IN ('QUEUED', 'RUNNING', 'SUCCEEDED', 'FAILED', 'TIMEOUT')", name="ck_inference_jobs_status"),
+        CheckConstraint(
+            "(result_id IS NULL) <> (binary_result_id IS NULL)",
+            name="ck_inference_jobs_single_target",
+        ),
+        CheckConstraint(
+            "version_id IS NOT NULL OR (status IN ('FAILED', 'TIMEOUT') AND finished_at IS NOT NULL)",
+            name="ck_inference_jobs_pinned_version",
+        ),
     )
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
-    result_id: Mapped[str] = mapped_column(ForeignKey("classification_results.id", ondelete="CASCADE"), unique=True)
-    version_id: Mapped[int] = mapped_column(ForeignKey("system_model_versions.id", ondelete="RESTRICT"))
+    result_id: Mapped[str | None] = mapped_column(ForeignKey("classification_results.id", ondelete="CASCADE"), unique=True)
+    binary_result_id: Mapped[str | None] = mapped_column(
+        ForeignKey("binary_change_results.id", ondelete="CASCADE"), unique=True,
+    )
+    version_id: Mapped[int | None] = mapped_column(ForeignKey("system_model_versions.id", ondelete="RESTRICT"))
     image_path: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(16), index=True)
     container_name: Mapped[str | None] = mapped_column(String(80))

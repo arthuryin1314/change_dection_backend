@@ -37,6 +37,15 @@ def uploads(catalog, tmp_path, request):
             Base.metadata.create_all(engine, tables=[SystemModel.__table__, SystemModelVersion.__table__, ModelBuildAttempt.__table__])
         finally:
             engine.dispose()
+    with connection.cursor() as cursor:
+        # The catalog migration fixture has only the fields needed by its legacy
+        # migration checks. Give DELETE access to the current reference tables.
+        cursor.execute("ALTER TABLE user_info ADD COLUMN username VARCHAR(50), ADD COLUMN phone VARCHAR(20)")
+        cursor.execute("ALTER TABLE classification_results ADD COLUMN user_id BIGINT, ADD COLUMN status VARCHAR(16)")
+        cursor.execute("ALTER TABLE change_results ADD COLUMN user_id BIGINT, ADD COLUMN status VARCHAR(16), "
+                       "ADD COLUMN submitted_inputs JSON")
+        cursor.execute(Path("migrations/013_inference_jobs.sql").read_text(encoding="utf-8"))
+        cursor.execute(Path("migrations/014_binary_change_tasks.sql").read_text(encoding="utf-8"))
     user.is_admin = True
     store = LocalModelAssetStore(tmp_path / "private")
     client.app.dependency_overrides[get_model_asset_store] = lambda: store
@@ -97,7 +106,11 @@ def test_delete_rejects_unfinished_cleanup_and_referenced_versions_without_losin
         cursor.execute("INSERT INTO model_build_attempts (version_id, stage, container_name) VALUES (%s, 'FAILED', 'cleanup-pending')", (item["version_id"],))
     response = client.delete(f'/api/models/{item["model_id"]}')
     assert response.status_code == 409
-    assert "未清理" in response.json()["detail"]
+    assert "未清理" in response.json()["message"]
+    assert response.json()["data"]["versions"] == [{
+        "version_id": item["version_id"], "version": "1.0.0", "accounts": [],
+        "system_records": [{"record_type": "build_cleanup_pending", "count": 1}],
+    }]
     with connection.cursor() as cursor:
         cursor.execute("UPDATE model_build_attempts SET finished_at=now()")
         # Exercise a real historical FK, including rollback of already deleted

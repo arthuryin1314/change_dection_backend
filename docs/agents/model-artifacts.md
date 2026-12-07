@@ -21,3 +21,25 @@
 
 修改环境批准项前，运行 `python -m scripts.model_worker_preflight`，通过 `--build-config` 和 `--inference-config` 分别指定两个进程实际加载的配置，通过 `--env-file` 指定数据库配置。保留仍有生产版本使用的批准项，或先完成版本切换再清理。
 
+## 二值变化检测的空间验收
+
+修改模型包对齐、runner 或 Worker 的空间校验后，在后端仓库根目录先运行 CPU 回归。两份 `tests/fixtures/cgcs2000-zone40-*.tif` 保留了真实影像的 GeoKeys 和仿射变换，像素为合成数据。pytest 默认收集这两组回归，无需业务库或 GPU。
+
+```powershell
+python -X utf8 -m pytest -q tests/test_change_alignment.py tests/test_inference_output_spatial.py
+if ($LASTEXITCODE -ne 0) { throw '空间回归失败' }
+```
+
+双时相正例须接受 GDAL 重写后的等价 CRS，沿用前期网格，并得到 39 个有效像素和 24 个 NoData。反例须拒绝更换基准、改变中央经线、移动仿射网格和填补无效孔洞。Worker 回归另外检查输出的 CRS、尺寸、类型、波段数和 NoData。
+
+发布双时相模型包或修改 runner 的对齐行为时，用最终归档和 Worker 批准的 GPU 镜像运行正式包验收。两个成功场景应保留前期网格并与参考有效范围逐像素一致。两个预期失败场景均须退出 1 且无结果文件。
+
+| 后期输入 | 预期 |
+| --- | --- |
+| `after-resolution.tif` | 不同分辨率，315 个有效像素和 5 个 NoData |
+| `after-partial.tif` | 部分重叠，139 个有效像素和 181 个 NoData |
+| `after-empty.tif` | 外框相交但无共同有效像素，`NO_COMMON_VALID_PIXELS` |
+| `after-disjoint.tif` | 外框不重叠，`NO_SPATIAL_OVERLAP` |
+
+沿用 [#72 正式包复验命令](../ticket-72-acceptance.md#复验命令)，按上表替换后期输入并为每个场景指定新的输出文件。业务页面的提交、历史找回和 GeoTIFF 下载另按 [#74 页面验收](../ticket-74-acceptance.md) 验证。
+

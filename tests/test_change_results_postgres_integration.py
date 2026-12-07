@@ -656,6 +656,7 @@ def test_postgres_concurrent_submission_claims_once_at_application_boundary(
                 ),
                 db=db,
                 current_user=SimpleNamespace(id=seeded["user_id"]),
+                runtime=None,
             )
 
     request_ids = (uuid4(), uuid4())

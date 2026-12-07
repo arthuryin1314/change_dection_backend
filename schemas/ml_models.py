@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 
 ModelType = Literal["land-cover", "change-detection"]
+BusinessCapability = Literal["land-cover", "binary-change"]
 VersionStatus = Literal["UPLOADING", "BUILDING", "VALIDATING", "AVAILABLE", "BUILD_FAILED", "VALIDATION_FAILED", "OFFLINE"]
 Tag = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
 
@@ -37,7 +38,7 @@ class MLModelListItem(BaseModel):
     tags: list[str]
     production_version_id: int | None
     version: ModelVersionSummary | None
-    business_capabilities: list[Literal["land-cover"]]
+    business_capabilities: list[BusinessCapability]
     updated_at: datetime
 
 

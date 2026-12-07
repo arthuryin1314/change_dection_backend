@@ -1,16 +1,20 @@
+import asyncio
 import hashlib
 import json
+import logging
 import os
 import tempfile
 import zipfile
 from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
+from typing import Annotated
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,11 +22,20 @@ from config.db_config import get_db
 from crud import change_results as crud_results
 from crud import images as crud_images
 from crud import ml_models as crud_models
+from services import change_orchestration
 from services.change_orchestration import schedule_change_orchestration
 from services.change_report import ReportError, build_change_report
-from services.inference_runtime import InferenceUnavailableError
+from services.classification_change_vector_export import export_classification_change_vector
+from services.history_deletion import (
+    ComparisonDeletionPreview,
+    HistoryDeletionConfirmation,
+    confirm_history_deletion,
+    preview_history_deletion,
+)
+from services.inference_runtime import get_inference_runtime
 from utils.change_result_errors import (
     CHANGE_RESULT_NOT_RETRYABLE,
+    INPUT_VERSION_UNAVAILABLE,
     REQUEST_ID_CONFLICT,
 )
 from utils.classification_contract import (
@@ -33,7 +46,9 @@ from utils.classification_contract import (
     ordered_class_definitions,
 )
 from utils.get_user_by_token import get_current_user
+from utils.raster_vector_export import VectorFormat
 from utils.response import api_response
+from models.users import User
 from utils.transition_matrix import (
     CALCULATION_VERSION as ANALYSIS_CALCULATION_VERSION,
     GRID_POLICY_VERSION as ANALYSIS_GRID_POLICY_VERSION,
@@ -41,6 +56,9 @@ from utils.transition_matrix import (
 
 
 router = APIRouter(prefix="/api/change-results", tags=["change-results"])
+logger = logging.getLogger(__name__)
+# GDAL polygonization can hold large allocations for each result.
+_vector_export_semaphore = asyncio.Semaphore(1)
 
 
 class CreateChangeResultRequest(BaseModel):
@@ -152,6 +170,35 @@ async def _submitted_inputs(
     }
 
 
+async def _submitted_registry_inputs(
+    db: AsyncSession, user_id: int, payload: CreateChangeResultRequest, runtime, *, version_id: int | None = None,
+) -> dict:
+    before = await crud_images.get_image_by_id(db, payload.before_image_id, user_id)
+    after = await crud_images.get_image_by_id(db, payload.after_image_id, user_id)
+    if before is None or after is None:
+        raise HTTPException(404, "影像不存在")
+    model, version = await runtime.resolve_model(db, payload.model_id, version_id=version_id)
+    await crud_results.lock_classification_staging(db, user_id)
+    before_result, _ = await runtime.stage(db, before, model, version, user_id)
+    after_result, _ = await runtime.stage(db, after, model, version, user_id)
+    return {
+        "before_image_id": before.id,
+        "after_image_id": after.id,
+        "model_id": model.id,
+        "snapshot_metadata": {"before": _snapshot_metadata(before), "after": _snapshot_metadata(after)},
+        "before": {"result_id": before_result.id, "identity_sha256": before_result.identity_sha256},
+        "after": {"result_id": after_result.id, "identity_sha256": after_result.identity_sha256},
+        "model": {
+            "id": model.id, "name": model.model_name,
+            "version": version.version, "version_id": version.id,
+        },
+        "analysis_contract": {
+            "calculation_version": ANALYSIS_CALCULATION_VERSION,
+            "grid_policy_version": ANALYSIS_GRID_POLICY_VERSION,
+        },
+    }
+
+
 def _preparation_key(user_id: int, submitted: dict) -> str:
     inputs = {
         key: value
@@ -218,6 +265,7 @@ def _serialize_transition(row) -> dict | None:
 
 
 def _serialize(row, request_id: str) -> dict:
+    model = row.submitted_inputs.get("model", {})
     data = {
         "result_id": row.id,
         "request_id": request_id,
@@ -226,7 +274,7 @@ def _serialize(row, request_id: str) -> dict:
         "inputs": {
             "before_image_id": row.before_image_id,
             "after_image_id": row.after_image_id,
-            "model_id": row.source_model_id,
+            "model_id": model["id"] if "version_id" in model else row.source_model_id,
         },
         "periods": {
             "before": _period_status(row, "before"),
@@ -417,14 +465,14 @@ def _history_result_status(row) -> str:
     return "AVAILABLE"
 
 
-def _serialize_history_item(row) -> dict:
+def _serialize_history_item(row, model_available: bool) -> dict:
     return {
         "result_id": row.id,
         "request_id": row.request_id,
         "completed_at": _iso(row.completed_at),
         "calculated_at": _iso(row.calculated_at),
         "result_status": _history_result_status(row),
-        "model_available": row.source_model_id is not None,
+        "model_available": model_available,
         "before": _normalize_snapshot(row.before_snapshot),
         "after": _normalize_snapshot(row.after_snapshot),
     }
@@ -443,16 +491,75 @@ async def list_change_history(
         offset=(page - 1) * page_size,
         limit=page_size,
     )
+    model_availability = await crud_results.get_history_model_availability(db, rows)
     return api_response(
         200,
         "查询成功",
         {
-            "items": [_serialize_history_item(row) for row in rows],
+            "items": [_serialize_history_item(row, model_availability[row.id]) for row in rows],
             "total": total,
             "page": page,
             "page_size": page_size,
         },
     )
+
+
+def _history_image_summary(snapshot: dict | None) -> dict:
+    source = {} if snapshot is None else snapshot
+    return {"name": source.get("name"), "capture_date": source.get("capture_date")}
+
+
+@router.get("/history/unified")
+async def list_unified_history(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+    mode: crud_results.HistoryMode | None = None,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+):
+    rows, total = await crud_results.list_unified_history(
+        db, current_user.id, mode=mode, offset=(page - 1) * page_size, limit=page_size,
+    )
+    return api_response(200, "查询成功", {
+        "items": [{
+            "mode": row.mode,
+            "result_id": row.classification_id if row.mode == "classification" else row.binary_id,
+            "completed_at": _iso(row.completed_at),
+            "result_status": "AVAILABLE" if row.available else "INCOMPLETE",
+            "model_available": row.model_available,
+            "source": {
+                "before": _history_image_summary(row.before),
+                "after": _history_image_summary(row.after),
+                "model": {"name": row.model_name},
+            },
+        } for row in rows],
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+    })
+
+
+@router.post("/history/delete-preview")
+async def preview_comparison_history_deletion(
+    payload: ComparisonDeletionPreview,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+):
+    data = await preview_history_deletion(db, current_user.id, "classification", payload.result_ids)
+    return api_response(200, "删除预览成功", data)
+
+
+@router.post("/history/delete-confirm")
+async def delete_comparison_history(
+    payload: HistoryDeletionConfirmation,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+):
+    data = await confirm_history_deletion(
+        db, current_user.id, "classification", payload.confirmation_token,
+        (_artifact_root(), change_orchestration.SNAPSHOT_ROOT),
+    )
+    return api_response(200, "删除已处理", data)
 
 
 @router.get("/history/{result_id}/report.pdf")
@@ -489,7 +596,8 @@ async def get_change_history(
             {"result_id": result_id, "status": "INCOMPLETE"},
         )
     data = _serialize(row, row.request_id)
-    data["model_available"] = row.source_model_id is not None
+    model_availability = await crud_results.get_history_model_availability(db, [row])
+    data["model_available"] = model_availability[row.id]
     return api_response(200, "查询成功", data)
 
 
@@ -517,6 +625,56 @@ async def download_change_history_artifacts(
     if row is None or _history_result_status(row) == "INCOMPLETE":
         raise HTTPException(status_code=404, detail="历史记录不存在或无权访问")
     return _zip_download_response(row)
+
+
+@router.get("/history/{result_id}/vector", response_class=FileResponse)
+async def download_classification_change_vector(
+    result_id: int,
+    format: VectorFormat,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> FileResponse:
+    row = await crud_results.get_succeeded_history_by_id(db, result_id, current_user.id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="变化结果不存在或无权访问")
+
+    missing_raster = "缺少原始结果栅格，无法导出矢量"
+    metadata = row.artifact_metadata
+    item = metadata.get("transition_geotiff") if isinstance(metadata, dict) else None
+    filename = _DOWNLOAD_FILENAMES["transition_geotiff"]
+    if not isinstance(item, dict) or item.get("filename") != filename:
+        raise HTTPException(status_code=409, detail=missing_raster)
+    await db.rollback()
+
+    def make_download() -> FileResponse:
+        root = _artifact_root().resolve()
+        directory = (root / str(result_id)).resolve()
+        raster_path = (directory / filename).resolve()
+        if directory.parent != root or raster_path.parent != directory or not raster_path.is_file():
+            raise HTTPException(status_code=409, detail=missing_raster)
+
+        temporary = tempfile.TemporaryDirectory(prefix="classification-change-vector-")
+        try:
+            path = export_classification_change_vector(raster_path, Path(temporary.name), format)
+            return FileResponse(
+                path,
+                media_type="application/geopackage+sqlite3" if format == "gpkg" else "application/zip",
+                filename=f"classification-change-{result_id}{path.suffix}",
+                headers={"Cache-Control": "no-store"},
+                background=BackgroundTask(temporary.cleanup),
+            )
+        except Exception:
+            temporary.cleanup()
+            raise
+
+    try:
+        async with _vector_export_semaphore:
+            return await run_in_threadpool(make_download)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("分类对比矢量导出失败 result=%s", result_id)
+        raise HTTPException(status_code=422, detail="矢量导出失败，请检查原始转移栅格") from exc
 
 
 def _failure(row, request_id: str):
@@ -554,21 +712,25 @@ async def _claim(
     after_identity_sha256: str | None = None,
 ):
     owner = f"{uuid4().hex}"
-    claim = await crud_results.claim_submission(
-        db,
-        request_id=request_id,
-        request_fingerprint=request_fingerprint,
-        preparation_key=_preparation_key(user_id, submitted),
-        submitted_inputs=submitted,
-        user_id=user_id,
-        owner=owner,
-        now=_now(),
-        retry_of_request_id=retry_of_request_id,
-        before_result_id=before_result_id,
-        before_identity_sha256=before_identity_sha256,
-        after_result_id=after_result_id,
-        after_identity_sha256=after_identity_sha256,
-    )
+    try:
+        claim = await crud_results.claim_submission(
+            db,
+            request_id=request_id,
+            request_fingerprint=request_fingerprint,
+            preparation_key=_preparation_key(user_id, submitted),
+            submitted_inputs=submitted,
+            user_id=user_id,
+            owner=owner,
+            now=_now(),
+            retry_of_request_id=retry_of_request_id,
+            before_result_id=before_result_id,
+            before_identity_sha256=before_identity_sha256,
+            after_result_id=after_result_id,
+            after_identity_sha256=after_identity_sha256,
+        )
+    except crud_results.ClassificationSourceUnavailable as exc:
+        await db.rollback()
+        return api_response(409, str(exc), {"request_id": request_id, "error_code": INPUT_VERSION_UNAVAILABLE})
     if claim.request_conflict:
         await db.rollback()
         return api_response(
@@ -586,13 +748,9 @@ async def _claim(
     return api_response(202, "变化分析任务已接收", _serialize(claim.row, request_id))
 
 
-class ChangeDetectionDisabledError(InferenceUnavailableError):
-    error_code = "CHANGE_DETECTION_DISABLED"
-    message = "第一阶段暂不支持新建变化检测任务"
-
-
-def require_change_creation() -> None:
-    raise ChangeDetectionDisabledError()
+def require_change_creation(runtime=Depends(get_inference_runtime)):
+    runtime.ensure_available()
+    return runtime
 
 
 @router.post("")
@@ -600,7 +758,7 @@ async def create_change_result(
     payload: CreateChangeResultRequest,
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
-    _creation_enabled: None = Depends(require_change_creation),
+    runtime=Depends(require_change_creation),
 ):
     user_id = current_user.id
     request_id = str(payload.request_id)
@@ -631,7 +789,13 @@ async def create_change_result(
                 {"request_id": request_id, "error_code": REQUEST_ID_CONFLICT},
             )
         return api_response(202, "变化分析任务已接收", _serialize(row, request_id))
-    submitted = await _submitted_inputs(db, user_id, payload)
+    if payload.before_image_id == payload.after_image_id:
+        raise HTTPException(422, "请选择两条不同的影像记录")
+    submitted = (
+        await _submitted_registry_inputs(db, user_id, payload, runtime)
+        if runtime is not None and runtime.uses_model_registry
+        else await _submitted_inputs(db, user_id, payload)
+    )
     return await _claim(
         db,
         request_id=request_id,
@@ -647,7 +811,7 @@ async def retry_change_result(
     payload: RetryChangeResultRequest,
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
-    _creation_enabled: None = Depends(require_change_creation),
+    runtime=Depends(require_change_creation),
 ):
     user_id = current_user.id
     original_request_id = str(request_id)
@@ -693,6 +857,15 @@ async def retry_change_result(
         after_image_id=submitted["after_image_id"],
         model_id=submitted["model_id"],
     )
+    if runtime is not None and runtime.uses_model_registry:
+        model = submitted["model"]
+        if "version_id" not in model:
+            raise HTTPException(409, "原任务所用模型版本已不可用，请重新提交")
+        restaged = await _submitted_registry_inputs(db, user_id, retry_payload, runtime, version_id=model["version_id"])
+        if any(restaged[period]["identity_sha256"] != submitted[period]["identity_sha256"]
+               for period in ("before", "after")):
+            raise HTTPException(409, "原任务的影像内容已变化，请重新提交")
+        submitted = {**submitted, "before": restaged["before"], "after": restaged["after"]}
     return await _claim(
         db,
         request_id=new_request_id,

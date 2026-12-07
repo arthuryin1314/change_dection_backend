@@ -1,4 +1,4 @@
-"""Build the #63 LCD-Net package without importing or installing PyTorch."""
+"""Build the LCD-Net package without importing or installing PyTorch."""
 from argparse import ArgumentParser
 import hashlib
 import json
@@ -8,6 +8,8 @@ import sys
 from tempfile import NamedTemporaryFile
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
@@ -16,7 +18,7 @@ from services.model_packages import parse_model_package  # noqa: E402
 ASSETS = ROOT / "model_packages" / "lcd_net"
 WEIGHT_SHA256 = "107cb9a00768bc70e3eafca89659150364f9570cfd35957b7bc34e87ecb4c6b6"
 WEIGHT_PATH = "weights/LCD_Net_best_iou.pth"
-FILES = ("adapter.py", "environment.yml", "manifest.yml", "network/LCD_Net.py", "network/MobileNetV2.py")
+FILES = ("adapter.py", "alignment.py", "environment.yml", "manifest.yml", "network/LCD_Net.py", "network/MobileNetV2.py")
 
 
 def build_package(weights: Path, output: Path) -> dict:
@@ -57,7 +59,8 @@ def build_package(weights: Path, output: Path) -> dict:
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--weights", type=Path, required=True, help="生产 output/binary92/LCD_Net_best_iou.pth")
-    parser.add_argument("--output", type=Path, default=ROOT / ".tmp" / "ticket63" / "lcd-net-1.0.0.zip")
+    version = yaml.safe_load((ASSETS / "manifest.yml").read_text(encoding="utf-8"))["version"]
+    parser.add_argument("--output", type=Path, default=ROOT / ".tmp" / "lcd-net" / f"lcd-net-{version}.zip")
     args = parser.parse_args()
     summary = build_package(args.weights, args.output)
     print(json.dumps({"output": str(args.output.resolve()), **summary}, ensure_ascii=False, indent=2))

@@ -1,0 +1,183 @@
+"""Persist the self-contained GeoTIFF checked by the inference runtime."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+import os
+from io import BytesIO
+from math import isfinite
+from pathlib import Path
+import shutil
+from tempfile import TemporaryDirectory
+from typing import TYPE_CHECKING, TypedDict
+
+from affine import Affine
+import numpy as np
+from PIL import Image
+from pyproj.exceptions import ProjError
+import rasterio
+from rasterio.enums import MaskFlags
+from rasterio.errors import RasterioError
+from rasterio.windows import Window
+
+from rs_runner.alignment import ALIGNMENT_FAILURES, NoCommonValidPixelsError
+from utils.classification_storage import RasterGrid, crs_matches_grid
+from utils.content_hash import resolve_content_sha256
+from utils.pixel_area import UnsupportedAreaGridError, pixel_area_at_cells_m2, pixel_area_axis_m2
+
+
+if TYPE_CHECKING:
+    from models.binary_change_results import BinaryArtifactMetadata
+
+
+class BinaryArtifactError(ValueError):
+    """The binary output cannot be saved as one verifiable GeoTIFF."""
+
+
+class BinaryAreaSummary(TypedDict):
+    changed_pixels: int
+    changed_area_m2: float | None
+    valid_area_m2: float | None
+    change_ratio: float | None
+
+
+def binary_storage_root() -> Path:
+    root = Path(os.environ.get("CHANGE_RESULT_ARTIFACT_DIR", "uploads/change_result_artifacts"))
+    return (Path(__file__).resolve().parents[1] / root / "binary-change").resolve()
+
+
+def binary_artifact_path(root: Path, result_id: str | int) -> Path:
+    return root / str(result_id) / "binary.tif"
+
+
+def _check_raster(path: Path, metadata: BinaryArtifactMetadata) -> None:
+    if not path.is_file() or path.is_symlink():
+        raise BinaryArtifactError("二值结果文件缺失或不可读")
+    grid = RasterGrid(metadata["width"], metadata["height"], metadata["crs"], Affine(*metadata["transform"]))
+    if not 0 < metadata["valid_pixels"] <= grid.width * grid.height or metadata["nodata"] != 255:
+        raise BinaryArtifactError("二值结果的有效像素元数据不符合契约")
+    with rasterio.open(path) as dataset:
+        if ((dataset.driver, dataset.width, dataset.height, dataset.transform, dataset.count, dataset.dtypes,
+             dataset.nodata) != ("GTiff", grid.width, grid.height, grid.transform, 1, ("uint8",), metadata["nodata"])
+                or not crs_matches_grid(dataset.crs, grid)):
+            raise BinaryArtifactError("二值结果的网格或像素格式与已校验的元数据不一致")
+        if dataset.mask_flag_enums != ([MaskFlags.nodata],) or len(dataset.files) != 1:
+            raise BinaryArtifactError("二值结果必须只用 GeoTIFF 的 NoData 像素标记无效范围")
+
+
+def persist_binary_artifact(
+    source: Path, root: Path, result_id: str | int, *, report: dict,
+) -> BinaryArtifactMetadata:
+    """Atomically publish a raster whose grid and pixels the runtime checked."""
+    if not report["valid_pixels"]:
+        raise NoCommonValidPixelsError(ALIGNMENT_FAILURES[NoCommonValidPixelsError][2])
+    if not source.is_file() or source.is_symlink():
+        raise BinaryArtifactError("二值结果文件缺失或不可读")
+    height, width = report["shape"]
+    target = binary_artifact_path(root, result_id)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix=".binary-", dir=target.parent) as directory:
+        temporary = Path(directory) / target.name
+        shutil.copyfile(source, temporary)
+        metadata: BinaryArtifactMetadata = {
+            "width": width, "height": height, "crs": report["crs"], "transform": report["transform"],
+            "nodata": 255, "valid_pixels": report["valid_pixels"], "sha256": resolve_content_sha256(temporary).sha256,
+        }
+        if "histogram" in report:
+            metadata["changed_pixels"] = report["histogram"].get("1", 0)
+        _check_raster(temporary, metadata)
+        temporary.replace(target)
+    return metadata
+
+
+def is_binary_artifact_reusable(root: Path, result_id: str | int, metadata: BinaryArtifactMetadata) -> bool:
+    path = binary_artifact_path(root, result_id)
+    try:
+        _check_raster(path, metadata)
+        # The runtime decoded every cell before publication. Matching the full
+        # file proves the same labels and exact NoData footprint are still there.
+        return resolve_content_sha256(path).sha256 == metadata["sha256"]
+    except (KeyError, OSError, RasterioError, TypeError, ValueError):
+        return False
+
+
+def _binary_area_axis(raster, crs):
+    try:
+        # Web Mercator has constant longitude increments along unrotated rows.
+        # Its ground scale changes by latitude, so measure one cell per row.
+        if raster.crs.to_epsg() == 3857 and raster.transform.b == raster.transform.d == 0:
+            rows = np.arange(raster.height)
+            return "row", pixel_area_at_cells_m2(crs, raster.transform, rows, np.zeros_like(rows))
+        return pixel_area_axis_m2(crs, raster.transform, raster.shape)
+    except (ProjError, UnsupportedAreaGridError):
+        return None
+
+
+@lru_cache(maxsize=64)
+def summarize_binary_areas(path: Path, sha256: str) -> BinaryAreaSummary:
+    """Summarize the saved raster; its verified hash keys the read-only cache."""
+    changed_pixels = 0
+    changed_area = valid_area = 0.0
+    with rasterio.open(path) as raster:
+        crs = raster.crs.to_wkt()
+        area_axis = _binary_area_axis(raster, crs)
+        if area_axis is not None:
+            axis, areas = area_axis
+            change_counts = np.zeros(areas.size, dtype=np.int64)
+            valid_counts = np.zeros_like(change_counts)
+        # Bounded row groups also avoid thousands of reads from stripped TIFFs.
+        rows_per_window = max(1, 1_048_576 // raster.width)
+        for row_off in range(0, raster.height, rows_per_window):
+            height = min(rows_per_window, raster.height - row_off)
+            window = Window(0, row_off, raster.width, height)
+            pixels = raster.read(1, window=window)
+            changed = pixels == 1
+            valid = (pixels == 0) | changed
+            if area_axis is not None:
+                if axis == "column":
+                    change_counts += changed.sum(axis=0)
+                    valid_counts += valid.sum(axis=0)
+                else:
+                    change_counts[row_off : row_off + height] = changed.sum(axis=1)
+                    valid_counts[row_off : row_off + height] = valid.sum(axis=1)
+                continue
+            changed_pixels += int(changed.sum())
+            if valid_area is None:
+                continue
+            rows, cols = np.nonzero(valid)
+            try:
+                weights = pixel_area_at_cells_m2(crs, raster.transform, rows + row_off, cols)
+            except (ProjError, UnsupportedAreaGridError):
+                changed_area = valid_area = None
+            else:
+                changed_area += float(weights[changed[rows, cols]].sum())
+                valid_area += float(weights.sum())
+        if area_axis is not None:
+            changed_pixels = int(change_counts.sum())
+            changed_area = float(change_counts @ areas)
+            valid_area = float(valid_counts @ areas)
+    if valid_area is None or not isfinite(valid_area) or valid_area <= 0:
+        return {"changed_pixels": changed_pixels, "changed_area_m2": None, "valid_area_m2": None, "change_ratio": None}
+    return {
+        "changed_pixels": changed_pixels,
+        "changed_area_m2": changed_area,
+        "valid_area_m2": valid_area,
+        "change_ratio": changed_area / valid_area,
+    }
+
+
+def render_binary_preview(path: Path, *, nodata_gray: int | None = None) -> bytes:
+    with rasterio.open(path) as raster:
+        scale = min(1.0, 2048 / max(raster.width, raster.height))
+        shape = (max(1, round(raster.height * scale)), max(1, round(raster.width * scale)))
+        pixels = raster.read(1, out_shape=shape)
+    luminance = (pixels == 1).astype("uint8") * 255
+    if nodata_gray is None:
+        alpha = Image.fromarray((pixels != 255).astype("uint8") * 255)
+        image = Image.merge("LA", (Image.fromarray(luminance), alpha))
+    else:
+        luminance[pixels == 255] = nodata_gray
+        image = Image.fromarray(luminance)
+    with BytesIO() as png:
+        image.save(png, format="PNG")
+        return png.getvalue()

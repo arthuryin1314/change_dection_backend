@@ -137,7 +137,7 @@ def test_real_opencd_adapter_probability_contract_without_compiled_ops(formal_op
 
 
 @pytest.mark.parametrize("affected", ["hanet", "changer"])
-def test_models_validate_fail_and_offline_independently_and_stay_out_of_business_catalog(uploads, affected, tmp_path):
+def test_models_validate_fail_and_offline_independently_in_binary_business_catalog(uploads, affected, tmp_path):
     from model_worker.config import WorkerConfig
     from model_worker.runtime import DockerRuntime
     from model_worker.worker import BuildWorker
@@ -164,6 +164,8 @@ def test_models_validate_fail_and_offline_independently_and_stay_out_of_business
         return client.get(f'/api/models/{version["model_id"]}/versions/{version["version_id"]}/diagnostics').json()["data"]
 
     for name, path in paths.items():
+        with ZipFile(path) as archive:
+            manifest = yaml.safe_load(archive.read("manifest.yml"))
         with path.open("rb") as stream:
             response = client.post("/api/models/upload", data={"model_name": "HANet" if name == "hanet" else "Changer"},
                                    files={"file": (name + ".zip", stream, "application/zip")})
@@ -172,7 +174,9 @@ def test_models_validate_fail_and_offline_independently_and_stay_out_of_business
         assert asyncio.run(process())
         record = diagnostics(versions[name])
         assert record["status"] == "AVAILABLE", json.dumps(record, ensure_ascii=False)
-        assert record["attempts"][0]["result"]["valid_pixels"] == 61
+        # The alignment fixture overlaps by 7 × 7 cells, with five masked cells.
+        expected_valid_pixels = 44 if manifest.get("alignment") is not None else 61
+        assert record["attempts"][0]["result"]["valid_pixels"] == expected_valid_pixels
         assert record["attempts"][0]["result"]["gpu_count"] == 1
         assert '"strict_weights": true' in record["attempts"][0]["logs"]
     assert diagnostics(versions["hanet"])["image_digest"] == diagnostics(versions["changer"])["image_digest"]
@@ -181,7 +185,7 @@ def test_models_validate_fail_and_offline_independently_and_stay_out_of_business
         items = client.get("/api/models/list").json()["data"]["items"]
         assert {item["model_name"] for item in items} == {"HANet", "Changer"}
         for item in items:
-            assert item["model_type"] == "change-detection" and item["business_capabilities"] == []
+            assert item["model_type"] == "change-detection" and item["business_capabilities"] == ["binary-change"]
             assert item["version"]["status"] == "AVAILABLE"
         for query in ({"business": "land-cover"}, {"modelType": "land-cover"}):
             assert client.get("/api/models/list", params=query).json()["data"]["total"] == 0

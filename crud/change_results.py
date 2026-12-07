@@ -1,15 +1,20 @@
 import hashlib
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Literal
 
-from sqlalchemy import exists, select, text, update
+from sqlalchemy import BigInteger, cast, exists, func, literal, select, text, union_all, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.dialects.postgresql import insert
 
 from models.change_results import ChangeRequest, ChangeResult
+from models.binary_change_results import BinaryChangeResult
 from models.classification_results import ClassificationResult
+from models.inference_jobs import InferenceJob
+from models.system_models import SystemModel, SystemModelVersion
 from crud.succeeded_history import get_for_user, list_for_user
 from utils.change_result_errors import CHANGE_RESULT_INTERRUPTED
 from utils.transition_matrix import CALCULATION_VERSION, GRID_POLICY_VERSION
@@ -19,6 +24,58 @@ PROCESSING = "PROCESSING"
 SUCCEEDED = "SUCCEEDED"
 FAILED = "FAILED"
 STALE_AFTER = timedelta(seconds=120)
+HistoryMode = Literal["classification", "binary"]
+
+
+class ClassificationSourceUnavailable(RuntimeError):
+    def __init__(self):
+        super().__init__("识别结果已不可用，请重新提交变化分析")
+
+
+async def lock_classification_staging(db: AsyncSession, user_id: int) -> None:
+    # Queue staging locks before/after rows in period order. Serialize that
+    # short transaction with the sorted batch-deletion locks for the same user.
+    await db.execute(select(func.pg_advisory_xact_lock(
+        func.hashtextextended(f"classification-staging:{user_id}", 0),
+    )))
+
+
+async def _lock_classification_sources(db: AsyncSession, user_id: int, result_ids, *, staged=False) -> None:
+    ids = {result_id for result_id in result_ids if result_id is not None}
+    if not ids:
+        return
+    statuses = (PROCESSING, SUCCEEDED) if staged else (SUCCEEDED,)
+    current = await db.scalars(select(ClassificationResult.id).where(
+        ClassificationResult.id.in_(ids), ClassificationResult.user_id == user_id,
+        ClassificationResult.status.in_(statuses),
+    ).order_by(ClassificationResult.id).with_for_update(read=True, key_share=True))
+    if set(current) != ids:
+        raise ClassificationSourceUnavailable()
+
+
+def _history_model_available():
+    model = ChangeResult.submitted_inputs["model"]
+    registered = select(SystemModelVersion.id).join(
+        SystemModel, SystemModel.production_version_id == SystemModelVersion.id,
+    ).where(
+        SystemModel.id == model["id"].as_integer(),
+        SystemModelVersion.id == model["version_id"].as_integer(),
+        SystemModelVersion.model_id == SystemModel.id,
+        SystemModelVersion.status == "AVAILABLE",
+        SystemModelVersion.image_digest.is_not(None),
+    )
+    return ChangeResult.source_model_id.is_not(None) | registered.exists()
+
+
+async def get_history_model_availability(db: AsyncSession, rows: Sequence[ChangeResult]) -> dict[int, bool]:
+    available = {row.id: row.source_model_id is not None for row in rows}
+    registered_ids = [row.id for row in rows if "version_id" in row.submitted_inputs.get("model", {})]
+    if registered_ids:
+        registered = await db.execute(
+            select(ChangeResult.id, _history_model_available()).where(ChangeResult.id.in_(registered_ids))
+        )
+        available.update({result_id: current for result_id, current in registered})
+    return available
 
 
 @dataclass(frozen=True)
@@ -81,6 +138,50 @@ async def get_succeeded_history_by_id(
     return await get_for_user(db, ChangeResult, result_id, user_id)
 
 
+async def list_unified_history(
+    db: AsyncSession, user_id: int, *, mode: HistoryMode | None, offset: int, limit: int,
+):
+    comparison = select(
+        literal("classification").label("mode"),
+        ChangeResult.id.label("classification_id"),
+        literal(None).label("binary_id"),
+        ChangeResult.completed_at,
+        ChangeResult.before_snapshot["source"]["image"].label("before"),
+        ChangeResult.after_snapshot["source"]["image"].label("after"),
+        func.coalesce(
+            ChangeResult.before_snapshot["source"]["model"]["name"].as_string(),
+            ChangeResult.after_snapshot["source"]["model"]["name"].as_string(),
+        ).label("model_name"),
+        _history_model_available().label("model_available"),
+        (ChangeResult.calculated_at.is_not(None)
+         & func.json_typeof(ChangeResult.matrix_m2).is_distinct_from("null")
+         & ChangeResult.matrix_m2.is_not(None)).label("available"),
+    ).where(ChangeResult.user_id == user_id, ChangeResult.status == SUCCEEDED)
+    binary = select(
+        literal("binary").label("mode"),
+        cast(literal(None), BigInteger).label("classification_id"),
+        BinaryChangeResult.id.label("binary_id"),
+        InferenceJob.finished_at.label("completed_at"),
+        BinaryChangeResult.inputs[0].label("before"),
+        BinaryChangeResult.inputs[1].label("after"),
+        BinaryChangeResult.model["name"].as_string().label("model_name"),
+        literal(True).label("model_available"),
+        literal(True).label("available"),
+    ).join(InferenceJob, InferenceJob.binary_result_id == BinaryChangeResult.id).where(
+        BinaryChangeResult.user_id == user_id, InferenceJob.status == SUCCEEDED,
+    )
+    queries = {"classification": comparison, "binary": binary}
+    results = (union_all(comparison, binary) if mode is None else queries[mode]).subquery()
+    total = await db.scalar(select(func.count()).select_from(results))
+    page = await db.execute(select(results).order_by(
+        results.c.completed_at.desc().nulls_last(),
+        results.c.mode,
+        results.c.classification_id.desc(),
+        results.c.binary_id.desc(),
+    ).offset(offset).limit(limit))
+    return page.mappings().all(), total
+
+
 async def get_request_binding(db: AsyncSession, request_id: str, user_id: int):
     result = await db.execute(
         select(ChangeRequest).where(
@@ -116,6 +217,10 @@ async def claim_submission(
             request_conflict=binding.request_fingerprint != request_fingerprint,
         )
 
+    staged_ids = [submitted_inputs.get(period, {}).get("result_id") for period in ("before", "after")]
+    await _lock_classification_sources(
+        db, user_id, (*staged_ids, before_result_id, after_result_id), staged=True,
+    )
     statement = (
         insert(ChangeResult)
         .values(
@@ -123,7 +228,7 @@ async def claim_submission(
             user_id=user_id,
             before_image_id=submitted_inputs["before_image_id"],
             after_image_id=submitted_inputs["after_image_id"],
-            source_model_id=submitted_inputs["model_id"],
+            source_model_id=None if "version_id" in submitted_inputs.get("model", {}) else submitted_inputs["model_id"],
             before_result_id=before_result_id,
             after_result_id=after_result_id,
             before_identity_sha256=before_identity_sha256,
@@ -286,6 +391,7 @@ async def mark_period_ready(
     result,
     now: datetime,
 ) -> bool:
+    await _lock_classification_sources(db, user_id, (result.id,))
     values = {
         f"{period}_result_id": result.id,
         f"{period}_identity_sha256": result.identity_sha256,
@@ -355,6 +461,7 @@ async def expire_request(
 
 
 async def claim_request(db: AsyncSession, *, payload, user_id: int, owner: str, now: datetime):
+    await _lock_classification_sources(db, user_id, (payload.before_result_id, payload.after_result_id))
     row = ChangeResult(
         request_id=str(payload.request_id),
         user_id=user_id,
@@ -431,6 +538,7 @@ async def mark_succeeded(
     artifact_metadata,
     now,
 ):
+    await _lock_classification_sources(db, user_id, (resolved.before.id, resolved.after.id))
     transition_snapshot = {
         "classification_scheme_version": result.classification_scheme_version,
         "nodata_value": result.nodata_value,
@@ -508,7 +616,11 @@ async def mark_succeeded(
 
     changed = await db.execute(
         _owned_processing_request(request_id, user_id, owner)
-        .where(source_is_current(resolved.before), source_is_current(resolved.after))
+        .where(
+            ChangeResult.before_result_id == resolved.before.id,
+            ChangeResult.after_result_id == resolved.after.id,
+            source_is_current(resolved.before), source_is_current(resolved.after),
+        )
         .values(**values)
     )
     if changed.rowcount != 1:

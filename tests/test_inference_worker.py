@@ -30,11 +30,12 @@ pytestmark = pytest.mark.skipif(os.environ.get("RUN_POSTGRES_INTEGRATION") != "1
 
 
 @pytest.fixture(params=["migration", "orm"])
-def inference_env(tmp_path, request):
+def inference_env(tmp_path, request, monkeypatch):
     from config.db_config import get_db
     from main import app as metadata_app  # noqa: F401
     from models.Base import Base
-    from router import identification_results, ml_models, segment
+    from router import binary_change_tasks, change_results, identification_results, ml_models, segment, users
+    from router.image import image_lifecycle
     from utils.get_user_by_token import get_current_user
     from utils.model_asset_storage import LocalModelAssetStore, get_model_asset_store
 
@@ -47,10 +48,14 @@ def inference_env(tmp_path, request):
     engine = create_engine(os.environ["DATABASE_URL"].replace("postgresql+asyncpg://", "postgresql+psycopg2://", 1),
                            connect_args={"options": f"-csearch_path={schema},public"})
     Base.metadata.create_all(engine, checkfirst=False)
-    if request.param == "migration":
+    if request.param in ("migration", "migration_014"):
         with connection.cursor() as cursor:
             cursor.execute("DROP TABLE inference_jobs")
+            cursor.execute("DROP TABLE binary_change_results")
             cursor.execute(Path("migrations/013_inference_jobs.sql").read_text(encoding="utf-8"))
+            cursor.execute(Path("migrations/014_binary_change_tasks.sql").read_text(encoding="utf-8"))
+            if request.param == "migration":
+                cursor.execute(Path("migrations/015_release_finished_identification_jobs.sql").read_text(encoding="utf-8"))
     async_engine = create_async_engine(os.environ["DATABASE_URL"], poolclass=NullPool,
                                      connect_args={"server_settings": {"search_path": schema + ",public"}})
     sessions = async_sessionmaker(async_engine, expire_on_commit=False)
@@ -69,7 +74,8 @@ def inference_env(tmp_path, request):
     application = FastAPI()
     from utils.exception_handler import register_exception_handlers
     register_exception_handlers(application)
-    for router in (ml_models.router, identification_results.router, segment.router):
+    for router in (ml_models.router, identification_results.router, segment.router,
+                   binary_change_tasks.router, change_results.router, users.router):
         application.include_router(router)
 
     async def db():
@@ -81,12 +87,16 @@ def inference_env(tmp_path, request):
     application.dependency_overrides[get_db] = db
     application.dependency_overrides[get_current_user] = lambda: user
     application.dependency_overrides[get_model_asset_store] = lambda: store
+    artifact_root = tmp_path / "artifacts"
+    monkeypatch.setenv("CHANGE_RESULT_ARTIFACT_DIR", str(artifact_root))
+    monkeypatch.setattr(image_lifecycle, "OPERATION_DIR", tmp_path / "operations")
     original_root = identification_results.RESULT_STORAGE_ROOT
     identification_results.RESULT_STORAGE_ROOT = tmp_path / "results"
     try:
         with TestClient(application) as client:
             yield SimpleNamespace(connection=connection, client=client, sessions=sessions, store=store,
-                                  source=source, image_id=image_id, root=tmp_path, user=user)
+                                  source=source, image_id=image_id, root=tmp_path, user=user,
+                                  binary_root=artifact_root / "binary-change")
     finally:
         identification_results.RESULT_STORAGE_ROOT = original_root
         asyncio.run(async_engine.dispose())
@@ -122,8 +132,9 @@ class Containers:
     def gpu_candidates(self, manifest, digest):
         return ["GPU-fixture-0", "GPU-fixture-1"]
 
-    def validate(self, manifest, image_digest, workspace, name, *, source_path):
+    def validate(self, manifest, image_digest, workspace, name, *, source_path, cleanup_on_exit):
         from model_worker.runtime import RuntimeFailure
+        assert not cleanup_on_exit
         self.used_devices.append(list(self.assigned_devices))
         self.started.set()
         if not self.release.wait(20):
@@ -321,6 +332,33 @@ def test_failed_container_reports_structured_failure_without_reusable_artifacts(
     assert env.client.get(f"/api/identification-results/{result_id}").json()["data"]["status"] == "SUCCEEDED"
 
 
+@pytest.mark.parametrize("failure", ["NONZERO_EXIT", "TIMEOUT"])
+def test_failed_identification_releases_model_and_keeps_owner_error_out_of_history(inference_env, failure):
+    env = inference_env
+    model = register(env)
+    result_id = submit(env, model)
+    runtime = Containers()
+    runtime.failure = failure
+    assert asyncio.run(worker(env, runtime).run_once())
+
+    path = f"/api/identification-results/{result_id}"
+    before = env.client.get(path).json()["data"]
+    assert before["status"] == "FAILED"
+    assert before["failure"]["code"] == failure
+    history = env.client.get("/api/identification-results/history").json()["data"]
+    assert history["total"] == 0
+
+    deleted = env.client.delete(f"/api/models/{model['model_id']}")
+    assert deleted.status_code == 200, deleted.text
+    after = env.client.get(path).json()["data"]
+    assert after["failure"] == before["failure"]
+    assert after["failure_detail"] == before["failure_detail"]
+    assert after["source"]["model"]["version_id"] == model["version_id"]
+    assert after["model_available"] is False
+    retry = env.client.post("/api/identification-results", json={"image_id": env.image_id, "model_id": model["model_id"]})
+    assert retry.status_code == 404, retry.text
+
+
 def test_change_models_are_rejected_at_both_business_entrypoints(inference_env):
     env = inference_env
     change = register(env, paired=True)
@@ -457,30 +495,68 @@ def test_pending_build_container_blocks_its_gpu_until_cleanup_is_confirmed(infer
     assert asyncio.run(worker(env, runtime).run_once())
 
 
-def test_cleanup_failure_prevents_retry_until_recovered(inference_env):
-    from model_worker.runtime import RuntimeFailure
+@pytest.mark.parametrize("failed_cleanup", ["container", "workspace"])
+def test_cleanup_failure_prevents_delete_and_retry_until_recovered(inference_env, monkeypatch, failed_cleanup):
+    from model_worker import runtime as docker_runtime
+    from model_worker.config import WorkerConfig
+    from model_worker.runtime import DockerRuntime, RuntimeFailure
+    from tests.worker_fixtures import gpu_config
+
     env = inference_env
     model = register(env)
     result_id = submit(env, model)
+    model_path = f"/api/models/{model['model_id']}"
+    result_path = f"/api/identification-results/{result_id}"
+    request = {"image_id": env.image_id, "model_id": model["model_id"]}
+    cleanup_unavailable = True
+    remove_workspace = shutil.rmtree
 
-    class UnavailableCleanup(Containers):
-        unavailable = True
+    def docker(arguments, **kwargs):
+        command = arguments[1:3]
+        if arguments[0] == "nvidia-smi":
+            stdout = "GPU-fixture-0, 8.6, 580.0, 8192"
+        elif command == ["image", "inspect"]:
+            stdout = json.dumps([{"Id": GPU_IMAGE}])
+        elif command[0] == "inspect":
+            stdout = '[{"State":{"Running":true}}]'
+        elif command[0] == "rm" and cleanup_unavailable and failed_cleanup == "container":
+            return subprocess.CompletedProcess(arguments, 1, "", "engine unavailable")
+        else:
+            assert command[0] in {"create", "start", "container", "logs", "rm"}, arguments
+            stdout = ""
+        return subprocess.CompletedProcess(arguments, 0, stdout, "")
 
-        def cleanup(self, name):
-            if self.unavailable:
-                raise RuntimeFailure("CLEANUP_FAILED", "engine unavailable")
-            super().cleanup(name)
+    def rmtree(path, *args, **kwargs):
+        if Path(path).parent == env.root / "jobs" and cleanup_unavailable and failed_cleanup == "workspace":
+            raise PermissionError("workspace is still busy")
+        return remove_workspace(path, *args, **kwargs)
 
-    runtime = UnavailableCleanup()
-    runtime.failure = "TIMEOUT"
+    monkeypatch.setattr(subprocess, "run", docker)
+    monkeypatch.setattr(docker_runtime, "time", SimpleNamespace(monotonic=iter((0, 1000)).__next__))
+    monkeypatch.setattr(shutil, "rmtree", rmtree)
+    consumer = worker(env, DockerRuntime(WorkerConfig.model_validate(gpu_config())))
     with pytest.raises(RuntimeFailure, match="停止消费"):
-        asyncio.run(worker(env, runtime).run_once())
-    assert env.client.get(f"/api/identification-results/{result_id}").json()["data"]["failure"]["code"] == "CLEANUP_FAILED"
-    assert env.client.post("/api/identification-results", json={"image_id": env.image_id, "model_id": model["model_id"]}).status_code == 409
-    runtime.unavailable, runtime.failure = False, None
-    asyncio.run(worker(env, runtime).recover())
-    assert submit(env, model) == result_id
-    assert asyncio.run(worker(env, runtime).run_once())
+        asyncio.run(consumer.run_once())
+    before = env.client.get(result_path).json()["data"]
+    assert before["status"] == "FAILED"
+    assert before["task_status"] == "TIMEOUT"
+    assert before["failure"]["code"] == "TIMEOUT"
+    assert env.client.get("/api/identification-results/history").json()["data"]["total"] == 0
+    assert env.client.post("/api/identification-results", json=request).status_code == 409
+    blocked = env.client.delete(model_path)
+    assert blocked.status_code == 409, blocked.text
+    assert blocked.json()["data"]["versions"][0]["accounts"][0]["records"] == [
+        {"record_type": "identification_cleanup_pending", "count": 1},
+    ]
+
+    cleanup_unavailable = False
+    asyncio.run(consumer.recover())
+    assert not list((env.root / "jobs").iterdir())
+    after = env.client.get(result_path).json()["data"]
+    assert after["task_status"] == "TIMEOUT"
+    assert after["failure"] == before["failure"]
+    assert after["failure_detail"] == before["failure_detail"]
+    assert env.client.delete(model_path).status_code == 200
 
 
 def test_queue_constraints_reject_invalid_state_and_unknown_version(inference_env):
@@ -491,6 +567,10 @@ def test_queue_constraints_reject_invalid_state_and_unknown_version(inference_en
             cursor.execute("UPDATE inference_jobs SET status='UNKNOWN' WHERE result_id=%s", (result_id,))
         with pytest.raises(psycopg2.errors.ForeignKeyViolation):
             cursor.execute("UPDATE inference_jobs SET version_id=-1 WHERE result_id=%s", (result_id,))
+        with pytest.raises(psycopg2.errors.CheckViolation):
+            cursor.execute("UPDATE inference_jobs SET version_id=NULL WHERE result_id=%s", (result_id,))
+        with pytest.raises(psycopg2.errors.CheckViolation):
+            cursor.execute("UPDATE inference_jobs SET status='TIMEOUT', version_id=NULL WHERE result_id=%s", (result_id,))
 
 
 def test_recovery_rechecks_a_retry_queued_after_its_initial_scan(inference_env):
@@ -661,13 +741,35 @@ def test_admin_switches_production_and_offlines_without_changing_history(product
     for key in ("source", "class_area_m2", "completed_at", "grid"):
         assert after[key] == before[key]
     assert after["model_available"] is False
-    assert env.client.delete(f'/api/models/{first["model_id"]}').status_code == 409
+    model_path = f'/api/models/{first["model_id"]}'
+    blocked = env.client.delete(model_path)
+    assert blocked.status_code == 409, blocked.text
+    assert blocked.json()["data"]["versions"] == [
+        {
+            "version_id": version["version_id"], "version": number,
+            "accounts": [{"scope": "self", "records": [{"record_type": "identification_history", "count": 1}]}],
+            "system_records": [],
+        }
+        for version, number in ((first, "1.0.0"), (second, "2.0.0"))
+    ]
     assert len(list(env.store.root.iterdir())) == 2
     assert env.client.post(f'{base}/{second["version_id"]}/offline').status_code == 200
     assert env.client.get(base).json()["data"]["production_version_id"] is None
     assert env.client.get("/api/models/list", params={"business": "land-cover"}).json()["data"]["items"] == []
     assert env.client.post("/api/identification-results", json={"image_id": env.image_id, "model_id": first["model_id"]}).status_code == 422
     assert not asyncio.run(consumer.run_once())
+    history = "/api/identification-results/history"
+    preview = env.client.post(f"{history}/delete-preview", json={"result_ids": [old_result, next_result]})
+    assert preview.status_code == 200, preview.text
+    confirmation = env.client.post(f"{history}/delete-confirm", json={
+        "confirmation_token": preview.json()["data"]["confirmation_token"],
+    })
+    assert confirmation.status_code == 200, confirmation.text
+    assert confirmation.json()["data"] == {"deleted_ids": [old_result, next_result], "skipped": []}
+    deleted = env.client.delete(model_path)
+    assert deleted.status_code == 200, deleted.text
+    assert env.client.get(base).status_code == 404
+    assert env.source.is_file()
 
 
 @pytest.mark.parametrize("asset,damage", [

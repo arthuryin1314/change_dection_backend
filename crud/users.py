@@ -18,15 +18,35 @@ async def get_user_by_telNum(db:AsyncSession,telNum:str):
     return result.scalar_one_or_none()
 
 
-async def get_user_by_id(db: AsyncSession, user_id: int):
+async def get_user_by_id(db: AsyncSession, user_id: int, *, lock: bool = False):
     query = select(User).where(User.id == user_id)
+    if lock:
+        query = query.with_for_update()
     result = await db.execute(query)
     return result.scalar_one_or_none()
 
 
+async def list_user_accounts(db: AsyncSession, is_admin: bool | None) -> list[dict[str, int | str | bool]]:
+    query = select(User.id, User.username, User.is_admin).order_by(User.id)
+    if is_admin is not None:
+        query = query.where(User.is_admin.is_(is_admin))
+    result = await db.execute(query)
+    return [dict(row) for row in result.mappings()]
+
+
+async def promote_user(db: AsyncSession, user_id: int) -> bool:
+    user = await get_user_by_id(db, user_id, lock=True)
+    if user is None:
+        return False
+    user.is_admin = True
+    return True
+
+
 async def create_user(db:AsyncSession,user_data:UserRequest):
     hashed_password = get_password_hash(user_data.password)
-    user = User(username=user_data.name, password=hashed_password, phone=user_data.telNum)
+    user = User(
+        username=user_data.name, password=hashed_password, phone=user_data.telNum, is_admin=user_data.is_admin,
+    )
     db.add(user)
     await db.flush()
     return user

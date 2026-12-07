@@ -1,18 +1,64 @@
-from fastapi import APIRouter, Depends, HTTPException
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Path
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette import status
 
 from schemas.users import UserRequest, UserLoginRequest, UserUpdateRequest, UserUpdatePassword
 from config.db_config import get_db
-from crud.users import create_user, create_token, get_user_by_telNum, update_user_info as crud_update_user_info, \
-    check_old_password, clear_user_token, update_password as crud_update_password
+from crud.users import (
+    check_old_password,
+    clear_user_token,
+    create_token,
+    create_user,
+    get_user_by_telNum,
+    list_user_accounts,
+    promote_user,
+    update_password as crud_update_password,
+    update_user_info as crud_update_user_info,
+)
+from models.users import User
 from router.users.account_closure import close_account
 from utils.get_user_by_token import get_current_user
 from utils.response import success_response
 from utils.security import verify_password
 
 router = APIRouter(prefix='/api/users', tags=['users'])
+
+
+def _user_profile(user: User) -> dict[str, int | str | bool]:
+    return {
+        'id': user.id,
+        'username': user.username,
+        'telNum': user.phone,
+        'is_admin': user.is_admin,
+    }
+
+
+async def _require_user_admin(user: Annotated[User, Depends(get_current_user)]) -> None:
+    if not user.is_admin:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail='仅管理员可以管理用户')
+
+
+@router.get('/manage', summary='查询账号列表', dependencies=[Depends(_require_user_admin)])
+async def manage_users(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    role: Literal['all', 'user', 'admin'] = 'all',
+):
+    accounts = await list_user_accounts(db, None if role == 'all' else role == 'admin')
+    return success_response(message='获取用户列表成功', data=accounts)
+
+
+@router.post('/{user_id}/promote', summary='升级普通用户为管理员', dependencies=[Depends(_require_user_admin)])
+async def promote_user_to_admin(
+    user_id: Annotated[int, Path(ge=1, le=2**31 - 1)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    if not await promote_user(db, user_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='用户不存在')
+    await db.commit()
+    return success_response(message='用户已升级为管理员')
 
 
 @router.post('/register', summary='注册用户')
@@ -27,11 +73,7 @@ async def register_user(user_data: UserRequest, db: AsyncSession = Depends(get_d
 
     return success_response(message='注册成功', data={
         'token': token,
-        "userInfo": {
-            "id": user.id,
-            "username": user.username,
-            "telNum": user.phone,
-        },
+        'userInfo': _user_profile(user),
     })
 
 
@@ -47,21 +89,13 @@ async def login_user(form_data: UserLoginRequest, db: AsyncSession = Depends(get
     await db.commit()
     return success_response(message='登录成功', data={
         'token': token,
-        'userInfo': {
-            'id': db_user.id,
-            'username': db_user.username,
-            'telNum': db_user.phone,
-        },
+        'userInfo': _user_profile(db_user),
     })
 
 
 @router.get('/info', summary='获取用户信息')
 async def get_user_info(current_user=Depends(get_current_user)):
-    return success_response(message='获取用户信息成功', data={
-        'id': current_user.id,
-        'username': current_user.username,
-        'telNum': current_user.phone,
-    })
+    return success_response(message='获取用户信息成功', data=_user_profile(current_user))
 
 
 @router.put('/updateInfo', summary='更新用户信息')
@@ -74,14 +108,7 @@ async def update_user_info(
     if not new_user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="用户不存在")
     await db.commit()
-    return success_response(
-        message='更新用户信息成功',
-        data={
-            'id': new_user.id,
-            'username': new_user.username,
-            'telNum': new_user.phone,
-        }
-    )
+    return success_response(message='更新用户信息成功', data=_user_profile(new_user))
 
 
 @router.put('/updatePassword', summary='更新用户密码')

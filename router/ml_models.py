@@ -1,4 +1,4 @@
-from typing import Annotated, Literal
+from typing import Annotated
 import asyncio
 import json
 
@@ -13,14 +13,14 @@ from config.db_config import get_db
 from crud.system_models import list_system_models
 from models.system_models import ModelBuildAttempt, SystemModel, SystemModelVersion
 from models.users import User
-from schemas.ml_models import MLModelListItem, MLModelListResponse, MLModelUpdateRequest, ModelType, ModelVersionSummary
+from schemas.ml_models import BusinessCapability, MLModelListItem, MLModelListResponse, MLModelUpdateRequest, ModelType, ModelVersionSummary
 from utils.get_user_by_token import get_current_user
 from utils.model_permissions import require_model_admin
 from services.model_packages import InvalidModelPackage, ModelPackageTooLarge, parse_model_package
-from services.model_registry import delete_registered_model, receive_model_version
+from services.model_registry import ModelDeletionBlocked, delete_registered_model, receive_model_version
 from utils.model_asset_storage import ModelAssetStore, get_model_asset_store
 from utils.model_upload_request import BoundedModelUploadRoute
-from utils.response import success_response
+from utils.response import api_response, success_response
 
 
 router = APIRouter(prefix="/api/models", tags=["models"], route_class=BoundedModelUploadRoute)
@@ -36,7 +36,7 @@ async def list_models(
     pageSize: Annotated[int, Query(ge=1, le=100)] = 10,
     keyword: Annotated[str, Query(max_length=255)] = "",
     modelType: ModelType | None = None,
-    business: Literal["land-cover"] | None = None,
+    business: BusinessCapability | None = None,
 ):
     rows, total = await list_system_models(
         db, page=page, page_size=pageSize, keyword=keyword.strip(), model_type=modelType, business=business,
@@ -47,12 +47,8 @@ async def list_models(
             description=model.description, tags=model.tags,
             production_version_id=model.production_version_id,
             version=ModelVersionSummary.model_validate(version) if version is not None else None,
-            business_capabilities=["land-cover"] if (
-                model.model_type == "land-cover" and version is not None
-                and model.production_version_id == version.id and version.status == "AVAILABLE"
-                and version.image_digest is not None and version.package_sha256 is not None
-            ) else [], updated_at=model.updated_at,
-        ) for model, version in rows],
+            business_capabilities=[capability] if capability is not None else [], updated_at=model.updated_at,
+        ) for model, version, capability in rows],
         total=total, page=page, pageSize=pageSize, can_manage=current_user.is_admin,
     )
     return success_response(data=data.model_dump(mode="json"))
@@ -165,9 +161,15 @@ async def retry_validation(model_id: int, version_id: int, db: Database):
     return success_response(message="已排队，将使用原始资产重新构建和验证", data={"status": version.status})
 
 
-@router.delete("/{model_id}", summary="删除模型及全部版本", dependencies=[Depends(require_model_admin)])
-async def delete_model(model_id: int, db: Database, store: Annotated[ModelAssetStore, Depends(get_model_asset_store)]):
-    cleanup_pending = await delete_registered_model(db, model_id, store)
+@router.delete("/{model_id}", summary="删除模型及全部版本")
+async def delete_model(
+    model_id: int, db: Database, admin: Annotated[User, Depends(require_model_admin)],
+    store: Annotated[ModelAssetStore, Depends(get_model_asset_store)],
+):
+    try:
+        cleanup_pending = await delete_registered_model(db, model_id, store, admin.id)
+    except ModelDeletionBlocked as exc:
+        return api_response(409, str(exc), {"error_code": "MODEL_DELETE_REFERENCED", "versions": exc.versions})
     return success_response(
         message="模型已删除，部分文件清理失败，请联系管理员查看服务端日志" if cleanup_pending else "模型及全部版本已删除",
         data={"cleanup_pending": cleanup_pending},
