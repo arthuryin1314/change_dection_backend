@@ -28,7 +28,9 @@ async def get_user_by_id(db: AsyncSession, user_id: int, *, lock: bool = False):
 
 async def create_user(db:AsyncSession,user_data:UserRequest):
     hashed_password = get_password_hash(user_data.password)
-    user = User(username=user_data.name, password=hashed_password, phone=user_data.telNum)
+    user = User(
+        username=user_data.name, password=hashed_password, phone=user_data.telNum, is_admin=user_data.is_admin,
+    )
     db.add(user)
     await db.flush()
     return user

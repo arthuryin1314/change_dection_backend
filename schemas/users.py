@@ -29,6 +29,7 @@ class UserRequest(BaseModel):
     name: str = Field(..., min_length=1, max_length=50, description="用户名")
     telNum: str = Field(..., min_length=11, max_length=11, description="电话号码")
     password: str = Field(..., min_length=6, max_length=128, description="密码")
+    is_admin: bool = Field(default=False, strict=True, description="注册为管理员")
 
     @field_validator("name", mode="before")
     @classmethod

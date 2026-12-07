@@ -90,6 +90,7 @@ def test_login_works_with_the_clean_environment_dependencies(monkeypatch):
     user = SimpleNamespace(
         id=7, username="environment-test", phone="13800000000",
         password=bcrypt.hashpw(b"ticket54-password", bcrypt.gensalt()).decode("ascii"),
+        is_admin=False,
     )
 
     async def database():
