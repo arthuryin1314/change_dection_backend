@@ -741,13 +741,35 @@ def test_admin_switches_production_and_offlines_without_changing_history(product
     for key in ("source", "class_area_m2", "completed_at", "grid"):
         assert after[key] == before[key]
     assert after["model_available"] is False
-    assert env.client.delete(f'/api/models/{first["model_id"]}').status_code == 409
+    model_path = f'/api/models/{first["model_id"]}'
+    blocked = env.client.delete(model_path)
+    assert blocked.status_code == 409, blocked.text
+    assert blocked.json()["data"]["versions"] == [
+        {
+            "version_id": version["version_id"], "version": number,
+            "accounts": [{"scope": "self", "records": [{"record_type": "identification_history", "count": 1}]}],
+            "system_records": [],
+        }
+        for version, number in ((first, "1.0.0"), (second, "2.0.0"))
+    ]
     assert len(list(env.store.root.iterdir())) == 2
     assert env.client.post(f'{base}/{second["version_id"]}/offline').status_code == 200
     assert env.client.get(base).json()["data"]["production_version_id"] is None
     assert env.client.get("/api/models/list", params={"business": "land-cover"}).json()["data"]["items"] == []
     assert env.client.post("/api/identification-results", json={"image_id": env.image_id, "model_id": first["model_id"]}).status_code == 422
     assert not asyncio.run(consumer.run_once())
+    history = "/api/identification-results/history"
+    preview = env.client.post(f"{history}/delete-preview", json={"result_ids": [old_result, next_result]})
+    assert preview.status_code == 200, preview.text
+    confirmation = env.client.post(f"{history}/delete-confirm", json={
+        "confirmation_token": preview.json()["data"]["confirmation_token"],
+    })
+    assert confirmation.status_code == 200, confirmation.text
+    assert confirmation.json()["data"] == {"deleted_ids": [old_result, next_result], "skipped": []}
+    deleted = env.client.delete(model_path)
+    assert deleted.status_code == 200, deleted.text
+    assert env.client.get(base).status_code == 404
+    assert env.source.is_file()
 
 
 @pytest.mark.parametrize("asset,damage", [

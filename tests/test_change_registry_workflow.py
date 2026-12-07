@@ -58,6 +58,46 @@ def comparison_env(inference_env, monkeypatch):
     return env
 
 
+def test_model_delete_waits_for_active_comparison_after_failed_source_jobs_release_version(comparison_env, monkeypatch):
+    from router import change_results
+
+    env = comparison_env
+    scheduled = []
+    monkeypatch.setattr(change_results, "schedule_change_orchestration", lambda *args: scheduled.append(args))
+    model = register(env)
+    request_id = str(uuid4())
+    request = {"request_id": request_id, "model_id": model["model_id"], **pair(env)}
+    created = env.client.post(RESULTS, json=request)
+    assert created.status_code == 202, created.text
+
+    runtime = Containers()
+    runtime.failure = "NONZERO_EXIT"
+    worker = InferenceWorker(env.sessions, env.store, runtime, env.root / "jobs", env.root / "results")
+    assert asyncio.run(worker.run_once())
+    assert asyncio.run(worker.run_once())
+    assert not asyncio.run(worker.run_once())
+    pending = env.client.get(f"{RESULTS}/{request_id}")
+    assert pending.status_code == 202, pending.text
+
+    model_path = f"/api/models/{model['model_id']}"
+    blocked = env.client.delete(model_path)
+    assert blocked.status_code == 409, blocked.text
+    assert blocked.json()["data"]["versions"] == [{
+        "version_id": model["version_id"], "version": "1.0.0",
+        "accounts": [{"scope": "self", "records": [
+            {"record_type": "classification_comparison_task", "status": "PROCESSING", "count": 1},
+        ]}],
+        "system_records": [],
+    }]
+
+    [orchestration] = scheduled
+    asyncio.run(change_orchestration.run_change_orchestration(*orchestration))
+    failed = env.client.get(f"{RESULTS}/{request_id}")
+    assert failed.json()["data"]["status"] == "FAILED", failed.text
+    deleted = env.client.delete(model_path)
+    assert deleted.status_code == 200, deleted.text
+
+
 def test_comparison_reuses_production_classification_and_saves_spatial_swap_and_zero_result(comparison_env, monkeypatch):
     env = comparison_env
     monkeypatch.setattr(change_orchestration, "IDENTIFICATION_WAIT_SECONDS", 0.05)

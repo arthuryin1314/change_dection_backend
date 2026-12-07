@@ -1030,7 +1030,16 @@ def test_timed_out_task_protects_model_until_worker_confirms_cleanup(inference_e
     assert failed["failure"]["code"] == "TIMEOUT"
     assert failed["cleanup_pending"]
     assert submit(env, request, 200)["task_id"] == task_id
-    assert env.client.delete(model_url).status_code == 409
+    blocked = env.client.delete(model_url)
+    assert blocked.status_code == 409, blocked.text
+    expected = [{"record_type": "binary_change_cleanup_pending", "count": 1}]
+    if other_success:
+        expected.append({"record_type": "binary_change_history", "count": 1})
+    assert blocked.json()["data"]["versions"] == [{
+        "version_id": model["version_id"], "version": "1.0.0",
+        "accounts": [{"scope": "self", "records": expected}],
+        "system_records": [],
+    }]
     assert env.client.get(f"{TASKS}/history").json()["data"]["total"] == int(other_success)
 
     runtime.fail_cleanup = False
@@ -1041,6 +1050,9 @@ def test_timed_out_task_protects_model_until_worker_confirms_cleanup(inference_e
     deletion = env.client.delete(model_url)
     assert deletion.status_code == (409 if other_success else 200), deletion.text
     if other_success:
+        assert deletion.json()["data"]["versions"][0]["accounts"] == [{
+            "scope": "self", "records": [{"record_type": "binary_change_history", "count": 1}],
+        }]
         assert result(env, other_id)["source"]["model"]["version_id"] == model["version_id"]
     assert status(env, task_id)["failure"] == failed["failure"]
 

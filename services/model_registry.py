@@ -33,21 +33,19 @@ async def _check_model_deletion(db: AsyncSession, versions: Sequence[SystemModel
         message = "模型仍有待构建、构建中或验证中的版本，请等待处理完成后再删除"
     elif unfinished:
         message = "模型仍有未清理的运行任务，请先恢复 Worker 完成清理"
-    elif any(row.pins_version for row in references):
-        message = "模型或版本仍被历史结果或其他记录引用，不能删除"
+    elif references:
+        message = "模型仍被历史结果或任务引用，不能删除"
     else:
         return
 
     accounts_by_version = {}
-    for version_id, user_id, username, phone, record_type, _pins_version, count in references:
+    for version_id, scope, record_type, status, count in references:
         accounts = accounts_by_version.setdefault(version_id, {})
-        is_self = user_id == viewer_id
-        account = accounts.setdefault(user_id, {
-            "user_id": user_id, "is_self": is_self,
-            "username": None if is_self else username, "phone": None if is_self else phone,
-            "records": [],
-        })
-        account["records"].append({"record_type": record_type, "count": count})
+        account = accounts.setdefault(scope, {"scope": scope, "records": []})
+        record = {"record_type": record_type, "count": count}
+        if status is not None:
+            record["status"] = status
+        account["records"].append(record)
 
     details = []
     for version in versions:
