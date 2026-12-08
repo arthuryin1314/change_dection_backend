@@ -16,6 +16,7 @@ from models.system_models import SystemModel, SystemModelVersion
 from schemas.model_manifest import ModelManifest
 from services.identification_results import ResultIdentity
 from services.inference_runtime import InferenceUnavailableError, UnavailableInferenceRuntime
+from utils.classification_storage import is_stored_classification_reusable
 from utils.content_hash import resolve_content_sha256
 from utils.result_source import result_source_snapshot
 
@@ -95,8 +96,9 @@ class QueuedInferenceRuntime(UnavailableInferenceRuntime):
         elif job.status in ("FAILED", "TIMEOUT"):
             raise HTTPException(409, "上次推理任务尚未完成清理，请等待 Worker 恢复后重试")
         elif job.status == "SUCCEEDED":
-            from router.identification_results import _row_is_reusable
-            if row.status != "SUCCEEDED" or not await asyncio.to_thread(_row_is_reusable, row, verify_pixels=True):
+            if row.status != "SUCCEEDED" or not await asyncio.to_thread(
+                is_stored_classification_reusable, row, verify_pixels=True,
+            ):
                 self._requeue(row, job, image.img_path)
         return row, job
 

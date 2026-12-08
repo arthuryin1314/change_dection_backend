@@ -8,7 +8,6 @@ from tempfile import TemporaryDirectory
 from typing import Annotated
 from uuid import uuid4
 
-from affine import Affine
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
@@ -53,7 +52,7 @@ from utils.classification_area import (
     summarize_classification_area_m2,
     validate_class_area_m2,
 )
-from utils.classification_storage import RasterGrid, StoredClassification, validate_stored_classification
+from utils.classification_storage import is_stored_classification_reusable
 from utils.content_hash import ContentHash, resolve_content_sha256
 from utils.get_user_by_token import get_current_user
 from utils.raster_vector_export import VectorFormat
@@ -183,48 +182,11 @@ def _schedule_generation(
     task.add_done_callback(lambda done: _generation_done(request.result_id, done))
 
 
-def _stored_grid(row) -> tuple[StoredClassification, RasterGrid] | None:
-    if (
-        row.classes_path is None
-        or row.valid_mask_path is None
-        or row.crs is None
-        or row.transform is None
-        or row.raster_width is None
-        or row.raster_height is None
-    ):
-        return None
-    directory = Path(row.classes_path).parent
-    return (
-        StoredClassification(
-            directory=directory,
-            classes_path=Path(row.classes_path),
-            valid_mask_path=Path(row.valid_mask_path),
-        ),
-        RasterGrid(
-            width=row.raster_width,
-            height=row.raster_height,
-            crs=row.crs,
-            transform=Affine(*row.transform),
-        ),
-    )
-
-
-def _row_is_reusable(row, *, timeout_seconds: float = 2, verify_pixels: bool = False) -> bool:
-    stored_grid = _stored_grid(row)
-    if stored_grid is None:
-        return False
-    with classification_result_lock(
-        stored_grid[0].directory,
-        timeout_seconds=timeout_seconds,
-    ):
-        return validate_stored_classification(*stored_grid, verify_pixels=verify_pixels)
-
-
 async def is_result_reusable(db, result_id: str, user_id: int) -> bool:
     row = await crud_results.get_result_by_id(db, result_id, user_id)
     if row is None or row.status != SUCCEEDED:
         return False
-    return await asyncio.to_thread(_row_is_reusable, row)
+    return await asyncio.to_thread(is_stored_classification_reusable, row)
 
 
 @router.post("")
@@ -568,7 +530,7 @@ async def resolve_identification_for_change(
         return IdentificationResolution(status=PROCESSING, row=row, reason=PROCESSING)
     if row.status == "FAILED":
         return IdentificationResolution(status="FAILED", row=row, reason=row.failure_detail)
-    if not await asyncio.to_thread(_row_is_reusable, row):
+    if not await asyncio.to_thread(is_stored_classification_reusable, row):
         return IdentificationResolution(status="UNAVAILABLE", row=row, reason="UNAVAILABLE")
     return IdentificationResolution(status=SUCCEEDED, row=row)
 
@@ -740,7 +702,7 @@ async def get_identification_result(
     row = await crud_results.get_result_by_id(db, result_id, current_user.id)
     if row is None:
         raise HTTPException(status_code=404, detail="识别结果不存在")
-    if row.status == SUCCEEDED and not await asyncio.to_thread(_row_is_reusable, row):
+    if row.status == SUCCEEDED and not await asyncio.to_thread(is_stored_classification_reusable, row):
         await crud_results.invalidate_succeeded_result(db, row.id, current_user.id)
         await db.commit()
         row.status = "FAILED"
@@ -789,7 +751,7 @@ async def render_identification_result(
 
         async with _classification_raster_semaphore:
             # Validation takes the same file lock as area scans; queue it too.
-            if not await asyncio.to_thread(_row_is_reusable, row):
+            if not await asyncio.to_thread(is_stored_classification_reusable, row):
                 raise HTTPException(status_code=409, detail="识别结果尚不可用")
             image = await asyncio.to_thread(render_under_lock)
     except TimeoutError as exc:
