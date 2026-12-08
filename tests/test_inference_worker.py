@@ -706,6 +706,50 @@ def production_env(inference_env):
     return inference_env
 
 
+def test_repeat_submission_reuses_result_without_loading_web_router(production_env):
+    env = production_env
+    model = register(env)
+    result_id = submit(env, model)
+    assert asyncio.run(worker(env, Containers()).run_once())
+    with env.connection.cursor() as cursor:
+        cursor.execute("SELECT current_schema()")
+        schema = cursor.fetchone()[0]
+
+    code = '''import asyncio
+import os
+import sys
+
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+from services.queued_inference import QUEUED_RUNTIME
+
+
+async def repeat_submission():
+    schema, image_id, model_id, user_id, result_id = sys.argv[1:]
+    engine = create_async_engine(
+        os.environ["DATABASE_URL"],
+        connect_args={"server_settings": {"search_path": schema + ",public"}},
+    )
+    try:
+        async with async_sessionmaker(engine, expire_on_commit=False)() as db:
+            row, job = await QUEUED_RUNTIME.submit(db, int(image_id), int(model_id), int(user_id))
+            assert (row.id, row.status, job.status) == (result_id, "SUCCEEDED", "SUCCEEDED")
+    finally:
+        await engine.dispose()
+
+
+asyncio.run(repeat_submission())
+assert not any(name.startswith("router.") for name in sys.modules), "repeat submission loaded a Web router"
+'''
+    result = subprocess.run(
+        [sys.executable, "-c", code, schema, str(env.image_id), str(model["model_id"]), str(env.user.id), result_id],
+        cwd=Path(__file__).resolve().parents[1],
+        env=dict(os.environ, PYTHONUTF8="1"),
+        capture_output=True, text=True, encoding="utf-8", timeout=30,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
 def test_admin_switches_production_and_offlines_without_changing_history(production_env):
     env = production_env
     first = register(env)
@@ -806,6 +850,10 @@ def test_repeat_submission_reuses_only_complete_valid_outputs(production_env, as
             values = ds.read(1)
             values[0, 0] = 99
             ds.write(values, 1)
+        # Viewing checks file metadata and leaves the pixel scan to repeat submission.
+        detail = env.client.get(f"/api/identification-results/{result_id}")
+        assert detail.status_code == 200, detail.text
+        assert detail.json()["data"]["status"] == "SUCCEEDED"
     with TestClient(env.client.app, raise_server_exceptions=False) as client:
         retry = client.post("/api/identification-results", json={"image_id": env.image_id, "model_id": model["model_id"]})
     assert retry.status_code == 202, retry.text

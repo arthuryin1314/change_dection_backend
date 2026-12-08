@@ -73,7 +73,7 @@ def _serialize(row: BinaryChangeResult, job: InferenceJob) -> dict:
             "model": {key: row.model[key] for key in ("id", "name", "version_id", "version", "threshold")},
         },
         "failure": failure,
-        "cleanup_pending": job.status in ("FAILED", "TIMEOUT") and job.finished_at is None,
+        "cleanup_pending": job.cleanup_pending,
         "started_at": job.started_at,
         "finished_at": job.finished_at,
     })
@@ -84,7 +84,7 @@ async def create_task(payload: CreateBinaryChangeTask, db: Database, current_use
     row, job = await submit_binary_task(db, user_id=current_user.id, **payload.model_dump())
     if job.status == "SUCCEEDED":
         return api_response(200, "已复用二值变化检测结果", _serialize(row, job))
-    if job.status in ("FAILED", "TIMEOUT"):
+    if job.has_failed:
         return api_response(200, "二值变化检测任务等待清理", _serialize(row, job))
     return api_response(202, "二值变化检测任务处理中", _serialize(row, job))
 

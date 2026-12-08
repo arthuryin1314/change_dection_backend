@@ -869,7 +869,7 @@ def test_first_render_waits_for_area_scan_then_history_and_reuse_render(tmp_path
     asyncio.run(run())
 
 
-@pytest.mark.parametrize("busy_step", ["_row_is_reusable", "render_classification_png"])
+@pytest.mark.parametrize("busy_step", ["is_stored_classification_reusable", "render_classification_png"])
 def test_render_maps_busy_file_lock_to_retryable_409(tmp_path, busy_step):
     client, _ = _make_client()
     row = _stored_result(tmp_path)
@@ -885,6 +885,7 @@ def test_resolve_unavailable_result_does_not_invalidate_or_write(tmp_path):
     client, db = _make_client()
     image, model = _sources(tmp_path)
     row = _stored_result(tmp_path)
+    Path(row.valid_mask_path).unlink()
 
     with patch.object(
         identification_results.crud_images,
@@ -902,10 +903,6 @@ def test_resolve_unavailable_result_does_not_invalidate_or_write(tmp_path):
         identification_results.crud_results,
         "get_result_by_id",
         new=AsyncMock(return_value=row),
-    ), patch.object(
-        identification_results,
-        "_row_is_reusable",
-        return_value=False,
     ), patch.object(
         identification_results.crud_results,
         "invalidate_succeeded_result",
@@ -1052,7 +1049,7 @@ def test_reusability_validation_is_offloaded_from_async_request_loop():
         )
 
     assert reusable is True
-    offload.assert_awaited_once_with(identification_results._row_is_reusable, row)
+    offload.assert_awaited_once_with(identification_results.is_stored_classification_reusable, row)
 
 def test_resolve_recomputes_changed_source_hash_without_persisting_cache(tmp_path):
     client, db = _make_client()

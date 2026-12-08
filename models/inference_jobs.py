@@ -1,5 +1,5 @@
 """Durable queue, pinned to the version resolved when the user submits."""
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, JSON, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
@@ -36,3 +36,38 @@ class InferenceJob(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    @property
+    def has_failed(self) -> bool:
+        return self.status in ("FAILED", "TIMEOUT")
+
+    @property
+    def cleanup_pending(self) -> bool:
+        return self.has_failed and self.finished_at is None
+
+    @property
+    def can_retry(self) -> bool:
+        return self.has_failed and self.finished_at is not None
+
+    def record_success(self) -> None:
+        self.status = "SUCCEEDED"
+        self.finish_cleanup()
+
+    def record_failure(self, failure: dict[str, object], *, cleaned: bool) -> None:
+        self.status = "TIMEOUT" if failure["code"] == "TIMEOUT" else "FAILED"
+        self.failure = failure
+        if cleaned:
+            self.finish_cleanup()
+
+    def finish_cleanup(self) -> None:
+        self.finished_at = datetime.now(timezone.utc)
+        if self.has_failed:
+            self.version_id = None
+
+    def requeue(self, *, version_id: int, image_path: str) -> None:
+        self.version_id = version_id
+        self.image_path = image_path
+        self.status = "QUEUED"
+        self.failure = None
+        self.started_at = None
+        self.finished_at = None

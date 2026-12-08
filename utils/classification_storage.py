@@ -14,6 +14,8 @@ from rasterio.crs import CRS
 from rasterio.enums import Compression
 from rasterio.windows import Window
 
+from utils.classification_result_lock import classification_result_lock
+
 
 @dataclass(frozen=True)
 class RasterGrid:
@@ -158,6 +160,33 @@ def validate_stored_classification(
         )
         is None
     )
+
+
+def is_stored_classification_reusable(row, *, verify_pixels: bool = False) -> bool:
+    """Check the rasters from a successful record, propagating lock timeouts."""
+    if (
+        row.classes_path is None
+        or row.valid_mask_path is None
+        or row.crs is None
+        or row.transform is None
+        or row.raster_width is None
+        or row.raster_height is None
+    ):
+        return False
+    classes_path = Path(row.classes_path)
+    stored = StoredClassification(
+        directory=classes_path.parent,
+        classes_path=classes_path,
+        valid_mask_path=Path(row.valid_mask_path),
+    )
+    grid = RasterGrid(
+        width=row.raster_width,
+        height=row.raster_height,
+        crs=row.crs,
+        transform=Affine(*row.transform),
+    )
+    with classification_result_lock(stored.directory, timeout_seconds=2):
+        return validate_stored_classification(stored, grid, verify_pixels=verify_pixels)
 
 
 class AtomicClassificationWriter:

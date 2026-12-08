@@ -139,10 +139,9 @@ async def submit_binary_task(
         )
         db.add(row)
         db.add(job)
-    elif job.status in ("FAILED", "TIMEOUT") and job.finished_at is not None:
+    elif job.can_retry:
         row.inputs, row.artifact = inputs, None
-        job.image_path, job.version_id = inputs[0]["path"], model["version_id"]
-        job.status, job.failure, job.started_at, job.finished_at = "QUEUED", None, None, None
+        job.requeue(version_id=model["version_id"], image_path=inputs[0]["path"])
         job.container_name, job.worker_id, job.gpu_devices = None, None, []
     await db.commit()
     if cleanup_operation is not None:

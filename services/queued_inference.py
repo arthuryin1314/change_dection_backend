@@ -16,6 +16,7 @@ from models.system_models import SystemModel, SystemModelVersion
 from schemas.model_manifest import ModelManifest
 from services.identification_results import ResultIdentity
 from services.inference_runtime import InferenceUnavailableError, UnavailableInferenceRuntime
+from utils.classification_storage import is_stored_classification_reusable
 from utils.content_hash import resolve_content_sha256
 from utils.result_source import result_source_snapshot
 
@@ -88,24 +89,19 @@ class QueuedInferenceRuntime(UnavailableInferenceRuntime):
             job = InferenceJob(id=uuid4().hex, result_id=row.id, version_id=version.id,
                                image_path=str(Path(image.img_path).resolve()), status="QUEUED")
             db.add(job)
-        elif job.status in ("FAILED", "TIMEOUT") and job.finished_at is not None:
-            # Worker cleanup must be confirmed before a failed job can retry.
-            job.version_id = version.id
-            self._requeue(row, job, image.img_path)
-        elif job.status in ("FAILED", "TIMEOUT"):
+        elif job.cleanup_pending:
             raise HTTPException(409, "上次推理任务尚未完成清理，请等待 Worker 恢复后重试")
-        elif job.status == "SUCCEEDED":
-            from router.identification_results import _row_is_reusable
-            if row.status != "SUCCEEDED" or not await asyncio.to_thread(_row_is_reusable, row, verify_pixels=True):
-                self._requeue(row, job, image.img_path)
+        elif job.can_retry or (
+            job.status == "SUCCEEDED" and (
+                row.status != "SUCCEEDED" or not await asyncio.to_thread(
+                    is_stored_classification_reusable, row, verify_pixels=True,
+                )
+            )
+        ):
+            job.requeue(version_id=version.id, image_path=str(Path(image.img_path).resolve()))
+            row.status, row.failure_detail, row.completed_at = "PROCESSING", None, None
+            row.area_status, row.class_area_m2, row.area_completed_at, row.area_failure_detail = "NOT_COMPUTED", None, None, None
         return row, job
-
-    @staticmethod
-    def _requeue(row, job, image_path):
-        job.status, job.failure, job.started_at, job.finished_at = "QUEUED", None, None, None
-        job.image_path = str(Path(image_path).resolve())
-        row.status, row.failure_detail, row.completed_at = "PROCESSING", None, None
-        row.area_status, row.class_area_m2, row.area_completed_at, row.area_failure_detail = "NOT_COMPUTED", None, None, None
 
     async def wait(self, db, result_id, *, timeout_seconds: float | None = 125):
         deadline = None if timeout_seconds is None else monotonic() + timeout_seconds

@@ -8,7 +8,6 @@ from contextlib import suppress
 from datetime import datetime, timezone
 from pathlib import Path
 
-from affine import Affine
 from fastapi import HTTPException
 from config.db_config import AsyncSessionLocal
 from crud import change_results as change_crud
@@ -42,13 +41,8 @@ from utils.classification_contract import (
     GRID_POLICY_VERSION as CLASSIFICATION_GRID_POLICY_VERSION,
     PIPELINE_VERSION,
 )
-from utils.classification_result_lock import classification_result_lock
 from utils.change_artifacts import remove_change_artifacts, write_change_artifacts
-from utils.classification_storage import (
-    RasterGrid,
-    StoredClassification,
-    validate_stored_classification,
-)
+from utils.classification_storage import is_stored_classification_reusable
 from utils.transition_matrix import (
     CALCULATION_VERSION,
     GRID_POLICY_VERSION,
@@ -249,31 +243,6 @@ def _validate_analysis_contract(submitted: dict) -> dict:
     return analysis_contract
 
 
-def _stored_result_is_reusable(row) -> bool:
-    if (
-        row.classes_path is None
-        or row.valid_mask_path is None
-        or row.crs is None
-        or row.transform is None
-        or row.raster_width is None
-        or row.raster_height is None
-    ):
-        return False
-    stored = StoredClassification(
-        directory=Path(row.classes_path).parent,
-        classes_path=Path(row.classes_path),
-        valid_mask_path=Path(row.valid_mask_path),
-    )
-    grid = RasterGrid(
-        width=row.raster_width,
-        height=row.raster_height,
-        crs=row.crs,
-        transform=Affine(*row.transform),
-    )
-    with classification_result_lock(stored.directory, timeout_seconds=2):
-        return validate_stored_classification(stored, grid, verify_pixels=False)
-
-
 async def _load_classification(result_id: str, user_id: int):
     async with _poll_semaphore():
         async with AsyncSessionLocal() as db:
@@ -286,7 +255,7 @@ async def _load_reusable_classification(result_id: str | None, user_id: int):
     current = await _load_classification(result_id, user_id)
     if current is None or current.status != SUCCEEDED:
         return None
-    reusable = await asyncio.to_thread(_stored_result_is_reusable, current)
+    reusable = await asyncio.to_thread(is_stored_classification_reusable, current)
     return current if reusable else None
 
 
@@ -333,7 +302,7 @@ async def _ensure_classification(
     if claim.record.status == SUCCEEDED:
         current = await _load_classification(claim.record.result_id, user_id)
         try:
-            reusable = await asyncio.to_thread(_stored_result_is_reusable, current)
+            reusable = await asyncio.to_thread(is_stored_classification_reusable, current)
         except TimeoutError:
             reusable = False
         if reusable:
@@ -405,7 +374,7 @@ async def _ensure_classification(
             )
         if current.status == SUCCEEDED:
             try:
-                reusable = await asyncio.to_thread(_stored_result_is_reusable, current)
+                reusable = await asyncio.to_thread(is_stored_classification_reusable, current)
             except TimeoutError:
                 await wait_for_retry()
                 continue

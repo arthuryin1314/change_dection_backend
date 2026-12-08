@@ -1049,12 +1049,21 @@ def test_timed_out_task_protects_model_until_worker_confirms_cleanup(inference_e
     assert not recovered["cleanup_pending"]
     deletion = env.client.delete(model_url)
     assert deletion.status_code == (409 if other_success else 200), deletion.text
+    assert status(env, task_id)["failure"] == failed["failure"]
     if other_success:
         assert deletion.json()["data"]["versions"][0]["accounts"] == [{
             "scope": "self", "records": [{"record_type": "binary_change_history", "count": 1}],
         }]
         assert result(env, other_id)["source"]["model"]["version_id"] == model["version_id"]
-    assert status(env, task_id)["failure"] == failed["failure"]
+        retry = submit(env, request)
+        assert retry["task_id"] == task_id
+        assert retry["status"] == "QUEUED"
+        assert retry["failure"] is None
+        assert retry["started_at"] is None
+        assert retry["finished_at"] is None
+        runtime.failure = None
+        assert asyncio.run(worker.run_once())
+        assert result(env, task_id)["source"]["model"]["version_id"] == model["version_id"]
 
 
 def test_account_closure_keeps_version_protected_until_failed_container_is_cleaned(inference_env, monkeypatch):
