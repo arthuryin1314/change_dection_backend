@@ -64,12 +64,12 @@ class InferenceWorker:
                     await self._blocking(self._cleanup, job.container_name)
                     row = await db.get(ClassificationResult, job.result_id)
                     if row.status == "SUCCEEDED":
-                        job.status, job.finished_at = "SUCCEEDED", datetime.now(timezone.utc)
+                        job.record_success()
                         await db.commit()
                         continue
                     await self._blocking(self._remove_result, job.result_id)
-                    if job.status in ("FAILED", "TIMEOUT"):
-                        job.finished_at, job.version_id = datetime.now(timezone.utc), None
+                    if job.has_failed:
+                        job.finish_cleanup()
                         await db.commit()
                     else:
                         await self._fail(db, job, RuntimeFailure("WORKER_INTERRUPTED", "推理 Worker 已中断，容器清理后可重新提交"))
@@ -84,11 +84,8 @@ class InferenceWorker:
             if job.status == "RUNNING":
                 await self._fail(db, job, interrupted, cleaned=False)
             raise
-        if job.status == "SUCCEEDED":
-            job.finished_at = datetime.now(timezone.utc)
-            await db.commit()
-        elif job.status in ("FAILED", "TIMEOUT"):
-            job.finished_at, job.version_id = datetime.now(timezone.utc), None
+        if job.status == "SUCCEEDED" or job.has_failed:
+            job.finish_cleanup()
             await db.commit()
         else:
             await self._fail(db, job, interrupted)
@@ -170,7 +167,7 @@ class InferenceWorker:
             else:
                 await self._publish_classification(workspace, row, report)
             await self._blocking(self._remove_workspace, name)
-            job.status, job.finished_at = "SUCCEEDED", datetime.now(timezone.utc)
+            job.record_success()
             if not binary:
                 row.status, row.completed_at, row.failure_detail = "SUCCEEDED", job.finished_at, None
             await db.commit()
@@ -233,10 +230,7 @@ class InferenceWorker:
             }))
         else:
             logger.warning("推理任务失败 job=%s code=%s: %r", job.id, code, error)
-        job.failure = failure
-        job.status = "TIMEOUT" if code == "TIMEOUT" else "FAILED"
-        if cleaned:
-            job.finished_at, job.version_id = datetime.now(timezone.utc), None
+        job.record_failure(failure, cleaned=cleaned)
         if not binary:
             row = await db.get(ClassificationResult, job.result_id)
             row.status, row.failure_detail, row.completed_at = (
