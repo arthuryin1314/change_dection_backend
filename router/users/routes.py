@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Path, Request
 from fastapi.responses import JSONResponse
 from passlib.exc import PasswordValueError
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette import status
@@ -245,11 +245,20 @@ async def change_phone(
     if await get_user_by_telNum(db, context.phone) is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail='手机号已被占用')
 
-    # Release the read transaction before calling PNVS and consuming the result on a separate connection.
+    # Release the authentication read transaction before calling PNVS.
     await db.rollback()
     service: SmsVerificationService = request.app.state.sms_verification
     try:
         result = await service.verify(context, user_data.request_id, user_data.code)
+        # The account may have changed while PNVS was verifying the code.
+        async with db.begin():
+            latest = (await db.execute(
+                select(User.token_version, User.phone_binding_version).where(User.id == user_id)
+            )).one_or_none()
+        if latest is None or latest.token_version != token_version:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail='token过期或无效')
+        if latest.phone_binding_version != context.binding_version:
+            raise SmsVerificationError(SmsFailure.REAPPLY)
         await service.consume(context, user_data.request_id, result)
     except SmsVerificationError as exc:
         return _sms_error_response(exc)

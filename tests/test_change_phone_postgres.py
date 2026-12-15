@@ -264,6 +264,14 @@ def test_change_phone_rechecks_account_after_starting_verification(account_datab
         assert response.json()["data"] == {"error_code": "reapply"}
     assert _binding(sessions, user_id) == before
 
+    if change == "binding_only":
+        async def read_sms_status():
+            async with sessions() as db:
+                return await db.scalar(text("SELECT status FROM sms_verifications WHERE request_id = :request_id"),
+                                       {"request_id": payload["request_id"]})
+
+        assert asyncio.run(read_sms_status()) == "verified"
+
 
 def test_change_phone_two_requests_cannot_consume_one_sms_twice(account_database):
     client, _, _, sessions = account_database
