@@ -36,10 +36,7 @@ class RegistrationSmsRequest(BaseModel):
     @field_validator("telNum", mode="before")
     @classmethod
     def validate_tel_num(cls, value) -> str:
-        value = _strip_required(value, "电话号码")
-        if not re.fullmatch(r"1[3-9][0-9]{9}", value):
-            raise ValueError("手机号格式不正确")
-        return value
+        return _strip_required(value, "电话号码")
 
 
 class UserRequest(RegistrationSmsRequest):

@@ -51,6 +51,13 @@ def _retry_after(retry_at: datetime) -> int:
     return max(0, ceil((retry_at - datetime.now(timezone.utc)).total_seconds()))
 
 
+def _registration_context(phone: str) -> SmsContext:
+    try:
+        return SmsContext(SmsPurpose.REGISTRATION, phone)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=f'telNum: {exc}') from None
+
+
 def _sms_error_response(exc: SmsVerificationError) -> JSONResponse:
     code, message = _SMS_ERRORS[exc.reason]
     data: dict[str, str | int] = {'error_code': exc.reason.value}
@@ -100,8 +107,9 @@ async def send_registration_sms(
     request: Request,
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> JSONResponse:
+    context = _registration_context(user_data.telNum)
     async with db.begin():
-        if await get_user_by_telNum(db, user_data.telNum) is not None:
+        if await get_user_by_telNum(db, context.phone) is not None:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail='手机号已被注册')
 
     try:
@@ -111,7 +119,7 @@ async def send_registration_sms(
 
     service: SmsVerificationService = request.app.state.sms_verification
     try:
-        receipt = await service.send(SmsContext(SmsPurpose.REGISTRATION, user_data.telNum), source=source)
+        receipt = await service.send(context, source=source)
     except SmsVerificationError as exc:
         return _sms_error_response(exc)
 
@@ -129,8 +137,8 @@ async def register_user(
     request: Request,
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> JSONResponse:
+    context = _registration_context(user_data.telNum)
     service: SmsVerificationService = request.app.state.sms_verification
-    context = SmsContext(SmsPurpose.REGISTRATION, user_data.telNum)
     try:
         result = await service.verify(context, user_data.request_id, user_data.code)
         await service.consume(context, user_data.request_id, result)
