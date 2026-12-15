@@ -5,11 +5,20 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Request
 from fastapi.responses import JSONResponse
-from sqlalchemy.exc import IntegrityError
+from passlib.exc import PasswordValueError
+from sqlalchemy import update
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette import status
 
-from schemas.users import RegistrationSmsRequest, UserRequest, UserLoginRequest, UserUpdateRequest, UserUpdatePassword
+from schemas.users import (
+    ChangePhoneRequest,
+    SmsPhoneRequest,
+    UserLoginRequest,
+    UserRequest,
+    UserUpdatePassword,
+    UserUpdateRequest,
+)
 from config.db_config import get_db
 from crud.users import (
     check_old_password,
@@ -51,9 +60,11 @@ def _retry_after(retry_at: datetime) -> int:
     return max(0, ceil((retry_at - datetime.now(timezone.utc)).total_seconds()))
 
 
-def _registration_context(phone: str) -> SmsContext:
+def _sms_context(purpose: SmsPurpose, phone: str, user: User | None = None) -> SmsContext:
     try:
-        return SmsContext(SmsPurpose.REGISTRATION, phone)
+        if user is None:
+            return SmsContext(purpose, phone)
+        return SmsContext(purpose, phone, user.id, user.phone_binding_version)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=f'telNum: {exc}') from None
 
@@ -103,15 +114,19 @@ async def promote_user_to_admin(
 
 @router.post('/register/sms', summary='发送注册短信验证码')
 async def send_registration_sms(
-    user_data: RegistrationSmsRequest,
+    user_data: SmsPhoneRequest,
     request: Request,
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> JSONResponse:
-    context = _registration_context(user_data.telNum)
+    context = _sms_context(SmsPurpose.REGISTRATION, user_data.telNum)
     async with db.begin():
         if await get_user_by_telNum(db, context.phone) is not None:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail='手机号已被注册')
 
+    return await _send_sms(request, context)
+
+
+async def _send_sms(request: Request, context: SmsContext) -> JSONResponse:
     try:
         source = source_from_request(request)
     except ValueError:
@@ -137,7 +152,7 @@ async def register_user(
     request: Request,
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> JSONResponse:
-    context = _registration_context(user_data.telNum)
+    context = _sms_context(SmsPurpose.REGISTRATION, user_data.telNum)
     service: SmsVerificationService = request.app.state.sms_verification
     try:
         result = await service.verify(context, user_data.request_id, user_data.code)
@@ -195,6 +210,74 @@ async def update_user_info(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="用户不存在")
     await db.commit()
     return success_response(message='更新用户信息成功', data=_user_profile(new_user))
+
+
+@router.post('/changePhone/sms', summary='发送换号短信验证码')
+async def send_change_phone_sms(
+    user_data: SmsPhoneRequest,
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> JSONResponse:
+    context = _sms_context(SmsPurpose.CHANGE_PHONE, user_data.telNum, current_user)
+    if await get_user_by_telNum(db, context.phone) is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail='手机号已被占用')
+
+    await db.rollback()
+    return await _send_sms(request, context)
+
+
+@router.put('/changePhone', summary='更换登录手机号')
+async def change_phone(
+    user_data: ChangePhoneRequest,
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> JSONResponse:
+    context = _sms_context(SmsPurpose.CHANGE_PHONE, user_data.telNum, current_user)
+    user_id, token_version, password_hash = current_user.id, current_user.token_version, current_user.password
+    try:
+        password_matches = verify_password(user_data.oldPassword, password_hash)
+    except PasswordValueError:
+        password_matches = False
+    if not password_matches:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='当前密码错误')
+    if await get_user_by_telNum(db, context.phone) is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail='手机号已被占用')
+
+    # Release the read transaction before calling PNVS and consuming the result on a separate connection.
+    await db.rollback()
+    service: SmsVerificationService = request.app.state.sms_verification
+    try:
+        result = await service.verify(context, user_data.request_id, user_data.code)
+        await service.consume(context, user_data.request_id, result)
+    except SmsVerificationError as exc:
+        return _sms_error_response(exc)
+
+    retry = {'error_code': SmsFailure.REAPPLY.value}
+    try:
+        async with db.begin():
+            user = await db.get(User, user_id, populate_existing=True, with_for_update=True)
+            if user is None or user.token_version != token_version:
+                raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail='token过期或无效')
+            if user.password != password_hash or user.phone_binding_version != context.binding_version:
+                return _sms_error_response(SmsVerificationError(SmsFailure.REAPPLY))
+            if await get_user_by_telNum(db, context.phone) is not None:
+                return api_response(409, '手机号已被占用，请重新获取短信验证码', retry)
+            changed = await db.execute(
+                update(User).where(User.id == user_id)
+                .values(phone=context.phone, phone_verified_at=datetime.now(timezone.utc))
+                .returning(User).execution_options(populate_existing=True)
+            )
+            user = changed.scalar_one()
+    except SQLAlchemyError as exc:
+        # The SMS result was consumed before this transaction and must be obtained again after rollback.
+        if isinstance(exc, IntegrityError) and getattr(exc.orig, 'sqlstate', None) == '23505':
+            return api_response(409, '手机号已被占用，请重新获取短信验证码', retry)
+        logger.error('换号事务失败，异常类型 %s', type(exc).__name__)
+        return api_response(500, '换号失败，请重新获取短信验证码', retry)
+
+    return success_response(message='登录手机号更换成功', data=_user_profile(user))
 
 
 @router.put('/updatePassword', summary='更新用户密码')

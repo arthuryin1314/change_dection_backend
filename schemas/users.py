@@ -13,6 +13,7 @@ def _validate_password_mixed(value: str) -> str:
 
 
 NewPassword = Annotated[str, Field(min_length=6, max_length=20), AfterValidator(_validate_password_mixed)]
+ExistingPassword = Annotated[str, Field(min_length=1, max_length=128)]
 
 
 def _strip_required(value, field_name: str) -> str:
@@ -30,7 +31,7 @@ def _required_no_strip(value, field_name: str) -> str:
     return value
 
 
-class RegistrationSmsRequest(BaseModel):
+class SmsPhoneRequest(BaseModel):
     telNum: str = Field(description="电话号码")
 
     @field_validator("telNum", mode="before")
@@ -39,7 +40,7 @@ class RegistrationSmsRequest(BaseModel):
         return _strip_required(value, "电话号码")
 
 
-class UserRequest(RegistrationSmsRequest):
+class UserRequest(SmsPhoneRequest):
     name: str = Field(min_length=1, max_length=50, description="用户名")
     password: NewPassword = Field(description="密码")
     is_admin: bool = Field(default=False, strict=True, description="注册为管理员")
@@ -54,7 +55,7 @@ class UserRequest(RegistrationSmsRequest):
 
 class UserLoginRequest(BaseModel):
     telNum: str = Field(..., min_length=11, max_length=11, description="电话号码")
-    password: str = Field(..., min_length=1, max_length=128, description="密码")
+    password: ExistingPassword = Field(description="密码")
 
     @field_validator("telNum", mode="before")
     @classmethod
@@ -81,8 +82,21 @@ class UserUpdateRequest(BaseModel):
         return _strip_required(value, "用户名")
 
 
+class ChangePhoneRequest(SmsPhoneRequest):
+    model_config = ConfigDict(extra="forbid")
+
+    oldPassword: ExistingPassword = Field(description="当前密码")
+    request_id: str = Field(description="短信请求标识")
+    code: str = Field(description="短信验证码")
+
+    @field_validator("oldPassword", mode="before")
+    @classmethod
+    def validate_old_password(cls, value) -> str:
+        return _required_no_strip(value, "当前密码")
+
+
 class UserUpdatePassword(BaseModel):
-    oldPassword: str = Field(..., min_length=1, max_length=128, description="旧密码")
+    oldPassword: ExistingPassword = Field(description="旧密码")
     password: NewPassword = Field(description="新密码")
 
     @field_validator("oldPassword", mode="before")
