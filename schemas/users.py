@@ -1,7 +1,7 @@
 import re
 from typing import Annotated
 
-from pydantic import AfterValidator, BaseModel, Field, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 _MOBILE_RE = re.compile(r"^1[3-9]\d{9}$")
 
@@ -69,21 +69,14 @@ class UserLoginRequest(BaseModel):
 
 
 class UserUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     username: str = Field(..., min_length=1, max_length=50, description="用户名")
-    telNum: str = Field(..., min_length=11, max_length=11, description="电话号码")
 
     @field_validator("username", mode="before")
     @classmethod
     def validate_name(cls, value) -> str:
         return _strip_required(value, "用户名")
-
-    @field_validator("telNum", mode="before")
-    @classmethod
-    def validate_tel_num(cls, value) -> str:
-        value = _strip_required(value, "电话号码")
-        if not _MOBILE_RE.fullmatch(value):
-            raise ValueError("手机号格式不正确")
-        return value
 
 
 class UserUpdatePassword(BaseModel):

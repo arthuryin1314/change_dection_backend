@@ -32,6 +32,7 @@ def _user_profile(user: User) -> dict[str, int | str | bool]:
         'id': user.id,
         'username': user.username,
         'telNum': user.phone,
+        'phone_verified': user.phone_verified_at is not None,
         'is_admin': user.is_admin,
     }
 

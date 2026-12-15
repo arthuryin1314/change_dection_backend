@@ -64,16 +64,15 @@ async def create_token(db:AsyncSession,user_id:int):
     return create_access_token(user.id, user.token_version)
 
 
-async def update_user_info(db:AsyncSession,user_info:UserUpdateRequest,user_id:int):
-    query = select(User).where(User.id == user_id)
-    result = await db.execute(query)
-    user = result.scalar_one_or_none()
-    if user:
-        user.username = user_info.username
-        user.phone = user_info.telNum
-        await db.flush()
-        return user
-    return None
+async def update_user_info(db: AsyncSession, user_info: UserUpdateRequest, user_id: int) -> User | None:
+    stmt = (
+        update(User)
+        .where(User.id == user_id)
+        .values(username=user_info.username)
+        .returning(User)
+        .execution_options(populate_existing=True)
+    )
+    return (await db.execute(stmt)).scalar_one_or_none()
 
 
 async def check_old_password(
