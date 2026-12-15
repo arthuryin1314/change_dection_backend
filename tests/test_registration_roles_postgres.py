@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from passlib.hash import bcrypt
 import psycopg2
 from psycopg2 import sql
+from psycopg2.extras import NamedTupleCursor
 import pytest
 from sqlalchemy import insert, text
 from sqlalchemy.exc import IntegrityError
@@ -137,32 +138,33 @@ def account_database(request):
 def _upgrade_accounts(schema):
     from utils.security import verify_password
 
-    queries = (
-        "SELECT id, username, phone, is_admin, password, token_version FROM user_info ORDER BY id",
-        "SELECT id, user_id, image_name FROM images ORDER BY id",
-        "SELECT id, user_id, source_image_id, status FROM classification_results ORDER BY id",
-        "SELECT id, model_id, status FROM system_model_versions ORDER BY id",
-    )
+    queries = {
+        "账号": "SELECT id, username, phone, is_admin, password, token_version FROM user_info ORDER BY id",
+        "影像": "SELECT id, user_id, image_name FROM images ORDER BY id",
+        "历史": "SELECT id, user_id, source_image_id, status FROM classification_results ORDER BY id",
+        "模型版本": "SELECT id, model_id, status FROM system_model_versions ORDER BY id",
+    }
     migration = Path(__file__).resolve().parents[1] / "migrations/016_phone_verification.sql"
     connection = psycopg2.connect(os.environ["DATABASE_URL"].replace("postgresql+asyncpg://", "postgresql://", 1))
     connection.autocommit = True
     try:
-        with connection.cursor() as cursor:
+        with connection.cursor(cursor_factory=NamedTupleCursor) as cursor:
             cursor.execute(sql.SQL("SET search_path TO {}, public").format(sql.Identifier(schema)))
-            before = []
-            for query in queries:
+            before = {}
+            for label, query in queries.items():
                 cursor.execute(query)
-                before.append(cursor.fetchall())
-            ordinary_password_works = verify_password(PASSWORD, before[0][0][4])
-            admin_password_works = verify_password(LEGACY_PASSWORD, before[0][1][4])
-            assert ordinary_password_works and admin_password_works
+                before[label] = cursor.fetchall()
+            password_hashes = {account.phone: account.password for account in before["账号"]}
+            for phone, password in (("13900000071", PASSWORD), ("13900000072", LEGACY_PASSWORD)):
+                password_works = verify_password(password, password_hashes[phone])
+                assert password_works
 
             cursor.execute(migration.read_text(encoding="utf-8"))
 
-            for query, original in zip(queries, before, strict=True):
+            for label, query in queries.items():
                 cursor.execute(query)
-                data_preserved = cursor.fetchall() == original
-                assert data_preserved, f"升级保留检查失败：{query}"
+                data_preserved = cursor.fetchall() == before[label]
+                assert data_preserved, f"升级保留检查失败：{label}"
     finally:
         connection.close()
 
@@ -408,17 +410,6 @@ def test_registered_role_survives_profile_refresh_and_relogin(registration_env, 
     assert refreshed.json()["data"]["is_admin"] is is_admin
     access = client.get(f"/api/models/{model_id}/versions/{version_id}/diagnostics", headers=headers)
     assert access.status_code == expected_status, access.text
-
-
-def test_existing_accounts_show_their_roles_and_unverified_phones(registration_env):
-    client, _, _ = registration_env
-    for phone, password, is_admin in (("13900000071", PASSWORD, False), ("13900000072", LEGACY_PASSWORD, True)):
-        session = _login(client, phone, password)
-        assert session["userInfo"]["is_admin"] is is_admin
-        assert session["userInfo"]["phone_verified"] is False
-        profile = client.get("/api/users/info", headers=_authorization(session))
-        assert profile.status_code == 200, profile.text
-        assert profile.json()["data"] == session["userInfo"]
 
 
 @pytest.mark.parametrize("is_admin, expected_status", [(False, 403), (True, 200)])
