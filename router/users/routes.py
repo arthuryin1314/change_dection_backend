@@ -1,11 +1,15 @@
+from datetime import datetime, timezone
+import logging
+from math import ceil
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Path
+from fastapi import APIRouter, Depends, HTTPException, Path, Request
+from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette import status
 
-from schemas.users import UserRequest, UserLoginRequest, UserUpdateRequest, UserUpdatePassword
+from schemas.users import RegistrationSmsRequest, UserRequest, UserLoginRequest, UserUpdateRequest, UserUpdatePassword
 from config.db_config import get_db
 from crud.users import (
     check_old_password,
@@ -20,11 +24,39 @@ from crud.users import (
 )
 from models.users import User
 from router.users.account_closure import close_account
+from services.sms_verification import (
+    SmsContext,
+    SmsFailure,
+    SmsPurpose,
+    SmsVerificationError,
+    SmsVerificationService,
+    source_from_request,
+)
 from utils.get_user_by_token import get_current_user
-from utils.response import success_response
+from utils.response import api_response, success_response
 from utils.security import verify_password
 
 router = APIRouter(prefix='/api/users', tags=['users'])
+logger = logging.getLogger(__name__)
+
+_SMS_ERRORS = {
+    SmsFailure.WAIT: (429, '请等待倒计时结束后重试'),
+    SmsFailure.INCORRECT_CODE: (400, '短信验证码不正确'),
+    SmsFailure.REAPPLY: (400, '请重新获取短信验证码'),
+    SmsFailure.UNAVAILABLE: (503, '短信验证暂时不可用，请稍后重试'),
+}
+
+
+def _retry_after(retry_at: datetime) -> int:
+    return max(0, ceil((retry_at - datetime.now(timezone.utc)).total_seconds()))
+
+
+def _sms_error_response(exc: SmsVerificationError) -> JSONResponse:
+    code, message = _SMS_ERRORS[exc.reason]
+    data: dict[str, str | int] = {'error_code': exc.reason.value}
+    if exc.retry_at is not None:
+        data['retry_after'] = _retry_after(exc.retry_at)
+    return api_response(code, message, data)
 
 
 def _user_profile(user: User) -> dict[str, int | str | bool]:
@@ -62,15 +94,60 @@ async def promote_user_to_admin(
     return success_response(message='用户已升级为管理员')
 
 
-@router.post('/register', summary='注册用户')
-async def register_user(user_data: UserRequest, db: AsyncSession = Depends(get_db)):
+@router.post('/register/sms', summary='发送注册短信验证码')
+async def send_registration_sms(
+    user_data: RegistrationSmsRequest,
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> JSONResponse:
+    async with db.begin():
+        if await get_user_by_telNum(db, user_data.telNum) is not None:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail='手机号已被注册')
+
     try:
-        user = await create_user(db, user_data)
-        token = await create_token(db, user.id)
-        await db.commit()
-    except IntegrityError:
-        await db.rollback()
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="用户名或手机号已被注册")
+        source = source_from_request(request)
+    except ValueError:
+        return _sms_error_response(SmsVerificationError(SmsFailure.UNAVAILABLE))
+
+    service: SmsVerificationService = request.app.state.sms_verification
+    try:
+        receipt = await service.send(SmsContext(SmsPurpose.REGISTRATION, user_data.telNum), source=source)
+    except SmsVerificationError as exc:
+        return _sms_error_response(exc)
+
+    return success_response(message='短信验证码已发送', data={
+        'request_id': receipt.request_id,
+        'masked_phone': receipt.masked_phone,
+        'sign': receipt.sign,
+        'retry_after': _retry_after(receipt.retry_at),
+    })
+
+
+@router.post('/register', summary='注册用户')
+async def register_user(
+    user_data: UserRequest,
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> JSONResponse:
+    service: SmsVerificationService = request.app.state.sms_verification
+    context = SmsContext(SmsPurpose.REGISTRATION, user_data.telNum)
+    try:
+        result = await service.verify(context, user_data.request_id, user_data.code)
+        await service.consume(context, user_data.request_id, result)
+    except SmsVerificationError as exc:
+        return _sms_error_response(exc)
+
+    try:
+        async with db.begin():
+            user = await create_user(db, user_data, phone_verified_at=datetime.now(timezone.utc))
+            token = await create_token(db, user.id)
+    except Exception as exc:
+        # The SMS result has already been consumed in a separate transaction.
+        data = {'error_code': SmsFailure.REAPPLY.value}
+        if isinstance(exc, IntegrityError) and getattr(exc.orig, 'sqlstate', None) == '23505':
+            return api_response(409, '用户名或手机号已被注册，请重新获取短信验证码', data)
+        logger.error('注册事务失败，异常类型 %s', type(exc).__name__)
+        return api_response(500, '注册失败，请重新获取短信验证码', data)
 
     return success_response(message='注册成功', data={
         'token': token,

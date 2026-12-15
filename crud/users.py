@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from sqlalchemy.ext.asyncio import AsyncSession
 from models.users import User
 from sqlalchemy import select, update
@@ -42,10 +44,11 @@ async def promote_user(db: AsyncSession, user_id: int) -> bool:
     return True
 
 
-async def create_user(db:AsyncSession,user_data:UserRequest):
+async def create_user(db: AsyncSession, user_data: UserRequest, *, phone_verified_at: datetime) -> User:
     hashed_password = get_password_hash(user_data.password)
     user = User(
         username=user_data.name, password=hashed_password, phone=user_data.telNum, is_admin=user_data.is_admin,
+        phone_verified_at=phone_verified_at,
     )
     db.add(user)
     await db.flush()

@@ -30,24 +30,29 @@ def _required_no_strip(value, field_name: str) -> str:
     return value
 
 
-class UserRequest(BaseModel):
-    name: str = Field(..., min_length=1, max_length=50, description="用户名")
-    telNum: str = Field(..., min_length=11, max_length=11, description="电话号码")
-    password: NewPassword = Field(description="密码")
-    is_admin: bool = Field(default=False, strict=True, description="注册为管理员")
-
-    @field_validator("name", mode="before")
-    @classmethod
-    def validate_name(cls, value) -> str:
-        return _strip_required(value, "用户名")
+class RegistrationSmsRequest(BaseModel):
+    telNum: str = Field(description="电话号码")
 
     @field_validator("telNum", mode="before")
     @classmethod
     def validate_tel_num(cls, value) -> str:
         value = _strip_required(value, "电话号码")
-        if not _MOBILE_RE.fullmatch(value):
+        if not re.fullmatch(r"1[3-9][0-9]{9}", value):
             raise ValueError("手机号格式不正确")
         return value
+
+
+class UserRequest(RegistrationSmsRequest):
+    name: str = Field(min_length=1, max_length=50, description="用户名")
+    password: NewPassword = Field(description="密码")
+    is_admin: bool = Field(default=False, strict=True, description="注册为管理员")
+    request_id: str = Field(description="短信请求标识")
+    code: str = Field(description="短信验证码")
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def validate_name(cls, value) -> str:
+        return _strip_required(value, "用户名")
 
 
 class UserLoginRequest(BaseModel):

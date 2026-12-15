@@ -1,12 +1,18 @@
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from functools import partial
+from ipaddress import ip_address
 import os
 from pathlib import Path
 import time
+from threading import Barrier
 from uuid import uuid4
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+import httpx
 from passlib.hash import bcrypt
 import psycopg2
 from psycopg2 import sql
@@ -17,6 +23,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 from sqlalchemy.schema import CreateSchema, DropSchema
+
+from tests.test_sms_verification_postgres import CODE, FakePnvs, configure_fake_pnvs
 
 
 pytestmark = pytest.mark.skipif(
@@ -34,26 +42,33 @@ def registration_env(account_database):
 
 
 @pytest.fixture
-def account_database(request):
+def account_database(request, monkeypatch):
     from config.db_config import get_db
     from models.Base import Base
     from models.classification_results import ClassificationResult
     from models.images import BoundaryFile, Image
     from models.ml_models import MLModel
+    from models.sms_verification import SmsSendCooldown, SmsVerification
     from models.system_models import ModelBuildAttempt, SystemModel, SystemModelVersion
     from models.users import User
     from router import identification_results, ml_models, users
     from router.image import images
+    from services.sms_verification import SmsVerificationService
     from utils.exception_handler import register_exception_handlers
     from utils.security import get_password_hash
 
-    use_migration = getattr(request, "param", "orm") == "migration"
+    database_mode = getattr(request, "param", "orm")
+    use_migration = database_mode == "migration"
     schema = "registration_roles_" + uuid4().hex
     engine = create_async_engine(
         os.environ["DATABASE_URL"], poolclass=NullPool,
         connect_args={"server_settings": {"search_path": f"{schema}, public"}},
     )
     sessions = async_sessionmaker(engine, expire_on_commit=False)
+    configure_fake_pnvs(monkeypatch)
+    if database_mode == "sms_unconfigured":
+        monkeypatch.delenv("SMS_VERIFICATION_HMAC_KEY")
+    pnvs = FakePnvs()
 
     async def prepare_database():
         tables = [
@@ -78,6 +93,7 @@ def account_database(request):
                 """))
             else:
                 tables.insert(0, User.__table__)
+                tables.extend([SmsSendCooldown.__table__, SmsVerification.__table__])
             await connection.run_sync(
                 Base.metadata.create_all, tables=tables, checkfirst=False,
             )
@@ -118,7 +134,14 @@ def account_database(request):
         finally:
             await engine.dispose()
 
-    app = FastAPI()
+    @asynccontextmanager
+    async def lifespan(app):
+        async with httpx.AsyncClient(transport=httpx.MockTransport(pnvs)) as http:
+            app.state.sms_verification = SmsVerificationService(sessions, http)
+            yield
+
+    app = FastAPI(lifespan=lifespan)
+    app.state.pnvs = pnvs
     app.include_router(users.router)
     app.include_router(ml_models.router)
     app.include_router(images.router)
@@ -129,7 +152,7 @@ def account_database(request):
         model_id, version_id = asyncio.run(prepare_database())
         if use_migration:
             _upgrade_accounts(schema)
-        with TestClient(app) as client:
+        with TestClient(app, client=("192.0.2.10", 50000)) as client:
             yield client, model_id, version_id, sessions
     finally:
         asyncio.run(cleanup_database())
@@ -144,7 +167,7 @@ def _upgrade_accounts(schema):
         "历史": "SELECT id, user_id, source_image_id, status FROM classification_results ORDER BY id",
         "模型版本": "SELECT id, model_id, status FROM system_model_versions ORDER BY id",
     }
-    migration = Path(__file__).resolve().parents[1] / "migrations/016_phone_verification.sql"
+    migrations = Path(__file__).resolve().parents[1] / "migrations"
     connection = psycopg2.connect(os.environ["DATABASE_URL"].replace("postgresql+asyncpg://", "postgresql://", 1))
     connection.autocommit = True
     try:
@@ -159,7 +182,8 @@ def _upgrade_accounts(schema):
                 password_works = verify_password(password, password_hashes[phone])
                 assert password_works
 
-            cursor.execute(migration.read_text(encoding="utf-8"))
+            for migration in ("016_phone_verification.sql", "017_sms_verification.sql"):
+                cursor.execute((migrations / migration).read_text(encoding="utf-8"))
 
             for label, query in queries.items():
                 cursor.execute(query)
@@ -169,25 +193,277 @@ def _upgrade_accounts(schema):
         connection.close()
 
 
-def test_original_registration_sessions_have_the_selected_permissions(registration_env):
+def test_legacy_registration_without_sms_cannot_create_an_account(registration_env):
+    client, _, _ = registration_env
+    phone = "13900000081"
+    payload = {"name": "旧版注册", "telNum": phone, "password": PASSWORD}
+    for fields in ({}, {"request_id": uuid4().hex}, {"code": CODE}):
+        registration = client.post("/api/users/register", json={**payload, **fields})
+        assert registration.status_code == 422
+        assert registration.json()["data"] is None
+    login = client.post("/api/users/login", json={"telNum": phone, "password": PASSWORD})
+    assert login.status_code == 400
+
+
+def test_registration_sms_returns_only_public_details_and_honors_source_cooldown(registration_env):
+    client, _, _ = registration_env
+    phone = "13900000081"
+    sent = client.post("/api/users/register/sms", json={"telNum": phone})
+    assert sent.status_code == 200, sent.text
+    details = sent.json()["data"]
+    assert details == {
+        "request_id": details["request_id"], "masked_phone": "139****0081",
+        "sign": "隔离签名", "retry_after": details["retry_after"],
+    }
+    assert len(details["request_id"]) == 32
+    assert 0 < details["retry_after"] <= 60
+    assert phone not in sent.text
+
+    blocked = client.post("/api/users/register/sms", json={"telNum": "13900000082"}, headers={
+        "X-Forwarded-For": "203.0.113.1",
+    })
+    assert blocked.status_code == 429
+    assert blocked.json()["data"]["error_code"] == "wait"
+    assert 0 < blocked.json()["data"]["retry_after"] <= details["retry_after"]
+    assert len(client.app.state.pnvs.calls) == 1
+
+
+@pytest.mark.parametrize("account_database", ["orm", "migration"], indirect=True)
+def test_registration_requires_the_correct_code_and_logs_in_with_a_verified_phone(registration_env):
+    client, _, _ = registration_env
+    phone = "13900000081"
+    payload = {
+        "name": "短信注册", "telNum": phone, "password": PASSWORD,
+        "request_id": _send_registration_sms(client, phone),
+    }
+    rejected = client.post("/api/users/register", json={**payload, "code": "999999"})
+    assert rejected.status_code == 400
+    assert rejected.json()["data"] == {"error_code": "incorrect_code"}
+    login = client.post("/api/users/login", json={"telNum": phone, "password": PASSWORD})
+    assert login.status_code == 400
+
+    registered = client.post("/api/users/register", json={**payload, "code": CODE})
+    assert registered.status_code == 200, registered.text
+    assert registered.json()["data"]["userInfo"]["phone_verified"] is True
+
+
+def test_registration_validates_name_phone_and_role_before_using_the_code(registration_env):
+    client, _, _ = registration_env
+    phone = "13900000081"
+    invalid_phone = client.post("/api/users/register/sms", json={"telNum": "1390000008１"})
+    assert invalid_phone.status_code == 422
+    payload = {
+        "name": "合法注册", "telNum": phone, "password": PASSWORD, "code": CODE,
+        "request_id": _send_registration_sms(client, phone),
+    }
+    for invalid in ({"name": " "}, {"name": "字" * 51}, {"telNum": "1390000008１"}, {"is_admin": "true"}):
+        denied = client.post("/api/users/register", json={**payload, **invalid})
+        assert denied.status_code == 422
+        assert denied.json()["data"] is None
+    assert [action for action, _ in client.app.state.pnvs.calls] == ["SendSmsVerifyCode"]
+    assert client.post("/api/users/register", json=payload).status_code == 200
+
+
+def _send_registration_sms(client, phone):
+    sent = client.post("/api/users/register/sms", json={"telNum": phone})
+    assert sent.status_code == 200, sent.text
+    return sent.json()["data"]["request_id"]
+
+
+def _execute_isolated_sql(sessions, statement, **values):
+    async def execute():
+        async with sessions.begin() as db:
+            await db.execute(text(statement), values)
+
+    asyncio.run(execute())
+
+
+def test_registration_rejects_cross_number_cross_purpose_and_expired_codes(account_database):
+    from services.sms_verification import SmsContext, SmsPurpose
+
+    client, _, _, sessions = account_database
+    phone, other = "13900000081", "13900000082"
+    request_id = _send_registration_sms(client, phone)
+    payload = {"name": "手机号核验", "password": PASSWORD, "code": CODE}
+
+    original = _login(client, "13900000071")
+    binding = SmsContext(SmsPurpose.BIND_PHONE, other, account_id=original["userInfo"]["id"], binding_version=1)
+    alternate = client.portal.call(partial(
+        client.app.state.sms_verification.send, binding, source=ip_address("192.0.2.11"),
+    ))
+    for challenge in (alternate.request_id, request_id):
+        rejected = client.post("/api/users/register", json={**payload, "telNum": other, "request_id": challenge})
+        assert rejected.status_code == 400
+        assert rejected.json()["data"] == {"error_code": "reapply"}
+    _execute_isolated_sql(sessions, """
+        UPDATE sms_verifications SET expires_at = clock_timestamp() - interval '1 second'
+        WHERE request_id = :request_id
+    """, request_id=request_id)
+    expired = client.post("/api/users/register", json={**payload, "telNum": phone, "request_id": request_id})
+    assert expired.status_code == 400
+    assert expired.json()["data"] == {"error_code": "reapply"}
+    assert [action for action, _ in client.app.state.pnvs.calls] == ["SendSmsVerifyCode", "SendSmsVerifyCode"]
+    for target in (phone, other):
+        assert client.post("/api/users/login", json={"telNum": target, "password": PASSWORD}).status_code == 400
+
+
+def test_same_number_concurrent_registration_and_replay_keep_the_original_role(registration_env):
+    client, model_id, version_id = registration_env
+    phone = "13900000081"
+    payload = {
+        "name": "并发注册", "telNum": phone, "password": PASSWORD, "code": CODE,
+        "request_id": _send_registration_sms(client, phone),
+    }
+    start = Barrier(2, timeout=10)
+
+    def submit():
+        start.wait()
+        return client.post("/api/users/register", json=payload)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        completed = [pool.submit(submit), pool.submit(submit)]
+        registered, rejected = sorted((task.result() for task in completed), key=lambda response: response.status_code)
+    assert (registered.status_code, rejected.status_code) == (200, 400)
+    assert rejected.json()["data"] == {"error_code": "reapply"}
+
+    replay = client.post("/api/users/register", json={**payload, "name": "试图覆盖", "is_admin": True})
+    assert replay.status_code == 400
+    assert replay.json()["data"] == {"error_code": "reapply"}
+    session = registered.json()["data"]
+    assert session["userInfo"]["is_admin"] is False
+    assert _login(client, phone)["userInfo"] == session["userInfo"]
+    diagnostics = f"/api/models/{model_id}/versions/{version_id}/diagnostics"
+    assert client.get(diagnostics, headers=_authorization(session)).status_code == 403
+
+
+def test_registration_conflicts_preserve_existing_owners(registration_env):
+    client, _, _ = registration_env
+    occupied, new_phone = "13900000071", "13900000081"
+    original = _login(client, occupied)
+    blocked = client.post("/api/users/register/sms", json={"telNum": occupied})
+    assert blocked.status_code == 409
+    assert "手机号已被注册" in blocked.json()["message"]
+    assert not client.app.state.pnvs.calls
+
+    payload = {
+        "name": original["userInfo"]["username"], "telNum": new_phone, "password": PASSWORD,
+        "is_admin": True, "request_id": _send_registration_sms(client, new_phone), "code": CODE,
+    }
+    conflict = client.post("/api/users/register", json=payload)
+    assert conflict.status_code == 409
+    assert conflict.json()["data"] == {"error_code": "reapply"}
+    assert client.post("/api/users/login", json={"telNum": new_phone, "password": PASSWORD}).status_code == 400
+    assert client.get("/api/users/info", headers=_authorization(original)).json()["data"] == original["userInfo"]
+    replay = client.post("/api/users/register", json={**payload, "name": "改用新用户名"})
+    assert replay.status_code == 400
+    assert replay.json()["data"] == {"error_code": "reapply"}
+
+
+def test_consumption_survives_a_deferred_registration_rollback(account_database, monkeypatch, capsys, caplog):
+    from utils import exception
+
+    monkeypatch.setattr(exception, "DEBUG_MODE", True)
+    client, _, _, sessions = account_database
+    phone = "13900000081"
+    original = _login(client, "13900000071")
+    payload = {
+        "name": "注册回滚", "telNum": phone, "password": PASSWORD, "code": CODE,
+        "request_id": _send_registration_sms(client, phone),
+    }
+    _execute_isolated_sql(sessions, """
+        CREATE FUNCTION reject_test_registration() RETURNS trigger AS $$
+        BEGIN RAISE EXCEPTION '模拟注册提交失败'; END;
+        $$ LANGUAGE plpgsql
+    """)
+    _execute_isolated_sql(sessions, """
+        CREATE CONSTRAINT TRIGGER reject_test_registration AFTER INSERT ON user_info
+        DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION reject_test_registration()
+    """)
+
+    rejected = client.post("/api/users/register", json=payload)
+    assert rejected.status_code == 500
+    assert rejected.json()["data"] == {"error_code": "reapply"}
+    assert "重新获取" in rejected.json()["message"]
+    assert client.post("/api/users/login", json={"telNum": phone, "password": PASSWORD}).status_code == 400
+    assert client.get("/api/users/info", headers=_authorization(original)).json()["data"] == original["userInfo"]
+    logs = capsys.readouterr().out + caplog.text
+    assert PASSWORD not in logs + rejected.text
+    assert CODE not in logs + rejected.text
+
+    _execute_isolated_sql(sessions, "DROP TRIGGER reject_test_registration ON user_info")
+    replay = client.post("/api/users/register", json=payload)
+    assert replay.status_code == 400
+    assert replay.json()["data"] == {"error_code": "reapply"}
+    _execute_isolated_sql(sessions, "UPDATE sms_send_cooldowns SET retry_at = clock_timestamp()")
+    new_request = _send_registration_sms(client, phone)
+    assert new_request != payload["request_id"]
+    assert client.post("/api/users/register", json={**payload, "request_id": new_request}).status_code == 200
+
+
+@pytest.mark.parametrize("account_database", ["sms_unconfigured"], indirect=True)
+def test_missing_sms_configuration_keeps_password_login_available(registration_env):
+    client, _, _ = registration_env
+    existing = _login(client, "13900000071")
+    assert existing["userInfo"]["phone_verified"] is False
+    phone = "13900000081"
+    unavailable = client.post("/api/users/register/sms", json={"telNum": phone})
+    assert unavailable.status_code == 503
+    assert unavailable.json()["data"] == {"error_code": "unavailable"}
+    denied = client.post("/api/users/register", json={
+        "name": "无短信配置", "telNum": phone, "password": PASSWORD, "code": CODE, "request_id": uuid4().hex,
+    })
+    assert denied.status_code == 503
+    assert denied.json()["data"] == {"error_code": "unavailable"}
+    assert not client.app.state.pnvs.calls
+
+
+@pytest.mark.parametrize("stage", ["send", "verify"])
+def test_pnvs_failure_recovers_without_exposing_password_or_code(registration_env, stage, caplog):
+    client, _, _ = registration_env
+    phone = "13900000081"
+    pnvs = client.app.state.pnvs
+
+    async def provider_failure(_request):
+        return httpx.Response(503, json={"detail": f"{PASSWORD} {CODE}"})
+
+    if stage == "send":
+        pnvs.send_replies.put_nowait(provider_failure)
+        unavailable = client.post("/api/users/register/sms", json={"telNum": phone})
+        assert 0 < unavailable.json()["data"]["retry_after"] <= 60
+    else:
+        request_id = _send_registration_sms(client, phone)
+        pnvs.verify_replies.put_nowait(provider_failure)
+        payload = {
+            "name": "短信异常恢复", "telNum": phone, "password": PASSWORD, "code": CODE, "request_id": request_id,
+        }
+        unavailable = client.post("/api/users/register", json=payload)
+        assert client.post("/api/users/login", json={"telNum": phone, "password": PASSWORD}).status_code == 400
+        assert client.post("/api/users/register", json=payload).status_code == 200
+    assert unavailable.status_code == 503
+    assert unavailable.json()["data"]["error_code"] == "unavailable"
+    assert PASSWORD not in unavailable.text + caplog.text
+    assert CODE not in unavailable.text + caplog.text
+
+
+@pytest.mark.parametrize("role,expected_status", [
+    ({"is_admin": True}, 200), ({"is_admin": False}, 403), ({}, 403),
+], ids=["admin", "user", "default"])
+def test_original_registration_sessions_have_the_selected_permissions(registration_env, role, expected_status):
     client, model_id, version_id = registration_env
     diagnostics = f"/api/models/{model_id}/versions/{version_id}/diagnostics"
-    for phone, role, expected_status in (
-        ("13900000081", {"is_admin": True}, 200),
-        ("13900000082", {"is_admin": False}, 403),
-        ("13900000083", {}, 403),
-    ):
-        session = _register(client, phone, **role)
-        access = client.get(diagnostics, headers=_authorization(session))
-        assert access.status_code == expected_status, access.text
-        if expected_status == 200:
-            assert access.json()["data"]["version_id"] == version_id
-        assert session["userInfo"]["is_admin"] is (expected_status == 200)
+    session = _register(client, "13900000081", **role)
+    access = client.get(diagnostics, headers=_authorization(session))
+    assert access.status_code == expected_status, access.text
+    if expected_status == 200:
+        assert access.json()["data"]["version_id"] == version_id
+    assert session["userInfo"]["is_admin"] is (expected_status == 200)
+    assert session["userInfo"]["phone_verified"] is True
 
 
-def _register(client, phone, **role):
+def _register(client, phone, *, password=PASSWORD, **role):
     response = client.post("/api/users/register", json={
-        "name": f"用户{phone}", "telNum": phone, "password": PASSWORD, **role,
+        "name": f"用户{phone}", "telNum": phone, "password": password, **role,
+        "request_id": _send_registration_sms(client, phone), "code": CODE,
     })
     assert response.status_code == 200, response.text
     return response.json()["data"]
@@ -203,27 +479,26 @@ def _login(client, phone, password=PASSWORD):
     return response.json()["data"]
 
 
-def test_registration_and_password_change_enforce_the_same_rules(registration_env):
+@pytest.mark.parametrize("candidate,expected", [
+    ("abcd1", 422), ("a" * 20 + "1", 422), ("abcdef", 422), ("123456", 422), ("Abcde１", 422),
+    ("abcde1", 200), ("A" * 19 + "1", 200), (" Ab1! ", 200),
+], ids=["too-short", "too-long", "letters-only", "digits-only", "unicode-digit", "min", "max", "spaces"])
+def test_registration_and_password_change_enforce_the_same_rules(registration_env, candidate, expected):
     client, _, _ = registration_env
     phone = "13900000071"
     headers = _authorization(_login(client, phone))
-    current = PASSWORD
-    for index, (candidate, expected) in enumerate((
-        ("abcd1", 422), ("a" * 20 + "1", 422), ("abcdef", 422), ("123456", 422), ("Abcde１", 422),
-        ("abcde1", 200), ("A" * 19 + "1", 200), (" Ab1! ", 200),
-    )):
-        new_phone = f"1390000009{index}"
-        registered = client.post("/api/users/register", json={
-            "name": f"注册用户{index}", "telNum": new_phone, "password": candidate,
-        })
-        changed = client.put("/api/users/updatePassword", headers=headers, json={
-            "oldPassword": current, "password": candidate,
-        })
-        assert (registered.status_code, changed.status_code) == (expected, expected)
-        if expected == 200:
-            _login(client, new_phone, candidate)
-            current = candidate
-            headers = _authorization(_login(client, phone, current))
+    new_phone = "13900000090"
+    registered = client.post("/api/users/register", json={
+        "name": "注册用户", "telNum": new_phone, "password": candidate,
+        "request_id": _send_registration_sms(client, new_phone), "code": CODE,
+    })
+    changed = client.put("/api/users/updatePassword", headers=headers, json={
+        "oldPassword": PASSWORD, "password": candidate,
+    })
+    assert (registered.status_code, changed.status_code) == (expected, expected)
+    if expected == 200:
+        _login(client, new_phone, candidate)
+        _login(client, phone, candidate)
 
 
 def test_new_password_is_verified_past_bcrypt_byte_limit(registration_env):
@@ -232,10 +507,7 @@ def test_new_password_is_verified_past_bcrypt_byte_limit(registration_env):
     prefix = "A1" + "🔑" * 17
     password = prefix + "🔑"
     different_password = prefix + "🔒"
-    result = client.post("/api/users/register", json={
-        "name": "注册用户", "telNum": phone, "password": password,
-    })
-    assert result.status_code == 200
+    _register(client, phone, password=password)
     _login(client, phone, password)
     incorrect = client.post("/api/users/login", json={"telNum": phone, "password": different_password})
     assert incorrect.status_code == 400
@@ -394,20 +666,22 @@ def test_registered_role_survives_profile_refresh_and_relogin(registration_env, 
     client, model_id, version_id = registration_env
     phone = "13900000081"
     registered = _register(client, phone, is_admin=is_admin)
+    assert registered["userInfo"]["is_admin"] is is_admin
+    assert registered["userInfo"]["phone_verified"] is True
     refreshed = client.get("/api/users/info", headers=_authorization(registered))
     assert refreshed.status_code == 200, refreshed.text
-    assert refreshed.json()["data"]["is_admin"] is is_admin
+    assert refreshed.json()["data"] == registered["userInfo"]
 
     logged_out = client.post("/api/users/logout", headers=_authorization(registered))
     assert logged_out.status_code == 200, logged_out.text
     login = client.post("/api/users/login", json={"telNum": phone, "password": PASSWORD})
     assert login.status_code == 200, login.text
     session = login.json()["data"]
-    assert session["userInfo"]["is_admin"] is is_admin
+    assert session["userInfo"] == registered["userInfo"]
     headers = _authorization(session)
     refreshed = client.get("/api/users/info", headers=headers)
     assert refreshed.status_code == 200, refreshed.text
-    assert refreshed.json()["data"]["is_admin"] is is_admin
+    assert refreshed.json()["data"] == registered["userInfo"]
     access = client.get(f"/api/models/{model_id}/versions/{version_id}/diagnostics", headers=headers)
     assert access.status_code == expected_status, access.text
 
@@ -428,7 +702,7 @@ def test_profile_save_only_accepts_username_and_preserves_model_management_permi
 
     path = "/api/users/updateInfo"
     for extra in (
-        {"telNum": "13900000082"}, {"telNum": phone}, {"phone_verified": True}, {"is_admin": not is_admin},
+        {"telNum": "13900000082"}, {"telNum": phone}, {"phone_verified": False}, {"is_admin": not is_admin},
     ):
         denied = client.put(path, json={"username": "越权提交的用户名", **extra}, headers=headers)
         assert denied.status_code == 422, denied.text
@@ -440,7 +714,7 @@ def test_profile_save_only_accepts_username_and_preserves_model_management_permi
     assert response.status_code == 200, response.text
     expected_profile = {
         "id": session["userInfo"]["id"], "username": "新用户名", "telNum": phone,
-        "phone_verified": False, "is_admin": is_admin,
+        "phone_verified": True, "is_admin": is_admin,
     }
     assert response.json()["data"] == expected_profile
     refreshed = client.get("/api/users/info", headers=headers)

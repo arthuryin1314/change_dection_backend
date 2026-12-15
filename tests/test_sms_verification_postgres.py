@@ -87,11 +87,7 @@ class FakePnvs:
         return httpx.Response(200, json={"Success": True, "Code": "OK", "Model": model})
 
 
-@pytest.fixture
-def sms_database(request, monkeypatch):
-    from models.Base import Base
-    from models.sms_verification import SmsSendCooldown, SmsVerification
-
+def configure_fake_pnvs(monkeypatch):
     monkeypatch.setenv("ALIBABA_CLOUD_ACCESS_KEY_ID", "isolated-test-id")
     monkeypatch.setenv("ALIBABA_CLOUD_ACCESS_KEY_SECRET", "isolated-test-secret")
     monkeypatch.delenv("ALIBABA_CLOUD_SECURITY_TOKEN", raising=False)
@@ -101,6 +97,13 @@ def sms_database(request, monkeypatch):
         monkeypatch.setenv(f"SMS_{purpose}_SIGN", "隔离签名")
         monkeypatch.setenv(f"SMS_{purpose}_TEMPLATE", f"TEST_{purpose}")
 
+
+@pytest.fixture
+def sms_database(request, monkeypatch):
+    from models.Base import Base
+    from models.sms_verification import SmsSendCooldown, SmsVerification
+
+    configure_fake_pnvs(monkeypatch)
     schema = "sms_verification_" + uuid4().hex
     engine_options = {
         "poolclass": NullPool,
