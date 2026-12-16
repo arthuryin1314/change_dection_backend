@@ -118,6 +118,12 @@ def _allow_resend(sessions):
     _execute_isolated_sql(sessions, "UPDATE sms_send_cooldowns SET retry_at = clock_timestamp()")
 
 
+async def _sms_status(sessions, request_id):
+    async with sessions() as db:
+        return await db.scalar(text("SELECT status FROM sms_verifications WHERE request_id = :request_id"),
+                               {"request_id": request_id})
+
+
 def test_change_phone_rejects_wrong_purpose_account_and_target_and_expired_code(account_database):
     client, _, _, sessions = account_database
     original = _login(client, "13900000071")
@@ -204,6 +210,7 @@ def test_change_phone_write_failure_rolls_back_and_requires_a_new_code(account_d
     assert failed.status_code == 500
     assert failed.json()["data"] == {"error_code": "reapply"}
     assert _binding(sessions, user_id) == before
+    assert asyncio.run(_sms_status(sessions, payload["request_id"])) == "consumed"
     assert _login(client, old_phone)["userInfo"] == {**original["userInfo"], "phone_verified": True}
     observed = failed.text + caplog.text + capsys.readouterr().out
     for sensitive in (PASSWORD, CODE, payload["request_id"], new_phone):
@@ -265,12 +272,7 @@ def test_change_phone_rechecks_account_after_starting_verification(account_datab
     assert _binding(sessions, user_id) == before
 
     if change == "binding_only":
-        async def read_sms_status():
-            async with sessions() as db:
-                return await db.scalar(text("SELECT status FROM sms_verifications WHERE request_id = :request_id"),
-                                       {"request_id": payload["request_id"]})
-
-        assert asyncio.run(read_sms_status()) == "verified"
+        assert asyncio.run(_sms_status(sessions, payload["request_id"])) == "verified"
 
 
 def test_change_phone_two_requests_cannot_consume_one_sms_twice(account_database):
@@ -295,6 +297,28 @@ def test_change_phone_two_requests_cannot_consume_one_sms_twice(account_database
     assert rejected.status_code in (400, 409)
     assert _binding(sessions, original["userInfo"]["id"])[:2] == (new_phone, 2)
     assert [action for action, _ in client.app.state.pnvs.calls] == ["SendSmsVerifyCode", "CheckSmsVerifyCode"]
+
+
+def test_change_phone_proof_can_only_be_consumed_once_across_connections(account_database):
+    from services.sms_verification import SmsContext, SmsFailure, SmsPurpose, SmsVerificationError
+
+    client, _, _, sessions = account_database
+    account = _login(client, "13900000071")
+    target = "13900000081"
+    request_id = _change_phone_payload(client, _authorization(account), target)["request_id"]
+    context = SmsContext(SmsPurpose.CHANGE_PHONE, target, account["userInfo"]["id"], binding_version=1)
+    sms = client.app.state.sms_verification
+
+    async def compete_for_proof():
+        proof = await sms.verify(context, request_id, CODE)
+        consume = partial(sms.consume, context, request_id, proof)
+        return await asyncio.gather(consume(), consume(), return_exceptions=True)
+
+    outcomes = client.portal.call(compete_for_proof)
+    assert outcomes.count(None) == 1
+    [denied] = [outcome for outcome in outcomes if isinstance(outcome, SmsVerificationError)]
+    assert denied.reason is SmsFailure.REAPPLY
+    assert asyncio.run(_sms_status(sessions, request_id)) == "consumed"
 
 
 def test_change_phone_two_accounts_compete_for_the_same_number(account_database):

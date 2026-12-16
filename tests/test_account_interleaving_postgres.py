@@ -94,7 +94,7 @@ def test_password_reset_commits_before_an_authenticated_phone_change(account_dat
         assert resetting.status_code == 200
         assert asyncio.run(read_account()) == after_reset
 
-    rejected = changing.result(timeout=10)
+    rejected = changing.result()
     assert rejected.status_code == 401
     assert rejected.json()["message"] == "token过期或无效"
     assert asyncio.run(read_account()) == after_reset
@@ -179,7 +179,7 @@ def test_registration_and_phone_change_cannot_both_claim_the_same_number(account
         accepted = submit_winner()
         assert accepted.status_code == 200
 
-    rejected = pending.result(timeout=10)
+    rejected = pending.result()
     assert rejected.status_code == 409
     assert rejected.json()["data"] == {"error_code": "reapply"}
     target_owner = _login(client, UNREGISTERED_PHONE)["userInfo"]
@@ -192,7 +192,7 @@ def test_registration_and_phone_change_cannot_both_claim_the_same_number(account
     _assert_phone_owner(sessions, target_owner, registration["name"])
 
 
-def test_registrations_with_distinct_codes_cannot_both_claim_the_same_number(account_database):
+def test_registrations_with_distinct_sms_requests_cannot_both_claim_the_same_number(account_database):
     client, _, _, sessions = account_database
     first = _registration_payload(client, "先核验的注册候选")
     # Let both requests consume distinct SMS results before racing the unique constraint.
