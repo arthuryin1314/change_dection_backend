@@ -25,14 +25,12 @@ from schemas.users import (
 )
 from config.db_config import get_db
 from crud.users import (
-    check_old_password,
     clear_user_token,
     create_token,
     create_user,
     get_user_by_telNum,
     list_user_accounts,
     promote_user,
-    update_password as crud_update_password,
     update_user_info as crud_update_user_info,
 )
 from models.sms_verification import PasswordResetAuthorization
@@ -404,15 +402,18 @@ async def update_password(
         db: AsyncSession = Depends(get_db),
         current_user=Depends(get_current_user)
 ):
-    is_old_password_right = await check_old_password(db, pass_form.oldPassword, current_user.id)
-    if is_old_password_right is None:
+    user_id, token_version = current_user.id, current_user.token_version
+    # Refresh the authenticated ORM object after any preceding password write releases the account lock.
+    user = await db.get(User, user_id, populate_existing=True, with_for_update=True)
+    if user is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="用户不存在")
-    if not is_old_password_right:
+    if user.token_version != token_version:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail='token过期或无效')
+
+    if not verify_password(pass_form.oldPassword, user.password):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="旧密码错误")
-    updated = await crud_update_password(db, pass_form.password, current_user.id)
-    if not updated:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="用户不存在")
-    await clear_user_token(db, current_user.id)
+    user.password = get_password_hash(pass_form.password)
+    await clear_user_token(db, user_id)
     await db.commit()
     return success_response(message='更新密码成功,请重新登录')
 

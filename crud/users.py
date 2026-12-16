@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from models.users import User
 from sqlalchemy import select, update
 from schemas.users import UserRequest, UserUpdateRequest
-from utils.security import get_password_hash, verify_password
+from utils.security import get_password_hash
 from utils.jwt_utils import create_access_token
 
 
@@ -77,32 +77,6 @@ async def update_user_info(db: AsyncSession, user_info: UserUpdateRequest, user_
     )
     return (await db.execute(stmt)).scalar_one_or_none()
 
-
-async def check_old_password(
-        db:AsyncSession,
-        old_password:str,
-        user_id:int
-):
-    query = select(User).where(User.id == user_id)
-    result = await db.execute(query)
-    db_user = result.scalar_one_or_none()
-    if db_user is None:
-        return None
-    return verify_password(old_password, db_user.password)
-
-async def update_password(
-        db:AsyncSession,
-        new_password:str,
-        user_id:int
-):
-    query = select(User).where(User.id == user_id)
-    result = await db.execute(query)
-    db_user = result.scalar_one_or_none()
-    if db_user:
-        db_user.password = get_password_hash(new_password)
-        await db.flush()
-        return True
-    return False
 
 async def clear_user_token(db:AsyncSession,user_id:int):
     """通过递增 token_version 让该用户历史 JWT 全部失效。"""

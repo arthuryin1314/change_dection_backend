@@ -1,5 +1,5 @@
 import asyncio
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from hashlib import sha256
 import os
 from secrets import token_urlsafe
@@ -370,6 +370,57 @@ def test_only_one_password_update_wins_under_concurrent_requests(account_databas
         assert login.status_code == reply.status_code
         if reply.status_code == 400:
             _assert_reapply(reply)
+
+
+def test_in_flight_personal_password_change_cannot_overwrite_a_committed_reset(account_database):
+    client, _, _, sessions = account_database
+    _mark_verified(sessions, VERIFIED_PHONE)
+    old = _login(client, VERIFIED_PHONE)
+    headers = _authorization(old)
+    account_id = old["userInfo"]["id"]
+    token = _verify_code(client, _request_code(client, VERIFIED_PHONE))
+    lock_owner_pid: Future[int] = Future()
+    release_lock = Event()
+
+    async def hold_account_lock():
+        async with sessions.begin() as db:
+            await db.execute(text("SELECT id FROM user_info WHERE id = :id FOR UPDATE"), {"id": account_id})
+            lock_owner_pid.set_result((await db.execute(text("SELECT pg_backend_pid()"))).scalar_one())
+            assert await asyncio.to_thread(release_lock.wait, 20)
+
+    async def wait_for_blocked_request(blocking_pid):
+        async with sessions() as db, asyncio.timeout(10):
+            while True:
+                waiting_pid = await db.scalar(text("""
+                    SELECT pid FROM pg_stat_activity
+                    WHERE datname = current_database() AND :blocker = ANY(pg_blocking_pids(pid))
+                """), {"blocker": blocking_pid})
+                if waiting_pid is not None:
+                    return waiting_pid
+                await db.rollback()
+                await asyncio.sleep(0.02)
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        holding = pool.submit(asyncio.run, hold_account_lock())
+        try:
+            holder_pid = lock_owner_pid.result(timeout=10)
+            resetting = pool.submit(client.put, RESET, json={
+                "telNum": VERIFIED_PHONE, "reset_token": token, "password": NEW_PASSWORD,
+            })
+            reset_pid = asyncio.run(wait_for_blocked_request(holder_pid))
+            changing = pool.submit(client.put, "/api/users/updatePassword", headers=headers, json={
+                "oldPassword": PASSWORD, "password": "Personal123!",
+            })
+            asyncio.run(wait_for_blocked_request(reset_pid))
+        finally:
+            release_lock.set()
+        holding.result(timeout=10)
+        assert resetting.result(timeout=10).status_code == 200
+        assert changing.result(timeout=10).status_code == 401
+
+    _login(client, VERIFIED_PHONE, NEW_PASSWORD)
+    failed = client.post("/api/users/login", json={"telNum": VERIFIED_PHONE, "password": "Personal123!"})
+    assert failed.status_code == 400
 
 
 def test_verification_rechecks_binding_before_consuming_the_sms_result(account_database):
