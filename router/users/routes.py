@@ -1,18 +1,22 @@
+from dataclasses import replace
 from datetime import datetime, timezone
 import logging
 from math import ceil
+import re
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Request
 from fastapi.responses import JSONResponse
 from passlib.exc import PasswordValueError
-from sqlalchemy import select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette import status
 
 from schemas.users import (
     ChangePhoneRequest,
+    PasswordResetRequest,
+    PasswordResetVerifyRequest,
     SmsPhoneRequest,
     UserLoginRequest,
     UserRequest,
@@ -31,8 +35,10 @@ from crud.users import (
     update_password as crud_update_password,
     update_user_info as crud_update_user_info,
 )
+from models.sms_verification import PasswordResetAuthorization
 from models.users import User
 from router.users.account_closure import close_account
+from services.password_reset import AUTHORIZATION_SECONDS, issue_password_reset_authorization, reset_token_digest
 from services.sms_verification import (
     SmsContext,
     SmsFailure,
@@ -43,7 +49,7 @@ from services.sms_verification import (
 )
 from utils.get_user_by_token import get_current_user
 from utils.response import api_response, success_response
-from utils.security import verify_password
+from utils.security import get_password_hash, verify_password
 
 router = APIRouter(prefix='/api/users', tags=['users'])
 logger = logging.getLogger(__name__)
@@ -126,7 +132,110 @@ async def send_registration_sms(
     return await _send_sms(request, context)
 
 
-async def _send_sms(request: Request, context: SmsContext) -> JSONResponse:
+async def _password_reset_context(db: AsyncSession, phone: str) -> SmsContext:
+    context = _sms_context(SmsPurpose.PASSWORD_RESET, phone)
+    user = await get_user_by_telNum(db, phone)
+    if user is not None and user.phone_verified_at is not None:
+        return replace(context, account_id=user.id, binding_version=user.phone_binding_version)
+    return context
+
+
+@router.post('/resetPassword/sms', summary='请求找回密码短信验证码')
+async def send_password_reset_sms(
+    user_data: SmsPhoneRequest,
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> JSONResponse:
+    async with db.begin():
+        context = await _password_reset_context(db, user_data.telNum)
+    return await _send_sms(request, context, message='短信请求已受理')
+
+
+@router.post('/resetPassword/verify', summary='核验找回密码短信验证码')
+async def verify_password_reset_sms(
+    user_data: PasswordResetVerifyRequest,
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> JSONResponse:
+    async with db.begin():
+        context = await _password_reset_context(db, user_data.telNum)
+    service: SmsVerificationService = request.app.state.sms_verification
+    try:
+        result = await service.verify(context, user_data.request_id, user_data.code)
+        token = await issue_password_reset_authorization(db, service, context, user_data.request_id, result)
+    except SmsVerificationError as exc:
+        return _sms_error_response(exc)
+    except SQLAlchemyError as exc:
+        # The SMS proof commits independently and cannot be reused after a failed issuance.
+        logger.error('重置授权签发失败，异常类型 %s', type(exc).__name__)
+        return api_response(500, '验证失败，请重新获取短信验证码', {'error_code': SmsFailure.REAPPLY.value})
+
+    response = success_response(message='身份验证成功', data={
+        'reset_token': token,
+        'expires_in': AUTHORIZATION_SECONDS,
+    })
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
+@router.put('/resetPassword', summary='重置登录密码')
+async def reset_password(
+    user_data: PasswordResetRequest,
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> JSONResponse:
+    context = _sms_context(SmsPurpose.PASSWORD_RESET, user_data.telNum)
+    token = user_data.reset_token
+    if token is None or not re.fullmatch(r'[A-Za-z0-9_-]{43}', token):
+        return _sms_error_response(SmsVerificationError(SmsFailure.REAPPLY))
+
+    digest = reset_token_digest(token)
+    service: SmsVerificationService = request.app.state.sms_verification
+    try:
+        async with db.begin():
+            account_id = await db.scalar(select(PasswordResetAuthorization.account_id).where(
+                PasswordResetAuthorization.token_digest == digest,
+            ))
+            if account_id is None:
+                raise SmsVerificationError(SmsFailure.REAPPLY)
+
+            # Take the same account lock as change-phone, then reread the grant after any competing write.
+            user = await db.get(User, account_id, with_for_update=True)
+            authorization = await db.get(PasswordResetAuthorization, digest)
+            if (
+                user is None or authorization is None or user.phone_verified_at is None
+                or user.phone != context.phone or user.phone_binding_version != authorization.binding_version
+            ):
+                raise SmsVerificationError(SmsFailure.REAPPLY)
+            binding = replace(context, account_id=user.id, binding_version=user.phone_binding_version)
+            await service.lock_consumed_request(db, binding, authorization.request_id)
+            database_now = (await db.execute(select(func.clock_timestamp()))).scalar_one()
+            if authorization.expires_at <= database_now:
+                raise SmsVerificationError(SmsFailure.REAPPLY)
+
+            try:
+                matches_current = verify_password(user_data.password, user.password)
+            except PasswordValueError:
+                # Old bcrypt records cannot match every input that bcrypt_sha256 accepts.
+                matches_current = False
+            if matches_current:
+                return api_response(400, '新密码不能与旧密码相同', None)
+
+            user.password = get_password_hash(user_data.password)
+            await clear_user_token(db, user.id)
+            await db.execute(delete(PasswordResetAuthorization).where(
+                PasswordResetAuthorization.account_id == user.id,
+            ))
+    except SmsVerificationError as exc:
+        return _sms_error_response(exc)
+    except SQLAlchemyError as exc:
+        logger.error('重置密码事务失败，异常类型 %s', type(exc).__name__)
+        return api_response(500, '密码保存失败，请稍后重试', None)
+
+    return success_response(message='密码重置成功，请重新登录')
+
+
+async def _send_sms(request: Request, context: SmsContext, *, message: str = '短信验证码已发送') -> JSONResponse:
     try:
         source = source_from_request(request)
     except ValueError:
@@ -138,7 +247,7 @@ async def _send_sms(request: Request, context: SmsContext) -> JSONResponse:
     except SmsVerificationError as exc:
         return _sms_error_response(exc)
 
-    return success_response(message='短信验证码已发送', data={
+    return success_response(message=message, data={
         'request_id': receipt.request_id,
         'masked_phone': receipt.masked_phone,
         'sign': receipt.sign,

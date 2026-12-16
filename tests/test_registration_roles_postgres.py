@@ -48,7 +48,7 @@ def account_database(request, monkeypatch):
     from models.classification_results import ClassificationResult
     from models.images import BoundaryFile, Image
     from models.ml_models import MLModel
-    from models.sms_verification import SmsSendCooldown, SmsVerification
+    from models.sms_verification import PasswordResetAuthorization, SmsSendCooldown, SmsVerification
     from models.system_models import ModelBuildAttempt, SystemModel, SystemModelVersion
     from models.users import User
     from router import identification_results, ml_models, users
@@ -93,7 +93,9 @@ def account_database(request, monkeypatch):
                 """))
             else:
                 tables.insert(0, User.__table__)
-                tables.extend([SmsSendCooldown.__table__, SmsVerification.__table__])
+                tables.extend([
+                    SmsSendCooldown.__table__, SmsVerification.__table__, PasswordResetAuthorization.__table__,
+                ])
             await connection.run_sync(
                 Base.metadata.create_all, tables=tables, checkfirst=False,
             )
@@ -182,7 +184,9 @@ def _upgrade_accounts(schema):
                 password_works = verify_password(password, password_hashes[phone])
                 assert password_works
 
-            for migration in ("016_phone_verification.sql", "017_sms_verification.sql"):
+            for migration in (
+                "016_phone_verification.sql", "017_sms_verification.sql", "018_password_reset_authorizations.sql",
+            ):
                 cursor.execute((migrations / migration).read_text(encoding="utf-8"))
 
             for label, query in queries.items():

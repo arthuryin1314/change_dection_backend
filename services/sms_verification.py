@@ -67,8 +67,15 @@ class SmsContext:
         if self.purpose == SmsPurpose.REGISTRATION:
             if self.account_id is not None or self.binding_version is not None:
                 raise ValueError("注册验证码不接受既有绑定")
+        elif self.is_placeholder and self.binding_version is None:
+            # Public recovery requests still get a challenge and the same cooldown when no binding is verified.
+            return
         elif self.account_id is None or self.binding_version is None:
             raise ValueError("该用途需要账号和当前号码绑定版本")
+
+    @property
+    def is_placeholder(self) -> bool:
+        return self.purpose == SmsPurpose.PASSWORD_RESET and self.account_id is None
 
 
 @dataclass(frozen=True, slots=True)
@@ -159,7 +166,7 @@ class SmsVerificationService:
                 "binding_version": context.binding_version,
                 "scheme": template.scheme,
                 "expires_at": func.clock_timestamp() + _VALID_DURATION,
-                "status": "sending",
+                "status": "pending" if context.is_placeholder else "sending",
                 "wrong_attempts": 0,
                 "code_digest": None,
                 "result_digest": None,
@@ -177,6 +184,12 @@ class SmsVerificationService:
             await db.execute(update(SmsSendCooldown).where(
                 SmsSendCooldown.scope_key.in_((phone_key, source_key)),
             ).values(retry_at=retry_at))
+
+        receipt = SmsReceipt(
+            request_id, f"{context.phone[:3]}****{context.phone[-4:]}", template.sign, retry_at, expires_at,
+        )
+        if context.is_placeholder:
+            return receipt
 
         try:
             code = await self._provider.send(context.phone, template, request_id)
@@ -202,21 +215,19 @@ class SmsVerificationService:
             if saved is None:
                 raise SmsVerificationError(SmsFailure.REAPPLY)
 
-        return SmsReceipt(
-            request_id, f"{context.phone[:3]}****{context.phone[-4:]}", template.sign, retry_at, expires_at,
-        )
+        return receipt
 
     async def verify(self, context: SmsContext, request_id: str, code: str) -> str:
         template = self._template(context.purpose)
         async with self._sessions.begin() as db:
-            challenge = await self._locked_request(db, context, request_id, template)
+            challenge = await self._locked_live_request(db, context, request_id, template)
             if challenge.status == "sending":
                 retry_at = challenge.expires_at - _VALID_DURATION + _RESEND_DELAY
                 if await _database_now(db) < retry_at:
                     raise SmsVerificationError(SmsFailure.WAIT, retry_at=retry_at)
-            if challenge.status != "pending" or challenge.code_digest is None:
+            if challenge.status != "pending":
                 raise SmsVerificationError(SmsFailure.REAPPLY)
-            if CODE_PATTERN.fullmatch(code):
+            if CODE_PATTERN.fullmatch(code) and challenge.code_digest is not None:
                 # Always call PNVS for well-formed inputs. The digest alone is not proof of verification.
                 try:
                     passed = await self._provider.verify(context.phone, challenge.scheme, request_id, code)
@@ -246,7 +257,7 @@ class SmsVerificationService:
         if not re.fullmatch(r"[A-Za-z0-9_-]{43}", result):
             raise SmsVerificationError(SmsFailure.REAPPLY)
         async with self._sessions.begin() as db:
-            challenge = await self._locked_request(db, context, request_id, template)
+            challenge = await self._locked_live_request(db, context, request_id, template)
             if (
                 challenge.status != "verified"
                 or challenge.result_digest is None
@@ -256,9 +267,21 @@ class SmsVerificationService:
             challenge.status = "consumed"
             challenge.result_digest = None
 
-    async def _locked_request(
+    async def lock_consumed_request(self, db: AsyncSession, context: SmsContext, request_id: str) -> None:
+        """Fence business writes against resends without using the original code expiry."""
+        challenge = await self._locked_request(db, context, request_id)
+        if challenge.status != "consumed":
+            raise SmsVerificationError(SmsFailure.REAPPLY)
+
+    async def _locked_live_request(
         self, db: AsyncSession, context: SmsContext, request_id: str, template: PnvsTemplate,
     ) -> SmsVerification:
+        challenge = await self._locked_request(db, context, request_id)
+        if challenge.scheme != template.scheme or challenge.expires_at <= await _database_now(db):
+            raise SmsVerificationError(SmsFailure.REAPPLY)
+        return challenge
+
+    async def _locked_request(self, db: AsyncSession, context: SmsContext, request_id: str) -> SmsVerification:
         challenge = await db.scalar(select(SmsVerification).where(
             SmsVerification.phone_key == self._digest("phone", context.phone),
             SmsVerification.purpose == context.purpose,
@@ -268,8 +291,6 @@ class SmsVerificationService:
             or challenge.request_id != request_id
             or challenge.account_id != context.account_id
             or challenge.binding_version != context.binding_version
-            or challenge.scheme != template.scheme
-            or challenge.expires_at <= await _database_now(db)
         ):
             raise SmsVerificationError(SmsFailure.REAPPLY)
         return challenge

@@ -95,6 +95,16 @@ class ChangePhoneRequest(SmsPhoneRequest):
         return _required_no_strip(value, "当前密码")
 
 
+class PasswordResetVerifyRequest(SmsPhoneRequest):
+    request_id: str = Field(description="短信请求标识")
+    code: str = Field(description="短信验证码")
+
+
+class PasswordResetRequest(SmsPhoneRequest):
+    reset_token: str | None = Field(default=None, description="重置授权")
+    password: NewPassword = Field(description="新密码")
+
+
 class UserUpdatePassword(BaseModel):
     oldPassword: ExistingPassword = Field(description="旧密码")
     password: NewPassword = Field(description="新密码")
