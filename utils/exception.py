@@ -84,7 +84,7 @@ def _get_orig_constraint_name(orig) -> str | None:
 async def request_validation_exception_handler(request: Request, exc: RequestValidationError):
     message = _format_validation_message(exc)
     if DEBUG_MODE:
-        print(f"[ValidationError] path={request.url} message={message} errors={exc.errors()}")
+        print(f"[ValidationError] path={request.url.path} message={message}")
     return error_response(status.HTTP_422_UNPROCESSABLE_ENTITY, message)
 
 
