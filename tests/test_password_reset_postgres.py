@@ -287,12 +287,32 @@ def test_reset_rejects_a_credential_after_rebinding_to_the_original_phone(accoun
         })
         assert changed.status_code == 200, changed.text
 
+    async def read_original_generation():
+        async with sessions() as db:
+            result = await db.execute(text("""
+                SELECT s.status, s.binding_version, s.expires_at > clock_timestamp(),
+                       a.binding_version, a.expires_at > clock_timestamp(), u.phone_binding_version
+                FROM sms_verifications s
+                JOIN user_info u ON u.id = s.account_id
+                LEFT JOIN password_reset_authorizations a ON a.request_id = s.request_id
+                WHERE s.request_id = :request_id
+            """), {"request_id": original_code["request_id"]})
+            return tuple(result.one())
+
+    generation = asyncio.run(read_original_generation())
+    if original_token:
+        assert generation == ("consumed", 1, True, 1, True, 3)
+    else:
+        assert generation == ("pending", 1, True, None, None, 3)
+
+    pnvs_calls_before_replay = len(client.app.state.pnvs.calls)
     if original_token:
         _assert_reapply(client.put(RESET, json={
             "telNum": VERIFIED_PHONE, "reset_token": original_token, "password": NEW_PASSWORD,
         }))
     else:
         _assert_reapply(client.post(f"{RESET}/verify", json=original_code))
+    assert len(client.app.state.pnvs.calls) == pnvs_calls_before_replay
     assert _login(client, VERIFIED_PHONE)["userInfo"] == original_session["userInfo"]
 
 
