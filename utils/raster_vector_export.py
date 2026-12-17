@@ -1,59 +1,81 @@
 from collections.abc import Iterable, Iterator
-from math import isfinite
+from itertools import islice
 from pathlib import Path
 from typing import Literal
 from zipfile import ZIP_DEFLATED, ZipFile
 
 import fiona
 import numpy as np
+import shapely
 from affine import Affine
 from pyproj import CRS, Transformer
 from rasterio.features import shapes
-from shapely import get_parts, make_valid, segmentize, set_precision
-from shapely.affinity import affine_transform
 from shapely.geometry import MultiPolygon, mapping, shape
 
 
 VectorFormat = Literal["gpkg", "shp"]
+_BATCH_SIZE = 512
+
+
+def _transform_xy(matrix: Affine, x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    return (
+        matrix.a * x + matrix.b * y + matrix.c,
+        matrix.d * x + matrix.e * y + matrix.f,
+    )
 
 
 def raster_polygons(
     values, included, transform: Affine, crs: CRS,
-) -> Iterator[tuple[int, MultiPolygon, float]]:
+) -> Iterator[tuple[int, dict, float]]:
     """Yield one polygon feature per four-connected region of equal values."""
     geodetic = crs.geodetic_crs
     if geodetic is None or not geodetic.is_geographic:
         raise ValueError("CRS 缺少地理坐标参考")
     to_lon_lat = Transformer.from_crs(crs, geodetic, always_xy=True)
     geod = geodetic.get_geod()
-    affine = [transform.a, transform.b, transform.d, transform.e, transform.c, transform.f]
     inverse = ~transform
-    inverse_affine = [inverse.a, inverse.b, inverse.d, inverse.e, inverse.c, inverse.f]
     lon_axis, lat_axis = sorted(geodetic.axis_info[:2], key=lambda axis: axis.direction not in {"east", "west"})
 
-    def ring_area(ring) -> float:
-        x, y = ring.xy
+    def measure_areas(polygons: np.ndarray) -> np.ndarray:
+        parts, owners = shapely.get_parts(polygons, return_index=True)
+        rings, part_ids = shapely.get_rings(parts, return_index=True)
+        # Restore collinear pixel corners only for measurement. Transform the whole batch together.
+        pixels = shapely.transform(rings, lambda x, y: _transform_xy(inverse, x, y), interleaved=False)
+        dense = shapely.segmentize(shapely.set_precision(pixels, 1, mode="pointwise"), 1)
+        columns, rows = shapely.get_coordinates(dense).T
+        x, y = _transform_xy(transform, columns, rows)
         lon, lat = to_lon_lat.transform(x, y, errcheck=True)
-        return abs(geod.polygon_area_perimeter(
-            np.asarray(lon) * lon_axis.unit_conversion_factor,
-            np.asarray(lat) * lat_axis.unit_conversion_factor,
-            radians=True,
-        )[0])
+        lon *= lon_axis.unit_conversion_factor
+        lat *= lat_axis.unit_conversion_factor
+        offsets = np.cumsum(shapely.get_num_coordinates(dense))
+        areas = np.empty(len(rings))
+        start = 0
+        for i, end in enumerate(offsets):
+            areas[i] = abs(geod.polygon_area_perimeter(lon[start:end], lat[start:end], radians=True)[0])
+            start = end
 
-    for geometry, value in shapes(values, mask=included, connectivity=4, transform=transform):
-        polygon = shape(geometry)
-        if not polygon.is_valid:
-            polygon = make_valid(polygon, method="structure", keep_collapsed=False)
-        parts = get_parts(polygon)
-        area_m2 = 0.0
-        for part in parts:
-            # GDAL merges collinear edges. Restore their pixel corners for area measurement only.
-            pixels = set_precision(affine_transform(part, inverse_affine), 1, mode="pointwise")
-            dense = affine_transform(segmentize(pixels, 1), affine)
-            area_m2 += ring_area(dense.exterior) - sum(ring_area(hole) for hole in dense.interiors)
-        if not isfinite(area_m2) or area_m2 <= 0:
+        # get_rings returns the exterior first for each part, then its holes.
+        holes = np.zeros(len(rings), dtype=bool)
+        holes[1:] = part_ids[1:] == part_ids[:-1]
+        hole_areas = np.bincount(part_ids[holes], weights=areas[holes], minlength=len(parts))
+        return np.bincount(owners, weights=areas[~holes] - hole_areas, minlength=len(polygons))
+
+    regions = shapes(values, mask=included, connectivity=4, transform=transform)
+    while batch := list(islice(regions, _BATCH_SIZE)):
+        polygons = np.array([shape(geometry) for geometry, _ in batch])
+        invalid = ~shapely.is_valid(polygons)
+        if invalid.any():
+            polygons[invalid] = shapely.make_valid(polygons[invalid], method="structure", keep_collapsed=False)
+        areas = measure_areas(polygons)
+        if not np.isfinite(areas).all() or (areas <= 0).any():
             raise ValueError("图斑面积必须为有限正数")
-        yield int(value), MultiPolygon(parts), area_m2
+        for i, (geometry, value) in enumerate(batch):
+            # Reuse Rasterio's polygon coordinates unless repair changed the geometry.
+            if invalid[i]:
+                output = mapping(MultiPolygon(shapely.get_parts(polygons[i])))
+            else:
+                output = {"type": "MultiPolygon", "coordinates": [geometry["coordinates"]]}
+            yield int(value), output, float(areas[i])
 
 
 def write_vector_file(
@@ -62,7 +84,7 @@ def write_vector_file(
     file_format: VectorFormat,
     crs: CRS,
     fields: dict[str, str],
-    features: Iterable[tuple[MultiPolygon, dict[str, str | int | float]]],
+    features: Iterable[tuple[dict, dict[str, str | int | float]]],
 ) -> Path:
     driver, geometry_type = ("GPKG", "MultiPolygon") if file_format == "gpkg" else ("ESRI Shapefile", "Polygon")
     vector_path = directory / f"{name}.{file_format}"
@@ -71,7 +93,7 @@ def write_vector_file(
         schema={"geometry": geometry_type, "properties": fields},
     ) as layer:
         layer.writerecords(
-            {"type": "Feature", "geometry": mapping(geometry), "properties": attributes}
+            {"type": "Feature", "geometry": geometry, "properties": attributes}
             for geometry, attributes in features
         )
     if file_format == "gpkg":
