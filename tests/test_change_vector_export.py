@@ -116,6 +116,31 @@ def test_vector_preserves_transition_direction_adjacency_area_and_hole(vector_ca
 
 
 @pytest.mark.parametrize("file_format", ["gpkg", "shp"])
+def test_many_regions_keep_their_own_attributes_holes_and_areas(vector_case, tmp_path, file_format):
+    app, _, raster, _ = vector_case
+    # Each strip contains a polygon with two holes and an isolated pixel of the reverse transition.
+    strip = np.array([
+        [15, 15, 15, 15, 15, 255, 20, 255],
+        [15, 255, 15, 255, 15, 255, 255, 255],
+        [15, 15, 15, 15, 15, 255, 255, 255],
+    ], dtype=np.uint8)
+    write_transition(raster, np.tile(strip, (1, 513)))
+
+    features = download_vector(app, file_format, tmp_path)
+
+    expected = {0: ("林地 → 道路", 13), 6: ("道路 → 林地", 1)}
+    columns = set()
+    for geometry, properties in features:
+        column = round((geometry.bounds[0] - TRANSFORM.c) / TRANSFORM.a)
+        columns.add(column)
+        direction, pixels = expected[column % 8]
+        assert properties["change_typ"] == direction
+        assert geometry.area == pixels * 100
+        assert properties["area_m2"] == pytest.approx(pixels * 100.08, rel=1e-4)
+    assert len(columns) == len(features) == 1026
+
+
+@pytest.mark.parametrize("file_format", ["gpkg", "shp"])
 def test_unchanged_result_downloads_an_empty_layer_with_fields_and_crs(vector_case, tmp_path, file_format):
     app, _, raster, temporary = vector_case
     write_transition(raster, np.full((3, 3), 255, dtype=np.uint8))
