@@ -1,6 +1,6 @@
 import threading
 
-from utils.classification_result_lock import classification_result_lock
+from utils.gis.classification_result_lock import classification_result_lock
 
 
 def test_result_lock_serializes_readers_and_rebuilders(tmp_path):

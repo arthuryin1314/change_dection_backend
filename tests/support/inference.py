@@ -30,9 +30,10 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
     from config.db_config import get_db
     from main import app as metadata_app  # noqa: F401
     from models.Base import Base
-    from router import binary_change_tasks, change_results, identification_results, ml_models, segment, users
+    from router import binary_change_tasks, change_results, identification_results, ml_models, segment
+    from router.accounts import routes as accounts
     from router.image import image_lifecycle
-    from utils.get_user_by_token import get_current_user
+    from utils.security.get_user_by_token import get_current_user
     from utils.model_asset_storage import LocalModelAssetStore, get_model_asset_store
 
     schema = "infer60_" + uuid4().hex
@@ -68,10 +69,10 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
         cursor.execute("INSERT INTO images (user_id,image_name,img_path) VALUES (%s,'真实影像',%s) RETURNING id", (user_id, str(source)))
         image_id = cursor.fetchone()[0]
     application = FastAPI()
-    from utils.exception_handler import register_exception_handlers
+    from utils.web.exception_handler import register_exception_handlers
     register_exception_handlers(application)
     for router in (ml_models.router, identification_results.router, segment.router,
-                   binary_change_tasks.router, change_results.router, users.router):
+                   binary_change_tasks.router, change_results.router, accounts.router):
         application.include_router(router)
 
     async def db():

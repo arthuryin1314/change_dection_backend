@@ -4,7 +4,7 @@ from affine import Affine
 from rasterio.crs import CRS as RasterioCRS
 from rasterio.windows import Window
 
-from utils.pixel_area import (
+from utils.gis.pixel_area import (
     UnsupportedAreaGridError,
     pixel_area_axis_m2,
     pixel_area_m2,

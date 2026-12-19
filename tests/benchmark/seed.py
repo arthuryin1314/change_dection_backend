@@ -23,7 +23,7 @@ async def seed(db, artifact_root: Path, password: str) -> dict:
     from models.system_models import SystemModel, SystemModelVersion
     from models.users import User
     from utils import classification_contract, transition_matrix
-    from utils.security import get_password_hash
+    from utils.security.passwords import get_password_hash
 
     at = datetime(2025, 1, 1, tzinfo=timezone.utc)
     hashed_password = get_password_hash(password)

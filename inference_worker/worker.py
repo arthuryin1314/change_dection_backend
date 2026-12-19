@@ -24,8 +24,8 @@ from schemas.model_manifest import ModelManifest
 from services.binary_artifacts import BinaryArtifactError, persist_binary_artifact
 from services.binary_artifacts import binary_storage_root as configured_binary_storage_root
 from services.classification_generation import _metadata
-from utils.classification_storage import AtomicClassificationWriter, RasterGrid
-from utils.classification_area import summarize_classification_area_m2
+from utils.gis.classification_storage import AtomicClassificationWriter, RasterGrid
+from utils.gis.classification_area import summarize_classification_area_m2
 from utils.content_hash import resolve_content_sha256
 from utils.inference_failures import FAILURE_MESSAGES, inference_failure_message
 

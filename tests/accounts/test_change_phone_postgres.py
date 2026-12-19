@@ -203,7 +203,7 @@ def test_change_phone_write_failure_rolls_back_and_requires_a_new_code(account_d
 
 @pytest.mark.parametrize("change", ["password_and_session", "password_only", "binding_only"])
 def test_change_phone_rechecks_account_after_starting_verification(account_database, change):
-    from utils.security import get_password_hash
+    from utils.security.passwords import get_password_hash
 
     client, _, _, sessions = account_database
     original = login(client, "13900000071")
@@ -275,7 +275,7 @@ def test_change_phone_two_requests_cannot_consume_one_sms_twice(account_database
 
 
 def test_change_phone_proof_can_only_be_consumed_once_across_connections(account_database):
-    from services.sms_verification import SmsContext, SmsFailure, SmsPurpose, SmsVerificationError
+    from services.sms.verification import SmsContext, SmsFailure, SmsPurpose, SmsVerificationError
 
     client, _, _, sessions = account_database
     account = login(client, "13900000071")
@@ -346,8 +346,8 @@ def test_change_phone_two_accounts_compete_for_the_same_number(account_database)
 def test_change_phone_returning_to_the_old_number_invalidates_its_original_credentials(
     account_database, old_reset_credential,
 ):
-    from services.sms_verification import SmsContext, SmsPurpose, SmsVerificationError
-    from utils.security import get_password_hash
+    from services.sms.verification import SmsContext, SmsPurpose, SmsVerificationError
+    from utils.security.passwords import get_password_hash
 
     client, _, _, sessions = account_database
     old_phone, interim_phone, unused_target = "13900000071", "13900000081", "13900000082"

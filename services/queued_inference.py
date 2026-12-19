@@ -15,8 +15,8 @@ from models.inference_jobs import InferenceJob
 from models.system_models import SystemModel, SystemModelVersion
 from schemas.model_manifest import ModelManifest
 from services.identification_results import ResultIdentity
-from services.inference_runtime import InferenceUnavailableError
-from utils.classification_storage import is_stored_classification_reusable
+from utils.web.errors import InferenceUnavailableError
+from utils.gis.classification_storage import is_stored_classification_reusable
 from utils.content_hash import resolve_content_sha256
 from utils.result_source import result_source_snapshot
 

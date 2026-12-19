@@ -59,7 +59,7 @@ def test_login_works_with_the_clean_environment_dependencies(monkeypatch):
     from unittest.mock import AsyncMock
     from main import app
     from config.db_config import get_db
-    from router.users import routes
+    from router.accounts import routes
 
     user = SimpleNamespace(
         id=7, username="environment-test", phone="13800000000",

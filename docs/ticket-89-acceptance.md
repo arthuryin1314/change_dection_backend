@@ -1,6 +1,6 @@
 # #89 新密码规则与菜单改密验收
 
-新设密码在前端复用 `src/utils/passwordRules.ts` 的 `newPasswordRules` 和 `newPasswordHint`，后端复用 `schemas.users.NewPassword`。确认密码仅在表单比较。登录和原密码沿用历史输入范围，保留标点和首尾空格。
+新设密码在前端复用 `src/utils/passwordRules.ts` 的 `newPasswordRules` 和 `newPasswordHint`，后端复用 `schemas.accounts.users.NewPassword`。确认密码仅在表单比较。登录和原密码沿用历史输入范围，保留标点和首尾空格。
 
 新设置的密码由 Passlib 的 `bcrypt_sha256` 保存。20 个字符可能超过 bcrypt 的 72 字节上限，因此单独验证了前 72 字节相同、末尾字符不同的两个样本。既有 bcrypt 记录继续按原算法校验，不改写历史记录。部署时所有处理登录的后端实例都要能验证新格式，回退到只认识 bcrypt 的旧程序会影响已使用新格式的账号。
 
@@ -24,7 +24,7 @@ node --test --test-concurrency=1 tests/accountRoles.test.mjs tests/passwordRules
 在后端仓库使用项目的无 Torch Web 环境运行以下命令。脚本创建一次性 PostgreSQL 数据库，启用 PostGIS，测试结束后清理。双会话场景见 `test_password_change_preserves_failures_and_revokes_both_sessions`。
 
 ```powershell
-python -X utf8 scripts/verify_torch_free_backend.py -q tests/test_registration_roles_postgres.py
+python -X utf8 scripts/verify_torch_free_backend.py -q tests/accounts/test_registration_roles_postgres.py
 ```
 
 ## 2026-12-12 验收结果

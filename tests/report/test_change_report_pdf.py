@@ -5,7 +5,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfgen.canvas import Canvas
 
-from utils.change_report_pdf import (
+from utils.report.pdf import (
     FONT,
     PAGE_MARGIN_HORIZONTAL,
     _matrix_col_widths,

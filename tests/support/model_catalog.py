@@ -24,7 +24,7 @@ CATALOG_MIGRATION = Path("migrations/010_system_model_catalog.sql")
 def catalog(isolated_postgres):
     from config.db_config import get_db
     from router import ml_models
-    from utils.get_user_by_token import get_current_user
+    from utils.security.get_user_by_token import get_current_user
 
     schema = "catalog_55_" + uuid4().hex
     connection = psycopg2.connect(os.environ["DATABASE_URL"].replace("postgresql+asyncpg://", "postgresql://", 1))

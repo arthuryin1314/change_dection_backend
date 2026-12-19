@@ -6,7 +6,7 @@ import rasterio
 from affine import Affine
 from rasterio.windows import Window
 
-from utils.classification_storage import (
+from utils.gis.classification_storage import (
     AtomicClassificationWriter,
     RasterGrid,
     StoredClassification,

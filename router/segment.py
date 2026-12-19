@@ -10,11 +10,12 @@ from pyproj.exceptions import CRSError as ProjectionError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.db_config import get_db
-from services.inference_runtime import InferenceUnavailableError, get_inference_runtime
+from services.inference_runtime import get_inference_runtime
 from services.queued_inference import QueuedInferenceRuntime
-from utils.classification_render import RenderBoundsError, render_classification_png
-from utils.get_user_by_token import get_current_user
-from utils.response import success_response
+from utils.gis.classification_render import RenderBoundsError, render_classification_png
+from utils.security.get_user_by_token import get_current_user
+from utils.web.errors import InferenceUnavailableError
+from utils.web.response import success_response
 
 
 router = APIRouter(prefix="/api", tags=["segment"])

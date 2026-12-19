@@ -13,7 +13,7 @@
 ```powershell
 cd E:/change_detection/change_detection_backend
 & E:/anaconda3/envs/change-detection-web/python.exe scripts/verify_torch_free_backend.py `
-  tests/test_inference_worker.py tests/test_identification_results_router.py tests/test_classification_area.py -q
+  tests/test_inference_worker.py tests/test_identification_results_router.py tests/gis/test_classification_area.py -q
 ```
 
 测试覆盖 ORM 自动建表和 SQL 队列迁移后的真实保存／查询、普通用户与管理员响应、原版本下线、生产版本切换、源影像文件移除后读取历史、旧快照只读兼容，以及六类各一个有效像元和三个 nodata 的独立面积算例。容器边界受控，不能将其当作真实 GPU 验收。

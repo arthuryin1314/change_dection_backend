@@ -14,13 +14,13 @@ from crud.system_models import list_system_models
 from models.system_models import ModelBuildAttempt, SystemModel, SystemModelVersion
 from models.users import User
 from schemas.ml_models import BusinessCapability, MLModelListItem, MLModelListResponse, MLModelUpdateRequest, ModelType, ModelVersionSummary
-from utils.get_user_by_token import get_current_user
+from utils.security.get_user_by_token import get_current_user
 from utils.model_permissions import require_model_admin
 from services.model_packages import InvalidModelPackage, ModelPackageTooLarge, parse_model_package
 from services.model_registry import ModelDeletionBlocked, delete_registered_model, receive_model_version
 from utils.model_asset_storage import ModelAssetStore, get_model_asset_store
 from utils.model_upload_request import BoundedModelUploadRoute
-from utils.response import api_response, success_response
+from utils.web.response import api_response, success_response
 
 
 router = APIRouter(prefix="/api/models", tags=["models"], route_class=BoundedModelUploadRoute)

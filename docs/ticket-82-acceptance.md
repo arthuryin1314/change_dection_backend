@@ -34,7 +34,7 @@
     tests/test_binary_artifacts.py `
     tests/test_change_registry_workflow.py `
     tests/test_image_lifecycle.py `
-    tests/test_account_closure.py `
+    tests/accounts/test_account_closure.py `
     tests/test_inference_worker.py `
     tests/test_change_results_router.py `
     tests/test_model_deletion_references_postgres.py -q -ra

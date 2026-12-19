@@ -1,10 +1,10 @@
 from fastapi import HTTPException
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
-from services.inference_runtime import InferenceUnavailableError
-from utils.response import api_response
+from utils.web.errors import InferenceUnavailableError
+from utils.web.response import api_response
 
-from utils.exception import (
+from utils.web.exception import (
     request_validation_exception_handler,
     http_exception_handler,
     integrity_error_handler,

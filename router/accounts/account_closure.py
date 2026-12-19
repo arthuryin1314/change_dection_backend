@@ -1,8 +1,8 @@
 from fastapi import HTTPException
 from starlette import status
 
-from crud.users import delete_user as delete_user_record
-from crud.users import get_user_by_id
+from crud.accounts.users import delete_user as delete_user_record
+from crud.accounts.users import get_user_by_id
 from router.image import image_lifecycle
 from services.binary_change_tasks import binary_result_ids_for_owner, has_unfinished_binary_tasks
 

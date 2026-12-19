@@ -7,7 +7,7 @@
 在后端仓库的无 Torch Web 环境执行。脚本需要创建临时数据库和启用 PostGIS 的权限。它先验证应用启动与关闭，随后运行真实 FastAPI 路由、鉴权和独立 PostgreSQL 事务，最后删除临时库。
 
 ```powershell
-python -X utf8 scripts/verify_torch_free_backend.py -q tests/test_account_interleaving_postgres.py tests/test_account_flows_postgres.py tests/test_password_reset_postgres.py tests/test_change_phone_postgres.py tests/test_registration_roles_postgres.py tests/test_sms_verification_postgres.py
+python -X utf8 scripts/verify_torch_free_backend.py -q tests/accounts/test_account_interleaving_postgres.py tests/accounts/test_account_flows_postgres.py tests/accounts/test_password_reset_postgres.py tests/accounts/test_change_phone_postgres.py tests/accounts/test_registration_roles_postgres.py tests/sms/test_sms_verification_postgres.py
 ```
 
 在前端仓库执行。组件测试保留表单、路由、登录状态和请求拦截器，在 Axios 适配器处替换网络。
@@ -18,7 +18,7 @@ node --test --test-concurrency=1 tests/accountRoles.test.mjs tests/authExpiry.te
 
 ## 事务顺序与结果
 
-[交错提交测试](../tests/test_account_interleaving_postgres.py) 中的 `test_password_reset_commits_before_an_authenticated_phone_change` 按以下信号控制顺序。超时仅用于发现阻塞。
+[交错提交测试](../tests/accounts/test_account_interleaving_postgres.py) 中的 `test_password_reset_commits_before_an_authenticated_phone_change` 按以下信号控制顺序。超时仅用于发现阻塞。
 
 1. 登录已验证的 A₁，为 A₁ 取得重置授权，并为未占用的 B 取得换号验证码。记录绑定、验证时间和会话版本。
 2. 换号请求通过鉴权、当前密码和号码占用检查，进入 PNVS 核验。替身发出到达信号，暂停返回核验结果。
@@ -35,7 +35,7 @@ node --test --test-concurrency=1 tests/accountRoles.test.mjs tests/authExpiry.te
 | 已消费后本地写入失败 | 让注册、换号、签发授权分别在提交时失败，解除故障后重放 | 不新增账号或登录凭证，换号保留原绑定，授权表不留半成品。旧结果不能重放，重新申请并验证可继续 |
 | 密码保存失败 | 在密码更新提交时注入故障，复查原会话并重试 | 原会话和原密码有效，新密码无效。短信核验结果仍不可重放，原重置授权随事务回滚，解除故障后可成功保存一次 |
 
-单项并发和回滚复用 [注册](../tests/test_registration_roles_postgres.py)、[换号](../tests/test_change_phone_postgres.py)、[重置](../tests/test_password_reset_postgres.py) 和 [短信服务](../tests/test_sms_verification_postgres.py) 测试。
+单项并发和回滚复用 [注册](../tests/accounts/test_registration_roles_postgres.py)、[换号](../tests/accounts/test_change_phone_postgres.py)、[重置](../tests/accounts/test_password_reset_postgres.py) 和 [短信服务](../tests/sms/test_sms_verification_postgres.py) 测试。
 
 ## T1～T8 对照
 
@@ -48,7 +48,7 @@ node --test --test-concurrency=1 tests/accountRoles.test.mjs tests/authExpiry.te
 | T5 [找回接口](ticket-95-acceptance.md) | 在注册、换号、找回之间分别交换请求标识和验证码数字，重跑跨号码、未验证、未知号码、过期和重放 | 六个方向的错误标识均被拒，未请求 PNVS。保留正确标识、换用其他用途的数字时，即使替身返回通过，仍提示错码，改正后成功。未验证或未知号码不发信。旧核验响应不能覆盖新号码、签名和输入 |
 | T6 [会话](ticket-95-acceptance.md) | 两个独立 Chrome 上下文登录并读取资料，第三个上下文重置，原两端重新读取资料 | 两端均从 200 变为 401，清除登录状态并回登录页。表单测试另验证授权本地到期或服务端拒绝时仍保留原登录 |
 | T7 [升级](ticket-90-acceptance.md) | 全新建表和带历史数据依次执行 016、017、018，各跑两种身份的注册、登录、资料、换号和找回 | 四组流程通过。已有密码哈希、身份、影像、历史、模型版本保留。旧账号未被自动标记为已验证 |
-| T8 [短信配置](ticket-91-acceptance.md) | 在[组合测试](../tests/test_account_flows_postgres.py)中重载同一应用，分别检查三种用途的发码、核验和签名 | 方案、号码、请求标识一一对应，发送模板、签名与回执匹配。切换方案后旧请求须重发。缺配置或超时返回 503，限频返回 429，核验未通过可纠正，密码登录仍可用 |
+| T8 [短信配置](ticket-91-acceptance.md) | 在[组合测试](../tests/accounts/test_account_flows_postgres.py)中重载同一应用，分别检查三种用途的发码、核验和签名 | 方案、号码、请求标识一一对应，发送模板、签名与回执匹配。切换方案后旧请求须重发。缺配置或超时返回 503，限频返回 429，核验未通过可纠正，密码登录仍可用 |
 
 ## 浏览器与配置对照
 

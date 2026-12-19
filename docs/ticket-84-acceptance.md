@@ -104,9 +104,9 @@ GET /api/models/{model_id}/versions/{version_id}/diagnostics
 
 ```powershell
 & E:/anaconda3/envs/change-detection-web/python.exe -X utf8 scripts/verify_torch_free_backend.py `
-    tests/test_registration_roles_postgres.py `
+    tests/accounts/test_registration_roles_postgres.py `
     tests/acceptance/test_backend_without_torch.py `
-    tests/test_account_closure.py `
+    tests/accounts/test_account_closure.py `
     tests/test_system_model_permissions.py `
     tests/test_system_model_catalog_postgres.py `
     tests/test_model_deletion_references_postgres.py -q

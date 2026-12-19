@@ -3,7 +3,7 @@ from pathlib import Path
 import rasterio
 from pyproj import CRS
 
-from utils.raster_vector_export import VectorFormat, raster_polygons, write_vector_file
+from utils.gis.raster_vector_export import VectorFormat, raster_polygons, write_vector_file
 
 
 def export_binary_change_vector(

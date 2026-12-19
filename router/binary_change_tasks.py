@@ -24,10 +24,10 @@ from services.binary_artifacts import (
 from services.binary_change_report import BinaryReportSourceError, build_binary_change_report
 from services.binary_change_tasks import get_reusable_artifact, submit_binary_task
 from services.binary_change_vector_export import export_binary_change_vector
-from utils.get_user_by_token import get_current_user
+from utils.security.get_user_by_token import get_current_user
 from utils.inference_failures import inference_failure_message
-from utils.raster_vector_export import VectorFormat
-from utils.response import api_response
+from utils.gis.raster_vector_export import VectorFormat
+from utils.web.response import api_response
 
 
 router = APIRouter(prefix="/api/binary-change-tasks", tags=["binary-change-tasks"])

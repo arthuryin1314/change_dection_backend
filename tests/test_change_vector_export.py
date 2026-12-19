@@ -19,7 +19,7 @@ os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://user:pass@localhost/
 
 from config.db_config import get_db
 from router import change_results
-from utils.get_user_by_token import get_current_user
+from utils.security.get_user_by_token import get_current_user
 
 
 pytestmark = pytest.mark.http

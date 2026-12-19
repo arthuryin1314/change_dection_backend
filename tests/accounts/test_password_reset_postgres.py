@@ -294,8 +294,8 @@ def test_one_sms_result_can_issue_only_one_grant_under_concurrent_requests(accou
 
 @pytest.mark.parametrize("fail_commit", [False, True], ids=["success", "rollback"])
 def test_independent_connections_cannot_issue_two_grants_with_the_same_consumable_proof(account_database, fail_commit):
-    from services.password_reset import issue_password_reset_authorization
-    from services.sms_verification import SmsContext, SmsFailure, SmsPurpose, SmsVerificationError
+    from services.accounts.password_reset import issue_password_reset_authorization
+    from services.sms.verification import SmsContext, SmsFailure, SmsPurpose, SmsVerificationError
 
     client, _, _, sessions = account_database
     mark_verified(sessions, VERIFIED_PHONE)

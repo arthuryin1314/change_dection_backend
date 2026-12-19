@@ -14,7 +14,7 @@ from uuid import uuid4
 from sqlalchemy import select
 
 from crud import images as crud_images
-from crud.users import get_user_by_id
+from crud.accounts.users import get_user_by_id
 from models.binary_change_results import BinaryChangeResult
 from router.image import upload_sessions
 from router.image.upload_sessions import (
@@ -31,7 +31,7 @@ from router.image.upload_sessions import (
 from services.binary_artifacts import binary_storage_root
 from utils.date_parser import parse_capture_date
 from utils.content_hash import ContentHash
-from utils.geoserver_utils import delete_geotiff_layer, get_tif_bbox_wgs84, publish_geotiff_layer
+from utils.gis.geoserver import delete_geotiff_layer, get_tif_bbox_wgs84, publish_geotiff_layer
 
 
 UPLOAD_DIR = Path("uploads")

@@ -5,7 +5,7 @@ from pyproj import CRS
 
 from utils.change_artifacts import NODATA_VALUE
 from utils.classification_contract import CLASS_NAMES
-from utils.raster_vector_export import VectorFormat, raster_polygons, write_vector_file
+from utils.gis.raster_vector_export import VectorFormat, raster_polygons, write_vector_file
 from utils.transition_matrix import CLASS_COUNT
 
 

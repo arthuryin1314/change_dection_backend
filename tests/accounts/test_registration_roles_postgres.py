@@ -101,7 +101,7 @@ def test_registration_validates_name_phone_and_role_before_using_the_code(regist
 
 
 def test_registration_rejects_cross_number_cross_purpose_and_expired_codes(account_database):
-    from services.sms_verification import SmsContext, SmsPurpose
+    from services.sms.verification import SmsContext, SmsPurpose
 
     client, _, _, sessions = account_database
     phone, other = "13900000081", "13900000082"
@@ -182,7 +182,7 @@ def test_registration_conflicts_preserve_existing_owners(registration_env):
 
 
 def test_consumption_survives_a_deferred_registration_rollback(account_database, monkeypatch, capsys, caplog):
-    from utils import exception
+    from utils.web import exception
 
     monkeypatch.setattr(exception, "DEBUG_MODE", True)
     client, _, _, sessions = account_database
@@ -317,7 +317,7 @@ def test_new_password_is_verified_past_bcrypt_byte_limit(registration_env):
 
 
 def test_password_validation_does_not_log_submitted_values(registration_env, monkeypatch, capsys):
-    from utils import exception
+    from utils.web import exception
 
     monkeypatch.setattr(exception, "DEBUG_MODE", True)
     client, _, _ = registration_env

@@ -5,7 +5,7 @@ from fastapi.exceptions import RequestValidationError
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from starlette import status
 
-from utils.response import error_response
+from utils.web.response import error_response
 
 # 开发模式：返回详细错误信息
 # 生产模式：返回简化错误信息

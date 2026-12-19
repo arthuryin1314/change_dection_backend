@@ -4,8 +4,8 @@ from numbers import Real
 import numpy as np
 import rasterio
 
-from utils.pixel_area import pixel_area_axis_m2
-from utils.classification_result_lock import classification_result_lock
+from utils.gis.pixel_area import pixel_area_axis_m2
+from utils.gis.classification_result_lock import classification_result_lock
 
 
 CLASS_COUNT = 6

@@ -30,7 +30,7 @@ node --test --test-concurrency=1 tests/accountRoles.test.mjs tests/passwordRules
 在后端仓库的无 Torch 环境运行以下命令。脚本创建一次性 PostgreSQL 数据库并启用 PostGIS，退出时删除该库。短信服务在 PNVS 的 HTTP 传输层使用替身。
 
 ```powershell
-python -X utf8 scripts/verify_torch_free_backend.py -q tests/test_change_phone_postgres.py tests/test_registration_roles_postgres.py tests/test_sms_verification_postgres.py
+python -X utf8 scripts/verify_torch_free_backend.py -q tests/accounts/test_change_phone_postgres.py tests/accounts/test_registration_roles_postgres.py tests/sms/test_sms_verification_postgres.py
 ```
 
 ## 2026-12-15 隔离验收

@@ -10,7 +10,7 @@ from rasterio.windows import Window
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from utils.pixel_area import pixel_area_m2
+from utils.gis.pixel_area import pixel_area_m2
 
 
 def measure(path: Path, tile_size: int) -> tuple[int, float, float]:

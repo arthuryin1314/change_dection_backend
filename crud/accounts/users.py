@@ -3,9 +3,9 @@ from datetime import datetime
 from sqlalchemy.ext.asyncio import AsyncSession
 from models.users import User
 from sqlalchemy import select, update
-from schemas.users import UserRequest, UserUpdateRequest
-from utils.security import get_password_hash
-from utils.jwt_utils import create_access_token
+from schemas.accounts.users import UserRequest, UserUpdateRequest
+from utils.security.passwords import get_password_hash
+from utils.security.jwt_utils import create_access_token
 
 
 async def get_user_by_username(db:AsyncSession,username:str):

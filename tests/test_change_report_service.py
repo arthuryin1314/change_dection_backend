@@ -19,10 +19,10 @@ from fastapi.testclient import TestClient
 from config.db_config import get_db
 from router import change_results
 from services import change_report
-from utils.change_report_pdf import format_crs_label, format_report_datetime
-from utils.classification_storage import RasterGrid, write_classification_result
-from utils.exception_handler import register_exception_handlers
-from utils.get_user_by_token import get_current_user
+from utils.report.pdf import format_crs_label, format_report_datetime
+from utils.gis.classification_storage import RasterGrid, write_classification_result
+from utils.web.exception_handler import register_exception_handlers
+from utils.security.get_user_by_token import get_current_user
 
 
 pytestmark = pytest.mark.http

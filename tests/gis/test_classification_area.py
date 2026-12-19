@@ -3,11 +3,11 @@ import pytest
 import rasterio
 from affine import Affine
 
-from utils.classification_area import (
+from utils.gis.classification_area import (
     summarize_classification_area_m2,
     validate_class_area_m2,
 )
-from utils.classification_storage import RasterGrid, write_classification_result
+from utils.gis.classification_storage import RasterGrid, write_classification_result
 
 
 GEOGRAPHIC_PIXEL_M2 = 1069626.783188343

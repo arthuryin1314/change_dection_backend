@@ -6,7 +6,7 @@ from starlette import status
 
 from config.db_config import get_db
 from models.users import User
-from utils.jwt_utils import verify_access_token
+from utils.security.jwt_utils import verify_access_token
 
 
 async def get_current_user(

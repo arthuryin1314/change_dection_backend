@@ -80,7 +80,7 @@ def test_worker_still_rejects_real_spatial_or_output_contract_changes(runner_out
 
 @pytest.mark.parametrize("problem", ["unknown-accuracy", "nan", "infinity"])
 def test_worker_rejects_uncertain_or_nonfinite_projection_library_results(runner_output, monkeypatch, problem):
-    from utils import classification_storage
+    from utils.gis import classification_storage
     manifest, source, output = runner_output
 
     class Projection:

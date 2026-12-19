@@ -20,8 +20,8 @@ from models.change_results import ChangeResult
 from models.classification_results import ClassificationResult
 from models.users import User
 from router import change_results, identification_results
-from utils.exception_handler import register_exception_handlers
-from utils.jwt_utils import create_access_token
+from utils.web.exception_handler import register_exception_handlers
+from utils.security.jwt_utils import create_access_token
 from tests.support.postgres import POSTGRES_MARKS
 
 

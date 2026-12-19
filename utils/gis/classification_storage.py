@@ -14,7 +14,7 @@ from rasterio.crs import CRS
 from rasterio.enums import Compression
 from rasterio.windows import Window
 
-from utils.classification_result_lock import classification_result_lock
+from utils.gis.classification_result_lock import classification_result_lock
 
 
 @dataclass(frozen=True)

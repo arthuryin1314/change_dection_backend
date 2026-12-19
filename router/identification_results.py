@@ -41,18 +41,18 @@ from services.identification_results import (
     ResultIdentity,
 )
 from services.identification_vector_export import MissingIdentificationRasterError, export_identification_vector
-from utils.classification_render import RenderBoundsError, render_classification_png
-from utils.classification_result_lock import classification_result_lock
+from utils.gis.classification_render import RenderBoundsError, render_classification_png
+from utils.gis.classification_result_lock import classification_result_lock
 from utils.classification_contract import inference_parameters, ordered_class_definitions
-from utils.classification_area import (
+from utils.gis.classification_area import (
     summarize_classification_area_m2,
     validate_class_area_m2,
 )
-from utils.classification_storage import is_stored_classification_reusable
+from utils.gis.classification_storage import is_stored_classification_reusable
 from utils.content_hash import ContentHash, resolve_content_sha256
-from utils.get_user_by_token import get_current_user
-from utils.raster_vector_export import VectorFormat
-from utils.response import api_response
+from utils.security.get_user_by_token import get_current_user
+from utils.gis.raster_vector_export import VectorFormat
+from utils.web.response import api_response
 
 
 router = APIRouter(prefix="/api/identification-results", tags=["identification-results"])

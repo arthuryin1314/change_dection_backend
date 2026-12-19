@@ -14,7 +14,7 @@ from services.identification_results import ResultIdentity
 from tests.support.postgres import POSTGRES_MARKS
 from tests.support.inference import register, submit
 from utils.classification_contract import inference_parameters
-from utils.classification_storage import RasterGrid, write_classification_result
+from utils.gis.classification_storage import RasterGrid, write_classification_result
 
 
 pytestmark = POSTGRES_MARKS

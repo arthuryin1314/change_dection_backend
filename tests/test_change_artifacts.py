@@ -12,7 +12,7 @@ os.environ.setdefault(
     "postgresql+asyncpg://user:pass@localhost/test",
 )
 
-from utils.classification_storage import RasterGrid
+from utils.gis.classification_storage import RasterGrid
 from utils.transition_matrix import compute_transition_matrix_m2
 from utils.change_artifacts import _TRANSITION_COLORS, write_change_artifacts
 from router.change_results import _serialize_artifacts

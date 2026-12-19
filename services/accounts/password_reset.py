@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.sms_verification import PasswordResetAuthorization
 from models.users import User
-from services.sms_verification import SmsContext, SmsFailure, SmsPurpose, SmsVerificationError, SmsVerificationService
+from services.sms.verification import SmsContext, SmsFailure, SmsPurpose, SmsVerificationError, SmsVerificationService
 
 
 AUTHORIZATION_SECONDS = 300

@@ -29,9 +29,9 @@ from schemas.images import (
     UploadSessionRequest,
     UploadSessionResponse,
 )
-from utils.geoserver_utils import GEOSERVER_URL, GEOSERVER_WORKSPACE
-from utils.get_user_by_token import get_current_user
-from utils.response import success_response
+from utils.gis.geoserver import GEOSERVER_URL, GEOSERVER_WORKSPACE
+from utils.security.get_user_by_token import get_current_user
+from utils.web.response import success_response
 
 
 router = APIRouter(prefix="/api/images", tags=["images"])

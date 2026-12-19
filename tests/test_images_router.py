@@ -20,7 +20,7 @@ from crud import images as crud_images
 from router.image import image_lifecycle as workflow
 from router.image import images
 from router.image import upload_sessions
-from utils.get_user_by_token import get_current_user
+from utils.security.get_user_by_token import get_current_user
 from utils.content_hash import ContentHash
 
 

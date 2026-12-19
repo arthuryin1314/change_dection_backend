@@ -29,7 +29,7 @@ PNVS 生成六位数字验证码，五分钟有效。后端通过 `ReturnVerifyC
 在无 Torch 的后端环境运行现有隔离验收脚本。脚本使用一次性 PostgreSQL 库并在结束后删除该库，短信替身位于 HTTPS 传输边界。
 
 ```powershell
-python -X utf8 scripts/verify_torch_free_backend.py -q tests/test_sms_verification_postgres.py
+python -X utf8 scripts/verify_torch_free_backend.py -q tests/sms/test_sms_verification_postgres.py
 ```
 
 | #91 场景 | 数据与前置状态 | 操作 | 预期与实际结果 | 结论 |

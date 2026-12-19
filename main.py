@@ -13,8 +13,8 @@ from models import classification_results as classification_result_metadata
 from models import change_results as change_result_metadata
 from models import inference_jobs as inference_job_metadata
 from models import sms_verification as sms_verification_metadata  # noqa: E402, F401
-from router import users
-from utils.exception_handler import register_exception_handlers
+from router.accounts import routes as accounts
+from utils.web.exception_handler import register_exception_handlers
 from router.image import images
 from router.image import image_lifecycle
 from router.image import upload_sessions
@@ -25,7 +25,7 @@ from router import change_results
 from router import binary_change_tasks
 from crud import change_results as change_result_crud
 from services.generation_lifecycle import recover_expired_processing_results
-from services.sms_verification import SmsVerificationService
+from services.sms.verification import SmsVerificationService
 from services.change_orchestration import (
     start_stale_scan,
     stop_change_orchestration,
@@ -68,7 +68,7 @@ app.add_middleware(
     allow_headers=["*"],
     allow_credentials=True,
 )
-app.include_router(users.router)
+app.include_router(accounts.router)
 app.include_router(images.router)
 app.include_router(segment.router)
 app.include_router(ml_models.router)

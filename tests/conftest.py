@@ -23,7 +23,10 @@ def pytest_sessionstart(session):
         environment = dict(os.environ)
         root = Path(__file__).resolve().parents[1]
         # main and the JWT helper can load .env after session start.
-        dotenv_files = {find_dotenv(), find_dotenv(usecwd=True), str(root / ".env"), str(root / "utils" / ".env")}
+        dotenv_files = {
+            find_dotenv(), find_dotenv(usecwd=True), str(root / ".env"),
+            str(root / "utils" / ".env"), str(root / "utils" / "security" / ".env"),
+        }
         for path in dotenv_files - {""}:
             values = dotenv_values(path, interpolate=False)
             for key in ("PGHOSTADDR", "PGSERVICE"):

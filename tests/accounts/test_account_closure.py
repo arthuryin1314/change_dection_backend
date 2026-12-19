@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from fastapi import HTTPException
 
-from router.users import account_closure
+from router.accounts import account_closure
 
 
 def _db(*, commit=None):

@@ -10,8 +10,8 @@ from psycopg2.extras import Json
 from model_worker.runtime import RuntimeFailure
 from tests.support.inference import Containers, register, submit, worker
 from tests.support.worker_fixtures import GPU_IMAGE, gpu_package
-from utils.get_user_by_token import get_current_user
-from utils.jwt_utils import create_access_token
+from utils.security.get_user_by_token import get_current_user
+from utils.security.jwt_utils import create_access_token
 from tests.support.postgres import POSTGRES_MARKS
 
 

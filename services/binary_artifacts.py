@@ -21,9 +21,9 @@ from rasterio.errors import RasterioError
 from rasterio.windows import Window
 
 from rs_runner.alignment import ALIGNMENT_FAILURES, NoCommonValidPixelsError
-from utils.classification_storage import RasterGrid, crs_matches_grid
+from utils.gis.classification_storage import RasterGrid, crs_matches_grid
 from utils.content_hash import resolve_content_sha256
-from utils.pixel_area import UnsupportedAreaGridError, pixel_area_at_cells_m2, pixel_area_axis_m2
+from utils.gis.pixel_area import UnsupportedAreaGridError, pixel_area_at_cells_m2, pixel_area_axis_m2
 
 
 if TYPE_CHECKING:

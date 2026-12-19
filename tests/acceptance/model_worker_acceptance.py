@@ -30,7 +30,7 @@ async def serve(directory, port, images, scratch, ticket75_fixtures):
     from models.images import Image
     import rasterio
     from rasterio.warp import transform_bounds
-    from utils.security import get_password_hash
+    from utils.security.passwords import get_password_hash
 
     original = app.router.lifespan_context
 

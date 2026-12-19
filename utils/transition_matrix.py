@@ -22,9 +22,9 @@ from utils.change_result_errors import (
     SPATIAL_METADATA_UNAVAILABLE,
 )
 from utils.classification_contract import CLASSIFICATION_SCHEME_VERSION
-from utils.classification_result_lock import classification_result_lock
-from utils.classification_storage import RasterGrid
-from utils.pixel_area import UnsupportedAreaGridError, pixel_area_axis_m2
+from utils.gis.classification_result_lock import classification_result_lock
+from utils.gis.classification_storage import RasterGrid
+from utils.gis.pixel_area import UnsupportedAreaGridError, pixel_area_axis_m2
 
 
 CLASS_COUNT = 6

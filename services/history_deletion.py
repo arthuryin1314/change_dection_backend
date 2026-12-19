@@ -16,8 +16,8 @@ from models.change_results import ChangeResult
 from models.classification_results import ClassificationResult
 from models.inference_jobs import InferenceJob
 from router.image import image_lifecycle
-from utils.classification_result_lock import classification_result_lock
-from utils.jwt_utils import create_history_deletion_token, verify_history_deletion_token
+from utils.gis.classification_result_lock import classification_result_lock
+from utils.security.jwt_utils import create_history_deletion_token, verify_history_deletion_token
 
 
 History = Literal["identification", "classification"]

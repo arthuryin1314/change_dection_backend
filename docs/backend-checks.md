@@ -38,3 +38,5 @@
 ## 验收记录
 
 查看 [#34 检查结果和测试清单](../evidence/spec-17/checks/README.md)、[#35 无模型源码回归和外部 ZIP 验收](../evidence/spec-17/platform-tests/README.md)、[#38 公共夹具和测试目录核对](../evidence/spec-17/shared-test-fixtures/README.md)及[历史查询与 ZIP 性能基线](../evidence/spec-17/baseline/README.md)。性能采集需要单独指定文件，日常和全量回归只运行采集工具的小样例测试。
+
+[#39 公共工具、账号和短信的迁移记录](../evidence/spec-17/common-account-sms/README.md)列出测试的新路径和专项验证结果。

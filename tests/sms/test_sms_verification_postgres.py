@@ -15,7 +15,7 @@ from starlette.requests import Request
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from models.users import User
-from services.sms_verification import (
+from services.sms.verification import (
     SmsContext,
     SmsFailure,
     SmsPurpose,
@@ -63,7 +63,7 @@ def sms_database(request, monkeypatch):
             )
         if getattr(request, "param", "orm") == "migration":
             # An existing schema has no SMS tables. Exercise the shipped upgrade DDL.
-            migration = Path(__file__).resolve().parents[1] / "migrations/017_sms_verification.sql"
+            migration = Path(__file__).resolve().parents[2] / "migrations/017_sms_verification.sql"
             async with first.connect() as connection:
                 driver = (await connection.get_raw_connection()).driver_connection
                 assert driver is not None

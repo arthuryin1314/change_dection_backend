@@ -34,9 +34,9 @@ from services.identification_results import (
     ResultIdentity,
 )
 from utils.classification_contract import inference_parameters
-from utils.classification_storage import RasterGrid, write_classification_result
-from utils.get_user_by_token import get_current_user
-from utils import classification_area
+from utils.gis.classification_storage import RasterGrid, write_classification_result
+from utils.security.get_user_by_token import get_current_user
+from utils.gis import classification_area
 
 
 pytestmark = pytest.mark.http
@@ -360,7 +360,7 @@ def test_history_lists_saved_results_and_reads_detail_without_writing(tmp_path):
 
 
 def test_history_with_removed_model_keeps_saved_result_and_cannot_rerun(tmp_path):
-    from utils.exception_handler import register_exception_handlers
+    from utils.web.exception_handler import register_exception_handlers
 
     client, db = _make_client()
     register_exception_handlers(client.app)

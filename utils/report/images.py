@@ -5,7 +5,7 @@ import numpy as np
 import rasterio
 from PIL import Image
 
-from utils.classification_result_lock import classification_result_lock
+from utils.gis.classification_result_lock import classification_result_lock
 
 PALETTE = np.array([(0,0,0),(0,0,255),(0,128,0),(128,128,128),(0,255,0),(255,0,0)], dtype=np.uint8)
 

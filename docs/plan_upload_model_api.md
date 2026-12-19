@@ -16,8 +16,8 @@
 ## 前置条件
 
 - 依赖的接口：无（全新）
-- 认证工具 `utils/get_user_by_token.py` 中的 `get_current_user` 已就绪
-- 响应工具 `utils/response.py` 中的 `success_response` / `error_response` 已就绪
+- 认证工具 `utils/security/get_user_by_token.py` 中的 `get_current_user` 已就绪
+- 响应工具 `utils/web/response.py` 中的 `success_response` / `error_response` 已就绪
 - 坐标系：本模块无地理数据，不涉及坐标系转换
 
 ---

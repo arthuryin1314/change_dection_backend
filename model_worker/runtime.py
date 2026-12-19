@@ -19,7 +19,7 @@ from rs_runner import PAIRED_INPUT_FAILURES
 from rs_runner.alignment import (
     ALIGNMENT_CHECKS, ALIGNMENT_VALIDATION_FAILED, after_validity_on_first_grid, band_validity,
 )
-from utils.classification_storage import RasterGrid, crs_matches_grid
+from utils.gis.classification_storage import RasterGrid, crs_matches_grid
 
 
 class RuntimeFailure(Exception):

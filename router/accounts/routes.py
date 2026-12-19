@@ -13,7 +13,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette import status
 
-from schemas.users import (
+from schemas.accounts.users import (
     ChangePhoneRequest,
     PasswordResetRequest,
     PasswordResetVerifyRequest,
@@ -24,7 +24,7 @@ from schemas.users import (
     UserUpdateRequest,
 )
 from config.db_config import get_db
-from crud.users import (
+from crud.accounts.users import (
     clear_user_token,
     create_token,
     create_user,
@@ -35,9 +35,9 @@ from crud.users import (
 )
 from models.sms_verification import PasswordResetAuthorization
 from models.users import User
-from router.users.account_closure import close_account
-from services.password_reset import AUTHORIZATION_SECONDS, issue_password_reset_authorization, reset_token_digest
-from services.sms_verification import (
+from router.accounts.account_closure import close_account
+from services.accounts.password_reset import AUTHORIZATION_SECONDS, issue_password_reset_authorization, reset_token_digest
+from services.sms.verification import (
     SmsContext,
     SmsFailure,
     SmsPurpose,
@@ -45,9 +45,9 @@ from services.sms_verification import (
     SmsVerificationService,
     source_from_request,
 )
-from utils.get_user_by_token import get_current_user
-from utils.response import api_response, success_response
-from utils.security import get_password_hash, verify_password
+from utils.security.get_user_by_token import get_current_user
+from utils.web.response import api_response, success_response
+from utils.security.passwords import get_password_hash, verify_password
 
 router = APIRouter(prefix='/api/users', tags=['users'])
 logger = logging.getLogger(__name__)

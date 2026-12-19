@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from models.classification_results import ClassificationResult
 from crud.succeeded_history import get_for_user, list_for_user
 from services.identification_results import FAILED, SUCCEEDED
-from utils.classification_area import validate_class_area_m2
+from utils.gis.classification_area import validate_class_area_m2
 
 
 async def get_result_by_id(

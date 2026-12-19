@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from starlette.requests import Request
 
 from models.sms_verification import SmsSendCooldown, SmsVerification
-from services.pnvs import (
+from services.sms.pnvs import (
     CODE_PATTERN,
     RETRY_SECONDS,
     VALID_SECONDS,

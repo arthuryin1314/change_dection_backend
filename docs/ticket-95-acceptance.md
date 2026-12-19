@@ -34,7 +34,7 @@ Chrome 加载前端生产构建，访问本机 FastAPI 及一次性 PostgreSQL�
 
 ### 接口与数据库
 
-后端 [找回密码专项测试](../tests/test_password_reset_postgres.py) 使用真实路由、鉴权和数据库事务。并发签发测试将同一次短信核验返回的结果交给两个独立连接，分别尝试签发授权。
+后端 [找回密码专项测试](../tests/accounts/test_password_reset_postgres.py) 使用真实路由、鉴权和数据库事务。并发签发测试将同一次短信核验返回的结果交给两个独立连接，分别尝试签发授权。
 
 | #95 场景 | 数据与操作 | 预期与实测 | 结论 |
 | --- | --- | --- | --- |
@@ -54,7 +54,7 @@ node --test --test-concurrency=1 tests/accountRoles.test.mjs tests/passwordRules
 在后端无 Torch 环境运行以下命令。脚本创建并清理一次性 PostgreSQL 数据库，需要创建数据库和启用 PostGIS 的权限。
 
 ```powershell
-python -X utf8 scripts/verify_torch_free_backend.py -q tests/test_password_reset_postgres.py tests/test_sms_verification_postgres.py tests/test_change_phone_postgres.py tests/test_registration_roles_postgres.py
+python -X utf8 scripts/verify_torch_free_backend.py -q tests/accounts/test_password_reset_postgres.py tests/sms/test_sms_verification_postgres.py tests/accounts/test_change_phone_postgres.py tests/accounts/test_registration_roles_postgres.py
 ```
 
 - 审查修正前，前端全量 291 项通过，含找回流程新增 10 项。后端无 Torch 全量 852 项通过，含找回专项 26 项。75 项跳过，涉及 Torch、真实 GPU 容器或正式模型包。应用启动、关闭、5 个业务模块的 mypy 和变更 Python 文件的 Ruff 检查通过。

@@ -39,9 +39,9 @@ from utils.change_result_errors import (
     REQUEST_ID_CONFLICT,
 )
 from utils.classification_contract import ordered_class_definitions
-from utils.get_user_by_token import get_current_user
-from utils.raster_vector_export import VectorFormat
-from utils.response import api_response
+from utils.security.get_user_by_token import get_current_user
+from utils.gis.raster_vector_export import VectorFormat
+from utils.web.response import api_response
 from models.users import User
 from utils.transition_matrix import (
     CALCULATION_VERSION as ANALYSIS_CALCULATION_VERSION,
