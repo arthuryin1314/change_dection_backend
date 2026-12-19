@@ -53,5 +53,5 @@ Windows、Python 3.11.17、pytest 9.1.1。先按 [S02 方法](../platform-tests/
 - `python -m scripts.model_worker_preflight --run-config-dir .idea/runConfigurations` 只读核对实际构建和推理配置。14 个在用生产版本全部匹配，并在只读事务中确认 14 个包内容身份均可追溯到 15 份当前归档。EfficientViM 有归档，未列为当前生产版本。15 份归档在两个配置中均匹配到唯一受控环境。
 - 四个支持帮助的运维入口使用新进程从仓库外执行 `--help`。回填工具以不可用 DSN 仅验证导入，未执行回填。8 个测试工具入口也通过独立帮助检查。教程生成回归覆盖单期六类、双时相二值两个结构样例。
 - 按 [#72 复验命令](../../../docs/ticket-72-acceptance.md#复验命令)，用 `scripts.verify_model_release` 对 LCD-Net、HANet、Changer 的正式包执行 `before.tif` 与 `after-partial.tif` 小图 GPU 推理。三份输出均保持前期 CRS、仿射变换和 16 × 20 尺寸，逐像素匹配 `expected-partial-valid.tif`，139 个有效像素，181 个 NoData。HANet 和 Changer 还与各自的历史参考掩膜逐像素一致。
-- 本机临时静态服务器提供前端 public 目录，按教程链接请求 `/model-package-examples/lcd-net-1.1.0.zip` 返回 200，9,695,717 字节，与正式 ZIP 完全相同。未执行线上发布、业务页面操作、真实大图或完整 AC10 联合验收。
+- 本机临时静态服务器提供前端 public 目录，按教程链接请求 `/model-package-examples/lcd-net-1.1.0.zip` 返回 200，9,695,717 字节，与正式 ZIP 完全相同。随后完成了[业务页面与真实大图联合验收（AC10）](joint-acceptance.md)，覆盖隔离站点的上传、推理、历史、下载和版本切换。未执行线上发布。
 - 20 个涉及的后端 Python 文件通过 `python -m mypy --ignore-missing-imports --follow-imports=silent --explicit-package-bases --disable-error-code import-untyped`，环境未安装 PyYAML 类型存根。Ruff 检查中 `test_binary_change_tasks.py` 的 24 条旧夹具导入诊断与基准相同，其余受检文件通过。模型库工具及专属测试通过 Ruff。
