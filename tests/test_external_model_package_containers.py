@@ -15,7 +15,6 @@ from tests.support.postgres import CONTAINER_MARKS, schema_sessions
 
 
 ROOT = Path(__file__).resolve().parents[1]
-pytest_plugins = ("tests.support.formal_packages",)
 pytestmark = CONTAINER_MARKS
 
 

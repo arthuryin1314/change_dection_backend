@@ -13,7 +13,8 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from tests.support.accounts import (
-    LEGACY_PASSWORD, PASSWORD, authorization, execute_isolated_sql, login, register, send_registration_sms,
+    LEGACY_PASSWORD, PASSWORD, allow_resend, authorization, execute_isolated_sql, login, register,
+    send_registration_sms,
 )
 from tests.support.sms import CODE
 from tests.support.postgres import POSTGRES_MARKS
@@ -215,7 +216,7 @@ def test_consumption_survives_a_deferred_registration_rollback(account_database,
     replay = client.post("/api/users/register", json=payload)
     assert replay.status_code == 400
     assert replay.json()["data"] == {"error_code": "reapply"}
-    execute_isolated_sql(sessions, "UPDATE sms_send_cooldowns SET retry_at = clock_timestamp()")
+    allow_resend(sessions)
     new_request = send_registration_sms(client, phone)
     assert new_request != payload["request_id"]
     assert client.post("/api/users/register", json={**payload, "request_id": new_request}).status_code == 200

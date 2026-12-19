@@ -9,6 +9,7 @@ from tests.support.postgres import require_isolated_postgres
 
 pytest_plugins = (
     "tests.support.accounts",
+    "tests.support.formal_packages",
     "tests.support.inference",
     "tests.support.model_catalog",
 )

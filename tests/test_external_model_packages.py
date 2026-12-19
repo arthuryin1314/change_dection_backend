@@ -7,9 +7,6 @@ import pytest
 from services.model_packages import parse_model_package
 
 
-pytest_plugins = ("tests.support.formal_packages",)
-
-
 def test_built_package_contains_only_the_archived_checkpoint_and_inference_assets(formal_package_path):
     with formal_package_path.open("rb") as source, parse_model_package(source) as package:
         assert {asset.path for asset in package.assets} == {

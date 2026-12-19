@@ -11,7 +11,7 @@ from sqlalchemy import text
 
 from tests.support.accounts import (
     LEGACY_PASSWORD, PASSWORD, allow_resend, authorization, binding, change_phone_payload,
-    execute_isolated_sql, login, send_registration_sms,
+    execute_isolated_sql, login, mark_verified, send_registration_sms,
 )
 from tests.support.postgres import POSTGRES_MARKS
 from tests.support.sms import CODE
@@ -56,8 +56,7 @@ def test_change_phone_sends_only_to_the_new_number(account_database):
 def test_change_phone_keeps_account_data_and_role(account_database, old_phone, password, is_admin):
     client, model_id, version_id, sessions = account_database
     if is_admin:
-        execute_isolated_sql(sessions, "UPDATE user_info SET phone_verified_at = now() WHERE phone = :phone",
-                              phone=old_phone)
+        mark_verified(sessions, old_phone)
     original = login(client, old_phone, password)
     headers = authorization(original)
     assert original["userInfo"]["phone_verified"] is is_admin
