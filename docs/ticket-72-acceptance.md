@@ -42,7 +42,7 @@ Open-CD GPU 专项通过 6 项，覆盖两个适配器的真实概率输出和�
 
    ```powershell
    $py = 'E:/anaconda3/envs/change-detection-web/python.exe'
-   & $py -X utf8 scripts/model_worker_acceptance.py --directory .tmp/ticket72-live --port 8172 serve
+   & $py -X utf8 tests/acceptance/model_worker_acceptance.py --directory .tmp/ticket72-live --port 8172 serve
    ```
 
 2. 在模型库找到已有的 `HANet` 和 `Changer`，各点「追加版本」，分别上传对应的 `1.1.0` 归档。
@@ -61,7 +61,7 @@ Open-CD GPU 专项通过 6 项，覆盖两个适配器的真实概率输出和�
 
    ```powershell
    $py = 'E:/anaconda3/envs/change-detection-web/python.exe'
-   & $py -X utf8 scripts/model_worker_acceptance.py --directory .tmp/ticket72-live --port 8172 stop
+   & $py -X utf8 tests/acceptance/model_worker_acceptance.py --directory .tmp/ticket72-live --port 8172 stop
    if ($LASTEXITCODE -ne 0) { throw '隔离后端停止失败' }
    ```
 
@@ -69,7 +69,7 @@ Open-CD GPU 专项通过 6 项，覆盖两个适配器的真实概率输出和�
 
    ```powershell
    $py = 'E:/anaconda3/envs/change-detection-web/python.exe'
-   & $py -X utf8 scripts/model_worker_acceptance.py --directory .tmp/ticket72-live --port 8172 check
+   & $py -X utf8 tests/acceptance/model_worker_acceptance.py --directory .tmp/ticket72-live --port 8172 check
    ```
 
 ## #74 交接

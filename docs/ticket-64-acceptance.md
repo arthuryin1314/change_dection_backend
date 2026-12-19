@@ -6,7 +6,7 @@ HANet 与 Changer 分别以 `change-detection`、`1.0.0` 打包、上传、验�
 
 ## 包内容与契约
 
-源资产分别在 `model_packages/hanet/`、`model_packages/changer/`，`source.json` 记录本地 Open-CD 1.1.0 原始源码哈希、配置来源、权重和修改说明。两个包只包含各自的 `adapter.py`、`manifest.yml`、`environment.yml`、`config.json`、精简 `opencd/` 推理源码及一个权重；不包含训练数据、日志、原大图脚本、其他模型或额外检查点。上游 Apache-2.0 LICENSE 原文随 `config.json` 的 `license_notice` 字段保留。
+#64 当时将源资产分别放在 `model_packages/hanet/` 和 `model_packages/changer/`，`source.json` 记录本地 Open-CD 1.1.0 原始源码哈希、配置来源、权重和修改说明。两个包只包含各自的 `adapter.py`、`manifest.yml`、`environment.yml`、`config.json`、精简 `opencd/` 推理源码及一个权重；不包含训练数据、日志、原大图脚本、其他模型或额外检查点。上游 Apache-2.0 LICENSE 原文随 `config.json` 的 `license_notice` 字段保留。
 
 | 模型 | 唯一生产权重 | 文件 SHA256 |
 |---|---|---|
@@ -40,6 +40,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Open-CD 镜像构建失败' }
 
 ## 构包
 
+当前构包入口位于模型库 `公共工具/scripts/build_opencd_package.py`。运行前按[模型开发和归档指引](agents/model-artifacts.md)指定输出及归档位置。下列命令和默认输出记录 #64 当时的构建方式。
+
 ```powershell
 cd E:/change_detection/change_detection_backend
 $py = 'E:/anaconda3/envs/change-detection-web/python.exe'
@@ -59,18 +61,18 @@ if ($LASTEXITCODE -ne 0) { throw 'Changer 构包失败' }
 
 ## 自动验收
 
-沿用现有无 Torch 启动与一次性 PostgreSQL/PostGIS 初始化工具，不向 `.env` 所指业务库登记模型：
+在后端根目录沿用现有无 Torch 启动与一次性 PostgreSQL/PostGIS 初始化工具，不向 `.env` 所指业务库登记模型：
 
 ```powershell
 $env:RUN_CONTAINER_INTEGRATION = '1'
-$env:WORKER_HANET_PACKAGE = (Resolve-Path .tmp/ticket64/hanet-1.0.0.zip).Path
-$env:WORKER_CHANGER_PACKAGE = (Resolve-Path .tmp/ticket64/changer-1.0.0.zip).Path
+$env:WORKER_HANET_PACKAGE = (Resolve-Path '../模型库/变化检测/01-HANet/03-发布包/hanet-1.0.0.zip').Path
+$env:WORKER_CHANGER_PACKAGE = (Resolve-Path '../模型库/变化检测/02-Changer/03-发布包/changer-1.0.0.zip').Path
 & $py scripts/verify_torch_free_backend.py `
-  tests/test_opencd_package.py tests/test_opencd_containers.py -q -ra
+  tests/test_external_model_packages.py tests/test_external_model_package_containers.py -k independent -q -ra
 if ($LASTEXITCODE -ne 0) { throw 'HANet/Changer 契约验收失败' }
 ```
 
-包测试检查两个独立 manifest、唯一正确权重、禁止外来权重及正式包身份。真实 GPU 测试分别加载完整权重，验证双输入批形状、概率范围／和、批与单张一致、输入不变、严格缺键拒绝；独立已知 logits 计算检查六通道归一化、RGB 次序、两个输入和变化类语义。随后通过真实 BuildWorker 双 GeoTIFF 基础检验，验证双方独立 AVAILABLE、相同镜像、任一失败／下线不影响另一方及双角色业务目录排除；覆盖 ORM 和 SQL 迁移两种初始化。无 Torch CPU 数值变体可跳过，但不能将其跳过或未启用的容器测试视为 GPU 通过。
+后端命令检查两个包的独立资产、唯一权重及依赖身份，并通过真实 BuildWorker 的双 GeoTIFF 基础检验验证双方独立 AVAILABLE、相同镜像、任一失败／下线不影响另一方及双角色业务目录排除，覆盖 ORM 和 SQL 迁移两种初始化。禁止外来权重、双输入概率和严格缺键拒绝在[模型库专项测试](agents/model-artifacts.md)中检查。
 
 ## 页面与独立 CLI
 
@@ -80,7 +82,7 @@ if ($LASTEXITCODE -ne 0) { throw 'HANet/Changer 契约验收失败' }
 cd E:/change_detection/change_detection_backend
 $py = 'E:/anaconda3/envs/change-detection-web/python.exe'
 $env:PYTHONUTF8 = '1'
-& $py scripts/model_worker_acceptance.py --directory .tmp/ticket64-live --port 8164 serve
+& $py tests/acceptance/model_worker_acceptance.py --directory .tmp/ticket64-live --port 8164 serve
 ```
 
 终端 B 启动指向隔离后端的前端代理，临时配置仅用于本次验收：
@@ -131,10 +133,10 @@ if ($LASTEXITCODE -ne 0) { throw 'Worker 回收失败' }
 docker ps -a --filter label=rs.model-validation=true --format '{{.Names}}'
 if ($LASTEXITCODE -ne 0) { throw '容器清理核对失败' }
 Get-ChildItem .tmp/ticket64-live/jobs -Force
-& $py scripts/model_worker_acceptance.py --directory .tmp/ticket64-live stop
+& $py tests/acceptance/model_worker_acceptance.py --directory .tmp/ticket64-live stop
 if ($LASTEXITCODE -ne 0) { throw '隔离后端停止失败' }
 # 等终端 A 正常退出后执行：
-& $py scripts/model_worker_acceptance.py --directory .tmp/ticket64-live check
+& $py tests/acceptance/model_worker_acceptance.py --directory .tmp/ticket64-live check
 if ($LASTEXITCODE -ne 0) { throw '隔离资源清理检查失败' }
 ```
 

@@ -12,7 +12,7 @@ from services.model_packages import parse_model_package
 @pytest.fixture
 def tutorial_packages(tmp_path):
     result = subprocess.run(
-        [sys.executable, "-X", "utf8", "-m", "scripts.make_model_package_examples",
+        [sys.executable, "-X", "utf8", "-m", "tests.acceptance.make_model_package_examples",
          "--tutorial", "--output", str(tmp_path)],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,

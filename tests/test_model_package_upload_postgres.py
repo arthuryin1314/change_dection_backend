@@ -8,9 +8,8 @@ from threading import Event
 
 import psycopg2
 import pytest
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy import create_engine
-from sqlalchemy.pool import NullPool
 
 from services.model_packages import parse_model_package
 from services.model_registry import complete_model_validation, receive_model_version
@@ -18,6 +17,7 @@ from schemas.ml_models import MLModelUpdateRequest
 from tests.model_package_fixtures import package_bytes, valid_manifest
 from utils.model_asset_storage import LocalModelAssetStore, get_model_asset_store
 from tests.support.postgres import POSTGRES_MARKS
+from tests.support.postgres import schema_sessions as _sessions
 
 pytest_plugins = ("tests.test_system_model_catalog_postgres",)
 pytestmark = POSTGRES_MARKS
@@ -167,14 +167,6 @@ def test_admin_receives_immutable_versions_and_users_see_only_safe_summaries(upl
     for suffix in ("assets", "manifest", "download", f'versions/{first["version_id"]}/assets'):
         assert client.get(f'/api/models/{first["model_id"]}/{suffix}').status_code == 404
     assert upload(client, model_id=first["model_id"]).status_code == 403
-
-
-def _sessions(connection):
-    with connection.cursor() as cursor:
-        cursor.execute("SELECT current_schema()")
-        schema = cursor.fetchone()[0]
-    engine = create_async_engine(os.environ["DATABASE_URL"], poolclass=NullPool, connect_args={"server_settings": {"search_path": schema}})
-    return engine, async_sessionmaker(engine, expire_on_commit=False)
 
 
 def test_trusted_validation_publishes_first_success_without_replacing_production(uploads):

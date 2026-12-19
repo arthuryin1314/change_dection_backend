@@ -36,6 +36,22 @@ def test_independent_backend_modules_import_without_torch(module):
     assert result.returncode == 0, result.stderr
 
 
+@pytest.mark.parametrize("script", [
+    "model_worker_preflight", "verify_model_release", "verify_torch_free_backend", "build_opencd_runtime",
+])
+def test_platform_cli_help_from_outside_repository(script, tmp_path):
+    path = Path(__file__).resolve().parents[1] / "scripts" / f"{script}.py"
+    result = subprocess.run(
+        [sys.executable, "-I", "-X", "utf8", str(path), "--help"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    assert result.returncode == 0, result.stderr
+    assert "usage:" in result.stdout
+
+
 @pytest.mark.http
 def test_login_works_with_the_clean_environment_dependencies(monkeypatch):
     import bcrypt

@@ -26,10 +26,10 @@
 Set-Location E:\change_detection\change_detection_backend
 $runnerPython = 'E:\anaconda3\envs\change-detection-web\python.exe'
 $env:PYTHONUTF8 = '1'
-& $runnerPython scripts/rs_runner_demo.py prepare
-& $runnerPython scripts/rs_runner_demo.py run land-cover
-& $runnerPython scripts/rs_runner_demo.py run sigmoid
-& $runnerPython scripts/rs_runner_demo.py run softmax
+& $runnerPython tests/acceptance/rs_runner_demo.py prepare
+& $runnerPython tests/acceptance/rs_runner_demo.py run land-cover
+& $runnerPython tests/acceptance/rs_runner_demo.py run sigmoid
+& $runnerPython tests/acceptance/rs_runner_demo.py run softmax
 ```
 
 全部可重复执行。样例保存在 `.tmp/ticket-57`：三幅 9×7 三波段 GeoTIFF、两份可编辑 manifest、三份预测结果。输入采用 `EPSG:4528`，transform 为 `[0.8,0,500000,0,-0.8,3200000]`。每次运行先打印统计，再重新打开结果检查空间信息/有效数/直方图：
@@ -43,7 +43,7 @@ $env:PYTHONUTF8 = '1'
 可在 GIS 软件中打开 TIFF，或执行只读查看：
 
 ```powershell
-& $runnerPython scripts/rs_runner_demo.py inspect .tmp/ticket-57/land-cover.tif
+& $runnerPython tests/acceptance/rs_runner_demo.py inspect .tmp/ticket-57/land-cover.tif
 ```
 
 把 `.tmp/ticket-57/change.yml` 的 `threshold` 从 `0.7` 改成 `0.9`，重新运行 sigmoid/softmax，应均变为 `0:61, 255:2`。再次 `prepare` 可恢复初始样例。
@@ -51,13 +51,13 @@ $env:PYTHONUTF8 = '1'
 ## 错误和原子输出
 
 ```powershell
-& $runnerPython scripts/rs_runner_demo.py run mismatch
+& $runnerPython tests/acceptance/rs_runner_demo.py run mismatch
 $LASTEXITCODE  # 2，RunnerInputError：网格不一致
-& $runnerPython scripts/rs_runner_demo.py run bad-probabilities
+& $runnerPython tests/acceptance/rs_runner_demo.py run bad-probabilities
 $LASTEXITCODE  # 2，AdapterContractError：NaN 概率
-& $runnerPython scripts/rs_runner_demo.py run load-failure
+& $runnerPython tests/acceptance/rs_runner_demo.py run load-failure
 $LASTEXITCODE  # 2，AdapterExecutionError：load 失败，并打印原因
-& $runnerPython scripts/rs_runner_demo.py run late-failure
+& $runnerPython tests/acceptance/rs_runner_demo.py run late-failure
 $LASTEXITCODE  # 2，已写首条带后 predict 失败，并打印原因
 ```
 
@@ -65,7 +65,7 @@ $LASTEXITCODE  # 2，已写首条带后 predict 失败，并打印原因
 
 ```powershell
 $beforeHash = (Get-FileHash .tmp/ticket-57/land-cover.tif).Hash
-& $runnerPython scripts/rs_runner_demo.py run late-failure --output .tmp/ticket-57/land-cover.tif
+& $runnerPython tests/acceptance/rs_runner_demo.py run late-failure --output .tmp/ticket-57/land-cover.tif
 $LASTEXITCODE  # 2
 $beforeHash -eq (Get-FileHash .tmp/ticket-57/land-cover.tif).Hash  # True
 @(Get-ChildItem .tmp/ticket-57 -Force -Filter '*.tmp.tif').Count  # 0

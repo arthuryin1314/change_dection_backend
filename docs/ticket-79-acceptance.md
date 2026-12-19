@@ -13,7 +13,7 @@
 从后端仓库根目录使用已安装后端依赖的 Python 执行。
 
 ```powershell
-python -X utf8 -m scripts.make_model_package_examples --tutorial --output .tmp/ticket-79-packages
+python -X utf8 -m tests.acceptance.make_model_package_examples --tutorial --output .tmp/ticket-79-packages
 if ($LASTEXITCODE -ne 0) { throw '教程 ZIP 生成失败' }
 python -X utf8 -m pytest -q tests/test_model_package_tutorial_examples.py tests/test_model_packages.py
 if ($LASTEXITCODE -ne 0) { throw '模型包结构回归失败' }

@@ -29,12 +29,12 @@
 
 ```powershell
 $py = 'E:/anaconda3/envs/change-detection-web/python.exe'
-& $py -X utf8 -m scripts.ticket75_acceptance --directory .tmp/ticket75-sample prepare
+& $py -X utf8 -m tests.acceptance.ticket75_acceptance --directory .tmp/ticket75-sample prepare
 if ($LASTEXITCODE -ne 0) { throw '#75 样例准备失败' }
-& $py -X utf8 scripts/model_worker_acceptance.py --directory .tmp/ticket75-live --port 8000 --ticket75-fixtures .tmp/ticket75-sample serve
+& $py -X utf8 tests/acceptance/model_worker_acceptance.py --directory .tmp/ticket75-live --port 8000 --ticket75-fixtures .tmp/ticket75-sample serve
 ```
 
-`prepare` 生成前后期 RGB 影像并复制仓库中的固定结果，`serve` 将两份结果登记为已完成任务。若要复核生成过程，对另一个目录执行 `python -X utf8 -m scripts.ticket75_acceptance --directory .tmp/ticket75-rebuilt rebuild`。重建使用 GDAL 栅格化参考几何；读取和比对采用独立的像元中心坐标判断。固定版本的逐像元与 SHA256 检查同时通过后才能登记到隔离库。
+`prepare` 生成前后期 RGB 影像并复制仓库中的固定结果，`serve` 将两份结果登记为已完成任务。若要复核生成过程，对另一个目录执行 `python -X utf8 -m tests.acceptance.ticket75_acceptance --directory .tmp/ticket75-rebuilt rebuild`。重建使用 GDAL 栅格化参考几何；读取和比对采用独立的像元中心坐标判断。固定版本的逐像元与 SHA256 检查同时通过后才能登记到隔离库。
 
 在前端仓库执行 `npm run dev`，打开命令输出的地址，用隔离账号 `13900000058` / `Ticket58Pass1` 登录。另一个隔离账号为 `13900000059`，使用相同密码。
 
@@ -59,15 +59,15 @@ if ($LASTEXITCODE -ne 0) { throw '#75 样例准备失败' }
 将实际下载的两个栅格分别保存为 `.tmp/ticket75-live/changed-download.tif` 和 `.tmp/ticket75-live/zero-download.tif`，运行下面的验证。对另一个入口的两份下载再运行一次。
 
 ```powershell
-& $py -X utf8 -m scripts.ticket75_acceptance --directory .tmp/ticket75-sample --changed .tmp/ticket75-live/changed-download.tif --zero .tmp/ticket75-live/zero-download.tif verify
+& $py -X utf8 -m tests.acceptance.ticket75_acceptance --directory .tmp/ticket75-sample --changed .tmp/ticket75-live/changed-download.tif --zero .tmp/ticket75-live/zero-download.tif verify
 if ($LASTEXITCODE -ne 0) { throw '#75 下载成果不符' }
 ```
 
 隔离验收结束后，在第二个后端终端运行 `stop`，等服务终端退出后运行 `check`。核对临时库、临时副本和 Worker 凭据均已清理。
 
 ```powershell
-& $py -X utf8 scripts/model_worker_acceptance.py --directory .tmp/ticket75-live stop
-& $py -X utf8 scripts/model_worker_acceptance.py --directory .tmp/ticket75-live check
+& $py -X utf8 tests/acceptance/model_worker_acceptance.py --directory .tmp/ticket75-live stop
+& $py -X utf8 tests/acceptance/model_worker_acceptance.py --directory .tmp/ticket75-live check
 ```
 
 真实模型推理可复用 [#71](ticket-71-acceptance.md)、[#72](ticket-72-acceptance.md) 的参考样例和 [#74](ticket-74-acceptance.md#在业务环境做交付前检查) 的业务环境步骤。

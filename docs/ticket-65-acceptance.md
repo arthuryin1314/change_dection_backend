@@ -2,7 +2,7 @@
 
 四个模型各自登记为 `land-cover`、版本 `1.0.0`，均声明 `land-cover-6/v1`、RGB 三波段、六类双射映射和独立权重。适配器只接收 `rs_runner` 提供的 float32 NCHW 块概率输入；GeoTIFF 读取、原生网格、分块、融合、nodata 和整图输出仍由 runner 负责。
 
-正式权重不进入 Git。构包入口为 `scripts/build_land_cover_package.py --model {da_dlv3,unet,unetformer,transunet} --weights <path>`，四个兼容入口分别为 `build_*_package.py`。构包前检查外部生产权重 SHA256，解析 ZIP 后再次核对；任何不匹配均不会发布输出。
+正式权重不进入 Git。在模型库 `公共工具/` 运行 `scripts/build_land_cover_package.py --model {da_dlv3,unet,unetformer,transunet} --weights <path>`，也可用对应的 `build_*_package.py`。构包前校验生产权重 SHA256，构包后再次核对 ZIP 中的权重。构包及输出归档见[模型开发和归档指引](agents/model-artifacts.md)。
 
 本次本机执行：
 

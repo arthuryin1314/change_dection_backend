@@ -27,8 +27,8 @@ from inference_worker.worker import InferenceWorker
 from models.binary_change_results import BinaryChangeResult
 from models.inference_jobs import InferenceJob
 from router.image import image_lifecycle
-from scripts.ticket75_acceptance import REFERENCE, RESULTS
-from scripts.ticket78_acceptance import verify_vector
+from tests.acceptance.ticket75_acceptance import REFERENCE, RESULTS
+from tests.acceptance.ticket78_acceptance import verify_vector
 from tests.model_package_fixtures import change_manifest
 from tests.test_inference_worker import Containers, inference_env
 from tests.worker_fixtures import GPU_IMAGE, gpu_config, zipped

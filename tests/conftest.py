@@ -10,15 +10,6 @@ from tests.support.postgres import require_isolated_postgres
 POSTGRES_VERIFIED = pytest.StashKey[bool]()
 
 
-def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
-    if (Path(__file__).resolve().parents[1] / "model_packages").is_dir():
-        return
-    missing_sources = pytest.mark.skip(reason="模型专项用例需要 model_packages/ 源码目录")
-    for item in items:
-        if item.get_closest_marker("model_source") is not None:
-            item.add_marker(missing_sources)
-
-
 def pytest_sessionstart(session):
     if os.environ.get("RUN_POSTGRES_INTEGRATION") == "1":
         environment = dict(os.environ)

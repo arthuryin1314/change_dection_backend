@@ -1,6 +1,6 @@
-# S02 后端脚本去向
+# S04 后端脚本去向
 
-下表登记 `scripts/` 中 27 个 Python 脚本的目标位置，供平台和模型源码后续拆分时使用。
+原有 27 个入口均已登记。后端保留 5 个运维脚本，8 个测试工具从后端根目录通过 `python -m tests.子目录.模块名` 运行。外部路径以模型库为根。参见[迁移记录](../evidence/spec-17/model-archive/README.md)。
 
 ## 留在后端 `scripts/`（5 个）
 
@@ -13,6 +13,8 @@
 | `backfill_content_hashes.py` | 对现有业务资产执行内容哈希回填。 |
 
 ## 随模型源码迁出（12 个）
+
+统一位于 `公共工具/scripts/`。从 `公共工具/` 运行，构包使用 Python 3.11+ 和 PyYAML。模型目录、版本、依赖、权重、构包命令见[模型清单](../evidence/spec-17/model-archive/builds.json)。
 
 | 脚本 | 目标位置 |
 | --- | --- |
@@ -31,10 +33,12 @@
 
 ## 平台测试工具或历史归档（10 个）
 
+两项历史入口仅作为原件保存在 `公共工具/历史归档/S04-9b338525.zip` 的 `scripts/` 中。
+
 | 脚本 | 目标位置 | 依据 |
 | --- | --- | --- |
 | `benchmark_area_evidence.py` | `tests/benchmark/` | 面积计算、哈希和文件句柄的性能复测工具。 |
-| `benchmark_classification.py` | 已退出运行，待 S04 归档 | #36 退役同步分类服务后，旧版基准入口退出。S04 负责归档脚本。 |
+| `benchmark_classification.py` | 历史归档 | #36 退役同步分类服务后，旧版基准入口退出。现有排队、推理和历史追溯见 `tests/test_inference_worker.py`。 |
 | `make_model_package_examples.py` | `tests/acceptance/` | 生成模型上传和打包教程用的结构样例。双时相教程 ZIP 现在携带 `tests/fixtures/pair_alignment.py` 的小影像对齐示例。 |
 | `make_worker_examples.py` | `tests/acceptance/` | 生成构建和推理 Worker 验收输入，包含版本及失败样例。 |
 | `measure_valid_area.py` | `tests/benchmark/` | 按窗口测量历史有效面积基准。 |

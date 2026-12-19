@@ -39,7 +39,7 @@ WHERE binary_result_id = :task_id;
    ```powershell
    $py = 'E:/anaconda3/envs/change-detection-web/python.exe'
    $samples = 'E:/change_detection/模型库/变化检测/ticket-72-acceptance'
-   & $py -X utf8 scripts/model_worker_acceptance.py --directory .tmp/ticket74-manual --port 8000 --image "$samples/before.tif" --image "$samples/after-partial.tif" --image "$samples/after-empty.tif" serve
+   & $py -X utf8 tests/acceptance/model_worker_acceptance.py --directory .tmp/ticket74-manual --port 8000 --image "$samples/before.tif" --image "$samples/after-partial.tif" --image "$samples/after-empty.tif" serve
    ```
 
 2. 在前端仓库运行 `npm run dev`，打开它输出的地址。隔离管理员手机号为 `13900000058`，另一个测试账号为 `13900000059`。隔离账号登录说明见 [#73 验收手册](ticket-73-acceptance.md#启动验收服务)。
@@ -67,8 +67,8 @@ WHERE binary_result_id = :task_id;
 8. 隔离复验结束后，停止这次启动的前端和两个 Worker。在后端根目录执行以下命令，等 `serve` 终端退出，再执行第二条核对清理结果。
 
    ```powershell
-   & 'E:/anaconda3/envs/change-detection-web/python.exe' scripts/model_worker_acceptance.py --directory .tmp/ticket74-manual stop
-   & 'E:/anaconda3/envs/change-detection-web/python.exe' scripts/model_worker_acceptance.py --directory .tmp/ticket74-manual check
+   & 'E:/anaconda3/envs/change-detection-web/python.exe' tests/acceptance/model_worker_acceptance.py --directory .tmp/ticket74-manual stop
+   & 'E:/anaconda3/envs/change-detection-web/python.exe' tests/acceptance/model_worker_acceptance.py --directory .tmp/ticket74-manual check
    ```
 
 ## 本次页面实测

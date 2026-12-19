@@ -8,7 +8,7 @@
 Set-Location E:/change_detection/change_detection_backend
 $py = 'E:/anaconda3/envs/change-detection-web/python.exe'
 $samples = 'E:/change_detection/模型库/变化检测/ticket-72-acceptance'
-& $py -X utf8 scripts/model_worker_acceptance.py --directory .tmp/ticket73-live --port 8273 `
+& $py -X utf8 tests/acceptance/model_worker_acceptance.py --directory .tmp/ticket73-live --port 8273 `
   --image "$samples/before.tif" --image "$samples/after-partial.tif" --image "$samples/after-empty.tif" serve
 ```
 
@@ -96,11 +96,11 @@ Invoke-Inference
 ## 收尾
 
 ```powershell
-& $py -X utf8 scripts/model_worker_acceptance.py --directory .tmp/ticket73-live stop
+& $py -X utf8 tests/acceptance/model_worker_acceptance.py --directory .tmp/ticket73-live stop
 ```
 
 等第一个终端的 `serve` 退出，再核对临时库、Worker 凭据、容器及工作目录均已清理。
 
 ```powershell
-& $py -X utf8 scripts/model_worker_acceptance.py --directory .tmp/ticket73-live check
+& $py -X utf8 tests/acceptance/model_worker_acceptance.py --directory .tmp/ticket73-live check
 ```

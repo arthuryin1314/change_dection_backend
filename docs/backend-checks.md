@@ -12,7 +12,11 @@
 
 可以在命令后传入 pytest 参数。定点运行 PostgreSQL 迁移测试的命令是 `python scripts/verify_torch_free_backend.py --level postgres tests/test_history_migration.py -q`。脚本将 pytest 临时目录固定在本轮独立的 `.tmp/check-*` 下，覆盖外部传入的 `--basetemp`，以免 pytest 清空已有目录。pytest 摘要记录通过、失败、跳过及原因，并报告按标签筛除的用例数。脚本另打印每个步骤的状态和未执行原因，失败时返回非零退出码。
 
-平台测试使用合成模型包、适配器和影像样例。缺少 `model_packages/` 时，日常入口仍收集整套测试，只有带 `model_source` 标签的源码专项会因缺少该目录而跳过。在含模型源码的副本中，可用 `python -m pytest -m model_source -ra` 单独运行这些专项。正式 ZIP 或容器验收按具体用例配置外部输入和运行环境。后续迁移位置见 [S02 后端脚本去向](script-disposition.md)。
+平台测试使用合成模型包、适配器和影像样例。模型源码专项在模型库中独立运行，参见[模型开发和归档指引](agents/model-artifacts.md)。后端可选的正式 ZIP 验证读取测试进程显式传入的 `WORKER_XCEPTION_PACKAGE`、`WORKER_LCD_PACKAGE`、`WORKER_HANET_PACKAGE` 和 `WORKER_CHANGER_PACKAGE`。
+
+- 运行 `python scripts/verify_torch_free_backend.py --level daily tests/test_external_model_packages.py`，核对传入 ZIP 的包内资产、权重和依赖。
+- 使用已批准的容器环境，设置 `RUN_CONTAINER_INTEGRATION=1`，再运行 `python scripts/verify_torch_free_backend.py --level postgres tests/test_external_model_package_containers.py`，核对正式 ZIP 的上传、构建 Worker 和业务目录。
+- 在后端根目录运行 `python -X utf8 -m tests.acceptance.make_model_package_examples --tutorial --output .tmp/tutorial-packages`，生成两种教程 ZIP。其他工具入口见[后端脚本去向](script-disposition.md)。
 
 ## PostgreSQL 隔离
 

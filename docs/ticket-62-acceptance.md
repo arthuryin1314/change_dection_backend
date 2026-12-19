@@ -48,7 +48,7 @@ node --test tests/modelCatalogPage.test.mjs
 
 ## 页面手动验收
 
-1. 沿用 [#60 隔离服务、真实登录和前端代理](ticket-60-acceptance.md#启动隔离环境和真实影像)，使用独立验收目录、端口和数据库。生成 `scripts/make_worker_examples.py --output .tmp/ticket62-examples` 的 `success-v1.zip`、`success-v2.zip`；v3 预留给失败恢复。使用 [#61 的九像元影像](ticket-61-acceptance.md#用户页面验收)或自有合法三波段 GeoTIFF。真实 GPU 构建继续使用部署者批准的离线镜像配置。
+1. 沿用 [#60 隔离服务、真实登录和前端代理](ticket-60-acceptance.md#启动隔离环境和真实影像)，使用独立验收目录、端口和数据库。生成 `tests/acceptance/make_worker_examples.py --output .tmp/ticket62-examples` 的 `success-v1.zip`、`success-v2.zip`；v3 预留给失败恢复。使用 [#61 的九像元影像](ticket-61-acceptance.md#用户页面验收)或自有合法三波段 GeoTIFF。真实 GPU 构建继续使用部署者批准的离线镜像配置。
 2. 管理员上传 v1，运行构建 Worker 并在页面确认技术可用及生产标识。普通用户执行一次地物识别，运行推理 Worker 至成功，记录结果 ID、版本、面积、时间和网格。重复提交应返回同一结果 ID，不产生新推理任务。
 3. 管理员为同一逻辑模型追加 v2，运行构建 Worker 至验证通过。此时 v1 仍是生产版本；普通用户在版本弹窗只看到公开状态和生产标识，看不到生产管理按钮。
 4. 管理员打开 v2 所在“版本状态”，点击“设为生产版本”，确认标识移动到 v2，关闭弹窗后目录显示新版。普通用户刷新地物识别页，对同一影像与同一逻辑模型再次提交；应创建不同结果 ID，Worker 完成后版本为 v2。

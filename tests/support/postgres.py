@@ -10,6 +10,8 @@ from psycopg2.extensions import connection
 import pytest
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import ArgumentError
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
 
 
 DATABASE_PREFIX = "torch_free_check_"
@@ -21,6 +23,16 @@ CONTAINER_MARKS = [
         reason="需要显式启用隔离 PostgreSQL 与真实 GPU 容器验收",
     ),
 ]
+
+
+def schema_sessions(database: connection):
+    with database.cursor() as cursor:
+        cursor.execute("SELECT current_schema()")
+        schema = cursor.fetchone()[0]
+    engine = create_async_engine(
+        os.environ["DATABASE_URL"], poolclass=NullPool, connect_args={"server_settings": {"search_path": schema}},
+    )
+    return engine, async_sessionmaker(engine, expire_on_commit=False)
 
 
 def postgres_url(value: str, environment: Mapping[str, str]) -> URL:

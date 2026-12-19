@@ -17,12 +17,10 @@ WSSNet_Tiny、EMCAD、SelfReg-UNet 和 EfficientViM 已分别接入统一的单�
 
 ## 自动验证
 
-后端仓库执行：
+在模型库运行[模型专项测试](agents/model-artifacts.md)，检查适配器、依赖和构包入口。后端仓库执行包解析回归：
 
 ```powershell
-$env:KMP_DUPLICATE_LIB_OK = 'TRUE'
-python -m pytest tests/test_land_cover_model_packages.py tests/test_model_packages.py -q -ra
-python -m compileall -q model_packages/wssnet_tiny model_packages/emcad model_packages/selfreg_unet model_packages/efficientvim
+python -m pytest tests/test_model_packages.py -q -ra
 ```
 
 前端仓库执行：
@@ -53,7 +51,7 @@ WSSNet_Tiny、EMCAD、SelfReg-UNet 的 1.0.1 归档和 EfficientViM 的 1.0.2 �
 
 ### EfficientViM 与训练代码的数值对照
 
-使用 `scripts/verify_efficientvim_parity.py`，传入原始独立训练包目录（`--training-root`）、归档 ZIP（`--package`）和 VOC2025 的非均匀影像 `01575.jpg`（`--tile`）。参考输出来自 checkpoint 内的 MMSeg 配置和原始推理代码。打包适配器使用同一权重和同一张 512 × 512 RGB 图。判据为六类概率的最大绝对误差不超过 `1e-5`，且逐像素分类完全相同。
+使用模型库的 `公共工具/scripts/verify_efficientvim_parity.py`，传入原始独立训练包目录（`--training-root`）、归档 ZIP（`--package`）和 VOC2025 的非均匀影像 `01575.jpg`（`--tile`）。参考输出来自 checkpoint 内的 MMSeg 配置和原始推理代码。打包适配器使用同一权重和同一张 512 × 512 RGB 图。判据为六类概率的最大绝对误差不超过 `1e-5`，且逐像素分类完全相同。
 
 | EfficientViM 版本 | 最大概率绝对误差 | 分类不同的像素 / 总像素 |
 |---|---:|---:|

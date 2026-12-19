@@ -12,12 +12,13 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from model_worker.config import WorkerConfig
-from models.system_models import SystemModel, SystemModelVersion
-from schemas.model_manifest import ModelManifest
-
-
 ROOT = Path(__file__).resolve().parents[1]
+if not __package__:
+    sys.path.insert(0, str(ROOT))
+
+from model_worker.config import WorkerConfig  # noqa: E402
+from models.system_models import SystemModel, SystemModelVersion  # noqa: E402
+from schemas.model_manifest import ModelManifest  # noqa: E402
 
 
 def worker_run_paths(path: Path, module: str) -> tuple[Path, Path]:

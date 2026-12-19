@@ -1,19 +1,28 @@
 # 模型包产物归档
 
-构建或重新生成地物识别模型包后，先完成包解析和权重哈希校验，再将最终 `.zip` 归档到模型库对应目录：
+模型库根目录为 `E:/change_detection/模型库`。在 `公共工具/` 运行构包脚本与专属测试，运行方法见该目录的说明和[迁移记录](../../evidence/spec-17/model-archive/README.md)。平台通过 ZIP 接收模型，不需要挂载模型库。
 
-- `DA-DLV3+` → `E:\change_detection\模型库\地物识别模型库\地物识别模型库\1. DA-DLV3+（创新模型）\DA-DLV3+`
-- `U-Net` → `E:\change_detection\模型库\地物识别模型库\地物识别模型库\2. U-Net\unet-pytorch-main`
-- `UNetFormer` → `E:\change_detection\模型库\地物识别模型库\地物识别模型库\3. UNetFormer\Unetformer\GeoSeg-main`
-- `TransUNet` → `E:\change_detection\模型库\地物识别模型库\地物识别模型库\4. TransUnet\4. TransUnet\TransUNet-main`
-- `AFENet` → `E:\change_detection\模型库\地物识别模型库\地物识别模型库\6. AFENet\AFENet-main`
-- `DeepKANSeg` → `E:\change_detection\模型库\地物识别模型库\地物识别模型库\7. DeepKANSeg\DeepKANSeg`
-- `WSSNet_Tiny` → `E:\change_detection\模型库\地物识别模型库\地物识别模型库\8. WSSNet_Tiny\WSSNet_Tiny`
-- `EMCAD` → `E:\change_detection\模型库\地物识别模型库\地物识别模型库\9. EMCAD\EMCAD`
-- `SelfReg-UNet` → `E:\change_detection\模型库\地物识别模型库\地物识别模型库\10. SelfReg-UNet\SelfReg-UNet`
-- `EfficientViM` → `E:\change_detection\模型库\地物识别模型库\地物识别模型库\11. EfficientViM\EfficientViM`
+| 模型标识 | 模型目录（相对模型库） |
+| --- | --- |
+| `deeplab_xception` | `地物识别/01-DeepLabV3+` |
+| `da_dlv3` | `地物识别/02-DA-DLV3+` |
+| `unet` | `地物识别/03-U-Net` |
+| `unetformer` | `地物识别/04-UNetFormer` |
+| `transunet` | `地物识别/05-TransUNet` |
+| `sam_rs` | `地物识别/06-SAM_RS` |
+| `afenet` | `地物识别/07-AFENet` |
+| `deepkanseg` | `地物识别/08-DeepKANSeg` |
+| `wssnet_tiny` | `地物识别/09-WSSNet_Tiny` |
+| `emcad` | `地物识别/10-EMCAD` |
+| `selfreg_unet` | `地物识别/11-SelfReg-UNet` |
+| `efficientvim` | `地物识别/12-EfficientViM` |
+| `hanet` | `变化检测/01-HANet` |
+| `changer` | `变化检测/02-Changer` |
+| `lcd_net` | `变化检测/03-LCD-Net` |
 
-后端 `.tmp` 目录只用于构建和验收中间产物。完成验收时，核对归档 ZIP 与构建输出的 SHA256 一致，并在验收记录中写明最终归档路径。
+- `01-原始工程/` 是现有训练工程的目录联接，权重仍在工程内。不要覆盖生产权重。Open-CD 两个模型、四模型独立训练包分别共享原始工程。
+- `02-平台工程/` 保存参与打包的源码、适配器、环境和版本声明。保留 `source.json` 中的原始来源和权重哈希。HANet、Changer 还使用 LCD-Net 的 `alignment.py`。
+- `03-发布包/` 保存正式 ZIP。先构建到临时目录，解析并核对版本、权重和 ZIP SHA256，再归档到对应模型目录。不得覆盖同名不同内容的历史包。记录构建与归档哈希和路径。
 
 默认 ZIP 文件名从模型自己的 `manifest.yml` 读取版本。修正会改变预测的适配器时提升版本，在模型库中保留原版本，方便对照已有结果。
 

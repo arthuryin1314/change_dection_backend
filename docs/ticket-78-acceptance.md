@@ -13,9 +13,9 @@
 在后端仓库根目录使用当前环境中已安装后端依赖的 Python。下列命令复用 [#75 `ticket75-v1` 样例](ticket-75-acceptance.md)及隔离服务。
 
 ```powershell
-python -X utf8 -m scripts.ticket75_acceptance --directory .tmp/ticket78-sample prepare
+python -X utf8 -m tests.acceptance.ticket75_acceptance --directory .tmp/ticket78-sample prepare
 if ($LASTEXITCODE -ne 0) { throw '#75 样例准备失败' }
-python -X utf8 scripts/model_worker_acceptance.py --directory .tmp/ticket78-live --port 8000 --ticket75-fixtures .tmp/ticket78-sample serve
+python -X utf8 tests/acceptance/model_worker_acceptance.py --directory .tmp/ticket78-live --port 8000 --ticket75-fixtures .tmp/ticket78-sample serve
 ```
 
 在前端仓库另开终端并运行 `npm.cmd run dev -- --host 127.0.0.1 --port 5278 --strictPort`。打开 `http://127.0.0.1:5278`，用 [#75 的隔离验收账号](ticket-75-acceptance.md)登录。服务启动时会为该账号登记两条成功记录。提交同一影像和模型组合时，页面会打开已保存结果，无需启动推理 Worker。
@@ -32,9 +32,9 @@ python -X utf8 scripts/model_worker_acceptance.py --directory .tmp/ticket78-live
 
 ```powershell
 foreach ($downloadDir in @('.tmp/ticket78-result', '.tmp/ticket78-history')) {
-    python -X utf8 -m scripts.ticket78_acceptance changed "$downloadDir/changed.gpkg" "$downloadDir/changed.zip"
+    python -X utf8 -m tests.acceptance.ticket78_acceptance changed "$downloadDir/changed.gpkg" "$downloadDir/changed.zip"
     if ($LASTEXITCODE -ne 0) { throw '8 公顷下载成果不符' }
-    python -X utf8 -m scripts.ticket78_acceptance zero "$downloadDir/zero.gpkg" "$downloadDir/zero.zip"
+    python -X utf8 -m tests.acceptance.ticket78_acceptance zero "$downloadDir/zero.gpkg" "$downloadDir/zero.zip"
     if ($LASTEXITCODE -ne 0) { throw '零变化下载成果不符' }
 }
 ```
@@ -42,9 +42,9 @@ foreach ($downloadDir in @('.tmp/ticket78-result', '.tmp/ticket78-history')) {
 验证脚本以独立参考几何核对位置、边界、坐标系、字段和要素数，同时报告从投影几何计算的面积及导出面积字段。保留下载件，关闭 Vite。在另一个后端终端运行 `stop`，待服务终端退出后运行 `check`。
 
 ```powershell
-python -X utf8 scripts/model_worker_acceptance.py --directory .tmp/ticket78-live stop
+python -X utf8 tests/acceptance/model_worker_acceptance.py --directory .tmp/ticket78-live stop
 if ($LASTEXITCODE -ne 0) { throw '隔离服务停止指令失败' }
-python -X utf8 scripts/model_worker_acceptance.py --directory .tmp/ticket78-live check
+python -X utf8 tests/acceptance/model_worker_acceptance.py --directory .tmp/ticket78-live check
 ```
 
 ## 自动回归覆盖
