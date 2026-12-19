@@ -2,7 +2,6 @@
 
 import asyncio
 from io import BytesIO
-import os
 import time
 from uuid import uuid4
 from zipfile import ZipFile
@@ -17,9 +16,10 @@ from services import change_orchestration
 from tests.test_binary_change_tasks import BinaryContainers, TASKS, consumer, pair, register_binary, submit
 from tests.test_inference_worker import Containers, inference_env, register
 from tests.worker_fixtures import GPU_IMAGE, gpu_package
+from tests.support.postgres import POSTGRES_MARKS
 
 
-pytestmark = pytest.mark.skipif(os.environ.get("RUN_POSTGRES_INTEGRATION") != "1", reason="需要隔离 PostgreSQL")
+pytestmark = POSTGRES_MARKS
 RESULTS = "/api/change-results"
 
 

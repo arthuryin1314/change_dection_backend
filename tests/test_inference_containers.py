@@ -9,11 +9,9 @@ import pytest
 from tests.test_inference_worker import inference_env, submit, run_standalone_cli  # noqa: F401
 from tests.worker_fixtures import FAKE_ADAPTER, gpu_config, zipped
 from tests.model_package_fixtures import valid_manifest
+from tests.support.postgres import CONTAINER_MARKS
 
-pytestmark = pytest.mark.skipif(
-    os.environ.get("RUN_POSTGRES_INTEGRATION") != "1" or os.environ.get("RUN_CONTAINER_INTEGRATION") != "1",
-    reason="需要显式启用隔离 PostgreSQL 与真实 GPU 容器",
-)
+pytestmark = CONTAINER_MARKS
 
 
 def inference_package(case):

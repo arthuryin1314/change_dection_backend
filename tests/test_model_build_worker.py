@@ -1,6 +1,5 @@
 """Version lifecycle observed through HTTP, with a controlled container boundary."""
 import asyncio
-import os
 from pathlib import Path
 
 import pytest
@@ -8,9 +7,10 @@ import psycopg2
 
 from tests.test_model_package_upload_postgres import _sessions, upload, uploads  # noqa: F401
 from tests.model_package_fixtures import valid_manifest
+from tests.support.postgres import POSTGRES_MARKS
 
 pytest_plugins = ("tests.test_system_model_catalog_postgres",)
-pytestmark = pytest.mark.skipif(os.environ.get("RUN_POSTGRES_INTEGRATION") != "1", reason="需要隔离 PostgreSQL")
+pytestmark = POSTGRES_MARKS
 
 
 def test_sam_rs_validation_failure_is_recorded_and_does_not_block_next_model(uploads):

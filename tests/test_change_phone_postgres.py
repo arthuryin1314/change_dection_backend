@@ -2,7 +2,6 @@ import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from ipaddress import ip_address
-import os
 from threading import Barrier, Event
 import time
 
@@ -15,12 +14,11 @@ from tests.test_registration_roles_postgres import (
     LEGACY_PASSWORD, PASSWORD, _authorization, _execute_isolated_sql, _login, _send_registration_sms,
 )
 from tests.test_sms_verification_postgres import CODE
+from tests.support.postgres import POSTGRES_MARKS
 
 
 account_database = registration_tests.account_database
-pytestmark = pytest.mark.skipif(
-    os.environ.get("RUN_POSTGRES_INTEGRATION") != "1", reason="需要隔离 PostgreSQL",
-)
+pytestmark = POSTGRES_MARKS
 
 
 def test_change_phone_sends_only_to_the_new_number(account_database):

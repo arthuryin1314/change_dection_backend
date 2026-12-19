@@ -1,6 +1,5 @@
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
-import os
 from pathlib import Path
 from uuid import uuid4
 
@@ -13,10 +12,11 @@ from tests.test_inference_worker import Containers, register, submit, worker
 from tests.worker_fixtures import GPU_IMAGE, gpu_package
 from utils.get_user_by_token import get_current_user
 from utils.jwt_utils import create_access_token
+from tests.support.postgres import POSTGRES_MARKS
 
 
 pytest_plugins = ("tests.test_inference_worker",)
-pytestmark = pytest.mark.skipif(os.environ.get("RUN_POSTGRES_INTEGRATION") != "1", reason="需要隔离 PostgreSQL")
+pytestmark = POSTGRES_MARKS
 
 
 def _headers(user_id):

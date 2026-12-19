@@ -1,21 +1,17 @@
 """Opt-in formal Xception adapter and upload-to-catalog acceptance on a real GPU."""
 import asyncio
 import json
-import os
 from pathlib import Path
 from shutil import copyfile
 from uuid import uuid4
 
-import pytest
 
 from tests.test_deeplab_xception_package import formal_package_path  # noqa: F401
 from tests.test_model_package_upload_postgres import _sessions, uploads  # noqa: F401
+from tests.support.postgres import CONTAINER_MARKS
 
 pytest_plugins = ("tests.test_system_model_catalog_postgres",)
-pytestmark = pytest.mark.skipif(
-    os.environ.get("RUN_POSTGRES_INTEGRATION") != "1" or os.environ.get("RUN_CONTAINER_INTEGRATION") != "1",
-    reason="需显式启用隔离 PostgreSQL 与真实 GPU 容器验收",
-)
+pytestmark = CONTAINER_MARKS
 ROOT = Path(__file__).resolve().parents[1]
 
 # This source executes in the approved container; the Web env stays Torch-free.

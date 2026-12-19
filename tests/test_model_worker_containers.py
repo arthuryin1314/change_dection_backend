@@ -7,12 +7,10 @@ import pytest
 
 from tests.test_model_package_upload_postgres import _sessions, uploads  # noqa: F401
 from tests.worker_fixtures import gpu_config, gpu_package
+from tests.support.postgres import CONTAINER_MARKS
 
 pytest_plugins = ("tests.test_system_model_catalog_postgres",)
-pytestmark = pytest.mark.skipif(
-    os.environ.get("RUN_POSTGRES_INTEGRATION") != "1" or os.environ.get("RUN_CONTAINER_INTEGRATION") != "1",
-    reason="需要显式启用独立 PostgreSQL 与真实 GPU 容器验收",
-)
+pytestmark = CONTAINER_MARKS
 
 
 @pytest.mark.parametrize("case,paired,expected", [

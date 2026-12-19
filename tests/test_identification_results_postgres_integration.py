@@ -12,18 +12,14 @@ import rasterio
 from affine import Affine
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from dotenv import load_dotenv
 
-load_dotenv()
 from router import identification_results
 from tests.fake_inference_runtime import FakeInferenceRuntime
 from utils.get_user_by_token import get_current_user
+from tests.support.postgres import POSTGRES_MARKS
 
 
-pytestmark = pytest.mark.skipif(
-    os.environ.get("RUN_POSTGRES_INTEGRATION") != "1",
-    reason="需要显式启用本机 PostgreSQL 集成测试",
-)
+pytestmark = POSTGRES_MARKS
 
 
 def _database_url() -> str:

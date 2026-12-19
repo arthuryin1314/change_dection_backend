@@ -12,6 +12,9 @@ from router import ml_models
 from utils.get_user_by_token import get_current_user
 
 
+pytestmark = pytest.mark.http
+
+
 @pytest.mark.parametrize("method,path", [
     ("post", "/api/models/upload"),
     ("put", "/api/models/1"),

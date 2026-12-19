@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 
+@pytest.mark.http
 @pytest.mark.parametrize(
     ("path", "payload", "error_code"),
     [
@@ -79,6 +80,7 @@ def test_application_imports_without_torch():
     assert result.returncode == 0, result.stderr
 
 
+@pytest.mark.http
 def test_login_works_with_the_clean_environment_dependencies(monkeypatch):
     import bcrypt
     from fastapi.testclient import TestClient

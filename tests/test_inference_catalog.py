@@ -1,13 +1,12 @@
 """The business selector only accepts callable production land-cover versions."""
-import os
 
-import pytest
 
 from tests.test_model_package_upload_postgres import uploads, upload  # noqa: F401
 from tests.model_package_fixtures import change_manifest
+from tests.support.postgres import POSTGRES_MARKS
 
 pytest_plugins = ("tests.test_system_model_catalog_postgres",)
-pytestmark = pytest.mark.skipif(os.environ.get("RUN_POSTGRES_INTEGRATION") != "1", reason="需要隔离 PostgreSQL")
+pytestmark = POSTGRES_MARKS
 
 
 def test_business_catalog_filters_before_pagination_and_tracks_validation(uploads):

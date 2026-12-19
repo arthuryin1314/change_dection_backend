@@ -14,12 +14,9 @@ import psycopg2
 import pytest
 import rasterio
 from affine import Affine
-from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from psycopg2 import sql
-
-load_dotenv()
 
 from config.db_config import AsyncSessionLocal, async_engine, get_db
 from crud import change_results as change_result_crud
@@ -30,12 +27,10 @@ from services.identification_results import ResultIdentity
 from utils.classification_contract import inference_parameters
 from utils.classification_storage import RasterGrid, write_classification_result
 from utils.get_user_by_token import get_current_user
+from tests.support.postgres import POSTGRES_MARKS
 
 
-pytestmark = pytest.mark.skipif(
-    os.environ.get("RUN_POSTGRES_INTEGRATION") != "1",
-    reason="需要显式启用本机 PostgreSQL 集成测试",
-)
+pytestmark = POSTGRES_MARKS
 
 
 @pytest.fixture(autouse=True)

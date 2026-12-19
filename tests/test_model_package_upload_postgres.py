@@ -17,9 +17,10 @@ from services.model_registry import complete_model_validation, receive_model_ver
 from schemas.ml_models import MLModelUpdateRequest
 from tests.model_package_fixtures import package_bytes, valid_manifest
 from utils.model_asset_storage import LocalModelAssetStore, get_model_asset_store
+from tests.support.postgres import POSTGRES_MARKS
 
 pytest_plugins = ("tests.test_system_model_catalog_postgres",)
-pytestmark = pytest.mark.skipif(os.environ.get("RUN_POSTGRES_INTEGRATION") != "1", reason="需要显式启用隔离 PostgreSQL 集成测试")
+pytestmark = POSTGRES_MARKS
 
 
 @pytest.fixture(params=["migration", "orm"])

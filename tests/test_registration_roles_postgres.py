@@ -25,11 +25,10 @@ from sqlalchemy.pool import NullPool
 from sqlalchemy.schema import CreateSchema, DropSchema
 
 from tests.test_sms_verification_postgres import CODE, FakePnvs, configure_fake_pnvs
+from tests.support.postgres import POSTGRES_MARKS
 
 
-pytestmark = pytest.mark.skipif(
-    os.environ.get("RUN_POSTGRES_INTEGRATION") != "1", reason="需要隔离 PostgreSQL",
-)
+pytestmark = POSTGRES_MARKS
 
 PASSWORD = "RoleTest123!"
 LEGACY_PASSWORD = " Legacy-account-Password123! "

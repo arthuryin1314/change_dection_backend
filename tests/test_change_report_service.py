@@ -25,6 +25,9 @@ from utils.exception_handler import register_exception_handlers
 from utils.get_user_by_token import get_current_user
 
 
+pytestmark = pytest.mark.http
+
+
 @pytest.fixture
 def report_case(tmp_path, monkeypatch):
     now = datetime(2026, 9, 20, tzinfo=timezone.utc)

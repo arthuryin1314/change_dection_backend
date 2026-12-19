@@ -1,7 +1,6 @@
 import asyncio
 from concurrent.futures import Future, ThreadPoolExecutor
 from hashlib import sha256
-import os
 from secrets import token_urlsafe
 from threading import Barrier, Event
 import time
@@ -16,12 +15,11 @@ from tests.test_registration_roles_postgres import (
     LEGACY_PASSWORD, PASSWORD, _authorization, _execute_isolated_sql, _login, _send_registration_sms,
 )
 from tests.test_sms_verification_postgres import CODE
+from tests.support.postgres import POSTGRES_MARKS
 
 
 account_database = registration_tests.account_database
-pytestmark = pytest.mark.skipif(
-    os.environ.get("RUN_POSTGRES_INTEGRATION") != "1", reason="需要隔离 PostgreSQL",
-)
+pytestmark = POSTGRES_MARKS
 
 RESET = "/api/users/resetPassword"
 VERIFIED_PHONE = "13900000071"

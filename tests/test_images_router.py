@@ -15,6 +15,7 @@ os.environ.setdefault("GEOSERVER_USER", "admin")
 os.environ.setdefault("GEOSERVER_PASSWORD", "geoserver")
 os.environ.setdefault("GEOSERVER_WORKSPACE", "ws")
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.dialects import postgresql
@@ -27,6 +28,9 @@ from router.image import images
 from router.image import upload_sessions
 from utils.get_user_by_token import get_current_user
 from utils.content_hash import ContentHash
+
+
+pytestmark = pytest.mark.http
 
 
 NEW_CONTENT_HASH = ContentHash("b" * 64, 10, 456)

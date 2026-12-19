@@ -27,11 +27,10 @@ from services.sms_verification import (
     SmsVerificationService,
     source_from_request,
 )
+from tests.support.postgres import POSTGRES_MARKS
 
 
-pytestmark = pytest.mark.skipif(
-    os.environ.get("RUN_POSTGRES_INTEGRATION") != "1", reason="需要隔离 PostgreSQL",
-)
+pytestmark = POSTGRES_MARKS
 
 PHONE = "13900000901"
 CODE = "062814"

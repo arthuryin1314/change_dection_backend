@@ -42,6 +42,9 @@ from utils.get_user_by_token import get_current_user
 from utils import classification_area
 
 
+pytestmark = pytest.mark.http
+
+
 class FakeDatabase:
     def __init__(self):
         self.committed = False

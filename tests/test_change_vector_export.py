@@ -22,6 +22,9 @@ from router import change_results
 from utils.get_user_by_token import get_current_user
 
 
+pytestmark = pytest.mark.http
+
+
 URL = "/api/change-results/history/41/vector"
 FIELDS = {"before_cls", "after_cls", "change_typ", "area_m2"}
 TRANSFORM = from_origin(500000, 3500000, 10, 10)

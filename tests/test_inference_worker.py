@@ -25,8 +25,9 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from tests.worker_fixtures import gpu_package, GPU_IMAGE
+from tests.support.postgres import POSTGRES_MARKS
 
-pytestmark = pytest.mark.skipif(os.environ.get("RUN_POSTGRES_INTEGRATION") != "1", reason="需要隔离 PostgreSQL")
+pytestmark = POSTGRES_MARKS
 
 
 @pytest.fixture(params=["migration", "orm"])
@@ -662,9 +663,19 @@ def run_standalone_cli(env, config, *arguments):
     # run_module uses the same __main__ entrypoint as `python -m`. Database
     # connection setup is the external boundary replaced for this test schema.
     code = '''import os, runpy, sys
+from dotenv import dotenv_values
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
+from tests.support.postgres import require_isolated_postgres
+
+worker_env = dotenv_values(sys.argv[sys.argv.index("--env-file") + 1], interpolate=False)
+effective_env = dict(os.environ)
+for key in ("DATABASE_URL", "PGHOSTADDR", "PGSERVICE"):
+    if worker_env.get(key) is not None:
+        effective_env[key] = worker_env[key]
+target = require_isolated_postgres(effective_env)
+
 from config import db_config
-db_config.async_engine = create_async_engine(os.environ["DATABASE_URL"], connect_args={"server_settings": {"search_path": os.environ["CLI_TEST_SCHEMA"] + ",public"}})
+db_config.async_engine = create_async_engine(target, connect_args={"server_settings": {"search_path": os.environ["CLI_TEST_SCHEMA"] + ",public"}})
 db_config.AsyncSessionLocal = async_sessionmaker(db_config.async_engine, expire_on_commit=False)
 sys.argv[0] = "inference_worker"
 runpy.run_module("inference_worker", run_name="__main__")
@@ -720,14 +731,16 @@ import os
 import sys
 
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from tests.support.postgres import require_isolated_postgres
 
+target = require_isolated_postgres(os.environ)
 from services.queued_inference import QUEUED_RUNTIME
 
 
 async def repeat_submission():
     schema, image_id, model_id, user_id, result_id = sys.argv[1:]
     engine = create_async_engine(
-        os.environ["DATABASE_URL"],
+        target,
         connect_args={"server_settings": {"search_path": schema + ",public"}},
     )
     try:

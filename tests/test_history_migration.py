@@ -3,17 +3,11 @@ from pathlib import Path
 from uuid import uuid4
 
 import psycopg2
-import pytest
-from dotenv import load_dotenv
 from psycopg2 import sql
+from tests.support.postgres import POSTGRES_MARKS
 
 
-load_dotenv()
-
-pytestmark = pytest.mark.skipif(
-    os.environ.get("RUN_POSTGRES_INTEGRATION") != "1",
-    reason="需要显式启用隔离 PostgreSQL 集成测试",
-)
+pytestmark = POSTGRES_MARKS
 
 
 def _database_url() -> str:

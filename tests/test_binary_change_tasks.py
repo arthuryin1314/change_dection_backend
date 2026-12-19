@@ -4,7 +4,6 @@ from contextlib import asynccontextmanager
 from hashlib import sha256
 from io import BytesIO
 import json
-import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -33,11 +32,10 @@ from scripts.ticket78_acceptance import verify_vector
 from tests.model_package_fixtures import change_manifest
 from tests.test_inference_worker import Containers, inference_env
 from tests.worker_fixtures import GPU_IMAGE, gpu_config, zipped
+from tests.support.postgres import POSTGRES_MARKS
 
 
-pytestmark = pytest.mark.skipif(
-    os.environ.get("RUN_POSTGRES_INTEGRATION") != "1", reason="需要隔离 PostgreSQL"
-)
+pytestmark = POSTGRES_MARKS
 
 TASKS = "/api/binary-change-tasks"
 CHANGE_HISTORY = "/api/change-results/history"

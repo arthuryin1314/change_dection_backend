@@ -2,7 +2,6 @@
 import asyncio
 from io import BytesIO
 import json
-import os
 import subprocess
 from types import SimpleNamespace
 from uuid import uuid4
@@ -106,10 +105,8 @@ def queued_binary(inference_env):
     return env, job_id, version["version_id"]
 
 
-requires_postgres = pytest.mark.skipif(os.environ.get("RUN_POSTGRES_INTEGRATION") != "1", reason="需要隔离 PostgreSQL")
-
-
-@requires_postgres
+@pytest.mark.postgres
+@pytest.mark.usefixtures("isolated_postgres")
 def test_binary_worker_retains_timeout_and_version_until_cleanup_succeeds(queued_binary):
     from inference_worker.worker import InferenceWorker
 
@@ -153,7 +150,8 @@ def test_binary_worker_retains_timeout_and_version_until_cleanup_succeeds(queued
     assert not list(work_root.iterdir())
 
 
-@requires_postgres
+@pytest.mark.postgres
+@pytest.mark.usefixtures("isolated_postgres")
 def test_standalone_binary_worker_recovers_interrupted_task_without_web_import(queued_binary):
     env, job_id, _ = queued_binary
     with env.connection.cursor() as cursor:

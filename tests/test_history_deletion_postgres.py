@@ -7,15 +7,12 @@ from threading import Event
 from uuid import uuid4
 
 import pytest
-from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, delete, text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import NullPool
-
-load_dotenv()
 
 from config.db_config import async_engine
 from crud import change_results as change_crud
@@ -25,11 +22,10 @@ from models.users import User
 from router import change_results, identification_results
 from utils.exception_handler import register_exception_handlers
 from utils.jwt_utils import create_access_token
+from tests.support.postgres import POSTGRES_MARKS
 
 
-pytestmark = pytest.mark.skipif(
-    os.environ.get("RUN_POSTGRES_INTEGRATION") != "1", reason="需要隔离 PostgreSQL",
-)
+pytestmark = POSTGRES_MARKS
 
 IDENTIFICATION_HISTORY = "/api/identification-results/history"
 COMPARISON_HISTORY = "/api/change-results/history"

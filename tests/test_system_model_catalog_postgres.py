@@ -4,7 +4,6 @@ from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
 
-from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import psycopg2
@@ -13,15 +12,12 @@ import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
-load_dotenv()
 from config.db_config import get_db
 from router import ml_models
 from utils.get_user_by_token import get_current_user
+from tests.support.postgres import POSTGRES_MARKS
 
-pytestmark = pytest.mark.skipif(
-    os.environ.get("RUN_POSTGRES_INTEGRATION") != "1",
-    reason="需要显式启用隔离 PostgreSQL 集成测试",
-)
+pytestmark = POSTGRES_MARKS
 MIGRATION = Path("migrations/010_system_model_catalog.sql")
 
 

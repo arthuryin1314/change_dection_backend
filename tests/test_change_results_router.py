@@ -18,6 +18,9 @@ from router import change_results
 from utils.get_user_by_token import get_current_user
 
 
+pytestmark = pytest.mark.http
+
+
 REQUEST_ID = "90f0bdba-6b7e-4a45-a078-dce12340f6d2"
 RETRY_ID = "16328ca2-acde-4f57-a8f5-201cbeec84f1"
 

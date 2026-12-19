@@ -10,6 +10,7 @@ os.environ.setdefault("GEOSERVER_USER", "admin")
 os.environ.setdefault("GEOSERVER_PASSWORD", "geoserver")
 os.environ.setdefault("GEOSERVER_WORKSPACE", "ws")
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from PIL import Image
@@ -21,6 +22,9 @@ from tests.fake_inference_runtime import FakeInferenceRuntime
 _runtime = FakeInferenceRuntime()
 from utils.get_user_by_token import get_current_user
 from utils.tif_reader import NoOverlapError, TifReadResult, UnsupportedSrsError
+
+
+pytestmark = pytest.mark.http
 
 
 MODEL_WEIGHT_PATH = os.path.join(os.path.dirname(__file__), "selected-model.pth")

@@ -12,12 +12,10 @@ import yaml
 
 from tests.test_opencd_package import formal_opencd_package  # noqa: F401
 from tests.test_model_package_upload_postgres import _sessions, uploads  # noqa: F401
+from tests.support.postgres import CONTAINER_MARKS
 
 pytest_plugins = ("tests.test_system_model_catalog_postgres",)
-pytestmark = pytest.mark.skipif(
-    os.environ.get("RUN_POSTGRES_INTEGRATION") != "1" or os.environ.get("RUN_CONTAINER_INTEGRATION") != "1",
-    reason="需显式启用隔离 PostgreSQL 与真实 GPU 容器验收",
-)
+pytestmark = CONTAINER_MARKS
 ROOT = Path(__file__).resolve().parents[1]
 
 ADAPTER_CONTRACT = '''import importlib.util
