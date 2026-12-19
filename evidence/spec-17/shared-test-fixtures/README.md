@@ -24,7 +24,7 @@ S04 的 9 份专项已经迁出。核对了[归档原件清单](../model-archive
 
 ## 验收结果
 
-在 Windows 的无 Torch Web 环境（Python 3.11.17、pytest 9.1.1）运行，容器和正式外部 ZIP 未启用。
+在 Windows 的无 Torch Web 环境（Python 3.11.17、pytest 9.1.1）运行。常规回归未传入外部 ZIP，正式包另做专项检查。未启用真实 GPU 容器。
 
 | 验收 | 命令或方法 | 实测结果 |
 | --- | --- | --- |
@@ -32,6 +32,16 @@ S04 的 9 份专项已经迁出。核对了[归档原件清单](../model-archive
 | 单文件收集 | 对递归列出的每个 `test_*.py` 用新解释器执行 `python -m pytest --collect-only -q -p no:cacheprovider <文件>` | 63 个文件均退出 0，合计 844 项。 |
 | 独立收集复现 | 在新解释器中拦截 `tests.test_inference_worker` 的导入，再单独收集 `tests/test_binary_change_tasks.py` | 迁移前报该导入错误，退出 2。迁移后收集 74 项，退出 0。 |
 | 无库回归 | 迁移前后各运行 `python scripts/verify_torch_free_backend.py --level daily --junitxml=<结果文件>`，逐项对照通过与跳过原因 | 两边都是 415 通过、429 跳过、0 失败。跳过包括 380 个隔离库用例、45 个隔离库与真实 GPU 容器用例，以及 4 个正式 ZIP 用例。 |
-| 类型与静态检查 | 对本次涉及的 45 个 Python 文件运行 Ruff 及 `python -m mypy --ignore-missing-imports --follow-imports=silent --explicit-package-bases --disable-error-code import-untyped` | 变更文件通过。Ruff 全目录仍报告两处基准已有的未使用导入，分别在 `test_change_report_service.py` 和 `test_classification_storage.py`。 |
+| 类型与静态检查 | 对最终涉及的 46 个 Python 文件运行 `ruff check` 及 `python -m mypy --ignore-missing-imports --follow-imports=silent --explicit-package-bases --disable-error-code import-untyped` | 变更文件通过。Ruff 全目录仍报告两处基准已有的未使用导入，分别在 `test_change_report_service.py` 和 `test_classification_storage.py`。 |
 
 无库回归包含迁移后的隔离防护测试，测试进程使用不可用数据库地址，安全探针使用替身模拟连接和只读身份查询。
+
+## 隔离库与审查复测
+
+实现版 `b6aa8ba4` 的隔离全量回归使用 `python scripts/verify_torch_free_backend.py --level all tests -q`，795 通过、49 跳过、0 失败。与无库结果逐项对照，380 项数据库用例转为通过。45 项需要真实 GPU 容器，4 项需要显式指定正式 ZIP。无 Torch Web 启停、数据库迁移和隔离库清理均通过。
+
+审查修复版 `799bbc71` 将正式包夹具统一注册到 `tests/conftest.py`，并让注册、换绑测试复用短信冷却和手机号验证辅助函数。该版本复跑无库全量和下列专项，未重复运行整套带库测试。
+
+- 重跑无库回归，844 项的通过状态及跳过原因与迁移前相同。通过 pytest 收集钩子逐项比对，路径映射后的节点 ID、标记、夹具依赖均相同。425 项带 `postgres` 标记的用例全部依赖 `isolated_postgres`。检查会话启动前的模块清单，未提前导入应用入口、数据库配置、路由、模型或服务模块。
+- 用 `python scripts/verify_torch_free_backend.py --level postgres tests/test_registration_roles_postgres.py::test_consumption_survives_a_deferred_registration_rollback tests/test_change_phone_postgres.py::test_change_phone_keeps_account_data_and_role -q` 复测注册回滚和换绑，5 项通过。两轮带库测试均使用项目脚本校验实际库名与当轮标记，运行前后只读查询本机维护库，临时验收库数量均为 0。
+- 按[归档清单](../model-archive/releases.json)核对 DeepLabV3+ Xception、LCD-Net、HANet、Changer 四份当前 ZIP 的 SHA256，按[分级检查说明](../../../docs/backend-checks.md)设置四个包路径。运行 `python scripts/verify_torch_free_backend.py --level daily tests/test_external_model_packages.py -q`，4 项通过。专项检查包内资产、权重和依赖，未运行 GPU 推理。
