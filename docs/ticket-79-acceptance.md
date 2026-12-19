@@ -19,6 +19,10 @@ python -X utf8 -m pytest -q tests/test_model_package_tutorial_examples.py tests/
 if ($LASTEXITCODE -ne 0) { throw '模型包结构回归失败' }
 ```
 
+### 2026-12-05 归档与校验记录
+
+以下哈希对应 #79 当时归档的结构样例。S02 更新了双时相样例中的 `alignment.py`，重新生成的双时相 ZIP 会得到新的哈希。
+
 脚本分别在临时目录整理文件，从目录内打包，并在写出前用真实平台解析器验证。两类 ZIP 的第一层均可见 `manifest.yml` 和 `environment.yml`。结构回归共 39 项通过。两份归档另外用 PowerShell 解压到临时目录，从目录内手工重新压缩，均通过解析，根文件及包内资产身份哈希与各自归档一致。
 
 | 教程 | 模型库归档 | ZIP 文件 SHA256 |
@@ -45,7 +49,7 @@ weights/
 
 1. 将原来预测所需的模型源码、配置和实际权重复制进临时目录，按模型需要安排目录。通过 `adapter.py` 增加平台入口，保留原训练和预测脚本。`load()` 加载包内配置和真实权重，`predict(...)` 返回 CPU 上浮点 NCHW 概率，每个像素的通道概率和为 1。平台会先应用 manifest 的 `normalization`，适配器应避免再次应用相同归一化。
 2. 更新 `manifest.yml`，填写版本、`entrypoint`、波段、输入类型、预处理、切片参数、依赖框架和资源，声明实际使用的相对路径。单期声明 `inputs: 1` 和 `land-cover-6/v1`，双期声明 `inputs: 2`、`change-detection-2/v1` 和实际阈值。根据原模型输出通道填写 `class_mapping`，将每个通道映射到平台的类别编号。根据真实推理环境更新 `environment.yml`，包含所需 Python、框架、依赖，以及使用 GPU 时相匹配的 CUDA 版本和资源声明。
-3. 双时相示例沿用 [#71 LCD-Net 约定](ticket-71-acceptance.md#运行约定)。`align_pair(inputs, outputs, bands)` 按前期、后期顺序接收两份原始 GeoTIFF，写到平台给出的两个目标路径。前期提供基准网格，后期按地理坐标以最近邻重采样，两期所选波段的有效掩膜决定共同有效范围。平台核对 CRS、仿射、尺寸和共同有效范围，再调用 `load()` 和 `predict(batch_before, batch_after)`。推理入口接收对齐后切出的图块，输出未变化和变化的概率，平台写出 `0`、`1` 和 NoData `255`。
+3. 双时相示例中的 `align_pair(inputs, outputs, bands)` 按前期、后期顺序接收两份原始 GeoTIFF，写到平台给出的两个目标路径。示例为小影像编写，会将整张影像读入内存。前期提供基准网格，后期按地理坐标以最近邻重采样，两期所选波段的有效掩膜决定共同有效范围。平台核对 CRS、仿射、尺寸和共同有效范围，再调用 `load()` 和 `predict(batch_before, batch_after)`。推理入口接收对齐后切出的图块，输出未变化和变化的概率，平台写出 `0`、`1` 和 NoData `255`。
 4. 从临时目录内选择文件和子目录压缩为 ZIP。打开 ZIP，检查第一层的两个 YAML 文件和 manifest 引用的源码、权重、配置。将下例 ZIP 路径改成自己的包路径，从后端仓库根目录运行结构检查。
 
 ```powershell

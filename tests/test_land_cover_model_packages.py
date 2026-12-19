@@ -21,6 +21,7 @@ MODELS = (
 )
 
 
+@pytest.mark.model_source
 @pytest.mark.parametrize("name", MODELS)
 def test_manifest_declares_independent_six_class_land_cover_package(name):
     folder = ROOT / "model_packages" / name
@@ -35,6 +36,7 @@ def test_manifest_declares_independent_six_class_land_cover_package(name):
     assert manifest.weights and manifest.configs == ["config.json"]
 
 
+@pytest.mark.model_source
 @pytest.mark.parametrize("name", MODELS)
 def test_adapter_returns_six_class_probabilities_without_mutating_runner_block(name, monkeypatch):
     torch = pytest.importorskip("torch")
@@ -72,6 +74,7 @@ def test_builder_rejects_unverified_checkpoint(name, tmp_path):
         build_package(name, weights, tmp_path / f"{name}.zip")
 
 
+@pytest.mark.model_source
 def test_wssnet_builder_includes_nested_model_sources(monkeypatch, tmp_path):
     from scripts import build_land_cover_package as builder
 
@@ -89,6 +92,7 @@ def test_wssnet_builder_includes_nested_model_sources(monkeypatch, tmp_path):
     assert "models/modules/wavelet.py" in names
 
 
+@pytest.mark.model_source
 def test_cli_names_default_zip_after_packaged_manifest_version(tmp_path, monkeypatch):
     from scripts import build_land_cover_package as builder
 
@@ -110,6 +114,7 @@ def test_cli_names_default_zip_after_packaged_manifest_version(tmp_path, monkeyp
         assert yaml.safe_load(archive.read("manifest.yml"))["version"] == "2.3.4"
 
 
+@pytest.mark.model_source
 def test_wssnet_adapter_restores_runner_tile_shape(monkeypatch):
     torch = pytest.importorskip("torch")
     folder = ROOT / "model_packages" / "wssnet_tiny"
@@ -135,6 +140,7 @@ def test_wssnet_adapter_restores_runner_tile_shape(monkeypatch):
     np.testing.assert_allclose(result.sum(axis=1), 1, atol=1e-6)
 
 
+@pytest.mark.model_source
 @pytest.mark.parametrize("name,compat", [
     ("emcad", "emcad_compat_timm.py"),
     ("selfreg_unet", "selfreg_compat_timm.py"),

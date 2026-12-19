@@ -13,6 +13,7 @@ from schemas.model_manifest import ModelManifest
 ROOT = Path(__file__).resolve().parents[1]
 
 
+@pytest.mark.model_source
 @pytest.mark.parametrize("name", ["hanet", "changer"])
 def test_manifest_declares_independent_binary_dual_input_model(name):
     folder = ROOT / "model_packages" / name
@@ -58,6 +59,7 @@ def controlled_adapter(request, monkeypatch):
     return request.param, adapter
 
 
+@pytest.mark.model_source
 def test_predict_uses_preprocessor_buffers_rgb_pair_order_and_softmax(controlled_adapter):
     _, adapter = controlled_adapter
     first = np.array([[8, 10, 12], [20, 20, 20], [30, 30, 30]], dtype=np.float32).reshape(1, 3, 1, 3).repeat(2, axis=0)
@@ -74,11 +76,12 @@ def test_predict_uses_preprocessor_buffers_rgb_pair_order_and_softmax(controlled
                                [[[0.7310586, 0.8807971, 0.95257413]]] * 2, atol=1e-7)
 
 
+@pytest.mark.model_source
 def test_adapter_predicts_on_first_grid_and_preserves_nodata(controlled_adapter, tmp_path):
     import rasterio
     from rasterio.transform import from_origin
     from rs_runner import run
-    from tests.test_rs_runner import write_raster
+    from tests.support.rasters import write_raster
 
     name, adapter = controlled_adapter
     path = ROOT / "model_packages" / name / "manifest.yml"
@@ -109,6 +112,7 @@ def test_builder_rejects_foreign_checkpoint_without_publishing(name, tmp_path):
     assert not (tmp_path / "model.zip").exists()
 
 
+@pytest.mark.model_source
 @pytest.mark.parametrize("name", ["hanet", "changer"])
 def test_default_zip_name_and_alignment(name, tmp_path, monkeypatch, capsys):
     import hashlib
@@ -146,6 +150,7 @@ def formal_opencd_package(request):
     return request.param, Path(os.environ[variable])
 
 
+@pytest.mark.model_source
 def test_formal_packages_are_independent_and_share_only_runtime(formal_opencd_package):
     import json
     from services.model_packages import parse_model_package

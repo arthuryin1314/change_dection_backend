@@ -16,8 +16,7 @@ from services.binary_artifacts import (
     persist_binary_artifact,
 )
 from tests.model_package_fixtures import change_manifest
-from tests.test_change_alignment import ComparePair
-from tests.test_rs_runner import write_raster
+from tests.support.rasters import ComparePair, write_raster
 
 
 @pytest.fixture

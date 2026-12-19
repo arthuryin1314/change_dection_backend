@@ -13,14 +13,12 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "model_packages" / "lcd_net"
 
 
-def lcd_manifest(*, legacy=False):
+def lcd_manifest():
     data = yaml.safe_load((ASSETS / "manifest.yml").read_text(encoding="utf-8"))
-    if legacy:
-        data.pop("alignment")
-        data["version"] = "1.0.0"
     return ModelManifest.model_validate(data)
 
 
+@pytest.mark.model_source
 def test_lcd_manifest_keeps_normalization_inside_adapter_and_declares_binary_output():
     manifest = lcd_manifest()
     assert manifest.model_type == "change-detection" and manifest.inputs == 2
@@ -56,6 +54,7 @@ def controlled_adapter(monkeypatch):
     return adapter
 
 
+@pytest.mark.model_source
 def test_dual_adapter_normalizes_both_inputs_uses_first_head_and_preserves_batches(controlled_adapter):
     first = np.array([0, 127.5, 255], dtype=np.float32).reshape(1, 1, 1, 3).repeat(3, axis=1).repeat(2, axis=0)
     second = np.full_like(first, 127.5)
@@ -68,10 +67,11 @@ def test_dual_adapter_normalizes_both_inputs_uses_first_head_and_preserves_batch
     np.testing.assert_array_equal(second, original[1])
 
 
+@pytest.mark.model_source
 def test_lcd_adapter_and_runner_preserve_pair_grid_nodata_and_threshold(tmp_path, controlled_adapter):
     import rasterio
     from rs_runner import run
-    from tests.test_rs_runner import write_raster
+    from tests.support.rasters import write_raster
 
     first = np.zeros((3, 3, 5), dtype=np.uint8)
     second = np.full_like(first, 128)
@@ -97,32 +97,6 @@ def test_builder_rejects_an_unverified_checkpoint(tmp_path):
     with pytest.raises(ValueError, match="生产权重 SHA256"):
         build_package(checkpoint, tmp_path / "lcd.zip")
     assert not (tmp_path / "lcd.zip").exists()
-
-
-@pytest.mark.parametrize("difference", ["crs", "origin", "resolution", "width", "height"])
-def test_lcd_pair_refuses_spatial_mismatch_before_model_loading(tmp_path, difference):
-    from rasterio.transform import from_origin
-    from rs_runner import run, RunnerInputError
-    from tests.test_rs_runner import write_raster
-
-    class MustNotLoad:
-        def load(self):
-            raise AssertionError("不一致影像不应进入模型")
-
-    overrides = {
-        "crs": {"crs": "EPSG:3857"},
-        "origin": {"transform": from_origin(500001, 3200000, .8, .8)},
-        "resolution": {"transform": from_origin(500000, 3200000, 1, 1)},
-        "width": {}, "height": {},
-    }
-    first = write_raster(tmp_path / "first.tif", np.zeros((3, 3, 5), dtype=np.uint8))
-    second_pixels = np.zeros((3, 4 if difference == "height" else 3, 6 if difference == "width" else 5), dtype=np.uint8)
-    second = write_raster(tmp_path / "second.tif", second_pixels, **overrides[difference])
-    manifest = lcd_manifest(legacy=True)
-    output = tmp_path / "mask.tif"
-    with pytest.raises(RunnerInputError, match="不自动重采样"):
-        run(manifest, [first, second], output, MustNotLoad())
-    assert not output.exists()
 
 
 @pytest.fixture(scope="module")

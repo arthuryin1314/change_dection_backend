@@ -6,6 +6,7 @@ from pydantic import ValidationError
 
 from schemas.model_manifest import ModelManifest
 from tests.model_package_fixtures import change_manifest, valid_manifest
+from tests.support.rasters import write_raster
 
 from rs_runner import AdapterContractError, validate_probabilities
 
@@ -51,16 +52,6 @@ def test_change_manifest_requires_explicit_threshold_and_binary_semantics():
             ModelManifest.model_validate(change_manifest(**overrides))
     with pytest.raises(ValidationError):
         ModelManifest.model_validate(valid_manifest(model_type="change-detection", inputs=2))
-
-
-def write_raster(path, data, **overrides):
-    profile = dict(driver="GTiff", width=data.shape[2], height=data.shape[1],
-                   count=data.shape[0], dtype=data.dtype, crs="EPSG:4528",
-                   transform=from_origin(500000, 3200000, 0.8, 0.8), nodata=255)
-    profile.update(overrides)
-    with rasterio.open(path, "w", **profile) as dataset:
-        dataset.write(data)
-    return path
 
 
 class ConstantAdapter:
@@ -197,18 +188,20 @@ def test_two_inputs_share_tiles_and_use_intersection_mask_and_manifest_threshold
     assert np.all(adapter.batches[0][1][0, :, 0, 0] == 0)
 
 
-@pytest.mark.parametrize("override", [
-    {"crs": "EPSG:3857"}, {"transform": from_origin(500001, 3200000, 0.8, 0.8)},
-    {"transform": from_origin(500000, 3200000, 1.0, 1.0)},
+@pytest.mark.parametrize(("second_shape", "overrides"), [
+    pytest.param((3, 5), {"crs": "EPSG:3857"}, id="crs"),
+    pytest.param((3, 5), {"transform": from_origin(500001, 3200000, 0.8, 0.8)}, id="origin"),
+    pytest.param((3, 5), {"transform": from_origin(500000, 3200000, 1.0, 1.0)}, id="resolution"),
+    pytest.param((3, 6), {}, id="width"),
+    pytest.param((4, 5), {}, id="height"),
 ])
-def test_mismatched_pair_is_rejected_before_loading_or_output(tmp_path, override):
+def test_mismatched_pair_is_rejected_before_loading_or_output(tmp_path, second_shape, overrides):
     from rs_runner import RunnerInputError, run
 
-    data = np.zeros((3, 3, 5), dtype=np.uint8)
-    first = write_raster(tmp_path / "first.tif", data)
-    second = write_raster(tmp_path / "second.tif", data, **override)
+    first = write_raster(tmp_path / "first.tif", np.zeros((3, 3, 5), dtype=np.uint8))
+    second = write_raster(tmp_path / "second.tif", np.zeros((3, *second_shape), dtype=np.uint8), **overrides)
     adapter = ConstantAdapter(classes=2)
-    with pytest.raises(RunnerInputError, match="网格必须一致"):
+    with pytest.raises(RunnerInputError, match="网格必须一致，不自动重采样"):
         run(ModelManifest.model_validate(change_manifest()), [first, second], tmp_path / "output.tif", adapter)
     assert adapter.loads == 0
     assert not (tmp_path / "output.tif").exists()

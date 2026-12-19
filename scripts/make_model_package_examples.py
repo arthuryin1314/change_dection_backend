@@ -56,7 +56,7 @@ def write_tutorial_package(output: Path, manifest: dict) -> None:
         "config.json": '{"checkpoint": "weights/model.pth"}\n',
     }
     if is_change:
-        files["alignment.py"] = (ROOT / "model_packages" / "lcd_net" / "alignment.py").read_text(encoding="utf-8")
+        files["alignment.py"] = (ROOT / "tests" / "fixtures" / "pair_alignment.py").read_text(encoding="utf-8")
     stream = BytesIO()
     with TemporaryDirectory() as temporary:
         staging = Path(temporary)

@@ -11,23 +11,12 @@ from rasterio.errors import NodataShadowWarning
 from rasterio.transform import from_origin
 
 from model_worker.runtime import DockerRuntime
-from model_packages.lcd_net.alignment import align_pair as lcd_align_pair
 from rs_runner import run
 from rs_runner.alignment import AlignmentValidationError, NoCommonValidPixelsError, NoSpatialOverlapError
 from schemas.model_manifest import ModelManifest
+from tests.fixtures.pair_alignment import align_pair
 from tests.model_package_fixtures import change_manifest, package_bytes
-from tests.test_rs_runner import write_raster
-
-
-class ComparePair:
-    align_pair = staticmethod(lcd_align_pair)
-
-    def load(self):
-        pass
-
-    def predict(self, before, after):
-        change = (after[:, 0] > before[:, 0]).astype(np.float32)
-        return np.stack((1 - change, change), axis=1)
+from tests.support.rasters import ComparePair, write_raster
 
 
 def test_aligned_result_preserves_first_grid_known_feature_and_nodata_holes(tmp_path):
@@ -90,7 +79,7 @@ def test_alignment_rejects_different_crs_on_the_same_affine_grid(tmp_path, crs):
 
     class ChangedCRS(ComparePair):
         def align_pair(self, paths, outputs, bands):
-            lcd_align_pair(paths, outputs, bands)
+            align_pair(paths, outputs, bands)
             with rasterio.open(outputs[0], "r+") as dataset:
                 dataset.crs = crs
 
@@ -149,7 +138,7 @@ def test_alignment_failures_stop_before_model_loading(tmp_path, case, failure, m
 
     class NoInference:
         def align_pair(self, inputs, outputs, bands):
-            lcd_align_pair(inputs, outputs, bands)
+            align_pair(inputs, outputs, bands)
             if case == "shifted":
                 # The outputs agree with each other but moved relative to the originals.
                 for path in outputs:

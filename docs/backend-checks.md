@@ -12,6 +12,8 @@
 
 可以在命令后传入 pytest 参数。定点运行 PostgreSQL 迁移测试的命令是 `python scripts/verify_torch_free_backend.py --level postgres tests/test_history_migration.py -q`。脚本将 pytest 临时目录固定在本轮独立的 `.tmp/check-*` 下，覆盖外部传入的 `--basetemp`，以免 pytest 清空已有目录。pytest 摘要记录通过、失败、跳过及原因，并报告按标签筛除的用例数。脚本另打印每个步骤的状态和未执行原因，失败时返回非零退出码。
 
+平台测试使用合成模型包、适配器和影像样例。缺少 `model_packages/` 时，日常入口仍收集整套测试，只有带 `model_source` 标签的源码专项会因缺少该目录而跳过。在含模型源码的副本中，可用 `python -m pytest -m model_source -ra` 单独运行这些专项。正式 ZIP 或容器验收按具体用例配置外部输入和运行环境。后续迁移位置见 [S02 后端脚本去向](script-disposition.md)。
+
 ## PostgreSQL 隔离
 
 准备隔离库时，脚本从进程环境或后端 `.env` 读取 `DATABASE_URL`，用于定位 PostgreSQL 实例和建库账号。URL 使用 `postgresql+asyncpg` 并明确给出单一主机、用户名和库名。省略端口时使用 5432。为避免连接目标歧义，验收入口拒绝 URL 查询参数以及非空的 `PGHOSTADDR`、`PGSERVICE`。账号需要能连接维护库 `postgres`、创建和删除数据库，并能在一次性数据库中启用 PostGIS。

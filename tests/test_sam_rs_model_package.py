@@ -32,6 +32,7 @@ def _adapter_module(monkeypatch):
     return module
 
 
+@pytest.mark.model_source
 def test_manifest_declares_sam_rs_land_cover_contract_and_resources():
     manifest = ModelManifest.model_validate(yaml.safe_load((PACKAGE / "manifest.yml").read_text(encoding="utf-8")))
 
@@ -45,6 +46,7 @@ def test_manifest_declares_sam_rs_land_cover_contract_and_resources():
     assert manifest.resources.memory_mb >= 8192
 
 
+@pytest.mark.model_source
 def test_adapter_returns_six_class_probabilities_without_mutating_runner_block(monkeypatch):
     torch = pytest.importorskip("torch")
     module = _adapter_module(monkeypatch)
@@ -71,6 +73,7 @@ def test_adapter_returns_six_class_probabilities_without_mutating_runner_block(m
     np.testing.assert_array_equal(source, original)
 
 
+@pytest.mark.model_source
 def test_adapter_exposes_stable_failure_when_cuda_is_unavailable(monkeypatch):
     torch = pytest.importorskip("torch")
     module = _adapter_module(monkeypatch)

@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "model_packages" / "deeplab_xception"
 
 
+@pytest.mark.model_source
 def test_formal_xception_manifest_preserves_production_class_and_input_contract():
     manifest = ModelManifest.model_validate(yaml.safe_load((ASSETS / "manifest.yml").read_text(encoding="utf-8")))
     config = json.loads((ASSETS / "config.json").read_text(encoding="utf-8"))
