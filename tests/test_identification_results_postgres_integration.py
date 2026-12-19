@@ -103,6 +103,11 @@ def test_postgres_resolve_scopes_legacy_identity_and_never_creates_results(infer
     assert missing.status_code == 200, missing.text
     assert missing.json()["data"] == {"status": "MISSING"}
     assert env.client.get(f"{RESULTS}/history").json()["data"]["total"] == 1
+    with env.connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT (SELECT count(*) FROM classification_results), (SELECT count(*) FROM inference_jobs)"
+        )
+        assert cursor.fetchone() == (1, 0)
 
     env.user.id += 1_000_000
     assert env.client.get(RESULTS + "/resolve", params=params).status_code == 404

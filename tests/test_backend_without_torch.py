@@ -19,10 +19,13 @@ def test_independent_backend_modules_import_without_torch(module):
         [
             sys.executable,
             "-c",
-            "import importlib.util; "
-            "assert importlib.util.find_spec('torch') is None; "
-            "assert importlib.util.find_spec('torchvision') is None; "
-            f"module = importlib.import_module({module!r}); "
+            "import importlib.util, os\n"
+            "if os.environ.get('RUN_POSTGRES_INTEGRATION') == '1':\n"
+            "    from tests.support.postgres import require_isolated_postgres\n"
+            "    require_isolated_postgres(os.environ)\n"
+            "assert importlib.util.find_spec('torch') is None\n"
+            "assert importlib.util.find_spec('torchvision') is None\n"
+            f"module = importlib.import_module({module!r})\n"
             "assert module.app.openapi()['paths'] if hasattr(module, 'app') else module",
         ],
         cwd=Path(__file__).resolve().parents[1],

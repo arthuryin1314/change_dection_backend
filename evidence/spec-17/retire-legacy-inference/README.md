@@ -30,13 +30,15 @@
 | --- | --- | --- |
 | 改前收集与日常 | `python scripts/verify_torch_free_backend.py --level daily --collect-only -q`、`python scripts/verify_torch_free_backend.py --level daily` | 收集 963 项。508 通过，455 跳过。 |
 | `/resolve` 对照 | `python scripts/verify_torch_free_backend.py --level http tests/test_identification_results_router.py -k resolve -q`，改后另以日常级别联跑无 Torch 应用导入 | 改前 11 项通过。改后 11 项及独立应用导入通过。 |
-| 改后收集与日常 | 同改前命令 | 收集 901 项。448 通过，453 跳过。 |
+| 改后收集与日常 | 同改前命令 | 收集 903 项。448 通过，455 跳过。 |
 | 无库专项 | `python scripts/verify_torch_free_backend.py --level daily tests/test_backend_without_torch.py tests/test_segment_router.py tests/test_identification_results_router.py tests/test_change_results_router.py tests/test_change_input_freeze.py tests/test_identification_result_claims.py tests/test_identification_result_persistence.py tests/test_generation_lifecycle.py -q` | 90 项通过。包含分割裁剪、范围与投影异常、旧输入 409、识别权限、历史与独立导入。 |
 | 隔离数据库补测 | `python scripts/verify_torch_free_backend.py --level postgres tests/test_identification_results_postgres_integration.py tests/test_change_registry_workflow.py -k "scopes_legacy_identity or startup_recovery or saves_spatial" -q` | 6 项通过，12 项因定点筛选未执行。覆盖迁移与 ORM 两种初始化、旧记录读写边界和过期恢复、对比快照显示提交时名称及四位小数分辨率。 |
-| 完整回归 | `python scripts/verify_torch_free_backend.py` | 826 通过，75 跳过。实际 Web lifespan 启停、`/openapi.json`、SQL 迁移、全量 pytest 和隔离库清理通过。此轮开始后补充了对比快照断言，随后将 `/resolve` 的等价 SQLAlchemy 条件改为 `filter_by`。两个最终变动均已在隔离库定点重跑。 |
+| 完整回归 | `python scripts/verify_torch_free_backend.py` | 最终版本收集 903 项，828 通过，75 跳过，退出码 0，pytest 耗时 329.25 秒。实际 Web lifespan 启停、`/openapi.json`、SQL 迁移和隔离库清理均通过。跳过的 75 项中，49 项需要启用真实 GPU 容器，22 项需要 Torch，4 项需要显式提供正式模型包。 |
 | 独立进程及最终 `/resolve` | `--level postgres` 定点运行 `test_identification_results_postgres_integration.py` 的 `scopes_legacy_identity`、`test_inference_worker.py` 的 `standalone_cli`，并通过临时用例验证构建 Worker `--once` | 7 项通过，90 项因筛选未执行。验证最终身份查询在两种初始化路径下命中、未命中和归属不变，推理 Worker 可单独认领与恢复，构建 Worker 可用空队列正常启动和退出。测试子进程在加载 Worker 前核对实际数据库名和本轮标记。 |
 | 静态检查 | `ruff check --ignore E402,F401`（变更 Python 文件）、`git diff --check`、mypy `--explicit-package-bases --follow-imports=skip --disable-error-code import-untyped`（变更生产模块，13 个文件） | 通过。另用 `--explicit-package-bases --ignore-missing-imports --follow-imports=silent` 比较同样的 13 个文件，诊断从 126 条降到 100 条，按文件、文本和出现次数比较，新增 0 条。剩余诊断以旧式 SQLAlchemy `Column` 注解为主。 |
 | 退役脚本 | `python -c "import scripts.benchmark_classification"`、`python scripts/benchmark_classification.py --help` | 导入成功，直接运行返回 1 并打印退役说明。 |
+
+提交后补测验证两期识别均成功时，矩阵计算失败可用新请求 ID 重试，完成时两期结果 ID 和身份散列一致，期间没有新的推理。普通提交和重试 HTTP 测试使用实际队列快照，旧输入仍单独验证 409。`/resolve` 未命中时检查隔离库中的全部识别结果与推理作业数量。四个独立模块导入在 PostgreSQL 模式下先于模块加载核对同一连接配置、实际库名和本轮标记。补测的无库命令为 `python scripts/verify_torch_free_backend.py --level daily tests/test_change_results_router.py tests/test_backend_without_torch.py -q`，26 项通过。
 
 隔离检查由现有脚本创建随机命名的 `torch_free_check_*` 数据库。脚本先核对维护连接和目标库身份，记录随机标记后再次核对名称和标记，再创建 PostGIS。迁移和 pytest 在同一隔离目标运行，独立 Worker 测试还会在子进程验证配置。普通沙箱内连接超时后，经授权使用本机连接运行同一检查入口。完成后脚本删除隔离库。模型/GPU 验收未提供正式模型包，也未启用真实容器执行。本次使用合成模型与容器替身验证队列契约和持久化，不涉及业务库写入。
 

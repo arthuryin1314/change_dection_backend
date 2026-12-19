@@ -1,6 +1,6 @@
 # #36 测试收集对照
 
-改前 963 项，改后 901 项。其中 87 个原节点移除或改名，新增 25 个节点。
+改前 963 项，改后 903 项。其中 87 个原节点移除或改名，新增 27 个节点。
 以下列出每个减少项的完整测试名称。同一函数的参数化节点一并列出。
 
 ## 减少或改名的节点
@@ -32,7 +32,7 @@
 
 ### test_change_results_postgres_integration.py
 
-原并发提交用例改以真实 HTTP 从队列起点并发。提交、结果重查、重放、冲突和跨账号访问由 test_comparison_reuses_production_classification_and_saves_spatial_swap_and_zero_result 覆盖。该用例和 test_history_deletion_removes_only_the_confirmed_records_files_and_job 合计覆盖两期均需、仅一期需和两期均无需新推理。失败重试、版本固定及改影像的 409 由 test_comparison_retry_keeps_the_original_version_after_a_production_switch 覆盖。旧同步识别锁的等待预算随锁退役，真实队列等待和失败回写由 test_comparison_reuses_production_classification_and_saves_spatial_swap_and_zero_result 与 test_model_delete_waits_for_active_comparison_after_failed_source_jobs_release_version 覆盖。迁移、身份合并和目标请求过期仍由本文件验证。
+原并发提交用例改以真实 HTTP 从队列起点并发。提交、结果重查、重放、冲突和跨账号访问由 test_comparison_reuses_production_classification_and_saves_spatial_swap_and_zero_result 覆盖。该用例和 test_history_deletion_removes_only_the_confirmed_records_files_and_job 合计覆盖两期均需、仅一期需和两期均无需新推理。识别失败重试、版本固定及改影像的 409 由 test_comparison_retry_keeps_the_original_version_after_a_production_switch 覆盖。test_comparison_matrix_failure_retries_with_both_existing_classifications 验证两期识别均成功后遇到矩阵错误，使用新请求标识重试时复用两期结果和身份，未执行新推理。旧同步识别锁的等待预算随锁退役，真实队列等待和失败回写由 test_comparison_reuses_production_classification_and_saves_spatial_swap_and_zero_result 与 test_model_delete_waits_for_active_comparison_after_failed_source_jobs_release_version 覆盖。迁移、身份合并和目标请求过期仍由本文件验证。
 
 - `test_postgres_change_api_persists_reloads_deduplicates_and_authorizes`
 - `test_postgres_changed_image_bytes_do_not_reuse_old_classification`
@@ -178,6 +178,8 @@
 
 ### test_change_registry_workflow.py
 
+- `test_comparison_matrix_failure_retries_with_both_existing_classifications[migration]`
+- `test_comparison_matrix_failure_retries_with_both_existing_classifications[orm]`
 - `test_comparison_retry_keeps_the_original_version_after_a_production_switch[migration-changed-image]`
 - `test_comparison_retry_keeps_the_original_version_after_a_production_switch[migration-pinned-version]`
 - `test_comparison_retry_keeps_the_original_version_after_a_production_switch[orm-changed-image]`

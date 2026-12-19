@@ -37,11 +37,11 @@ class ComparisonContainers(Containers):
         return report, message
 
 
-def _result(env, request_id):
+def _result(env, request_id, *, status_code=200):
     deadline = time.monotonic() + 8
     while True:
         response = env.client.get(f"{RESULTS}/{request_id}")
-        if response.status_code == 200:
+        if response.status_code == status_code:
             return response.json()["data"]
         assert response.status_code == 202, response.text
         assert time.monotonic() < deadline, response.text
@@ -100,7 +100,7 @@ def test_model_delete_waits_for_active_comparison_after_failed_source_jobs_relea
     assert deleted.status_code == 200, deleted.text
 
 
-def test_comparison_reuses_production_classification_and_saves_spatial_swap_and_zero_result(comparison_env, monkeypatch):
+def test_comparison_reuses_production_classification_and_saves_spatial_swap_and_zero_result(comparison_env):
     env = comparison_env
     model = register(env)
     model_id = model["model_id"]
@@ -287,7 +287,7 @@ def test_history_deletion_removes_only_the_confirmed_records_files_and_job(compa
         assert cursor.fetchall() == [(result_ids["after"],)]
 
 
-def test_comparison_preserves_a_hole_in_only_one_period_in_saved_transition(comparison_env, monkeypatch):
+def test_comparison_preserves_a_hole_in_only_one_period_in_saved_transition(comparison_env):
     env = comparison_env
 
     class HoleContainers(Containers):
@@ -329,6 +329,45 @@ def test_comparison_preserves_a_hole_in_only_one_period_in_saved_transition(comp
             assert transition.nodata == 255
             assert np.count_nonzero(transition.read_masks(1)) == 8
             np.testing.assert_array_equal(transition.read(1)[2:5, 3:6], [[9, 9, 9], [9, 255, 9], [9, 9, 9]])
+
+
+def test_comparison_matrix_failure_retries_with_both_existing_classifications(comparison_env, monkeypatch):
+    env = comparison_env
+    model_id = register(env)["model_id"]
+    images = pair(env)
+    worker = InferenceWorker(env.sessions, env.store, ComparisonContainers(), env.root / "jobs", env.root / "results")
+    expected = {}
+    for period in ("before", "after"):
+        submitted = env.client.post("/api/identification-results", json={
+            "image_id": images[f"{period}_image_id"], "model_id": model_id,
+        })
+        assert submitted.status_code == 202, submitted.text
+        result_id = submitted.json()["data"]["result_id"]
+        assert asyncio.run(worker.run_once())
+        result = env.client.get(f"/api/identification-results/{result_id}").json()["data"]
+        assert (result["status"], result["task_status"]) == ("SUCCEEDED", "SUCCEEDED")
+        expected[period] = (result_id, result["identity_sha256"])
+
+    def fail_matrix(*args):
+        raise RuntimeError("受控矩阵计算失败")
+
+    request_id = str(uuid4())
+    with monkeypatch.context() as faults:
+        faults.setattr(change_orchestration, "compute_transition_matrix_m2", fail_matrix)
+        created = env.client.post(RESULTS, json={"request_id": request_id, "model_id": model_id, **images})
+        assert created.status_code == 202, created.text
+        failed = _result(env, request_id, status_code=500)
+        assert failed["error_code"] == "CHANGE_RESULT_FAILED"
+        assert failed["retryable"] is True
+
+    retry_id = str(uuid4())
+    retried = env.client.post(f"{RESULTS}/{request_id}/retry", json={"request_id": retry_id})
+    assert retried.status_code == 202, retried.text
+    saved = _result(env, retry_id)
+    assert saved["request_id"] == retry_id
+    for period, identity in expected.items():
+        assert (saved[period]["result_id"], saved[period]["identity_sha256"]) == identity
+    assert not asyncio.run(worker.run_once())
 
 
 @pytest.mark.parametrize("change_image", [False, True], ids=["pinned-version", "changed-image"])

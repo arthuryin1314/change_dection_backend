@@ -64,30 +64,24 @@ def _submitted():
         "before_image_id": 1,
         "after_image_id": 2,
         "model_id": 11,
-        "before": {
-            "path": "uploads/images/before.tif",
-            "cached_sha256": "1" * 64,
-            "cached_size": 10,
-            "cached_mtime_ns": 100,
+        "before": {"result_id": "before-result", "identity_sha256": "a" * 64},
+        "after": {"result_id": "after-result", "identity_sha256": "b" * 64},
+        "model": {"id": 11, "name": "分类模型", "version": "1.0.0", "version_id": 31},
+        "analysis_contract": {
+            "calculation_version": "transition-matrix-v2",
+            "grid_policy_version": "aligned-grid-v1",
         },
-        "after": {
-            "path": "uploads/images/after.tif",
-            "cached_sha256": "2" * 64,
-            "cached_size": 11,
-            "cached_mtime_ns": 101,
-        },
-        "model": {
-            "weight_path": "uploads/model_assets/weights.pth",
-            "cached_sha256": "3" * 64,
-            "cached_size": 12,
-            "cached_mtime_ns": 102,
-        },
-        "identity_contract": {
-            "inference_parameters": {"tile_size": 512, "overlap": 128},
-            "classification_scheme_version": "land-cover-6/v1",
-            "pipeline_version": "deeplab-native/v1",
-            "grid_policy_version": "native-v1",
-        },
+    }
+
+
+def _legacy_submitted():
+    return {
+        "before_image_id": 1,
+        "after_image_id": 2,
+        "model_id": 11,
+        "before": {"path": "uploads/images/before.tif"},
+        "after": {"path": "uploads/images/after.tif"},
+        "model": {"weight_path": "uploads/model_assets/weights.pth"},
     }
 
 
@@ -202,7 +196,7 @@ def test_succeeded_result_exposes_persisted_directed_transition_snapshot():
 
 def test_retry_legacy_submitted_inputs_requires_new_submission():
     client, _ = _client()
-    failed = _row(status="FAILED", phase="FAILED")
+    failed = _row(status="FAILED", phase="FAILED", submitted_inputs=_legacy_submitted())
     with patch.object(
         change_results.crud_results, "expire_request", new=AsyncMock(return_value=0),
     ), patch.object(
@@ -375,10 +369,7 @@ def test_retry_expires_stale_request_before_checking_failed_state():
     stale = _row(
         heartbeat_at=datetime.now(timezone.utc) - timedelta(minutes=3),
     )
-    submitted = {**_submitted(),
-                 "before": {"identity_sha256": "a" * 64},
-                 "after": {"identity_sha256": "b" * 64},
-                 "model": {"version_id": 31}}
+    submitted = _submitted()
     failed = _row(
         submitted_inputs=submitted,
         status="FAILED",
@@ -455,12 +446,17 @@ def test_history_lists_complete_and_legacy_results_without_writing():
     legacy.id = 40
     legacy.calculated_at = None
     legacy.source_model_id = None
+    legacy.submitted_inputs = _legacy_submitted()
 
     with patch.object(
         change_results.crud_results,
         "list_succeeded_history",
         new=AsyncMock(return_value=([complete, legacy], 2)),
         create=True,
+    ), patch.object(
+        change_results.crud_results,
+        "get_history_model_availability",
+        new=AsyncMock(return_value={complete.id: True, legacy.id: False}),
     ):
         response = client.get("/api/change-results/history")
 
@@ -499,6 +495,7 @@ def test_history_detail_rejects_incomplete_legacy_result_before_serializing():
     client, db = _client()
     legacy = _succeeded()
     legacy.calculated_at = None
+    legacy.submitted_inputs = _legacy_submitted()
 
     with patch.object(
         change_results.crud_results,
@@ -524,6 +521,10 @@ def test_history_detail_returns_optional_grid_without_expiring_task(model_id):
         "get_succeeded_history_by_id",
         new=AsyncMock(return_value=row),
         create=True,
+    ), patch.object(
+        change_results.crud_results,
+        "get_history_model_availability",
+        new=AsyncMock(return_value={row.id: model_id is not None}),
     ), patch.object(
         change_results.crud_results,
         "expire_request",
