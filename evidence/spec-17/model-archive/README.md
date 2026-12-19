@@ -7,7 +7,7 @@
 以下路径以 `模型库` 为根。Git 只保存清单、哈希和验收结果。恢复独立工程还需要外部归档、原始工程和对应权重。
 
 - [原件清单](source.sha256)记录后端原相对路径及工作区字节 SHA256。迁出前逐文件比对了 171 份推理源码及配置、12 个模型工具、9 个专项测试和 2 个退役脚本。原样备份 `公共工具/历史归档/S04-9b338525.zip` 的 SHA256 为 `a71ab86e2a07d02ab73097cb16353f7c0bca4b8ae4efe5c510052051f05d7209`。备份中的旧工具仅供追溯。
-- 独立工程快照 `公共工具/历史归档/S04-独立工程.zip` 包含 204 个文件，SHA256 为 `7c266f2dd09139c5d2b30475742e36c27af9d63dafde580de8c665536ca3387a`。全部成员已与当前文件逐字节比对。恢复到空目录后，按 `公共工具/原始工程索引.json` 重新建立原始工程联接，或显式传入权重。正式包按清单恢复到各模型的 `03-发布包`。
+- 独立工程快照 `公共工具/历史归档/S04-独立工程.zip` 包含 204 个文件，SHA256 为 `d71a15c99417f8854897fc7e4139ad7701670b1312ab4a46e8ffd96eb3c23b6d`。全部成员已与当前文件逐字节比对。恢复到空目录后，按 `公共工具/原始工程索引.json` 重新建立原始工程联接，或显式传入权重。正式包按清单恢复到各模型的 `03-发布包`。
 - [正式归档](releases.json)列出 15 个模型对应的 23 个 ZIP，包含 8 份历史包。逐个比较旧路径与新路径的完整 ZIP 哈希，并读取包内权重校验。15 个当前发布包另与原始工程的生产权重、`source.json` 核对。清单中的 `current` 表示与本次迁出源码的 manifest 版本一致。是否投入生产由系统登记决定。
 - [重新构包](builds.json)记录版本、目录、CLI、权重、文件 SHA256、包内容身份和依赖身份。使用真实权重，从仓库外逐个启动隔离解释器，清空 `PYTHONPATH`，确认无法导入后端 `services`、`schemas`、`rs_runner` 或原模型目录。15 个新 ZIP 均通过后端通用解析，权重、依赖、版本与正式包一致。14 个 ZIP 的文件 SHA256 也一致。DeepLab 文本按 LF 打包，避免 Windows 检出换行改变环境摘要。
 - SAM_RS 的迁出源码比正式版多了未调用的 `normalize_imagenet` 和两个常量。重建 ZIP 仅 `land_cover_adapter_contract.py` 有差异，单独放在 `03-发布包/复验样本-未发布`。1.0.0 原正式包未替换。未据此推断数值等价。
@@ -29,9 +29,9 @@ Get-FileHash -Algorithm SHA256 -LiteralPath .tmp/s04-land.zip,.tmp/s04-pair.zip
 
 ## 专项和通用回归
 
-原样拷贝时，9 份专项测试在独立进程收集有 8 个错误，包括找不到平台 Manifest 模块。调整后，6 份源码测试与 3 份容器测试保留在 `公共工具/tests`，另有 12 个 CLI 用例。按该目录 README 安装依赖，禁用 pytest 第三方插件自动加载并清除 `PYTHONPATH`。
+原样拷贝时，9 份专项测试在独立进程收集有 8 个错误，包括找不到平台 Manifest 模块。调整后，6 份源码测试与 3 份容器测试保留在 `公共工具/tests`，另有 13 个 CLI 用例。按该目录 README 安装依赖，禁用 pytest 第三方插件自动加载并清除 `PYTHONPATH`。
 
-- `python -X utf8 -B -m pytest -p no:cacheprovider -q -rs` 在有 Torch 的环境中通过 72 项，4 项 GPU 测试默认跳过。覆盖全部 11 个构包入口拒绝不匹配权重、DeepLab 独立构包和适配器行为。
+- `python -X utf8 -B -m pytest -p no:cacheprovider -q -rs` 在有 Torch 的环境中通过 73 项，4 项 GPU 测试默认跳过。覆盖全部 11 个构包入口拒绝不匹配权重、DeepLab 独立构包、正式包防覆盖和适配器行为。复验输出用临时目录。Windows 下构包工具拒绝替换已有的 `03-发布包` 文件。
 - `python -X utf8 -B -m pytest -p no:cacheprovider -q -m model_container --run-model-containers` 在本机已批准的 Torch 和 Open-CD 镜像通过 4 项。验证 DeepLab、LCD-Net、HANet、Changer 的真实检查点与概率输出。LCD-Net 数组预测测试隔离对齐入口，实际空间对齐由平台测试和构建 Worker 执行。
 - 四项外部 ZIP 解析移交 `tests/test_external_model_packages.py`。上传、首个生产版本、二值目录、失败和下线隔离由 `tests/test_external_model_package_containers.py` 验证。网格、有效范围、NoData 和 GeoTIFF 回归见 `tests/test_change_alignment.py`、`tests/test_rs_runner.py`、`tests/test_inference_output_spatial.py`。平台不再注册 `model_source` 或按目录有无跳过专项。
 
@@ -48,9 +48,10 @@ Windows、Python 3.11.17、pytest 9.1.1。先按 [S02 方法](../platform-tests/
 | 无 Torch Web 启停、迁移、隔离 PostgreSQL/PostGIS 和全套回归 | `-q`，提供四包 | 799 通过，45 项容器测试默认跳过 |
 | 正式 ZIP 上传、真实构建、GPU 小图校验、目录与版本隔离 | `--level postgres tests/test_external_model_package_containers.py -q`，另设 `RUN_CONTAINER_INTEGRATION=1` | 首轮显存不足，清理后按原配置重跑，8 项通过。覆盖数据库迁移和 ORM 两种建表方式 |
 
-所有写库测试由脚本创建随机验收库，核对数据库实际名称和运行标记，独立目录存放资产，退出后删除临时库。全量执行与外部包容器专项之后，调整了共享会话和测试夹具的注册方式，随后针对正式包解析、DeepLab 和 LCD-Net GPU 上传、上传存储、构建 Worker 和矢量验收定点复验，62 项通过，68 项未选。未运行其余 37 个 GPU 用例。
+所有写库测试由脚本创建随机验收库，核对数据库实际名称和运行标记，独立目录存放资产，退出后删除临时库。全量执行与外部包容器专项之后，调整了共享会话和测试夹具的注册方式，随后针对正式包解析、DeepLab 和 LCD-Net GPU 上传、上传存储、构建 Worker 和矢量验收定点复验，62 项通过，68 项未选。审查后合并三处重复的 Worker 启动与清理逻辑，追加 `-k migration` 复验上述 8 项中的 4 项，全部通过。未运行其余 37 个 GPU 用例。
 
 - `python -m scripts.model_worker_preflight --run-config-dir .idea/runConfigurations` 只读核对实际构建和推理配置。14 个在用生产版本全部匹配，并在只读事务中确认 14 个包内容身份均可追溯到 15 份当前归档。EfficientViM 有归档，未列为当前生产版本。15 份归档在两个配置中均匹配到唯一受控环境。
 - 四个支持帮助的运维入口使用新进程从仓库外执行 `--help`。回填工具以不可用 DSN 仅验证导入，未执行回填。8 个测试工具入口也通过独立帮助检查。教程生成回归覆盖单期六类、双时相二值两个结构样例。
+- 按 [#72 复验命令](../../../docs/ticket-72-acceptance.md#复验命令)，用 `scripts.verify_model_release` 对 LCD-Net、HANet、Changer 的正式包执行 `before.tif` 与 `after-partial.tif` 小图 GPU 推理。三份输出均保持前期 CRS、仿射变换和 16 × 20 尺寸，逐像素匹配 `expected-partial-valid.tif`，139 个有效像素，181 个 NoData。HANet 和 Changer 还与各自的历史参考掩膜逐像素一致。
 - 本机临时静态服务器提供前端 public 目录，按教程链接请求 `/model-package-examples/lcd-net-1.1.0.zip` 返回 200，9,695,717 字节，与正式 ZIP 完全相同。未执行线上发布、业务页面操作、真实大图或完整 AC10 联合验收。
 - 20 个涉及的后端 Python 文件通过 `python -m mypy --ignore-missing-imports --follow-imports=silent --explicit-package-bases --disable-error-code import-untyped`，环境未安装 PyYAML 类型存根。Ruff 检查中 `test_binary_change_tasks.py` 的 24 条旧夹具导入诊断与基准相同，其余受检文件通过。模型库工具及专属测试通过 Ruff。

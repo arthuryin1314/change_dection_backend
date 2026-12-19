@@ -8,6 +8,9 @@ from zipfile import ZipFile
 import pytest
 import yaml
 
+from model_worker.config import WorkerConfig
+from model_worker.runtime import DockerRuntime, _command
+from model_worker.worker import BuildWorker
 from tests.support.postgres import CONTAINER_MARKS, schema_sessions
 
 
@@ -16,11 +19,16 @@ pytest_plugins = ("tests.support.formal_packages", "tests.test_model_package_upl
 pytestmark = CONTAINER_MARKS
 
 
-def test_formal_upload_becomes_technically_available_and_first_production(uploads, formal_package_path):
-    from model_worker.config import WorkerConfig
-    from model_worker.runtime import DockerRuntime, _command
-    from model_worker.worker import BuildWorker
+async def run_build(connection, store, jobs):
+    engine, sessions = schema_sessions(connection)
+    try:
+        runtime = DockerRuntime(WorkerConfig.read(ROOT / "model_worker/runtime-profiles.example.json"))
+        assert await BuildWorker(sessions, store, runtime, jobs).run_once()
+    finally:
+        await engine.dispose()
 
+
+def test_formal_upload_becomes_technically_available_and_first_production(uploads, formal_package_path):
     connection, client, user, store = uploads
     with formal_package_path.open("rb") as source:
         response = client.post("/api/models/upload", data={"model_name": "DeepLabV3+（Xception）"},
@@ -29,17 +37,9 @@ def test_formal_upload_becomes_technically_available_and_first_production(upload
     version = response.json()["data"]
     before = client.get("/api/models/list").json()["data"]["items"][0]
     assert before["production_version_id"] is None
-    engine, sessions = schema_sessions(connection)
     jobs = store.root.parent / "jobs"
 
-    async def process():
-        try:
-            assert await BuildWorker(sessions, store, DockerRuntime(WorkerConfig.read(
-                ROOT / "model_worker/runtime-profiles.example.json")), jobs).run_once()
-        finally:
-            await engine.dispose()
-
-    asyncio.run(process())
+    asyncio.run(run_build(connection, store, jobs))
     path = f'/api/models/{version["model_id"]}/versions/{version["version_id"]}'
     diagnostics = client.get(path + "/diagnostics").json()["data"]
     assert diagnostics["status"] == "AVAILABLE", json.dumps(diagnostics, ensure_ascii=False)
@@ -61,9 +61,6 @@ def test_formal_upload_becomes_technically_available_and_first_production(upload
 
 
 def test_lcd_upload_is_available_in_binary_business_catalog(uploads, formal_lcd_package):
-    from model_worker.config import WorkerConfig
-    from model_worker.runtime import DockerRuntime, _command
-    from model_worker.worker import BuildWorker
     from services.model_packages import parse_model_package
 
     connection, client, user, store = uploads
@@ -74,17 +71,9 @@ def test_lcd_upload_is_available_in_binary_business_catalog(uploads, formal_lcd_
                                files={"file": (formal_lcd_package.name, source, "application/zip")})
     assert response.status_code == 200, response.text
     version = response.json()["data"]
-    engine, sessions = schema_sessions(connection)
     jobs = store.root.parent / "jobs"
 
-    async def process():
-        try:
-            assert await BuildWorker(sessions, store, DockerRuntime(WorkerConfig.read(
-                ROOT / "model_worker/runtime-profiles.example.json")), jobs).run_once()
-        finally:
-            await engine.dispose()
-
-    asyncio.run(process())
+    asyncio.run(run_build(connection, store, jobs))
     path = f'/api/models/{version["model_id"]}/versions/{version["version_id"]}'
     diagnostics = client.get(path + "/diagnostics").json()["data"]
     assert diagnostics["status"] == "AVAILABLE", json.dumps(diagnostics, ensure_ascii=False)
@@ -108,10 +97,6 @@ def test_lcd_upload_is_available_in_binary_business_catalog(uploads, formal_lcd_
 
 @pytest.mark.parametrize("affected", ["hanet", "changer"])
 def test_models_validate_fail_and_offline_independently_in_binary_business_catalog(uploads, affected, tmp_path):
-    from model_worker.config import WorkerConfig
-    from model_worker.runtime import DockerRuntime
-    from model_worker.worker import BuildWorker
-
     paths = {}
     for name in ("hanet", "changer"):
         variable = "WORKER_" + name.upper() + "_PACKAGE"
@@ -120,15 +105,7 @@ def test_models_validate_fail_and_offline_independently_in_binary_business_catal
         paths[name] = Path(os.environ[variable])
     connection, client, user, store = uploads
     versions = {}
-    engine, sessions = schema_sessions(connection)
     jobs = store.root.parent / "jobs"
-
-    async def process():
-        try:
-            return await BuildWorker(sessions, store, DockerRuntime(WorkerConfig.read(
-                ROOT / "model_worker/runtime-profiles.example.json")), jobs).run_once()
-        finally:
-            await engine.dispose()
 
     def diagnostics(version):
         return client.get(f'/api/models/{version["model_id"]}/versions/{version["version_id"]}/diagnostics').json()["data"]
@@ -141,7 +118,7 @@ def test_models_validate_fail_and_offline_independently_in_binary_business_catal
                                    files={"file": (name + ".zip", stream, "application/zip")})
         assert response.status_code == 200, response.text
         versions[name] = response.json()["data"]
-        assert asyncio.run(process())
+        asyncio.run(run_build(connection, store, jobs))
         record = diagnostics(versions[name])
         assert record["status"] == "AVAILABLE", json.dumps(record, ensure_ascii=False)
         # The alignment fixture overlaps by 7 × 7 cells, with five masked cells.
@@ -176,7 +153,7 @@ def test_models_validate_fail_and_offline_independently_in_binary_business_catal
         response = client.post('/api/models/upload', data={"model_id": versions[affected]["model_id"]},
                                files={"file": ("broken.zip", stream, "application/zip")})
     assert response.status_code == 200, response.text
-    assert asyncio.run(process())
+    asyncio.run(run_build(connection, store, jobs))
     assert diagnostics(response.json()["data"])["status"] == "VALIDATION_FAILED"
     other = "changer" if affected == "hanet" else "hanet"
     assert diagnostics(versions[other])["status"] == "AVAILABLE"
