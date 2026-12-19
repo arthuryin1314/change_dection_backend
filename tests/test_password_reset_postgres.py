@@ -10,51 +10,18 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from tests import test_registration_roles_postgres as registration_tests
-from tests.test_registration_roles_postgres import (
-    LEGACY_PASSWORD, PASSWORD, _authorization, _execute_isolated_sql, _login, _send_registration_sms,
+from tests.support.accounts import (
+    LEGACY_PASSWORD, NEW_PASSWORD, PASSWORD, RESET, UNREGISTERED_PHONE, VERIFIED_PHONE, allow_resend,
+    assert_reset_reapply, authorization, execute_isolated_sql, login, mark_verified, request_reset_code,
+    send_registration_sms, verify_reset_code,
 )
-from tests.test_sms_verification_postgres import CODE
 from tests.support.postgres import POSTGRES_MARKS
+from tests.support.sms import CODE
 
 
-account_database = registration_tests.account_database
 pytestmark = POSTGRES_MARKS
 
-RESET = "/api/users/resetPassword"
-VERIFIED_PHONE = "13900000071"
 ADMIN_PHONE = "13900000072"
-UNREGISTERED_PHONE = "13900000081"
-NEW_PASSWORD = "NewPassword123!"
-
-
-def _mark_verified(sessions, phone):
-    _execute_isolated_sql(sessions, "UPDATE user_info SET phone_verified_at = now() WHERE phone = :phone",
-                          phone=phone)
-
-
-def _allow_resend(sessions):
-    _execute_isolated_sql(sessions, "UPDATE sms_send_cooldowns SET retry_at = clock_timestamp()")
-
-
-def _request_code(client, phone):
-    sent = client.post(f"{RESET}/sms", json={"telNum": phone})
-    assert sent.status_code == 200, sent.text
-    return {"telNum": phone, "request_id": sent.json()["data"]["request_id"], "code": CODE}
-
-
-def _verify_code(client, code_input):
-    verified = client.post(f"{RESET}/verify", json=code_input)
-    assert verified.status_code == 200
-    grant = verified.json()["data"]
-    assert set(grant) == {"reset_token", "expires_in"}
-    assert grant["expires_in"] == 300
-    return grant["reset_token"]
-
-
-def _assert_reapply(response):
-    assert response.status_code == 400, response.text
-    assert response.json()["data"] == {"error_code": "reapply"}
 
 
 def _compete(request, payloads):
@@ -71,12 +38,12 @@ def _compete(request, payloads):
 
 def test_reset_sms_hides_account_status_and_only_sends_to_verified_current_numbers(account_database):
     client, _, _, sessions = account_database
-    _mark_verified(sessions, VERIFIED_PHONE)
+    mark_verified(sessions, VERIFIED_PHONE)
     pnvs = client.app.state.pnvs
     public_messages = set()
 
     for phone in (VERIFIED_PHONE, ADMIN_PHONE, UNREGISTERED_PHONE):
-        _allow_resend(sessions)
+        allow_resend(sessions)
         sent = client.post(f"{RESET}/sms", json={"telNum": phone})
         assert sent.status_code == 200, sent.text
         receipt = sent.json()["data"]
@@ -102,11 +69,11 @@ def test_reset_sms_hides_account_status_and_only_sends_to_verified_current_numbe
 
 def test_wrong_reset_codes_have_the_same_attempt_limit_for_all_account_states(account_database):
     client, _, _, sessions = account_database
-    _mark_verified(sessions, VERIFIED_PHONE)
+    mark_verified(sessions, VERIFIED_PHONE)
     observed = {}
 
     for phone in (VERIFIED_PHONE, ADMIN_PHONE, UNREGISTERED_PHONE):
-        _allow_resend(sessions)
+        allow_resend(sessions)
         sent = client.post(f"{RESET}/sms", json={"telNum": phone})
         assert sent.status_code == 200
         code_input = {"telNum": phone, "request_id": sent.json()["data"]["request_id"], "code": "999999"}
@@ -128,13 +95,13 @@ def test_wrong_reset_codes_have_the_same_attempt_limit_for_all_account_states(ac
 @pytest.mark.parametrize("account_database", ["orm", "migration"], indirect=True)
 def test_verified_code_grants_only_one_short_lived_reset_authorization(account_database):
     client, _, _, sessions = account_database
-    _mark_verified(sessions, VERIFIED_PHONE)
-    code_input = _request_code(client, VERIFIED_PHONE)
-    _execute_isolated_sql(sessions, """
+    mark_verified(sessions, VERIFIED_PHONE)
+    code_input = request_reset_code(client, VERIFIED_PHONE)
+    execute_isolated_sql(sessions, """
         UPDATE sms_verifications SET expires_at = clock_timestamp() + interval '10 seconds'
         WHERE request_id = :request_id
     """, request_id=code_input["request_id"])
-    token = _verify_code(client, code_input)
+    token = verify_reset_code(client, code_input)
     issued_distinct_token = bool(token) and token != code_input["request_id"]
     assert issued_distinct_token
     assert client.get("/api/users/info", headers={"Authorization": f"Bearer {token}"}).status_code == 401
@@ -151,23 +118,23 @@ def test_reset_uses_a_new_expiry_and_revokes_two_sessions_but_keeps_account_data
     account_database, phone, current_password, is_admin,
 ):
     client, model_id, version_id, sessions = account_database
-    _mark_verified(sessions, phone)
-    first = _login(client, phone, current_password)
+    mark_verified(sessions, phone)
+    first = login(client, phone, current_password)
     time.sleep(1)
-    second = _login(client, phone, current_password)
-    headers = [_authorization(first), _authorization(second)]
+    second = login(client, phone, current_password)
+    headers = [authorization(first), authorization(second)]
     have_distinct_sessions = headers[0] != headers[1]
     assert have_distinct_sessions
     for auth in headers:
         assert client.get("/api/users/info", headers=auth).status_code == 200
 
-    code_input = _request_code(client, phone)
-    _execute_isolated_sql(sessions, """
+    code_input = request_reset_code(client, phone)
+    execute_isolated_sql(sessions, """
         UPDATE sms_verifications SET expires_at = clock_timestamp() + interval '10 seconds'
         WHERE request_id = :request_id
     """, request_id=code_input["request_id"])
-    token = _verify_code(client, code_input)
-    _execute_isolated_sql(sessions, """
+    token = verify_reset_code(client, code_input)
+    execute_isolated_sql(sessions, """
         UPDATE sms_verifications SET expires_at = clock_timestamp() - interval '1 second'
         WHERE request_id = :request_id
     """, request_id=code_input["request_id"])
@@ -182,9 +149,9 @@ def test_reset_uses_a_new_expiry_and_revokes_two_sessions_but_keeps_account_data
     assert client.post("/api/users/login", json={"telNum": phone, "password": current_password}).status_code == 400
     assert client.post("/api/users/login", json={"telNum": phone, "password": new_password.strip()}).status_code == 400
     original_profile = first["userInfo"]
-    new_session = _login(client, phone, new_password)
+    new_session = login(client, phone, new_password)
     assert new_session["userInfo"] == original_profile
-    new_headers = _authorization(new_session)
+    new_headers = authorization(new_session)
     diagnostics = client.get(f"/api/models/{model_id}/versions/{version_id}/diagnostics", headers=new_headers)
     assert diagnostics.status_code == (200 if is_admin else 403)
     if not is_admin:
@@ -195,21 +162,21 @@ def test_reset_uses_a_new_expiry_and_revokes_two_sessions_but_keeps_account_data
         assert [item["result_id"] for item in history.json()["data"]["items"]] == ["7" * 32]
 
     replay = client.put(RESET, json={**payload, "password": "Another123!"})
-    _assert_reapply(replay)
+    assert_reset_reapply(replay)
 
 
 def test_reset_requires_a_current_grant_for_the_same_number_and_enforces_new_password_rules(account_database):
     client, _, _, sessions = account_database
-    _mark_verified(sessions, VERIFIED_PHONE)
-    _mark_verified(sessions, ADMIN_PHONE)
-    token = _verify_code(client, _request_code(client, VERIFIED_PHONE))
+    mark_verified(sessions, VERIFIED_PHONE)
+    mark_verified(sessions, ADMIN_PHONE)
+    token = verify_reset_code(client, request_reset_code(client, VERIFIED_PHONE))
     payload = {"telNum": VERIFIED_PHONE, "reset_token": token, "password": NEW_PASSWORD}
     for rejected in (
         {"telNum": VERIFIED_PHONE, "password": NEW_PASSWORD},
         {**payload, "reset_token": token_urlsafe(32)},
         {**payload, "telNum": ADMIN_PHONE},
     ):
-        _assert_reapply(client.put(RESET, json=rejected))
+        assert_reset_reapply(client.put(RESET, json=rejected))
 
     same = client.put(RESET, json={**payload, "password": PASSWORD})
     assert same.status_code == 400
@@ -223,61 +190,61 @@ def test_reset_requires_a_current_grant_for_the_same_number_and_enforces_new_pas
 
 def test_reset_rejects_expired_authorization_even_if_code_is_still_current(account_database):
     client, _, _, sessions = account_database
-    _mark_verified(sessions, VERIFIED_PHONE)
-    token = _verify_code(client, _request_code(client, VERIFIED_PHONE))
-    _execute_isolated_sql(sessions, """
+    mark_verified(sessions, VERIFIED_PHONE)
+    token = verify_reset_code(client, request_reset_code(client, VERIFIED_PHONE))
+    execute_isolated_sql(sessions, """
         UPDATE password_reset_authorizations SET expires_at = clock_timestamp() - interval '1 second'
     """)
-    _assert_reapply(client.put(RESET, json={"telNum": VERIFIED_PHONE, "reset_token": token, "password": NEW_PASSWORD}))
-    _login(client, VERIFIED_PHONE)
+    assert_reset_reapply(client.put(RESET, json={"telNum": VERIFIED_PHONE, "reset_token": token, "password": NEW_PASSWORD}))
+    login(client, VERIFIED_PHONE)
 
 
 def test_reset_code_rejects_another_purpose_another_number_and_expiry(account_database):
     client, _, _, sessions = account_database
-    _mark_verified(sessions, VERIFIED_PHONE)
-    _mark_verified(sessions, ADMIN_PHONE)
-    registration_id = _send_registration_sms(client, UNREGISTERED_PHONE)
-    _allow_resend(sessions)
-    code_input = _request_code(client, VERIFIED_PHONE)
-    _assert_reapply(client.post(f"{RESET}/verify", json={**code_input, "request_id": registration_id}))
-    _assert_reapply(client.post(f"{RESET}/verify", json={**code_input, "telNum": ADMIN_PHONE}))
-    _execute_isolated_sql(sessions, """
+    mark_verified(sessions, VERIFIED_PHONE)
+    mark_verified(sessions, ADMIN_PHONE)
+    registration_id = send_registration_sms(client, UNREGISTERED_PHONE)
+    allow_resend(sessions)
+    code_input = request_reset_code(client, VERIFIED_PHONE)
+    assert_reset_reapply(client.post(f"{RESET}/verify", json={**code_input, "request_id": registration_id}))
+    assert_reset_reapply(client.post(f"{RESET}/verify", json={**code_input, "telNum": ADMIN_PHONE}))
+    execute_isolated_sql(sessions, """
         UPDATE sms_verifications SET expires_at = clock_timestamp() - interval '1 second'
         WHERE request_id = :request_id
     """, request_id=code_input["request_id"])
-    _assert_reapply(client.post(f"{RESET}/verify", json=code_input))
+    assert_reset_reapply(client.post(f"{RESET}/verify", json=code_input))
     assert [action for action, _ in client.app.state.pnvs.calls] == ["SendSmsVerifyCode"] * 2
 
 
 @pytest.mark.parametrize("old_credential", ["code", "grant"])
 def test_reset_rejects_the_previous_sms_generation_after_resend(account_database, old_credential):
     client, _, _, sessions = account_database
-    _mark_verified(sessions, VERIFIED_PHONE)
-    old_code = _request_code(client, VERIFIED_PHONE)
-    old_token = _verify_code(client, old_code) if old_credential == "grant" else None
-    _allow_resend(sessions)
+    mark_verified(sessions, VERIFIED_PHONE)
+    old_code = request_reset_code(client, VERIFIED_PHONE)
+    old_token = verify_reset_code(client, old_code) if old_credential == "grant" else None
+    allow_resend(sessions)
     client.app.state.pnvs.code = "709685"
-    fresh = _request_code(client, VERIFIED_PHONE)
+    fresh = request_reset_code(client, VERIFIED_PHONE)
     assert fresh["request_id"] != old_code["request_id"]
     if old_token:
-        _assert_reapply(client.put(RESET, json={
+        assert_reset_reapply(client.put(RESET, json={
             "telNum": VERIFIED_PHONE, "reset_token": old_token, "password": NEW_PASSWORD,
         }))
     else:
-        _assert_reapply(client.post(f"{RESET}/verify", json=old_code))
-    assert _verify_code(client, {**fresh, "code": "709685"})
+        assert_reset_reapply(client.post(f"{RESET}/verify", json=old_code))
+    assert verify_reset_code(client, {**fresh, "code": "709685"})
 
 
 @pytest.mark.parametrize("old_credential", ["code", "grant"])
 def test_reset_rejects_a_credential_after_rebinding_to_the_original_phone(account_database, old_credential):
     client, _, _, sessions = account_database
-    _mark_verified(sessions, VERIFIED_PHONE)
-    original_session = _login(client, VERIFIED_PHONE)
-    headers = _authorization(original_session)
-    original_code = _request_code(client, VERIFIED_PHONE)
-    original_token = _verify_code(client, original_code) if old_credential == "grant" else None
+    mark_verified(sessions, VERIFIED_PHONE)
+    original_session = login(client, VERIFIED_PHONE)
+    headers = authorization(original_session)
+    original_code = request_reset_code(client, VERIFIED_PHONE)
+    original_token = verify_reset_code(client, original_code) if old_credential == "grant" else None
     for phone in (UNREGISTERED_PHONE, VERIFIED_PHONE):
-        _allow_resend(sessions)
+        allow_resend(sessions)
         offer = client.post("/api/users/changePhone/sms", headers=headers, json={"telNum": phone})
         assert offer.status_code == 200, offer.text
         changed = client.put("/api/users/changePhone", headers=headers, json={
@@ -305,23 +272,23 @@ def test_reset_rejects_a_credential_after_rebinding_to_the_original_phone(accoun
 
     pnvs_calls_before_replay = len(client.app.state.pnvs.calls)
     if original_token:
-        _assert_reapply(client.put(RESET, json={
+        assert_reset_reapply(client.put(RESET, json={
             "telNum": VERIFIED_PHONE, "reset_token": original_token, "password": NEW_PASSWORD,
         }))
     else:
-        _assert_reapply(client.post(f"{RESET}/verify", json=original_code))
+        assert_reset_reapply(client.post(f"{RESET}/verify", json=original_code))
     assert len(client.app.state.pnvs.calls) == pnvs_calls_before_replay
-    assert _login(client, VERIFIED_PHONE)["userInfo"] == original_session["userInfo"]
+    assert login(client, VERIFIED_PHONE)["userInfo"] == original_session["userInfo"]
 
 
 def test_one_sms_result_can_issue_only_one_grant_under_concurrent_requests(account_database):
     client, _, _, sessions = account_database
-    _mark_verified(sessions, VERIFIED_PHONE)
-    code_input = _request_code(client, VERIFIED_PHONE)
+    mark_verified(sessions, VERIFIED_PHONE)
+    code_input = request_reset_code(client, VERIFIED_PHONE)
     winner, loser = sorted(_compete(lambda **kw: client.post(f"{RESET}/verify", **kw), [code_input, code_input]),
                            key=lambda reply: reply.status_code)
     assert winner.status_code == 200
-    _assert_reapply(loser)
+    assert_reset_reapply(loser)
     assert [action for action, _ in client.app.state.pnvs.calls] == ["SendSmsVerifyCode", "CheckSmsVerifyCode"]
 
 
@@ -331,9 +298,9 @@ def test_independent_connections_cannot_issue_two_grants_with_the_same_consumabl
     from services.sms_verification import SmsContext, SmsFailure, SmsPurpose, SmsVerificationError
 
     client, _, _, sessions = account_database
-    _mark_verified(sessions, VERIFIED_PHONE)
-    account_id = _login(client, VERIFIED_PHONE)["userInfo"]["id"]
-    code_input = _request_code(client, VERIFIED_PHONE)
+    mark_verified(sessions, VERIFIED_PHONE)
+    account_id = login(client, VERIFIED_PHONE)["userInfo"]["id"]
+    code_input = request_reset_code(client, VERIFIED_PHONE)
     request_id = code_input["request_id"]
     context = SmsContext(SmsPurpose.PASSWORD_RESET, VERIFIED_PHONE, account_id, 1)
     sms = client.app.state.sms_verification
@@ -367,13 +334,13 @@ def test_independent_connections_cannot_issue_two_grants_with_the_same_consumabl
 @pytest.mark.parametrize("distinct_grants", [False, True])
 def test_only_one_password_update_wins_under_concurrent_requests(account_database, distinct_grants):
     client, _, _, sessions = account_database
-    _mark_verified(sessions, VERIFIED_PHONE)
-    first = _verify_code(client, _request_code(client, VERIFIED_PHONE))
+    mark_verified(sessions, VERIFIED_PHONE)
+    first = verify_reset_code(client, request_reset_code(client, VERIFIED_PHONE))
     second = first
     if distinct_grants:
         second = token_urlsafe(32)
         # Seed the two-grant state to verify account-wide revocation independently of resend supersession.
-        _execute_isolated_sql(sessions, """
+        execute_isolated_sql(sessions, """
             INSERT INTO password_reset_authorizations (token_digest, account_id, binding_version, request_id, expires_at)
             SELECT :digest, account_id, binding_version, request_id, expires_at FROM password_reset_authorizations
         """, digest=sha256(second.encode()).hexdigest())
@@ -387,16 +354,16 @@ def test_only_one_password_update_wins_under_concurrent_requests(account_databas
         login = client.post("/api/users/login", json={"telNum": VERIFIED_PHONE, "password": password})
         assert login.status_code == reply.status_code
         if reply.status_code == 400:
-            _assert_reapply(reply)
+            assert_reset_reapply(reply)
 
 
 def test_in_flight_personal_password_change_cannot_overwrite_a_committed_reset(account_database):
     client, _, _, sessions = account_database
-    _mark_verified(sessions, VERIFIED_PHONE)
-    old = _login(client, VERIFIED_PHONE)
-    headers = _authorization(old)
+    mark_verified(sessions, VERIFIED_PHONE)
+    old = login(client, VERIFIED_PHONE)
+    headers = authorization(old)
     account_id = old["userInfo"]["id"]
-    token = _verify_code(client, _request_code(client, VERIFIED_PHONE))
+    token = verify_reset_code(client, request_reset_code(client, VERIFIED_PHONE))
     lock_owner_pid: Future[int] = Future()
     release_lock = Event()
 
@@ -436,15 +403,15 @@ def test_in_flight_personal_password_change_cannot_overwrite_a_committed_reset(a
         assert resetting.result(timeout=10).status_code == 200
         assert changing.result(timeout=10).status_code == 401
 
-    _login(client, VERIFIED_PHONE, NEW_PASSWORD)
+    login(client, VERIFIED_PHONE, NEW_PASSWORD)
     failed = client.post("/api/users/login", json={"telNum": VERIFIED_PHONE, "password": "Personal123!"})
     assert failed.status_code == 400
 
 
 def test_verification_rechecks_binding_before_consuming_the_sms_result(account_database):
     client, _, _, sessions = account_database
-    _mark_verified(sessions, VERIFIED_PHONE)
-    code_input = _request_code(client, VERIFIED_PHONE)
+    mark_verified(sessions, VERIFIED_PHONE)
+    code_input = request_reset_code(client, VERIFIED_PHONE)
     verification_started, release_verification = Event(), Event()
 
     async def delayed_check(_request):
@@ -457,12 +424,12 @@ def test_verification_rechecks_binding_before_consuming_the_sms_result(account_d
         pending = pool.submit(client.post, f"{RESET}/verify", json=code_input)
         try:
             assert verification_started.wait(10)
-            _execute_isolated_sql(sessions, """
+            execute_isolated_sql(sessions, """
                 UPDATE user_info SET phone = :new_phone, phone_verified_at = clock_timestamp() WHERE phone = :old_phone
             """, old_phone=VERIFIED_PHONE, new_phone=UNREGISTERED_PHONE)
         finally:
             release_verification.set()
-        _assert_reapply(pending.result(timeout=10))
+        assert_reset_reapply(pending.result(timeout=10))
 
     async def sms_status():
         async with sessions() as db:
@@ -470,16 +437,16 @@ def test_verification_rechecks_binding_before_consuming_the_sms_result(account_d
                                    {"request_id": code_input["request_id"]})
 
     assert asyncio.run(sms_status()) == "verified"
-    _login(client, UNREGISTERED_PHONE)
+    login(client, UNREGISTERED_PHONE)
 
 
 def _reject_commit(sessions, table, event):
-    _execute_isolated_sql(sessions, """
+    execute_isolated_sql(sessions, """
         CREATE FUNCTION reject_test_password_reset() RETURNS trigger AS $$
         BEGIN RAISE EXCEPTION '模拟密码找回提交失败'; END;
         $$ LANGUAGE plpgsql
     """)
-    _execute_isolated_sql(sessions, f"""
+    execute_isolated_sql(sessions, f"""
         CREATE CONSTRAINT TRIGGER reject_test_password_reset AFTER {event} ON {table}
         DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION reject_test_password_reset()
     """)
@@ -489,9 +456,9 @@ def test_failed_grant_issuance_leaves_no_authorization_and_cannot_reuse_consumed
     account_database, caplog, capsys,
 ):
     client, _, _, sessions = account_database
-    _mark_verified(sessions, VERIFIED_PHONE)
-    old = _login(client, VERIFIED_PHONE)
-    code_input = _request_code(client, VERIFIED_PHONE)
+    mark_verified(sessions, VERIFIED_PHONE)
+    old = login(client, VERIFIED_PHONE)
+    code_input = request_reset_code(client, VERIFIED_PHONE)
     _reject_commit(sessions, "password_reset_authorizations", "INSERT")
 
     failed = client.post(f"{RESET}/verify", json=code_input)
@@ -500,49 +467,49 @@ def test_failed_grant_issuance_leaves_no_authorization_and_cannot_reuse_consumed
     observed = failed.text + caplog.text + capsys.readouterr().out
     for secret in (PASSWORD, CODE, code_input["request_id"]):
         assert secret not in observed
-    assert client.get("/api/users/info", headers=_authorization(old)).status_code == 200
-    assert _login(client, VERIFIED_PHONE)["userInfo"] == old["userInfo"]
+    assert client.get("/api/users/info", headers=authorization(old)).status_code == 200
+    assert login(client, VERIFIED_PHONE)["userInfo"] == old["userInfo"]
 
     async def grant_count():
         async with sessions() as db:
             return await db.scalar(text("SELECT count(*) FROM password_reset_authorizations"))
 
     assert asyncio.run(grant_count()) == 0
-    _execute_isolated_sql(sessions, "DROP TRIGGER reject_test_password_reset ON password_reset_authorizations")
-    _assert_reapply(client.post(f"{RESET}/verify", json=code_input))
-    _allow_resend(sessions)
-    assert _verify_code(client, _request_code(client, VERIFIED_PHONE))
+    execute_isolated_sql(sessions, "DROP TRIGGER reject_test_password_reset ON password_reset_authorizations")
+    assert_reset_reapply(client.post(f"{RESET}/verify", json=code_input))
+    allow_resend(sessions)
+    assert verify_reset_code(client, request_reset_code(client, VERIFIED_PHONE))
 
 
 def test_failed_password_save_leaves_old_session_and_grant_valid(account_database, caplog, capsys):
     client, _, _, sessions = account_database
-    _mark_verified(sessions, VERIFIED_PHONE)
-    old = _login(client, VERIFIED_PHONE)
-    code_input = _request_code(client, VERIFIED_PHONE)
-    token = _verify_code(client, code_input)
+    mark_verified(sessions, VERIFIED_PHONE)
+    old = login(client, VERIFIED_PHONE)
+    code_input = request_reset_code(client, VERIFIED_PHONE)
+    token = verify_reset_code(client, code_input)
     payload = {"telNum": VERIFIED_PHONE, "reset_token": token, "password": NEW_PASSWORD}
     _reject_commit(sessions, "user_info", "UPDATE")
 
     failed = client.put(RESET, json=payload)
     assert failed.status_code == 500
     assert failed.json()["data"] is None
-    assert client.get("/api/users/info", headers=_authorization(old)).status_code == 200
-    assert _login(client, VERIFIED_PHONE)["userInfo"] == old["userInfo"]
+    assert client.get("/api/users/info", headers=authorization(old)).status_code == 200
+    assert login(client, VERIFIED_PHONE)["userInfo"] == old["userInfo"]
     assert client.post("/api/users/login", json={"telNum": VERIFIED_PHONE, "password": NEW_PASSWORD}).status_code == 400
     observed = failed.text + caplog.text + capsys.readouterr().out
     for secret in (PASSWORD, NEW_PASSWORD, CODE, token):
         assert secret not in observed
-    _assert_reapply(client.post(f"{RESET}/verify", json=code_input))
+    assert_reset_reapply(client.post(f"{RESET}/verify", json=code_input))
 
-    _execute_isolated_sql(sessions, "DROP TRIGGER reject_test_password_reset ON user_info")
+    execute_isolated_sql(sessions, "DROP TRIGGER reject_test_password_reset ON user_info")
     assert client.put(RESET, json=payload).status_code == 200
-    assert client.get("/api/users/info", headers=_authorization(old)).status_code == 401
+    assert client.get("/api/users/info", headers=authorization(old)).status_code == 401
 
 
 @pytest.mark.parametrize("action", ["send", "verify"])
 def test_reset_recovers_when_the_sms_provider_times_out(account_database, action):
     client, _, _, sessions = account_database
-    _mark_verified(sessions, VERIFIED_PHONE)
+    mark_verified(sessions, VERIFIED_PHONE)
     pnvs = client.app.state.pnvs
 
     async def timed_out(request):
@@ -553,25 +520,25 @@ def test_reset_recovers_when_the_sms_provider_times_out(account_database, action
         unavailable = client.post(f"{RESET}/sms", json={"telNum": VERIFIED_PHONE})
         assert 0 < unavailable.json()["data"]["retry_after"] <= 60
         assert client.post(f"{RESET}/sms", json={"telNum": VERIFIED_PHONE}).status_code == 429
-        _allow_resend(sessions)
-        code_input = _request_code(client, VERIFIED_PHONE)
+        allow_resend(sessions)
+        code_input = request_reset_code(client, VERIFIED_PHONE)
     else:
-        code_input = _request_code(client, VERIFIED_PHONE)
+        code_input = request_reset_code(client, VERIFIED_PHONE)
         pnvs.verify_replies.put_nowait(timed_out)
         unavailable = client.post(f"{RESET}/verify", json=code_input)
     assert unavailable.status_code == 503
     assert unavailable.json()["data"]["error_code"] == "unavailable"
-    _login(client, VERIFIED_PHONE)
-    assert _verify_code(client, code_input)
+    login(client, VERIFIED_PHONE)
+    assert verify_reset_code(client, code_input)
 
 
 @pytest.mark.parametrize("account_database", ["sms_unconfigured"], indirect=True)
 def test_reset_without_sms_configuration_keeps_password_login_available(account_database):
     client, _, _, sessions = account_database
-    _mark_verified(sessions, VERIFIED_PHONE)
+    mark_verified(sessions, VERIFIED_PHONE)
     for phone in (VERIFIED_PHONE, ADMIN_PHONE, UNREGISTERED_PHONE):
         unavailable = client.post(f"{RESET}/sms", json={"telNum": phone})
         assert unavailable.status_code == 503
         assert unavailable.json()["data"] == {"error_code": "unavailable"}
     assert not client.app.state.pnvs.calls
-    _login(client, VERIFIED_PHONE)
+    login(client, VERIFIED_PHONE)

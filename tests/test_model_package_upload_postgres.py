@@ -2,59 +2,23 @@
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
-import os
 from pathlib import Path
 from threading import Event
 
 import psycopg2
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from sqlalchemy import create_engine
 
 from services.model_packages import parse_model_package
 from services.model_registry import complete_model_validation, receive_model_version
 from schemas.ml_models import MLModelUpdateRequest
-from tests.model_package_fixtures import package_bytes, valid_manifest
+from tests.support.model_package_fixtures import package_bytes, valid_manifest
 from utils.model_asset_storage import LocalModelAssetStore, get_model_asset_store
 from tests.support.postgres import POSTGRES_MARKS
-from tests.support.postgres import schema_sessions as _sessions
+from tests.support.model_catalog import upload
+from tests.support.postgres import schema_sessions
 
-pytest_plugins = ("tests.test_system_model_catalog_postgres",)
 pytestmark = POSTGRES_MARKS
-
-
-@pytest.fixture(params=["migration", "orm"])
-def uploads(catalog, tmp_path, request):
-    connection, client, user = catalog
-    if request.param == "orm":
-        from models.Base import Base
-        from models.system_models import ModelBuildAttempt, SystemModel, SystemModelVersion
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT current_schema()")
-            schema = cursor.fetchone()[0]
-            cursor.execute("DROP TABLE model_build_attempts, system_models, system_model_versions CASCADE")
-        engine = create_engine(os.environ["DATABASE_URL"].replace("postgresql+asyncpg://", "postgresql+psycopg2://", 1), connect_args={"options": f"-csearch_path={schema}"})
-        try:
-            Base.metadata.create_all(engine, tables=[SystemModel.__table__, SystemModelVersion.__table__, ModelBuildAttempt.__table__])
-        finally:
-            engine.dispose()
-    with connection.cursor() as cursor:
-        # The catalog migration fixture has only the fields needed by its legacy
-        # migration checks. Give DELETE access to the current reference tables.
-        cursor.execute("ALTER TABLE user_info ADD COLUMN username VARCHAR(50), ADD COLUMN phone VARCHAR(20)")
-        cursor.execute("ALTER TABLE classification_results ADD COLUMN user_id BIGINT, ADD COLUMN status VARCHAR(16)")
-        cursor.execute("ALTER TABLE change_results ADD COLUMN user_id BIGINT, ADD COLUMN status VARCHAR(16), "
-                       "ADD COLUMN submitted_inputs JSON")
-        cursor.execute(Path("migrations/013_inference_jobs.sql").read_text(encoding="utf-8"))
-        cursor.execute(Path("migrations/014_binary_change_tasks.sql").read_text(encoding="utf-8"))
-    user.is_admin = True
-    store = LocalModelAssetStore(tmp_path / "private")
-    client.app.dependency_overrides[get_model_asset_store] = lambda: store
-    return connection, client, user, store
-
-
-def upload(client, manifest=None, **fields):
-    return client.post("/api/models/upload", data=fields, files={"file": ("model.zip", package_bytes(manifest), "application/zip")})
 
 
 def test_delete_removes_all_versions_attempts_and_private_assets_but_keeps_history(uploads):
@@ -177,7 +141,7 @@ def test_trusted_validation_publishes_first_success_without_replacing_production
         cursor.execute("UPDATE system_model_versions SET status='VALIDATING'")
         cursor.execute("SELECT package_sha256 FROM system_model_versions WHERE id=%s", (first["version_id"],))
         package_hash = cursor.fetchone()[0]
-    engine, sessions = _sessions(connection)
+    engine, sessions = schema_sessions(connection)
 
     async def validate():
         try:
@@ -237,7 +201,7 @@ def test_cancelled_storage_publish_waits_for_thread_then_removes_assets_and_mode
             assert release.wait(5)
             return super().put(assets)
 
-    engine, sessions = _sessions(connection)
+    engine, sessions = schema_sessions(connection)
 
     async def interrupted():
         try:
@@ -289,7 +253,7 @@ def test_framework_display_length_is_validated_before_database_write_and_upload_
 
 def test_commit_acknowledgement_failure_keeps_assets_of_persisted_version(uploads):
     connection, client, _, store = uploads
-    engine, _ = _sessions(connection)
+    engine, _ = schema_sessions(connection)
 
     class LostAcknowledgementSession(AsyncSession):
         async def commit(self):

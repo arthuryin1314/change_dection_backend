@@ -5,11 +5,9 @@ import os
 
 import pytest
 
-from tests.test_model_package_upload_postgres import _sessions, uploads  # noqa: F401
-from tests.worker_fixtures import gpu_config, gpu_package
-from tests.support.postgres import CONTAINER_MARKS
+from tests.support.worker_fixtures import gpu_config, gpu_package
+from tests.support.postgres import CONTAINER_MARKS, schema_sessions
 
-pytest_plugins = ("tests.test_system_model_catalog_postgres",)
 pytestmark = CONTAINER_MARKS
 
 
@@ -34,7 +32,7 @@ def test_real_gpu_worker_contract_and_cleanup(uploads, case, paired, expected):
     options = gpu_config()
     options["timeout_seconds"] = 1 if case == "timeout" else 90
     runtime = DockerRuntime(WorkerConfig.model_validate(options))
-    engine, sessions = _sessions(connection)
+    engine, sessions = schema_sessions(connection)
     jobs = store.root.parent / "jobs"
 
     async def process():
@@ -96,7 +94,7 @@ def test_real_archived_deeplab_weights_through_worker(uploads):
         response = client.post("/api/models/upload", data={"model_name": "DeepLab GPU Worker"}, files={"file": ("model.zip", source, "application/zip")})
     assert response.status_code == 200, response.text
     version = response.json()["data"]
-    engine, sessions = _sessions(connection)
+    engine, sessions = schema_sessions(connection)
 
     async def process():
         try:
@@ -121,7 +119,7 @@ def test_gpu_timeout_retry_uses_same_assets_and_same_environment(uploads):
         "file": ("model.zip", gpu_package("timeout", memory_mb=2048), "application/zip"),
     }).json()["data"]
     path = f'/api/models/{first["model_id"]}/versions/{first["version_id"]}'
-    engine, sessions = _sessions(connection)
+    engine, sessions = schema_sessions(connection)
     options = gpu_config()
     options["timeout_seconds"] = 1
 

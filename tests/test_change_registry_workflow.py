@@ -15,9 +15,9 @@ from rasterio.transform import from_origin
 
 from inference_worker.worker import InferenceWorker
 from services import change_orchestration
-from tests.test_binary_change_tasks import BinaryContainers, TASKS, consumer, pair, register_binary, submit
-from tests.test_inference_worker import Containers, inference_env as inference_env, register
-from tests.worker_fixtures import GPU_IMAGE, gpu_package
+from tests.support.binary_change import BinaryContainers, TASKS, consumer, pair, register_binary, submit
+from tests.support.inference import Containers, register
+from tests.support.worker_fixtures import GPU_IMAGE, gpu_package
 from tests.support.postgres import POSTGRES_MARKS
 
 
@@ -49,7 +49,7 @@ def _result(env, request_id, *, status_code=200):
 
 
 @pytest.fixture
-def comparison_env(inference_env, monkeypatch):  # noqa: F811
+def comparison_env(inference_env, monkeypatch):
     env = inference_env
     monkeypatch.setattr(change_orchestration, "AsyncSessionLocal", env.sessions)
     monkeypatch.setattr(change_orchestration, "ARTIFACT_ROOT", env.binary_root.parent)

@@ -74,7 +74,7 @@ def write_tutorial_package(output: Path, manifest: dict) -> None:
 
 def main() -> None:
     sys.path.insert(0, str(ROOT))
-    from tests.model_package_fixtures import change_manifest, package_bytes, valid_manifest
+    from tests.support.model_package_fixtures import change_manifest, package_bytes, valid_manifest
 
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--tutorial", action="store_true", help="生成打包教程结构样例")

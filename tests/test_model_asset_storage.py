@@ -16,7 +16,7 @@ def test_streamed_size_limit_cleans_partial_asset(tmp_path):
 
 def test_private_storage_round_trip_and_failed_publish_has_no_partial_assets(tmp_path):
     from services.model_packages import parse_model_package
-    from tests.model_package_fixtures import package_bytes
+    from tests.support.model_package_fixtures import package_bytes
     from utils.model_asset_storage import LocalModelAssetStore
 
     package = parse_model_package(BytesIO(package_bytes()))

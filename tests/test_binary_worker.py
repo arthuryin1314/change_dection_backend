@@ -18,8 +18,8 @@ from model_worker.runtime import DockerRuntime, RuntimeFailure
 from rs_runner import run
 from rs_runner.alignment import NoCommonValidPixelsError
 from services.model_packages import parse_model_package
-from tests.test_inference_worker import inference_env, register, run_standalone_cli
-from tests.worker_fixtures import DEPENDENCY_HASH, GPU_IMAGE, gpu_config, gpu_package
+from tests.support.inference import register, run_standalone_cli
+from tests.support.worker_fixtures import DEPENDENCY_HASH, GPU_IMAGE, gpu_config, gpu_package
 from utils.content_hash import resolve_content_sha256
 
 

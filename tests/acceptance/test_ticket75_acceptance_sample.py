@@ -11,7 +11,7 @@ def run_sample(directory, command):
     return subprocess.run(
         [sys.executable, "-X", "utf8", "-m", "tests.acceptance.ticket75_acceptance",
          "--directory", str(directory), command],
-        cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True, encoding="utf-8",
+        cwd=Path(__file__).resolve().parents[2], capture_output=True, text=True, encoding="utf-8",
     )
 
 

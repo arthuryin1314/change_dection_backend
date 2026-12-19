@@ -7,7 +7,7 @@ import textwrap
 import pytest
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 TARGETS = ["tests", "tests/test_history_migration.py"]
 DATABASE = "torch_free_check_0123456789abcdef0123456789abcdef"
 RUN_ID = "00112233445566778899aabbccddeeff"

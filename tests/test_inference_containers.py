@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from tests.test_inference_worker import inference_env, submit, run_standalone_cli  # noqa: F401
-from tests.worker_fixtures import FAKE_ADAPTER, gpu_config, zipped
-from tests.model_package_fixtures import valid_manifest
+from tests.support.inference import run_standalone_cli, submit
+from tests.support.worker_fixtures import FAKE_ADAPTER, gpu_config, zipped
+from tests.support.model_package_fixtures import valid_manifest
 from tests.support.postgres import CONTAINER_MARKS
 
 pytestmark = CONTAINER_MARKS

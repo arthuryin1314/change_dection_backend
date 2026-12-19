@@ -1,11 +1,10 @@
 """The business selector only accepts callable production land-cover versions."""
 
 
-from tests.test_model_package_upload_postgres import uploads, upload  # noqa: F401
-from tests.model_package_fixtures import change_manifest
+from tests.support.model_catalog import upload
+from tests.support.model_package_fixtures import change_manifest
 from tests.support.postgres import POSTGRES_MARKS
 
-pytest_plugins = ("tests.test_system_model_catalog_postgres",)
 pytestmark = POSTGRES_MARKS
 
 

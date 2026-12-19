@@ -9,12 +9,6 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://user:pass@localhost/test")
-os.environ.setdefault("GEOSERVER_URL", "http://example.com/geoserver")
-os.environ.setdefault("GEOSERVER_USER", "admin")
-os.environ.setdefault("GEOSERVER_PASSWORD", "geoserver")
-os.environ.setdefault("GEOSERVER_WORKSPACE", "ws")
-
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient

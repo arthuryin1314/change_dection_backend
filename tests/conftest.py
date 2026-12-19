@@ -7,6 +7,13 @@ import pytest
 from tests.support.postgres import require_isolated_postgres
 
 
+pytest_plugins = (
+    "tests.support.accounts",
+    "tests.support.inference",
+    "tests.support.model_catalog",
+)
+
+
 POSTGRES_VERIFIED = pytest.StashKey[bool]()
 
 
@@ -31,6 +38,12 @@ def pytest_sessionstart(session):
         # so an offline test run cannot enable PostgreSQL or pick up its DSN.
         os.environ["RUN_POSTGRES_INTEGRATION"] = "0"
         os.environ["DATABASE_URL"] = "postgresql+asyncpg://offline:offline@127.0.0.1:1/offline"
+
+    # These defaults must be present before collecting tests that import the image routes.
+    os.environ.setdefault("GEOSERVER_URL", "http://example.com/geoserver")
+    os.environ.setdefault("GEOSERVER_USER", "admin")
+    os.environ.setdefault("GEOSERVER_PASSWORD", "geoserver")
+    os.environ.setdefault("GEOSERVER_WORKSPACE", "ws")
 
 
 @pytest.fixture(scope="session")

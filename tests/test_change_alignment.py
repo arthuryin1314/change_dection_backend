@@ -15,7 +15,7 @@ from rs_runner import run
 from rs_runner.alignment import AlignmentValidationError, NoCommonValidPixelsError, NoSpatialOverlapError
 from schemas.model_manifest import ModelManifest
 from tests.fixtures.pair_alignment import align_pair
-from tests.model_package_fixtures import change_manifest, package_bytes
+from tests.support.model_package_fixtures import change_manifest, package_bytes
 from tests.support.rasters import ComparePair, write_raster
 
 

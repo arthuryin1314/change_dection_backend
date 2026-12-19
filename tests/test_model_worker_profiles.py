@@ -8,7 +8,7 @@ import pytest
 from model_worker.config import WorkerConfig
 from model_worker.runtime import DockerRuntime, RuntimeFailure
 from services.model_packages import parse_model_package
-from tests.worker_fixtures import DEPENDENCY_HASH, GPU_IMAGE, gpu_config, gpu_package
+from tests.support.worker_fixtures import DEPENDENCY_HASH, GPU_IMAGE, gpu_config, gpu_package
 
 
 ISSUE68_DEPENDENCY_HASHES = (

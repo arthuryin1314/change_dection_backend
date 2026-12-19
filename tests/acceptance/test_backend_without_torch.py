@@ -28,7 +28,7 @@ def test_independent_backend_modules_import_without_torch(module):
             f"module = importlib.import_module({module!r})\n"
             "assert module.app.openapi()['paths'] if hasattr(module, 'app') else module",
         ],
-        cwd=Path(__file__).resolve().parents[1],
+        cwd=Path(__file__).resolve().parents[2],
         env=environment,
         capture_output=True,
         text=True,
@@ -40,7 +40,7 @@ def test_independent_backend_modules_import_without_torch(module):
     "model_worker_preflight", "verify_model_release", "verify_torch_free_backend", "build_opencd_runtime",
 ])
 def test_platform_cli_help_from_outside_repository(script, tmp_path):
-    path = Path(__file__).resolve().parents[1] / "scripts" / f"{script}.py"
+    path = Path(__file__).resolve().parents[2] / "scripts" / f"{script}.py"
     result = subprocess.run(
         [sys.executable, "-I", "-X", "utf8", str(path), "--help"],
         cwd=tmp_path,

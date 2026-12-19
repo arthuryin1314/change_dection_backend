@@ -8,8 +8,8 @@ import pytest
 from model_worker.config import WorkerConfig
 from scripts import model_worker_preflight
 from scripts.model_worker_preflight import check_versions
-from tests.model_package_fixtures import valid_manifest
-from tests.worker_fixtures import DEPENDENCY_HASH, GPU_IMAGE, gpu_config
+from tests.support.model_package_fixtures import valid_manifest
+from tests.support.worker_fixtures import DEPENDENCY_HASH, GPU_IMAGE, gpu_config
 
 
 @pytest.fixture

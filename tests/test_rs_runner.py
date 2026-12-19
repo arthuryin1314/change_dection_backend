@@ -5,7 +5,7 @@ from rasterio.transform import from_origin
 from pydantic import ValidationError
 
 from schemas.model_manifest import ModelManifest
-from tests.model_package_fixtures import change_manifest, valid_manifest
+from tests.support.model_package_fixtures import change_manifest, valid_manifest
 from tests.support.rasters import write_raster
 
 from rs_runner import AdapterContractError, validate_probabilities

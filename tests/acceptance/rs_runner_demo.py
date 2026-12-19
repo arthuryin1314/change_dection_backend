@@ -19,7 +19,7 @@ from rs_runner import (  # noqa: E402
     AdapterContractError, AdapterExecutionError, RunnerInputError, change_probabilities, run,
 )
 from schemas.model_manifest import ModelManifest  # noqa: E402
-from tests.model_package_fixtures import change_manifest, valid_manifest  # noqa: E402
+from tests.support.model_package_fixtures import change_manifest, valid_manifest  # noqa: E402
 
 
 class DemoAdapter:

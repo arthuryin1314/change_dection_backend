@@ -1,14 +1,8 @@
 import asyncio
-import os
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
-os.environ.setdefault("GEOSERVER_URL", "http://example.com/geoserver")
-os.environ.setdefault("GEOSERVER_USER", "admin")
-os.environ.setdefault("GEOSERVER_PASSWORD", "geoserver")
-os.environ.setdefault("GEOSERVER_WORKSPACE", "ws")
 
 from router.image import image_lifecycle as lifecycle
 from router.image import upload_sessions

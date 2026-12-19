@@ -5,7 +5,7 @@ from zipfile import ZipFile, ZipInfo
 
 import pytest
 
-from tests.model_package_fixtures import change_manifest, package_bytes, valid_manifest
+from tests.support.model_package_fixtures import change_manifest, package_bytes, valid_manifest
 from services.model_packages import InvalidModelPackage, ModelPackageTooLarge, PackageLimits, parse_model_package
 
 

@@ -12,7 +12,7 @@ import rasterio
 from services.generation_lifecycle import recover_expired_processing_results
 from services.identification_results import ResultIdentity
 from tests.support.postgres import POSTGRES_MARKS
-from tests.test_inference_worker import inference_env as inference_env, register, submit
+from tests.support.inference import register, submit
 from utils.classification_contract import inference_parameters
 from utils.classification_storage import RasterGrid, write_classification_result
 

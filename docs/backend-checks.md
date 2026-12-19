@@ -12,6 +12,15 @@
 
 可以在命令后传入 pytest 参数。定点运行 PostgreSQL 迁移测试的命令是 `python scripts/verify_torch_free_backend.py --level postgres tests/test_history_migration.py -q`。脚本将 pytest 临时目录固定在本轮独立的 `.tmp/check-*` 下，覆盖外部传入的 `--basetemp`，以免 pytest 清空已有目录。pytest 摘要记录通过、失败、跳过及原因，并报告按标签筛除的用例数。脚本另打印每个步骤的状态和未执行原因，失败时返回非零退出码。
 
+## 测试目录
+
+- 业务测试随对应源码批次归到 `tests/` 的业务子目录。跨业务的空间计算、栅格和矢量测试按 GIS 职责分组。
+- `tests/support/` 保存跨文件使用的夹具、辅助函数和测试替身，`tests/fixtures/` 保存样例数据和生成样例所需的代码。测试从公共模块取用这些内容。
+- 在适用范围的 `conftest.py` 注册共享夹具。当前跨业务、同层测试使用的夹具在 `tests/conftest.py` 注册，单文件专用夹具保留在使用处。
+- `tests/benchmark/` 保存基准工具及其测试，`tests/acceptance/` 保存验收工具及跨业务的验收测试。验收工具文件使用脚本名称，可自动收集的文件使用 `test_*.py`。
+
+从仓库根目录执行 `python -m pytest --collect-only -q`，pytest 按 `pytest.ini` 递归发现 `tests/` 下的测试。可直接点名文件，例如 `python scripts/verify_torch_free_backend.py --level daily tests/acceptance/test_backend_without_torch.py -q`。
+
 平台测试使用合成模型包、适配器和影像样例。模型源码专项在模型库中独立运行，参见[模型开发和归档指引](agents/model-artifacts.md)。后端可选的正式 ZIP 验证读取测试进程显式传入的 `WORKER_XCEPTION_PACKAGE`、`WORKER_LCD_PACKAGE`、`WORKER_HANET_PACKAGE` 和 `WORKER_CHANGER_PACKAGE`。
 
 - 运行 `python scripts/verify_torch_free_backend.py --level daily tests/test_external_model_packages.py`，核对传入 ZIP 的包内资产、权重和依赖。
@@ -28,4 +37,4 @@
 
 ## 验收记录
 
-查看 [#34 检查结果和测试清单](../evidence/spec-17/checks/README.md)、[#35 无模型源码回归和外部 ZIP 验收](../evidence/spec-17/platform-tests/README.md) 及 [历史查询与 ZIP 性能基线](../evidence/spec-17/baseline/README.md)。性能采集需要单独指定文件，日常和全量回归只运行采集工具的小样例测试。
+查看 [#34 检查结果和测试清单](../evidence/spec-17/checks/README.md)、[#35 无模型源码回归和外部 ZIP 验收](../evidence/spec-17/platform-tests/README.md)、[#38 公共夹具和测试目录核对](../evidence/spec-17/shared-test-fixtures/README.md)及[历史查询与 ZIP 性能基线](../evidence/spec-17/baseline/README.md)。性能采集需要单独指定文件，日常和全量回归只运行采集工具的小样例测试。

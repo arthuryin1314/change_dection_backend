@@ -10,162 +10,20 @@ import sys
 from pathlib import Path
 from threading import Event
 from types import SimpleNamespace
-from uuid import uuid4
 
 import numpy as np
 import psycopg2
-from psycopg2 import sql
 import pytest
 import rasterio
 from rasterio.transform import from_origin
-from sqlalchemy import create_engine
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from sqlalchemy.pool import NullPool
-from fastapi import FastAPI
+from sqlalchemy.ext.asyncio import async_sessionmaker
 from fastapi.testclient import TestClient
 
-from tests.worker_fixtures import gpu_package, GPU_IMAGE
+from tests.support.inference import Containers, register, run_standalone_cli, submit, worker
+from tests.support.worker_fixtures import GPU_IMAGE, gpu_package
 from tests.support.postgres import POSTGRES_MARKS
 
 pytestmark = POSTGRES_MARKS
-
-
-@pytest.fixture(params=["migration", "orm"])
-def inference_env(tmp_path, request, monkeypatch):
-    from config.db_config import get_db
-    from main import app as metadata_app  # noqa: F401
-    from models.Base import Base
-    from router import binary_change_tasks, change_results, identification_results, ml_models, segment, users
-    from router.image import image_lifecycle
-    from utils.get_user_by_token import get_current_user
-    from utils.model_asset_storage import LocalModelAssetStore, get_model_asset_store
-
-    schema = "infer60_" + uuid4().hex
-    connection = psycopg2.connect(os.environ["DATABASE_URL"].replace("postgresql+asyncpg://", "postgresql://", 1))
-    connection.autocommit = True
-    with connection.cursor() as cursor:
-        cursor.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
-        cursor.execute(sql.SQL("SET search_path TO {}, public").format(sql.Identifier(schema)))
-    engine = create_engine(os.environ["DATABASE_URL"].replace("postgresql+asyncpg://", "postgresql+psycopg2://", 1),
-                           connect_args={"options": f"-csearch_path={schema},public"})
-    Base.metadata.create_all(engine, checkfirst=False)
-    if request.param in ("migration", "migration_014"):
-        with connection.cursor() as cursor:
-            cursor.execute("DROP TABLE inference_jobs")
-            cursor.execute("DROP TABLE binary_change_results")
-            cursor.execute(Path("migrations/013_inference_jobs.sql").read_text(encoding="utf-8"))
-            cursor.execute(Path("migrations/014_binary_change_tasks.sql").read_text(encoding="utf-8"))
-            if request.param == "migration":
-                cursor.execute(Path("migrations/015_release_finished_identification_jobs.sql").read_text(encoding="utf-8"))
-    async_engine = create_async_engine(os.environ["DATABASE_URL"], poolclass=NullPool,
-                                     connect_args={"server_settings": {"search_path": schema + ",public"}})
-    sessions = async_sessionmaker(async_engine, expire_on_commit=False)
-    with connection.cursor() as cursor:
-        cursor.execute("INSERT INTO user_info (username, phone, password, is_admin) VALUES ('inference', '13900000060', 'fixture', true) RETURNING id")
-        user_id = cursor.fetchone()[0]
-    source = tmp_path / "source.tif"
-    with rasterio.open(source, "w", driver="GTiff", width=9, height=7, count=3, dtype="uint8", crs="EPSG:4528",
-                       transform=from_origin(500000, 3200000, .8, .8), nodata=0) as ds:
-        pixels = np.full((3, 7, 9), 5, dtype=np.uint8)
-        pixels[:, 1, 2] = 0
-        ds.write(pixels)
-    with connection.cursor() as cursor:
-        cursor.execute("INSERT INTO images (user_id,image_name,img_path) VALUES (%s,'真实影像',%s) RETURNING id", (user_id, str(source)))
-        image_id = cursor.fetchone()[0]
-    application = FastAPI()
-    from utils.exception_handler import register_exception_handlers
-    register_exception_handlers(application)
-    for router in (ml_models.router, identification_results.router, segment.router,
-                   binary_change_tasks.router, change_results.router, users.router):
-        application.include_router(router)
-
-    async def db():
-        async with sessions() as session:
-            yield session
-
-    user = SimpleNamespace(id=user_id, is_admin=True)
-    store = LocalModelAssetStore(tmp_path / "assets")
-    application.dependency_overrides[get_db] = db
-    application.dependency_overrides[get_current_user] = lambda: user
-    application.dependency_overrides[get_model_asset_store] = lambda: store
-    artifact_root = tmp_path / "artifacts"
-    monkeypatch.setenv("CHANGE_RESULT_ARTIFACT_DIR", str(artifact_root))
-    monkeypatch.setattr(image_lifecycle, "OPERATION_DIR", tmp_path / "operations")
-    original_root = identification_results.RESULT_STORAGE_ROOT
-    identification_results.RESULT_STORAGE_ROOT = tmp_path / "results"
-    try:
-        with TestClient(application) as client:
-            yield SimpleNamespace(connection=connection, client=client, sessions=sessions, store=store,
-                                  source=source, image_id=image_id, root=tmp_path, user=user,
-                                  binary_root=artifact_root / "binary-change")
-    finally:
-        identification_results.RESULT_STORAGE_ROOT = original_root
-        asyncio.run(async_engine.dispose())
-        engine.dispose()
-        with connection.cursor() as cursor:
-            cursor.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
-        connection.close()
-
-
-def register(env, *, case="success", paired=False, version="1.0.0", image_digest=GPU_IMAGE):
-    response = env.client.post("/api/models/upload", data={"model_name": "推理" + uuid4().hex[:8]},
-                               files={"file": ("model.zip", gpu_package(case, paired=paired, version=version), "application/zip")})
-    assert response.status_code == 200, response.text
-    data = response.json()["data"]
-    with env.connection.cursor() as cursor:
-        cursor.execute("UPDATE system_model_versions SET status='AVAILABLE', image_digest=%s WHERE id=%s", (image_digest, data["version_id"]))
-        cursor.execute("UPDATE system_models SET production_version_id=%s WHERE id=%s", (data["version_id"], data["model_id"]))
-    return data
-
-
-class Containers:
-    def __init__(self):
-        self.assigned_devices = None
-        self.cleaned = []
-        self.failure = None
-        self.used_devices = []
-        self.started, self.release = Event(), Event()
-        self.release.set()
-
-    def prepare_inference(self, manifest, dependency_sha256, image_digest):
-        return image_digest, "verified"
-
-    def gpu_candidates(self, manifest, digest):
-        return ["GPU-fixture-0", "GPU-fixture-1"]
-
-    def validate(self, manifest, image_digest, workspace, name, *, source_path, cleanup_on_exit):
-        from model_worker.runtime import RuntimeFailure
-        assert not cleanup_on_exit
-        self.used_devices.append(list(self.assigned_devices))
-        self.started.set()
-        if not self.release.wait(20):
-            raise RuntimeError("test did not release controlled container")
-        if self.failure is not None:
-            raise RuntimeFailure(self.failure, "受控容器失败")
-        output = workspace / "output"
-        output.mkdir()
-        with rasterio.open(source_path) as source:
-            profile = source.profile.copy()
-            profile.update(count=1, dtype="uint8", nodata=255)
-            with rasterio.open(output / "mask.tif", "w", **profile) as target:
-                data = np.ones((source.height, source.width), dtype=np.uint8)
-                data[(source.read_masks() == 0).any(axis=0)] = 255
-                target.write(data, 1)
-        return {"valid_pixels": 62}, "success"
-
-    def cleanup(self, name):
-        self.cleaned.append(name)
-
-
-def worker(env, runtime):
-    from inference_worker.worker import InferenceWorker
-    return InferenceWorker(env.sessions, env.store, runtime, env.root / "jobs", env.root / "results")
-
-
-def submit(env, model):
-    response = env.client.post("/api/identification-results", json={"image_id": env.image_id, "model_id": model["model_id"]})
-    assert response.status_code == 202, response.text
-    return response.json()["data"]["result_id"]
 
 
 def test_history_keeps_complete_production_identity_and_hides_private_hashes(inference_env):
@@ -501,7 +359,7 @@ def test_cleanup_failure_prevents_delete_and_retry_until_recovered(inference_env
     from model_worker import runtime as docker_runtime
     from model_worker.config import WorkerConfig
     from model_worker.runtime import DockerRuntime, RuntimeFailure
-    from tests.worker_fixtures import gpu_config
+    from tests.support.worker_fixtures import gpu_config
 
     env = inference_env
     model = register(env)
@@ -643,54 +501,9 @@ def test_requeued_identity_uses_reuploaded_identical_image_after_original_is_del
     assert env.client.get(f"/api/identification-results/{result_id}").json()["data"]["status"] == "SUCCEEDED"
 
 
-def run_standalone_cli(env, config, *arguments):
-    """Fresh interpreter, actual module CLI; only the DB schema is isolated.
-
-    The parent fixture imports Web for schema setup. No model modules are
-    inherited by this process, and the child asserts Web/Torch stay unloaded.
-    """
-    with env.connection.cursor() as cursor:
-        cursor.execute("SELECT current_schema()")
-        schema = cursor.fetchone()[0]
-    env_file = env.root / "cli.env"
-    env_file.write_text("\n".join(f"{key}={json.dumps(value)}" for key, value in {
-        "DATABASE_URL": os.environ["DATABASE_URL"], "MODEL_ASSET_DIR": str(env.store.root),
-        "CLASSIFICATION_RESULT_DIR": str(env.root / "results"),
-    }.items()) + "\n", encoding="utf-8")
-    env_file.chmod(0o600)
-    config_file = env.root / "cli-config.json"
-    config_file.write_text(json.dumps(config), encoding="utf-8")
-    # run_module uses the same __main__ entrypoint as `python -m`. Database
-    # connection setup is the external boundary replaced for this test schema.
-    code = '''import os, runpy, sys
-from dotenv import dotenv_values
-from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
-from tests.support.postgres import require_isolated_postgres
-
-worker_env = dotenv_values(sys.argv[sys.argv.index("--env-file") + 1], interpolate=False)
-effective_env = dict(os.environ)
-for key in ("DATABASE_URL", "PGHOSTADDR", "PGSERVICE"):
-    if worker_env.get(key) is not None:
-        effective_env[key] = worker_env[key]
-target = require_isolated_postgres(effective_env)
-
-from config import db_config
-db_config.async_engine = create_async_engine(target, connect_args={"server_settings": {"search_path": os.environ["CLI_TEST_SCHEMA"] + ",public"}})
-db_config.AsyncSessionLocal = async_sessionmaker(db_config.async_engine, expire_on_commit=False)
-sys.argv[0] = "inference_worker"
-runpy.run_module("inference_worker", run_name="__main__")
-assert "main" not in sys.modules and "torch" not in sys.modules and "torchvision" not in sys.modules
-'''
-    environment = dict(os.environ, CLI_TEST_SCHEMA=schema, PYTHONUTF8="1")
-    return subprocess.run([sys.executable, "-c", code, "--env-file", str(env_file), "--config", str(config_file),
-                           "--work-dir", str(env.root / "jobs"), *arguments],
-                          cwd=Path(__file__).resolve().parents[1], env=environment,
-                          capture_output=True, text=True, encoding="utf-8", timeout=180)
-
-
 @pytest.mark.parametrize("command", ["--once", "--recover-only"])
 def test_standalone_cli_persists_failure_without_web_model_registration(inference_env, command):
-    from tests.worker_fixtures import gpu_config
+    from tests.support.worker_fixtures import gpu_config
 
     env = inference_env
     model = register(env, image_digest="sha256:" + "f" * 64)
@@ -880,7 +693,7 @@ def test_reuse_miss_on_changed_input_contract_spatial_parameters_or_image(produc
     from io import BytesIO
     from zipfile import ZipFile
     import yaml
-    from tests.worker_fixtures import zipped
+    from tests.support.worker_fixtures import zipped
 
     env = production_env
     first = register(env)

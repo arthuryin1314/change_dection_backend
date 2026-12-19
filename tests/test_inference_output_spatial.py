@@ -14,7 +14,7 @@ from affine import Affine
 from model_worker.runtime import DockerRuntime, RuntimeFailure
 from rs_runner import run
 from schemas.model_manifest import ModelManifest
-from tests.model_package_fixtures import valid_manifest
+from tests.support.model_package_fixtures import valid_manifest
 
 
 class Probabilities:

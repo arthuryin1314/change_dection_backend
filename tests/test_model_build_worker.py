@@ -5,11 +5,10 @@ from pathlib import Path
 import pytest
 import psycopg2
 
-from tests.test_model_package_upload_postgres import _sessions, upload, uploads  # noqa: F401
-from tests.model_package_fixtures import valid_manifest
-from tests.support.postgres import POSTGRES_MARKS
+from tests.support.model_catalog import upload
+from tests.support.model_package_fixtures import valid_manifest
+from tests.support.postgres import POSTGRES_MARKS, schema_sessions
 
-pytest_plugins = ("tests.test_system_model_catalog_postgres",)
 pytestmark = POSTGRES_MARKS
 
 
@@ -28,7 +27,7 @@ def test_sam_rs_validation_failure_is_recorded_and_does_not_block_next_model(upl
     )
     sam = upload(client, sam_manifest, model_name="SAM_RS").json()["data"]
     other = upload(client, valid_manifest(version="1.0.0"), model_name="另一个地物模型").json()["data"]
-    engine, sessions = _sessions(connection)
+    engine, sessions = schema_sessions(connection)
 
     class Runtime:
         def prepare(self, manifest, dependency_sha256, pinned_digest):
@@ -87,7 +86,7 @@ def test_failed_validation_can_retry_same_assets_and_publish_with_private_diagno
             cleaned.append(name)
 
     runtime = Containers()
-    engine, sessions = _sessions(connection)
+    engine, sessions = schema_sessions(connection)
 
     async def process():
         try:
@@ -156,7 +155,7 @@ def test_cleanup_failure_blocks_retry_until_worker_recovery(uploads):
                 raise RuntimeError("Docker temporarily unavailable")
 
     runtime = Containers()
-    engine, sessions = _sessions(connection)
+    engine, sessions = schema_sessions(connection)
     jobs = store.root.parent / "jobs"
 
     async def process():
@@ -204,7 +203,7 @@ def test_retry_rejects_changed_image_or_asset_without_publishing(uploads, change
             pass
 
     runtime = Containers()
-    engine, sessions = _sessions(connection)
+    engine, sessions = schema_sessions(connection)
 
     async def process():
         try:
@@ -238,7 +237,7 @@ def test_committed_success_survives_lost_commit_acknowledgement(uploads, failure
     connection, client, _, store = uploads
     first = upload(client, model_name="发布确认丢失").json()["data"]
     path = f'/api/models/{first["model_id"]}/versions/{first["version_id"]}'
-    engine, _ = _sessions(connection)
+    engine, _ = schema_sessions(connection)
 
     class Database(AsyncSession):
         async def commit(self):

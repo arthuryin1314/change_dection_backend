@@ -1,16 +1,9 @@
 import asyncio
-import os
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import pytest
 from fastapi import HTTPException
-
-os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://user:pass@localhost/test")
-os.environ.setdefault("GEOSERVER_URL", "http://example.com/geoserver")
-os.environ.setdefault("GEOSERVER_USER", "admin")
-os.environ.setdefault("GEOSERVER_PASSWORD", "geoserver")
-os.environ.setdefault("GEOSERVER_WORKSPACE", "ws")
 
 from router.users import account_closure
 

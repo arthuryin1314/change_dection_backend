@@ -10,7 +10,7 @@ Windows x64，Python 3.11.17，pytest 9.1.1，FastAPI 0.162.0，SQLAlchemy 2.1.6
 
 ## 防误写与失败报告
 
-- [防护回归](../../../tests/test_postgres_isolation_guard.py) 用独立解释器分别收集整个 `tests/` 和单文件 `tests/test_history_migration.py`。缺少显式配置、业务库形态、连接参数改道、主机或库名不一致均在连接前拒绝。替身返回其他实际库名或缺失本轮标识时，只允许身份查询。16 项均在导入测试模块前退出，退出码为 4，未对业务库试写。
+- [防护回归](../../../tests/acceptance/test_postgres_isolation_guard.py) 用独立解释器分别收集整个 `tests/` 和单文件 `tests/test_history_migration.py`。缺少显式配置、业务库形态、连接参数改道、主机或库名不一致均在连接前拒绝。替身返回其他实际库名或缺失本轮标识时，只允许身份查询。16 项均在导入测试模块前退出，退出码为 4，未对业务库试写。
 - 禁用共享 conftest 后，以不可用连接执行历史迁移文件的 `--setup-only`，3 项均因缺少隔离夹具在准备阶段停止。另以带有 `?dbname=alternate` 的模拟管理 URL 运行 `--level startup`，环境校验失败，后续建库、启动与迁移均未执行。
 - 故意传入一个失败和一个跳过的临时测试，日常入口保留退出码 1，显示跳过原因，并将隔离库和 Web 启停列为未执行。首次 HTTP 检查因 Windows 沙箱临时路径过长失败，改用本轮独立的仓库短临时目录后通过。
 - 两项受控配置测试验证应用加载的 `.env` 若会补入 `PGHOSTADDR` 或 `PGSERVICE`，在连接前即拒绝。初版曾设置空字符串，导致独立解释器把空服务名传给 libpq，6 项 Worker 用例失败。改为仅在验证副本中检查路由参数后，按下方专项命令复测通过。传入已有目录作为 `--basetemp` 的测试确认原文件保留。

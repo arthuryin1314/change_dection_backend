@@ -15,7 +15,7 @@ from services.binary_artifacts import (
     is_binary_artifact_reusable,
     persist_binary_artifact,
 )
-from tests.model_package_fixtures import change_manifest
+from tests.support.model_package_fixtures import change_manifest
 from tests.support.rasters import ComparePair, write_raster
 
 

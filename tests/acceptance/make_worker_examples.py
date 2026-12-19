@@ -8,8 +8,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from tests.model_package_fixtures import valid_manifest  # noqa: E402
-from tests.worker_fixtures import gpu_config, gpu_package, zipped  # noqa: E402
+from tests.support.model_package_fixtures import valid_manifest  # noqa: E402
+from tests.support.worker_fixtures import gpu_config, gpu_package, zipped  # noqa: E402
 
 
 REAL_ADAPTER = '''import json

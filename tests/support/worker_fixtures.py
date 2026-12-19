@@ -6,7 +6,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 import yaml
 
-from tests.model_package_fixtures import change_manifest, valid_manifest
+from tests.support.model_package_fixtures import change_manifest, valid_manifest
 
 
 ENVIRONMENT = b"name: torch271-cu128\ndependencies:\n  - python=3.11.13\n  - pytorch=2.7.1\n  - cuda=12.8\n  - numpy=2.4.6\n  - rasterio=1.4.4\n  - pydantic=2.14.1\n  - pyyaml=6.0.3\n"
