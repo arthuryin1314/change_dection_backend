@@ -150,19 +150,21 @@ def formal_opencd_package(request):
     return request.param, Path(os.environ[variable])
 
 
-@pytest.mark.model_source
 def test_formal_packages_are_independent_and_share_only_runtime(formal_opencd_package):
-    import json
     from services.model_packages import parse_model_package
 
     name, path = formal_opencd_package
-    provenance = json.loads((ROOT / "model_packages" / name / "source.json").read_text(encoding="utf-8"))
+    # Weight paths and hashes from docs/ticket-72-acceptance.md.
+    expected_weight = {
+        "hanet": ("weights/best_mIoU_epoch_91.pth",
+                  "7c3427b662c1f74f53488fb7afc6a120f80552bc6d21ed89aa176485dfc1b10e"),
+        "changer": ("weights/best_mIoU_epoch_88.pth",
+                    "14e27c9b5edd3be8c3e9478b735427e671378afbb6288244e583be8139290401"),
+    }[name]
     with path.open("rb") as source, parse_model_package(source) as package:
         paths = {asset.path for asset in package.assets}
         assert package.manifest.configs == ["config.json"]
-        assert {asset.path for asset in package.assets if asset.kind == "weight"} == {
-            "weights/" + Path(provenance["weights"]["path"]).name}
-        assert next(asset.sha256 for asset in package.assets if asset.kind == "weight") == provenance["weights"]["sha256"]
+        assert [(asset.path, asset.sha256) for asset in package.assets if asset.kind == "weight"] == [expected_weight]
         assert package.dependency_sha256 == "6f0cf7c63b98740059f7aabff0ff86d63fa00d99e2aaaad71d350ddc732113d5"
         assert not any("cgnet" in path.lower() or "mmdet" in path.lower() or "Dockerfile" in path for path in paths)
         assert ("opencd/models/backbones/hanet.py" in paths) == (name == "hanet")
