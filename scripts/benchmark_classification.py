@@ -1,3 +1,5 @@
+"""已退役的同步分类基准。以下为原入口内容，留待 S04 归档。
+
 import argparse
 import json
 from dataclasses import asdict
@@ -66,6 +68,10 @@ def main() -> None:
         flush=True,
     )
 
-
 if __name__ == "__main__":
     main()
+"""
+
+
+if __name__ == "__main__":
+    raise SystemExit("同步分类基准入口已随 #36 退役，脚本由 S04 归档。")

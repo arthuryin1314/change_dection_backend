@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import AsyncMock, patch
 from zipfile import ZipFile
 
 import fiona
@@ -28,13 +28,10 @@ from PIL import Image
 
 from config.db_config import get_db
 from router import identification_results
-from tests.fake_inference_runtime import FakeInferenceRuntime
 from services.identification_results import (
     PROCESSING,
     SUCCEEDED,
-    IdentificationResultRecord,
     ResultIdentity,
-    ResultClaim,
 )
 from utils.classification_contract import inference_parameters
 from utils.classification_storage import RasterGrid, write_classification_result
@@ -50,6 +47,9 @@ class FakeDatabase:
         self.committed = False
         self.flushed = False
         self.rolled_back = False
+
+    async def scalar(self, statement):
+        return None
 
     async def flush(self):
         self.flushed = True
@@ -70,7 +70,6 @@ def _make_client(db=None, current_user=None):
 
     app = FastAPI()
     app.include_router(identification_results.router)
-    app.dependency_overrides[identification_results.get_inference_runtime] = FakeInferenceRuntime
     app.dependency_overrides[get_db] = override_db
     app.dependency_overrides[get_current_user] = lambda: user
     return TestClient(app), database
@@ -214,157 +213,6 @@ def _sources(tmp_path):
     return image, model
 
 
-def _claim(status=PROCESSING, should_start=True):
-    now = datetime(2026, 9, 6, tzinfo=timezone.utc)
-    return ResultClaim(
-        IdentificationResultRecord(
-            result_id="result-1",
-            user_id=7,
-            identity_sha256="c" * 64,
-            status=status,
-            lease_owner="worker",
-            started_at=now,
-            heartbeat_at=now,
-            lease_expires_at=now,
-        ),
-        should_start=should_start,
-    )
-
-
-def test_post_returns_202_and_schedules_only_after_database_commit(tmp_path):
-    client, db = _make_client()
-    image, model = _sources(tmp_path)
-    scheduled = Mock(side_effect=lambda request, owner, runtime: setattr(db, "scheduled_after_commit", db.committed))
-
-    with patch.object(
-        identification_results.crud_images,
-        "get_image_by_id",
-        new=AsyncMock(return_value=image),
-    ), patch.object(
-        identification_results.crud_ml_models,
-        "get_ml_model_by_id",
-        new=AsyncMock(return_value=model),
-    ), patch.object(
-        identification_results,
-        "claim_identification_result",
-        new=AsyncMock(return_value=_claim()),
-    ), patch.object(identification_results, "_schedule_generation", new=scheduled):
-        response = client.post(
-            "/api/identification-results",
-            json={"image_id": 1, "model_id": 11},
-        )
-
-    assert response.status_code == 202
-    assert response.json()["data"] == {
-        "result_id": "result-1",
-        "status": "PROCESSING",
-    }
-    assert db.scheduled_after_commit is True
-    scheduled.assert_called_once()
-
-
-def test_post_captures_source_names_outside_result_identity(tmp_path):
-    client, _ = _make_client()
-    image, model = _sources(tmp_path)
-    store = Mock()
-
-    with patch.object(
-        identification_results.crud_images,
-        "get_image_by_id",
-        new=AsyncMock(return_value=image),
-    ), patch.object(
-        identification_results.crud_ml_models,
-        "get_ml_model_by_id",
-        new=AsyncMock(return_value=model),
-    ), patch.object(
-        identification_results,
-        "SqlAlchemyClaimStore",
-        return_value=store,
-    ) as store_type, patch.object(
-        identification_results,
-        "claim_identification_result",
-        new=AsyncMock(return_value=_claim()),
-    ), patch.object(identification_results, "_schedule_generation"):
-        response = client.post(
-            "/api/identification-results",
-            json={"image_id": 1, "model_id": 11},
-        )
-
-    assert response.status_code == 202
-    assert store_type.call_args.kwargs["source_snapshot"] == {
-        "image": {"id": 1, "name": "计算时影像"},
-        "model": {"id": 11, "name": "计算时模型"},
-    }
-
-
-def test_old_generation_callback_does_not_unregister_replacement_task():
-    old_task = Mock()
-    old_task.cancelled.return_value = False
-    old_task.exception.return_value = None
-    replacement_task = Mock()
-    identification_results._generation_tasks["result-1"] = {
-        old_task,
-        replacement_task,
-    }
-    try:
-        identification_results._generation_done("result-1", old_task)
-
-        assert identification_results._generation_tasks["result-1"] == {
-            replacement_task
-        }
-    finally:
-        identification_results._generation_tasks.pop("result-1", None)
-
-
-def test_post_reuses_succeeded_identity_without_scheduling(tmp_path):
-    client, _ = _make_client()
-    image, model = _sources(tmp_path)
-
-    with patch.object(
-        identification_results.crud_images,
-        "get_image_by_id",
-        new=AsyncMock(return_value=image),
-    ), patch.object(
-        identification_results.crud_ml_models,
-        "get_ml_model_by_id",
-        new=AsyncMock(return_value=model),
-    ), patch.object(
-        identification_results,
-        "claim_identification_result",
-        new=AsyncMock(return_value=_claim(SUCCEEDED, False)),
-    ), patch.object(
-        identification_results,
-        "is_result_reusable",
-        new=AsyncMock(return_value=True),
-    ), patch.object(identification_results, "_schedule_generation") as scheduled:
-        response = client.post(
-            "/api/identification-results",
-            json={"image_id": 1, "model_id": 11},
-        )
-
-    assert response.status_code == 200
-    assert response.json()["data"]["result_id"] == "result-1"
-    scheduled.assert_not_called()
-
-
-def test_post_scopes_both_sources_to_current_user():
-    client, _ = _make_client()
-    image_lookup = AsyncMock(return_value=None)
-
-    with patch.object(
-        identification_results.crud_images,
-        "get_image_by_id",
-        new=image_lookup,
-    ):
-        response = client.post(
-            "/api/identification-results",
-            json={"image_id": 999, "model_id": 11},
-        )
-
-    assert response.status_code == 404
-    assert image_lookup.await_args.args[1:] == (999, 7)
-
-
 def _stored_result(tmp_path, *, status=SUCCEEDED, grid=None):
     grid = grid if grid is not None else RasterGrid(
         width=2,
@@ -419,8 +267,7 @@ def test_resolve_returns_complete_identity_match_without_writing_database(tmp_pa
     client, db = _make_client()
     image, model = _sources(tmp_path)
     row = _stored_result(tmp_path)
-    matched = _claim(SUCCEEDED, False).record
-    lookup = AsyncMock(return_value=matched)
+    lookup = AsyncMock(return_value=row)
 
     with patch.object(
         identification_results.crud_images,
@@ -431,13 +278,9 @@ def test_resolve_returns_complete_identity_match_without_writing_database(tmp_pa
         "get_ml_model_by_id",
         new=AsyncMock(return_value=model),
     ), patch.object(
-        identification_results.SqlAlchemyClaimStore,
-        "get_by_identity",
-        new=lookup,
-    ), patch.object(
         identification_results.crud_results,
-        "get_result_by_id",
-        new=AsyncMock(return_value=row),
+        "get_result_by_identity",
+        new=lookup,
     ):
         response = client.get(
             "/api/identification-results/resolve",
@@ -453,9 +296,33 @@ def test_resolve_returns_complete_identity_match_without_writing_database(tmp_pa
     assert db.committed is False
 
 
+@pytest.mark.parametrize(
+    ("other_source", "detail"), [("image", "影像不存在"), ("model", "模型不存在")]
+)
+def test_resolve_hides_sources_owned_by_another_user(tmp_path, other_source, detail):
+    client, db = _make_client(current_user=SimpleNamespace(id=8, is_admin=True))
+    image, model = _sources(tmp_path)
+    with patch.object(
+        identification_results.crud_images,
+        "get_image_by_id",
+        new=AsyncMock(return_value=None if other_source == "image" else image),
+    ) as get_image, patch.object(
+        identification_results.crud_ml_models,
+        "get_ml_model_by_id",
+        new=AsyncMock(return_value=None if other_source == "model" else model),
+    ) as get_model:
+        response = client.get("/api/identification-results/resolve", params={"image_id": 1, "model_id": 11})
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == detail
+    get_image.assert_awaited_once_with(db, 1, 8)
+    if other_source == "model":
+        get_model.assert_awaited_once_with(db, 11, 8)
+    assert not db.committed
+
+
 def test_history_lists_saved_results_and_reads_detail_without_writing(tmp_path):
     client, db = _make_client()
-    del client.app.dependency_overrides[identification_results.get_inference_runtime]
     row = _stored_result(tmp_path)
 
     with patch.object(
@@ -496,13 +363,13 @@ def test_history_with_removed_model_keeps_saved_result_and_cannot_rerun(tmp_path
     from utils.exception_handler import register_exception_handlers
 
     client, db = _make_client()
-    from services.inference_runtime import UnavailableInferenceRuntime
-    client.app.dependency_overrides[identification_results.get_inference_runtime] = UnavailableInferenceRuntime
     register_exception_handlers(client.app)
     row = _stored_result(tmp_path)
     row.source_model_id = None
     with patch.object(identification_results.crud_results, "list_succeeded_history", new=AsyncMock(return_value=([row], 1))), patch.object(
         identification_results.crud_results, "get_succeeded_history_by_id", new=AsyncMock(return_value=row),
+    ), patch.object(
+        identification_results.crud_images, "get_image_by_id", new=AsyncMock(return_value=SimpleNamespace(id=1)),
     ):
         listing = client.get("/api/identification-results/history").json()["data"]
         detail = client.get("/api/identification-results/history/result-1").json()["data"]
@@ -512,7 +379,8 @@ def test_history_with_removed_model_keeps_saved_result_and_cannot_rerun(tmp_path
     assert detail["source"] == row.source_snapshot
     assert detail["class_area_m2"] == [1, 2, 3, 4, 5, 6]
     assert detail["render_status"] == "AVAILABLE"
-    assert retry.status_code == 503
+    assert retry.status_code == 404
+    assert retry.json()["message"] == "模型不存在"
     assert db.committed is False
 
 
@@ -539,7 +407,7 @@ def test_history_detail_reports_missing_saved_files_without_invalidating_result(
     invalidate.assert_not_awaited()
 
 
-def test_resolve_missing_identity_does_not_create_or_schedule_result(tmp_path):
+def test_resolve_missing_identity_does_not_write(tmp_path):
     client, db = _make_client()
     image, model = _sources(tmp_path)
 
@@ -552,14 +420,14 @@ def test_resolve_missing_identity_does_not_create_or_schedule_result(tmp_path):
         "get_ml_model_by_id",
         new=AsyncMock(return_value=model),
     ), patch.object(
-        identification_results.SqlAlchemyClaimStore,
-        "get_by_identity",
+        identification_results.crud_results,
+        "get_result_by_identity",
         new=AsyncMock(return_value=None),
     ), patch.object(
         identification_results.crud_results,
         "get_latest_by_sources",
         new=AsyncMock(return_value=None),
-    ), patch.object(identification_results, "_schedule_generation") as scheduled:
+    ):
         response = client.get(
             "/api/identification-results/resolve",
             params={"image_id": 1, "model_id": 11},
@@ -569,7 +437,6 @@ def test_resolve_missing_identity_does_not_create_or_schedule_result(tmp_path):
     assert response.json()["data"] == {"status": "MISSING"}
     assert db.flushed is False
     assert db.committed is False
-    scheduled.assert_not_called()
 
 
 def test_resolve_snapshots_current_user_before_releasing_read_transaction(tmp_path):
@@ -586,8 +453,8 @@ def test_resolve_snapshots_current_user_before_releasing_read_transaction(tmp_pa
         "get_ml_model_by_id",
         new=AsyncMock(return_value=model),
     ), patch.object(
-        identification_results.SqlAlchemyClaimStore,
-        "get_by_identity",
+        identification_results.crud_results,
+        "get_result_by_identity",
         new=AsyncMock(return_value=None),
     ), patch.object(
         identification_results.crud_results,
@@ -899,12 +766,8 @@ def test_resolve_unavailable_result_does_not_invalidate_or_write(tmp_path):
         "get_ml_model_by_id",
         new=AsyncMock(return_value=model),
     ), patch.object(
-        identification_results.SqlAlchemyClaimStore,
-        "get_by_identity",
-        new=AsyncMock(return_value=_claim(SUCCEEDED, False).record),
-    ), patch.object(
         identification_results.crud_results,
-        "get_result_by_id",
+        "get_result_by_identity",
         new=AsyncMock(return_value=row),
     ), patch.object(
         identification_results.crud_results,
@@ -1033,27 +896,6 @@ def test_area_request_rejects_stale_identity_before_scanning(tmp_path):
     summarize.assert_not_called()
 
 
-def test_reusability_validation_is_offloaded_from_async_request_loop():
-    row = SimpleNamespace(status=SUCCEEDED)
-    lookup = AsyncMock(return_value=row)
-    offload = AsyncMock(return_value=True)
-
-    with patch.object(
-        identification_results.crud_results,
-        "get_result_by_id",
-        new=lookup,
-    ), patch.object(
-        identification_results.asyncio,
-        "to_thread",
-        new=offload,
-    ):
-        reusable = asyncio.run(
-            identification_results.is_result_reusable(object(), "result-1", 7)
-        )
-
-    assert reusable is True
-    offload.assert_awaited_once_with(identification_results.is_stored_classification_reusable, row)
-
 def test_resolve_recomputes_changed_source_hash_without_persisting_cache(tmp_path):
     client, db = _make_client()
     image, model = _sources(tmp_path)
@@ -1079,8 +921,8 @@ def test_resolve_recomputes_changed_source_hash_without_persisting_cache(tmp_pat
         "get_ml_model_by_id",
         new=AsyncMock(return_value=model),
     ), patch.object(
-        identification_results.SqlAlchemyClaimStore,
-        "get_by_identity",
+        identification_results.crud_results,
+        "get_result_by_identity",
         new=lookup,
     ), patch.object(
         identification_results.crud_results,
@@ -1094,7 +936,7 @@ def test_resolve_recomputes_changed_source_hash_without_persisting_cache(tmp_pat
 
     assert response.status_code == 200
     assert response.json()["data"] == {"status": "MISSING"}
-    assert lookup.await_args.args == (7, expected_identity)
+    lookup.assert_awaited_once_with(db, 7, expected_identity)
     assert db.flushed is False
     assert db.committed is False
 
@@ -1126,12 +968,8 @@ def test_resolve_exposes_matching_unready_status_without_writing(
         "get_ml_model_by_id",
         new=AsyncMock(return_value=model),
     ), patch.object(
-        identification_results.SqlAlchemyClaimStore,
-        "get_by_identity",
-        new=AsyncMock(return_value=_claim(status, False).record),
-    ), patch.object(
         identification_results.crud_results,
-        "get_result_by_id",
+        "get_result_by_identity",
         new=AsyncMock(return_value=row),
     ):
         response = client.get(
@@ -1159,8 +997,8 @@ def test_change_resolver_distinguishes_previous_source_version(tmp_path):
         "get_ml_model_by_id",
         new=AsyncMock(return_value=model),
     ), patch.object(
-        identification_results.SqlAlchemyClaimStore,
-        "get_by_identity",
+        identification_results.crud_results,
+        "get_result_by_identity",
         new=AsyncMock(return_value=None),
     ), patch.object(
         identification_results.crud_results,

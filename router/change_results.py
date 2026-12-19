@@ -21,7 +21,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from config.db_config import get_db
 from crud import change_results as crud_results
 from crud import images as crud_images
-from crud import ml_models as crud_models
 from services import change_orchestration
 from services.change_orchestration import schedule_change_orchestration
 from services.change_report import ReportError, build_change_report
@@ -33,18 +32,13 @@ from services.history_deletion import (
     preview_history_deletion,
 )
 from services.inference_runtime import get_inference_runtime
+from services.queued_inference import QueuedInferenceRuntime
 from utils.change_result_errors import (
     CHANGE_RESULT_NOT_RETRYABLE,
     INPUT_VERSION_UNAVAILABLE,
     REQUEST_ID_CONFLICT,
 )
-from utils.classification_contract import (
-    CLASSIFICATION_SCHEME_VERSION,
-    GRID_POLICY_VERSION as CLASSIFICATION_GRID_POLICY_VERSION,
-    PIPELINE_VERSION,
-    inference_parameters,
-    ordered_class_definitions,
-)
+from utils.classification_contract import ordered_class_definitions
 from utils.get_user_by_token import get_current_user
 from utils.raster_vector_export import VectorFormat
 from utils.response import api_response
@@ -100,16 +94,6 @@ def _request_fingerprint(payload: CreateChangeResultRequest) -> str:
     )
 
 
-def _source_descriptor(row, path_name: str, hash_prefix: str) -> dict:
-    return {
-        "name": row.image_name,
-        "path": getattr(row, path_name),
-        "cached_sha256": getattr(row, f"{hash_prefix}_sha256"),
-        "cached_size": getattr(row, f"{hash_prefix}_sha256_size"),
-        "cached_mtime_ns": getattr(row, f"{hash_prefix}_sha256_mtime_ns"),
-    }
-
-
 def _snapshot_resolution(value) -> str | None:
     if value is None:
         return None
@@ -125,53 +109,8 @@ def _snapshot_metadata(row) -> dict:
     }
 
 
-async def _submitted_inputs(
-    db: AsyncSession,
-    user_id: int,
-    payload: CreateChangeResultRequest,
-) -> dict:
-    before = await crud_images.get_image_by_id(db, payload.before_image_id, user_id)
-    after = await crud_images.get_image_by_id(db, payload.after_image_id, user_id)
-    model = await crud_models.get_ml_model_by_id(db, payload.model_id, user_id)
-    if before is None or after is None:
-        raise HTTPException(status_code=404, detail="影像不存在")
-    if model is None:
-        raise HTTPException(status_code=404, detail="模型不存在")
-    if model.model_type != "semantic_segmentation" or model.framework != "PyTorch":
-        raise HTTPException(status_code=422, detail="模型不兼容")
-    return {
-        "before_image_id": before.id,
-        "after_image_id": after.id,
-        "model_id": model.id,
-        "snapshot_metadata": {
-            "before": _snapshot_metadata(before),
-            "after": _snapshot_metadata(after),
-            "model": {"name": model.model_name},
-        },
-        "before": _source_descriptor(before, "img_path", "content"),
-        "after": _source_descriptor(after, "img_path", "content"),
-        "model": {
-            "name": model.model_name,
-            "weight_path": model.weight_file_path,
-            "cached_sha256": model.weight_content_sha256,
-            "cached_size": model.weight_content_sha256_size,
-            "cached_mtime_ns": model.weight_content_sha256_mtime_ns,
-        },
-        "identity_contract": {
-            "inference_parameters": inference_parameters(),
-            "classification_scheme_version": CLASSIFICATION_SCHEME_VERSION,
-            "pipeline_version": PIPELINE_VERSION,
-            "grid_policy_version": CLASSIFICATION_GRID_POLICY_VERSION,
-        },
-        "analysis_contract": {
-            "calculation_version": ANALYSIS_CALCULATION_VERSION,
-            "grid_policy_version": ANALYSIS_GRID_POLICY_VERSION,
-        },
-    }
-
-
 async def _submitted_registry_inputs(
-    db: AsyncSession, user_id: int, payload: CreateChangeResultRequest, runtime, *, version_id: int | None = None,
+    db: AsyncSession, user_id: int, payload: CreateChangeResultRequest, runtime: QueuedInferenceRuntime, *, version_id: int | None = None,
 ) -> dict:
     before = await crud_images.get_image_by_id(db, payload.before_image_id, user_id)
     after = await crud_images.get_image_by_id(db, payload.after_image_id, user_id)
@@ -748,17 +687,12 @@ async def _claim(
     return api_response(202, "变化分析任务已接收", _serialize(claim.row, request_id))
 
 
-def require_change_creation(runtime=Depends(get_inference_runtime)):
-    runtime.ensure_available()
-    return runtime
-
-
 @router.post("")
 async def create_change_result(
     payload: CreateChangeResultRequest,
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
-    runtime=Depends(require_change_creation),
+    runtime: QueuedInferenceRuntime = Depends(get_inference_runtime),
 ):
     user_id = current_user.id
     request_id = str(payload.request_id)
@@ -791,11 +725,7 @@ async def create_change_result(
         return api_response(202, "变化分析任务已接收", _serialize(row, request_id))
     if payload.before_image_id == payload.after_image_id:
         raise HTTPException(422, "请选择两条不同的影像记录")
-    submitted = (
-        await _submitted_registry_inputs(db, user_id, payload, runtime)
-        if runtime is not None and runtime.uses_model_registry
-        else await _submitted_inputs(db, user_id, payload)
-    )
+    submitted = await _submitted_registry_inputs(db, user_id, payload, runtime)
     return await _claim(
         db,
         request_id=request_id,
@@ -811,7 +741,7 @@ async def retry_change_result(
     payload: RetryChangeResultRequest,
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
-    runtime=Depends(require_change_creation),
+    runtime: QueuedInferenceRuntime = Depends(get_inference_runtime),
 ):
     user_id = current_user.id
     original_request_id = str(request_id)
@@ -857,15 +787,14 @@ async def retry_change_result(
         after_image_id=submitted["after_image_id"],
         model_id=submitted["model_id"],
     )
-    if runtime is not None and runtime.uses_model_registry:
-        model = submitted["model"]
-        if "version_id" not in model:
-            raise HTTPException(409, "原任务所用模型版本已不可用，请重新提交")
-        restaged = await _submitted_registry_inputs(db, user_id, retry_payload, runtime, version_id=model["version_id"])
-        if any(restaged[period]["identity_sha256"] != submitted[period]["identity_sha256"]
-               for period in ("before", "after")):
-            raise HTTPException(409, "原任务的影像内容已变化，请重新提交")
-        submitted = {**submitted, "before": restaged["before"], "after": restaged["after"]}
+    model = submitted["model"]
+    if "version_id" not in model:
+        raise HTTPException(409, "原任务所用模型版本已不可用，请重新提交")
+    restaged = await _submitted_registry_inputs(db, user_id, retry_payload, runtime, version_id=model["version_id"])
+    if any(restaged[period]["identity_sha256"] != submitted[period]["identity_sha256"]
+           for period in ("before", "after")):
+        raise HTTPException(409, "原任务的影像内容已变化，请重新提交")
+    submitted = {**submitted, "before": restaged["before"], "after": restaged["after"]}
     return await _claim(
         db,
         request_id=new_request_id,

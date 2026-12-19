@@ -15,20 +15,13 @@ from models.inference_jobs import InferenceJob
 from models.system_models import SystemModel, SystemModelVersion
 from schemas.model_manifest import ModelManifest
 from services.identification_results import ResultIdentity
-from services.inference_runtime import InferenceUnavailableError, UnavailableInferenceRuntime
+from services.inference_runtime import InferenceUnavailableError
 from utils.classification_storage import is_stored_classification_reusable
 from utils.content_hash import resolve_content_sha256
 from utils.result_source import result_source_snapshot
 
 
-class QueuedInferenceRuntime(UnavailableInferenceRuntime):
-    uses_model_registry = True
-
-    def ensure_available(self):
-        # Queue submission remains available while the independently deployed
-        # worker is offline. Synchronous preview has a bounded wait below.
-        pass
-
+class QueuedInferenceRuntime:
     async def submit(self, db, image_id, model_id, user_id):
         image = await crud_images.get_image_by_id(db, image_id, user_id)
         if image is None:

@@ -23,6 +23,20 @@ async def get_result_by_id(
     return result.scalar_one_or_none()
 
 
+async def get_result_by_identity(
+    db: AsyncSession,
+    user_id: int,
+    identity_sha256: str,
+) -> ClassificationResult | None:
+    result = await db.execute(
+        select(ClassificationResult).filter_by(
+            user_id=user_id,
+            identity_sha256=identity_sha256,
+        )
+    )
+    return result.scalar_one_or_none()
+
+
 async def list_succeeded_history(
     db: AsyncSession,
     user_id: int,

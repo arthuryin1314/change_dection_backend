@@ -6,7 +6,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Annotated
-from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.responses import FileResponse
@@ -24,25 +23,22 @@ from models.inference_jobs import InferenceJob
 from models.system_models import SystemModel, SystemModelVersion
 from models.users import User
 
-from config.db_config import AsyncSessionLocal, get_db
+from config.db_config import get_db
 from crud import classification_results as crud_results
 from crud import images as crud_images
 from crud import ml_models as crud_ml_models
-from crud.identification_results import SqlAlchemyClaimStore
-from services.classification_generation import GenerationRequest, run_generation
 from services.history_deletion import (
     HistoryDeletionConfirmation,
     IdentificationDeletionPreview,
     confirm_history_deletion,
     preview_history_deletion,
 )
-from services.inference_runtime import InferenceRuntime, get_inference_runtime
-from services.generation_lifecycle import SqlAlchemyGenerationLifecycle
+from services.inference_runtime import get_inference_runtime
+from services.queued_inference import QueuedInferenceRuntime
 from services.identification_results import (
     PROCESSING,
     SUCCEEDED,
     ResultIdentity,
-    claim_identification_result,
 )
 from services.identification_vector_export import MissingIdentificationRasterError, export_identification_vector
 from utils.classification_render import RenderBoundsError, render_classification_png
@@ -57,7 +53,6 @@ from utils.content_hash import ContentHash, resolve_content_sha256
 from utils.get_user_by_token import get_current_user
 from utils.raster_vector_export import VectorFormat
 from utils.response import api_response
-from utils.result_source import result_source_snapshot
 
 
 router = APIRouter(prefix="/api/identification-results", tags=["identification-results"])
@@ -65,7 +60,6 @@ logger = logging.getLogger(__name__)
 RESULT_STORAGE_ROOT = Path(
     os.environ.get("CLASSIFICATION_RESULT_DIR", "uploads/classification_results")
 )
-_generation_tasks: dict[str, set[asyncio.Task]] = {}
 # Rasterio/GDAL can make large temporary allocations while reading a result.
 # Keep result reads serial so concurrent area, render and export requests cannot exhaust
 # or destabilize the Uvicorn worker at the same time.
@@ -127,144 +121,17 @@ async def _calculate_content_hashes(
     )
 
 
-async def _resolve_source_hashes(db, image, model) -> tuple[str, str]:
-    image_hash, weight_hash = await _calculate_content_hashes(
-        ContentHashSource(
-            path=image.img_path,
-            cached_sha256=image.content_sha256,
-            cached_size=image.content_sha256_size,
-            cached_mtime_ns=image.content_sha256_mtime_ns,
-        ),
-        ContentHashSource(
-            path=model.weight_file_path,
-            cached_sha256=model.weight_content_sha256,
-            cached_size=model.weight_content_sha256_size,
-            cached_mtime_ns=model.weight_content_sha256_mtime_ns,
-        ),
-    )
-    image.content_sha256 = image_hash.sha256
-    image.content_sha256_size = image_hash.size
-    image.content_sha256_mtime_ns = image_hash.mtime_ns
-    model.weight_content_sha256 = weight_hash.sha256
-    model.weight_content_sha256_size = weight_hash.size
-    model.weight_content_sha256_mtime_ns = weight_hash.mtime_ns
-    await db.flush()
-    return image_hash.sha256, weight_hash.sha256
-
-
-def _generation_done(result_id: str, task: asyncio.Task) -> None:
-    tasks = _generation_tasks.get(result_id)
-    if tasks is not None:
-        tasks.discard(task)
-        if not tasks:
-            _generation_tasks.pop(result_id)
-    if task.cancelled():
-        return
-    exception = task.exception()
-    if exception is not None:
-        logger.error(
-            "完整分类结果生成失败: result_id=%s",
-            result_id,
-            exc_info=(type(exception), exception, exception.__traceback__),
-        )
-
-
-def _schedule_generation(
-    request: GenerationRequest, lease_owner: str, runtime: InferenceRuntime
-) -> None:
-    lifecycle = SqlAlchemyGenerationLifecycle(
-        AsyncSessionLocal,
-        request.result_id,
-        lease_owner,
-    )
-    task = asyncio.create_task(run_generation(request, lifecycle, runtime=runtime))
-    _generation_tasks.setdefault(request.result_id, set()).add(task)
-    task.add_done_callback(lambda done: _generation_done(request.result_id, done))
-
-
-async def is_result_reusable(db, result_id: str, user_id: int) -> bool:
-    row = await crud_results.get_result_by_id(db, result_id, user_id)
-    if row is None or row.status != SUCCEEDED:
-        return False
-    return await asyncio.to_thread(is_stored_classification_reusable, row)
-
-
 @router.post("")
 async def create_identification_result(
     payload: CreateIdentificationResultRequest,
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
-    runtime: InferenceRuntime = Depends(get_inference_runtime),
+    runtime: QueuedInferenceRuntime = Depends(get_inference_runtime),
 ):
-    runtime.ensure_available()
-    if runtime.uses_model_registry:
-        row, job = await runtime.submit(db, payload.image_id, payload.model_id, current_user.id)
-        return api_response(200 if row.status == SUCCEEDED else 202, "识别成功" if row.status == SUCCEEDED else "识别任务已排队", {
-            "result_id": row.id, "status": row.status, "task_status": job.status,
-        })
-    image = await crud_images.get_image_by_id(db, payload.image_id, current_user.id)
-    if image is None:
-        raise HTTPException(status_code=404, detail="影像不存在")
-    model = await crud_ml_models.get_ml_model_by_id(db, payload.model_id, current_user.id)
-    if model is None:
-        raise HTTPException(status_code=404, detail="模型不存在")
-    _validate_sources(image, model)
-
-    image_sha256, weight_sha256 = await _resolve_source_hashes(db, image, model)
-    identity = ResultIdentity(
-        user_id=current_user.id,
-        image_content_sha256=image_sha256,
-        weight_content_sha256=weight_sha256,
-        inference_parameters=inference_parameters(),
-    )
-    lease_owner = f"{os.getpid()}-{uuid4().hex}"
-    store = SqlAlchemyClaimStore(
-        db,
-        source_image_id=image.id,
-        source_model_id=model.id,
-        source_snapshot=result_source_snapshot(
-            image.id,
-            image.image_name,
-            model.id,
-            model.model_name,
-        ),
-    )
-    claim = await claim_identification_result(store, identity, lease_owner, _utc_now())
-    await db.commit()
-
-    if claim.record.status == SUCCEEDED:
-        if await is_result_reusable(db, claim.record.result_id, current_user.id):
-            return api_response(
-                200,
-                "识别结果已存在",
-                {"result_id": claim.record.result_id, "status": SUCCEEDED},
-            )
-        await crud_results.invalidate_succeeded_result(
-            db,
-            claim.record.result_id,
-            current_user.id,
-        )
-        await db.commit()
-        claim = await claim_identification_result(store, identity, lease_owner, _utc_now())
-        await db.commit()
-
-    if claim.should_start:
-        request = GenerationRequest(
-            result_id=claim.record.result_id,
-            image_path=image.img_path,
-            image_sha256=image_sha256,
-            weight_file_path=model.weight_file_path,
-            weight_sha256=weight_sha256,
-            inference_parameters=inference_parameters(),
-            storage_root=RESULT_STORAGE_ROOT,
-        )
-        _schedule_generation(request, lease_owner, runtime)
-
-    return api_response(
-        202,
-        "识别结果生成中",
-        {"result_id": claim.record.result_id, "status": PROCESSING},
-    )
+    row, job = await runtime.submit(db, payload.image_id, payload.model_id, current_user.id)
+    return api_response(200 if row.status == SUCCEEDED else 202, "识别成功" if row.status == SUCCEEDED else "识别任务已排队", {
+        "result_id": row.id, "status": row.status, "task_status": job.status,
+    })
 
 
 def _utc_now():
@@ -489,12 +356,6 @@ async def resolve_identification_for_change(
     )
     source_image_id = image.id
     source_model_id = model.id
-    source_snapshot = result_source_snapshot(
-        image.id,
-        image.image_name,
-        model.id,
-        model.model_name,
-    )
     await db.rollback()
     image_hash, weight_hash = await _calculate_content_hashes(
         image_source,
@@ -506,14 +367,8 @@ async def resolve_identification_for_change(
         weight_content_sha256=weight_hash.sha256,
         inference_parameters=inference_parameters(),
     )
-    store = SqlAlchemyClaimStore(
-        db,
-        source_image_id=source_image_id,
-        source_model_id=source_model_id,
-        source_snapshot=source_snapshot,
-    )
-    matched = await store.get_by_identity(user_id, identity.sha256())
-    if matched is None:
+    row = await crud_results.get_result_by_identity(db, user_id, identity.sha256())
+    if row is None:
         previous = await crud_results.get_latest_by_sources(
             db,
             user_id,
@@ -523,9 +378,6 @@ async def resolve_identification_for_change(
         reason = "VERSION_MISMATCH" if previous is not None else "MISSING"
         return IdentificationResolution(status="MISSING", reason=reason)
 
-    row = await crud_results.get_result_by_id(db, matched.result_id, user_id)
-    if row is None:
-        return IdentificationResolution(status="MISSING", reason="MISSING")
     if row.status == PROCESSING:
         return IdentificationResolution(status=PROCESSING, row=row, reason=PROCESSING)
     if row.status == "FAILED":
@@ -696,7 +548,6 @@ async def get_identification_result(
     result_id: str,
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
-    runtime: InferenceRuntime = Depends(get_inference_runtime),
 ):
     is_admin = current_user.is_admin
     row = await crud_results.get_result_by_id(db, result_id, current_user.id)
@@ -708,10 +559,9 @@ async def get_identification_result(
         row.status = "FAILED"
         row.failure_detail = "识别结果文件缺失或损坏"
     data = await _serialize_result_for_user(db, row, is_admin)
-    if runtime.uses_model_registry:
-        job = await db.scalar(select(InferenceJob).where(InferenceJob.result_id == row.id))
-        if job is not None:
-            data.update(task_status=job.status, failure=job.failure)
+    job = await db.scalar(select(InferenceJob).where(InferenceJob.result_id == row.id))
+    if job is not None:
+        data.update(task_status=job.status, failure=job.failure)
     return api_response(200, "查询成功", data)
 
 
@@ -801,15 +651,3 @@ async def download_identification_vector(
     except Exception as exc:
         logger.exception("识别矢量导出失败 result=%s", result_id)
         raise HTTPException(status_code=422, detail="矢量导出失败，请检查识别结果栅格") from exc
-
-
-async def stop_generation_tasks() -> None:
-    tasks = [
-        task
-        for result_tasks in _generation_tasks.values()
-        for task in result_tasks
-    ]
-    for task in tasks:
-        task.cancel()
-    if tasks:
-        await asyncio.gather(*tasks, return_exceptions=True)

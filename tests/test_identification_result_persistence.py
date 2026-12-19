@@ -1,40 +1,8 @@
-import asyncio
 from pathlib import Path
-from datetime import datetime, timezone
 
 from sqlalchemy import CheckConstraint, UniqueConstraint
-from sqlalchemy.dialects import postgresql
 
-from crud.identification_results import SqlAlchemyClaimStore
 from models.classification_results import ClassificationResult
-from services.identification_results import Lease, ResultIdentity
-
-
-class ScalarResult:
-    def __init__(self, value):
-        self.value = value
-
-    def scalar_one_or_none(self):
-        return self.value
-
-
-class RecordingSession:
-    def __init__(self, result):
-        self.result = result
-        self.statements = []
-
-    async def execute(self, statement):
-        self.statements.append(statement)
-        return ScalarResult(self.result)
-
-
-def _identity():
-    return ResultIdentity(
-        user_id=7,
-        image_content_sha256="a" * 64,
-        weight_content_sha256="b" * 64,
-        inference_parameters={"tile_size": 512, "overlap": 128},
-    )
 
 
 def test_result_identity_has_one_database_uniqueness_authority():
@@ -87,77 +55,3 @@ def test_area_columns_and_migration_share_the_same_storage_contract():
     ):
         assert column_name in migration
     assert "conrelid = 'classification_results'::regclass" in migration
-
-
-def test_insert_claim_uses_postgresql_conflict_handling_instead_of_check_then_insert():
-    session = RecordingSession(None)
-    snapshot = {
-        "image": {"id": 11, "name": "计算时影像"},
-        "model": {"id": 12, "name": "计算时模型"},
-    }
-    store = SqlAlchemyClaimStore(
-        session,
-        source_image_id=11,
-        source_model_id=12,
-        source_snapshot=snapshot,
-    )
-    now = datetime(2026, 9, 6, tzinfo=timezone.utc)
-
-    result = asyncio.run(
-        store.insert_processing(_identity(), Lease("worker", now, now))
-    )
-    sql = str(
-        session.statements[0].compile(
-            dialect=postgresql.dialect(),
-            compile_kwargs={"literal_binds": False},
-        )
-    )
-
-    assert result is None
-    assert "ON CONFLICT (user_id, identity_sha256) DO NOTHING" in sql
-    assert "RETURNING classification_results" in sql
-    assert snapshot in session.statements[0].compile(
-        dialect=postgresql.dialect()
-    ).params.values()
-
-
-def test_stale_takeover_is_one_conditional_update():
-    session = RecordingSession(None)
-    store = SqlAlchemyClaimStore(
-        session,
-        source_image_id=11,
-        source_model_id=12,
-        source_snapshot={
-            "image": {"id": 11, "name": "计算时影像"},
-            "model": {"id": 12, "name": "计算时模型"},
-        },
-    )
-    now = datetime(2026, 9, 6, tzinfo=timezone.utc)
-
-    result = asyncio.run(
-        store.take_over_if_reclaimable(
-            7,
-            _identity().sha256(),
-            Lease("worker", now, now),
-        )
-    )
-    sql = str(
-        session.statements[0].compile(
-            dialect=postgresql.dialect(),
-            compile_kwargs={"literal_binds": False},
-        )
-    )
-
-    assert result is None
-    assert sql.startswith("UPDATE classification_results SET")
-    assert "classification_results.status" in sql
-    assert "classification_results.lease_expires_at" in sql
-    assert "classification_results.lease_expires_at IS NULL" in sql
-    assert "class_area_m2" in sql
-    assert "area_status" in sql
-    assert "area_completed_at" in sql
-    assert "area_failure_detail" in sql
-    assert "NOT_COMPUTED" in session.statements[0].compile(
-        dialect=postgresql.dialect()
-    ).params.values()
-    assert "RETURNING classification_results" in sql

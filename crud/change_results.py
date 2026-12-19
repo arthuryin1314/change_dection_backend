@@ -79,12 +79,6 @@ async def get_history_model_availability(db: AsyncSession, rows: Sequence[Change
 
 
 @dataclass(frozen=True)
-class RequestClaim:
-    row: ChangeResult
-    should_start: bool
-
-
-@dataclass(frozen=True)
 class SubmissionClaim:
     row: ChangeResult
     should_start: bool
@@ -458,41 +452,6 @@ async def expire_request(
         )
     )
     return result.rowcount
-
-
-async def claim_request(db: AsyncSession, *, payload, user_id: int, owner: str, now: datetime):
-    await _lock_classification_sources(db, user_id, (payload.before_result_id, payload.after_result_id))
-    row = ChangeResult(
-        request_id=str(payload.request_id),
-        user_id=user_id,
-        before_image_id=payload.before_image_id,
-        after_image_id=payload.after_image_id,
-        source_model_id=payload.model_id,
-        before_result_id=payload.before_result_id,
-        after_result_id=payload.after_result_id,
-        before_identity_sha256=payload.before_identity_sha256,
-        after_identity_sha256=payload.after_identity_sha256,
-        calculation_version=CALCULATION_VERSION,
-        grid_policy_version=GRID_POLICY_VERSION,
-        status=PROCESSING,
-        lease_owner=owner,
-        started_at=now,
-        heartbeat_at=now,
-    )
-    db.add(row)
-    try:
-        await db.flush()
-        return RequestClaim(row=row, should_start=True)
-    except IntegrityError:
-        await db.rollback()
-        existing = await get_by_request(db, str(payload.request_id), user_id)
-        if existing is None:
-            raise
-        if existing.status == PROCESSING and existing.heartbeat_at <= now - STALE_AFTER:
-            await expire_stale(db, now=now)
-            await db.commit()
-            existing = await get_by_request(db, str(payload.request_id), user_id)
-        return RequestClaim(row=existing, should_start=False)
 
 
 async def heartbeat(request_id: str, user_id: int, owner: str, now: datetime, db):

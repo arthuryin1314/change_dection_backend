@@ -34,7 +34,7 @@
 | 脚本 | 目标位置 | 依据 |
 | --- | --- | --- |
 | `benchmark_area_evidence.py` | `tests/benchmark/` | 面积计算、哈希和文件句柄的性能复测工具。 |
-| `benchmark_classification.py` | 历史归档 | 旧版同步分类基准。入口调用 `generate_classification_files` 时没有传入推理运行时，默认的 `UNAVAILABLE_RUNTIME` 会在打开预测器时抛出 `InferenceUnavailableError`。现有入口无法采集真实推理的性能。 |
+| `benchmark_classification.py` | 已退出运行，待 S04 归档 | #36 退役同步分类服务后，旧版基准入口退出。S04 负责归档脚本。 |
 | `make_model_package_examples.py` | `tests/acceptance/` | 生成模型上传和打包教程用的结构样例。双时相教程 ZIP 现在携带 `tests/fixtures/pair_alignment.py` 的小影像对齐示例。 |
 | `make_worker_examples.py` | `tests/acceptance/` | 生成构建和推理 Worker 验收输入，包含版本及失败样例。 |
 | `measure_valid_area.py` | `tests/benchmark/` | 按窗口测量历史有效面积基准。 |

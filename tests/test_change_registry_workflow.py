@@ -1,7 +1,9 @@
 """Classification comparison through the production queue and saved-history APIs."""
 
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
+from threading import Barrier
 import time
 from uuid import uuid4
 from zipfile import ZipFile
@@ -14,7 +16,7 @@ from rasterio.transform import from_origin
 from inference_worker.worker import InferenceWorker
 from services import change_orchestration
 from tests.test_binary_change_tasks import BinaryContainers, TASKS, consumer, pair, register_binary, submit
-from tests.test_inference_worker import Containers, inference_env, register
+from tests.test_inference_worker import Containers, inference_env as inference_env, register
 from tests.worker_fixtures import GPU_IMAGE, gpu_package
 from tests.support.postgres import POSTGRES_MARKS
 
@@ -47,7 +49,7 @@ def _result(env, request_id):
 
 
 @pytest.fixture
-def comparison_env(inference_env, monkeypatch):
+def comparison_env(inference_env, monkeypatch):  # noqa: F811
     env = inference_env
     monkeypatch.setattr(change_orchestration, "AsyncSessionLocal", env.sessions)
     monkeypatch.setattr(change_orchestration, "ARTIFACT_ROOT", env.binary_root.parent)
@@ -100,10 +102,11 @@ def test_model_delete_waits_for_active_comparison_after_failed_source_jobs_relea
 
 def test_comparison_reuses_production_classification_and_saves_spatial_swap_and_zero_result(comparison_env, monkeypatch):
     env = comparison_env
-    monkeypatch.setattr(change_orchestration, "IDENTIFICATION_WAIT_SECONDS", 0.05)
     model = register(env)
     model_id = model["model_id"]
     images = pair(env)
+    with env.connection.cursor() as cursor:
+        cursor.execute("UPDATE images SET resolution=0.8 WHERE id=%s", (images["before_image_id"],))
     worker = InferenceWorker(env.sessions, env.store, ComparisonContainers(), env.root / "jobs", env.root / "results")
     cached = env.client.post("/api/identification-results", json={"image_id": images["before_image_id"], "model_id": model_id})
     assert cached.status_code == 202, cached.text
@@ -114,6 +117,11 @@ def test_comparison_reuses_production_classification_and_saves_spatial_swap_and_
     assert rejected.status_code == 422 and "不同的影像记录" in rejected.text
     created = env.client.post(RESULTS, json=request)
     assert created.status_code == 202, created.text
+    with env.connection.cursor() as cursor:
+        cursor.execute(
+            "UPDATE images SET image_name='修改后的影像名称', resolution=2 WHERE id=%s",
+            (images["before_image_id"],),
+        )
     deadline = time.monotonic() + 8
     while True:
         pending = env.client.get(f"{RESULTS}/{request['request_id']}")
@@ -131,7 +139,9 @@ def test_comparison_reuses_production_classification_and_saves_spatial_swap_and_
     saved = _result(env, request["request_id"])
     assert saved["periods"]["before"]["result_id"] == cached.json()["data"]["result_id"]
     assert saved["before"]["source"]["model"]["version_id"] == model["version_id"]
+    assert saved["before"]["source"]["image"]["name"] == "真实影像"
     assert saved["before"]["source"]["image"]["capture_date"] == "2025-01-01"
+    assert saved["before"]["source"]["image"]["resolution"] == "0.8000"
     assert saved["after"]["source"]["image"]["capture_date"] == "2025-01-01"
     matrix = np.asarray(saved["matrix_m2"])
     assert matrix.shape == (6, 6)
@@ -165,6 +175,40 @@ def test_comparison_reuses_production_classification_and_saves_spatial_swap_and_
             assert set(snapshot["source"]["model"]) == {"id", "name", "version", "version_id"}
             assert "weight_content_sha256" not in snapshot
             assert "package_sha256" not in snapshot["inference_parameters"]
+
+    replay = env.client.post(RESULTS, json=request)
+    assert replay.status_code == 202, replay.text
+    assert replay.json()["data"] == saved
+    conflict = env.client.post(RESULTS, json={**request, "after_image_id": images["before_image_id"]})
+    assert conflict.status_code == 409, conflict.text
+    assert conflict.json()["data"]["error_code"] == "REQUEST_ID_CONFLICT"
+
+    env.user.id += 1_000_000
+    assert env.client.get(f"{RESULTS}/{request['request_id']}").status_code == 404
+    assert env.client.get(f"{RESULTS}/history/{saved['result_id']}").status_code == 404
+
+
+def test_postgres_concurrent_submission_claims_once_at_application_boundary(comparison_env, monkeypatch):
+    from router import change_results
+
+    env = comparison_env
+    scheduled = []
+    monkeypatch.setattr(change_results, "schedule_change_orchestration", lambda *args: scheduled.append(args))
+    request_ids = [str(uuid4()), str(uuid4())]
+    payload = {"model_id": register(env)["model_id"], **pair(env)}
+    start = Barrier(2, timeout=10)
+
+    def submit_concurrently(request_id):
+        start.wait()
+        return env.client.post(RESULTS, json={**payload, "request_id": request_id})
+
+    with ThreadPoolExecutor(max_workers=2) as callers:
+        first, second = callers.map(submit_concurrently, request_ids)
+    assert [first.status_code, second.status_code] == [202, 202], (first.text, second.text)
+    assert len(scheduled) == 1
+    result_ids = [env.client.get(f"{RESULTS}/{request_id}").json()["data"]["result_id"]
+                  for request_id in request_ids]
+    assert result_ids[0] == result_ids[1] == scheduled[0][0]
 
 
 def test_history_deletion_removes_only_the_confirmed_records_files_and_job(comparison_env):
@@ -245,7 +289,6 @@ def test_history_deletion_removes_only_the_confirmed_records_files_and_job(compa
 
 def test_comparison_preserves_a_hole_in_only_one_period_in_saved_transition(comparison_env, monkeypatch):
     env = comparison_env
-    monkeypatch.setattr(change_orchestration, "IDENTIFICATION_WAIT_SECONDS", 0.05)
 
     class HoleContainers(Containers):
         def validate(self, manifest, image_digest, workspace, name, *, source_path, cleanup_on_exit):
@@ -288,7 +331,8 @@ def test_comparison_preserves_a_hole_in_only_one_period_in_saved_transition(comp
             np.testing.assert_array_equal(transition.read(1)[2:5, 3:6], [[9, 9, 9], [9, 255, 9], [9, 9, 9]])
 
 
-def test_comparison_retry_keeps_the_original_version_after_a_production_switch(comparison_env):
+@pytest.mark.parametrize("change_image", [False, True], ids=["pinned-version", "changed-image"])
+def test_comparison_retry_keeps_the_original_version_after_a_production_switch(comparison_env, change_image):
     env = comparison_env
     model = register(env)
     model_id = model["model_id"]
@@ -323,7 +367,17 @@ def test_comparison_retry_keeps_the_original_version_after_a_production_switch(c
     assert switched.status_code == 200, switched.text
     runtime.failure = None
     retry_id = str(uuid4())
+    if change_image:
+        with rasterio.open(env.source, "r+") as source:
+            pixels = source.read(1)
+            pixels[0, 0] += 1
+            source.write(pixels, 1)
     retried = env.client.post(f"{RESULTS}/{request['request_id']}/retry", json={"request_id": retry_id})
+    if change_image:
+        assert retried.status_code == 409, retried.text
+        assert retried.json()["message"] == "原任务的影像内容已变化，请重新提交"
+        assert not asyncio.run(worker.run_once())
+        return
     assert retried.status_code == 202, retried.text
     assert asyncio.run(worker.run_once())
     assert not asyncio.run(worker.run_once())

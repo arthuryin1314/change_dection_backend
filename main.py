@@ -57,7 +57,6 @@ async def lifespan(app: FastAPI):
             await stop_change_orchestration()
             await image_lifecycle.stop_cleanup_task()
             await upload_sessions.stop_tmp_cleanup_task()
-            await identification_results.stop_generation_tasks()
 
 
 origins = ['http://localhost:5173']
