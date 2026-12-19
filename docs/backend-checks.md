@@ -24,4 +24,4 @@
 
 ## 验收记录
 
-查看 [#34 检查结果和测试清单](../evidence/spec-17/checks/README.md) 及 [历史查询与 ZIP 性能基线](../evidence/spec-17/baseline/README.md)。性能采集需要单独指定文件，日常和全量回归只运行采集工具的小样例测试。
+查看 [#34 检查结果和测试清单](../evidence/spec-17/checks/README.md)、[#35 无模型源码回归和外部 ZIP 验收](../evidence/spec-17/platform-tests/README.md) 及 [历史查询与 ZIP 性能基线](../evidence/spec-17/baseline/README.md)。性能采集需要单独指定文件，日常和全量回归只运行采集工具的小样例测试。
