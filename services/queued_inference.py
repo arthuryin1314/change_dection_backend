@@ -6,13 +6,10 @@ from time import monotonic
 from uuid import uuid4
 
 from fastapi import HTTPException
-from sqlalchemy import select
-from sqlalchemy.dialects.postgresql import insert
 
+from crud.identification import results as crud_results
 from crud.image import records as crud_images
-from models.classification_results import ClassificationResult
-from models.inference_jobs import InferenceJob
-from models.system_models import SystemModel, SystemModelVersion
+from crud.system_models import lock_model_and_get_version
 from schemas.model_manifest import ModelManifest
 from services.identification.identity import ResultIdentity
 from utils.web.errors import InferenceUnavailableError
@@ -32,11 +29,9 @@ class QueuedInferenceRuntime:
         return row, job
 
     async def resolve_model(self, db, model_id, *, version_id=None):
-        model = await db.scalar(select(SystemModel).where(SystemModel.id == model_id).with_for_update())
+        model, version = await lock_model_and_get_version(db, model_id, version_id=version_id)
         if model is None:
             raise HTTPException(404, "模型不存在")
-        selected_version = model.production_version_id if version_id is None else version_id
-        version = await db.get(SystemModelVersion, selected_version) if selected_version is not None else None
         if (model.model_type != "land-cover" or version is None or version.model_id != model.id
                 or version.status != "AVAILABLE" or version.image_digest is None
                 or version.package_sha256 is None or version.manifest is None):
@@ -66,22 +61,16 @@ class QueuedInferenceRuntime:
                                   code_config_sha256=version.code_config_sha256,
                                   weight_sha256=version.weight_sha256,
                                   package_sha256=version.package_sha256)
-        await db.execute(insert(ClassificationResult).values(
-            id=result_id, user_id=user_id, source_image_id=image.id, source_model_id=None,
+        row = await crud_results.stage_queued_result(
+            db, result_id=result_id, user_id=user_id, image_id=image.id,
             source_snapshot=snapshot, identity_sha256=identity.sha256(), image_content_sha256=image_hash.sha256,
             weight_content_sha256=version.weight_sha256, inference_parameters=parameters,
             classification_scheme_version=identity.classification_scheme_version, pipeline_version=identity.pipeline_version,
-            grid_policy_version=identity.grid_policy_version, status="PROCESSING", started_at=now, heartbeat_at=now,
-            lease_owner="inference-queue", lease_expires_at=None,
-        ).on_conflict_do_nothing(index_elements=["user_id", "identity_sha256"]))
-        row = await db.scalar(select(ClassificationResult).where(
-            ClassificationResult.user_id == user_id, ClassificationResult.identity_sha256 == identity.sha256(),
-        ).with_for_update())
-        job = await db.scalar(select(InferenceJob).where(InferenceJob.result_id == row.id))
+            grid_policy_version=identity.grid_policy_version, now=now,
+        )
+        job = await crud_results.get_inference_job(db, row.id)
         if job is None:
-            job = InferenceJob(id=uuid4().hex, result_id=row.id, version_id=version.id,
-                               image_path=str(Path(image.img_path).resolve()), status="QUEUED")
-            db.add(job)
+            job = crud_results.add_inference_job(db, row.id, version.id, str(Path(image.img_path).resolve()))
         elif job.cleanup_pending:
             raise HTTPException(409, "上次推理任务尚未完成清理，请等待 Worker 恢复后重试")
         elif job.can_retry or (
@@ -91,15 +80,13 @@ class QueuedInferenceRuntime:
                 )
             )
         ):
-            job.requeue(version_id=version.id, image_path=str(Path(image.img_path).resolve()))
-            row.status, row.failure_detail, row.completed_at = "PROCESSING", None, None
-            row.area_status, row.class_area_m2, row.area_completed_at, row.area_failure_detail = "NOT_COMPUTED", None, None, None
+            crud_results.requeue_inference_job(row, job, version_id=version.id, image_path=str(Path(image.img_path).resolve()))
         return row, job
 
     async def wait(self, db, result_id, *, timeout_seconds: float | None = 125):
         deadline = None if timeout_seconds is None else monotonic() + timeout_seconds
         while deadline is None or monotonic() < deadline:
-            row = await db.get(ClassificationResult, result_id, populate_existing=True)
+            row = await crud_results.refresh_result_for_polling(db, result_id)
             if row is None:
                 raise HTTPException(404, "识别结果不存在")
             if row.status == "SUCCEEDED":

@@ -10,6 +10,17 @@ from models.users import User
 from schemas.ml_models import BusinessCapability
 
 
+async def lock_model_and_get_version(
+    db: AsyncSession, model_id: int, *, version_id: int | None = None,
+) -> tuple[SystemModel | None, SystemModelVersion | None]:
+    model = await db.scalar(select(SystemModel).where(SystemModel.id == model_id).with_for_update())
+    if model is None:
+        return None, None
+    selected_version = model.production_version_id if version_id is None else version_id
+    version = await db.get(SystemModelVersion, selected_version) if selected_version is not None else None
+    return model, version
+
+
 async def list_model_version_references(db: AsyncSession, version_ids: list[int], viewer_id: int):
     active_job = InferenceJob.status.in_(("QUEUED", "RUNNING"))
     successful_job = InferenceJob.status == "SUCCEEDED"

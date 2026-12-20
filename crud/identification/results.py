@@ -1,6 +1,8 @@
 from datetime import datetime, timezone
+from uuid import uuid4
 
 from sqlalchemy import exists, or_, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.history.succeeded import get_for_user, list_for_user
@@ -92,6 +94,51 @@ async def get_registry_source(
 
 async def get_inference_job(db: AsyncSession, result_id: str) -> InferenceJob | None:
     return await db.scalar(select(InferenceJob).where(InferenceJob.result_id == result_id))
+
+
+async def stage_queued_result(
+    db: AsyncSession,
+    *,
+    result_id: str,
+    user_id: int,
+    image_id: int,
+    source_snapshot: dict,
+    identity_sha256: str,
+    image_content_sha256: str,
+    weight_content_sha256: str,
+    inference_parameters: dict,
+    classification_scheme_version: str,
+    pipeline_version: str,
+    grid_policy_version: str,
+    now: datetime,
+) -> ClassificationResult | None:
+    await db.execute(insert(ClassificationResult).values(
+        id=result_id, user_id=user_id, source_image_id=image_id, source_model_id=None,
+        source_snapshot=source_snapshot, identity_sha256=identity_sha256, image_content_sha256=image_content_sha256,
+        weight_content_sha256=weight_content_sha256, inference_parameters=inference_parameters,
+        classification_scheme_version=classification_scheme_version, pipeline_version=pipeline_version,
+        grid_policy_version=grid_policy_version, status=PROCESSING, started_at=now, heartbeat_at=now,
+        lease_owner="inference-queue", lease_expires_at=None,
+    ).on_conflict_do_nothing(index_elements=["user_id", "identity_sha256"]))
+    return await db.scalar(select(ClassificationResult).where(
+        ClassificationResult.user_id == user_id, ClassificationResult.identity_sha256 == identity_sha256,
+    ).with_for_update())
+
+
+def add_inference_job(db: AsyncSession, result_id: str, version_id: int, image_path: str) -> InferenceJob:
+    job = InferenceJob(id=uuid4().hex, result_id=result_id, version_id=version_id, image_path=image_path, status="QUEUED")
+    db.add(job)
+    return job
+
+
+def requeue_inference_job(row, job: InferenceJob, *, version_id: int, image_path: str) -> None:
+    job.requeue(version_id=version_id, image_path=image_path)
+    row.status, row.failure_detail, row.completed_at = PROCESSING, None, None
+    row.area_status, row.class_area_m2, row.area_completed_at, row.area_failure_detail = "NOT_COMPUTED", None, None, None
+
+
+async def refresh_result_for_polling(db: AsyncSession, result_id: str) -> ClassificationResult | None:
+    return await db.get(ClassificationResult, result_id, populate_existing=True)
 
 
 async def invalidate_succeeded_result(

@@ -5,7 +5,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.binary_change_results import BinaryChangeResult
 from models.inference_jobs import InferenceJob
-from models.system_models import SystemModel, SystemModelVersion
 from models.users import User
 
 
@@ -30,15 +29,6 @@ async def list_succeeded(db: AsyncSession, user_id: int, *, offset: int, limit: 
 
 async def lock_owner(db: AsyncSession, user_id: int) -> int | None:
     return await db.scalar(select(User.id).where(User.id == user_id).with_for_update(read=True, key_share=True))
-
-
-async def lock_model_and_get_production(
-    db: AsyncSession, model_id: int,
-) -> tuple[SystemModel | None, SystemModelVersion | None]:
-    model = await db.scalar(select(SystemModel).where(SystemModel.id == model_id).with_for_update())
-    if model is None or model.production_version_id is None:
-        return model, None
-    return model, await db.get(SystemModelVersion, model.production_version_id)
 
 
 async def lock_task_by_identity(

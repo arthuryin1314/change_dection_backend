@@ -6,6 +6,7 @@ from pathlib import Path
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from crud.system_models import lock_model_and_get_version
 from crud.binary_change import tasks as task_crud
 from crud.image import records as images
 from models.binary_change_results import BinaryArtifactMetadata, BinaryChangeResult
@@ -40,7 +41,7 @@ def _image_snapshot(image) -> dict:
 
 async def resolve_binary_production(db: AsyncSession, model_id: int) -> dict:
     # Switch, offline and deletion all lock the logical model first.
-    model, version = await task_crud.lock_model_and_get_production(db, model_id)
+    model, version = await lock_model_and_get_version(db, model_id)
     if model is None:
         raise BinaryTaskError(404, "模型不存在")
     unavailable = "该模型没有可调用的二值变化检测生产版本"
