@@ -635,7 +635,7 @@ def test_binary_history_cleanup_can_resume_and_retry_after_same_input_replacemen
         assert deletion.result(timeout=10) == {"deleted_ids": [old_history_id], "skipped": []}
     assert old_directory.is_dir()
 
-    asyncio.run(image_lifecycle.retry_pending_cleanup())
+    asyncio.run(image_lifecycle.recover_cleanup_operations(env.sessions))
     assert len(cleanup_attempts) == 2
     assert not old_directory.exists()
     assert result(env, replacement_id) == saved

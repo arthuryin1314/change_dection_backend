@@ -49,7 +49,7 @@ async def lifespan(app: FastAPI):
     async with AsyncClient() as sms_http:
         app.state.sms_verification = SmsVerificationService(AsyncSessionLocal, sms_http)
         upload_sessions.start_tmp_cleanup_task()
-        image_lifecycle.start_cleanup_task()
+        image_lifecycle.start_cleanup_task(AsyncSessionLocal)
         start_stale_scan()
         try:
             yield

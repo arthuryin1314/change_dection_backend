@@ -31,7 +31,7 @@ NEW_CONTENT_HASH = ContentHash("b" * 64, 10, 456)
 
 
 async def _override_db():
-    yield SimpleNamespace(commit=AsyncMock(), rollback=AsyncMock())
+    yield SimpleNamespace(commit=AsyncMock(), rollback=AsyncMock(), scalar=AsyncMock(return_value=True))
 
 
 def _override_user():
@@ -254,18 +254,16 @@ def test_upload_chunk_is_reported_when_the_session_is_resumed():
         }
 
         upload_id = client.post("/api/images/uploads", json=payload).json()["data"]["uploadId"]
-        with patch.object(
-            upload_sessions,
-            "save_session",
-            wraps=upload_sessions.save_session,
-        ) as save_meta:
-            response = client.put(
-                f"/api/images/uploads/{upload_id}/chunks/0",
-                files={"chunk": ("0.part", b"abcd", "application/octet-stream")},
-            )
+        meta_file = upload_sessions.session_dir(upload_id) / upload_sessions.SESSION_META_FILE
+        stale = time.time() - 60
+        os.utime(meta_file, (stale, stale))
+        response = client.put(
+            f"/api/images/uploads/{upload_id}/chunks/0",
+            files={"chunk": ("0.part", b"abcd", "application/octet-stream")},
+        )
 
         assert response.status_code == 200
-        save_meta.assert_called_once()
+        assert meta_file.stat().st_mtime > stale
         assert response.json()["data"] == {
             "uploadId": upload_id,
             "uploadedChunks": [0],
@@ -503,7 +501,7 @@ def test_create_recovers_a_committed_result_from_a_completing_session():
         meta.update(status="completing", operation="create", result_image_id=1)
         upload_sessions.save_session(upload_id, meta)
         image = _image()
-        db = SimpleNamespace(commit=AsyncMock(), rollback=AsyncMock())
+        db = SimpleNamespace(commit=AsyncMock(), rollback=AsyncMock(), scalar=AsyncMock(return_value=True))
         boundary_streams = [
             ("river.shp", BytesIO(b"shp")),
             ("river.dbf", BytesIO(b"dbf")),
@@ -564,11 +562,12 @@ def test_edit_recovers_a_committed_result_from_a_completing_session():
         upload_sessions.save_session(upload_id, meta)
         image = _image()
         image.img_path = "uploads/images/new.tif"
-        db = SimpleNamespace(commit=AsyncMock(), rollback=AsyncMock())
+        db = SimpleNamespace(commit=AsyncMock(), rollback=AsyncMock(), scalar=AsyncMock(return_value=True))
 
         with (
             patch.object(workflow.crud_images, "get_image_by_id", new=AsyncMock(return_value=image)),
             patch.object(workflow.crud_images, "update_image_fields", new=AsyncMock()) as update,
+            patch.object(workflow.crud_images, "referenced_assets", new=AsyncMock(return_value=(set(), set()))),
             patch.object(workflow, "_remove_path") as remove_path,
             patch.object(workflow, "delete_geotiff_layer", new=AsyncMock()) as delete_layer,
         ):
@@ -636,10 +635,12 @@ def test_edit_persists_old_resource_cleanup_before_commit():
         db = SimpleNamespace(
             commit=AsyncMock(side_effect=commit_after_cleanup_is_durable),
             rollback=AsyncMock(),
+            scalar=AsyncMock(return_value=True),
         )
         with (
             patch.object(workflow.crud_images, "get_image_by_id", new=AsyncMock(return_value=image)),
             patch.object(workflow.crud_images, "update_image_fields", new=AsyncMock(side_effect=update_fields)),
+            patch.object(workflow.crud_images, "referenced_assets", new=AsyncMock(return_value=(set(), set()))),
             patch.object(
                 workflow,
                 "_merge_tif",
@@ -696,6 +697,7 @@ def test_create_does_not_compensate_resources_after_commit_succeeds():
         db = SimpleNamespace(
             commit=AsyncMock(side_effect=commit_after_intent_is_durable),
             rollback=AsyncMock(),
+            scalar=AsyncMock(return_value=True),
         )
         image = _image()
         boundary_streams = [

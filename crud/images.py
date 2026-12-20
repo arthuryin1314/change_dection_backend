@@ -1,6 +1,8 @@
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select,func
+from sqlalchemy import func, or_, select
+from sqlalchemy.engine import Result
 from sqlalchemy.orm import selectinload
+from sqlalchemy.sql.elements import ColumnElement
 from models.images import Image, BoundaryFile
 from datetime import datetime
 from typing import List, Optional, Any, Dict
@@ -95,25 +97,42 @@ async def query_images(
     return list(result.scalars().all()), total
 
 
-async def get_image_by_id(db: AsyncSession, image_id: int, user_id: int) -> Optional[Image]:
+async def get_image_by_id(db: AsyncSession, image_id: int, user_id: int, *, lock: bool = False) -> Optional[Image]:
     """根据ID获取当前用户的影像记录"""
-    result = await db.execute(
+    statement = (
         select(Image)
         .options(selectinload(Image.boundary_files))
         .where(Image.id == image_id, Image.user_id == user_id)
     )
+    if lock:
+        statement = statement.with_for_update()
+    result = await db.execute(statement)
     return result.scalar_one_or_none()
 
 
-async def count_images_by_ids(db: AsyncSession, user_id: int, image_ids: List[int]) -> int:
-    if not image_ids:
-        return 0
-    result = await db.execute(
-        select(func.count())
-        .select_from(Image)
-        .where(Image.user_id == user_id, Image.id.in_(image_ids))
-    )
-    return result.scalar_one()
+async def referenced_assets(
+    db: AsyncSession, paths: set[str], layers: set[str],
+) -> tuple[set[str], set[str]]:
+    """有旧数据可能共用资产，回收前核对所有影像的引用。"""
+    if not paths and not layers:
+        return set(), set()
+    referenced_paths: set[str] = set()
+    referenced_layers: set[str] = set()
+    images: Result[tuple[str | None, str | None]] = await db.execute(select(Image.img_path, Image.layer_name).where(
+        or_(Image.img_path.in_(paths), Image.layer_name.in_(layers)),
+    ))
+    for path, layer in images.tuples():
+        if path is not None and path in paths:
+            referenced_paths.add(path)
+        if layer is not None and layer in layers:
+            referenced_layers.add(layer)
+    if paths:
+        columns: tuple[ColumnElement[str], ...] = (BoundaryFile.shp_path, BoundaryFile.dbf_path, BoundaryFile.prj_path)
+        boundaries: Result[tuple[str | None, str | None, str | None]] = await db.execute(
+            select(*columns).where(or_(*(column.in_(paths) for column in columns))),
+        )
+        referenced_paths.update(path for row in boundaries.tuples() for path in row if path is not None and path in paths)
+    return referenced_paths, referenced_layers
 
 
 async def update_image_fields(db: AsyncSession, image: Image, updates: Dict[str, Any]) -> Image:

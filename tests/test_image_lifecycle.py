@@ -16,6 +16,9 @@ class FakeDatabase:
     async def commit(self):
         self.committed = True
 
+    async def scalar(self, statement):
+        return True
+
 
 class FakeImageRepository:
     def __init__(self, image, single_deletion, bulk_deletion):
@@ -23,7 +26,7 @@ class FakeImageRepository:
         self.single_deletion = single_deletion
         self.bulk_deletion = bulk_deletion
 
-    async def get_image_by_id(self, db, image_id, user_id):
+    async def get_image_by_id(self, db, image_id, user_id, *, lock=False):
         if image_id == self.image.id and user_id == self.image.user_id:
             return self.image
         return None
@@ -35,6 +38,13 @@ class FakeImageRepository:
     async def delete_images_by_user_with_files(self, db, user_id):
         db.pending_image_deletion = True
         return self.bulk_deletion
+
+    async def referenced_assets(self, db, paths, layers):
+        if db.committed and db.pending_image_deletion:
+            return set(), set()
+        return paths.intersection(self.bulk_deletion["img_paths"] + self.bulk_deletion["boundary_paths"]), (
+            layers.intersection(self.bulk_deletion["layer_names"])
+        )
 
 
 class FakeGeoServer:
@@ -217,21 +227,6 @@ def test_delete_image_rejects_assets_outside_upload_root(monkeypatch, tmp_path):
     assert geoserver.deleted_layers == set()
 
 
-def test_directory_cleanup_is_limited_to_shapefile_assets(monkeypatch, tmp_path):
-    monkeypatch.chdir(tmp_path)
-    allowed = tmp_path / "uploads" / "shapefiles" / "new-boundary"
-    outside = tmp_path / "outside"
-    allowed.mkdir(parents=True)
-    outside.mkdir()
-    (allowed / "boundary.shp").write_bytes(b"asset")
-    (outside / "keep.txt").write_bytes(b"keep")
-
-    assert lifecycle._remove_permanent_asset_directory(str(outside)) is False
-    assert outside.exists()
-    assert lifecycle._remove_permanent_asset_directory(str(allowed)) is True
-    assert not allowed.exists()
-
-
 def test_recovery_removes_uncommitted_boundary_replacement(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", tmp_path / "uploads" / "tmp")
@@ -268,10 +263,12 @@ def test_recovery_removes_uncommitted_boundary_replacement(monkeypatch, tmp_path
 def test_completed_edit_retries_old_layer_cleanup(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", tmp_path / "uploads" / "tmp")
+    _, image, single_deletion, bulk_deletion = _asset_environment(tmp_path)
     db = FakeDatabase()
     db.committed = True
     geoserver = FakeGeoServer(db)
-    monkeypatch.setattr(lifecycle, "delete_geotiff_layer", geoserver.delete_layer)
+    repository = FakeImageRepository(image, single_deletion, bulk_deletion)
+    _install_system_seams(monkeypatch, repository, geoserver)
 
     session = upload_sessions.begin_upload_session(
         7,
@@ -292,10 +289,10 @@ def test_completed_edit_retries_old_layer_cleanup(monkeypatch, tmp_path):
     upload_sessions.save_session(upload_id, meta)
 
     geoserver.available = False
-    asyncio.run(lifecycle.retry_pending_cleanup())
+    asyncio.run(lifecycle.recover_cleanup_operations(lambda: FakeSessionContext(db)))
     assert upload_sessions.load_session(upload_id)["old_layer_name"] == "old-river-layer"
 
     geoserver.available = True
-    asyncio.run(lifecycle.retry_pending_cleanup())
+    asyncio.run(lifecycle.recover_cleanup_operations(lambda: FakeSessionContext(db)))
     assert "old_layer_name" not in upload_sessions.load_session(upload_id)
     assert geoserver.deleted_layers == {"old-river-layer"}

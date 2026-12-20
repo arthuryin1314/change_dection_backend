@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import BinaryIO
 from uuid import uuid4
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from crud import images as crud_images
 from crud.accounts.users import get_user_by_id
@@ -19,6 +19,7 @@ from models.binary_change_results import BinaryChangeResult
 from router.image import upload_sessions
 from router.image.upload_sessions import (
     CHUNKS_DIR_NAME,
+    REPLACED_ASSET_FIELDS,
     WorkflowConflictError,
     WorkflowInputError,
     WorkflowNotFoundError,
@@ -157,80 +158,83 @@ def _version_layer_name(region_code: str, image_name: str, image_id: int) -> str
     return f"{_safe_prefix(region_code, image_name)}_{image_id}_{uuid4().hex}"
 
 
-async def _cleanup_replaced_resources(meta: dict) -> None:
-    old_layer = meta.get("old_layer_name")
-    if old_layer:
+async def _try_asset_record_lock(db, record_id: str) -> bool:
+    # The lock is released by PostgreSQL only after the writing transaction ends.
+    return bool(await db.scalar(select(func.pg_try_advisory_xact_lock(
+        func.hashtextextended(f"image-asset:{record_id}", 0),
+    ))))
+
+
+async def _cleanup_unreferenced_assets(
+    db, paths: list[str], layers: list[str],
+) -> tuple[list[str], list[str]]:
+    referenced_paths, referenced_layers = await crud_images.referenced_assets(db, set(paths), set(layers))
+    pending_paths = [path for path in dict.fromkeys(paths) if path not in referenced_paths and not _remove_path(path)]
+    pending_layers = []
+    for layer in dict.fromkeys(layers):
+        if layer in referenced_layers:
+            continue
         try:
-            await delete_geotiff_layer(old_layer)
+            await delete_geotiff_layer(layer)
         except Exception:
-            pass
-        else:
-            meta.pop("old_layer_name", None)
-    old_tif = meta.get("old_tif_path")
-    if _remove_path(old_tif):
-        meta.pop("old_tif_path", None)
-    remaining_boundaries = [
-        path
-        for path in meta.get("old_boundary_paths", [])
-        if not _remove_path(path)
-    ]
-    if remaining_boundaries:
-        meta["old_boundary_paths"] = remaining_boundaries
-    else:
-        meta.pop("old_boundary_paths", None)
+            pending_layers.append(layer)
+    return pending_paths, pending_layers
 
 
 async def _completed_image(db, user_id: int, meta: dict, operation: str):
     status = meta.get("status")
-    if status not in {"completing", "completed"}:
+    if status not in {"prepared", "completing", "completed"}:
         return None
     if meta.get("operation") != operation:
         raise WorkflowConflictError("上传会话已用于其他操作")
-    image = await crud_images.get_image_by_id(db, meta.get("result_image_id"), user_id)
+    image_id = meta.get("result_image_id")
+    if image_id is None:
+        raise WorkflowConflictError("上传会话的提交结果待核实")
+    image = await crud_images.get_image_by_id(db, image_id, user_id)
     expected_tif = meta.get("tif_path")
     if image and expected_tif and str(getattr(image, "img_path", "")) != expected_tif:
         image = None
-    if image:
-        cleanup_pending = any(
-            meta.get(field)
-            for field in ("old_tif_path", "old_layer_name", "old_boundary_paths")
-        )
-        if cleanup_pending:
-            await _cleanup_replaced_resources(meta)
-        if status == "completing" or cleanup_pending:
-            meta["status"] = "completed"
-            try:
-                _save_meta(meta["upload_id"], meta)
-            except OSError:
-                pass
-        return image
-    if status == "completed":
-        raise WorkflowConflictError("上传会话结果已不存在")
 
-    layer_name = meta.get("layer_name")
-    if layer_name:
-        try:
-            await delete_geotiff_layer(layer_name)
-        except Exception:
-            pass
-    _remove_path(meta.get("tif_path"))
-    boundary_dir = meta.get("boundary_dir")
-    if boundary_dir:
-        _remove_permanent_asset_directory(boundary_dir)
-    for field in (
-        "operation",
-        "result_image_id",
-        "tif_path",
-        "boundary_dir",
-        "layer_name",
-        "old_tif_path",
-        "old_layer_name",
-        "old_boundary_paths",
-    ):
-        meta.pop(field, None)
-    meta["status"] = "uploading"
+    old_tif = meta.get("old_tif_path")
+    old_layer = meta.get("old_layer_name")
+    old_boundaries = meta.get("old_boundary_paths", [])
+    paths = [*old_boundaries, *([old_tif] if old_tif else [])]
+    layers = [old_layer] if old_layer else []
+    pending_result = not image and status != "completed"
+    if pending_result:
+        if expected_tif:
+            paths.append(expected_tif)
+        if boundary_dir := meta.get("boundary_dir"):
+            directory = Path(boundary_dir)
+            resolved = directory.resolve()
+            root = SHAPEFILE_DIR.resolve()
+            if resolved == root or not resolved.is_relative_to(root):
+                raise WorkflowConflictError("上传会话的边界目录超出允许的清理范围")
+            paths.extend(str(directory / f"boundary.{suffix}") for suffix in ("shp", "dbf", "prj"))
+        if layer := meta.get("layer_name"):
+            layers.append(layer)
+
+    pending_paths, pending_layers = await _cleanup_unreferenced_assets(db, paths, layers)
+    if pending_result:
+        if pending_paths or pending_layers:
+            raise WorkflowConflictError("上传会话正在回收未生效的资产")
+        for field in ("operation", "result_image_id", "tif_path", "boundary_dir", "layer_name", *REPLACED_ASSET_FIELDS):
+            meta.pop(field, None)
+        meta["status"] = "uploading"
+    else:
+        for field in REPLACED_ASSET_FIELDS:
+            meta.pop(field, None)
+        if old_tif in pending_paths:
+            meta["old_tif_path"] = old_tif
+        if pending_boundaries := [path for path in old_boundaries if path in pending_paths]:
+            meta["old_boundary_paths"] = pending_boundaries
+        if old_layer in pending_layers:
+            meta["old_layer_name"] = old_layer
+        meta["status"] = "completed"
     _save_meta(meta["upload_id"], meta)
-    return None
+    if not image and status == "completed":
+        raise WorkflowConflictError("上传会话结果已不存在")
+    return image
 
 
 async def create_image(
@@ -247,11 +251,13 @@ async def create_image(
 ):
     upload_id = _session_dir(upload_id).name
     boundary_group = _validate_boundary_files(boundary_files, required=True)
+    if _load_meta(upload_id).get("user_id") != user_id:
+        raise WorkflowNotFoundError("上传会话不存在")
+    if not await _try_asset_record_lock(db, upload_id):
+        raise WorkflowConflictError("上传会话正在处理")
     with _session_lock(upload_id):
         meta = _load_meta(upload_id)
         meta["upload_id"] = upload_id
-        if meta.get("user_id") != user_id:
-            raise WorkflowNotFoundError("上传会话不存在")
         if completed := await _completed_image(db, user_id, meta, "create"):
             return completed
 
@@ -259,6 +265,7 @@ async def create_image(
         boundary_dir = None
         boundary_paths = {}
         layer_name = None
+        commit_started = False
         try:
             tif_path, bbox, content_hash = _merge_tif(upload_id, meta)
             boundary_paths, boundary_dir = _save_boundary_files(
@@ -302,29 +309,32 @@ async def create_image(
                 layer_name=layer_name,
             )
             _save_meta(upload_id, meta)
+            commit_started = True
             await db.commit()
         except Exception:
             try:
                 await db.rollback()
             except Exception:
                 pass
-            await _compensate_new_assets(
-                user_id,
-                tif_path,
-                list(boundary_paths.values()),
-                layer_name,
-            )
+            if not commit_started:
+                await _compensate_new_assets(
+                    user_id,
+                    tif_path,
+                    list(boundary_paths.values()),
+                    layer_name,
+                )
             raise
 
         try:
             result = await crud_images.get_image_by_id(db, image.id, user_id) or image
         except Exception:
             result = image
-        meta["status"] = "completed"
         try:
-            _save_meta(upload_id, meta)
-        except OSError:
-            pass
+            if await _try_asset_record_lock(db, upload_id):
+                meta["status"] = "completed"
+                _save_meta(upload_id, meta)
+        except Exception:
+            logger.exception("影像已提交，上传会话待恢复 upload_id=%s", upload_id)
         return result
 
 
@@ -341,7 +351,7 @@ async def edit_image(
     region_code: str | None,
     boundary_files: list[tuple[str, BinaryIO]] | None,
 ):
-    image = await crud_images.get_image_by_id(db, image_id, user_id)
+    image = await crud_images.get_image_by_id(db, image_id, user_id, lock=True)
     if not image:
         raise WorkflowNotFoundError("影像不存在")
     old_boundaries = _boundary_paths(image)
@@ -352,16 +362,19 @@ async def edit_image(
     ])
     boundary_group = _validate_boundary_files(boundary_files, required=False)
     normalized_upload_id = _session_dir(upload_id).name if upload_id else None
+    if normalized_upload_id and not await _try_asset_record_lock(db, normalized_upload_id):
+        raise WorkflowConflictError("上传会话正在处理")
     context = _session_lock(normalized_upload_id) if normalized_upload_id else nullcontext()
 
     with context:
-        meta = _load_meta(normalized_upload_id) if normalized_upload_id else None
-        if meta:
+        meta = None
+        if normalized_upload_id:
+            meta = _load_meta(normalized_upload_id)
             meta["upload_id"] = normalized_upload_id
-        if meta and meta.get("user_id") != user_id:
-            raise WorkflowNotFoundError("上传会话不存在")
-        if meta and (completed := await _completed_image(db, user_id, meta, f"edit:{image_id}")):
-            return completed
+            if meta.get("user_id") != user_id:
+                raise WorkflowNotFoundError("上传会话不存在")
+            if completed := await _completed_image(db, user_id, meta, f"edit:{image_id}"):
+                return completed
 
         old_tif = image.img_path
         old_layer = image.layer_name
@@ -370,6 +383,7 @@ async def edit_image(
         boundary_paths = {}
         new_layer = None
         boundary_cleanup_operation_id = None
+        commit_started = False
         try:
             updates = {
                 key: value for key, value in {
@@ -397,19 +411,6 @@ async def edit_image(
                     boundary_group,
                     _safe_prefix(final_region, final_name),
                 )
-                old_boundary_paths = [
-                    path for path in old_boundaries.values() if path
-                ]
-                if old_boundary_paths:
-                    boundary_cleanup_operation_id = _prepare_cleanup(
-                        "replacement",
-                        user_id,
-                        [image.id],
-                        [],
-                        old_boundary_paths,
-                        [],
-                        list(boundary_paths.values()),
-                    )
             if updates:
                 await crud_images.update_image_fields(db, image, updates)
             if boundary_paths:
@@ -427,6 +428,15 @@ async def edit_image(
                     image,
                     {"layer_name": new_layer, "wms_url": wms_url},
                 )
+            if boundary_paths and not meta:
+                operation_id = uuid4().hex
+                if not await _try_asset_record_lock(db, operation_id):
+                    raise WorkflowConflictError("影像资产正在处理")
+                boundary_cleanup_operation_id = _prepare_cleanup(
+                    "replacement", user_id, [image_id], [],
+                    [path for path in old_boundaries.values() if path], [],
+                    list(boundary_paths.values()), operation_id=operation_id,
+                )
             if meta:
                 meta.update(
                     status="completing",
@@ -438,39 +448,42 @@ async def edit_image(
                     old_tif_path=old_tif,
                     old_layer_name=old_layer,
                 )
-                _save_meta(normalized_upload_id, meta)
+                if boundary_paths:
+                    meta["old_boundary_paths"] = [path for path in old_boundaries.values() if path]
+                _save_meta(meta["upload_id"], meta)
+            commit_started = True
             await db.commit()
         except Exception:
             try:
                 await db.rollback()
             except Exception:
                 pass
-            if boundary_cleanup_operation_id:
-                await _rollback_replacement_cleanup(
-                    boundary_cleanup_operation_id,
-                    include_replaced_assets=False,
+            if not commit_started:
+                await _compensate_new_assets(
+                    user_id,
+                    tif_path,
+                    list(boundary_paths.values()),
+                    new_layer,
                 )
-            await _compensate_new_assets(
-                user_id,
-                tif_path,
-                [] if boundary_cleanup_operation_id else list(boundary_paths.values()),
-                new_layer,
-            )
             raise
 
         try:
             result = await crud_images.get_image_by_id(db, image.id, user_id) or image
         except Exception:
             result = image
-        if meta:
-            await _cleanup_replaced_resources(meta)
-            meta["status"] = "completed"
-            try:
-                _save_meta(normalized_upload_id, meta)
-            except OSError:
-                pass
-        if boundary_cleanup_operation_id:
-            await finish_cleanup(boundary_cleanup_operation_id)
+        try:
+            if meta and normalized_upload_id and await _try_asset_record_lock(db, normalized_upload_id):
+                # A concurrent recovery may have already updated the session after commit.
+                durable_meta = _load_meta(normalized_upload_id)
+                durable_meta["upload_id"] = normalized_upload_id
+                if durable_meta["status"] == "completing":
+                    durable_meta["status"] = "completed"
+                    _save_meta(normalized_upload_id, durable_meta)
+                await _completed_image(db, user_id, durable_meta, f"edit:{image_id}")
+            if boundary_cleanup_operation_id:
+                await _recover_operation(db, boundary_cleanup_operation_id)
+        except Exception:
+            logger.exception("影像已提交，资产清理待恢复 image_id=%s", image_id)
 
     return result
 
@@ -507,8 +520,9 @@ def _prepare_cleanup(
     expected_boundary_paths: list[str],
     *,
     binary_result_ids: tuple[str, ...] = (),
+    operation_id: str | None = None,
 ) -> str:
-    operation_id = uuid4().hex
+    operation_id = operation_id or uuid4().hex
     _save_operation({
         "operation_id": operation_id,
         "kind": kind,
@@ -559,19 +573,6 @@ def _remove_permanent_asset(path_value: str) -> bool:
                 parent.rmdir()
             except OSError:
                 pass
-        return True
-    except OSError:
-        return False
-
-
-def _remove_permanent_asset_directory(path_value: str) -> bool:
-    path = Path(path_value)
-    resolved = path.resolve()
-    shapefile_root = SHAPEFILE_DIR.resolve()
-    if resolved == shapefile_root or not resolved.is_relative_to(shapefile_root):
-        return False
-    try:
-        shutil.rmtree(resolved)
         return True
     except OSError:
         return False
@@ -663,27 +664,8 @@ async def _compensate_new_assets(
                 pass
 
 
-async def _rollback_replacement_cleanup(
-    operation_id: str,
-    include_replaced_assets: bool,
-) -> None:
-    operation = _load_operation(operation_id)
-    replacement_paths = operation["boundary_paths"] if include_replaced_assets else []
-    operation.update(
-        kind="compensation",
-        status="prepared",
-        boundary_paths=[
-            *replacement_paths,
-            *operation["expected_boundary_paths"],
-        ],
-        expected_boundary_paths=[],
-    )
-    _save_operation(operation)
-    await finish_cleanup(operation_id)
-
-
 async def delete_image(db, user_id: int, image_id: int) -> bool:
-    image = await crud_images.get_image_by_id(db, image_id, user_id)
+    image = await crud_images.get_image_by_id(db, image_id, user_id, lock=True)
     if not image:
         return False
     old_boundaries = _boundary_paths(image)
@@ -694,6 +676,9 @@ async def delete_image(db, user_id: int, image_id: int) -> bool:
     ])
     layer_name = image.layer_name
     deleted = await crud_images.delete_image_with_files(db, image_id, user_id)
+    operation_id = uuid4().hex
+    if not await _try_asset_record_lock(db, operation_id):
+        raise WorkflowConflictError("影像资产正在处理")
     operation_id = _prepare_cleanup(
         "image_delete",
         user_id,
@@ -702,19 +687,20 @@ async def delete_image(db, user_id: int, image_id: int) -> bool:
         deleted["boundary_paths"],
         [layer_name] if layer_name else [],
         [],
+        operation_id=operation_id,
     )
     try:
         await db.commit()
     except Exception:
         try:
             await db.rollback()
-        finally:
-            _discard_cleanup(operation_id)
+        except Exception:
+            logger.exception("回收影像的数据库事务关闭失败 operation_id=%s", operation_id)
         raise
     try:
-        await finish_cleanup(operation_id)
+        await _recover_operation(db, operation_id)
     except Exception:
-        pass
+        logger.exception("影像已删除，资产清理待恢复 operation_id=%s", operation_id)
     return True
 
 
@@ -757,123 +743,94 @@ def cancel_cleanup(operation_id: str) -> None:
     _discard_cleanup(operation_id)
 
 
+async def _recover_operation(db, operation_id: str) -> None:
+    if not await _try_asset_record_lock(db, operation_id):
+        return
+    operation = _load_operation(operation_id)
+    status = operation["status"]
+    if status not in {"prepared", "completing", "cleanup_pending"}:
+        return
+    kind = operation["kind"]
+    if kind in {"image_delete", "replacement", "compensation"}:
+        # Legacy rollback compensation may include a version whose commit actually succeeded.
+        image_paths = operation["image_paths"]
+        boundary_paths = [*operation["boundary_paths"], *operation.get("expected_boundary_paths", [])]
+        paths, layers = await _cleanup_unreferenced_assets(
+            db, [*image_paths, *boundary_paths], operation["layer_names"],
+        )
+        if not paths and not layers:
+            _discard_cleanup(operation_id)
+            return
+        operation.update(status="cleanup_pending",
+                         image_paths=[path for path in image_paths if path in paths],
+                         boundary_paths=[path for path in boundary_paths if path in paths],
+                         expected_boundary_paths=[], layer_names=layers)
+        _save_operation(operation)
+        return
+    if kind == "user_image_delete":
+        if status != "cleanup_pending" and await get_user_by_id(db, operation["user_id"], lock=True):
+            _discard_cleanup(operation_id)
+            return
+    elif kind == "binary_history_delete":
+        if status != "cleanup_pending" and (await db.scalars(select(BinaryChangeResult.id).where(
+            BinaryChangeResult.id.in_(operation["binary_result_ids"]),
+        ).order_by(BinaryChangeResult.id).with_for_update())).first():
+            _discard_cleanup(operation_id)
+            return
+    else:
+        return
+    await finish_cleanup(operation_id)
+
+
 async def recover_cleanup_operations(session_factory) -> None:
-    async with session_factory() as db:
-        for path in OPERATION_DIR.glob("*.json"):
-            try:
-                operation = _load_operation(path.stem)
-            except RuntimeError:
-                continue
-            if operation["status"] == "prepared" and operation["kind"] == "replacement":
-                image = await crud_images.get_image_by_id(
-                    db,
-                    operation["image_ids"][0],
-                    operation["user_id"],
-                )
-                if image:
-                    current_paths = {
-                        path for path in _boundary_paths(image).values() if path
-                    }
-                    if not set(operation["expected_boundary_paths"]).issubset(current_paths):
-                        await _rollback_replacement_cleanup(
-                            operation["operation_id"],
-                            include_replaced_assets=False,
-                        )
-                        continue
-                else:
-                    await _rollback_replacement_cleanup(
-                        operation["operation_id"],
-                        include_replaced_assets=True,
-                    )
-                    continue
-                await finish_cleanup(operation["operation_id"])
-                continue
-            if operation["status"] == "prepared" and operation["kind"] == "user_image_delete":
-                # An account may have results even after all its images were deleted.
-                owner_exists = await get_user_by_id(db, operation["user_id"], lock=True) is not None
-                await db.rollback()
-                if owner_exists:
-                    _discard_cleanup(operation["operation_id"])
-                else:
-                    await finish_cleanup(operation["operation_id"])
-                continue
-            if operation["status"] == "prepared" and operation["kind"] == "binary_history_delete":
-                # Wait for an in-flight deletion before deciding whether the journal was committed.
-                existing = (await db.scalars(select(BinaryChangeResult.id).where(
-                    BinaryChangeResult.id.in_(operation["binary_result_ids"]),
-                ).order_by(BinaryChangeResult.id).with_for_update())).all()
-                await db.rollback()
-                if existing:
-                    _discard_cleanup(operation["operation_id"])
-                else:
-                    await finish_cleanup(operation["operation_id"])
-                continue
-            if operation["status"] == "prepared" and operation["kind"] != "compensation":
-                existing_count = await crud_images.count_images_by_ids(
-                    db,
-                    operation["user_id"],
-                    operation["image_ids"],
-                )
-                if existing_count == len(operation["image_ids"]):
-                    _discard_cleanup(operation["operation_id"])
-                    continue
-                if existing_count:
-                    continue
-            await finish_cleanup(operation["operation_id"])
-
-        for meta_file in upload_sessions.TMP_UPLOAD_DIR.glob(
-            f"*/{upload_sessions.SESSION_META_FILE}"
-        ):
-            try:
-                meta = upload_sessions.load_session(meta_file.parent.name)
-            except (RuntimeError, WorkflowNotFoundError):
-                continue
-            if meta["status"] not in {"completing", "completed"}:
-                continue
-            operation = meta.get("operation")
-            if not operation:
-                continue
-            try:
-                await _completed_image(db, meta["user_id"], meta, operation)
-            except WorkflowConflictError:
-                continue
-
-
-async def retry_pending_cleanup() -> None:
     for path in OPERATION_DIR.glob("*.json"):
         try:
-            operation = _load_operation(path.stem)
-        except RuntimeError:
+            async with session_factory() as db:
+                await _recover_operation(db, path.stem)
+        except WorkflowNotFoundError:
             continue
-        if operation["status"] == "cleanup_pending":
-            await finish_cleanup(operation["operation_id"])
+        except Exception:
+            logger.exception("影像清理记录待恢复 operation_id=%s", path.stem)
 
     for meta_file in upload_sessions.TMP_UPLOAD_DIR.glob(
         f"*/{upload_sessions.SESSION_META_FILE}"
     ):
+        upload_id = meta_file.parent.name
         try:
-            meta = upload_sessions.load_session(meta_file.parent.name)
-        except (RuntimeError, WorkflowNotFoundError):
+            meta = _load_meta(upload_id)
+            lock_file = meta_file.parent / upload_sessions.COMPLETE_LOCK_FILE
+            if not upload_sessions.session_has_pending_assets(meta) and not lock_file.exists():
+                continue
+            async with session_factory() as db:
+                if not await _try_asset_record_lock(db, upload_id):
+                    continue
+                meta = _load_meta(upload_id)
+                meta["upload_id"] = upload_id
+                if upload_sessions.session_has_pending_assets(meta):
+                    if not (operation := meta.get("operation")):
+                        continue
+                    try:
+                        await _completed_image(db, meta["user_id"], meta, operation)
+                    except WorkflowConflictError:
+                        pass
+                if meta["status"] not in {"prepared", "completing"}:
+                    lock_file.unlink(missing_ok=True)
+        except (WorkflowConflictError, WorkflowNotFoundError):
             continue
-        if meta["status"] != "completed" or not any(
-            meta.get(field)
-            for field in ("old_tif_path", "old_layer_name", "old_boundary_paths")
-        ):
-            continue
-        await _cleanup_replaced_resources(meta)
-        upload_sessions.save_session(meta_file.parent.name, meta)
+        except Exception:
+            logger.exception("影像上传会话待恢复 upload_id=%s", upload_id)
 
 
-async def _periodic_asset_cleanup() -> None:
+async def _periodic_asset_cleanup(session_factory) -> None:
     while True:
-        await retry_pending_cleanup()
+        await recover_cleanup_operations(session_factory)
         await asyncio.sleep(ASSET_CLEANUP_INTERVAL_SECONDS)
 
 
-def start_cleanup_task() -> None:
+def start_cleanup_task(session_factory) -> None:
     global _asset_cleanup_task
     if _asset_cleanup_task is None or _asset_cleanup_task.done():
-        _asset_cleanup_task = asyncio.create_task(_periodic_asset_cleanup())
+        _asset_cleanup_task = asyncio.create_task(_periodic_asset_cleanup(session_factory))
 
 
 async def stop_cleanup_task() -> None:

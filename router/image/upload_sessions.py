@@ -18,6 +18,7 @@ COMPLETE_LOCK_FILE = ".complete.lock"
 UPLOAD_TTL_SECONDS = 24 * 60 * 60
 TMP_CLEANUP_INTERVAL_SECONDS = 60 * 60
 _UPLOAD_ID_RE = re.compile(r"^[0-9a-fA-F]{32}$")
+REPLACED_ASSET_FIELDS = ("old_tif_path", "old_layer_name", "old_boundary_paths")
 _tmp_cleanup_task: asyncio.Task | None = None
 
 
@@ -147,7 +148,8 @@ async def save_upload_chunk(
         if written != expected_size:
             raise WorkflowInputError("分片大小不正确")
         temp_path.replace(part_path)
-        save_session(upload_id, meta)
+        # A chunk finishing in another process must not overwrite a completion journal.
+        os.utime(session_dir(upload_id) / SESSION_META_FILE, None)
     finally:
         temp_path.unlink(missing_ok=True)
 
@@ -160,6 +162,7 @@ def lock_upload_session(upload_id: str):
     if not directory.is_dir():
         raise WorkflowNotFoundError("上传会话不存在")
     lock_path = directory / COMPLETE_LOCK_FILE
+    owner = uuid4().hex.encode("ascii")
     try:
         descriptor = os.open(str(lock_path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
     except FileExistsError as exc:
@@ -167,10 +170,21 @@ def lock_upload_session(upload_id: str):
     except FileNotFoundError as exc:
         raise WorkflowNotFoundError("上传会话不存在") from exc
     try:
-        os.close(descriptor)
+        with os.fdopen(descriptor, "wb") as lock:
+            lock.write(owner)
         yield
     finally:
-        lock_path.unlink(missing_ok=True)
+        try:
+            if lock_path.read_bytes() == owner:
+                lock_path.unlink(missing_ok=True)
+        except FileNotFoundError:
+            pass
+
+
+def session_has_pending_assets(meta: dict) -> bool:
+    return meta.get("status") in {"prepared", "completing"} or any(
+        meta.get(field) for field in REPLACED_ASSET_FIELDS
+    )
 
 
 def cleanup_expired_tmp_uploads() -> None:
@@ -181,14 +195,26 @@ def cleanup_expired_tmp_uploads() -> None:
         if not directory.is_dir():
             continue
         lock_file = directory / COMPLETE_LOCK_FILE
-        if lock_file.exists():
-            if now - lock_file.stat().st_mtime <= UPLOAD_TTL_SECONDS:
-                continue
-            lock_file.unlink(missing_ok=True)
         meta_file = directory / SESSION_META_FILE
-        age_source = meta_file if meta_file.exists() else directory
-        if now - age_source.stat().st_mtime > UPLOAD_TTL_SECONDS:
-            shutil.rmtree(directory, ignore_errors=True)
+        try:
+            if lock_file.exists():
+                if now - lock_file.stat().st_mtime <= UPLOAD_TTL_SECONDS:
+                    continue
+                if meta_file.exists() and session_has_pending_assets(load_session(directory.name)):
+                    continue
+                lock_file.unlink(missing_ok=True)
+            meta_exists = meta_file.exists()
+            if now - (meta_file if meta_exists else directory).stat().st_mtime <= UPLOAD_TTL_SECONDS:
+                continue
+            with lock_upload_session(directory.name):
+                if meta_exists and (
+                    now - meta_file.stat().st_mtime <= UPLOAD_TTL_SECONDS
+                    or session_has_pending_assets(load_session(directory.name))
+                ):
+                    continue
+                shutil.rmtree(directory, ignore_errors=True)
+        except (OSError, WorkflowInputError, WorkflowNotFoundError, RuntimeError):
+            continue
 
 
 async def _periodic_tmp_cleanup() -> None:
