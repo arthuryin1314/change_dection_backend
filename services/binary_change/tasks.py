@@ -2,41 +2,21 @@
 import asyncio
 from hashlib import sha256
 import json
-from pathlib import Path
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from crud.accounts.users import get_user_by_id
 from crud.model.catalog import lock_model_and_get_version
 from crud.binary_change import tasks as task_crud
-from crud.image import records as images
 from models.binary_change_results import BinaryArtifactMetadata, BinaryChangeResult
 from models.inference_jobs import InferenceJob
 from schemas.model.manifest import ModelManifest
 from services.binary_change.artifacts import binary_storage_root, is_binary_artifact_reusable
 from services.binary_change.errors import BinaryTaskError
-from services.resource import cleanup
-from utils.content_hash import resolve_content_sha256
+from services.image.errors import WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError
+from services.image.inputs import lock_inputs, prepare_inputs
 from services.inference.errors import inference_failure_message
-
-
-def _image_snapshot(image) -> dict:
-    if image.img_path is None:
-        raise BinaryTaskError(422, "影像源文件不存在或不可访问")
-    path = Path(image.img_path).resolve()
-    mask = path.with_name(path.name + ".msk")
-    try:
-        content = resolve_content_sha256(path)
-        mask_sha256 = resolve_content_sha256(mask).sha256 if mask.is_file() else None
-    except OSError as exc:
-        raise BinaryTaskError(422, "影像源文件不存在或不可访问") from exc
-    return {
-        "id": image.id,
-        "name": image.image_name,
-        "capture_date": image.capture_date.isoformat() if image.capture_date is not None else None,
-        "path": str(path),
-        "sha256": content.sha256,
-        "mask_sha256": mask_sha256,
-    }
+from services.resource import cleanup
 
 
 async def resolve_binary_production(db: AsyncSession, model_id: int) -> dict:
@@ -118,17 +98,29 @@ async def submit_binary_task(
 ) -> tuple[BinaryChangeResult, InferenceJob]:
     if before_image_id == after_image_id:
         raise BinaryTaskError(422, "请选择两条不同的影像记录")
-    inputs = []
-    for image_id in (before_image_id, after_image_id):
-        image = await images.get_image_by_id(db, image_id, user_id)
-        if image is None:
-            raise BinaryTaskError(404, "影像不存在")
-        inputs.append(await asyncio.to_thread(_image_snapshot, image))
+    try:
+        prepared = await prepare_inputs(db, user_id, (before_image_id, after_image_id), include_mask=True)
+        if await get_user_by_id(db, user_id, lock=True) is None:
+            raise BinaryTaskError(404, "用户不存在")
+        images = await lock_inputs(db, user_id, prepared)
+    except WorkflowNotFoundError as exc:
+        raise BinaryTaskError(404, str(exc)) from exc
+    except WorkflowInputError as exc:
+        raise BinaryTaskError(422, str(exc)) from exc
+    except WorkflowConflictError as exc:
+        raise BinaryTaskError(409, str(exc)) from exc
 
-    # Account closure takes an exclusive lock before checking unfinished jobs.
-    owner_id = await task_crud.lock_owner(db, user_id)
-    if owner_id is None:
-        raise BinaryTaskError(404, "用户不存在")
+    inputs = [
+        {
+            "id": source.image_id,
+            "name": image.image_name,
+            "capture_date": image.capture_date.isoformat() if image.capture_date is not None else None,
+            "path": str(source.path),
+            "sha256": source.sha256,
+            "mask_sha256": source.mask_sha256,
+        }
+        for image, source in zip(images, prepared, strict=True)
+    ]
     model = await resolve_binary_production(db, model_id)
     identity = sha256(json.dumps([
         *((source["id"], source["sha256"], source["mask_sha256"]) for source in inputs),

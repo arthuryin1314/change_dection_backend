@@ -49,6 +49,22 @@ def _serialize_area(
 async def calculate_areas(
     db: AsyncSession, result_id: str, user_id: int, is_admin: bool, identity_sha256: str,
 ) -> tuple[dict, bool]:
+    row = await _get_area_result(db, result_id, user_id, identity_sha256)
+    if row.area_status == SUCCEEDED:
+        areas = validate_class_area_m2(row.class_area_m2)
+        return _serialize_area(row.id, identity_sha256, SUCCEEDED, areas, row.area_completed_at), True
+    # Requests waiting for the raster scanner do not hold a database connection.
+    await db.rollback()
+    async with _classification_raster_semaphore:
+        try:
+            if not await crud_results.try_area_guard(db, user_id, scanning=True):
+                raise IdentificationConflictError("账号正在注销，暂时无法统计面积")
+            return await _calculate_areas(db, result_id, user_id, is_admin, identity_sha256)
+        finally:
+            await db.rollback()
+
+
+async def _get_area_result(db: AsyncSession, result_id: str, user_id: int, identity_sha256: str):
     row = await crud_results.get_result_by_id(db, result_id, user_id)
     if row is None:
         raise IdentificationNotFoundError("识别结果不存在")
@@ -56,6 +72,13 @@ async def calculate_areas(
         raise IdentificationConflictError("识别结果身份已更新，请重新查询")
     if row.status != SUCCEEDED:
         raise IdentificationConflictError("识别结果尚不可用")
+    return row
+
+
+async def _calculate_areas(
+    db: AsyncSession, result_id: str, user_id: int, is_admin: bool, identity_sha256: str,
+) -> tuple[dict, bool]:
+    row = await _get_area_result(db, result_id, user_id, identity_sha256)
     if row.area_status == SUCCEEDED:
         areas = validate_class_area_m2(row.class_area_m2)
         return _serialize_area(row.id, identity_sha256, SUCCEEDED, areas, row.area_completed_at), True
@@ -70,14 +93,8 @@ async def calculate_areas(
     valid_mask_path = row.valid_mask_path
     lease_owner = row.lease_owner
     generation_completed_at = row.completed_at
-    await db.rollback()
     try:
-        async with _classification_raster_semaphore:
-            areas = await asyncio.to_thread(
-                summarize_classification_area_m2,
-                classes_path,
-                valid_mask_path,
-            )
+        areas = await run_in_threadpool(summarize_classification_area_m2, classes_path, valid_mask_path)
     except TimeoutError as exc:
         logger.warning("面积统计等待超时 result=%s", result_id, exc_info=True)
         detail = str(exc) if is_admin else "面积统计暂时繁忙，请稍后重试"
@@ -95,7 +112,6 @@ async def calculate_areas(
             area_completed_at=area_completed_at,
         )
         if not changed:
-            await db.rollback()
             raise IdentificationConflictError("识别结果已更新，请重新查询") from exc
         await db.commit()
         detail = str(exc) if is_admin else "面积统计失败，请联系管理员"
@@ -112,7 +128,6 @@ async def calculate_areas(
         area_completed_at=area_completed_at,
     )
     if not changed:
-        await db.rollback()
         raise IdentificationConflictError("识别结果已更新，请重新查询")
     await db.commit()
     return _serialize_area(result_id, identity_sha256, SUCCEEDED, areas, area_completed_at), False

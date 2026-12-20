@@ -2,8 +2,10 @@
 
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from io import BytesIO
-from threading import Barrier
+from pathlib import Path
+from threading import Barrier, Event
 import time
 from uuid import uuid4
 from zipfile import ZipFile
@@ -16,7 +18,7 @@ from rasterio.transform import from_origin
 from inference_worker.worker import InferenceWorker
 from services.change import orchestration as change_orchestration
 from tests.support.binary_change import BinaryContainers, TASKS, consumer, pair, register_binary, submit
-from tests.support.inference import Containers, register
+from tests.support.inference import Containers, register, switch_owner
 from tests.support.worker_fixtures import GPU_IMAGE, gpu_package
 from tests.support.postgres import POSTGRES_MARKS
 
@@ -46,6 +48,26 @@ def _result(env, request_id, *, status_code=200):
         assert response.status_code == 202, response.text
         assert time.monotonic() < deadline, response.text
         time.sleep(0.05)
+
+
+def _hold_first_source_read(monkeypatch, source):
+    hashed, resume = Event(), Event()
+    open_file = Path.open
+
+    @contextmanager
+    def hold_hash(path, mode, *args, **kwargs):
+        with open_file(path, mode, *args, **kwargs) as stream:
+            yield stream
+        hashed.set()
+        assert resume.wait(10)
+
+    def open_input(path, mode="r", *args, **kwargs):
+        if path == source and mode == "rb" and not hashed.is_set():
+            return hold_hash(path, mode, *args, **kwargs)
+        return open_file(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", open_input)
+    return hashed, resume
 
 
 @pytest.fixture
@@ -178,13 +200,27 @@ def test_comparison_reuses_production_classification_and_saves_spatial_swap_and_
     replay = env.client.post(RESULTS, json=request)
     assert replay.status_code == 202, replay.text
     assert replay.json()["data"] == saved
-    conflict = env.client.post(RESULTS, json={**request, "after_image_id": images["before_image_id"]})
+    conflict = env.client.post(RESULTS, json={
+        **request, "before_image_id": images["after_image_id"], "after_image_id": images["before_image_id"],
+    })
     assert conflict.status_code == 409, conflict.text
     assert conflict.json()["data"]["error_code"] == "REQUEST_ID_CONFLICT"
 
-    env.user.id += 1_000_000
+    switch_owner(env)
     assert env.client.get(f"{RESULTS}/{request['request_id']}").status_code == 404
     assert env.client.get(f"{RESULTS}/history/{saved['result_id']}").status_code == 404
+    with env.connection.cursor() as cursor:
+        other_images = {}
+        for key, image_id in images.items():
+            cursor.execute("INSERT INTO images (user_id,image_name,img_path) "
+                           "SELECT %s,image_name,img_path FROM images WHERE id=%s RETURNING id", (env.user.id, image_id))
+            other_images[key] = cursor.fetchone()[0]
+    accepted = env.client.post(RESULTS, json={**request, **other_images})
+    assert accepted.status_code == 202, accepted.text
+    assert accepted.json()["data"]["result_id"] != saved["result_id"]
+    assert asyncio.run(worker.run_once())
+    assert asyncio.run(worker.run_once())
+    assert _result(env, request["request_id"])["status"] == "SUCCEEDED"
 
 
 def test_postgres_concurrent_submission_claims_once_at_application_boundary(comparison_env, monkeypatch):
@@ -430,3 +466,138 @@ def test_comparison_retry_keeps_the_original_version_after_a_production_switch(c
     detail = env.client.get(f"{RESULTS}/history/{saved['result_id']}").json()["data"]
     assert detail["model_available"] is False
     assert detail["after"]["source"]["model"]["version_id"] == model["version_id"]
+
+    with rasterio.open(env.source, "r+") as source:
+        pixels = source.read(1)
+        pixels[0, 0] += 1
+        source.write(pixels, 1)
+    replayed = env.client.post(f"{RESULTS}/{request['request_id']}/retry", json={"request_id": retry_id})
+    assert replayed.status_code == 202, replayed.text
+    assert replayed.json()["data"] == saved
+    assert not asyncio.run(worker.run_once())
+
+
+def test_failed_comparison_replay_does_not_requeue_and_retry_respects_closure(comparison_env, monkeypatch):
+    from services.change import submissions
+    from services.image import storage
+
+    env = comparison_env
+    scheduled = []
+    monkeypatch.setattr(submissions, "schedule_change_orchestration", lambda *args: scheduled.append(args))
+    request_id = str(uuid4())
+    request = {"request_id": request_id, "model_id": register(env)["model_id"], **pair(env)}
+    hashed, resume = _hold_first_source_read(monkeypatch, env.source)
+    runtime = Containers()
+    runtime.failure = "NONZERO_EXIT"
+    worker = InferenceWorker(env.sessions, env.store, runtime, env.root / "jobs", env.root / "results")
+    with ThreadPoolExecutor(max_workers=2) as requests:
+        waiting = requests.submit(env.client.post, RESULTS, json=request)
+        try:
+            assert hashed.wait(10)
+            accepted = requests.submit(env.client.post, RESULTS, json=request).result(timeout=5)
+            assert accepted.status_code == 202, accepted.text
+            assert asyncio.run(worker.run_once())
+            assert asyncio.run(worker.run_once())
+            [orchestration] = scheduled
+            asyncio.run(change_orchestration.run_change_orchestration(*orchestration))
+            failure = _result(env, request_id, status_code=422)
+            assert failure["error_code"] == "IDENTIFICATION_EXECUTION_FAILED"
+        finally:
+            resume.set()
+        replayed = waiting.result(timeout=10)
+
+    assert replayed.status_code == 202, replayed.text
+    assert replayed.json()["data"]["result_id"] == accepted.json()["data"]["result_id"]
+    assert replayed.json()["data"]["status"] == "FAILED"
+    assert len(scheduled) == 1
+    assert not asyncio.run(worker.run_once())
+
+    monkeypatch.setattr(storage, "IMAGE_DIR", env.root)
+    hashed, resume = _hold_first_source_read(monkeypatch, env.source)
+    retry_id = str(uuid4())
+    with ThreadPoolExecutor(max_workers=2) as requests:
+        retry = requests.submit(env.client.post, f"{RESULTS}/{request_id}/retry", json={"request_id": retry_id})
+        try:
+            assert hashed.wait(10)
+            closure = requests.submit(env.client.delete, "/api/users/deleteUser").result(timeout=5)
+            assert closure.status_code == 200, closure.text
+        finally:
+            resume.set()
+        rejected = retry.result(timeout=10)
+
+    assert rejected.status_code == 422, rejected.text
+    assert env.client.get(f"{RESULTS}/{retry_id}").status_code == 404
+    assert not asyncio.run(worker.run_once())
+
+
+def test_comparison_rollback_does_not_bind_request_to_old_production_version(comparison_env, monkeypatch):
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    env = comparison_env
+    model_id = register(env)["model_id"]
+    request_id = str(uuid4())
+    request = {"request_id": request_id, "model_id": model_id, **pair(env)}
+
+    async def fail_commit(db):
+        raise RuntimeError("受控的受理提交失败")
+
+    with monkeypatch.context() as faults:
+        faults.setattr(AsyncSession, "commit", fail_commit)
+        with pytest.raises(RuntimeError, match="受控的受理提交失败"):
+            env.client.post(RESULTS, json=request)
+
+    assert env.client.get(f"{RESULTS}/{request_id}").status_code == 404
+    worker = InferenceWorker(env.sessions, env.store, ComparisonContainers(), env.root / "jobs", env.root / "results")
+    assert not asyncio.run(worker.run_once())
+
+    upgraded = env.client.post("/api/models/upload", data={"model_id": model_id},
+                               files={"file": ("v2.zip", gpu_package(version="2.0.0"), "application/zip")})
+    assert upgraded.status_code == 200, upgraded.text
+    version_id = upgraded.json()["data"]["version_id"]
+    with env.connection.cursor() as cursor:
+        cursor.execute("UPDATE system_model_versions SET status='AVAILABLE', image_digest=%s WHERE id=%s",
+                       (GPU_IMAGE, version_id))
+    hashed, resume = _hold_first_source_read(monkeypatch, env.source)
+    with ThreadPoolExecutor(max_workers=2) as requests:
+        waiting = requests.submit(env.client.post, RESULTS, json=request)
+        try:
+            assert hashed.wait(10)
+            switch = requests.submit(env.client.post, f"/api/models/{model_id}/versions/{version_id}/production")
+            assert switch.result(timeout=5).status_code == 200
+        finally:
+            resume.set()
+        accepted = waiting.result(timeout=10)
+    assert accepted.status_code == 202, accepted.text
+    assert asyncio.run(worker.run_once())
+    assert asyncio.run(worker.run_once())
+    saved = _result(env, request_id)
+    assert all(saved[period]["source"]["model"]["version_id"] == version_id for period in ("before", "after"))
+
+
+def test_comparison_can_start_after_the_in_flight_candidate_expires(comparison_env, monkeypatch):
+    from crud.change import results as crud_results
+    from services.change import submissions
+
+    env = comparison_env
+    scheduled = []
+    monkeypatch.setattr(submissions, "schedule_change_orchestration", lambda *args: scheduled.append(args))
+    first_id, second_id = str(uuid4()), str(uuid4())
+    payload = {"model_id": register(env)["model_id"], **pair(env)}
+    first = env.client.post(RESULTS, json={**payload, "request_id": first_id})
+    assert first.status_code == 202, first.text
+    with env.connection.cursor() as cursor:
+        cursor.execute("UPDATE change_results SET heartbeat_at=NOW() - INTERVAL '3 minutes' WHERE request_id=%s", (first_id,))
+
+    get_processing_result = crud_results.get_processing_result
+
+    async def expire_before_lookup(*args):
+        expired = await asyncio.to_thread(env.client.get, f"{RESULTS}/{first_id}")
+        assert expired.status_code == 409, expired.text
+        return await get_processing_result(*args)
+
+    monkeypatch.setattr(crud_results, "get_processing_result", expire_before_lookup)
+    second = env.client.post(RESULTS, json={**payload, "request_id": second_id})
+
+    assert second.status_code == 202, second.text
+    assert second.json()["data"]["result_id"] != first.json()["data"]["result_id"]
+    assert len(scheduled) == 2

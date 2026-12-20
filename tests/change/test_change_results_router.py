@@ -40,6 +40,14 @@ class FakeDatabase:
         self.rollbacks += 1
 
 
+@pytest.fixture(autouse=True)
+def available_submission_account(monkeypatch):
+    monkeypatch.setattr(submissions, "get_user_by_id", AsyncMock(return_value=SimpleNamespace(id=7)))
+    monkeypatch.setattr(submissions, "prepare_inputs", AsyncMock(return_value=()))
+    monkeypatch.setattr(crud_results, "get_request_binding", AsyncMock(return_value=None))
+    monkeypatch.setattr(crud_results, "get_bound_submission", AsyncMock(return_value=None))
+
+
 def _client(user_id=7):
     database = FakeDatabase()
 
@@ -231,8 +239,8 @@ def test_post_replay_of_completed_request_still_returns_202():
         new=AsyncMock(return_value=binding),
     ), patch.object(
         crud_results,
-        "get_by_id",
-        new=AsyncMock(return_value=_succeeded()),
+        "get_bound_submission",
+        new=AsyncMock(return_value=(binding, _succeeded())),
     ):
         response = client.post("/api/change-results", json=_payload())
 
@@ -262,8 +270,8 @@ def test_post_replay_of_failed_request_returns_202_with_retry_details():
         new=AsyncMock(return_value=binding),
     ), patch.object(
         crud_results,
-        "get_by_id",
-        new=AsyncMock(return_value=failed),
+        "get_bound_submission",
+        new=AsyncMock(return_value=(binding, failed)),
     ):
         response = client.post("/api/change-results", json=_payload())
 
@@ -284,8 +292,8 @@ def test_post_replay_upgrades_matching_legacy_request_fingerprint():
         new=AsyncMock(return_value=binding),
     ), patch.object(
         crud_results,
-        "get_by_id",
-        new=AsyncMock(return_value=_succeeded()),
+        "get_bound_submission",
+        new=AsyncMock(return_value=(binding, _succeeded())),
     ):
         response = client.post("/api/change-results", json=_payload())
 
@@ -310,8 +318,8 @@ def test_post_rejects_legacy_request_id_for_different_selection():
         new=AsyncMock(return_value=binding),
     ), patch.object(
         crud_results,
-        "get_by_id",
-        new=AsyncMock(return_value=row),
+        "get_bound_submission",
+        new=AsyncMock(return_value=(binding, row)),
     ):
         response = client.post("/api/change-results", json=_payload())
 
@@ -331,6 +339,8 @@ def test_post_rejects_same_request_id_for_different_selection():
         crud_results,
         "get_request_binding",
         new=AsyncMock(return_value=binding),
+    ), patch.object(
+        crud_results, "get_bound_submission", new=AsyncMock(return_value=(binding, _row())),
     ):
         response = client.post("/api/change-results", json=_payload())
 

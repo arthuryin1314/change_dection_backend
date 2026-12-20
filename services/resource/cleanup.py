@@ -17,7 +17,9 @@ from crud.resource.cleanup import try_asset_record_lock
 from services.binary_change.artifacts import binary_storage_root
 from services.change.storage import artifact_root, snapshot_root
 from services.image import storage
-from services.image.errors import WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError
+from services.image.errors import (
+    WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError, WorkflowRecordCorruptError,
+)
 from utils.gis.classification_result_lock import classification_result_lock
 from utils.gis.geoserver import delete_geotiff_layer
 
@@ -144,12 +146,17 @@ def cancel_cleanup(operation_id: str) -> None:
 
 def load_operation(operation_id: str) -> dict:
     path = _operation_path(operation_id)
-    if not path.exists():
-        raise WorkflowNotFoundError("清理操作不存在")
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        raise RuntimeError("清理操作记录损坏") from exc
+        operation = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError as exc:
+        raise WorkflowNotFoundError("清理操作不存在") from exc
+    except OSError as exc:
+        raise RuntimeError("无法读取清理操作记录") from exc
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise WorkflowRecordCorruptError("清理操作记录损坏") from exc
+    if not isinstance(operation, dict):
+        raise WorkflowRecordCorruptError("清理操作记录损坏")
+    return operation
 
 
 def _is_permanent_asset_path(path: Path) -> bool:
@@ -241,20 +248,27 @@ def _remove_binary_result_directory(result_id: str) -> bool:
     return True
 
 
-async def finish_cleanup(operation_id: str) -> bool:
+async def finish_cleanup(operation_id: str, *, db: AsyncSession | None = None) -> bool:
     try:
         operation = load_operation(operation_id)
     except WorkflowNotFoundError:
         return True
 
+    image_paths = operation.get("image_paths", [])
+    boundary_paths = operation.get("boundary_paths", [])
+    layer_names = operation.get("layer_names", [])
+    referenced_paths: set[str] = set()
+    referenced_layers: set[str] = set()
+    if db is not None:
+        referenced_paths, referenced_layers = await crud_images.referenced_assets(
+            db, {*image_paths, *boundary_paths}, set(layer_names),
+        )
     operation["status"] = "cleanup_pending"
     operation["image_paths"] = [
-        path for path in operation.get("image_paths", [])
-        if not _remove_permanent_asset(path)
+        path for path in image_paths if path not in referenced_paths and not _remove_permanent_asset(path)
     ]
     operation["boundary_paths"] = [
-        path for path in operation.get("boundary_paths", [])
-        if not _remove_permanent_asset(path)
+        path for path in boundary_paths if path not in referenced_paths and not _remove_permanent_asset(path)
     ]
     history_targets = (
         ("identification_result_ids", _remove_identification_result_directory),
@@ -266,7 +280,9 @@ async def finish_cleanup(operation_id: str) -> bool:
             result_id for result_id in operation.get(field, []) if not await asyncio.to_thread(remove, result_id)
         ]
     remaining_layers = []
-    for layer_name in operation.get("layer_names", []):
+    for layer_name in layer_names:
+        if layer_name in referenced_layers:
+            continue
         try:
             await delete_geotiff_layer(layer_name)
         except Exception:

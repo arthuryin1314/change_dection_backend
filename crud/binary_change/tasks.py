@@ -6,7 +6,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from crud.inference.jobs import add_job
 from models.binary_change_results import BinaryArtifactMetadata, BinaryChangeResult
 from models.inference_jobs import InferenceJob
-from models.users import User
 
 
 def _owner_tasks(user_id: int):
@@ -26,10 +25,6 @@ async def list_succeeded(db: AsyncSession, user_id: int, *, offset: int, limit: 
     tasks = (await db.execute(query.order_by(InferenceJob.finished_at.desc(), BinaryChangeResult.id.desc())
                               .limit(limit).offset(offset))).all()
     return tasks, total
-
-
-async def lock_owner(db: AsyncSession, user_id: int) -> int | None:
-    return await db.scalar(select(User.id).where(User.id == user_id).with_for_update(read=True, key_share=True))
 
 
 async def get_inference_result(db: AsyncSession, result_id: str) -> BinaryChangeResult | None:

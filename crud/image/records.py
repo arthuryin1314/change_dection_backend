@@ -5,7 +5,7 @@ from sqlalchemy.orm import selectinload
 from sqlalchemy.sql.elements import ColumnElement
 from models.images import Image, BoundaryFile
 from datetime import datetime
-from typing import List, Optional, Any, Dict
+from typing import List, Optional, Any, Dict, cast
 
 
 async def create_image(
@@ -105,7 +105,7 @@ async def get_image_by_id(db: AsyncSession, image_id: int, user_id: int, *, lock
         .where(Image.id == image_id, Image.user_id == user_id)
     )
     if lock:
-        statement = statement.with_for_update()
+        statement = statement.with_for_update().execution_options(populate_existing=True)
     result = await db.execute(statement)
     return result.scalar_one_or_none()
 
@@ -187,6 +187,9 @@ async def delete_images_by_user_with_files(db: AsyncSession, user_id: int) -> Di
         select(Image)
         .options(selectinload(Image.boundary_files))
         .where(Image.user_id == user_id)
+        .order_by(Image.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
     images = list(result.scalars().all())
 
@@ -195,10 +198,12 @@ async def delete_images_by_user_with_files(db: AsyncSession, user_id: int) -> Di
     layer_names: List[str] = []
 
     for image in images:
-        if image.img_path:
-            image_paths.append(image.img_path)
-        if image.layer_name:
-            layer_names.append(image.layer_name)
+        img_path = cast(str | None, image.img_path)
+        layer_name = cast(str | None, image.layer_name)
+        if img_path:
+            image_paths.append(img_path)
+        if layer_name:
+            layer_names.append(layer_name)
 
         for bf in image.boundary_files:
             if bf.shp_path:

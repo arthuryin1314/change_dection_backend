@@ -6,7 +6,7 @@ from typing import cast
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from crud.change.results import lock_classification_staging
+from crud.identification.results import lock_classification_staging
 from crud.history import deletion as history_crud
 from models.binary_change_results import BinaryChangeResult
 from models.change_results import ChangeResult

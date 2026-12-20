@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 from datetime import datetime, timedelta
 
-from sqlalchemy import exists, func, select, text, update
+from sqlalchemy import exists, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.dialects.postgresql import insert
@@ -25,14 +25,6 @@ STALE_AFTER = timedelta(seconds=120)
 class ClassificationSourceUnavailable(RuntimeError):
     def __init__(self):
         super().__init__("识别结果已不可用，请重新提交变化分析")
-
-
-async def lock_classification_staging(db: AsyncSession, user_id: int) -> None:
-    # Queue staging locks before/after rows in period order. Serialize that
-    # short transaction with the sorted batch-deletion locks for the same user.
-    await db.execute(select(func.pg_advisory_xact_lock(
-        func.hashtextextended(f"classification-staging:{user_id}", 0),
-    )))
 
 
 async def lock_classification_sources(db: AsyncSession, user_id: int, result_ids, *, staged=False) -> None:
@@ -74,14 +66,9 @@ async def get_history_model_availability(db: AsyncSession, rows: Sequence[Change
 
 
 async def get_by_request(db: AsyncSession, request_id: str, user_id: int):
-    result = await db.execute(
-        select(ChangeResult)
-        .join(ChangeRequest, ChangeRequest.change_result_id == ChangeResult.id)
-        .where(ChangeRequest.request_id == request_id, ChangeRequest.user_id == user_id)
-    )
-    row = result.scalar_one_or_none()
-    if row is not None:
-        return row
+    bound = await get_bound_submission(db, request_id, user_id)
+    if bound is not None:
+        return bound[1]
     legacy = await db.execute(
         select(ChangeResult).where(
             ChangeResult.request_id == request_id,
@@ -128,6 +115,20 @@ async def get_request_binding(db: AsyncSession, request_id: str, user_id: int):
         )
     )
     return result.scalar_one_or_none()
+
+
+async def get_bound_submission(db: AsyncSession, request_id: str, user_id: int, *, lock: bool = False):
+    statement = (
+        select(ChangeRequest, ChangeResult)
+        .join(ChangeResult, ChangeResult.id == ChangeRequest.change_result_id)
+        .where(ChangeRequest.request_id == request_id, ChangeRequest.user_id == user_id)
+    )
+    if lock:
+        statement = statement.with_for_update(of=ChangeResult, read=True, key_share=True).execution_options(
+            populate_existing=True,
+        )
+    result = await db.execute(statement)
+    return result.one_or_none()
 
 
 def set_request_fingerprint(binding, fingerprint: str) -> None:
@@ -187,9 +188,9 @@ async def get_processing_result(db: AsyncSession, user_id: int, preparation_key:
             ChangeResult.user_id == user_id,
             ChangeResult.preparation_key == preparation_key,
             ChangeResult.status == PROCESSING,
-        )
+        ).with_for_update(read=True, key_share=True)
     )
-    return active.scalar_one()
+    return active.scalar_one_or_none()
 
 
 async def try_insert_request_binding(
@@ -303,6 +304,12 @@ async def set_phase(
         )
     )
     return changed.rowcount == 1
+
+
+async def has_processing_comparison(db: AsyncSession, user_id: int) -> bool:
+    return await db.scalar(select(ChangeResult.id).where(
+        ChangeResult.user_id == user_id, ChangeResult.status == PROCESSING,
+    ).limit(1)) is not None
 
 
 async def mark_period_ready(

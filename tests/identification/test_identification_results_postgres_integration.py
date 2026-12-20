@@ -1,9 +1,13 @@
 """Legacy rows remain readable and eligible for the existing startup recovery."""
 
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 import hashlib
 import json
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from threading import Event
 from uuid import uuid4
 
 import numpy as np
@@ -11,8 +15,9 @@ import rasterio
 
 from services.identification.lifecycle import recover_expired_processing_results
 from services.identification.identity import ResultIdentity
+from services.image import storage
 from tests.support.postgres import POSTGRES_MARKS
-from tests.support.inference import register, submit
+from tests.support.inference import Containers, register, submit, worker
 from schemas.model.classification import inference_parameters
 from utils.gis.classification_storage import RasterGrid, write_classification_result
 
@@ -137,3 +142,73 @@ def test_postgres_startup_recovery_only_expires_legacy_processing_without_a_job(
     assert expired["failure_detail"] == "处理进程中断，可重新提交"
     queued = env.client.get(f"{RESULTS}/{queued_id}").json()["data"]
     assert (queued["status"], queued["task_status"]) == ("PROCESSING", "QUEUED")
+
+
+def test_postgres_account_closure_can_win_during_identification_input_hash(inference_env, monkeypatch):
+    env = inference_env
+    monkeypatch.setattr(storage, "IMAGE_DIR", env.root)
+    model = register(env)
+    hashed, resume = Event(), Event()
+    original_open = Path.open
+
+    @contextmanager
+    def controlled_open(path, mode="r", *args, **kwargs):
+        with original_open(path, mode, *args, **kwargs) as stream:
+            yield stream
+        hashed.set()
+        assert resume.wait(10)
+
+    def open_input(path, mode="r", *args, **kwargs):
+        if path == env.source and mode == "rb":
+            return controlled_open(path, mode, *args, **kwargs)
+        return original_open(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", open_input)
+    payload = {"image_id": env.image_id, "model_id": model["model_id"]}
+    with ThreadPoolExecutor(max_workers=2) as requests:
+        submission = requests.submit(env.client.post, RESULTS, json=payload)
+        try:
+            assert hashed.wait(10)
+            closure = requests.submit(env.client.delete, "/api/users/deleteUser").result(timeout=5)
+            assert closure.status_code == 200, closure.text
+        finally:
+            resume.set()
+        rejected = submission.result(timeout=10)
+
+    assert rejected.status_code == 422, rejected.text
+    assert rejected.json()["message"] == "影像源文件不存在或不可访问"
+    assert not asyncio.run(worker(env, Containers()).run_once())
+
+
+def test_postgres_area_scan_blocks_account_closure_without_queuing_inference(inference_env, monkeypatch):
+    from services.identification import raster
+
+    env = inference_env
+    monkeypatch.setattr(storage, "IMAGE_DIR", env.root)
+    result_id, _, _ = _seed_legacy_result(env, status="SUCCEEDED")
+    result = env.client.get(f"{RESULTS}/{result_id}").json()["data"]
+    scan_started, resume = Event(), Event()
+    summarize = raster.summarize_classification_area_m2
+
+    def slow_scan(*args):
+        scan_started.set()
+        assert resume.wait(10)
+        return summarize(*args)
+
+    monkeypatch.setattr(raster, "summarize_classification_area_m2", slow_scan)
+    with ThreadPoolExecutor(max_workers=2) as requests:
+        areas = requests.submit(env.client.post, f"{RESULTS}/{result_id}/areas", params={
+            "identity_sha256": result["identity_sha256"],
+        })
+        try:
+            assert scan_started.wait(10)
+            closure = requests.submit(env.client.delete, "/api/users/deleteUser").result(timeout=5)
+            assert closure.status_code == 409, closure.text
+        finally:
+            resume.set()
+        calculated = areas.result(timeout=10)
+
+    assert calculated.status_code == 200, calculated.text
+    assert calculated.json()["data"]["class_area_m2"][1] > 0
+    assert not asyncio.run(worker(env, Containers()).run_once())
+    assert env.client.delete("/api/users/deleteUser").status_code == 200

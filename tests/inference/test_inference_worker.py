@@ -390,6 +390,64 @@ def test_changed_input_fails_without_running_container(inference_env):
     assert not list((env.root / "jobs").iterdir())
 
 
+@pytest.mark.parametrize("binary", [False, True], ids=["identification", "binary-change"])
+@pytest.mark.parametrize("change", ["missing-before-copy", "replaced-during-copy", "deleted-after-validation"])
+def test_worker_uses_only_a_verified_input_copy(inference_env, monkeypatch, binary, change):
+    from tests.support import binary_change
+
+    env = inference_env
+    if binary:
+        model = binary_change.register_binary(env)
+        task = binary_change.submit(env, {**binary_change.pair(env), "model_id": model["model_id"]})
+        endpoint = f"{binary_change.TASKS}/{task['task_id']}"
+        runtime = binary_change.BinaryContainers()
+        runner = binary_change.consumer(env, runtime)
+    else:
+        result_id = submit(env, register(env))
+        endpoint = f"/api/identification-results/{result_id}"
+        runtime = Containers()
+        runner = worker(env, runtime)
+
+    if change == "missing-before-copy":
+        env.source.unlink()
+    elif change == "replaced-during-copy":
+        original_copy = shutil.copyfile
+
+        def replace_during_copy(source, target, *args, **kwargs):
+            if Path(source) != env.source:
+                return original_copy(source, target, *args, **kwargs)
+            with Path(source).open("rb", buffering=0) as original, Path(target).open("wb") as copy:
+                copy.write(original.read(4))
+                # In-place overwrite leaves the copier reading from the same open file.
+                Path(source).write_bytes(b"replacement content")
+                original.seek(4)
+                copy.write(original.read())
+            return target
+
+        monkeypatch.setattr(shutil, "copyfile", replace_during_copy)
+    else:
+        original_validate = runtime.validate
+
+        def remove_source_then_predict(*args, **kwargs):
+            env.source.unlink()
+            return original_validate(*args, **kwargs)
+
+        monkeypatch.setattr(runtime, "validate", remove_source_then_predict)
+
+    assert asyncio.run(runner.run_once())
+    response = env.client.get(endpoint)
+    assert response.status_code == 200, response.text
+    task = response.json()["data"]
+    if change == "deleted-after-validation":
+        assert task["status"] == "SUCCEEDED" and runtime.started.is_set()
+    else:
+        code = "WORKER_ERROR" if not binary and change == "missing-before-copy" else "INPUT_CHANGED"
+        assert task["status"] == "FAILED"
+        assert task["failure"]["code"] == code
+        assert not runtime.started.is_set()
+    assert not list((env.root / "jobs").iterdir())
+
+
 @pytest.mark.parametrize("failure", ["acknowledgement", "cancellation"])
 def test_committed_inference_success_survives_lost_acknowledgement(inference_env, failure):
     from sqlalchemy.ext.asyncio import AsyncSession

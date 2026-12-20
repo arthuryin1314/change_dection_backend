@@ -15,6 +15,8 @@ from sqlalchemy import (
     Index,
 )
 
+from sqlalchemy.orm import Mapped, mapped_column
+
 from models.Base import Base
 
 
@@ -44,7 +46,7 @@ class ChangeResult(Base):
         ),
     )
 
-    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     request_id = Column(String(36), nullable=False)
     user_id = Column(
         BigInteger,
@@ -68,7 +70,7 @@ class ChangeResult(Base):
     analysis_identity_sha256 = Column(String(64))
     analysis_metadata = Column(JSON)
     status = Column(String(16), nullable=False)
-    lease_owner = Column(String(128), nullable=False)
+    lease_owner: Mapped[str] = mapped_column(String(128), nullable=False)
     started_at = Column(DateTime(timezone=True), nullable=False)
     heartbeat_at = Column(DateTime(timezone=True), nullable=False)
     completed_at = Column(DateTime(timezone=True))
@@ -121,20 +123,20 @@ class ChangeRequest(Base):
         Index("ix_change_requests_result", "change_result_id"),
     )
 
-    id = Column(BigInteger, primary_key=True, autoincrement=True)
-    user_id = Column(
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
         BigInteger,
         ForeignKey("user_info.id", ondelete="CASCADE"),
         nullable=False,
     )
-    request_id = Column(String(36), nullable=False)
-    request_fingerprint = Column(String(64), nullable=False)
-    change_result_id = Column(
+    request_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    request_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
+    change_result_id: Mapped[int] = mapped_column(
         BigInteger,
         ForeignKey("change_results.id", ondelete="CASCADE"),
         nullable=False,
     )
-    retry_of_request_id = Column(String(36))
+    retry_of_request_id: Mapped[str | None] = mapped_column(String(36))
     created_at = Column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),

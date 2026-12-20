@@ -10,7 +10,9 @@ from typing import BinaryIO
 from uuid import uuid4
 
 from schemas.image.upload_id import UploadId, disk_upload_id
-from services.image.errors import WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError
+from services.image.errors import (
+    WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError, WorkflowRecordCorruptError,
+)
 from services.image.storage import UPLOAD_DIR
 
 
@@ -43,12 +45,17 @@ def save_session(upload_id: UploadId, meta: dict) -> None:
 
 def load_session(upload_id: UploadId) -> dict:
     meta_file = session_dir(upload_id) / SESSION_META_FILE
-    if not meta_file.exists():
-        raise WorkflowNotFoundError("上传会话不存在")
     try:
-        return json.loads(meta_file.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        raise RuntimeError("上传会话损坏") from exc
+        meta = json.loads(meta_file.read_text(encoding="utf-8"))
+    except FileNotFoundError as exc:
+        raise WorkflowNotFoundError("上传会话不存在") from exc
+    except OSError as exc:
+        raise RuntimeError("无法读取上传会话") from exc
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise WorkflowRecordCorruptError("上传会话损坏") from exc
+    if not isinstance(meta, dict):
+        raise WorkflowRecordCorruptError("上传会话损坏")
+    return meta
 
 
 def _chunk_path(chunks_dir: Path, index: int) -> Path:

@@ -1,30 +1,38 @@
 """Web-side runtime for model resolution and inference queuing."""
 import asyncio
 from datetime import datetime, timezone
-from pathlib import Path
 from time import monotonic
 from uuid import uuid4
 
+from crud.accounts.users import get_user_by_id
 from crud.identification import results as crud_results
-from crud.image import records as crud_images
 from crud.inference import jobs as crud_jobs
 from crud.model.catalog import lock_model_and_get_version
 from schemas.model.manifest import ModelManifest
+from services.image.errors import WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError
+from services.image.inputs import PreparedInput, lock_inputs, prepare_inputs
 from services.identification.errors import IdentificationConflictError, IdentificationInvalidError, IdentificationNotFoundError
 from services.identification.identity import ResultIdentity
 from utils.web.errors import InferenceUnavailableError
 from utils.gis.classification_storage import is_stored_classification_reusable
-from utils.content_hash import resolve_content_sha256
-from utils.result_source import result_source_snapshot
 
 
 class QueuedInferenceRuntime:
     async def submit(self, db, image_id, model_id, user_id):
-        image = await crud_images.get_image_by_id(db, image_id, user_id)
-        if image is None:
-            raise IdentificationNotFoundError("影像不存在")
+        try:
+            prepared = await prepare_inputs(db, user_id, (image_id,))
+            if await get_user_by_id(db, user_id, lock=True) is None:
+                raise IdentificationNotFoundError("用户不存在")
+            (image,) = await lock_inputs(db, user_id, prepared)
+        except WorkflowNotFoundError as exc:
+            raise IdentificationNotFoundError(str(exc)) from exc
+        except WorkflowInputError as exc:
+            raise IdentificationInvalidError(str(exc)) from exc
+        except WorkflowConflictError as exc:
+            raise IdentificationConflictError(str(exc)) from exc
         model, version = await self.resolve_model(db, model_id)
-        row, job = await self.stage(db, image, model, version, user_id)
+        await crud_results.lock_classification_staging(db, user_id)
+        row, job = await self.stage(db, image, model, version, user_id, prepared[0])
         await db.commit()
         return row, job
 
@@ -42,35 +50,35 @@ class QueuedInferenceRuntime:
             raise IdentificationInvalidError(message)
         return model, version
 
-    async def stage(self, db, image, model, version, user_id):
+    async def stage(self, db, image, model, version, user_id, source: PreparedInput):
         """Reuse or queue one classification in the caller's transaction."""
-        if not image.img_path or not Path(image.img_path).is_file():
-            raise IdentificationInvalidError("影像源文件不存在或不可访问")
         manifest = ModelManifest.model_validate(version.manifest)
-        image_hash = await asyncio.to_thread(resolve_content_sha256, image.img_path)
         # Immutable package identity covers the entire input/normalization and
         # spatial contract (bands, dtype, size divisor, tile, overlap, mapping).
         parameters = {"tile_size": manifest.tile_size, "overlap": manifest.overlap,
                       "model_version_id": version.id, "package_sha256": version.package_sha256}
-        identity = ResultIdentity(user_id, image_hash.sha256, version.weight_sha256, parameters, pipeline_version="rs-runner/v1")
+        identity = ResultIdentity(user_id, source.sha256, version.weight_sha256, parameters, pipeline_version="rs-runner/v1")
         now, result_id = datetime.now(timezone.utc), uuid4().hex
-        snapshot = result_source_snapshot(image.id, image.image_name, model.id, model.model_name)
-        snapshot["model"]["version_id"] = version.id
-        snapshot["model"]["version"] = version.version
-        snapshot["model"].update(image_digest=version.image_digest,
-                                  code_config_sha256=version.code_config_sha256,
-                                  weight_sha256=version.weight_sha256,
-                                  package_sha256=version.package_sha256)
+        snapshot = {
+            "image": {"id": image.id, "name": image.image_name},
+            "model": {
+                "id": model.id, "name": model.model_name, "version_id": version.id, "version": version.version,
+                "image_digest": version.image_digest, "code_config_sha256": version.code_config_sha256,
+                "weight_sha256": version.weight_sha256, "package_sha256": version.package_sha256,
+            },
+        }
         row = await crud_results.stage_queued_result(
             db, result_id=result_id, user_id=user_id, image_id=image.id,
-            source_snapshot=snapshot, identity_sha256=identity.sha256(), image_content_sha256=image_hash.sha256,
+            source_snapshot=snapshot, identity_sha256=identity.sha256(), image_content_sha256=source.sha256,
             weight_content_sha256=version.weight_sha256, inference_parameters=parameters,
             classification_scheme_version=identity.classification_scheme_version, pipeline_version=identity.pipeline_version,
             grid_policy_version=identity.grid_policy_version, now=now,
         )
+        if row is None:
+            raise IdentificationConflictError("识别结果已更新，请重新提交")
         job = await crud_jobs.get_classification_job(db, row.id)
         if job is None:
-            job = crud_jobs.add_job(db, version.id, str(Path(image.img_path).resolve()), result_id=row.id)
+            job = crud_jobs.add_job(db, version.id, str(source.path), result_id=row.id)
         elif job.cleanup_pending:
             raise IdentificationConflictError("上次推理任务尚未完成清理，请等待 Worker 恢复后重试")
         elif job.can_retry or (
@@ -80,7 +88,7 @@ class QueuedInferenceRuntime:
                 )
             )
         ):
-            job.requeue(version_id=version.id, image_path=str(Path(image.img_path).resolve()))
+            job.requeue(version_id=version.id, image_path=str(source.path))
             crud_results.reset_queued_result(row)
         return row, job
 

@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import exists, or_, select, update
+from sqlalchemy import exists, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -89,6 +89,13 @@ async def get_registry_source(
     version = await db.get(SystemModelVersion, version_id)
     model = await db.get(SystemModel, model_id)
     return version, model
+
+
+async def lock_classification_staging(db: AsyncSession, user_id: int) -> None:
+    # Keep staging in period order from overlapping history's sorted batch deletion.
+    await db.execute(select(func.pg_advisory_xact_lock(
+        func.hashtextextended(f"classification-staging:{user_id}", 0),
+    )))
 
 
 async def stage_queued_result(
@@ -248,3 +255,19 @@ async def expire_processing_results_without_job(db: AsyncSession, *, now: dateti
     )
     result = await db.execute(statement)
     return result.rowcount
+
+
+async def has_unfinished_classification(db: AsyncSession, user_id: int) -> bool:
+    return await db.scalar(select(ClassificationResult.id).where(
+        ClassificationResult.user_id == user_id,
+        or_(ClassificationResult.status == PROCESSING, exists().where(
+            InferenceJob.result_id == ClassificationResult.id,
+            InferenceJob.finished_at.is_(None),
+        )),
+    ).limit(1)) is not None
+
+
+async def try_area_guard(db: AsyncSession, user_id: int, *, scanning: bool) -> bool:
+    key = func.hashtextextended(f"classification-area:{user_id}", 0)
+    lock = func.pg_try_advisory_xact_lock_shared if scanning else func.pg_try_advisory_xact_lock
+    return bool(await db.scalar(select(lock(key))))

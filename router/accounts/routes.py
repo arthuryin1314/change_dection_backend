@@ -35,7 +35,12 @@ from crud.accounts.users import (
 )
 from models.sms_verification import PasswordResetAuthorization
 from models.users import User
-from router.accounts.account_closure import close_account
+from services.accounts.account_closure import (
+    AccountClosureBlockedError,
+    AccountClosureFailedError,
+    AccountNotFoundError,
+    close_account,
+)
 from services.accounts.password_reset import AUTHORIZATION_SECONDS, issue_password_reset_authorization, reset_token_digest
 from services.sms.verification import (
     SmsContext,
@@ -432,5 +437,12 @@ async def delete_user(
     current_user=Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    data = await close_account(db, current_user.id)
+    try:
+        data = await close_account(db, current_user.id)
+    except AccountNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except AccountClosureBlockedError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except AccountClosureFailedError as exc:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc)) from exc
     return success_response(message='注销成功', data=data)

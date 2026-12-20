@@ -7,8 +7,9 @@ from uuid import uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from crud.accounts.users import get_user_by_id
 from crud.change import results as crud_results
-from crud.image import records as crud_images
+from crud.identification.results import lock_classification_staging
 from models.change_results import ChangeResult
 from schemas.change.contracts import CreateChangeResultRequest, RetryChangeResultRequest
 from schemas.change.status import FAILED
@@ -20,6 +21,8 @@ from schemas.change.errors import (
 from services.change.errors import ChangeResultError
 from services.change.orchestration import schedule_change_orchestration
 from services.change.results import get_current_result
+from services.image.errors import WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError
+from services.image.inputs import PreparedInput, lock_inputs, prepare_inputs
 from schemas.change.versions import (
     CALCULATION_VERSION as ANALYSIS_CALCULATION_VERSION,
     GRID_POLICY_VERSION as ANALYSIS_GRID_POLICY_VERSION,
@@ -67,16 +70,19 @@ def _snapshot_metadata(row) -> dict:
 
 
 async def _submitted_registry_inputs(
-    db: AsyncSession, user_id: int, payload: CreateChangeResultRequest, runtime: QueuedInferenceRuntime, *, version_id: int | None = None,
+    db: AsyncSession, user_id: int, model_id: int, prepared: tuple[PreparedInput, ...],
+    runtime: QueuedInferenceRuntime, *, version_id: int | None = None,
 ) -> dict:
-    before = await crud_images.get_image_by_id(db, payload.before_image_id, user_id)
-    after = await crud_images.get_image_by_id(db, payload.after_image_id, user_id)
-    if before is None or after is None:
-        raise ChangeResultError(404, "影像不存在")
-    model, version = await runtime.resolve_model(db, payload.model_id, version_id=version_id)
-    await crud_results.lock_classification_staging(db, user_id)
-    before_result, _ = await runtime.stage(db, before, model, version, user_id)
-    after_result, _ = await runtime.stage(db, after, model, version, user_id)
+    try:
+        before, after = await lock_inputs(db, user_id, prepared)
+    except WorkflowNotFoundError as exc:
+        raise ChangeResultError(404, str(exc)) from exc
+    except WorkflowConflictError as exc:
+        raise ChangeResultError(409, str(exc)) from exc
+    model, version = await runtime.resolve_model(db, model_id, version_id=version_id)
+    await lock_classification_staging(db, user_id)
+    before_result, _ = await runtime.stage(db, before, model, version, user_id, prepared[0])
+    after_result, _ = await runtime.stage(db, after, model, version, user_id, prepared[1])
     return {
         "before_image_id": before.id,
         "after_image_id": after.id,
@@ -135,21 +141,27 @@ async def claim_submission(
     await crud_results.lock_classification_sources(
         db, user_id, (*staged_ids, before_result_id, after_result_id), staged=True,
     )
-    created = await crud_results.try_insert_processing_result(
-        db,
-        request_id=request_id,
-        preparation_key=preparation_key,
-        submitted_inputs=submitted_inputs,
-        source_model_id=None if "version_id" in submitted_inputs.get("model", {}) else submitted_inputs["model_id"],
-        user_id=user_id,
-        owner=owner,
-        now=now,
-        before_result_id=before_result_id,
-        before_identity_sha256=before_identity_sha256,
-        after_result_id=after_result_id,
-        after_identity_sha256=after_identity_sha256,
-    )
-    row = created if created is not None else await crud_results.get_processing_result(db, user_id, preparation_key)
+    for _ in range(2):
+        created = await crud_results.try_insert_processing_result(
+            db,
+            request_id=request_id,
+            preparation_key=preparation_key,
+            submitted_inputs=submitted_inputs,
+            source_model_id=None if "version_id" in submitted_inputs.get("model", {}) else submitted_inputs["model_id"],
+            user_id=user_id,
+            owner=owner,
+            now=now,
+            before_result_id=before_result_id,
+            before_identity_sha256=before_identity_sha256,
+            after_result_id=after_result_id,
+            after_identity_sha256=after_identity_sha256,
+        )
+        row = created if created is not None else await crud_results.get_processing_result(db, user_id, preparation_key)
+        # The existing request can finish between the INSERT conflict and the lookup.
+        if row is not None:
+            break
+    else:
+        raise ChangeResultError(409, "变化分析状态已更新，请重新提交")
 
     inserted_binding = await crud_results.try_insert_request_binding(
         db,
@@ -204,15 +216,9 @@ async def _claim(
             after_identity_sha256=after_identity_sha256,
         )
     except crud_results.ClassificationSourceUnavailable as exc:
-        await db.rollback()
         raise ChangeResultError(409, str(exc), {"request_id": request_id, "error_code": INPUT_VERSION_UNAVAILABLE}) from exc
     if claim.request_conflict:
-        await db.rollback()
-        raise ChangeResultError(
-            409,
-            "request_id 已用于另一组变化分析输入",
-            {"request_id": request_id, "error_code": REQUEST_ID_CONFLICT},
-        )
+        raise _request_conflict(request_id)
     await db.commit()
     if claim.should_start:
         schedule_change_orchestration(
@@ -223,6 +229,54 @@ async def _claim(
     return claim.row
 
 
+def _request_conflict(request_id: str) -> ChangeResultError:
+    return ChangeResultError(
+        409, "request_id 已用于另一组变化分析输入",
+        {"request_id": request_id, "error_code": REQUEST_ID_CONFLICT},
+    )
+
+
+async def _lock_submission_account(db: AsyncSession, user_id: int) -> None:
+    if await get_user_by_id(db, user_id, lock=True) is None:
+        raise ChangeResultError(404, "用户不存在")
+
+
+async def _prepare_change_inputs(db: AsyncSession, user_id: int, payload: CreateChangeResultRequest):
+    try:
+        return await prepare_inputs(db, user_id, (payload.before_image_id, payload.after_image_id))
+    except WorkflowNotFoundError as exc:
+        raise ChangeResultError(404, str(exc)) from exc
+    except WorkflowInputError as exc:
+        raise ChangeResultError(422, str(exc)) from exc
+    except WorkflowConflictError as exc:
+        raise ChangeResultError(409, str(exc)) from exc
+
+
+async def _replay_submission(
+    db: AsyncSession, user_id: int, request_id: str, *, payload: CreateChangeResultRequest | None = None,
+    retry_of_request_id: str | None = None,
+) -> ChangeResult | None:
+    bound = await crud_results.get_bound_submission(db, request_id, user_id, lock=True)
+    if bound is None:
+        return None
+    binding, row = bound
+    if payload is not None:
+        fingerprint = _request_fingerprint(payload)
+        if binding.request_fingerprint != fingerprint:
+            if not (
+                binding.request_fingerprint.startswith("legacy:")
+                and row.before_image_id == payload.before_image_id
+                and row.after_image_id == payload.after_image_id
+                and row.source_model_id == payload.model_id
+            ):
+                raise _request_conflict(request_id)
+            crud_results.set_request_fingerprint(binding, fingerprint)
+    elif binding.retry_of_request_id != retry_of_request_id:
+        raise _request_conflict(request_id)
+    await db.commit()
+    return row
+
+
 async def create_change_result(
     db: AsyncSession,
     user_id: int,
@@ -230,43 +284,29 @@ async def create_change_result(
     runtime: QueuedInferenceRuntime,
 ) -> ChangeResult:
     request_id = str(payload.request_id)
-    fingerprint = _request_fingerprint(payload)
-    binding = await crud_results.get_request_binding(db, request_id, user_id)
-    if binding is not None:
-        if binding.request_fingerprint == fingerprint:
-            row = await crud_results.get_by_id(db, binding.change_result_id)
-        elif binding.request_fingerprint.startswith("legacy:"):
-            row = await crud_results.get_by_id(db, binding.change_result_id)
-            matching_inputs = (
-                row.before_image_id == payload.before_image_id
-                and row.after_image_id == payload.after_image_id
-                and row.source_model_id == payload.model_id
-            )
-            if not matching_inputs:
-                raise ChangeResultError(
-                    409,
-                    "request_id 已用于另一组变化分析输入",
-                    {"request_id": request_id, "error_code": REQUEST_ID_CONFLICT},
-                )
-            crud_results.set_request_fingerprint(binding, fingerprint)
-            await db.commit()
-        else:
-            raise ChangeResultError(
-                409,
-                "request_id 已用于另一组变化分析输入",
-                {"request_id": request_id, "error_code": REQUEST_ID_CONFLICT},
-            )
-        return row
-    if payload.before_image_id == payload.after_image_id:
-        raise ChangeResultError(422, "请选择两条不同的影像记录")
-    submitted = await _submitted_registry_inputs(db, user_id, payload, runtime)
-    return await _claim(
-        db,
-        request_id=request_id,
-        request_fingerprint=fingerprint,
-        submitted=submitted,
-        user_id=user_id,
-    )
+    try:
+        if await crud_results.get_request_binding(db, request_id, user_id) is not None:
+            await _lock_submission_account(db, user_id)
+            replay = await _replay_submission(db, user_id, request_id, payload=payload)
+            if replay is not None:
+                return replay
+            await db.rollback()
+
+        if payload.before_image_id == payload.after_image_id:
+            raise ChangeResultError(422, "请选择两条不同的影像记录")
+        prepared = await _prepare_change_inputs(db, user_id, payload)
+        await _lock_submission_account(db, user_id)
+        replay = await _replay_submission(db, user_id, request_id, payload=payload)
+        if replay is not None:
+            return replay
+        submitted = await _submitted_registry_inputs(db, user_id, payload.model_id, prepared, runtime)
+        return await _claim(
+            db, request_id=request_id, request_fingerprint=_request_fingerprint(payload),
+            submitted=submitted, user_id=user_id,
+        )
+    except ChangeResultError:
+        await db.rollback()
+        raise
 
 
 async def retry_change_result(
@@ -283,49 +323,54 @@ async def retry_change_result(
             "重试必须使用新的 request_id",
             {"request_id": original_request_id, "error_code": REQUEST_ID_CONFLICT},
         )
-    row = await get_current_result(db, original_request_id, user_id)
-    if row.status != FAILED:
-        raise ChangeResultError(
-            409,
-            "只有失败的变化分析可以重试",
-            {
-                "request_id": original_request_id,
-                "error_code": CHANGE_RESULT_NOT_RETRYABLE,
-            },
+    try:
+        if await crud_results.get_request_binding(db, new_request_id, user_id) is not None:
+            await _lock_submission_account(db, user_id)
+            replay = await _replay_submission(db, user_id, new_request_id, retry_of_request_id=original_request_id)
+            if replay is not None:
+                return replay
+            await db.rollback()
+
+        row = await get_current_result(db, original_request_id, user_id)
+        if row.status != FAILED:
+            raise ChangeResultError(
+                409, "只有失败的变化分析可以重试",
+                {"request_id": original_request_id, "error_code": CHANGE_RESULT_NOT_RETRYABLE},
+            )
+        submitted = dict(row.submitted_inputs)
+        if "before" not in submitted or "after" not in submitted or "model" not in submitted:
+            raise ChangeResultError(
+                409, "原任务没有可重试的冻结输入描述",
+                {"request_id": original_request_id, "error_code": CHANGE_RESULT_NOT_RETRYABLE},
+            )
+        version_id = submitted["model"].get("version_id")
+        if version_id is None:
+            raise ChangeResultError(409, "原任务所用模型版本已不可用，请重新提交")
+        retry_payload = CreateChangeResultRequest(
+            request_id=payload.request_id, before_image_id=submitted["before_image_id"],
+            after_image_id=submitted["after_image_id"], model_id=submitted["model_id"],
         )
-    submitted = dict(row.submitted_inputs)
-    if "before" not in submitted or "after" not in submitted or "model" not in submitted:
-        raise ChangeResultError(
-            409,
-            "原任务没有可重试的冻结输入描述",
-            {
-                "request_id": original_request_id,
-                "error_code": CHANGE_RESULT_NOT_RETRYABLE,
-            },
+        period_refs = {
+            "before_result_id": row.before_result_id, "before_identity_sha256": row.before_identity_sha256,
+            "after_result_id": row.after_result_id, "after_identity_sha256": row.after_identity_sha256,
+        }
+        prepared = await _prepare_change_inputs(db, user_id, retry_payload)
+        await _lock_submission_account(db, user_id)
+        replay = await _replay_submission(db, user_id, new_request_id, retry_of_request_id=original_request_id)
+        if replay is not None:
+            return replay
+        restaged = await _submitted_registry_inputs(
+            db, user_id, retry_payload.model_id, prepared, runtime, version_id=version_id,
         )
-    retry_payload = CreateChangeResultRequest(
-        request_id=payload.request_id,
-        before_image_id=submitted["before_image_id"],
-        after_image_id=submitted["after_image_id"],
-        model_id=submitted["model_id"],
-    )
-    model = submitted["model"]
-    if "version_id" not in model:
-        raise ChangeResultError(409, "原任务所用模型版本已不可用，请重新提交")
-    restaged = await _submitted_registry_inputs(db, user_id, retry_payload, runtime, version_id=model["version_id"])
-    if any(restaged[period]["identity_sha256"] != submitted[period]["identity_sha256"]
-           for period in ("before", "after")):
-        raise ChangeResultError(409, "原任务的影像内容已变化，请重新提交")
-    submitted = {**submitted, "before": restaged["before"], "after": restaged["after"]}
-    return await _claim(
-        db,
-        request_id=new_request_id,
-        request_fingerprint=_request_fingerprint(retry_payload),
-        submitted=submitted,
-        user_id=user_id,
-        retry_of_request_id=original_request_id,
-        before_result_id=row.before_result_id,
-        before_identity_sha256=row.before_identity_sha256,
-        after_result_id=row.after_result_id,
-        after_identity_sha256=row.after_identity_sha256,
-    )
+        if any(restaged[period]["identity_sha256"] != submitted[period]["identity_sha256"]
+               for period in ("before", "after")):
+            raise ChangeResultError(409, "原任务的影像内容已变化，请重新提交")
+        submitted = {**submitted, "before": restaged["before"], "after": restaged["after"]}
+        return await _claim(
+            db, request_id=new_request_id, request_fingerprint=_request_fingerprint(retry_payload),
+            submitted=submitted, user_id=user_id, retry_of_request_id=original_request_id,
+            **period_refs,
+        )
+    except ChangeResultError:
+        await db.rollback()
+        raise

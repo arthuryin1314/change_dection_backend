@@ -21,6 +21,7 @@ from pyproj import CRS
 from affine import Affine
 from rasterio.transform import from_origin
 from shapely.geometry import Polygon, box, shape
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from inference_worker.worker import InferenceWorker
@@ -32,7 +33,7 @@ from tests.acceptance.ticket75_acceptance import REFERENCE, RESULTS
 from tests.acceptance.ticket78_acceptance import verify_vector
 from tests.support.binary_change import BinaryContainers, TASKS, consumer, pair, register_binary, submit
 from tests.support.worker_fixtures import GPU_IMAGE, gpu_config
-from tests.support.inference import switch_owner
+from tests.support.inference import switch_owner, wait_for_blocked_request
 from tests.support.postgres import POSTGRES_MARKS
 
 
@@ -81,6 +82,35 @@ def concurrent_submissions(env, request):
     for response in responses:
         assert response.status_code == 202, response.text
     return [response.json()["data"] for response in responses]
+
+
+def test_binary_submission_rejects_input_replaced_while_waiting_for_account_lock(inference_env):
+    from crud.accounts.users import get_user_by_id
+
+    env = inference_env
+    request = {**pair(env), "model_id": register_binary(env)["model_id"]}
+    replacement = env.root / "replacement.tif"
+    shutil.copyfile(env.source, replacement)
+
+    async def replace_while_waiting():
+        async with env.sessions() as db:
+            await get_user_by_id(db, env.user.id, lock=True)
+            blocker = await db.scalar(text("SELECT pg_backend_pid()"))
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                submitted = pool.submit(env.client.post, TASKS, json=request)
+                try:
+                    await asyncio.to_thread(wait_for_blocked_request, env, blocker, submitted)
+                    await db.execute(text("UPDATE images SET img_path=:path WHERE id=:id"), {
+                        "path": str(replacement), "id": env.image_id,
+                    })
+                    await db.commit()
+                finally:
+                    await db.rollback()
+                return submitted.result(timeout=10)
+
+    submitted = asyncio.run(replace_while_waiting())
+    assert submitted.status_code == 409, submitted.text
+    assert submit(env, request)["status"] == "QUEUED"
 
 
 def test_binary_task_submission_is_owner_scoped_ordered_and_durable(inference_env):

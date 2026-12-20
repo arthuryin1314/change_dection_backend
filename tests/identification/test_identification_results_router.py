@@ -63,6 +63,11 @@ class FakeDatabase:
         self.rolled_back = True
 
 
+@pytest.fixture(autouse=True)
+def available_area_guard(monkeypatch):
+    monkeypatch.setattr(crud_results, "try_area_guard", AsyncMock(return_value=True))
+
+
 def _make_client(db=None, current_user=None):
     database = db or FakeDatabase()
     user = current_user if current_user is not None else SimpleNamespace(id=7, is_admin=True)
@@ -362,16 +367,21 @@ def test_history_lists_saved_results_and_reads_detail_without_writing(tmp_path):
 
 
 def test_history_with_removed_model_keeps_saved_result_and_cannot_rerun(tmp_path):
+    from services.inference import queue
     from utils.web.exception_handler import register_exception_handlers
 
     client, db = _make_client()
     register_exception_handlers(client.app)
     row = _stored_result(tmp_path)
     row.source_model_id = None
+    image, _ = _sources(tmp_path)
+    image.boundary_files = []
     with patch.object(crud_results, "list_succeeded_history", new=AsyncMock(return_value=([row], 1))), patch.object(
         crud_results, "get_succeeded_history_by_id", new=AsyncMock(return_value=row),
     ), patch.object(
-        crud_images, "get_image_by_id", new=AsyncMock(return_value=SimpleNamespace(id=1)),
+        crud_images, "get_image_by_id", new=AsyncMock(return_value=image),
+    ), patch.object(
+        queue, "get_user_by_id", new=AsyncMock(return_value=SimpleNamespace(id=7)),
     ):
         listing = client.get("/api/identification-results/history").json()["data"]
         detail = client.get("/api/identification-results/history/result-1").json()["data"]

@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 from threading import Event
+from time import monotonic, sleep
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -114,6 +115,21 @@ def switch_owner(env):
         )
         env.user.id = cursor.fetchone()[0]
     env.user.is_admin = False
+
+
+def wait_for_blocked_request(env, blocker_pid, response):
+    deadline = monotonic() + 5
+    with env.connection.cursor() as cursor:
+        while monotonic() < deadline:
+            cursor.execute(
+                "SELECT pid FROM pg_stat_activity WHERE datname = current_database() AND %s = ANY(pg_blocking_pids(pid))",
+                (blocker_pid,),
+            )
+            if cursor.fetchone() is not None:
+                return
+            assert not response.done(), "并发请求应等待持锁事务"
+            sleep(0.02)
+    pytest.fail("PostgreSQL 中未观察到请求等待持锁事务")
 
 
 def register(env, *, case="success", paired=False, version="1.0.0", image_digest=GPU_IMAGE):

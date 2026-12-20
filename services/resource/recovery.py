@@ -9,13 +9,44 @@ from crud.resource.cleanup import lock_history_result_if_present, try_asset_reco
 from schemas.image.upload_id import UploadId
 from services.image import storage, upload_sessions
 from services.image.boundary_files import BOUNDARY_FILENAMES
-from services.image.errors import WorkflowConflictError, WorkflowNotFoundError
+from services.image.errors import (
+    WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError, WorkflowRecordCorruptError,
+)
 from services.resource import cleanup
 
 
 ASSET_CLEANUP_INTERVAL_SECONDS = 60 * 60
 _asset_cleanup_task: asyncio.Task | None = None
 logger = logging.getLogger(__name__)
+_UNRESOLVED_COMMIT_STATUSES = {"prepared", "completing"}
+_OWNER_DEPENDENT_OPERATIONS = {"image_delete", "replacement", "binary_history_delete", "history_delete"}
+
+
+def has_unresolved_account_assets(user_id: int) -> bool:
+    for path in cleanup.OPERATION_DIR.glob("*.json"):
+        try:
+            operation = cleanup.load_operation(path.stem)
+        except WorkflowNotFoundError:
+            continue
+        except (WorkflowRecordCorruptError, WorkflowInputError):
+            logger.warning("无法识别待恢复的清理记录 operation_id=%s", path.stem, exc_info=True)
+            continue
+        if (operation.get("user_id") == user_id and operation.get("kind") in _OWNER_DEPENDENT_OPERATIONS
+                and operation.get("status") in _UNRESOLVED_COMMIT_STATUSES):
+            return True
+
+    for upload_id in upload_sessions.iter_upload_session_ids():
+        try:
+            meta = upload_sessions.load_session(upload_id)
+        except WorkflowNotFoundError:
+            continue
+        except WorkflowRecordCorruptError:
+            logger.warning("无法识别待恢复的上传会话 upload_id=%s", upload_id, exc_info=True)
+            continue
+        if (meta.get("user_id") == user_id and meta.get("status") in _UNRESOLVED_COMMIT_STATUSES
+                and meta.get("ownership_verified") is not True):
+            return True
+    return False
 
 
 async def reconcile_upload_result(db, user_id: int, upload_id: UploadId, meta: dict, operation: str):
@@ -59,6 +90,9 @@ async def reconcile_upload_result(db, user_id: int, upload_id: UploadId, meta: d
     pending_paths, pending_layers = await cleanup.cleanup_unreferenced_assets(db, paths, layers)
     if pending_result:
         if pending_paths or pending_layers:
+            # The durable row has resolved the commit. Remaining assets can be retried independently.
+            meta["ownership_verified"] = True
+            upload_sessions.save_session(upload_id, meta)
             raise WorkflowConflictError("上传会话正在回收未生效的资产")
         for field in ("boundary_dir", "layer_name", *upload_sessions.REPLACED_ASSET_FIELDS):
             meta.pop(field, None)
@@ -78,6 +112,7 @@ async def reconcile_upload_result(db, user_id: int, upload_id: UploadId, meta: d
         if old_layer in pending_layers:
             meta["old_layer_name"] = old_layer
         meta["status"] = "completed"
+    meta.pop("ownership_verified", None)
     upload_sessions.save_session(upload_id, meta)
     if not image and meta["status"] == "completed":
         raise WorkflowConflictError("上传会话结果已不存在")
@@ -112,6 +147,8 @@ async def recover_operation(db, operation_id: str) -> None:
         if status != "cleanup_pending" and await get_user_by_id(db, operation["user_id"], lock=True):
             cleanup.cancel_cleanup(operation_id)
             return
+        await cleanup.finish_cleanup(operation_id, db=db)
+        return
     elif kind in {"binary_history_delete", "history_delete"}:
         if await lock_history_result_if_present(
             db, operation.get("identification_result_ids", []), operation.get("comparison_result_ids", []),

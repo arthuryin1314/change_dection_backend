@@ -29,8 +29,9 @@ async def segment_image(
     current_user=Depends(get_current_user),
     runtime: QueuedInferenceRuntime = Depends(get_inference_runtime),
 ):
+    user_id = current_user.id
     try:
-        png = await segment.segment_image(db, runtime, current_user.id, payload)
+        png = await segment.segment_image(db, runtime, user_id, payload)
         return success_response(message="识别成功", data={
             "image": "data:image/png;base64," + base64.b64encode(png).decode("ascii"), "bbox": payload.bbox,
         })
@@ -43,6 +44,6 @@ async def segment_image(
             "地物识别失败: image_id=%s model_id=%s user_id=%s",
             payload.image_id,
             payload.model_id,
-            current_user.id,
+            user_id,
         )
         raise HTTPException(status_code=500, detail=SEGMENT_FAILURE_DETAIL)

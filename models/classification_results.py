@@ -38,7 +38,7 @@ class ClassificationResult(Base):
         Index("ix_classification_results_user_status", "user_id", "status"),
     )
 
-    id = Column(String(32), primary_key=True)
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
     user_id = Column(
         BigInteger,
         ForeignKey("user_info.id", ondelete="CASCADE"),

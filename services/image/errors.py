@@ -8,3 +8,7 @@ class WorkflowNotFoundError(LookupError):
 
 class WorkflowConflictError(RuntimeError):
     pass
+
+
+class WorkflowRecordCorruptError(RuntimeError):
+    pass
