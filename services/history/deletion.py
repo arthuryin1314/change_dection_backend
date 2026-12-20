@@ -3,9 +3,8 @@ import shutil
 from collections import defaultdict
 from contextlib import nullcontext
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Literal
 
-from pydantic import BaseModel, Field
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
@@ -22,21 +21,6 @@ from utils.security.jwt_utils import create_history_deletion_token, verify_histo
 
 History = Literal["identification", "classification"]
 logger = logging.getLogger(__name__)
-IdentificationId = Annotated[str, Field(strict=True, min_length=1, max_length=32)]
-ComparisonId = Annotated[int, Field(strict=True, gt=0, le=2**63 - 1)]
-BinaryHistoryId = Annotated[str, Field(strict=True, pattern=r"^binary:[0-9a-f]{32}$")]
-
-
-class IdentificationDeletionPreview(BaseModel):
-    result_ids: list[IdentificationId] = Field(min_length=1, max_length=100)
-
-
-class ComparisonDeletionPreview(BaseModel):
-    result_ids: list[ComparisonId | BinaryHistoryId] = Field(min_length=1, max_length=100)
-
-
-class HistoryDeletionConfirmation(BaseModel):
-    confirmation_token: str = Field(min_length=1, max_length=8192)
 
 
 def _snapshot_name(period: str):

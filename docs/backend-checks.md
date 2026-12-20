@@ -10,7 +10,7 @@
 | 无 Torch Web 启停 | `python scripts/verify_torch_free_backend.py --level startup` | 确认解释器中没有 Torch 和 torchvision，在隔离库上进入真实应用 lifespan，访问 `/openapi.json` 并关闭应用。 |
 | 全量 | `python scripts/verify_torch_free_backend.py` | 实际 Web 启停、迁移和 `tests/` 递归回归。只有显式设置 `RUN_CONTAINER_INTEGRATION=1` 且满足专用用例的其他条件时，才执行真实 GPU 容器用例。 |
 
-可以在命令后传入 pytest 参数。定点运行 PostgreSQL 迁移测试的命令是 `python scripts/verify_torch_free_backend.py --level postgres tests/test_history_migration.py -q`。脚本将 pytest 临时目录固定在本轮独立的 `.tmp/check-*` 下，覆盖外部传入的 `--basetemp`，以免 pytest 清空已有目录。pytest 摘要记录通过、失败、跳过及原因，并报告按标签筛除的用例数。脚本另打印每个步骤的状态和未执行原因，失败时返回非零退出码。
+可以在命令后传入 pytest 参数。定点运行 PostgreSQL 迁移测试的命令是 `python scripts/verify_torch_free_backend.py --level postgres tests/history/test_history_migration.py -q`。脚本将 pytest 临时目录固定在本轮独立的 `.tmp/check-*` 下，覆盖外部传入的 `--basetemp`，以免 pytest 清空已有目录。pytest 摘要记录通过、失败、跳过及原因，并报告按标签筛除的用例数。脚本另打印每个步骤的状态和未执行原因，失败时返回非零退出码。
 
 ## 测试目录
 

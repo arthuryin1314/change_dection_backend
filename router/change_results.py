@@ -22,15 +22,9 @@ from config.db_config import get_db
 from crud import change_results as crud_results
 from crud.image import records as crud_images
 from services import change_orchestration
-from services.change_orchestration import schedule_change_orchestration
+from services.change_orchestration import artifact_root, schedule_change_orchestration
 from services.change_report import ReportError, build_change_report
 from services.classification_change_vector_export import export_classification_change_vector
-from services.history_deletion import (
-    ComparisonDeletionPreview,
-    HistoryDeletionConfirmation,
-    confirm_history_deletion,
-    preview_history_deletion,
-)
 from services.inference_runtime import get_inference_runtime
 from services.queued_inference import QueuedInferenceRuntime
 from utils.change_result_errors import (
@@ -289,10 +283,6 @@ def _serialize_artifacts(row) -> dict | None:
     return {"artifact_version": metadata.get("artifact_version"), **result}
 
 
-def _artifact_root() -> Path:
-    return Path(os.environ.get("CHANGE_RESULT_ARTIFACT_DIR", "uploads/change_result_artifacts"))
-
-
 def _artifact_path(row, artifact_name: str) -> tuple[Path, str]:
     metadata = getattr(row, "artifact_metadata", None)
     if not isinstance(metadata, dict):
@@ -309,7 +299,7 @@ def _artifact_path(row, artifact_name: str) -> tuple[Path, str]:
     )
     if item is None:
         raise HTTPException(status_code=404, detail="变化结果 artifact 不存在")
-    root = _artifact_root().resolve()
+    root = artifact_root().resolve()
     path = (root / str(row.id) / artifact_name).resolve()
     if path.parent != (root / str(row.id)).resolve() or not path.is_file():
         raise HTTPException(status_code=404, detail="变化结果 artifact 文件不存在")
@@ -333,7 +323,7 @@ def _download_artifact_paths(row) -> list[tuple[str, Path]]:
     metadata = getattr(row, "artifact_metadata", None)
     if not isinstance(metadata, dict) or metadata.get("artifact_version") is None:
         raise HTTPException(status_code=404, detail="该变化结果没有可下载的 artifact（legacy 结果）")
-    root = _artifact_root().resolve()
+    root = artifact_root().resolve()
     result_directory = (root / str(row.id)).resolve()
     if result_directory.parent != root:
         raise HTTPException(status_code=404, detail="变化结果 artifact 不存在")
@@ -363,7 +353,7 @@ def _download_artifact_paths(row) -> list[tuple[str, Path]]:
 
 def _zip_download_response(row) -> FileResponse:
     paths = _download_artifact_paths(row)
-    root = _artifact_root().resolve()
+    root = artifact_root().resolve()
     root.mkdir(parents=True, exist_ok=True)
     file_descriptor, archive_name = tempfile.mkstemp(
         prefix=f".change-result-{row.id}-",
@@ -478,29 +468,6 @@ async def list_unified_history(
     })
 
 
-@router.post("/history/delete-preview")
-async def preview_comparison_history_deletion(
-    payload: ComparisonDeletionPreview,
-    db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_user)],
-):
-    data = await preview_history_deletion(db, current_user.id, "classification", payload.result_ids)
-    return api_response(200, "删除预览成功", data)
-
-
-@router.post("/history/delete-confirm")
-async def delete_comparison_history(
-    payload: HistoryDeletionConfirmation,
-    db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_user)],
-):
-    data = await confirm_history_deletion(
-        db, current_user.id, "classification", payload.confirmation_token,
-        (_artifact_root(), change_orchestration.SNAPSHOT_ROOT),
-    )
-    return api_response(200, "删除已处理", data)
-
-
 @router.get("/history/{result_id}/report.pdf")
 async def get_change_history_report(
     result_id: int,
@@ -586,7 +553,7 @@ async def download_classification_change_vector(
     await db.rollback()
 
     def make_download() -> FileResponse:
-        root = _artifact_root().resolve()
+        root = artifact_root().resolve()
         directory = (root / str(result_id)).resolve()
         raster_path = (directory / filename).resolve()
         if directory.parent != root or raster_path.parent != directory or not raster_path.is_file():

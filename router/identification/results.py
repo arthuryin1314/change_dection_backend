@@ -5,7 +5,6 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.responses import FileResponse
@@ -20,19 +19,12 @@ from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 from models.inference_jobs import InferenceJob
 from models.system_models import SystemModel, SystemModelVersion
-from models.users import User
 
 from config.db_config import get_db
 from crud.identification import results as crud_results
 from crud.image import records as crud_images
 from crud import ml_models as crud_ml_models
 from schemas.identification.contracts import CreateIdentificationResultRequest
-from services.history_deletion import (
-    HistoryDeletionConfirmation,
-    IdentificationDeletionPreview,
-    confirm_history_deletion,
-    preview_history_deletion,
-)
 from services.inference_runtime import get_inference_runtime
 from services.queued_inference import QueuedInferenceRuntime
 from schemas.identification.status import PROCESSING, SUCCEEDED
@@ -54,9 +46,6 @@ from utils.web.response import api_response
 
 router = APIRouter(prefix="/api/identification-results", tags=["identification-results"])
 logger = logging.getLogger(__name__)
-RESULT_STORAGE_ROOT = Path(
-    os.environ.get("CLASSIFICATION_RESULT_DIR", "uploads/classification_results")
-)
 # Rasterio/GDAL can make large temporary allocations while reading a result.
 # Keep result reads serial so concurrent area, render and export requests cannot exhaust
 # or destabilize the Uvicorn worker at the same time.
@@ -261,28 +250,6 @@ async def list_identification_history(
             "page_size": page_size,
         },
     )
-
-
-@router.post("/history/delete-preview")
-async def preview_identification_history_deletion(
-    payload: IdentificationDeletionPreview,
-    db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_user)],
-):
-    data = await preview_history_deletion(db, current_user.id, "identification", payload.result_ids)
-    return api_response(200, "删除预览成功", data)
-
-
-@router.post("/history/delete-confirm")
-async def delete_identification_history(
-    payload: HistoryDeletionConfirmation,
-    db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_user)],
-):
-    data = await confirm_history_deletion(
-        db, current_user.id, "identification", payload.confirmation_token, (RESULT_STORAGE_ROOT,),
-    )
-    return api_response(200, "删除已处理", data)
 
 
 @router.get("/history/{result_id}")

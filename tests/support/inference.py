@@ -34,6 +34,7 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
     from router.identification import segment
     from router import binary_change_tasks, change_results, ml_models
     from router.accounts import routes as accounts
+    from router.history import routes as history
     from services.resource import cleanup
     from utils.security.get_user_by_token import get_current_user
     from utils.model_asset_storage import LocalModelAssetStore, get_model_asset_store
@@ -74,7 +75,7 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
     from utils.web.exception_handler import register_exception_handlers
     register_exception_handlers(application)
     for router in (ml_models.router, identification_results.router, segment.router,
-                   binary_change_tasks.router, change_results.router, accounts.router):
+                   binary_change_tasks.router, change_results.router, history.router, accounts.router):
         application.include_router(router)
 
     async def db():
@@ -89,15 +90,13 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
     artifact_root = tmp_path / "artifacts"
     monkeypatch.setenv("CHANGE_RESULT_ARTIFACT_DIR", str(artifact_root))
     monkeypatch.setattr(cleanup, "OPERATION_DIR", tmp_path / "operations")
-    original_root = identification_results.RESULT_STORAGE_ROOT
-    identification_results.RESULT_STORAGE_ROOT = tmp_path / "results"
+    monkeypatch.setattr(history, "RESULT_STORAGE_ROOT", tmp_path / "results")
     try:
         with TestClient(application) as client:
             yield SimpleNamespace(connection=connection, client=client, sessions=sessions, store=store,
                                   source=source, image_id=image_id, root=tmp_path, user=user,
                                   binary_root=artifact_root / "binary-change")
     finally:
-        identification_results.RESULT_STORAGE_ROOT = original_root
         asyncio.run(async_engine.dispose())
         engine.dispose()
         with connection.cursor() as cursor:

@@ -28,7 +28,7 @@
 
 ```powershell
 & E:/anaconda3/envs/change-detection-web/python.exe -X utf8 scripts/verify_torch_free_backend.py `
-    tests/test_history_deletion_postgres.py `
+    tests/history/test_history_deletion_postgres.py `
     tests/test_binary_change_tasks.py `
     tests/test_binary_worker.py `
     tests/test_binary_artifacts.py `

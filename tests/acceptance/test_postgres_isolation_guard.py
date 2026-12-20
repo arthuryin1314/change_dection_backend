@@ -8,7 +8,7 @@ import pytest
 
 
 ROOT = Path(__file__).resolve().parents[2]
-TARGETS = ["tests", "tests/test_history_migration.py"]
+TARGETS = ["tests", "tests/history/test_history_migration.py"]
 DATABASE = "torch_free_check_0123456789abcdef0123456789abcdef"
 RUN_ID = "00112233445566778899aabbccddeeff"
 URL = f"postgresql+asyncpg://test:sentinel-password@test.invalid:5432/{DATABASE}"
@@ -114,7 +114,7 @@ def test_pytest_refuses_postgres_routing_from_dotenv_before_collection(tmp_path,
     for key in ("PGHOSTADDR", "PGSERVICE", "GUARD_PROBE_DATABASE", "GUARD_PROBE_MARKER"):
         environment.pop(key, None)
     result = subprocess.run(
-        [sys.executable, "-X", "utf8", "-c", COLLECTION_PROBE, "tests/test_history_migration.py"],
+        [sys.executable, "-X", "utf8", "-c", COLLECTION_PROBE, "tests/history/test_history_migration.py"],
         cwd=ROOT, env=environment, capture_output=True, text=True, encoding="utf-8", timeout=30,
     )
     assert result.returncode == pytest.ExitCode.USAGE_ERROR, result.stdout + result.stderr

@@ -16,6 +16,7 @@ from models import sms_verification as sms_verification_metadata  # noqa: E402, 
 from router.accounts import routes as accounts
 from utils.web.exception_handler import register_exception_handlers
 from router.image import routes as images
+from router.history import routes as history
 from services.resource import recovery
 from services.image import upload_sessions
 from router.identification import segment
@@ -75,4 +76,5 @@ app.include_router(ml_models.router)
 app.include_router(identification_results.router)
 app.include_router(change_results.router)
 app.include_router(binary_change_tasks.router)
+app.include_router(history.router)
 register_exception_handlers(app)

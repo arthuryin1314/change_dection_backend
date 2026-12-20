@@ -21,6 +21,7 @@ from models.classification_results import ClassificationResult
 from models.users import User
 from router.identification import results as identification_results
 from router import change_results
+from router.history import routes as history
 from utils.web.exception_handler import register_exception_handlers
 from utils.security.jwt_utils import create_access_token
 from tests.support.postgres import POSTGRES_MARKS
@@ -75,12 +76,13 @@ def _auth(user_id):
 def deletion_env(monkeypatch, tmp_path):
     asyncio.run(async_engine.dispose(close=False))
     root = tmp_path / "classifications"
-    monkeypatch.setattr(identification_results, "RESULT_STORAGE_ROOT", root)
+    monkeypatch.setattr(history, "RESULT_STORAGE_ROOT", root)
     monkeypatch.setenv("CHANGE_RESULT_ARTIFACT_DIR", str(tmp_path / "artifacts"))
     app = FastAPI()
     register_exception_handlers(app)
     app.include_router(identification_results.router)
     app.include_router(change_results.router)
+    app.include_router(history.router)
     engine = create_engine(os.environ["DATABASE_URL"].replace("+asyncpg", "+psycopg2", 1))
     try:
         with Session(engine, expire_on_commit=False) as db, TestClient(app) as client:

@@ -54,6 +54,10 @@ class IdentificationExecutionError(RuntimeError):
         self.period = period
 
 
+def artifact_root() -> Path:
+    return Path(os.environ.get("CHANGE_RESULT_ARTIFACT_DIR", "uploads/change_result_artifacts"))
+
+
 def _now() -> datetime:
     return datetime.now(timezone.utc)
 
