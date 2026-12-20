@@ -1,5 +1,4 @@
 from datetime import datetime, timezone
-from uuid import uuid4
 
 from sqlalchemy import exists, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
@@ -92,10 +91,6 @@ async def get_registry_source(
     return version, model
 
 
-async def get_inference_job(db: AsyncSession, result_id: str) -> InferenceJob | None:
-    return await db.scalar(select(InferenceJob).where(InferenceJob.result_id == result_id))
-
-
 async def stage_queued_result(
     db: AsyncSession,
     *,
@@ -125,20 +120,34 @@ async def stage_queued_result(
     ).with_for_update())
 
 
-def add_inference_job(db: AsyncSession, result_id: str, version_id: int, image_path: str) -> InferenceJob:
-    job = InferenceJob(id=uuid4().hex, result_id=result_id, version_id=version_id, image_path=image_path, status="QUEUED")
-    db.add(job)
-    return job
-
-
-def requeue_inference_job(row, job: InferenceJob, *, version_id: int, image_path: str) -> None:
-    job.requeue(version_id=version_id, image_path=image_path)
+def reset_queued_result(row: ClassificationResult) -> None:
     row.status, row.failure_detail, row.completed_at = PROCESSING, None, None
     row.area_status, row.class_area_m2, row.area_completed_at, row.area_failure_detail = "NOT_COMPUTED", None, None, None
 
 
-async def refresh_result_for_polling(db: AsyncSession, result_id: str) -> ClassificationResult | None:
-    return await db.get(ClassificationResult, result_id, populate_existing=True)
+async def get_inference_result(
+    db: AsyncSession, result_id: str, *, refresh: bool = False,
+) -> ClassificationResult | None:
+    return await db.get(ClassificationResult, result_id, populate_existing=refresh)
+
+
+def complete_inference_result(row: ClassificationResult, finished_at: datetime) -> None:
+    row.status, row.completed_at, row.failure_detail = SUCCEEDED, finished_at, None
+
+
+def save_inference_output(row: ClassificationResult, stored, metadata, report, areas, area_failure_detail) -> None:
+    row.class_area_m2, row.area_failure_detail = areas, area_failure_detail
+    row.area_status = "SUCCEEDED" if area_failure_detail is None else "FAILED"
+    row.area_completed_at = datetime.now(timezone.utc)
+    row.classes_path, row.valid_mask_path = str(stored.classes_path), str(stored.valid_mask_path)
+    row.crs, row.transform = metadata.crs, list(metadata.transform)
+    row.raster_width, row.raster_height = metadata.width, metadata.height
+    row.resolution, row.bounds = list(metadata.resolution), list(metadata.bounds)
+    row.generation_metrics = report
+
+
+def fail_inference_result(row: ClassificationResult, detail: str) -> None:
+    row.status, row.failure_detail, row.completed_at = FAILED, detail, datetime.now(timezone.utc)
 
 
 async def invalidate_succeeded_result(

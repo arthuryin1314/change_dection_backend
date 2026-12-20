@@ -4,7 +4,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 import yaml
 
-from utils.classification_contract import ordered_class_definitions
+from schemas.model.classification import ordered_class_definitions
 
 
 def valid_manifest(**overrides):

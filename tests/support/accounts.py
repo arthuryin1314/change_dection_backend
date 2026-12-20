@@ -42,7 +42,7 @@ def account_database(isolated_postgres, request, monkeypatch):
     from models.system_models import ModelBuildAttempt, SystemModel, SystemModelVersion
     from models.users import User
     from router.identification import results as identification_results
-    from router import ml_models
+    from router.model import routes as model_routes
     from router.accounts import routes as accounts
     from router.image import routes as images
     from services.sms.verification import SmsVerificationService
@@ -137,7 +137,7 @@ def account_database(isolated_postgres, request, monkeypatch):
     app = FastAPI(lifespan=lifespan)
     app.state.pnvs = pnvs
     app.include_router(accounts.router)
-    app.include_router(ml_models.router)
+    app.include_router(model_routes.router)
     app.include_router(images.router)
     app.include_router(identification_results.router)
     register_exception_handlers(app)

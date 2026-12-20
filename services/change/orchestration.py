@@ -8,14 +8,14 @@ from contextlib import suppress
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.db_config import AsyncSessionLocal
 from crud.change import results as change_crud
 from models.change_results import ChangeResult
 from services.change.inputs import ResolvedChangeInputs, ResolvedPeriod
-from services.inference_runtime import get_inference_runtime
+from services.identification.errors import IdentificationError
+from services.inference.runtime import get_inference_runtime
 from schemas.change.status import FAILED, PROCESSING, SUCCEEDED
 from schemas.change.errors import (
     CHANGE_RESULT_FAILED,
@@ -298,8 +298,8 @@ async def _execute_registry(result_id: int, user_id: int, owner: str, submitted:
                 return
             try:
                 period_result = await runtime.wait(db, submitted[period]["result_id"], timeout_seconds=None)
-            except HTTPException as exc:
-                raise IdentificationExecutionError(period, str(exc.detail)) from exc
+            except IdentificationError as exc:
+                raise IdentificationExecutionError(period, str(exc)) from exc
             period_results[period] = period_result
             ready = await change_crud.mark_period_ready(
                 db, result_id=result_id, user_id=user_id, owner=owner, period=period, result=period_result, now=_now(),

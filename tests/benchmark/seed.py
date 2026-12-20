@@ -23,7 +23,7 @@ async def seed(db, artifact_root: Path, password: str) -> dict:
     from models.system_models import SystemModel, SystemModelVersion
     from models.users import User
     from schemas.change.versions import CALCULATION_VERSION, GRID_POLICY_VERSION
-    from utils import classification_contract
+    from schemas.model import classification as classification_contract
     from utils.security.passwords import get_password_hash
 
     at = datetime(2025, 1, 1, tzinfo=timezone.utc)

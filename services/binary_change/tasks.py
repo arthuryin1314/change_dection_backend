@@ -6,17 +6,17 @@ from pathlib import Path
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from crud.system_models import lock_model_and_get_version
+from crud.model.catalog import lock_model_and_get_version
 from crud.binary_change import tasks as task_crud
 from crud.image import records as images
 from models.binary_change_results import BinaryArtifactMetadata, BinaryChangeResult
 from models.inference_jobs import InferenceJob
-from schemas.model_manifest import ModelManifest
+from schemas.model.manifest import ModelManifest
 from services.binary_change.artifacts import binary_storage_root, is_binary_artifact_reusable
 from services.binary_change.errors import BinaryTaskError
 from services.resource import cleanup
 from utils.content_hash import resolve_content_sha256
-from utils.inference_failures import inference_failure_message
+from services.inference.errors import inference_failure_message
 
 
 def _image_snapshot(image) -> dict:

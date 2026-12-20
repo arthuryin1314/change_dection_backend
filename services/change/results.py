@@ -6,7 +6,7 @@ from crud.change import results as crud_results
 from models.change_results import ChangeResult
 from schemas.change.status import FAILED, SUCCEEDED
 from services.change.errors import ChangeResultError
-from utils.classification_contract import ordered_class_definitions
+from schemas.model.classification import ordered_class_definitions
 
 
 def format_timestamp(value):

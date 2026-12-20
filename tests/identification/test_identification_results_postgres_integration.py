@@ -13,7 +13,7 @@ from services.identification.lifecycle import recover_expired_processing_results
 from services.identification.identity import ResultIdentity
 from tests.support.postgres import POSTGRES_MARKS
 from tests.support.inference import register, submit
-from utils.classification_contract import inference_parameters
+from schemas.model.classification import inference_parameters
 from utils.gis.classification_storage import RasterGrid, write_classification_result
 
 

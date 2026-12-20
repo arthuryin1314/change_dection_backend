@@ -15,7 +15,7 @@ if not __package__:
 
 from model_worker.config import WorkerConfig  # noqa: E402
 from model_worker.runtime import DockerRuntime, RuntimeFailure  # noqa: E402
-from services.model_packages import parse_model_package  # noqa: E402
+from services.model.packages import parse_model_package  # noqa: E402
 
 
 def geotiff_companions(path):

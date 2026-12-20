@@ -24,7 +24,7 @@ from schemas.change.versions import (
     CALCULATION_VERSION as ANALYSIS_CALCULATION_VERSION,
     GRID_POLICY_VERSION as ANALYSIS_GRID_POLICY_VERSION,
 )
-from services.queued_inference import QueuedInferenceRuntime
+from services.inference.queue import QueuedInferenceRuntime
 
 
 def _now() -> datetime:

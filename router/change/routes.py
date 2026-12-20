@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.background import BackgroundTask
 
 from config.db_config import get_db
+from router.identification.errors import raise_http_error
 from models.users import User
 from schemas.change.contracts import (
     ChangeArtifactName,
@@ -20,8 +21,9 @@ from schemas.change.status import FAILED, PROCESSING
 from schemas.history.contracts import HistoryPage, HistoryPageSize
 from services.change import downloads, report, results, submissions
 from services.change.errors import ChangeResultError
-from services.inference_runtime import get_inference_runtime
-from services.queued_inference import QueuedInferenceRuntime
+from services.identification.errors import IdentificationError
+from services.inference.runtime import get_inference_runtime
+from services.inference.queue import QueuedInferenceRuntime
 from utils.security.get_user_by_token import get_current_user
 from utils.web.response import api_response
 
@@ -139,6 +141,8 @@ async def create_change_result(
 ):
     try:
         row = await submissions.create_change_result(db, current_user.id, payload, runtime)
+    except IdentificationError as exc:
+        raise_http_error(exc)
     except ChangeResultError as exc:
         return _error_response(exc)
     return api_response(202, "变化分析任务已接收", results.serialize_result(row, str(payload.request_id)))
@@ -154,6 +158,8 @@ async def retry_change_result(
 ):
     try:
         row = await submissions.retry_change_result(db, current_user.id, str(request_id), payload, runtime)
+    except IdentificationError as exc:
+        raise_http_error(exc)
     except ChangeResultError as exc:
         return _error_response(exc)
     return api_response(202, "变化分析任务已接收", results.serialize_result(row, str(payload.request_id)))

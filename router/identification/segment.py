@@ -6,11 +6,12 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.db_config import get_db
+from router.identification.errors import raise_http_error
 from schemas.identification.contracts import SegmentRequest
 from services.identification import segment
-from services.identification.errors import IdentificationInvalidError
-from services.inference_runtime import get_inference_runtime
-from services.queued_inference import QueuedInferenceRuntime
+from services.identification.errors import IdentificationError
+from services.inference.runtime import get_inference_runtime
+from services.inference.queue import QueuedInferenceRuntime
 from utils.security.get_user_by_token import get_current_user
 from utils.web.errors import InferenceUnavailableError
 from utils.web.response import success_response
@@ -34,9 +35,9 @@ async def segment_image(
         return success_response(message="识别成功", data={
             "image": "data:image/png;base64," + base64.b64encode(png).decode("ascii"), "bbox": payload.bbox,
         })
-    except IdentificationInvalidError as exc:
-        raise HTTPException(422, str(exc)) from exc
-    except (HTTPException, InferenceUnavailableError):
+    except IdentificationError as exc:
+        raise_http_error(exc)
+    except InferenceUnavailableError:
         raise
     except Exception:
         logger.exception(

@@ -20,7 +20,7 @@ from router.history import routes as history
 from services.resource import recovery
 from services.image import upload_sessions
 from router.identification import segment
-from router import ml_models
+from router.model import routes as model_routes
 from router.identification import results as identification_results
 from router.change import routes as change_results
 from router.binary_change import routes as binary_change_tasks
@@ -70,7 +70,7 @@ app.add_middleware(
 app.include_router(accounts.router)
 app.include_router(images.router)
 app.include_router(segment.router)
-app.include_router(ml_models.router)
+app.include_router(model_routes.router)
 app.include_router(history.router)
 app.include_router(identification_results.router)
 app.include_router(change_results.router)

@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock
 import numpy as np
 import pytest
 from affine import Affine
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from PIL import Image
 
@@ -15,6 +15,7 @@ os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://user:pass@localhost/
 
 from config.db_config import get_db
 from router.identification import segment
+from services.identification.errors import IdentificationConflictError, IdentificationInvalidError, IdentificationNotFoundError
 from utils.gis.classification_storage import RasterGrid, write_classification_result
 from utils.security.get_user_by_token import get_current_user
 
@@ -82,13 +83,14 @@ def test_segment_maps_queued_raster_read_failure_to_500(queued_result):
     assert response.json()["detail"] == "地物识别失败，请稍后重试"
 
 
-@pytest.mark.parametrize(("status", "detail"), [
-    (404, "影像不存在"),
-    (422, "影像源文件不存在或不可访问"),
-    (422, "该模型没有可调用的地物识别生产版本"),
+@pytest.mark.parametrize(("error", "status", "detail"), [
+    (IdentificationNotFoundError, 404, "影像不存在"),
+    (IdentificationConflictError, 409, "上次推理任务尚未完成清理，请等待 Worker 恢复后重试"),
+    (IdentificationInvalidError, 422, "影像源文件不存在或不可访问"),
+    (IdentificationInvalidError, 422, "该模型没有可调用的地物识别生产版本"),
 ])
-def test_segment_preserves_queue_submission_errors(status, detail):
-    runtime = SimpleNamespace(submit=AsyncMock(side_effect=HTTPException(status, detail)), wait=AsyncMock())
+def test_segment_preserves_queue_submission_errors(error, status, detail):
+    runtime = SimpleNamespace(submit=AsyncMock(side_effect=error(detail)), wait=AsyncMock())
     response = _make_client(runtime).post("/api/segment", json=_payload())
     assert response.status_code == status
     assert response.json()["detail"] == detail

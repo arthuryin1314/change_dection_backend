@@ -9,7 +9,7 @@ from rasterio.transform import from_origin
 from model_worker.runtime import DockerRuntime
 from rs_runner import run
 from rs_runner.alignment import NoCommonValidPixelsError
-from schemas.model_manifest import ModelManifest
+from schemas.model.manifest import ModelManifest
 from services.binary_change.artifacts import (
     BinaryArtifactError,
     binary_artifact_path,

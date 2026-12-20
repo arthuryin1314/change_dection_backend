@@ -11,7 +11,7 @@ class SpatialMetadata:
     bounds: tuple[float, float, float, float]
 
 
-def _metadata(dataset) -> SpatialMetadata:
+def read_spatial_metadata(dataset) -> SpatialMetadata:
     transform = dataset.transform
     return SpatialMetadata(
         width=dataset.width,

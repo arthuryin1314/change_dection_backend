@@ -3,7 +3,8 @@ from uuid import uuid4
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models.binary_change_results import BinaryChangeResult
+from crud.inference.jobs import add_job
+from models.binary_change_results import BinaryArtifactMetadata, BinaryChangeResult
 from models.inference_jobs import InferenceJob
 from models.users import User
 
@@ -31,6 +32,14 @@ async def lock_owner(db: AsyncSession, user_id: int) -> int | None:
     return await db.scalar(select(User.id).where(User.id == user_id).with_for_update(read=True, key_share=True))
 
 
+async def get_inference_result(db: AsyncSession, result_id: str) -> BinaryChangeResult | None:
+    return await db.get(BinaryChangeResult, result_id)
+
+
+def save_inference_artifact(row: BinaryChangeResult, artifact: BinaryArtifactMetadata) -> None:
+    row.artifact = artifact
+
+
 async def lock_task_by_identity(
     db: AsyncSession, user_id: int, identity: str,
 ) -> tuple[BinaryChangeResult, InferenceJob] | None:
@@ -47,12 +56,8 @@ def add_task(
     db: AsyncSession, user_id: int, identity: str, inputs: list[dict], model: dict,
 ) -> tuple[BinaryChangeResult, InferenceJob]:
     row = BinaryChangeResult(id=uuid4().hex, user_id=user_id, identity_sha256=identity, inputs=inputs, model=model)
-    job = InferenceJob(
-        id=uuid4().hex, binary_result_id=row.id, version_id=model["version_id"],
-        image_path=inputs[0]["path"], status="QUEUED",
-    )
     db.add(row)
-    db.add(job)
+    job = add_job(db, model["version_id"], inputs[0]["path"], binary_result_id=row.id)
     return row, job
 
 

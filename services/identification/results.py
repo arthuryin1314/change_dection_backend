@@ -12,9 +12,10 @@ from rasterio.errors import CRSError
 from rasterio.warp import transform_bounds
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from crud import ml_models as crud_ml_models
+from crud.model import legacy as crud_ml_models
 from crud.identification import results as crud_results
 from crud.image import records as crud_images
+from crud.inference import jobs as crud_jobs
 from models.classification_results import ClassificationResult
 from schemas.identification.status import FAILED, PROCESSING, SUCCEEDED
 from services.identification.errors import (
@@ -23,7 +24,7 @@ from services.identification.errors import (
     IdentificationNotFoundError,
 )
 from services.identification.identity import ResultIdentity
-from utils.classification_contract import inference_parameters, ordered_class_definitions
+from schemas.model.classification import inference_parameters, ordered_class_definitions
 from utils.content_hash import ContentHash, resolve_content_sha256
 from utils.gis.classification_storage import is_stored_classification_reusable
 
@@ -320,7 +321,7 @@ async def get_result(db: AsyncSession, result_id: str, user_id: int, is_admin: b
         await db.commit()
         invalidated = True
     data = await _serialize_result_for_user(db, row, is_admin, invalidated=invalidated)
-    job = await crud_results.get_inference_job(db, result_id)
+    job = await crud_jobs.get_classification_job(db, result_id)
     if job is not None:
         data.update(task_status=job.status, failure=job.failure)
     return data

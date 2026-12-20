@@ -3,7 +3,7 @@ from pathlib import Path
 import rasterio
 from pyproj import CRS
 
-from utils.classification_contract import CLASS_NAMES
+from schemas.model.classification import CLASS_NAMES
 from utils.gis.classification_result_lock import classification_result_lock
 from utils.gis.classification_storage import RasterGrid, crs_matches_grid
 from utils.gis.raster_vector_export import VectorFormat, raster_polygons, write_vector_file

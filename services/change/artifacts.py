@@ -15,7 +15,7 @@ import rasterio
 from PIL import Image
 from rasterio.windows import Window
 
-from utils.classification_contract import (
+from schemas.model.classification import (
     CLASSIFICATION_SCHEME_VERSION,
     CLASS_NAMES,
 )

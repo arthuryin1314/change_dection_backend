@@ -11,7 +11,7 @@ from typing import Protocol, runtime_checkable
 import rasterio
 from rasterio.windows import Window
 
-from schemas.model_manifest import ModelManifest
+from schemas.model.manifest import ModelManifest
 from .alignment import (
     ALIGNMENT_FAILURES, AlignmentValidationError, NoCommonValidPixelsError,
     band_validity, check_overlap, validate_alignment,

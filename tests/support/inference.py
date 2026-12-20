@@ -34,13 +34,13 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
     from router.identification import segment
     from router.change import routes as change_results
     from router.binary_change import routes as binary_change_tasks
-    from router import ml_models
+    from router.model import routes as model_routes
     from router.accounts import routes as accounts
     from router.history import routes as history
     from services.history import deletion
     from services.resource import cleanup
     from utils.security.get_user_by_token import get_current_user
-    from utils.model_asset_storage import LocalModelAssetStore, get_model_asset_store
+    from services.model.storage import LocalModelAssetStore, get_model_asset_store
 
     schema = "infer60_" + uuid4().hex
     connection = psycopg2.connect(os.environ["DATABASE_URL"].replace("postgresql+asyncpg://", "postgresql://", 1))
@@ -77,7 +77,7 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
     application = FastAPI()
     from utils.web.exception_handler import register_exception_handlers
     register_exception_handlers(application)
-    for router in (ml_models.router, history.router, identification_results.router, segment.router,
+    for router in (model_routes.router, history.router, identification_results.router, segment.router,
                    binary_change_tasks.router, change_results.router, accounts.router):
         application.include_router(router)
 
@@ -178,8 +178,8 @@ def submit(env, model):
     return response.json()["data"]["result_id"]
 
 
-def run_standalone_cli(env, config, *arguments):
-    """Fresh interpreter, actual module CLI; only the DB schema is isolated.
+def run_standalone_cli(env, config, *arguments, module="inference_worker", controlled_docker=None):
+    """Fresh interpreter and actual module CLI with an isolated DB schema.
 
     The parent fixture imports Web for schema setup. No model modules are
     inherited by this process, and the child asserts Web/Torch stay unloaded.
@@ -191,6 +191,7 @@ def run_standalone_cli(env, config, *arguments):
     env_file.write_text("\n".join(f"{key}={json.dumps(value)}" for key, value in {
         "DATABASE_URL": os.environ["DATABASE_URL"], "MODEL_ASSET_DIR": str(env.store.root),
         "CLASSIFICATION_RESULT_DIR": str(env.root / "results"),
+        "CHANGE_RESULT_ARTIFACT_DIR": str(env.binary_root.parent),
     }.items()) + "\n", encoding="utf-8")
     env_file.chmod(0o600)
     config_file = env.root / "cli-config.json"
@@ -212,11 +213,16 @@ target = require_isolated_postgres(effective_env)
 from config import db_config
 db_config.async_engine = create_async_engine(target, connect_args={"server_settings": {"search_path": os.environ["CLI_TEST_SCHEMA"] + ",public"}})
 db_config.AsyncSessionLocal = async_sessionmaker(db_config.async_engine, expire_on_commit=False)
-sys.argv[0] = "inference_worker"
-runpy.run_module("inference_worker", run_name="__main__")
+if behavior := os.environ.get("CLI_TEST_CONTROLLED_DOCKER"):
+    from model_worker import runtime
+    from tests.support.worker_cli import ControlledDocker
+    runtime._command = ControlledDocker(behavior)
+sys.argv[0] = module = os.environ["CLI_TEST_MODULE"]
+runpy.run_module(module, run_name="__main__")
 assert "main" not in sys.modules and "torch" not in sys.modules and "torchvision" not in sys.modules
 '''
-    environment = dict(os.environ, CLI_TEST_SCHEMA=schema, PYTHONUTF8="1")
+    environment = dict(os.environ, CLI_TEST_SCHEMA=schema, CLI_TEST_MODULE=module,
+                       CLI_TEST_CONTROLLED_DOCKER=controlled_docker or "", PYTHONUTF8="1")
     return subprocess.run([sys.executable, "-c", code, "--env-file", str(env_file), "--config", str(config_file),
                            "--work-dir", str(env.root / "jobs"), *arguments],
                           cwd=Path(__file__).resolve().parents[2], env=environment,

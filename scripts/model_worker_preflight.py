@@ -18,7 +18,7 @@ if not __package__:
 
 from model_worker.config import WorkerConfig  # noqa: E402
 from models.system_models import SystemModel, SystemModelVersion  # noqa: E402
-from schemas.model_manifest import ModelManifest  # noqa: E402
+from schemas.model.manifest import ModelManifest  # noqa: E402
 
 
 def worker_run_paths(path: Path, module: str) -> tuple[Path, Path]:

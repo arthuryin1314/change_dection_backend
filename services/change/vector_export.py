@@ -4,7 +4,7 @@ import rasterio
 from pyproj import CRS
 
 from services.change.artifacts import NODATA_VALUE
-from utils.classification_contract import CLASS_NAMES
+from schemas.model.classification import CLASS_NAMES
 from utils.gis.raster_vector_export import VectorFormat, raster_polygons, write_vector_file
 from services.change.transition_matrix import CLASS_COUNT
 

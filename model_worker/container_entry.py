@@ -10,7 +10,7 @@ sys.path.insert(0, "/runtime")
 import yaml  # noqa: E402
 from rs_runner import AdapterContractError, AdapterExecutionError, PAIRED_INPUT_FAILURES, RunnerInputError, run  # noqa: E402
 from rs_runner.alignment import AlignmentValidationError  # noqa: E402
-from schemas.model_manifest import ModelManifest  # noqa: E402
+from schemas.model.manifest import ModelManifest  # noqa: E402
 
 
 def main():

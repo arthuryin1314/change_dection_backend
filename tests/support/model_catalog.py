@@ -23,7 +23,7 @@ CATALOG_MIGRATION = Path("migrations/010_system_model_catalog.sql")
 @pytest.fixture
 def catalog(isolated_postgres):
     from config.db_config import get_db
-    from router import ml_models
+    from router.model import routes as model_routes
     from utils.security.get_user_by_token import get_current_user
 
     schema = "catalog_55_" + uuid4().hex
@@ -62,7 +62,7 @@ def catalog(isolated_postgres):
         )
         sessions = async_sessionmaker(engine, expire_on_commit=False)
         app = FastAPI()
-        app.include_router(ml_models.router)
+        app.include_router(model_routes.router)
 
         async def database():
             async with sessions() as session:
@@ -81,7 +81,7 @@ def catalog(isolated_postgres):
 
 @pytest.fixture(params=["migration", "orm"])
 def uploads(catalog, tmp_path, request):
-    from utils.model_asset_storage import LocalModelAssetStore, get_model_asset_store
+    from services.model.storage import LocalModelAssetStore, get_model_asset_store
 
     connection, client, user = catalog
     if request.param == "orm":

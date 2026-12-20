@@ -27,14 +27,14 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from config.db_config import get_db
-from crud import ml_models as crud_ml_models
+from crud.model import legacy as crud_ml_models
 from crud.identification import results as crud_results
 from crud.image import records as crud_images
 from router.identification import results as identification_results
 from services.identification import raster, results
 from schemas.identification.status import PROCESSING, SUCCEEDED
 from services.identification.identity import ResultIdentity
-from utils.classification_contract import inference_parameters
+from schemas.model.classification import inference_parameters
 from utils.gis.classification_storage import RasterGrid, write_classification_result
 from utils.security.get_user_by_token import get_current_user
 from utils.gis import classification_area

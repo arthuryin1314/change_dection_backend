@@ -34,7 +34,7 @@ class ModelAdapter:
 def write_tutorial_package(output: Path, manifest: dict) -> None:
     import yaml
 
-    from services.model_packages import parse_model_package
+    from services.model.packages import parse_model_package
 
     is_change = manifest["inputs"] == 2
     dependencies = ["python=3.11", "pytorch=2.5", "numpy"]

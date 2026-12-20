@@ -3,7 +3,7 @@ import json
 from dataclasses import dataclass
 from typing import Mapping
 
-from utils.classification_contract import (
+from schemas.model.classification import (
     CLASSIFICATION_SCHEME_VERSION,
     GRID_POLICY_VERSION,
     PIPELINE_VERSION,

@@ -164,7 +164,7 @@ def test_concurrent_requests_share_one_task_before_during_and_after_container_ru
 
 
 def test_production_switch_while_version_is_pinned_but_task_is_not_written(inference_env, monkeypatch):
-    from router import ml_models
+    from crud.model import catalog
     from services.binary_change import tasks as binary_change_tasks
 
     env = inference_env
@@ -172,7 +172,7 @@ def test_production_switch_while_version_is_pinned_but_task_is_not_written(infer
     v2 = register_binary(env, model_id=v1["model_id"], version="2.0.0", threshold=0.85, weight=b"second")
     request = {**pair(env), "model_id": v1["model_id"]}
     pinned, allow_create, switching = Event(), Event(), Event()
-    resolve, lock = binary_change_tasks.resolve_binary_production, ml_models._locked_model
+    resolve, lock = binary_change_tasks.resolve_binary_production, catalog.lock_system_model
 
     async def pause_creation(db, model_id):
         resolved = await resolve(db, model_id)
@@ -185,7 +185,7 @@ def test_production_switch_while_version_is_pinned_but_task_is_not_written(infer
         return await lock(db, model_id)
 
     monkeypatch.setattr(binary_change_tasks, "resolve_binary_production", pause_creation)
-    monkeypatch.setattr(ml_models, "_locked_model", observe_switch)
+    monkeypatch.setattr(catalog, "lock_system_model", observe_switch)
     switch_url = f'/api/models/{v1["model_id"]}/versions/{v2["version_id"]}/production'
     with ThreadPoolExecutor(max_workers=2) as pool:
         submit_v1 = pool.submit(submit, env, request)
@@ -814,7 +814,7 @@ def test_binary_alignment_diagnostic_survives_worker_cleanup_without_reaching_ta
         cursor.execute("UPDATE inference_jobs SET failure=%s WHERE id=%s", (Json(legacy), job_id))
     assert not list((env.root / "jobs").iterdir())
     assert status(env, task_id)["failure"] == public_failure
-    records = [record.getMessage() for record in caplog.records if record.name == "inference_worker.worker"]
+    records = [record.getMessage() for record in caplog.records if record.name == "services.inference.execution"]
     assert len(records) == 1
     assert json.loads(records[0].removeprefix("二值对齐校验失败 ")) == {
         "job_id": job_id, "code": code, "alignment": expected,

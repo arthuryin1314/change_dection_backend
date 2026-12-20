@@ -16,13 +16,11 @@ from sqlalchemy.pool import NullPool
 
 DATABASE_PREFIX = "torch_free_check_"
 POSTGRES_MARKS = [pytest.mark.postgres, pytest.mark.usefixtures("isolated_postgres")]
-CONTAINER_MARKS = [
-    *POSTGRES_MARKS,
-    pytest.mark.skipif(
-        os.environ.get("RUN_POSTGRES_INTEGRATION") != "1" or os.environ.get("RUN_CONTAINER_INTEGRATION") != "1",
-        reason="需要显式启用隔离 PostgreSQL 与真实 GPU 容器验收",
-    ),
-]
+REQUIRES_CONTAINER_INTEGRATION = pytest.mark.skipif(
+    os.environ.get("RUN_POSTGRES_INTEGRATION") != "1" or os.environ.get("RUN_CONTAINER_INTEGRATION") != "1",
+    reason="需要显式启用隔离 PostgreSQL 与真实 GPU 容器验收",
+)
+CONTAINER_MARKS = [*POSTGRES_MARKS, REQUIRES_CONTAINER_INTEGRATION]
 
 
 def schema_sessions(database: connection):

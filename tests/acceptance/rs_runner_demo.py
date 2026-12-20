@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT))
 from rs_runner import (  # noqa: E402
     AdapterContractError, AdapterExecutionError, RunnerInputError, change_probabilities, run,
 )
-from schemas.model_manifest import ModelManifest  # noqa: E402
+from schemas.model.manifest import ModelManifest  # noqa: E402
 from tests.support.model_package_fixtures import change_manifest, valid_manifest  # noqa: E402
 
 

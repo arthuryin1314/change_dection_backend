@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from schemas.identification.contracts import SegmentRequest
 from services.identification.errors import IdentificationInvalidError
-from services.queued_inference import QueuedInferenceRuntime
+from services.inference.queue import QueuedInferenceRuntime
 from utils.gis.classification_render import RenderBoundsError, render_classification_png
 
 
