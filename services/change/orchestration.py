@@ -556,12 +556,16 @@ def schedule_change_orchestration(result_id: int, user_id: int, owner: str) -> N
     task.add_done_callback(lambda done: _task_done(result_id, done))
 
 
+async def scan_stale_changes() -> None:
+    async with AsyncSessionLocal() as db:
+        await change_crud.expire_stale(db, now=_now())
+        await db.commit()
+
+
 async def _stale_scan_loop() -> None:
     while True:
         await asyncio.sleep(STALE_SCAN_INTERVAL_SECONDS)
-        async with AsyncSessionLocal() as db:
-            await change_crud.expire_stale(db, now=_now())
-            await db.commit()
+        await scan_stale_changes()
 
 
 def start_stale_scan() -> None:

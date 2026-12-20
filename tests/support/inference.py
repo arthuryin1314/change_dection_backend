@@ -77,8 +77,8 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
     application = FastAPI()
     from utils.web.exception_handler import register_exception_handlers
     register_exception_handlers(application)
-    for router in (ml_models.router, identification_results.router, segment.router,
-                   binary_change_tasks.router, change_results.router, history.router, accounts.router):
+    for router in (ml_models.router, history.router, identification_results.router, segment.router,
+                   binary_change_tasks.router, change_results.router, accounts.router):
         application.include_router(router)
 
     async def db():
@@ -105,6 +105,16 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
         with connection.cursor() as cursor:
             cursor.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
         connection.close()
+
+
+def switch_owner(env):
+    with env.connection.cursor() as cursor:
+        cursor.execute(
+            "INSERT INTO user_info (username,phone,password,is_admin) "
+            "VALUES ('陌生用户','13900000061','fixture',false) RETURNING id"
+        )
+        env.user.id = cursor.fetchone()[0]
+    env.user.is_admin = False
 
 
 def register(env, *, case="success", paired=False, version="1.0.0", image_digest=GPU_IMAGE):

@@ -24,10 +24,10 @@ from router import ml_models
 from router.identification import results as identification_results
 from router.change import routes as change_results
 from router.binary_change import routes as binary_change_tasks
-from crud.change import results as change_result_crud
 from services.identification.lifecycle import recover_expired_processing_results
 from services.sms.verification import SmsVerificationService
 from services.change.orchestration import (
+    scan_stale_changes,
     start_stale_scan,
     stop_change_orchestration,
 )
@@ -43,9 +43,7 @@ async def lifespan(app: FastAPI):
         AsyncSessionLocal,
         now=datetime.now(timezone.utc),
     )
-    async with AsyncSessionLocal() as db:
-        await change_result_crud.expire_stale(db, now=datetime.now(timezone.utc))
-        await db.commit()
+    await scan_stale_changes()
     await recovery.recover_cleanup_operations(AsyncSessionLocal)
     async with AsyncClient() as sms_http:
         app.state.sms_verification = SmsVerificationService(AsyncSessionLocal, sms_http)
@@ -73,8 +71,8 @@ app.include_router(accounts.router)
 app.include_router(images.router)
 app.include_router(segment.router)
 app.include_router(ml_models.router)
+app.include_router(history.router)
 app.include_router(identification_results.router)
 app.include_router(change_results.router)
 app.include_router(binary_change_tasks.router)
-app.include_router(history.router)
 register_exception_handlers(app)

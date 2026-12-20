@@ -82,9 +82,9 @@ def deletion_env(monkeypatch, tmp_path):
     monkeypatch.setenv("CHANGE_RESULT_ARTIFACT_DIR", str(tmp_path / "artifacts"))
     app = FastAPI()
     register_exception_handlers(app)
+    app.include_router(history.router)
     app.include_router(identification_results.router)
     app.include_router(change_results.router)
-    app.include_router(history.router)
     engine = create_engine(os.environ["DATABASE_URL"].replace("+asyncpg", "+psycopg2", 1))
     try:
         with Session(engine, expire_on_commit=False) as db, TestClient(app) as client:
