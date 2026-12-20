@@ -6,10 +6,10 @@ import rasterio
 
 from utils.gis.pixel_area import pixel_area_axis_m2
 from utils.gis.classification_result_lock import classification_result_lock
+from utils.gis.gdal_cache import bounded_gdal_cache
 
 
 CLASS_COUNT = 6
-GDAL_CACHE_BYTES = 128 * 1024 * 1024
 
 
 def validate_class_area_m2(values) -> list[float]:
@@ -78,7 +78,7 @@ def _summarize_classification_area_m2_unlocked(
     classes_path: str | Path,
     valid_mask_path: str | Path,
 ) -> list[float]:
-    with rasterio.Env(GDAL_CACHEMAX=GDAL_CACHE_BYTES), rasterio.open(
+    with bounded_gdal_cache(), rasterio.open(
         classes_path
     ) as classes_ds, rasterio.open(valid_mask_path) as valid_mask_ds:
         if not _same_grid(classes_ds, valid_mask_ds):

@@ -1,11 +1,14 @@
 from pathlib import Path
+from contextlib import nullcontext
 import os
 from types import SimpleNamespace
 
 import numpy as np
+import pytest
 import rasterio
 from affine import Affine
 from PIL import Image
+from rasterio.env import get_gdal_config
 
 os.environ.setdefault(
     "DATABASE_URL",
@@ -99,6 +102,41 @@ def test_change_artifacts_publish_transition_raster_png_and_actual_legend(tmp_pa
 def test_transition_color_table_contains_only_directed_non_diagonal_codes():
     assert len(_TRANSITION_COLORS) == 30
     assert not ({0, 7, 14, 21, 28, 35} & _TRANSITION_COLORS.keys())
+
+
+@pytest.mark.parametrize("missing_mask", [False, True], ids=["published", "missing-mask"])
+def test_change_artifacts_bounds_gdal_cache_and_restores_caller(tmp_path, monkeypatch, missing_mask):
+    valid = np.array([[1, 1]], dtype=np.uint8)
+    before = _write(tmp_path / "before", np.array([[0, 1]], dtype=np.uint8), valid)
+    after = _write(tmp_path / "after", np.array([[1, 1]], dtype=np.uint8), valid)
+    matrix = compute_transition_matrix_m2(*before, *after)
+    if missing_mask:
+        after[1].unlink()
+
+    observed_cache = []
+    rasterio_open = rasterio.open
+
+    def observe_open(path, mode="r", *args, **kwargs):
+        if (missing_mask and Path(path) == after[1]) or (Path(path).name == "transition.tif" and mode == "w"):
+            observed_cache.append(get_gdal_config("GDAL_CACHEMAX"))
+        return rasterio_open(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(rasterio, "open", observe_open)
+    caller_cache = 512 * 1024 * 1024
+    expected_outcome = pytest.raises(rasterio.errors.RasterioIOError) if missing_mask else nullcontext()
+    with rasterio.Env(GDAL_CACHEMAX=caller_cache):
+        with expected_outcome:
+            write_change_artifacts(
+                before_classes_path=before[0],
+                before_valid_mask_path=before[1],
+                after_classes_path=after[0],
+                after_valid_mask_path=after[1],
+                result=matrix,
+                storage_root=tmp_path / "artifacts",
+                result_id=44,
+            )
+        assert get_gdal_config("GDAL_CACHEMAX") == caller_cache
+    assert set(observed_cache) == {128 * 1024 * 1024}
 
 
 def test_change_artifacts_failure_removes_temporary_directory(tmp_path):

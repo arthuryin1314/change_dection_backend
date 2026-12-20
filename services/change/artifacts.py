@@ -21,6 +21,7 @@ from schemas.model.classification import (
 )
 from utils.gis.classification_render import CLASS_COLORS
 from utils.gis.classification_result_lock import classification_result_lock
+from utils.gis.gdal_cache import bounded_gdal_cache
 from services.change.transition_matrix import (
     CLASS_COUNT,
     _read_aligned_pair,
@@ -246,7 +247,7 @@ def write_change_artifacts(
         with ExitStack() as locks:
             for directory in sorted({str(Path(path).parent.resolve()) for path in source_paths}):
                 locks.enter_context(classification_result_lock(directory, timeout_seconds=2))
-            with rasterio.open(
+            with bounded_gdal_cache(), rasterio.open(
                 before_classes_path
             ) as before_classes, rasterio.open(
                 before_valid_mask_path

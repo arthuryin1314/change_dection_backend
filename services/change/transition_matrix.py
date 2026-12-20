@@ -24,6 +24,7 @@ from schemas.change.errors import (
 from schemas.model.classification import CLASSIFICATION_SCHEME_VERSION
 from utils.gis.classification_result_lock import classification_result_lock
 from utils.gis.classification_storage import RasterGrid
+from utils.gis.gdal_cache import bounded_gdal_cache
 from utils.gis.pixel_area import UnsupportedAreaGridError, pixel_area_axis_m2
 
 
@@ -31,7 +32,6 @@ CLASS_COUNT = 6
 ALIGNMENT_TOLERANCE_PIXELS = 1e-6
 PIXEL_SIZE_RTOL = 1e-9
 WINDOW_SIZE = 256
-GDAL_CACHE_BYTES = 128 * 1024 * 1024
 EDGE_RULE = "target_pixel_center_full_cell"
 NODATA_VALUE = 255
 
@@ -582,9 +582,9 @@ def compute_transition_matrix_m2(
         after_valid_mask_path,
     ]
     try:
-        with _locked_result_directories(paths), rasterio.Env(
-            GDAL_CACHEMAX=GDAL_CACHE_BYTES
-        ), rasterio.open(before_classes_path) as before_classes, rasterio.open(
+        with _locked_result_directories(paths), bounded_gdal_cache(), rasterio.open(
+            before_classes_path
+        ) as before_classes, rasterio.open(
             before_valid_mask_path
         ) as before_valid, rasterio.open(after_classes_path) as after_classes, rasterio.open(
             after_valid_mask_path
