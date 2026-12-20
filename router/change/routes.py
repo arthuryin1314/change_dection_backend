@@ -17,7 +17,6 @@ from schemas.change.contracts import (
     ReportUnitQuery,
     RetryChangeResultRequest,
 )
-from schemas.change.status import FAILED, PROCESSING
 from schemas.history.contracts import HistoryPage, HistoryPageSize
 from services.change import downloads, report, results, submissions
 from services.change.errors import ChangeResultError
@@ -139,12 +138,12 @@ async def create_change_result(
     runtime: QueuedInferenceRuntime = Depends(get_inference_runtime),
 ):
     try:
-        row = await submissions.create_change_result(db, current_user.id, payload, runtime)
+        data = await submissions.create_change_result(db, current_user.id, payload, runtime)
     except IdentificationError as exc:
         raise_http_error(exc)
     except ChangeResultError as exc:
         return _error_response(exc)
-    return api_response(202, "变化分析任务已接收", results.serialize_result(row, str(payload.request_id)))
+    return api_response(202, "变化分析任务已接收", data)
 
 
 @router.post("/{request_id}/retry")
@@ -156,12 +155,12 @@ async def retry_change_result(
     runtime: QueuedInferenceRuntime = Depends(get_inference_runtime),
 ):
     try:
-        row = await submissions.retry_change_result(db, current_user.id, str(request_id), payload, runtime)
+        data = await submissions.retry_change_result(db, current_user.id, str(request_id), payload, runtime)
     except IdentificationError as exc:
         raise_http_error(exc)
     except ChangeResultError as exc:
         return _error_response(exc)
-    return api_response(202, "变化分析任务已接收", results.serialize_result(row, str(payload.request_id)))
+    return api_response(202, "变化分析任务已接收", data)
 
 
 @router.get("/{request_id}")
@@ -170,26 +169,11 @@ async def get_change_result(
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
-    value = str(request_id)
     try:
-        row = await results.get_current_result(db, value, current_user.id)
+        status, message, data = await results.get_request_response(db, str(request_id), current_user.id)
     except ChangeResultError as exc:
         raise _http_error(exc) from exc
-
-    if row.status == PROCESSING:
-        return api_response(202, "变化分析处理中", results.serialize_result(row, value))
-    if row.status == FAILED:
-        data = dict(row.error_data or {})
-        data.update(
-            {
-                "request_id": value,
-                "status": row.status,
-                "phase": row.phase,
-                "error_code": row.error_code,
-            }
-        )
-        return api_response(row.error_http_status, row.error_message, data)
-    return api_response(200, "变化分析完成", results.serialize_result(row, value))
+    return api_response(status, message, data)
 
 
 @router.get("/{request_id}/artifacts/{artifact_name}")

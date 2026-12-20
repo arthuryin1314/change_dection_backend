@@ -51,3 +51,5 @@
 [#46 历史清理与引用保护](../evidence/spec-17/history-cleanup/README.md)记录三类历史删除的并发、提交回执丢失、重启恢复和旧清理记录兼容性验证。
 
 [#47 任务受理与注销并发保护](../evidence/spec-17/task-admission/README.md)记录账号和影像的加锁顺序、模型版本绑定、Worker 副本验证、注销阻塞条件及账号接口样例。
+
+[#49 地物分类对比两期进度](../evidence/spec-17/classification-progress/README.md)记录请求来源、推理阶段、失败重放、迁移回退和前端联调样例。

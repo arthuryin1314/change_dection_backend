@@ -81,6 +81,7 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
             cursor.execute(Path("migrations/014_binary_change_tasks.sql").read_text(encoding="utf-8"))
             if request.param == "migration":
                 cursor.execute(Path("migrations/015_release_finished_identification_jobs.sql").read_text(encoding="utf-8"))
+            cursor.execute(Path("migrations/019_inference_job_execution_stage.sql").read_text(encoding="utf-8"))
     async_engine = create_async_engine(os.environ["DATABASE_URL"], poolclass=NullPool,
                                      connect_args={"server_settings": {"search_path": schema + ",public"}})
     sessions = async_sessionmaker(async_engine, expire_on_commit=False)
@@ -181,7 +182,8 @@ class Containers:
     def gpu_candidates(self, manifest, digest):
         return ["GPU-fixture-0", "GPU-fixture-1"]
 
-    def validate(self, manifest, image_digest, workspace, name, *, source_path, cleanup_on_exit):
+    def validate(self, manifest, image_digest, workspace, name, *, source_path, cleanup_on_exit,
+                 on_inference_started=None):
         from model_worker.runtime import RuntimeFailure
         assert not cleanup_on_exit
         self.used_devices.append(list(self.assigned_devices))
@@ -190,6 +192,8 @@ class Containers:
             raise RuntimeError("test did not release controlled container")
         if self.failure is not None:
             raise RuntimeFailure(self.failure, "受控容器失败")
+        if on_inference_started is not None:
+            on_inference_started()
         output = workspace / "output"
         output.mkdir()
         with rasterio.open(source_path) as source:

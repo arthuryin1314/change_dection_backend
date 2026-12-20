@@ -1,0 +1,7 @@
+BEGIN;
+
+ALTER TABLE change_requests
+    ADD COLUMN IF NOT EXISTS before_source VARCHAR(16),
+    ADD COLUMN IF NOT EXISTS after_source VARCHAR(16);
+
+COMMIT;

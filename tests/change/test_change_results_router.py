@@ -47,6 +47,8 @@ def available_submission_account(monkeypatch):
     monkeypatch.setattr(crud_results, "has_request_record", AsyncMock(return_value=False))
     monkeypatch.setattr(crud_results, "has_merged_request", AsyncMock(return_value=False))
     monkeypatch.setattr(crud_results, "get_bound_submission", AsyncMock(return_value=None))
+    monkeypatch.setattr(crud_results, "get_request_binding", AsyncMock(return_value=None))
+    monkeypatch.setattr(results.crud_jobs, "get_classification_progress", AsyncMock(return_value={}))
 
 
 def _client(user_id=7):
@@ -171,7 +173,7 @@ def test_post_always_returns_202_and_schedules_new_task():
     ), patch.object(
         submissions,
         "_submitted_registry_inputs",
-        new=AsyncMock(return_value=_submitted()),
+        new=AsyncMock(return_value=(_submitted(), ("CREATED", "CREATED"))),
     ), patch.object(
         submissions,
         "claim_submission",
@@ -367,6 +369,7 @@ def test_get_processing_includes_selection_and_period_progress():
     client, _ = _client()
     row = _row(
         phase="ENSURING_AFTER",
+        submitted_inputs=_legacy_submitted(),
         before_result_id="before-result",
         before_identity_sha256="a" * 64,
     )
@@ -392,6 +395,25 @@ def test_get_processing_includes_selection_and_period_progress():
     assert data["periods"]["after"]["status"] == "PROCESSING"
 
 
+def test_get_registry_job_without_stage_uses_only_confirmed_progress(monkeypatch):
+    client, _ = _client()
+    row = _row(phase="ENSURING_BEFORE")
+    monkeypatch.setattr(crud_results, "expire_request", AsyncMock(return_value=0))
+    monkeypatch.setattr(crud_results, "get_by_request", AsyncMock(return_value=row))
+    monkeypatch.setattr(results.crud_jobs, "get_classification_progress", AsyncMock(return_value={
+        "before-result": results.crud_jobs.ClassificationProgress("PROCESSING", "RUNNING", None, None),
+        "after-result": results.crud_jobs.ClassificationProgress("PROCESSING", "QUEUED", None, None),
+    }))
+
+    response = client.get(f"/api/change-results/{REQUEST_ID}")
+
+    assert response.status_code == 202
+    assert response.json()["data"]["periods"] == {
+        "before": {"status": "PROCESSING", "task_status": "RUNNING"},
+        "after": {"status": "PENDING", "task_status": "QUEUED"},
+    }
+
+
 def test_retry_expires_stale_request_before_checking_failed_state():
     client, _ = _client()
     stale = _row(
@@ -415,7 +437,7 @@ def test_retry_expires_stale_request_before_checking_failed_state():
 
     async def reload(*_args, **_kwargs):
         order.append("reload")
-        return failed if order and order[0] == "expire" else stale
+        return failed if "expire" in order else stale
 
     claim = SimpleNamespace(
         row=_row(id=42, request_id=RETRY_ID),
@@ -433,7 +455,7 @@ def test_retry_expires_stale_request_before_checking_failed_state():
     ), patch.object(
         submissions,
         "_submitted_registry_inputs",
-        new=AsyncMock(return_value=submitted),
+        new=AsyncMock(return_value=(submitted, ("CREATED", "CREATED"))),
     ), patch.object(
         submissions,
         "claim_submission",
@@ -448,7 +470,7 @@ def test_retry_expires_stale_request_before_checking_failed_state():
         )
 
     assert response.status_code == 202
-    assert order[:2] == ["expire", "reload"]
+    assert order[:3] == ["reload", "expire", "reload"]
 
 
 def test_get_other_users_request_returns_404():

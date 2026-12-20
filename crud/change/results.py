@@ -65,15 +65,15 @@ async def get_history_model_availability(db: AsyncSession, rows: Sequence[Change
     return available
 
 
-async def get_by_request(db: AsyncSession, request_id: str, user_id: int):
-    bound = await get_bound_submission(db, request_id, user_id)
+async def get_by_request(db: AsyncSession, request_id: str, user_id: int, *, refresh: bool = False):
+    bound = await get_bound_submission(db, request_id, user_id, refresh=refresh)
     if bound is not None:
         return bound[1]
     legacy = await db.execute(
         select(ChangeResult).where(
             ChangeResult.request_id == request_id,
             ChangeResult.user_id == user_id,
-        )
+        ).execution_options(populate_existing=refresh)
     )
     return legacy.scalar_one_or_none()
 
@@ -130,16 +130,18 @@ async def has_merged_request(db: AsyncSession, request_id: str, user_id: int) ->
     return bool(await db.scalar(select(_merged_request_exists(request_id, user_id))))
 
 
-async def get_bound_submission(db: AsyncSession, request_id: str, user_id: int, *, lock: bool = False):
+async def get_bound_submission(
+    db: AsyncSession, request_id: str, user_id: int, *, lock: bool = False, refresh: bool = False,
+):
     statement = (
         select(ChangeRequest, ChangeResult)
         .join(ChangeResult, ChangeResult.id == ChangeRequest.change_result_id)
         .where(ChangeRequest.request_id == request_id, ChangeRequest.user_id == user_id)
     )
     if lock:
-        statement = statement.with_for_update(of=ChangeResult, read=True, key_share=True).execution_options(
-            populate_existing=True,
-        )
+        statement = statement.with_for_update(of=ChangeResult, read=True, key_share=True)
+    if lock or refresh:
+        statement = statement.execution_options(populate_existing=True)
     result = await db.execute(statement)
     return result.one_or_none()
 
@@ -214,6 +216,8 @@ async def try_insert_request_binding(
     request_fingerprint: str,
     change_result_id: int,
     retry_of_request_id: str | None,
+    before_source: str | None,
+    after_source: str | None,
 ) -> bool:
     binding_statement = (
         insert(ChangeRequest)
@@ -223,6 +227,8 @@ async def try_insert_request_binding(
             request_fingerprint=request_fingerprint,
             change_result_id=change_result_id,
             retry_of_request_id=retry_of_request_id,
+            before_source=before_source,
+            after_source=after_source,
         )
         .on_conflict_do_nothing(index_elements=["user_id", "request_id"])
         .returning(ChangeRequest.id)
@@ -355,10 +361,37 @@ async def mark_period_ready(
     return changed.rowcount == 1
 
 
-async def expire_stale(db: AsyncSession, *, now: datetime) -> int:
-    result = await db.execute(
+async def list_stale_results(db: AsyncSession, *, now: datetime) -> Sequence[ChangeResult]:
+    return (await db.scalars(
+        select(ChangeResult).where(
+            ChangeResult.status == PROCESSING,
+            ChangeResult.heartbeat_at <= now - STALE_AFTER,
+        ).order_by(ChangeResult.id)
+    )).all()
+
+
+async def expire_request(
+    db: AsyncSession,
+    *,
+    request_id: str,
+    user_id: int,
+    now: datetime,
+    result_id: int | None = None,
+    period_progress: dict | None = None,
+) -> int:
+    if result_id is None:
+        row = await get_by_request(db, request_id, user_id)
+        if row is None:
+            return 0
+        result_id = row.id
+    errors = {"error_code": CHANGE_RESULT_INTERRUPTED, "retryable": True}
+    if period_progress is not None:
+        errors["period_progress"] = period_progress
+    result = await db.scalar(
         update(ChangeResult)
         .where(
+            ChangeResult.id == result_id,
+            ChangeResult.user_id == user_id,
             ChangeResult.status == PROCESSING,
             ChangeResult.heartbeat_at <= now - STALE_AFTER,
         )
@@ -369,46 +402,11 @@ async def expire_stale(db: AsyncSession, *, now: datetime) -> int:
             error_http_status=409,
             error_code=CHANGE_RESULT_INTERRUPTED,
             error_message="变化分析执行已中断",
-            error_data={
-                "error_code": CHANGE_RESULT_INTERRUPTED,
-                "retryable": True,
-            },
+            error_data=errors,
         )
+        .returning(ChangeResult.id)
     )
-    return result.rowcount
-
-
-async def expire_request(
-    db: AsyncSession,
-    *,
-    request_id: str,
-    user_id: int,
-    now: datetime,
-) -> int:
-    row = await get_by_request(db, request_id, user_id)
-    if (
-        row is None
-        or row.status != PROCESSING
-        or row.heartbeat_at > now - STALE_AFTER
-    ):
-        return 0
-    result = await db.execute(
-        update(ChangeResult)
-        .where(ChangeResult.id == row.id, ChangeResult.status == PROCESSING)
-        .values(
-            status=FAILED,
-            phase="FAILED",
-            completed_at=now,
-            error_http_status=409,
-            error_code=CHANGE_RESULT_INTERRUPTED,
-            error_message="变化分析执行已中断",
-            error_data={
-                "error_code": CHANGE_RESULT_INTERRUPTED,
-                "retryable": True,
-            },
-        )
-    )
-    return result.rowcount
+    return int(result is not None)
 
 
 async def heartbeat(request_id: str, user_id: int, owner: str, now: datetime, db):

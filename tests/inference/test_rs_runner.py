@@ -77,6 +77,28 @@ def small_manifest(**overrides):
         tile_size=4, overlap=2, size_divisor=2, batch_size=2, **overrides))
 
 
+def test_runner_reports_inference_once_when_a_batch_enters_prediction(tmp_path):
+    from rs_runner import run
+
+    events = []
+
+    class ObservedAdapter(ConstantAdapter):
+        def load(self):
+            events.append("load")
+
+        def predict(self, batch):
+            events.append("predict")
+            return super().predict(batch)
+
+    source = write_raster(tmp_path / "input.tif", np.ones((3, 5, 5), dtype=np.uint8))
+    run(small_manifest(), [source], tmp_path / "output.tif", ObservedAdapter(),
+        on_inference_started=lambda: events.append("start"))
+
+    assert events[:3] == ["load", "start", "predict"]
+    assert len(events) > 3
+    assert set(events[3:]) == {"predict"}
+
+
 def test_single_input_preserves_grid_maps_classes_and_keeps_valid_black_background(tmp_path):
     from rs_runner import run
 

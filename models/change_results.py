@@ -47,8 +47,8 @@ class ChangeResult(Base):
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
-    request_id = Column(String(36), nullable=False)
-    user_id = Column(
+    request_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    user_id: Mapped[int] = mapped_column(
         BigInteger,
         ForeignKey("user_info.id", ondelete="CASCADE"),
         nullable=False,
@@ -72,12 +72,12 @@ class ChangeResult(Base):
     status = Column(String(16), nullable=False)
     lease_owner: Mapped[str] = mapped_column(String(128), nullable=False)
     started_at = Column(DateTime(timezone=True), nullable=False)
-    heartbeat_at = Column(DateTime(timezone=True), nullable=False)
+    heartbeat_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     completed_at = Column(DateTime(timezone=True))
     error_http_status = Column(Integer)
     error_code = Column(String(64))
     error_message = Column(Text)
-    error_data = Column(JSON)
+    error_data: Mapped[dict | None] = mapped_column(JSON)
     before_snapshot = Column(JSON)
     after_snapshot = Column(JSON)
     matrix_m2 = Column(JSON)
@@ -137,6 +137,8 @@ class ChangeRequest(Base):
         nullable=False,
     )
     retry_of_request_id: Mapped[str | None] = mapped_column(String(36))
+    before_source: Mapped[str | None] = mapped_column(String(16))
+    after_source: Mapped[str | None] = mapped_column(String(16))
     created_at = Column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),

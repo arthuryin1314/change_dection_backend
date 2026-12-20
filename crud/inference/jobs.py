@@ -1,15 +1,41 @@
 from collections.abc import Sequence
 from datetime import datetime, timezone
+from typing import NamedTuple
 from uuid import uuid4
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from models.classification_results import ClassificationResult
 from models.inference_jobs import InferenceJob
+
+
+class ClassificationProgress(NamedTuple):
+    status: str
+    task_status: str | None
+    execution_stage: str | None
+    failure_code: str | None
 
 
 async def get_classification_job(db: AsyncSession, result_id: str) -> InferenceJob | None:
     return await db.scalar(select(InferenceJob).where(InferenceJob.result_id == result_id))
+
+
+async def get_classification_progress(
+    db: AsyncSession, user_id: int, result_ids: set[str],
+) -> dict[str, ClassificationProgress]:
+    if not result_ids:
+        return {}
+    rows = await db.execute(
+        select(
+            ClassificationResult.id, ClassificationResult.status, InferenceJob.status, InferenceJob.execution_stage,
+            InferenceJob.failure["code"].as_string(),
+        )
+        .outerjoin(InferenceJob, InferenceJob.result_id == ClassificationResult.id)
+        .where(ClassificationResult.user_id == user_id, ClassificationResult.id.in_(result_ids))
+    )
+    return {result_id: ClassificationProgress(status, task_status, stage, code)
+            for result_id, status, task_status, stage, code in rows}
 
 
 def add_job(
@@ -42,7 +68,19 @@ async def lock_next_queued_job(db: AsyncSession) -> InferenceJob | None:
 
 def start_job(job: InferenceJob, *, container_name: str, worker_id: str, gpu_devices: list[str]) -> None:
     job.status, job.started_at = "RUNNING", datetime.now(timezone.utc)
+    job.execution_stage = "PREPARING" if job.result_id is not None else None
     job.container_name, job.worker_id, job.gpu_devices = container_name, worker_id, gpu_devices
+
+
+async def mark_inference_started(db: AsyncSession, job_id: str, *, worker_id: str, container_name: str) -> bool:
+    claimed = await db.scalar(update(InferenceJob).where(
+        InferenceJob.id == job_id,
+        InferenceJob.status == "RUNNING",
+        InferenceJob.worker_id == worker_id,
+        InferenceJob.container_name == container_name,
+        InferenceJob.execution_stage == "PREPARING",
+    ).values(execution_stage="INFERENCING").returning(InferenceJob.id))
+    return claimed is not None
 
 
 async def list_unfinished_jobs(db: AsyncSession, *, excluding_job_id: str | None = None) -> Sequence[InferenceJob]:

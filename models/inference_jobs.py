@@ -12,6 +12,9 @@ class InferenceJob(Base):
     __table_args__ = (
         CheckConstraint("status IN ('QUEUED', 'RUNNING', 'SUCCEEDED', 'FAILED', 'TIMEOUT')", name="ck_inference_jobs_status"),
         CheckConstraint(
+            "execution_stage IN ('PREPARING', 'INFERENCING')", name="ck_inference_jobs_execution_stage",
+        ),
+        CheckConstraint(
             "(result_id IS NULL) <> (binary_result_id IS NULL)",
             name="ck_inference_jobs_single_target",
         ),
@@ -29,6 +32,7 @@ class InferenceJob(Base):
     version_id: Mapped[int | None] = mapped_column(ForeignKey("system_model_versions.id", ondelete="RESTRICT"))
     image_path: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(16), index=True)
+    execution_stage: Mapped[str | None] = mapped_column(String(16))
     container_name: Mapped[str | None] = mapped_column(String(80))
     worker_id: Mapped[str | None] = mapped_column(String(32))
     gpu_devices: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
@@ -55,11 +59,13 @@ class InferenceJob(Base):
 
     def record_failure(self, failure: dict[str, object], *, cleaned: bool) -> None:
         self.status = "TIMEOUT" if failure["code"] == "TIMEOUT" else "FAILED"
+        self.execution_stage = None
         self.failure = failure
         if cleaned:
             self.finish_cleanup()
 
     def finish_cleanup(self) -> None:
+        self.execution_stage = None
         self.finished_at = datetime.now(timezone.utc)
         if self.has_failed:
             self.version_id = None
@@ -68,6 +74,7 @@ class InferenceJob(Base):
         self.version_id = version_id
         self.image_path = image_path
         self.status = "QUEUED"
+        self.execution_stage = None
         self.failure = None
         self.started_at = None
         self.finished_at = None

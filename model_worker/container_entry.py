@@ -1,6 +1,7 @@
 """Trusted entrypoint mounted read-only in each validation container."""
 import importlib
 import json
+import os
 from pathlib import Path
 import sys
 import traceback
@@ -8,12 +9,15 @@ import traceback
 sys.path.insert(0, "/runtime")
 
 import yaml  # noqa: E402
-from rs_runner import AdapterContractError, AdapterExecutionError, PAIRED_INPUT_FAILURES, RunnerInputError, run  # noqa: E402
+from rs_runner import (  # noqa: E402
+    AdapterContractError, AdapterExecutionError, INFERENCE_STARTED_MARKER, PAIRED_INPUT_FAILURES, RunnerInputError, run,
+)
 from rs_runner.alignment import AlignmentValidationError  # noqa: E402
 from schemas.model.manifest import ModelManifest  # noqa: E402
 
 
 def main():
+    report_inference_started = os.environ.get("RS_REPORT_INFERENCE_STARTED") == "1"
     manifest = ModelManifest.model_validate(yaml.safe_load(Path("/model/manifest.yml").read_text()))
     sys.path.insert(0, "/model")
     module, name = manifest.entrypoint.split(":")
@@ -21,8 +25,10 @@ def main():
         adapter = getattr(importlib.import_module(module), name)()
     except Exception as error:
         raise AdapterExecutionError("适配器入口导入或构造失败") from error
-    result = run(manifest, [Path(f"/input/{index}.tif") for index in range(manifest.inputs)],
-                 Path("/output/mask.tif"), adapter)
+    output = Path("/output/mask.tif")
+    marker = output.parent / INFERENCE_STARTED_MARKER
+    result = run(manifest, [Path(f"/input/{index}.tif") for index in range(manifest.inputs)], output, adapter,
+                 on_inference_started=marker.touch if report_inference_started else None)
     print(json.dumps({"valid_pixels": result.valid_pixels, "batches": result.batches}), flush=True)
 
 

@@ -1,6 +1,7 @@
 """Container-side raster inference contract; never imports a model framework."""
 
 import numpy as np
+from collections.abc import Callable
 from contextlib import ExitStack
 from dataclasses import dataclass
 import os
@@ -16,6 +17,9 @@ from .alignment import (
     ALIGNMENT_FAILURES, AlignmentValidationError, NoCommonValidPixelsError,
     band_validity, check_overlap, validate_alignment,
 )
+
+
+INFERENCE_STARTED_MARKER = ".rs-inference-started"
 
 
 class AdapterContractError(ValueError):
@@ -140,7 +144,10 @@ def _prepare_pair(stack, datasets, sources, output, adapter, bands):
     return aligned
 
 
-def run(manifest: ModelManifest, input_paths: list[Path], output_path: Path, adapter: Adapter) -> RunResult:
+def run(
+    manifest: ModelManifest, input_paths: list[Path], output_path: Path, adapter: Adapter, *,
+    on_inference_started: Callable[[], None] | None = None,
+) -> RunResult:
     """Load once, infer aligned tiles, fuse probabilities in one bounded strip.
 
     The caller owns adapter construction/model configuration. This function
@@ -218,6 +225,8 @@ def run(manifest: ModelManifest, input_paths: list[Path], output_path: Path, ada
                         if not positions:
                             continue
                         inputs = [np.stack(items) for items in tiles]
+                        if batches == 0 and on_inference_started is not None:
+                            on_inference_started()
                         try:
                             prediction = adapter.predict(*inputs)
                         except Exception as error:

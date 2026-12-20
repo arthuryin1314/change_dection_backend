@@ -3,9 +3,13 @@ from datetime import datetime, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.change import results as crud_results
+from crud.inference import jobs as crud_jobs
 from models.change_results import ChangeResult
-from schemas.change.status import FAILED, SUCCEEDED
+from schemas.change.contracts import ChangePeriodProgress
+from schemas.change.errors import IDENTIFICATION_EXECUTION_FAILED
+from schemas.change.status import FAILED, PROCESSING, SUCCEEDED
 from services.change.errors import ChangeResultError
+from services.inference.errors import FAILURE_MESSAGES, inference_failure_message
 from schemas.model.classification import ordered_class_definitions
 
 
@@ -43,7 +47,7 @@ def _period_status(row, period: str) -> dict:
             "identity_sha256": identity,
         }
     phase = row.phase
-    if phase == f"ENSURING_{period.upper()}":
+    if phase == f"ENSURING_{period.upper()}" and "result_id" not in row.submitted_inputs.get(period, {}):
         return {"status": "PROCESSING"}
     return {"status": "PENDING"}
 
@@ -69,7 +73,7 @@ def _serialize_transition(row) -> dict | None:
     return values
 
 
-def serialize_result(row, request_id: str) -> dict:
+def serialize_result(row, request_id: str, periods: dict | None = None) -> dict:
     model = row.submitted_inputs.get("model", {})
     data = {
         "result_id": row.id,
@@ -81,7 +85,7 @@ def serialize_result(row, request_id: str) -> dict:
             "after_image_id": row.after_image_id,
             "model_id": model["id"] if "version_id" in model else row.source_model_id,
         },
-        "periods": {
+        "periods": periods if periods is not None else {
             "before": _period_status(row, "before"),
             "after": _period_status(row, "after"),
         },
@@ -133,7 +137,7 @@ def serialize_result(row, request_id: str) -> dict:
             {
                 "error_code": row.error_code,
                 "error_message": row.error_message,
-                "error_data": row.error_data,
+                "error_data": _serialize_failure(row.error_data, data["periods"]),
             }
         )
     return data
@@ -175,17 +179,112 @@ def _serialize_history_item(row, model_available: bool) -> dict:
 
 
 async def get_current_result(db: AsyncSession, request_id: str, user_id: int):
-    await crud_results.expire_request(
-        db,
-        request_id=request_id,
-        user_id=user_id,
-        now=datetime.now(timezone.utc),
-    )
-    await db.commit()
     row = await crud_results.get_by_request(db, request_id, user_id)
+    now = datetime.now(timezone.utc)
+    if row is not None and row.status == PROCESSING and row.heartbeat_at <= now - crud_results.STALE_AFTER:
+        await expire_result(db, row, now=now)
+        row = await crud_results.get_by_request(db, request_id, user_id, refresh=True)
     if row is None:
         raise ChangeResultError(404, "变化分析结果不存在")
+    await db.commit()
     return row
+
+
+def _public_failure(code: str) -> dict:
+    return {"code": code, "message": inference_failure_message(code, binary=False)}
+
+
+async def _live_periods(db: AsyncSession, row: ChangeResult) -> dict:
+    submitted = {period: row.submitted_inputs.get(period, {}) for period in ("before", "after")}
+    progress = await crud_jobs.get_classification_progress(
+        db, row.user_id,
+        {value["result_id"] for value in submitted.values() if "result_id" in value},
+    )
+    periods = {}
+    for period, selected in submitted.items():
+        data = _period_status(row, period)
+        live = progress.get(selected.get("result_id"))
+        if live is not None:
+            if live.status == SUCCEEDED:
+                data.update(status=SUCCEEDED, result_id=selected["result_id"], identity_sha256=selected["identity_sha256"])
+            else:
+                processing = live.status == PROCESSING and live.task_status != "QUEUED"
+                data = {"status": PROCESSING if processing else "PENDING"}
+            data["task_status"] = live.task_status
+            if live.task_status == "RUNNING":
+                data["execution_stage"] = live.execution_stage
+            if live.task_status in (FAILED, "TIMEOUT") and live.failure_code is not None:
+                data["failure"] = _public_failure(live.failure_code)
+        periods[period] = data
+    return periods
+
+
+async def expire_result(db: AsyncSession, row: ChangeResult, *, now: datetime) -> None:
+    periods = await _live_periods(db, row)
+    await crud_results.expire_request(
+        db, request_id=row.request_id, user_id=row.user_id, now=now, result_id=row.id, period_progress=periods,
+    )
+
+
+async def snapshot_failure_periods(db: AsyncSession, row: ChangeResult, errors: dict) -> dict:
+    periods = await _live_periods(db, row)
+    for period, error in errors.get("periods", {}).items():
+        # The poll may already have seen a failure whose shared job was requeued.
+        code = error["reason"].partition(": ")[0]
+        if code in FAILURE_MESSAGES or "failure" not in periods[period]:
+            public_code = code if code in FAILURE_MESSAGES else IDENTIFICATION_EXECUTION_FAILED
+            periods[period] = {
+                "status": "PENDING",
+                "task_status": "TIMEOUT" if code == "TIMEOUT" else FAILED,
+                "failure": _public_failure(public_code),
+            }
+    return {**errors, "period_progress": periods}
+
+
+def _serialize_failure(errors: dict | None, periods: dict) -> dict:
+    data = dict(errors or {})
+    data.pop("period_progress", None)
+    legacy = data.get("periods", {})
+    failures = {}
+    for period, progress in periods.items():
+        failure = {**progress, **legacy.get(period, {})}
+        if "failure" in progress:
+            detail = progress["failure"]
+            failure.update(status=progress["task_status"], reason=f"{detail['code']}: {detail['message']}")
+        failures[period] = failure
+    data["periods"] = failures
+    return data
+
+
+async def serialize_request(db: AsyncSession, row: ChangeResult, request_id: str) -> dict:
+    binding = await crud_results.get_request_binding(db, request_id, row.user_id)
+    if row.status == PROCESSING:
+        progress = await _live_periods(db, row)
+    else:
+        stored_error = row.error_data or {}
+        progress = stored_error.get("period_progress", {}) if row.status == FAILED else {}
+    periods = {}
+    for period in ("before", "after"):
+        data = dict(progress[period]) if period in progress else _period_status(row, period)
+        if binding is not None:
+            data["source"] = getattr(binding, f"{period}_source")
+        if row.status == SUCCEEDED and data["status"] == SUCCEEDED and data.get("source") is not None:
+            data["task_status"] = SUCCEEDED
+        fields = {key: value for key, value in data.items() if value is not None or key == "identity_sha256"}
+        periods[period] = ChangePeriodProgress.model_validate(fields).model_dump(exclude_unset=True)
+    return serialize_result(row, request_id, periods)
+
+
+async def get_request_response(db: AsyncSession, request_id: str, user_id: int) -> tuple[int, str, dict]:
+    row = await get_current_result(db, request_id, user_id)
+    data = await serialize_request(db, row, request_id)
+    if row.status == PROCESSING:
+        return 202, "变化分析处理中", data
+    if row.status == FAILED:
+        failure = data["error_data"]
+        failure.update(request_id=request_id, status=row.status, phase=row.phase, error_code=row.error_code)
+        return row.error_http_status, row.error_message, failure
+    return 200, "变化分析完成", data
 
 
 async def list_history(db: AsyncSession, user_id: int, page: int, page_size: int) -> dict:

@@ -1,5 +1,6 @@
 """Docker runtime boundary; only the standalone worker uses this module."""
 import asyncio
+from collections.abc import Callable
 from contextlib import ExitStack
 import csv
 import hashlib
@@ -8,6 +9,7 @@ from pathlib import Path
 import platform
 import re
 import shutil
+import stat
 import subprocess
 import time
 
@@ -16,7 +18,7 @@ import rasterio
 from rasterio.transform import from_origin
 
 from model_worker.config import WorkerConfig
-from rs_runner import PAIRED_INPUT_FAILURES
+from rs_runner import INFERENCE_STARTED_MARKER, PAIRED_INPUT_FAILURES
 from rs_runner.alignment import (
     ALIGNMENT_CHECKS, ALIGNMENT_VALIDATION_FAILED, after_validity_on_first_grid, band_validity,
 )
@@ -154,7 +156,7 @@ class DockerRuntime:
         _command(["docker", "rm", "--force", name])
 
     def validate(self, manifest, image_digest, workspace, name, *, source_path=None, source_paths=None,
-                 cleanup_on_exit=True):
+                 cleanup_on_exit=True, on_inference_started: Callable[[], None] | None = None):
         config = self.config
         resources = manifest.resources
         if (resources.cpu_cores > config.max_cpu_cores or resources.memory_mb > config.max_memory_mb
@@ -215,6 +217,8 @@ class DockerRuntime:
             options += ["--gpus", '"device=' + ",".join(devices) + '"', "--env", "NVIDIA_VISIBLE_DEVICES=" + ",".join(devices)]
         else:
             options += ["--env", "NVIDIA_VISIBLE_DEVICES=void"]
+        if on_inference_started is not None:
+            options += ["--env", "RS_REPORT_INFERENCE_STARTED=1"]
         options += ["--entrypoint", "python", image_digest, "-u", "/runtime/model_worker/container_entry.py"]
         _command(options)
         deadline = time.monotonic() + config.timeout_seconds
@@ -222,6 +226,15 @@ class DockerRuntime:
             _command(["docker", "start", name])
             while True:
                 state = json.loads(_command(["docker", "inspect", name]).stdout)[0]["State"]
+                if on_inference_started is not None:
+                    try:
+                        marker = (output_dir / INFERENCE_STARTED_MARKER).lstat()
+                    except FileNotFoundError:
+                        pass
+                    else:
+                        if stat.S_ISREG(marker.st_mode) and marker.st_size == 0:
+                            on_inference_started()
+                            on_inference_started = None
                 if not state["Running"]:
                     break
                 if time.monotonic() >= deadline:

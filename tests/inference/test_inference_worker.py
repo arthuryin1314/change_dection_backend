@@ -266,14 +266,15 @@ def test_late_worker_cannot_publish_after_replacement_claims_interrupted_job(inf
     saved = env.root / "results" / result_id
 
     class LateContainer(Containers):
-        def validate(self, manifest, digest, workspace, name, *, source_path, cleanup_on_exit):
+        def validate(self, manifest, digest, workspace, name, *, source_path, cleanup_on_exit,
+                     on_inference_started=None):
             original = source_path.read_bytes()
             self.started.set()
             assert self.release.wait(20), "test did not release old container"
             workspace.mkdir(exist_ok=True)
             source_path.write_bytes(original)
             return super().validate(manifest, digest, workspace, name, source_path=source_path,
-                                    cleanup_on_exit=cleanup_on_exit)
+                                    cleanup_on_exit=cleanup_on_exit, on_inference_started=on_inference_started)
 
     old = Containers() if resume_at == "before-workspace" else LateContainer()
     replacement = Containers()
@@ -339,6 +340,9 @@ def test_late_worker_cannot_publish_after_replacement_claims_interrupted_job(inf
                 old_run.result(10)
             if resume_at == "replacement-running":
                 assert env.client.get(result_path).json()["data"]["task_status"] == "RUNNING"
+                with env.connection.cursor() as cursor:
+                    cursor.execute("SELECT execution_stage FROM inference_jobs WHERE id=%s", (job_id,))
+                    assert cursor.fetchone() == ("PREPARING",)
                 assert not saved.exists()
             else:
                 assert (saved / "classes.tif").read_bytes() == before
@@ -515,6 +519,79 @@ def test_pending_build_container_blocks_its_gpu_until_cleanup_is_confirmed(infer
     assert asyncio.run(worker(env, runtime).run_once())
 
 
+@pytest.mark.parametrize("signal_on", [None, 2, 3], ids=["no-predict", "predicting", "quick-exit"])
+def test_docker_progress_requires_runner_confirmation(inference_env, monkeypatch, signal_on):
+    from model_worker.config import WorkerConfig
+    from model_worker.runtime import DockerRuntime
+    from tests.support.worker_fixtures import gpu_config
+
+    env = inference_env
+    result_id = submit(env, register(env))
+    inspections = 0
+
+    def current_stage():
+        with env.connection.cursor() as cursor:
+            cursor.execute("SELECT status, execution_stage FROM inference_jobs WHERE result_id=%s", (result_id,))
+            return cursor.fetchone()
+
+    def docker(arguments, **kwargs):
+        nonlocal inspections
+        stdout = ""
+        if arguments[0] == "nvidia-smi":
+            stdout = "GPU-fixture-0, 8.6, 580.0, 8192"
+        elif arguments[1:3] == ["image", "inspect"]:
+            stdout = json.dumps([{"Id": GPU_IMAGE}])
+        elif arguments[1] == "create":
+            assert "RS_REPORT_INFERENCE_STARTED=1" in arguments
+        elif arguments[1] == "start":
+            assert current_stage() == ("RUNNING", "PREPARING")
+        elif arguments[1] == "inspect":
+            inspections += 1
+            stage = "INFERENCING" if signal_on is not None and inspections > signal_on else "PREPARING"
+            assert current_stage() == ("RUNNING", stage)
+            if inspections == signal_on:
+                (env.root / "jobs" / arguments[2] / "output" / ".rs-inference-started").touch()
+            running = inspections < 3
+            stdout = json.dumps([{"State": {"Running": running, "OOMKilled": False, "ExitCode": 2}}])
+        elif arguments[1] == "logs":
+            assert current_stage() == ("RUNNING", "INFERENCING" if signal_on else "PREPARING")
+        else:
+            assert arguments[1] in {"container", "rm"}, arguments
+        return subprocess.CompletedProcess(arguments, 0, stdout, "")
+
+    assert current_stage() == ("QUEUED", None)
+    monkeypatch.setattr(subprocess, "run", docker)
+    consumer = worker(env, DockerRuntime(WorkerConfig.model_validate(gpu_config())))
+    assert asyncio.run(consumer.run_once())
+    assert inspections == 3
+    assert current_stage() == ("FAILED", None)
+    assert not list((env.root / "jobs").iterdir())
+
+
+@pytest.mark.parametrize("inference_env", ["migration"], indirect=True)
+def test_execution_stage_migration_rolls_back_without_rewriting_legacy_jobs(inference_env):
+    env = inference_env
+    result_id = submit(env, register(env))
+    upgrade = Path("migrations/019_inference_job_execution_stage.sql").read_text(encoding="utf-8")
+    rollback = Path("migrations/rollback/019_inference_job_execution_stage.sql").read_text(encoding="utf-8")
+    with env.connection.cursor() as cursor:
+        cursor.execute("UPDATE inference_jobs SET status='RUNNING', worker_id='old-worker' WHERE result_id=%s", (result_id,))
+        cursor.execute("SELECT id, version_id, status, worker_id FROM inference_jobs WHERE result_id=%s", (result_id,))
+        legacy_job = cursor.fetchone()
+        cursor.execute(rollback)
+        with pytest.raises(psycopg2.errors.UndefinedColumn):
+            cursor.execute("SELECT execution_stage FROM inference_jobs")
+        cursor.execute("SELECT id, version_id, status, worker_id FROM inference_jobs WHERE result_id=%s", (result_id,))
+        assert cursor.fetchone() == legacy_job
+
+        cursor.execute(upgrade)
+        cursor.execute(upgrade)
+        cursor.execute("SELECT id, version_id, status, worker_id, execution_stage FROM inference_jobs WHERE result_id=%s", (result_id,))
+        assert cursor.fetchone() == (*legacy_job, None)
+        with pytest.raises(psycopg2.errors.CheckViolation):
+            cursor.execute("UPDATE inference_jobs SET execution_stage='Docker started' WHERE result_id=%s", (result_id,))
+
+
 @pytest.mark.parametrize("failed_cleanup", ["container", "workspace"])
 def test_cleanup_failure_prevents_delete_and_retry_until_recovered(inference_env, monkeypatch, failed_cleanup):
     from model_worker import runtime as docker_runtime
@@ -561,6 +638,9 @@ def test_cleanup_failure_prevents_delete_and_retry_until_recovered(inference_env
     assert before["status"] == "FAILED"
     assert before["task_status"] == "TIMEOUT"
     assert before["failure"]["code"] == "TIMEOUT"
+    with env.connection.cursor() as cursor:
+        cursor.execute("SELECT execution_stage FROM inference_jobs WHERE result_id=%s", (result_id,))
+        assert cursor.fetchone() == (None,)
     assert env.client.get("/api/identification-results/history").json()["data"]["total"] == 0
     assert env.client.post("/api/identification-results", json=request).status_code == 409
     blocked = env.client.delete(model_path)

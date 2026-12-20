@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import Path, Query
@@ -13,6 +13,23 @@ ChangeArtifactName = Annotated[str, Path()]
 ChangeVectorFormat = Annotated[VectorFormat, Query()]
 ReportUnitQuery = Annotated[str, Query()]
 REPORT_UNITS = ("m2", "ha", "km2")
+PeriodSource = Literal["REUSED", "CREATED", "WAITING"]
+PeriodTaskStatus = Literal["QUEUED", "RUNNING", "SUCCEEDED", "FAILED", "TIMEOUT"]
+
+
+class ChangePeriodFailure(BaseModel):
+    code: str
+    message: str
+
+
+class ChangePeriodProgress(BaseModel):
+    status: Literal["PENDING", "PROCESSING", "SUCCEEDED"]
+    result_id: str | None = None
+    identity_sha256: str | None = None
+    source: PeriodSource | None = None
+    task_status: PeriodTaskStatus | None = None
+    execution_stage: Literal["PREPARING", "INFERENCING"] | None = None
+    failure: ChangePeriodFailure | None = None
 
 
 class CreateChangeResultRequest(BaseModel):

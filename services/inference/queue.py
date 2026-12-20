@@ -32,7 +32,7 @@ class QueuedInferenceRuntime:
             raise IdentificationConflictError(str(exc)) from exc
         model, version = await self.resolve_model(db, model_id)
         await crud_results.lock_classification_staging(db, user_id)
-        row, job = await self.stage(db, image, model, version, user_id, prepared[0])
+        row, job, _ = await self.stage(db, image, model, version, user_id, prepared[0])
         await db.commit()
         return row, job
 
@@ -79,6 +79,7 @@ class QueuedInferenceRuntime:
         job = await crud_jobs.get_classification_job(db, row.id)
         if job is None:
             job = crud_jobs.add_job(db, version.id, str(source.path), result_id=row.id)
+            return row, job, "CREATED"
         elif job.cleanup_pending:
             raise IdentificationConflictError("上次推理任务尚未完成清理，请等待 Worker 恢复后重试")
         elif job.can_retry or (
@@ -90,7 +91,8 @@ class QueuedInferenceRuntime:
         ):
             job.requeue(version_id=version.id, image_path=str(source.path))
             crud_results.reset_queued_result(row)
-        return row, job
+            return row, job, "CREATED"
+        return row, job, "REUSED" if job.status == "SUCCEEDED" else "WAITING"
 
     async def wait(self, db, result_id, *, timeout_seconds: float | None = 125):
         deadline = None if timeout_seconds is None else monotonic() + timeout_seconds

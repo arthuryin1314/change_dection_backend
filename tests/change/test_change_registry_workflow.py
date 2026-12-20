@@ -3,6 +3,7 @@
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
+from pathlib import Path
 from threading import Barrier, Event
 import time
 from uuid import uuid4
@@ -26,9 +27,11 @@ RESULTS = "/api/change-results"
 
 
 class ComparisonContainers(Containers):
-    def validate(self, manifest, image_digest, workspace, name, *, source_path, cleanup_on_exit):
+    def validate(self, manifest, image_digest, workspace, name, *, source_path, cleanup_on_exit,
+                 on_inference_started=None):
         report, message = super().validate(manifest, image_digest, workspace, name,
-                                           source_path=source_path, cleanup_on_exit=cleanup_on_exit)
+                                           source_path=source_path, cleanup_on_exit=cleanup_on_exit,
+                                           on_inference_started=on_inference_started)
         with rasterio.open(source_path) as source, rasterio.open(workspace / "output" / "mask.tif", "r+") as output:
             pixels = output.read(1)
             source_pixels = source.read(1)
@@ -116,6 +119,11 @@ def test_comparison_reuses_production_classification_and_saves_spatial_swap_and_
     assert rejected.status_code == 422 and "不同的影像记录" in rejected.text
     created = env.client.post(RESULTS, json=request)
     assert created.status_code == 202, created.text
+    initial_periods = created.json()["data"]["periods"]
+    assert initial_periods["before"]["source"] == "REUSED"
+    assert initial_periods["before"]["task_status"] == "SUCCEEDED"
+    assert initial_periods["after"]["source"] == "CREATED"
+    assert initial_periods["after"]["task_status"] == "QUEUED"
     with env.connection.cursor() as cursor:
         cursor.execute(
             "UPDATE images SET image_name='修改后的影像名称', resolution=2 WHERE id=%s",
@@ -155,6 +163,8 @@ def test_comparison_reuses_production_classification_and_saves_spatial_swap_and_
     zero_request = {**request, "request_id": str(uuid4()), "after_image_id": distinct_id}
     zero_created = env.client.post(RESULTS, json=zero_request)
     assert zero_created.status_code == 202, zero_created.text
+    assert all(period["source"] == "REUSED" and period["task_status"] == "SUCCEEDED"
+               for period in zero_created.json()["data"]["periods"].values())
     zero = _result(env, zero_request["request_id"])
     assert not asyncio.run(worker.run_once())
     assert not np.count_nonzero(np.triu(zero["matrix_m2"], 1))
@@ -219,9 +229,161 @@ def test_postgres_concurrent_submission_claims_once_at_application_boundary(comp
         first, second = callers.map(submit_concurrently, request_ids)
     assert [first.status_code, second.status_code] == [202, 202], (first.text, second.text)
     assert len(scheduled) == 1
-    result_ids = [env.client.get(f"{RESULTS}/{request_id}").json()["data"]["result_id"]
-                  for request_id in request_ids]
+    submitted = [response.json()["data"]["periods"] for response in (first, second)]
+    assert {tuple(item[period]["source"] for period in ("before", "after")) for item in submitted} == {
+        ("CREATED", "CREATED"), ("WAITING", "WAITING"),
+    }
+    result_ids = []
+    for request_id, accepted in zip(request_ids, submitted):
+        result = env.client.get(f"{RESULTS}/{request_id}")
+        assert result.status_code == 202, result.text
+        data = result.json()["data"]
+        assert data["periods"] == accepted
+        assert all(item["task_status"] == "QUEUED" for item in accepted.values())
+        result_ids.append(data["result_id"])
     assert result_ids[0] == result_ids[1] == scheduled[0][0]
+
+
+def test_comparison_reports_after_ready_while_before_prepares_and_then_infers(comparison_env):
+    env = comparison_env
+    begin, confirmed, finish = Event(), Event(), Event()
+
+    class DelayedBefore(ComparisonContainers):
+        def validate(self, manifest, image_digest, workspace, name, *, source_path, cleanup_on_exit,
+                     on_inference_started=None):
+            self.started.set()
+            assert begin.wait(10)
+            on_inference_started()
+            confirmed.set()
+            assert finish.wait(10)
+            return super().validate(manifest, image_digest, workspace, name, source_path=source_path,
+                                    cleanup_on_exit=cleanup_on_exit)
+
+    images = pair(env)
+    model_id = register(env)["model_id"]
+    request_id = str(uuid4())
+    before = env.client.post("/api/identification-results", json={
+        "image_id": images["before_image_id"], "model_id": model_id,
+    })
+    assert before.status_code == 202, before.text
+    request = {"request_id": request_id, "model_id": model_id, **images}
+    accepted = env.client.post(RESULTS, json=request)
+    assert accepted.status_code == 202, accepted.text
+    periods = accepted.json()["data"]["periods"]
+    assert periods["before"]["source"] == "WAITING"
+    assert periods["after"]["source"] == "CREATED"
+    runtime = DelayedBefore()
+    before_worker = InferenceWorker(env.sessions, env.store, runtime, env.root / "jobs", env.root / "results")
+    after_worker = InferenceWorker(env.sessions, env.store, ComparisonContainers(), env.root / "jobs", env.root / "results")
+    with ThreadPoolExecutor(max_workers=1) as running:
+        processing = running.submit(asyncio.run, before_worker.run_once())
+        try:
+            assert runtime.started.wait(10)
+            assert asyncio.run(after_worker.run_once())
+            preparing = _result(env, request_id, status_code=202)["periods"]
+            assert preparing["before"]["task_status"] == "RUNNING"
+            assert preparing["before"]["execution_stage"] == "PREPARING"
+            assert preparing["after"]["status"] == "SUCCEEDED"
+            assert preparing["after"]["task_status"] == "SUCCEEDED"
+            assert preparing["after"]["result_id"] != before.json()["data"]["result_id"]
+            begin.set()
+            assert confirmed.wait(10)
+            inferencing = _result(env, request_id, status_code=202)["periods"]
+            assert inferencing["before"]["execution_stage"] == "INFERENCING"
+            assert inferencing["after"] == preparing["after"]
+        finally:
+            begin.set()
+            finish.set()
+        assert processing.result(timeout=10)
+    result = _result(env, request_id)
+    assert result["periods"]["before"]["source"] == "WAITING"
+    assert result["periods"]["after"]["source"] == "CREATED"
+
+
+@pytest.mark.parametrize(("code", "status", "message"), [
+    ("NONZERO_EXIT", "FAILED", "推理容器非零退出"),
+    ("TIMEOUT", "TIMEOUT", "推理容器超过运行时限"),
+])
+def test_comparison_retry_preserves_both_original_periods(comparison_env, code, status, message):
+    env = comparison_env
+    model_id = register(env)["model_id"]
+    images = pair(env)
+    after = env.client.post("/api/identification-results", json={
+        "image_id": images["after_image_id"], "model_id": model_id,
+    })
+    assert after.status_code == 202, after.text
+    runtime = ComparisonContainers()
+    worker = InferenceWorker(env.sessions, env.store, runtime, env.root / "jobs", env.root / "results")
+    assert asyncio.run(worker.run_once())
+    request_id = str(uuid4())
+    request = {"request_id": request_id, "model_id": model_id, **images}
+    accepted = env.client.post(RESULTS, json=request)
+    assert accepted.status_code == 202, accepted.text
+    runtime.failure = code
+    assert asyncio.run(worker.run_once())
+    failed = _result(env, request_id, status_code=422)
+    assert failed["retryable"] is True
+    assert failed["periods"]["before"]["task_status"] == status
+    assert failed["periods"]["before"]["failure"] == {"code": code, "message": message}
+    assert failed["periods"]["before"]["status"] == status
+    assert failed["periods"]["before"]["source"] == "CREATED"
+    assert failed["periods"]["after"]["source"] == "REUSED"
+    assert failed["periods"]["after"]["task_status"] == "SUCCEEDED"
+    assert failed["periods"]["after"]["result_id"] == after.json()["data"]["result_id"]
+    assert "受控容器失败" not in str(failed)
+
+    retry_id = str(uuid4())
+    retry = env.client.post(f"{RESULTS}/{request_id}/retry", json={"request_id": retry_id})
+    assert retry.status_code == 202, retry.text
+    assert retry.json()["data"]["periods"]["before"]["task_status"] == "QUEUED"
+    assert retry.json()["data"]["periods"]["before"]["source"] == "CREATED"
+    assert retry.json()["data"]["periods"]["after"]["source"] == "REUSED"
+    replay = env.client.post(RESULTS, json=request)
+    assert replay.status_code == 202, replay.text
+    assert replay.json()["data"]["periods"]["before"]["task_status"] == status
+    assert replay.json()["data"]["periods"]["after"] == failed["periods"]["after"]
+    assert replay.json()["data"]["error_data"]["periods"]["before"]["status"] == status
+    assert _result(env, request_id, status_code=422) == failed
+    runtime.failure = None
+    assert asyncio.run(worker.run_once())
+    assert _result(env, retry_id)["status"] == "SUCCEEDED"
+    assert _result(env, request_id, status_code=422) == failed
+
+
+def test_comparison_period_migration_rolls_back_without_losing_legacy_binding(comparison_env):
+    env = comparison_env
+    request_id = str(uuid4())
+    request = {"request_id": request_id, "model_id": register(env)["model_id"], **pair(env)}
+    assert env.client.post(RESULTS, json=request).status_code == 202
+    worker = InferenceWorker(env.sessions, env.store, ComparisonContainers(), env.root / "jobs", env.root / "results")
+    assert asyncio.run(worker.run_once())
+    assert asyncio.run(worker.run_once())
+    saved = _result(env, request_id)
+    assert saved["periods"]["before"]["source"] == "CREATED"
+    assert saved["periods"]["after"]["source"] == "CREATED"
+
+    migration = Path("migrations/020_change_request_period_progress.sql").read_text(encoding="utf-8")
+    rollback = Path("migrations/rollback/020_change_request_period_progress.sql").read_text(encoding="utf-8")
+    with env.connection.cursor() as cursor:
+        cursor.execute(rollback)
+        cursor.execute(rollback)
+        cursor.execute("SELECT request_fingerprint, change_result_id FROM change_requests WHERE request_id = %s",
+                       (request_id,))
+        fingerprint, result_id = cursor.fetchone()
+        assert len(fingerprint) == 64 and result_id == saved["result_id"]
+        cursor.execute(migration)
+        cursor.execute(migration)
+
+    legacy = _result(env, request_id)
+    assert legacy["result_id"] == saved["result_id"]
+    for period in ("before", "after"):
+        assert legacy["periods"][period] == {
+            "status": "SUCCEEDED", "result_id": saved["periods"][period]["result_id"],
+            "identity_sha256": saved["periods"][period]["identity_sha256"],
+        }
+    replay = env.client.post(RESULTS, json=request)
+    assert replay.status_code == 202, replay.text
+    assert replay.json()["data"] == legacy
 
 
 def test_history_deletion_removes_only_the_confirmed_records_files_and_job(comparison_env):
@@ -304,9 +466,11 @@ def test_comparison_preserves_a_hole_in_only_one_period_in_saved_transition(comp
     env = comparison_env
 
     class HoleContainers(Containers):
-        def validate(self, manifest, image_digest, workspace, name, *, source_path, cleanup_on_exit):
+        def validate(self, manifest, image_digest, workspace, name, *, source_path, cleanup_on_exit,
+                     on_inference_started=None):
             report, message = super().validate(manifest, image_digest, workspace, name,
-                                               source_path=source_path, cleanup_on_exit=cleanup_on_exit)
+                                               source_path=source_path, cleanup_on_exit=cleanup_on_exit,
+                                               on_inference_started=on_inference_started)
             with rasterio.open(source_path) as source:
                 is_after = source.read(1)[0, 0] == 7
             if is_after:
@@ -553,6 +717,8 @@ def test_comparison_rollback_does_not_bind_request_to_old_production_version(com
 
 
 def test_comparison_can_start_after_the_in_flight_candidate_expires(comparison_env, monkeypatch):
+    from sqlalchemy import text
+
     from crud.change import results as crud_results
     from services.change import submissions
 
@@ -567,12 +733,24 @@ def test_comparison_can_start_after_the_in_flight_candidate_expires(comparison_e
         cursor.execute("UPDATE change_results SET heartbeat_at=NOW() - INTERVAL '3 minutes' WHERE request_id=%s", (first_id,))
 
     get_processing_result = crud_results.get_processing_result
+    expire_request = crud_results.expire_request
+
+    async def expire_with_lock_timeout(db, **kwargs):
+        await db.execute(text("SET LOCAL lock_timeout = '5s'"))
+        return await expire_request(db, **kwargs)
 
     async def expire_before_lookup(*args):
         expired = await asyncio.to_thread(env.client.get, f"{RESULTS}/{first_id}")
         assert expired.status_code == 409, expired.text
+        data = expired.json()["data"]
+        assert data["error_code"] == "CHANGE_RESULT_INTERRUPTED"
+        assert data["periods"] == {
+            "before": {"source": "CREATED", "status": "PENDING", "task_status": "QUEUED"},
+            "after": {"source": "CREATED", "status": "PENDING", "task_status": "QUEUED"},
+        }
         return await get_processing_result(*args)
 
+    monkeypatch.setattr(crud_results, "expire_request", expire_with_lock_timeout)
     monkeypatch.setattr(crud_results, "get_processing_result", expire_before_lookup)
     second = env.client.post(RESULTS, json={**payload, "request_id": second_id})
 

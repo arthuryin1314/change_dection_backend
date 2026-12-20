@@ -59,7 +59,7 @@ class InferenceWorker:
         )
         return report
 
-    async def predict_classification(self, manifest, digest, workspace, name, image_path, sha256):
+    async def predict_classification(self, manifest, digest, workspace, name, image_path, sha256, *, on_inference_started):
         source = workspace / "source.tif"
         await run_blocking(shutil.copyfile, image_path, source)
         actual = await run_blocking(resolve_content_sha256, source)
@@ -67,6 +67,7 @@ class InferenceWorker:
             raise RuntimeFailure("INPUT_CHANGED", FAILURE_MESSAGES["INPUT_CHANGED"])
         report, _ = await run_blocking(
             self.runtime.validate, manifest, digest, workspace, name, source_path=source, cleanup_on_exit=False,
+            on_inference_started=on_inference_started,
         )
         return report
 

@@ -12,6 +12,7 @@ from config.db_config import AsyncSessionLocal
 from crud.change import results as change_crud
 from models.change_results import ChangeResult
 from services.change.inputs import ResolvedChangeInputs, ResolvedPeriod
+from services.change.results import expire_result, snapshot_failure_periods
 from services.identification.errors import IdentificationError
 from services.inference.queue import get_inference_runtime
 from schemas.change.status import FAILED, PROCESSING, SUCCEEDED
@@ -178,6 +179,7 @@ async def _mark_failure(
         row = await change_crud.get_by_id(db, result_id)
         if row is None:
             return
+        error_data = await snapshot_failure_periods(db, row, error_data)
         marked = await change_crud.mark_failed(
             db,
             request_id=row.request_id,
@@ -548,7 +550,9 @@ def schedule_change_orchestration(result_id: int, user_id: int, owner: str) -> N
 
 async def scan_stale_changes() -> None:
     async with AsyncSessionLocal() as db:
-        await change_crud.expire_stale(db, now=_now())
+        now = _now()
+        for row in await change_crud.list_stale_results(db, now=now):
+            await expire_result(db, row, now=now)
         await db.commit()
 
 

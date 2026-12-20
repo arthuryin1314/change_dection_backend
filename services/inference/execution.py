@@ -113,13 +113,20 @@ class InferenceExecution:
                 report = await self.worker.predict_binary(manifest, digest, workspace, name, row.inputs)
             else:
                 row = await classification_results.get_inference_result(db, result_id)
+                loop = asyncio.get_running_loop()
+
+                def on_inference_started():
+                    # Docker polling runs in a worker thread. Commit progress in its own session so polling clients see it.
+                    asyncio.run_coroutine_threadsafe(self._mark_inference_started(job_id, name), loop).result()
+
                 report = await self.worker.predict_classification(
                     manifest, digest, workspace, name, job.image_path, row.image_content_sha256,
+                    on_inference_started=on_inference_started,
                 )
             await self.worker.cleanup_container(name)
             container_cleanup_confirmed = True
             job = await jobs.lock_job(db, job_id, refresh=True)
-            if job is None or job.status != "RUNNING" or job.worker_id != self.worker_id:
+            if job is None or job.status != "RUNNING" or job.worker_id != self.worker_id or job.container_name != name:
                 raise RuntimeFailure("OWNERSHIP_LOST", "推理任务所有权已失效")
             await self.worker.remove_result(result_id, binary=binary)
             if binary:
@@ -138,11 +145,12 @@ class InferenceExecution:
             await db.rollback()
             job = await jobs.lock_job(db, job_id, refresh=True)
             # A lost COMMIT acknowledgement may follow this worker's durable success.
-            if job is not None and job.worker_id == self.worker_id and job.status == "SUCCEEDED":
+            if (job is not None and job.worker_id == self.worker_id and job.container_name == name
+                    and job.status == "SUCCEEDED"):
                 if cancelled:
                     raise asyncio.CancelledError
                 return True
-            if job is None or job.worker_id != self.worker_id or job.status != "RUNNING":
+            if job is None or job.worker_id != self.worker_id or job.container_name != name or job.status != "RUNNING":
                 # The old executor cannot publish or fail the replacement run.
                 cleanup = self.worker.remove_workspace if container_cleanup_confirmed else self.worker.cleanup
                 await cleanup(name)
@@ -167,6 +175,12 @@ class InferenceExecution:
         finally:
             self.worker.assign_devices(None)
         return True
+
+    async def _mark_inference_started(self, job_id, container_name):
+        async with self.sessions() as db:
+            if not await jobs.mark_inference_started(db, job_id, worker_id=self.worker_id, container_name=container_name):
+                raise RuntimeFailure("OWNERSHIP_LOST", "推理任务所有权已失效")
+            await db.commit()
 
     async def _fail(self, db, job, error, *, cleaned=True):
         binary = job.binary_result_id is not None

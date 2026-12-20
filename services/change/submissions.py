@@ -20,7 +20,7 @@ from schemas.change.errors import (
 )
 from services.change.errors import ChangeResultError
 from services.change.orchestration import schedule_change_orchestration
-from services.change.results import get_current_result
+from services.change.results import get_current_result, serialize_request
 from services.image.errors import WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError
 from services.image.inputs import PreparedInput, lock_inputs, prepare_inputs
 from schemas.change.versions import (
@@ -72,7 +72,7 @@ def _snapshot_metadata(row) -> dict:
 async def _submitted_registry_inputs(
     db: AsyncSession, user_id: int, model_id: int, prepared: tuple[PreparedInput, ...],
     runtime: QueuedInferenceRuntime, *, version_id: int | None = None,
-) -> dict:
+) -> tuple[dict, tuple[str, str]]:
     try:
         before, after = await lock_inputs(db, user_id, prepared)
     except WorkflowNotFoundError as exc:
@@ -81,8 +81,8 @@ async def _submitted_registry_inputs(
         raise ChangeResultError(409, str(exc)) from exc
     model, version = await runtime.resolve_model(db, model_id, version_id=version_id)
     await lock_classification_staging(db, user_id)
-    before_result, _ = await runtime.stage(db, before, model, version, user_id, prepared[0])
-    after_result, _ = await runtime.stage(db, after, model, version, user_id, prepared[1])
+    before_result, _, before_source = await runtime.stage(db, before, model, version, user_id, prepared[0])
+    after_result, _, after_source = await runtime.stage(db, after, model, version, user_id, prepared[1])
     return {
         "before_image_id": before.id,
         "after_image_id": after.id,
@@ -98,7 +98,7 @@ async def _submitted_registry_inputs(
             "calculation_version": ANALYSIS_CALCULATION_VERSION,
             "grid_policy_version": ANALYSIS_GRID_POLICY_VERSION,
         },
-    }
+    }, (before_source, after_source)
 
 
 def _preparation_key(user_id: int, submitted: dict) -> str:
@@ -128,6 +128,7 @@ async def claim_submission(
     owner: str,
     now: datetime,
     retry_of_request_id: str | None = None,
+    period_sources: tuple[str | None, str | None] = (None, None),
     before_result_id: str | None = None,
     before_identity_sha256: str | None = None,
     after_result_id: str | None = None,
@@ -170,6 +171,8 @@ async def claim_submission(
         request_fingerprint=request_fingerprint,
         change_result_id=row.id,
         retry_of_request_id=retry_of_request_id,
+        before_source=period_sources[0],
+        after_source=period_sources[1],
     )
     if not inserted_binding:
         binding = await crud_results.get_request_binding(db, request_id, user_id)
@@ -192,6 +195,7 @@ async def _claim(
     request_fingerprint: str,
     submitted: dict,
     user_id: int,
+    period_sources: tuple[str, str],
     retry_of_request_id: str | None = None,
     before_result_id: str | None = None,
     before_identity_sha256: str | None = None,
@@ -210,6 +214,7 @@ async def _claim(
             owner=owner,
             now=_now(),
             retry_of_request_id=retry_of_request_id,
+            period_sources=period_sources,
             before_result_id=before_result_id,
             before_identity_sha256=before_identity_sha256,
             after_result_id=after_result_id,
@@ -291,21 +296,22 @@ async def create_change_result(
     user_id: int,
     payload: CreateChangeResultRequest,
     runtime: QueuedInferenceRuntime,
-) -> ChangeResult:
+) -> dict:
     request_id = str(payload.request_id)
     try:
         replay = await _lock_and_replay_submission(db, user_id, request_id, payload=payload, before_preparation=True)
         if replay is not None:
-            return replay
+            return await serialize_request(db, replay, request_id)
         prepared = await _prepare_change_inputs(db, user_id, payload)
         replay = await _lock_and_replay_submission(db, user_id, request_id, payload=payload)
         if replay is not None:
-            return replay
-        submitted = await _submitted_registry_inputs(db, user_id, payload.model_id, prepared, runtime)
-        return await _claim(
+            return await serialize_request(db, replay, request_id)
+        submitted, period_sources = await _submitted_registry_inputs(db, user_id, payload.model_id, prepared, runtime)
+        row = await _claim(
             db, request_id=request_id, request_fingerprint=_request_fingerprint(payload),
-            submitted=submitted, user_id=user_id,
+            submitted=submitted, user_id=user_id, period_sources=period_sources,
         )
+        return await serialize_request(db, row, request_id)
     except ChangeResultError:
         await db.rollback()
         raise
@@ -317,7 +323,7 @@ async def retry_change_result(
     original_request_id: str,
     payload: RetryChangeResultRequest,
     runtime: QueuedInferenceRuntime,
-) -> ChangeResult:
+) -> dict:
     new_request_id = str(payload.request_id)
     if new_request_id == original_request_id:
         raise ChangeResultError(
@@ -330,7 +336,7 @@ async def retry_change_result(
             db, user_id, new_request_id, retry_of_request_id=original_request_id, before_preparation=True,
         )
         if replay is not None:
-            return replay
+            return await serialize_request(db, replay, new_request_id)
 
         row = await get_current_result(db, original_request_id, user_id)
         if row.status != FAILED:
@@ -358,19 +364,21 @@ async def retry_change_result(
         prepared = await _prepare_change_inputs(db, user_id, retry_payload)
         replay = await _lock_and_replay_submission(db, user_id, new_request_id, retry_of_request_id=original_request_id)
         if replay is not None:
-            return replay
-        restaged = await _submitted_registry_inputs(
+            return await serialize_request(db, replay, new_request_id)
+        restaged, period_sources = await _submitted_registry_inputs(
             db, user_id, retry_payload.model_id, prepared, runtime, version_id=version_id,
         )
         if any(restaged[period]["identity_sha256"] != submitted[period]["identity_sha256"]
                for period in ("before", "after")):
             raise ChangeResultError(409, "原任务的影像内容已变化，请重新提交")
         submitted = {**submitted, "before": restaged["before"], "after": restaged["after"]}
-        return await _claim(
+        result = await _claim(
             db, request_id=new_request_id, request_fingerprint=_request_fingerprint(retry_payload),
             submitted=submitted, user_id=user_id, retry_of_request_id=original_request_id,
+            period_sources=period_sources,
             **period_refs,
         )
+        return await serialize_request(db, result, new_request_id)
     except ChangeResultError:
         await db.rollback()
         raise
