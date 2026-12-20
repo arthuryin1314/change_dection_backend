@@ -72,7 +72,7 @@
 - `test_report_route_maps_invalid_unit_to_structured_error` 改为 `test_report_validates_the_unit_after_the_history_record`。原 422 和结构化错误断言保留，补齐先检查记录时的 404、409 两项，防止参数校验改变错误顺序。
 - 二值成果增加默认、相对及绝对路径三项。识别路由增加损坏记录缺少网格信息、渲染参数优先校验两项。分类对比新增数据库心跳与定时扫描一项。原识别启动恢复用例增加到期前、恰好到期和队列保护断言。
 - [无 Torch 验收](../../../tests/acceptance/test_backend_without_torch.py) 中两个服务参数改为新模块路径，新增 `services.binary_change.results`、`services.change.orchestration`、`services.identification.lifecycle` 三项独立进程导入。[隔离守卫](../../../tests/acceptance/test_postgres_isolation_guard.py) 的单文件收集目标同步到历史迁移新路径。
-- [推理 Worker](../../../tests/test_inference_worker.py) 92 项和[二值 Worker](../../../tests/test_binary_worker.py) 6 项保留在原文件。涉及历史的 Worker 场景仍需真实任务状态或 Worker 执行结果，随本轮全量回归运行。队列与 Worker 目录归属由 S07 单独处理。
+- [推理 Worker](../../../tests/inference/test_inference_worker.py) 92 项和[二值 Worker](../../../tests/inference/test_binary_worker.py) 6 项保留在原文件。涉及历史的 Worker 场景仍需真实任务状态或 Worker 执行结果，随本轮全量回归运行。队列与 Worker 目录归属由 S07 单独处理。
 
 ## 关键行为与复核
 

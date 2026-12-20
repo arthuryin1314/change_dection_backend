@@ -37,10 +37,10 @@ if ($LASTEXITCODE) { throw "日常检查失败" }
 
 三次均发现 74 个测试文件。逐项比对 JUnit XML 中的测试类、用例名和参数，确认了以下变化。
 
-- [Runner](../../../tests/test_rs_runner.py) 里原有 3 项网格检查与 LCD-Net 文件中 5 项检查合并为 5 项。CRS、原点、分辨率、宽度和高度不一致时，都要求加载前拒绝、提示不自动重采样、无输出文件。其余 958 项名称保留。
+- [Runner](../../../tests/inference/test_rs_runner.py) 里原有 3 项网格检查与 LCD-Net 文件中 5 项检查合并为 5 项。CRS、原点、分辨率、宽度和高度不一致时，都要求加载前拒绝、提示不自动重采样、无输出文件。其余 958 项名称保留。
 - 缺源码只影响 44 项 `model_source` 专项。它们在含源码副本中有 22 项通过，另有 22 项因缺 Torch 跳过。其余 919 项在两份副本中的结果和跳过原因一致。无库模式另跳过 380 项隔离库测试、49 项 GPU 容器测试和 4 项需要显式提供正式 ZIP 的测试。
-- 两份副本都通过了 [空间对齐](../../../tests/test_change_alignment.py) 12 项、[二值产物](../../../tests/binary_change/test_binary_artifacts.py) 9 项、[教程结构](../../../tests/test_model_package_tutorial_examples.py) 2 项和 [ZIP 解析](../../../tests/test_model_packages.py) 37 项。对齐测试仍检查 CGCS2000 样例的 39 个有效像素、24 个 NoData，以及错误 CRS、仿射偏移和掩膜孔洞。
-- [上传和版本隔离](../../../tests/test_model_package_upload_postgres.py)、[构建和失败恢复](../../../tests/test_model_build_worker.py) 等数据库用例仍被发现，按无库约定跳过。未建库，未运行真实推理或独立 Worker 业务验收。
+- 两份副本都通过了 [空间对齐](../../../tests/inference/test_change_alignment.py) 12 项、[二值产物](../../../tests/binary_change/test_binary_artifacts.py) 9 项、[教程结构](../../../tests/model/test_model_package_tutorial_examples.py) 2 项和 [ZIP 解析](../../../tests/model/test_model_packages.py) 37 项。对齐测试仍检查 CGCS2000 样例的 39 个有效像素、24 个 NoData，以及错误 CRS、仿射偏移和掩膜孔洞。
+- [上传和版本隔离](../../../tests/model/test_model_package_upload_postgres.py)、[构建和失败恢复](../../../tests/model/test_model_build_worker.py) 等数据库用例仍被发现，按无库约定跳过。未建库，未运行真实推理或独立 Worker 业务验收。
 
 ## 静态检查
 

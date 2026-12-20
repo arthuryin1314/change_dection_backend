@@ -23,8 +23,9 @@
 
 平台测试使用合成模型包、适配器和影像样例。模型源码专项在模型库中独立运行，参见[模型开发和归档指引](agents/model-artifacts.md)。后端可选的正式 ZIP 验证读取测试进程显式传入的 `WORKER_XCEPTION_PACKAGE`、`WORKER_LCD_PACKAGE`、`WORKER_HANET_PACKAGE` 和 `WORKER_CHANGER_PACKAGE`。
 
-- 运行 `python scripts/verify_torch_free_backend.py --level daily tests/test_external_model_packages.py`，核对传入 ZIP 的包内资产、权重和依赖。
-- 使用已批准的容器环境，设置 `RUN_CONTAINER_INTEGRATION=1`，再运行 `python scripts/verify_torch_free_backend.py --level postgres tests/test_external_model_package_containers.py`，核对正式 ZIP 的上传、构建 Worker 和业务目录。
+- 运行 `python scripts/verify_torch_free_backend.py --level daily tests/model/test_external_model_packages.py`，核对传入 ZIP 的包内资产、权重和依赖。
+- 使用已批准的容器环境，设置 `RUN_CONTAINER_INTEGRATION=1`，再运行 `python scripts/verify_torch_free_backend.py --level postgres tests/model/test_external_model_package_containers.py`，核对正式 ZIP 的上传、构建 Worker 和业务目录。
+- 指定 Xception 和 LCD-Net 归档包并启用上述容器环境后，运行 `python scripts/verify_torch_free_backend.py --level postgres tests/inference/test_standalone_workers.py -k formal`，在新解释器中分别启动构建与推理 Worker，核对业务结果。参见 [#41 迁移对照与验收](../evidence/spec-17/model-inference/README.md)。
 - 在后端根目录运行 `python -X utf8 -m tests.acceptance.make_model_package_examples --tutorial --output .tmp/tutorial-packages`，生成两种教程 ZIP。其他工具入口见[后端脚本去向](script-disposition.md)。
 
 ## PostgreSQL 隔离

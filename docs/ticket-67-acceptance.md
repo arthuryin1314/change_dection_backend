@@ -19,7 +19,7 @@ SAM_RS 作为独立的 `land-cover` 模型包接入统一单输入运行契约�
 在模型库运行 [SAM_RS 专项测试](agents/model-artifacts.md)。在后端仓库执行平台回归：
 
 ```powershell
-python -m pytest tests/test_rs_runner.py tests/test_model_worker_profiles.py -q -ra
+python -m pytest tests/inference/test_rs_runner.py tests/model/test_model_worker_profiles.py -q -ra
 ```
 
 在前端仓库执行：

@@ -76,7 +76,7 @@ $beforeHash -eq (Get-FileHash .tmp/ticket-57/land-cover.tif).Hash  # True
 ```powershell
 $env:TEMP = 'E:\change_detection\change_detection_backend\.tmp'
 $env:TMP = $env:TEMP
-& $runnerPython -m pytest tests/test_rs_runner.py tests/test_model_packages.py -q --tb=short
+& $runnerPython -m pytest tests/inference/test_rs_runner.py tests/model/test_model_packages.py -q --tb=short
 & $runnerPython scripts/verify_torch_free_backend.py
 ```
 

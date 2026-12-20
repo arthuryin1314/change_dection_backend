@@ -107,9 +107,9 @@ GET /api/models/{model_id}/versions/{version_id}/diagnostics
     tests/accounts/test_registration_roles_postgres.py `
     tests/acceptance/test_backend_without_torch.py `
     tests/accounts/test_account_closure.py `
-    tests/test_system_model_permissions.py `
-    tests/test_system_model_catalog_postgres.py `
-    tests/test_model_deletion_references_postgres.py -q
+    tests/model/test_system_model_permissions.py `
+    tests/model/test_system_model_catalog_postgres.py `
+    tests/model/test_model_deletion_references_postgres.py -q
 if ($LASTEXITCODE -ne 0) { throw '#84 后端回归失败' }
 ```
 

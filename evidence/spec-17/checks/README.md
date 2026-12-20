@@ -23,7 +23,7 @@ Windows x64，Python 3.11.17，pytest 9.1.1，FastAPI 0.162.0，SQLAlchemy 2.1.6
 python scripts/verify_torch_free_backend.py --level daily -q
 python scripts/verify_torch_free_backend.py --level http -q
 python scripts/verify_torch_free_backend.py --level postgres tests/test_history_migration.py -q
-python scripts/verify_torch_free_backend.py --level postgres tests/test_history_migration.py tests/test_inference_worker.py -k 'test_history_migration or standalone_cli or repeat_submission_reuses_result_without_loading_web_router' -q
+python scripts/verify_torch_free_backend.py --level postgres tests/test_history_migration.py tests/inference/test_inference_worker.py -k 'test_history_migration or standalone_cli or repeat_submission_reuses_result_without_loading_web_router' -q
 python scripts/verify_torch_free_backend.py --level all tests -q
 ```
 

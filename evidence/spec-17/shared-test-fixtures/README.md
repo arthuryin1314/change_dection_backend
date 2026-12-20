@@ -44,4 +44,4 @@ S04 的 9 份专项已经迁出。核对了[归档原件清单](../model-archive
 
 - 重跑无库回归，844 项的通过状态及跳过原因与迁移前相同。通过 pytest 收集钩子逐项比对，路径映射后的节点 ID、标记、夹具依赖均相同。425 项带 `postgres` 标记的用例全部依赖 `isolated_postgres`。检查会话启动前的模块清单，未提前导入应用入口、数据库配置、路由、模型或服务模块。
 - 用 `python scripts/verify_torch_free_backend.py --level postgres tests/test_registration_roles_postgres.py::test_consumption_survives_a_deferred_registration_rollback tests/test_change_phone_postgres.py::test_change_phone_keeps_account_data_and_role -q` 复测注册回滚和换绑，5 项通过。两轮带库测试均使用项目脚本校验实际库名与当轮标记，运行前后只读查询本机维护库，临时验收库数量均为 0。
-- 按[归档清单](../model-archive/releases.json)核对 DeepLabV3+ Xception、LCD-Net、HANet、Changer 四份当前 ZIP 的 SHA256，按[分级检查说明](../../../docs/backend-checks.md)设置四个包路径。运行 `python scripts/verify_torch_free_backend.py --level daily tests/test_external_model_packages.py -q`，4 项通过。专项检查包内资产、权重和依赖，未运行 GPU 推理。
+- 按[归档清单](../model-archive/releases.json)核对 DeepLabV3+ Xception、LCD-Net、HANet、Changer 四份当前 ZIP 的 SHA256，按[分级检查说明](../../../docs/backend-checks.md)设置四个包路径。运行 `python scripts/verify_torch_free_backend.py --level daily tests/model/test_external_model_packages.py -q`，4 项通过。专项检查包内资产、权重和依赖，未运行 GPU 推理。

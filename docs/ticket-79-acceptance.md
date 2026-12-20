@@ -15,7 +15,7 @@
 ```powershell
 python -X utf8 -m tests.acceptance.make_model_package_examples --tutorial --output .tmp/ticket-79-packages
 if ($LASTEXITCODE -ne 0) { throw '教程 ZIP 生成失败' }
-python -X utf8 -m pytest -q tests/test_model_package_tutorial_examples.py tests/test_model_packages.py
+python -X utf8 -m pytest -q tests/model/test_model_package_tutorial_examples.py tests/model/test_model_packages.py
 if ($LASTEXITCODE -ne 0) { throw '模型包结构回归失败' }
 ```
 
@@ -57,7 +57,7 @@ weights/
 from pathlib import Path
 import sys
 
-from services.model_packages import parse_model_package
+from services.model.packages import parse_model_package
 
 with Path(sys.argv[1]).open("rb") as source, parse_model_package(source) as package:
     print(package.manifest.model_type, package.manifest.version)

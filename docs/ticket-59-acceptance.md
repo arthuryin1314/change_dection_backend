@@ -124,7 +124,7 @@ $py = 'E:\anaconda3\envs\change-detection-web\python.exe'
 $env:PYTHONUTF8 = '1'
 $env:RUN_CONTAINER_INTEGRATION = '1'
 $env:WORKER_XCEPTION_PACKAGE = (Resolve-Path '../模型库/地物识别/01-DeepLabV3+/03-发布包/deeplab-xception-1.0.0.zip').Path
-& $py scripts/verify_torch_free_backend.py tests/test_external_model_packages.py tests/test_external_model_package_containers.py -k 'archived_checkpoint or first_production' -q
+& $py scripts/verify_torch_free_backend.py tests/model/test_external_model_packages.py tests/model/test_external_model_package_containers.py -k 'archived_checkpoint or first_production' -q
 ```
 
 后端命令检查固定资产、权重文件哈希，以及正式包经过上传、Worker 和普通用户目录查询后首版自动生产（迁移和 ORM 两种数据库初始化）。适配器的 `load()/predict(batch)` 严格加载、缺键拒绝及批次概率检查在[模型库专项测试](agents/model-artifacts.md)中运行。

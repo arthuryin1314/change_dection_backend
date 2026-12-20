@@ -30,14 +30,14 @@
 & E:/anaconda3/envs/change-detection-web/python.exe -X utf8 scripts/verify_torch_free_backend.py `
     tests/history/test_history_deletion_postgres.py `
     tests/binary_change/test_binary_change_tasks.py `
-    tests/test_binary_worker.py `
+    tests/inference/test_binary_worker.py `
     tests/binary_change/test_binary_artifacts.py `
     tests/change/test_change_registry_workflow.py `
     tests/resource/test_image_lifecycle.py `
     tests/accounts/test_account_closure.py `
-    tests/test_inference_worker.py `
+    tests/inference/test_inference_worker.py `
     tests/change/test_change_results_router.py `
-    tests/test_model_deletion_references_postgres.py -q -ra
+    tests/model/test_model_deletion_references_postgres.py -q -ra
 if ($LASTEXITCODE -ne 0) { throw '#82 后端隔离回归失败' }
 ```
 

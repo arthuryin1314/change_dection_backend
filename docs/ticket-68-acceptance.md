@@ -20,7 +20,7 @@ WSSNet_Tiny、EMCAD、SelfReg-UNet 和 EfficientViM 已分别接入统一的单�
 在模型库运行[模型专项测试](agents/model-artifacts.md)，检查适配器、依赖和构包入口。后端仓库执行包解析回归：
 
 ```powershell
-python -m pytest tests/test_model_packages.py -q -ra
+python -m pytest tests/model/test_model_packages.py -q -ra
 ```
 
 前端仓库执行：

@@ -35,7 +35,7 @@
 修改模型包对齐、runner 或 Worker 的空间校验后，在后端仓库根目录先运行 CPU 回归。两份 `tests/fixtures/cgcs2000-zone40-*.tif` 保留了真实影像的 GeoKeys 和仿射变换，像素为合成数据。pytest 默认收集这两组回归，无需业务库或 GPU。
 
 ```powershell
-python -X utf8 -m pytest -q tests/test_change_alignment.py tests/test_inference_output_spatial.py
+python -X utf8 -m pytest -q tests/inference/test_change_alignment.py tests/inference/test_inference_output_spatial.py
 if ($LASTEXITCODE -ne 0) { throw '空间回归失败' }
 ```
 

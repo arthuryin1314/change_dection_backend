@@ -68,7 +68,7 @@ $env:RUN_CONTAINER_INTEGRATION = '1'
 $env:WORKER_HANET_PACKAGE = (Resolve-Path '../模型库/变化检测/01-HANet/03-发布包/hanet-1.0.0.zip').Path
 $env:WORKER_CHANGER_PACKAGE = (Resolve-Path '../模型库/变化检测/02-Changer/03-发布包/changer-1.0.0.zip').Path
 & $py scripts/verify_torch_free_backend.py `
-  tests/test_external_model_packages.py tests/test_external_model_package_containers.py -k independent -q -ra
+  tests/model/test_external_model_packages.py tests/model/test_external_model_package_containers.py -k independent -q -ra
 if ($LASTEXITCODE -ne 0) { throw 'HANet/Changer 契约验收失败' }
 ```
 

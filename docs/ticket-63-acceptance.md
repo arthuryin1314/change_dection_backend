@@ -137,12 +137,12 @@ $env:PYTHONUTF8 = '1'
 $env:RUN_CONTAINER_INTEGRATION = '1'
 $env:WORKER_LCD_PACKAGE = (Resolve-Path '../模型库/变化检测/03-LCD-Net/03-发布包/lcd-net-1.0.0.zip').Path
 & $py scripts/verify_torch_free_backend.py `
-  tests/test_external_model_packages.py tests/test_external_model_package_containers.py tests/test_inference_catalog.py -k 'lcd or only_inference_assets or business_catalog_lists' -q -ra
+  tests/model/test_external_model_packages.py tests/model/test_external_model_package_containers.py tests/model/test_inference_catalog.py -k 'lcd or only_inference_assets or business_catalog_lists' -q -ra
 if ($LASTEXITCODE -ne 0) { throw 'LCD-Net 接缝验收失败' }
 ```
 
 - 后端包契约检查生产权重哈希、固定资产、环境身份和 manifest。
-- 双输入归一化、首输出头、通道语义、权重严格加载与批次概率属于[模型库专项测试](agents/model-artifacts.md)。通用双 GeoTIFF runner 空间回归在后端 `tests/test_binary_worker.py` 及 `tests/test_change_alignment.py` 中运行。
+- 双输入归一化、首输出头、通道语义、权重严格加载与批次概率属于[模型库专项测试](agents/model-artifacts.md)。通用双 GeoTIFF runner 空间回归在后端 `tests/inference/test_binary_worker.py` 及 `tests/inference/test_change_alignment.py` 中运行。
 - 正式包经上传、BuildWorker 和目录 API 验证技术可用及两个角色的业务目录过滤，同时覆盖 ORM 建表和 SQL 迁移两种初始化。
 
 前端沿用已有业务过滤和目录组件测试，无生产代码改动：

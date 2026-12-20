@@ -7,7 +7,7 @@
 本次本机执行：
 
 - 四个正式包均构建并解析成功，唯一权重哈希分别为 `82fb5f88152243874749f94b115b023fc6fd9950567458fa659087c5f3e1ad56`、`99e5532d10117349d2a64f434549eb43ccb35db4bab57f31d0ebe49ff1919077`、`2dd82589848f87685dbd3bb9b6b482927254f153f61f652759b2c3d3c43904c3`、`741a5e8c0961033b1037a37e95dd3a8b1fde057477cc5ad79968cec33d6a49a5`。
-- `pytest tests/test_land_cover_model_packages.py tests/test_rs_runner.py tests/test_inference_catalog.py tests/test_model_worker_profiles.py -q -ra`：54 passed、6 skipped。4 个 adapter 数值用例因当前 Web 解释器无 Torch 跳过，2 个目录集成用例因无 PostgreSQL 跳过；这些跳过不计为通过。
+- `pytest tests/test_land_cover_model_packages.py tests/inference/test_rs_runner.py tests/model/test_inference_catalog.py tests/model/test_model_worker_profiles.py -q -ra`：54 passed、6 skipped。4 个 adapter 数值用例因当前 Web 解释器无 Torch 跳过，2 个目录集成用例因无 PostgreSQL 跳过；这些跳过不计为通过。
 - 前端 `npm run type-check`、`npx eslint src/views/identification tests/identificationPage.test.mjs --no-cache`、`node --test tests/identificationPage.test.mjs`（4 passed）和 `npm run build` 均通过。新增回归确认四个已完成 Worker 验证的地物模型会出现在地物识别选择器。
 
 ## 后续环境修正与容器验收（2026-11-17）

@@ -33,7 +33,7 @@ Get-FileHash -Algorithm SHA256 -LiteralPath .tmp/s04-land.zip,.tmp/s04-pair.zip
 
 - `python -X utf8 -B -m pytest -p no:cacheprovider -q -rs` 在有 Torch 的环境中通过 73 项，4 项 GPU 测试默认跳过。覆盖全部 11 个构包入口拒绝不匹配权重、DeepLab 独立构包、正式包防覆盖和适配器行为。复验输出用临时目录。Windows 下构包工具拒绝替换已有的 `03-发布包` 文件。
 - `python -X utf8 -B -m pytest -p no:cacheprovider -q -m model_container --run-model-containers` 在本机已批准的 Torch 和 Open-CD 镜像通过 4 项。验证 DeepLab、LCD-Net、HANet、Changer 的真实检查点与概率输出。LCD-Net 数组预测测试隔离对齐入口，实际空间对齐由平台测试和构建 Worker 执行。
-- 四项外部 ZIP 解析移交 `tests/test_external_model_packages.py`。上传、首个生产版本、二值目录、失败和下线隔离由 `tests/test_external_model_package_containers.py` 验证。网格、有效范围、NoData 和 GeoTIFF 回归见 `tests/test_change_alignment.py`、`tests/test_rs_runner.py`、`tests/test_inference_output_spatial.py`。平台不再注册 `model_source` 或按目录有无跳过专项。
+- 四项外部 ZIP 解析移交 `tests/model/test_external_model_packages.py`。上传、首个生产版本、二值目录、失败和下线隔离由 `tests/model/test_external_model_package_containers.py` 验证。网格、有效范围、NoData 和 GeoTIFF 回归见 `tests/inference/test_change_alignment.py`、`tests/inference/test_rs_runner.py`、`tests/inference/test_inference_output_spatial.py`。平台不再注册 `model_source` 或按目录有无跳过专项。
 
 ## 后端验证
 
@@ -46,7 +46,7 @@ Windows、Python 3.11.17、pytest 9.1.1。先按 [S02 方法](../platform-tests/
 | 隔离副本，无库且未提供外部包 | `--level daily -q` | 415 通过，429 跳过 |
 | 移出后，无库，提供四个外部包 | `--level daily -q` | 419 通过，425 跳过 |
 | 无 Torch Web 启停、迁移、隔离 PostgreSQL/PostGIS 和全套回归 | `-q`，提供四包 | 799 通过，45 项容器测试默认跳过 |
-| 正式 ZIP 上传、真实构建、GPU 小图校验、目录与版本隔离 | `--level postgres tests/test_external_model_package_containers.py -q`，另设 `RUN_CONTAINER_INTEGRATION=1` | 首轮显存不足，清理后按原配置重跑，8 项通过。覆盖数据库迁移和 ORM 两种建表方式 |
+| 正式 ZIP 上传、真实构建、GPU 小图校验、目录与版本隔离 | `--level postgres tests/model/test_external_model_package_containers.py -q`，另设 `RUN_CONTAINER_INTEGRATION=1` | 首轮显存不足，清理后按原配置重跑，8 项通过。覆盖数据库迁移和 ORM 两种建表方式 |
 
 所有写库测试由脚本创建随机验收库，核对数据库实际名称和运行标记，独立目录存放资产，退出后删除临时库。全量执行与外部包容器专项之后，调整了共享会话和测试夹具的注册方式，随后针对正式包解析、DeepLab 和 LCD-Net GPU 上传、上传存储、构建 Worker 和矢量验收定点复验，62 项通过，68 项未选。审查后合并三处重复的 Worker 启动与清理逻辑，追加 `-k migration` 复验上述 8 项中的 4 项，全部通过。未运行其余 37 个 GPU 用例。
 

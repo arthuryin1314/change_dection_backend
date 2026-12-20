@@ -35,7 +35,7 @@ if ($LASTEXITCODE -ne 0) { throw 'DeepKANSeg 构包失败' }
 在模型库运行[模型专项测试](agents/model-artifacts.md)，核对各包的 manifest、适配器概率形状、输入不变性和错误权重拒绝。在后端仓库执行平台回归：
 
 ```powershell
-python -m pytest tests/test_rs_runner.py tests/test_model_worker_profiles.py -q -ra
+python -m pytest tests/inference/test_rs_runner.py tests/model/test_model_worker_profiles.py -q -ra
 ```
 
 平台回归覆盖 runner 的 overlap、nodata、CRS/transform 与批准环境边界。

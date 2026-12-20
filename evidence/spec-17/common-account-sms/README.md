@@ -46,6 +46,6 @@
 
 ```powershell
 python scripts/verify_torch_free_backend.py --level postgres tests/accounts tests/sms `
-  tests/test_inference_worker.py::test_standalone_cli_persists_failure_without_web_model_registration `
-  tests/test_inference_worker.py::test_preview_queue_wait_is_bounded_and_returns_explicit_unavailable -q
+  tests/inference/test_inference_worker.py::test_standalone_cli_persists_failure_without_web_model_registration `
+  tests/inference/test_inference_worker.py::test_preview_queue_wait_is_bounded_and_returns_explicit_unavailable -q
 ```
