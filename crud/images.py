@@ -121,7 +121,7 @@ async def referenced_assets(
     images: Result[tuple[str | None, str | None]] = await db.execute(select(Image.img_path, Image.layer_name).where(
         or_(Image.img_path.in_(paths), Image.layer_name.in_(layers)),
     ))
-    for path, layer in images.tuples():
+    for path, layer in images:
         if path is not None and path in paths:
             referenced_paths.add(path)
         if layer is not None and layer in layers:
@@ -131,7 +131,7 @@ async def referenced_assets(
         boundaries: Result[tuple[str | None, str | None, str | None]] = await db.execute(
             select(*columns).where(or_(*(column.in_(paths) for column in columns))),
         )
-        referenced_paths.update(path for row in boundaries.tuples() for path in row if path is not None and path in paths)
+        referenced_paths.update(path for row in boundaries for path in row if path is not None and path in paths)
     return referenced_paths, referenced_layers
 
 

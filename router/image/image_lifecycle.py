@@ -5,10 +5,11 @@ import logging
 import re
 import shutil
 import time
+from collections.abc import Sequence
 from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
-from typing import BinaryIO
+from typing import BinaryIO, cast
 from uuid import uuid4
 
 from sqlalchemy import func, select
@@ -100,14 +101,16 @@ def _validate_boundary_files(
     return grouped
 
 
-def _save_boundary_files(files: dict[str, BinaryIO], prefix: str) -> tuple[dict[str, str], Path]:
+def _save_boundary_files(files: dict[str, BinaryIO], prefix: str, user_id: int) -> tuple[dict[str, str], Path]:
     target_dir = SHAPEFILE_DIR / f"{prefix}_{uuid4().hex}"
     target_dir.mkdir(parents=True, exist_ok=False)
     paths: dict[str, str] = {}
+    targets: list[Path] = []
     try:
         for suffix, stream in files.items():
             destination = target_dir / f"boundary.{suffix}"
             temp = destination.with_suffix(f".{suffix}.tmp")
+            targets.extend((destination, temp))
             with temp.open("wb") as output:
                 while data := stream.read(1024 * 1024):
                     output.write(data)
@@ -115,7 +118,7 @@ def _save_boundary_files(files: dict[str, BinaryIO], prefix: str) -> tuple[dict[
             paths[f"{suffix}_path"] = str(destination)
         return paths, target_dir
     except Exception:
-        shutil.rmtree(target_dir, ignore_errors=True)
+        _cleanup_failed_file_write(user_id, boundary_paths=targets)
         raise
 
 
@@ -149,8 +152,7 @@ def _merge_tif(upload_id: str, meta: dict) -> tuple[Path, list[float], ContentHa
             ContentHash(content_digest.hexdigest(), stat.st_size, stat.st_mtime_ns),
         )
     except Exception:
-        temp_path.unlink(missing_ok=True)
-        final_path.unlink(missing_ok=True)
+        _cleanup_failed_file_write(meta["user_id"], image_paths=(temp_path, final_path))
         raise
 
 
@@ -192,10 +194,15 @@ async def _completed_image(db, user_id: int, meta: dict, operation: str):
         raise WorkflowConflictError("上传会话的提交结果待核实")
     image = await crud_images.get_image_by_id(db, image_id, user_id)
     expected_tif = meta.get("tif_path")
-    if image and expected_tif and str(getattr(image, "img_path", "")) != expected_tif:
+    old_tif = meta.get("old_tif_path")
+    superseded = False
+    current_tif = cast(str | None, image.img_path) if image else None
+    if image and expected_tif and current_tif != expected_tif:
+        # An edit can resume when the original TIFF is still current. A later version
+        # must keep this upload's result identity so a retry cannot publish it again.
+        superseded = operation == "create" or "old_tif_path" not in meta or current_tif != old_tif
         image = None
 
-    old_tif = meta.get("old_tif_path")
     old_layer = meta.get("old_layer_name")
     old_boundaries = meta.get("old_boundary_paths", [])
     paths = [*old_boundaries, *([old_tif] if old_tif else [])]
@@ -218,9 +225,14 @@ async def _completed_image(db, user_id: int, meta: dict, operation: str):
     if pending_result:
         if pending_paths or pending_layers:
             raise WorkflowConflictError("上传会话正在回收未生效的资产")
-        for field in ("operation", "result_image_id", "tif_path", "boundary_dir", "layer_name", *REPLACED_ASSET_FIELDS):
+        for field in ("boundary_dir", "layer_name", *REPLACED_ASSET_FIELDS):
             meta.pop(field, None)
-        meta["status"] = "uploading"
+        if superseded:
+            meta["status"] = "completed"
+        else:
+            for field in ("operation", "result_image_id", "tif_path"):
+                meta.pop(field, None)
+            meta["status"] = "uploading"
     else:
         for field in REPLACED_ASSET_FIELDS:
             meta.pop(field, None)
@@ -232,7 +244,7 @@ async def _completed_image(db, user_id: int, meta: dict, operation: str):
             meta["old_layer_name"] = old_layer
         meta["status"] = "completed"
     _save_meta(meta["upload_id"], meta)
-    if not image and status == "completed":
+    if not image and meta["status"] == "completed":
         raise WorkflowConflictError("上传会话结果已不存在")
     return image
 
@@ -271,6 +283,7 @@ async def create_image(
             boundary_paths, boundary_dir = _save_boundary_files(
                 boundary_group,
                 _safe_prefix(region_code, image_name),
+                user_id,
             )
             image = await crud_images.create_image(
                 db=db,
@@ -312,17 +325,10 @@ async def create_image(
             commit_started = True
             await db.commit()
         except Exception:
-            try:
-                await db.rollback()
-            except Exception:
-                pass
-            if not commit_started:
-                await _compensate_new_assets(
-                    user_id,
-                    tif_path,
-                    list(boundary_paths.values()),
-                    layer_name,
-                )
+            await _rollback_image_write(
+                db, user_id,
+                compensation=(tif_path, list(boundary_paths.values()), layer_name) if not commit_started else None,
+            )
             raise
 
         try:
@@ -410,6 +416,7 @@ async def edit_image(
                 boundary_paths, boundary_dir = _save_boundary_files(
                     boundary_group,
                     _safe_prefix(final_region, final_name),
+                    user_id,
                 )
             if updates:
                 await crud_images.update_image_fields(db, image, updates)
@@ -454,17 +461,10 @@ async def edit_image(
             commit_started = True
             await db.commit()
         except Exception:
-            try:
-                await db.rollback()
-            except Exception:
-                pass
-            if not commit_started:
-                await _compensate_new_assets(
-                    user_id,
-                    tif_path,
-                    list(boundary_paths.values()),
-                    new_layer,
-                )
+            await _rollback_image_write(
+                db, user_id,
+                compensation=(tif_path, list(boundary_paths.values()), new_layer) if not commit_started else None,
+            )
             raise
 
         try:
@@ -563,9 +563,9 @@ def _is_permanent_asset_path(path: Path) -> bool:
 
 def _remove_permanent_asset(path_value: str) -> bool:
     path = Path(path_value)
-    if not _is_permanent_asset_path(path):
-        return False
     try:
+        if not _is_permanent_asset_path(path):
+            return False
         path.unlink(missing_ok=True)
         parent = path.parent
         if parent != IMAGE_DIR and parent != SHAPEFILE_DIR:
@@ -576,6 +576,18 @@ def _remove_permanent_asset(path_value: str) -> bool:
         return True
     except OSError:
         return False
+
+
+def _cleanup_failed_file_write(
+    user_id: int, *, image_paths: Sequence[Path] = (), boundary_paths: Sequence[Path] = (),
+) -> None:
+    try:
+        image_pending = [str(path) for path in image_paths if not _remove_permanent_asset(str(path))]
+        boundary_pending = [str(path) for path in boundary_paths if not _remove_permanent_asset(str(path))]
+        if image_pending or boundary_pending:
+            _prepare_cleanup("compensation", user_id, [], image_pending, boundary_pending, [], [])
+    except Exception:
+        logger.exception("记录影像写入失败后待清理的文件失败 user_id=%s", user_id)
 
 
 def _validate_permanent_asset_paths(paths: list[str]) -> None:
@@ -664,6 +676,21 @@ async def _compensate_new_assets(
                 pass
 
 
+async def _rollback_image_write(
+    db, user_id: int,
+    *, compensation: tuple[Path | None, list[str], str | None] | None = None,
+) -> None:
+    try:
+        await db.rollback()
+    except Exception:
+        logger.exception("影像变更失败后无法关闭数据库事务 user_id=%s", user_id)
+    if compensation is not None:
+        try:
+            await _compensate_new_assets(user_id, *compensation)
+        except Exception:
+            logger.exception("未提交的影像资产回收失败 user_id=%s", user_id)
+
+
 async def delete_image(db, user_id: int, image_id: int) -> bool:
     image = await crud_images.get_image_by_id(db, image_id, user_id, lock=True)
     if not image:
@@ -692,10 +719,7 @@ async def delete_image(db, user_id: int, image_id: int) -> bool:
     try:
         await db.commit()
     except Exception:
-        try:
-            await db.rollback()
-        except Exception:
-            logger.exception("回收影像的数据库事务关闭失败 operation_id=%s", operation_id)
+        await _rollback_image_write(db, user_id)
         raise
     try:
         await _recover_operation(db, operation_id)

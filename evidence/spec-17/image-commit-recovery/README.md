@@ -32,7 +32,9 @@
 | `test_expiry_and_recovery_defer_an_inflight_upload_then_retry_rollback_cleanup` | 将会话与锁的修改时间调至 24 小时以前。原事务仍在进行、核实连接不可用时均保留资源。回滚后图层删除失败可重试。 |
 | `test_periodic_recovery_reads_legacy_records_and_preserves_shared_assets` | 定时任务读取旧补偿记录及上传会话，保留共享 TIFF、图层和仍在用的边界，回收已过时的资源。 |
 | `test_legacy_session_cannot_clean_boundary_files_outside_shapefile_root` | 旧记录指向边界根目录之外时，保留记录和文件。替代原先直接调用目录删除函数的无库测试。 |
-| `test_edit_failure_before_commit_compensates_only_uncommitted_assets` | 在提交前模拟发布失败，仅回收本次新资源，原影像、边界、图层完整。 |
+| `test_edit_failure_before_commit_compensates_only_uncommitted_assets` | 分别模拟图层发布失败、进入提交后请求尚未发出即中断。后者先保留记录，核实后仅回收新资源，原影像、边界、图层完整。 |
+| `test_superseded_upload_cannot_reapply_an_older_tiff` | 新增或换图后丢失回执，另一个会话又替换 TIFF。恢复后重放第一次请求触发冲突，最新影像和仍在使用的边界保留。 |
+| `test_failed_asset_write_retries_files_that_cannot_be_removed_immediately` | TIFF 范围读取失败或边界写入中断，且本次文件被占用。保留最初的错误，解除占用后清理残留文件。 |
 
 ## 检查记录
 
@@ -47,4 +49,12 @@
 
 按项目开关跳过 45 项真实 GPU 容器和 4 项正式模型 ZIP 验收。未使用业务库或实际 GeoServer。
 
-对 8 个变更 Python 文件运行 `python -m mypy --ignore-missing-imports --follow-imports=silent --explicit-package-bases --disable-error-code import-untyped` 和 `ruff check --ignore E402`。与基准按文件、诊断文本及次数对照，mypy 从 27 条减至 21 条，Ruff 保留 `main.py` 的 4 条模型注册导入提示，均无新增诊断。
+对审查前的 8 个变更 Python 文件运行 `python -m mypy --ignore-missing-imports --follow-imports=silent --explicit-package-bases --disable-error-code import-untyped` 和 `ruff check --ignore E402`。与基准按文件、诊断文本及次数对照，mypy 从 27 条减至 21 条，Ruff 保留 `main.py` 的 4 条模型注册导入提示，均无新增诊断。
+
+## 审查与边界
+
+审查时发现旧会话重放会重新发布已被替换的版本。两条新增回归在 `18553841` 上均未触发预期冲突。修复后保留已过时会话的结果身份，沿用原有 409 响应。另在 [test_upload_sessions.py](../../../tests/test_upload_sessions.py) 中模拟分片读取期间会话进入 `completing`，检查迟到的分片不会覆盖提交状态、文件路径或图层名。
+
+本次按影像与边界表的实际引用核对清理目标。沿用既有任务处理规则，排队任务依赖的源文件被替换或删除后，仍可能出现 `INPUT_CHANGED`。[#47](https://github.com/arthuryin1314/change_detection/issues/47) 单独安排受理时的输入核验和并发保护，明确不新增在途任务禁止删图规则。
+
+审查修复后，按上表的影像专项和无库定点命令复验，分别为 **14 项通过**和 **34 项通过**。独立进程重启验证再次通过。按相同参数检查最终 9 个 Python 文件，mypy 和 Ruff 分别保留 21 和 4 条原有诊断，`git diff --cached --check` 通过。全量结果对应 `18553841`，审查后仅复跑受影响的检查。

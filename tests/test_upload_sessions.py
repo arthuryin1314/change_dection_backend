@@ -58,6 +58,32 @@ def test_save_upload_chunk_writes_the_part_and_reports_progress(tmp_path, monkey
     ).read_bytes() == b"abcd"
 
 
+def test_late_chunk_does_not_overwrite_pending_asset_cleanup(tmp_path, monkeypatch):
+    monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", tmp_path / "tmp")
+    session = upload_sessions.begin_upload_session(
+        7, file_name="river.tif", file_size=4, chunk_size=4, total_chunks=1,
+        file_hash="e2fc714c4727ee9395f324cd2e7f331f",
+    )
+    upload_id = session["upload_id"]
+    completing = {
+        "status": "completing", "operation": "create", "result_image_id": 17,
+        "tif_path": "uploads/images/river.tif", "boundary_dir": "uploads/shapefiles/river",
+        "layer_name": "river-17",
+    }
+
+    class LateChunk(BytesIO):
+        def read(self, size=-1):
+            if self.tell() == 0:
+                meta = upload_sessions.load_session(upload_id)
+                upload_sessions.save_session(upload_id, {**meta, **completing})
+            return super().read(size)
+
+    result = asyncio.run(upload_sessions.save_upload_chunk(7, upload_id, 0, LateChunk(b"abcd")))
+
+    assert result["uploaded_chunks"] == [0]
+    assert completing.items() <= upload_sessions.load_session(upload_id).items()
+
+
 def test_save_upload_chunk_rejects_an_out_of_range_index(tmp_path, monkeypatch):
     monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", tmp_path / "tmp")
     session = upload_sessions.begin_upload_session(

@@ -361,8 +361,9 @@ def test_legacy_session_cannot_clean_boundary_files_outside_shapefile_root(
     asyncio.run(exercise())
 
 
+@pytest.mark.parametrize("failure", ["publication", "commit"])
 def test_edit_failure_before_commit_compensates_only_uncommitted_assets(
-    account_database, image_storage, monkeypatch,
+    account_database, image_storage, monkeypatch, failure,
 ):
     _, _, _, sessions = account_database
 
@@ -376,13 +377,22 @@ def test_edit_failure_before_commit_compensates_only_uncommitted_assets(
             layers.add(name)
             raise OSError("GeoServer publication interrupted")
 
-        monkeypatch.setattr(lifecycle, "publish_geotiff_layer", fail_publication)
+        async def fail_commit():
+            raise OSError("commit interrupted before sending")
+
         async with sessions() as db:
-            with pytest.raises(OSError, match="GeoServer publication interrupted"):
+            if failure == "publication":
+                monkeypatch.setattr(lifecycle, "publish_geotiff_layer", fail_publication)
+            else:
+                monkeypatch.setattr(db, "commit", fail_commit)
+            with pytest.raises(OSError, match="publication interrupted|commit interrupted before sending"):
                 await lifecycle.edit_image(
                     db, user_id, image_id, upload_id, None, None, None, None,
                     None, None, _boundary_upload(),
                 )
+        if failure == "commit":
+            assert upload_sessions.load_session(upload_id)["status"] == "completing"
+            await lifecycle.recover_cleanup_operations(sessions)
         async with sessions() as db:
             image = await crud_images.get_image_by_id(db, image_id, user_id)
             assert image.img_path == str(original_assets[0])
@@ -391,5 +401,113 @@ def test_edit_failure_before_commit_compensates_only_uncommitted_assets(
         assert layers == {"original-layer"}
         assert not list(journals.glob("*.json"))
         assert upload_sessions.load_session(upload_id)["status"] == "uploading"
+
+    asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("operation", ["create", "edit"])
+def test_superseded_upload_cannot_reapply_an_older_tiff(
+    account_database, image_storage, monkeypatch, operation,
+):
+    _, _, _, sessions = account_database
+
+    async def exercise():
+        images, boundaries, _, layers = image_storage
+        user_id = await _owner(sessions)
+        upload_id = await _upload(user_id)
+        image_id = None
+        if operation == "edit":
+            image_id, _ = await _prepare_image(sessions, user_id, image_storage)
+
+        async def complete_first_upload(db):
+            if operation == "create":
+                return await lifecycle.create_image(
+                    db, user_id, upload_id, "river", 10, "2026-01-01", "satellite", "tif", "3206",
+                    _boundary_upload(),
+                )
+            return await lifecycle.edit_image(
+                db, user_id, image_id, upload_id, None, None, None, None,
+                None, None, _boundary_upload(),
+            )
+
+        async with sessions() as db:
+            _lose_confirmation(monkeypatch, db)
+            with pytest.raises(OSError, match="commit confirmation lost"):
+                await complete_first_upload(db)
+
+        first_result = upload_sessions.load_session(upload_id)
+        image_id = first_result["result_image_id"]
+        replacement_upload = await _upload(user_id)
+        async with sessions() as db:
+            current = await lifecycle.edit_image(
+                db, user_id, image_id, replacement_upload, None, None, None, None,
+                None, None, None,
+            )
+
+        await lifecycle.recover_cleanup_operations(sessions)
+        await lifecycle.recover_cleanup_operations(sessions)
+        async with sessions() as db:
+            with pytest.raises(lifecycle.WorkflowConflictError, match="上传会话结果已不存在"):
+                await complete_first_upload(db)
+
+        recovered = upload_sessions.load_session(upload_id)
+        assert recovered["result_image_id"] == image_id
+        assert recovered["tif_path"] == first_result["tif_path"]
+        assert {str(path) for path in images.glob("*.tif")} == {current.img_path}
+        assert {path.parent for path in boundaries.glob("*/*")} == {Path(first_result["boundary_dir"])}
+        assert layers == {current.layer_name}
+
+    asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("failed_asset", ["tiff", "boundary"])
+def test_failed_asset_write_retries_files_that_cannot_be_removed_immediately(
+    account_database, image_storage, monkeypatch, failed_asset,
+):
+    _, _, _, sessions = account_database
+
+    class InterruptedBoundary(BytesIO):
+        def read(self, size=-1):
+            if self.tell():
+                raise OSError("boundary write interrupted")
+            return super().read(size)
+
+    async def exercise():
+        images, boundaries, journals, layers = image_storage
+        user_id = await _owner(sessions)
+        upload_id = await _upload(user_id)
+        real_unlink = os.unlink
+
+        def occupied(path, *args, **kwargs):
+            asset = Path(path)
+            target = asset.name == "boundary.dbf.tmp" if failed_asset == "boundary" else (
+                asset.parent == images and asset.suffix == ".tif"
+            )
+            if target:
+                raise PermissionError("asset is in use")
+            return real_unlink(path, *args, **kwargs)
+
+        def unreadable_tiff(path):
+            raise OSError("cannot read TIFF bounds")
+
+        boundary_files = _boundary_upload()
+        with monkeypatch.context() as fault:
+            fault.setattr(os, "unlink", occupied)
+            if failed_asset == "tiff":
+                fault.setattr(lifecycle, "get_tif_bbox_wgs84", unreadable_tiff)
+            else:
+                boundary_files[1] = ("new.dbf", InterruptedBoundary(b"partial boundary"))
+            async with sessions() as db:
+                with pytest.raises(OSError, match="cannot read TIFF bounds|boundary write interrupted"):
+                    await lifecycle.create_image(
+                        db, user_id, upload_id, "river", 10, "2026-01-01", "satellite", "tif", "3206", boundary_files,
+                    )
+            assert list(journals.glob("*.json"))
+
+        await lifecycle.recover_cleanup_operations(sessions)
+        assert not list(journals.glob("*.json"))
+        assert not list(images.iterdir())
+        assert not list(boundaries.iterdir())
+        assert not layers
 
     asyncio.run(exercise())
