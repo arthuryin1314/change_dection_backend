@@ -1,15 +1,15 @@
 import asyncio
 import json
 import os
-import re
 import shutil
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import BinaryIO
-from uuid import UUID, uuid4
+from uuid import uuid4
 
+from schemas.image.upload_id import UploadId, disk_upload_id
 from services.image.errors import WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError
 
 
@@ -20,21 +20,16 @@ CHUNKS_DIR_NAME = "chunks"
 COMPLETE_LOCK_FILE = ".complete.lock"
 UPLOAD_TTL_SECONDS = 24 * 60 * 60
 TMP_CLEANUP_INTERVAL_SECONDS = 60 * 60
-_UPLOAD_ID_RE = re.compile(r"^[0-9a-fA-F]{32}$")
 REPLACED_ASSET_FIELDS = ("old_tif_path", "old_layer_name", "old_boundary_paths")
 _CHUNK_PART_SUFFIX = ".part"
 _tmp_cleanup_task: asyncio.Task | None = None
 
 
-def session_dir(upload_id: str) -> Path:
-    value = upload_id.strip()
-    if not _UPLOAD_ID_RE.fullmatch(value):
-        raise WorkflowInputError("uploadId 格式非法")
-    UUID(hex=value)
-    return TMP_UPLOAD_DIR / value.lower()
+def session_dir(upload_id: UploadId) -> Path:
+    return TMP_UPLOAD_DIR / upload_id
 
 
-def save_session(upload_id: str, meta: dict) -> None:
+def save_session(upload_id: UploadId, meta: dict) -> None:
     meta["updated_at"] = int(time.time())
     meta_file = session_dir(upload_id) / SESSION_META_FILE
     meta_file.parent.mkdir(parents=True, exist_ok=True)
@@ -46,7 +41,7 @@ def save_session(upload_id: str, meta: dict) -> None:
         temp_file.unlink(missing_ok=True)
 
 
-def load_session(upload_id: str) -> dict:
+def load_session(upload_id: UploadId) -> dict:
     meta_file = session_dir(upload_id) / SESSION_META_FILE
     if not meta_file.exists():
         raise WorkflowNotFoundError("上传会话不存在")
@@ -66,7 +61,7 @@ def _list_uploaded_chunks(chunks_dir: Path) -> list[int]:
     return sorted(int(path.stem) for path in chunks_dir.glob(f"*{_CHUNK_PART_SUFFIX}") if path.stem.isdigit())
 
 
-def require_uploaded_chunks(upload_id: str, total_chunks: int) -> list[Path]:
+def require_uploaded_chunks(upload_id: UploadId, total_chunks: int) -> list[Path]:
     chunks_dir = session_dir(upload_id) / CHUNKS_DIR_NAME
     required = list(range(total_chunks))
     if _list_uploaded_chunks(chunks_dir) != required:
@@ -74,7 +69,7 @@ def require_uploaded_chunks(upload_id: str, total_chunks: int) -> list[Path]:
     return [_chunk_path(chunks_dir, index) for index in required]
 
 
-def _session_snapshot(upload_id: str, meta: dict) -> dict:
+def _session_snapshot(upload_id: UploadId, meta: dict) -> dict:
     return {
         "upload_id": upload_id,
         "uploaded_chunks": _list_uploaded_chunks(session_dir(upload_id) / CHUNKS_DIR_NAME),
@@ -103,7 +98,8 @@ def begin_upload_session(
         "chunk_size": chunk_size,
         "total_chunks": total_chunks,
     }
-    for meta_file in TMP_UPLOAD_DIR.glob(f"*/{SESSION_META_FILE}"):
+    for upload_id in iter_upload_session_ids():
+        meta_file = session_dir(upload_id) / SESSION_META_FILE
         try:
             meta = json.loads(meta_file.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
@@ -111,9 +107,9 @@ def begin_upload_session(
         if meta.get("status") == "uploading" and all(
             meta.get(key) == value for key, value in expected.items()
         ):
-            return _session_snapshot(meta_file.parent.name, meta)
+            return _session_snapshot(upload_id, meta)
 
-    upload_id = uuid4().hex
+    upload_id = UploadId(uuid4().hex)
     chunks_dir = session_dir(upload_id) / CHUNKS_DIR_NAME
     chunks_dir.mkdir(parents=True)
     meta = {**expected, "status": "uploading", "created_at": int(time.time())}
@@ -123,11 +119,10 @@ def begin_upload_session(
 
 async def save_upload_chunk(
     user_id: int,
-    upload_id: str,
+    upload_id: UploadId,
     chunk_index: int,
     chunk: BinaryIO,
 ) -> dict:
-    upload_id = session_dir(upload_id).name
     meta = load_session(upload_id)
     if meta.get("user_id") != user_id:
         raise WorkflowNotFoundError("上传会话不存在")
@@ -160,7 +155,7 @@ async def save_upload_chunk(
 
 
 @contextmanager
-def lock_upload_session(upload_id: str):
+def lock_upload_session(upload_id: UploadId):
     directory = session_dir(upload_id)
     if not directory.is_dir():
         raise WorkflowNotFoundError("上传会话不存在")
@@ -190,16 +185,17 @@ def session_has_pending_assets(meta: dict) -> bool:
     )
 
 
-def iter_upload_session_ids() -> Iterator[str]:
+def iter_upload_session_ids() -> Iterator[UploadId]:
     for meta_file in TMP_UPLOAD_DIR.glob(f"*/{SESSION_META_FILE}"):
-        yield meta_file.parent.name
+        if upload_id := disk_upload_id(meta_file.parent.name):
+            yield upload_id
 
 
-def has_completion_lock(upload_id: str) -> bool:
+def has_completion_lock(upload_id: UploadId) -> bool:
     return (session_dir(upload_id) / COMPLETE_LOCK_FILE).exists()
 
 
-def clear_completion_lock(upload_id: str) -> None:
+def clear_completion_lock(upload_id: UploadId) -> None:
     (session_dir(upload_id) / COMPLETE_LOCK_FILE).unlink(missing_ok=True)
 
 
@@ -208,7 +204,8 @@ def cleanup_expired_tmp_uploads() -> None:
         return
     now = time.time()
     for directory in TMP_UPLOAD_DIR.iterdir():
-        if not directory.is_dir():
+        upload_id = disk_upload_id(directory.name)
+        if not upload_id or not directory.is_dir():
             continue
         lock_file = directory / COMPLETE_LOCK_FILE
         meta_file = directory / SESSION_META_FILE
@@ -216,20 +213,20 @@ def cleanup_expired_tmp_uploads() -> None:
             if lock_file.exists():
                 if now - lock_file.stat().st_mtime <= UPLOAD_TTL_SECONDS:
                     continue
-                if meta_file.exists() and session_has_pending_assets(load_session(directory.name)):
+                if meta_file.exists() and session_has_pending_assets(load_session(upload_id)):
                     continue
                 lock_file.unlink(missing_ok=True)
             meta_exists = meta_file.exists()
             if now - (meta_file if meta_exists else directory).stat().st_mtime <= UPLOAD_TTL_SECONDS:
                 continue
-            with lock_upload_session(directory.name):
+            with lock_upload_session(upload_id):
                 if meta_exists and (
                     now - meta_file.stat().st_mtime <= UPLOAD_TTL_SECONDS
-                    or session_has_pending_assets(load_session(directory.name))
+                    or session_has_pending_assets(load_session(upload_id))
                 ):
                     continue
                 shutil.rmtree(directory, ignore_errors=True)
-        except (OSError, WorkflowInputError, WorkflowNotFoundError, RuntimeError):
+        except (OSError, WorkflowNotFoundError, RuntimeError):
             continue
 
 

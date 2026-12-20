@@ -1,4 +1,5 @@
 import asyncio
+import json
 import os
 from io import BytesIO
 import time
@@ -27,6 +28,24 @@ def test_begin_upload_creates_and_resumes_the_same_session(tmp_path, monkeypatch
     assert resumed["upload_id"] == first["upload_id"]
     assert resumed["uploaded_chunks"] == [0]
     assert resumed["total_chunks"] == 2
+
+
+def test_upload_scan_ignores_journals_under_non_session_names(tmp_path, monkeypatch):
+    monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", tmp_path)
+    unknown_dir = tmp_path / "not-an-upload"
+    unknown_dir.mkdir()
+    (unknown_dir / "session.json").write_text(json.dumps({
+        "status": "uploading", "user_id": 7, "file_name": "river.tif", "file_size": 8,
+        "chunk_size": 4, "total_chunks": 2, "file_hash": "e8dc4081b13434b45189a720b77b6818",
+    }), encoding="utf-8")
+
+    session = upload_sessions.begin_upload_session(
+        7, file_name="river.tif", file_size=8, chunk_size=4,
+        total_chunks=2, file_hash="e8dc4081b13434b45189a720b77b6818",
+    )
+
+    assert list(upload_sessions.iter_upload_session_ids()) == [session["upload_id"]]
+    assert unknown_dir.is_dir()
 
 
 def test_save_upload_chunk_writes_the_part_and_reports_progress(tmp_path, monkeypatch):

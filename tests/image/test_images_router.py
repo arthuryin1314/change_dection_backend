@@ -23,6 +23,7 @@ from services.image import lifecycle as workflow
 from services.image import upload_sessions
 from services.resource import cleanup
 from tests.support.rasters import write_raster
+from utils.gis import geoserver
 from utils.security.get_user_by_token import get_current_user
 from utils.content_hash import ContentHash
 from utils.web.exception_handler import register_exception_handlers
@@ -131,6 +132,29 @@ def test_get_image_keeps_the_image_record_contract():
     assert response.status_code == 200
     assert response.json()["data"]["id"] == 9
     assert response.json()["data"]["image_name"] == "河流影像"
+
+
+@pytest.mark.parametrize("saved_layer,saved_url,expected_layer,expected_url", [
+    (None, None, "330100_河流_影像_1",
+     "http://example.com/geoserver/ws/wms?service=WMS&version=1.1.0&request=GetMap"
+     "&layers=ws:330100_河流_影像_1&format=image/png"),
+    ("stored-layer", None, "stored-layer", None),
+    (None, "http://example.com/saved", None, "http://example.com/saved"),
+])
+def test_get_image_keeps_existing_and_legacy_layer_urls(
+    monkeypatch, saved_layer, saved_url, expected_layer, expected_url,
+):
+    monkeypatch.setattr(geoserver, "GEOSERVER_URL", "http://example.com/geoserver")
+    monkeypatch.setattr(geoserver, "GEOSERVER_WORKSPACE", "ws")
+    image = _image(image_name="河流 影像")
+    image.layer_name, image.wms_url = saved_layer, saved_url
+    monkeypatch.setattr(crud_images, "get_image_by_id", AsyncMock(return_value=image))
+
+    response = _make_client().get("/api/images/1")
+
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert (data["layer_name"], data["wms_url"]) == (expected_layer, expected_url)
 
 
 def test_get_image_accepts_the_saved_content_version():
@@ -262,7 +286,7 @@ def test_upload_chunk_is_reported_when_the_session_is_resumed():
         stale = time.time() - 60
         os.utime(meta_file, (stale, stale))
         response = client.put(
-            f"/api/images/uploads/{upload_id}/chunks/0",
+            f"/api/images/uploads/%20{upload_id.upper()}%20/chunks/0",
             files={"chunk": ("0.part", b"abcd", "application/octet-stream")},
         )
 
@@ -292,29 +316,58 @@ def _image_upload_form(upload_id, capture_date):
     ]
 
 
-def test_create_image_accepts_the_new_multipart_contract():
-    client = _make_client()
-    data, files = _image_upload_form("a" * 32, "2026-08-29")
+def test_create_image_accepts_the_multipart_contract_and_reads_each_chunk_once(tmp_path, monkeypatch):
+    images_dir = tmp_path / "images"
+    boundaries_dir = tmp_path / "shapefiles"
+    images_dir.mkdir()
+    monkeypatch.setattr(cleanup, "IMAGE_DIR", images_dir)
+    monkeypatch.setattr(cleanup, "SHAPEFILE_DIR", boundaries_dir)
+    monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", tmp_path / "tmp")
+    tif_bytes = write_raster(tmp_path / "input.tif", np.zeros((1, 2, 2), dtype=np.uint8)).read_bytes()
+    split = (len(tif_bytes) + 1) // 2
+    session = upload_sessions.begin_upload_session(
+        7, file_name="river.tif", file_size=len(tif_bytes), chunk_size=split, total_chunks=2,
+        file_hash=hashlib.md5(tif_bytes).hexdigest(),
+    )
+    upload_id = session["upload_id"]
+    for index, chunk in enumerate((tif_bytes[:split], tif_bytes[split:])):
+        asyncio.run(upload_sessions.save_upload_chunk(7, upload_id, index, BytesIO(chunk)))
+    image = _image()
+    monkeypatch.setattr(crud_images, "create_image", AsyncMock(return_value=image))
+    monkeypatch.setattr(crud_images, "create_boundary_files", AsyncMock())
+    monkeypatch.setattr(crud_images, "update_image_fields", AsyncMock())
+    monkeypatch.setattr(crud_images, "get_image_by_id", AsyncMock(return_value=image))
+    monkeypatch.setattr(workflow, "publish_geotiff_layer", AsyncMock(return_value="http://example.com/river"))
 
-    with patch.object(
-        workflow,
-        "create_image",
-        new=AsyncMock(return_value=_image()),
-    ):
-        response = client.post("/api/images", data=data, files=files)
+    chunk_reads = []
+    open_path = Path.open
+
+    def track_open(path, mode="r", *args, **kwargs):
+        if mode == "rb" and path.suffix == ".part":
+            chunk_reads.append(path.name)
+        return open_path(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", track_open)
+    data, files = _image_upload_form(f" {upload_id.upper()} ", "2026-08-29")
+    response = _make_client().post("/api/images", data=data, files=files)
 
     assert response.status_code == 200
     assert response.json()["data"]["image_name"] == "河流影像"
+    assert chunk_reads == ["0.part", "1.part"]
+    assert {path.name: path.read_bytes() for path in boundaries_dir.glob("*/*")} == {
+        "boundary.shp": b"shp", "boundary.dbf": b"dbf", "boundary.prj": b"prj",
+    }
 
 
-@pytest.mark.parametrize("chunks_present,md5_matches,tif_readable,expected_status,expected_detail", [
-    (False, True, True, 422, "上传分片不完整"),
-    (True, True, True, 422, "capture_date 格式不正确，支持 YYYY-MM-DD 或 JS Date 字符串"),
-    (True, False, False, 422, "上传文件 MD5 或大小校验失败"),
-    (True, True, False, 500, "影像处理失败，请稍后重试"),
+@pytest.mark.parametrize("capture_date,chunks_present,md5_matches,tif_readable,expected_status,expected_detail", [
+    ("无效日期", False, True, True, 422, "上传分片不完整"),
+    ("无效日期", True, True, True, 422, "capture_date 格式不正确，支持 YYYY-MM-DD 或 JS Date 字符串"),
+    ("   ", True, True, True, 422, "capture_date 不能为空"),
+    ("无效日期", True, False, False, 422, "上传文件 MD5 或大小校验失败"),
+    ("无效日期", True, True, False, 500, "影像处理失败，请稍后重试"),
 ])
 def test_create_invalid_capture_date_does_not_write_assets(
-    tmp_path, monkeypatch, chunks_present, md5_matches, tif_readable, expected_status, expected_detail,
+    tmp_path, monkeypatch, capture_date, chunks_present, md5_matches, tif_readable, expected_status, expected_detail,
 ):
     images_dir = tmp_path / "images"
     shapes_dir = tmp_path / "shapefiles"
@@ -346,7 +399,7 @@ def test_create_invalid_capture_date_does_not_write_assets(
         return open_path(path, mode, *args, **kwargs)
 
     monkeypatch.setattr(Path, "open", track_open)
-    data, files = _image_upload_form(upload_id, "无效日期")
+    data, files = _image_upload_form(upload_id, capture_date)
     response = _make_client().post("/api/images", data=data, files=files)
 
     assert response.status_code == expected_status
@@ -373,7 +426,7 @@ def test_invalid_capture_date_does_not_preempt_upload_recovery(
     upload_sessions.save_session(upload_id, meta)
     monkeypatch.setattr(crud_images, "get_image_by_id", AsyncMock(return_value=_image()))
 
-    data, files = _image_upload_form(upload_id, "无效日期")
+    data, files = _image_upload_form(f" {upload_id.upper()} ", "无效日期")
     response = _make_client().request(method, path, data=data, files=files)
 
     assert response.status_code == expected_status
@@ -419,8 +472,38 @@ def test_edit_image_accepts_metadata_without_a_new_tif():
     assert response.status_code == 200
     assert response.json()["data"]["image_name"] == "新名称"
     assert edit.await_args.args[3] is None
-    assert edit.await_args.args[6] is None
+    assert edit.await_args.args[6]() is None
     assert edit.await_args.args[-1] is None
+
+
+@pytest.mark.parametrize("image_exists,upload_id,expected_status,expected_detail", [
+    (False, "../outside", 404, "影像不存在"),
+    (True, "../outside", 422, "uploadId 格式非法"),
+    (True, "   ", 422, "uploadId 格式非法"),
+    (True, "", 200, None),
+])
+def test_edit_upload_id_preserves_missing_image_priority_and_optional_value(
+    monkeypatch, image_exists, upload_id, expected_status, expected_detail,
+):
+    monkeypatch.setattr(crud_images, "get_image_by_id", AsyncMock(return_value=_image() if image_exists else None))
+
+    response = _make_client().put("/api/images/1", data={"uploadId": upload_id})
+
+    assert response.status_code == expected_status
+    if expected_detail:
+        assert response.json()["detail"] == expected_detail
+
+
+def test_chunk_requires_the_file_before_validating_the_upload_id():
+    path = "/api/images/uploads/invalid/chunks/0"
+    client = _make_client()
+
+    missing = client.put(path)
+    invalid = client.put(path, files={"chunk": ("0.part", b"abcd")})
+
+    assert missing.status_code == invalid.status_code == 422
+    assert missing.json()["detail"][0]["loc"] == ["body", "chunk"]
+    assert invalid.json()["detail"] == "uploadId 格式非法"
 
 
 def test_edit_image_rejects_an_incomplete_boundary_group():
@@ -626,7 +709,7 @@ def test_create_recovers_a_committed_result_from_a_completing_session():
                 upload_id,
                 "河流影像",
                 10,
-                date(2026, 8, 29),
+                lambda: date(2026, 8, 29),
                 "高分一号",
                 "多光谱",
                 "330100",
@@ -686,7 +769,7 @@ def test_edit_recovers_a_committed_result_from_a_completing_session():
                 upload_id,
                 None,
                 None,
-                None,
+                lambda: None,
                 None,
                 None,
                 None,
@@ -767,7 +850,7 @@ def test_edit_persists_old_resource_cleanup_before_commit():
                 upload_id,
                 None,
                 None,
-                None,
+                lambda: None,
                 None,
                 None,
                 None,
@@ -846,7 +929,7 @@ def test_create_does_not_compensate_resources_after_commit_succeeds():
                 session["upload_id"],
                 "河流影像",
                 10,
-                date(2026, 8, 29),
+                lambda: date(2026, 8, 29),
                 "高分一号",
                 "多光谱",
                 "330100",

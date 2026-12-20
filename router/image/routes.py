@@ -23,6 +23,7 @@ from schemas.image.contracts import (
     UploadSessionRequest,
     UploadSessionResponse,
 )
+from schemas.image.upload_id import parse_upload_id
 from services.image import lifecycle, upload_sessions
 from services.image.errors import WorkflowConflictError, WorkflowNotFoundError
 from utils.security.get_user_by_token import get_current_user
@@ -114,7 +115,7 @@ async def upload_chunk_part(
     try:
         session = await upload_sessions.save_upload_chunk(
             current_user.id,
-            upload_id,
+            parse_upload_id(upload_id),
             chunk_index,
             chunk.file,
         )
@@ -133,10 +134,10 @@ async def create_image(
         image = await lifecycle.create_image(
             db,
             current_user.id,
-            form.upload_id,
+            parse_upload_id(form.upload_id),
             form.image_name,
             form.resolution,
-            form.parsed_capture_date,
+            form.parse_capture_date,
             form.satellite,
             form.image_type,
             form.region_code,
@@ -193,7 +194,7 @@ async def edit_image(
             form.upload_id,
             form.image_name,
             form.resolution,
-            form.parsed_capture_date,
+            form.parse_capture_date,
             form.satellite,
             form.image_type,
             form.region_code,

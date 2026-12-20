@@ -2,13 +2,7 @@ import asyncio
 import httpx
 import os
 import xml.etree.ElementTree as ET
-from collections.abc import Iterator, Sequence
-from contextlib import contextmanager
 from pathlib import Path
-import rasterio
-from rasterio.crs import CRS
-from rasterio.io import MemoryFile
-from rasterio.warp import transform_bounds
 
 
 GEOSERVER_URL =os.environ.get('GEOSERVER_URL')
@@ -187,13 +181,16 @@ async def publish_geotiff_layer(tif_path: Path, layer_name: str) -> str:
         else:
             raise RuntimeError(f"发布 Coverage 失败 [{resp.status_code}]: {resp.text}")
 
-    wms_url = (
+    return build_wms_url(layer_name)
+
+
+def build_wms_url(layer_name: str) -> str:
+    return (
         f"{GEOSERVER_URL}/{GEOSERVER_WORKSPACE}/wms"
         f"?service=WMS&version=1.1.0&request=GetMap"
         f"&layers={GEOSERVER_WORKSPACE}:{layer_name}"
         f"&format=image/png"
     )
-    return wms_url
 
 
 async def delete_geotiff_layer(layer_name: str) -> None:
@@ -204,51 +201,3 @@ async def delete_geotiff_layer(layer_name: str) -> None:
     )
     if response.status_code not in (200, 202, 404):
         raise RuntimeError(f"删除 CoverageStore 失败 [{response.status_code}]: {response.text}")
-
-
-@contextmanager
-def virtual_tif_from_chunks(chunk_paths: Sequence[Path]) -> Iterator[str]:
-    """Expose the ordered files as one read-only GDAL raster without merging them on disk."""
-    definition = ET.Element("VSISparseFile")
-    offset = 0
-    for path in chunk_paths:
-        size = path.stat().st_size
-        region = ET.SubElement(definition, "SubfileRegion")
-        ET.SubElement(region, "Filename").text = str(path.absolute())
-        ET.SubElement(region, "DestinationOffset").text = str(offset)
-        ET.SubElement(region, "RegionLength").text = str(size)
-        offset += size
-    with MemoryFile(ET.tostring(definition, encoding="utf-8")) as configuration:
-        yield f"/vsisparse/{configuration.name}"
-
-
-def get_tif_bbox_wgs84(tif_path: Path | str) -> list[float]:
-    """
-    用 rasterio 读取 GeoTIFF 空间范围，统一转换为 WGS84。
-    返回: [minLon, minLat, maxLon, maxLat]
-    """
-    with rasterio.open(str(tif_path)) as ds:
-        bounds = ds.bounds
-        crs    = ds.crs
-
-        if crs is None:
-            raise RuntimeError(f"TIF 文件缺少坐标系信息: {tif_path}")
-
-        if crs.to_epsg() == 4326:
-            return [
-                round(bounds.left,   6),
-                round(bounds.bottom, 6),
-                round(bounds.right,  6),
-                round(bounds.top,    6),
-            ]
-
-        lon_min, lat_min, lon_max, lat_max = transform_bounds(
-            crs, CRS.from_epsg(4326),
-            bounds.left, bounds.bottom, bounds.right, bounds.top
-        )
-        return [
-            round(lon_min, 6),
-            round(lat_min, 6),
-            round(lon_max, 6),
-            round(lat_max, 6),
-        ]

@@ -6,7 +6,9 @@ from typing import cast
 from crud.accounts.users import get_user_by_id
 from crud.image import records as crud_images
 from crud.resource.cleanup import lock_binary_results_if_present, try_asset_record_lock
+from schemas.image.upload_id import UploadId
 from services.image import upload_sessions
+from services.image.boundary_files import BOUNDARY_FILENAMES
 from services.image.errors import WorkflowConflictError, WorkflowNotFoundError
 from services.resource import cleanup
 
@@ -16,7 +18,7 @@ _asset_cleanup_task: asyncio.Task | None = None
 logger = logging.getLogger(__name__)
 
 
-async def reconcile_upload_result(db, user_id: int, meta: dict, operation: str):
+async def reconcile_upload_result(db, user_id: int, upload_id: UploadId, meta: dict, operation: str):
     status = meta.get("status")
     if status not in {"prepared", "completing", "completed"}:
         return None
@@ -50,7 +52,7 @@ async def reconcile_upload_result(db, user_id: int, meta: dict, operation: str):
             root = cleanup.SHAPEFILE_DIR.resolve()
             if resolved == root or not resolved.is_relative_to(root):
                 raise WorkflowConflictError("上传会话的边界目录超出允许的清理范围")
-            paths.extend(str(directory / f"boundary.{suffix}") for suffix in ("shp", "dbf", "prj"))
+            paths.extend(str(directory / name) for name in BOUNDARY_FILENAMES.values())
         if layer := meta.get("layer_name"):
             layers.append(layer)
 
@@ -76,7 +78,7 @@ async def reconcile_upload_result(db, user_id: int, meta: dict, operation: str):
         if old_layer in pending_layers:
             meta["old_layer_name"] = old_layer
         meta["status"] = "completed"
-    upload_sessions.save_session(meta["upload_id"], meta)
+    upload_sessions.save_session(upload_id, meta)
     if not image and meta["status"] == "completed":
         raise WorkflowConflictError("上传会话结果已不存在")
     return image
@@ -146,7 +148,7 @@ async def recover_cleanup_operations(session_factory) -> None:
                     if not (operation := meta.get("operation")):
                         continue
                     try:
-                        await reconcile_upload_result(db, meta["user_id"], meta, operation)
+                        await reconcile_upload_result(db, meta["user_id"], upload_id, meta, operation)
                     except WorkflowConflictError:
                         pass
                 if meta["status"] not in {"prepared", "completing"}:

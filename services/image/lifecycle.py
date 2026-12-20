@@ -1,6 +1,7 @@
 import hashlib
 import logging
 import re
+from collections.abc import Callable
 from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import date
@@ -11,17 +12,14 @@ from uuid import uuid4
 from crud.image import records as crud_images
 from crud.resource.cleanup import try_asset_record_lock
 from models.images import BoundaryFile, Image
+from schemas.image.upload_id import UploadId, parse_upload_id
 from services.image import upload_sessions
+from services.image.boundary_files import BOUNDARY_FILENAMES
 from services.image.errors import WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError
 from services.resource import cleanup, recovery
 from utils.content_hash import ContentHash
-from utils.gis.geoserver import (
-    GEOSERVER_URL,
-    GEOSERVER_WORKSPACE,
-    get_tif_bbox_wgs84,
-    publish_geotiff_layer,
-    virtual_tif_from_chunks,
-)
+from utils.gis.geoserver import build_wms_url, publish_geotiff_layer
+from utils.gis.raster import get_tif_bbox_wgs84, virtual_tif_from_chunks
 
 
 logger = logging.getLogger(__name__)
@@ -75,10 +73,10 @@ def _validate_boundary_files(
     grouped: dict[str, BinaryIO] = {}
     for filename, stream in files:
         suffix = Path(filename).suffix.lower().removeprefix(".")
-        if suffix not in {"shp", "dbf", "prj"} or suffix in grouped:
+        if suffix not in BOUNDARY_FILENAMES or suffix in grouped:
             raise WorkflowInputError("boundaryFiles 必须包含唯一的 shp/dbf/prj")
         grouped[suffix] = stream
-    if set(grouped) != {"shp", "dbf", "prj"}:
+    if grouped.keys() != BOUNDARY_FILENAMES.keys():
         raise WorkflowInputError("boundaryFiles 必须包含完整 shp/dbf/prj")
     return grouped
 
@@ -90,7 +88,7 @@ def _save_boundary_files(files: dict[str, BinaryIO], prefix: str, user_id: int) 
     targets: list[Path] = []
     try:
         for suffix, stream in files.items():
-            destination = target_dir / f"boundary.{suffix}"
+            destination = target_dir / BOUNDARY_FILENAMES[suffix]
             temp = destination.with_suffix(f".{suffix}.tmp")
             targets.extend((destination, temp))
             with temp.open("wb") as output:
@@ -146,16 +144,15 @@ def _version_layer_name(region_code: str, image_name: str, image_id: int) -> str
 async def create_image(
     db,
     user_id: int,
-    upload_id: str,
+    upload_id: UploadId,
     image_name: str,
     resolution: float,
-    capture_date: date | ValueError,
+    parse_date: Callable[[], date],
     satellite: str,
     image_type: str,
     region_code: str,
     boundary_files: list[tuple[str, BinaryIO]],
 ):
-    upload_id = upload_sessions.session_dir(upload_id).name
     boundary_group = _validate_boundary_files(boundary_files, required=True)
     if upload_sessions.load_session(upload_id).get("user_id") != user_id:
         raise WorkflowNotFoundError("上传会话不存在")
@@ -164,7 +161,7 @@ async def create_image(
     with upload_sessions.lock_upload_session(upload_id):
         meta = upload_sessions.load_session(upload_id)
         meta["upload_id"] = upload_id
-        if completed := await recovery.reconcile_upload_result(db, user_id, meta, "create"):
+        if completed := await recovery.reconcile_upload_result(db, user_id, upload_id, meta, "create"):
             return completed
 
         tif_path = None
@@ -174,14 +171,16 @@ async def create_image(
         commit_started = False
         try:
             chunk_paths = upload_sessions.require_uploaded_chunks(upload_id, meta["total_chunks"])
-            if isinstance(capture_date, ValueError):
+            try:
+                capture_date = parse_date()
+            except ValueError:
                 # Keep upload errors ahead of the date error without writing any assets.
                 _safe_name(meta["file_name"])
                 _stream_tif_chunks(meta, chunk_paths)
                 with virtual_tif_from_chunks(chunk_paths) as tif_source:
                     get_tif_bbox_wgs84(tif_source)
                 _safe_prefix(region_code, image_name)
-                raise capture_date
+                raise
             tif_path, bbox, content_hash = _merge_tif(meta, chunk_paths)
             boundary_paths, boundary_dir = _save_boundary_files(
                 boundary_group,
@@ -251,10 +250,10 @@ async def edit_image(
     db,
     user_id: int,
     image_id: int,
-    upload_id: str | None,
+    raw_upload_id: str | None,
     image_name: str | None,
     resolution: float | None,
-    capture_date: date | ValueError | None,
+    parse_date: Callable[[], date | None],
     satellite: str | None,
     image_type: str | None,
     region_code: str | None,
@@ -271,19 +270,19 @@ async def edit_image(
         if path
     ])
     boundary_group = _validate_boundary_files(boundary_files, required=False)
-    normalized_upload_id = upload_sessions.session_dir(upload_id).name if upload_id else None
-    if normalized_upload_id and not await try_asset_record_lock(db, normalized_upload_id):
+    upload_id = parse_upload_id(raw_upload_id) if raw_upload_id else None
+    if upload_id and not await try_asset_record_lock(db, upload_id):
         raise WorkflowConflictError("上传会话正在处理")
-    context = upload_sessions.lock_upload_session(normalized_upload_id) if normalized_upload_id else nullcontext()
+    context = upload_sessions.lock_upload_session(upload_id) if upload_id else nullcontext()
 
     with context:
         meta = None
-        if normalized_upload_id:
-            meta = upload_sessions.load_session(normalized_upload_id)
-            meta["upload_id"] = normalized_upload_id
+        if upload_id:
+            meta = upload_sessions.load_session(upload_id)
+            meta["upload_id"] = upload_id
             if meta.get("user_id") != user_id:
                 raise WorkflowNotFoundError("上传会话不存在")
-            if completed := await recovery.reconcile_upload_result(db, user_id, meta, f"edit:{image_id}"):
+            if completed := await recovery.reconcile_upload_result(db, user_id, upload_id, meta, f"edit:{image_id}"):
                 return completed
 
         old_tif = image.img_path
@@ -295,8 +294,7 @@ async def edit_image(
         boundary_cleanup_operation_id = None
         commit_started = False
         try:
-            if isinstance(capture_date, ValueError):
-                raise capture_date
+            capture_date = parse_date()
             updates = {
                 key: value for key, value in {
                     "image_name": image_name,
@@ -309,8 +307,7 @@ async def edit_image(
             }
             final_name = image_name or image.image_name
             final_region = region_code or image.region_code
-            if meta:
-                upload_id = meta["upload_id"]
+            if upload_id and meta:
                 chunk_paths = upload_sessions.require_uploaded_chunks(upload_id, meta["total_chunks"])
                 tif_path, bbox, content_hash = _merge_tif(meta, chunk_paths)
                 updates.update(
@@ -353,7 +350,7 @@ async def edit_image(
                     [path for path in old_boundaries.values() if path], [],
                     list(boundary_paths.values()), operation_id=operation_id,
                 )
-            if meta:
+            if upload_id and meta:
                 meta.update(
                     status="completing",
                     operation=f"edit:{image_id}",
@@ -366,7 +363,7 @@ async def edit_image(
                 )
                 if boundary_paths:
                     meta["old_boundary_paths"] = [path for path in old_boundaries.values() if path]
-                upload_sessions.save_session(meta["upload_id"], meta)
+                upload_sessions.save_session(upload_id, meta)
             commit_started = True
             await db.commit()
         except Exception:
@@ -381,14 +378,14 @@ async def edit_image(
         except Exception:
             result = image
         try:
-            if meta and normalized_upload_id and await try_asset_record_lock(db, normalized_upload_id):
+            if meta and upload_id and await try_asset_record_lock(db, upload_id):
                 # A concurrent recovery may have already updated the session after commit.
-                durable_meta = upload_sessions.load_session(normalized_upload_id)
-                durable_meta["upload_id"] = normalized_upload_id
+                durable_meta = upload_sessions.load_session(upload_id)
+                durable_meta["upload_id"] = upload_id
                 if durable_meta["status"] == "completing":
                     durable_meta["status"] = "completed"
-                    upload_sessions.save_session(normalized_upload_id, durable_meta)
-                await recovery.reconcile_upload_result(db, user_id, durable_meta, f"edit:{image_id}")
+                    upload_sessions.save_session(upload_id, durable_meta)
+                await recovery.reconcile_upload_result(db, user_id, upload_id, durable_meta, f"edit:{image_id}")
             if boundary_cleanup_operation_id:
                 await recovery.recover_operation(db, boundary_cleanup_operation_id)
         except Exception:
@@ -484,14 +481,7 @@ def image_layer_info(image) -> dict:
     if not image.region_code or not image.image_name:
         return {"layer_name": None, "wms_url": None}
     layer_name = f"{image.region_code}_{image.image_name}_{image.id}".replace(" ", "_")
-    return {
-        "layer_name": layer_name,
-        "wms_url": (
-            f"{GEOSERVER_URL}/{GEOSERVER_WORKSPACE}/wms"
-            f"?service=WMS&version=1.1.0&request=GetMap"
-            f"&layers={GEOSERVER_WORKSPACE}:{layer_name}&format=image/png"
-        ),
-    }
+    return {"layer_name": layer_name, "wms_url": build_wms_url(layer_name)}
 
 
 async def get_image(db, user_id: int, image_id: int, expected_sha256: str | None):

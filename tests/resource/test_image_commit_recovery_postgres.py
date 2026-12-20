@@ -254,7 +254,7 @@ def test_create_with_lost_commit_confirmation_preserves_current_assets(
         images, boundaries, _, layers = image_storage
         user_id = await _owner(sessions)
         upload_id = await _upload(user_id)
-        args = (user_id, upload_id, "river", 10, date(2026, 1, 1), "satellite", "tif", "3206")
+        args = (user_id, upload_id, "river", 10, lambda: date(2026, 1, 1), "satellite", "tif", "3206")
         async with sessions() as db:
             _lose_confirmation(monkeypatch, db)
             with pytest.raises(OSError, match="commit confirmation lost"):
@@ -291,7 +291,7 @@ def test_edit_with_lost_commit_confirmation_keeps_the_new_version(
             _lose_confirmation(monkeypatch, db)
             with pytest.raises(OSError, match="commit confirmation lost"):
                 await lifecycle.edit_image(
-                    db, user_id, image_id, upload_id, None, None, None, None,
+                    db, user_id, image_id, upload_id, None, None, lambda: None, None,
                     None, None, _boundary_upload(),
                 )
 
@@ -336,7 +336,7 @@ def test_expiry_and_recovery_defer_an_inflight_upload_then_retry_rollback_cleanu
                 monkeypatch.setattr(db, "commit", rollback_in_commit)
                 with pytest.raises(OSError, match="commit interrupted before sending"):
                     await lifecycle.create_image(
-                        db, user_id, upload_id, "river", 10, date(2026, 1, 1), "satellite", "tif", "3206",
+                        db, user_id, upload_id, "river", 10, lambda: date(2026, 1, 1), "satellite", "tif", "3206",
                         _boundary_upload(),
                     )
 
@@ -494,7 +494,7 @@ def test_edit_failure_before_commit_compensates_only_uncommitted_assets(
                 monkeypatch.setattr(db, "commit", fail_commit)
             with pytest.raises(OSError, match="publication interrupted|commit interrupted before sending"):
                 await lifecycle.edit_image(
-                    db, user_id, image_id, upload_id, None, None, None, None,
+                    db, user_id, image_id, upload_id, None, None, lambda: None, None,
                     None, None, _boundary_upload(),
                 )
         if failure == "commit":
@@ -529,11 +529,11 @@ def test_superseded_upload_cannot_reapply_an_older_tiff(
         async def complete_first_upload(db):
             if operation == "create":
                 return await lifecycle.create_image(
-                    db, user_id, upload_id, "river", 10, date(2026, 1, 1), "satellite", "tif", "3206",
+                    db, user_id, upload_id, "river", 10, lambda: date(2026, 1, 1), "satellite", "tif", "3206",
                     _boundary_upload(),
                 )
             return await lifecycle.edit_image(
-                db, user_id, image_id, upload_id, None, None, None, None,
+                db, user_id, image_id, upload_id, None, None, lambda: None, None,
                 None, None, _boundary_upload(),
             )
 
@@ -547,7 +547,7 @@ def test_superseded_upload_cannot_reapply_an_older_tiff(
         replacement_upload = await _upload(user_id)
         async with sessions() as db:
             current = await lifecycle.edit_image(
-                db, user_id, image_id, replacement_upload, None, None, None, None,
+                db, user_id, image_id, replacement_upload, None, None, lambda: None, None,
                 None, None, None,
             )
 
@@ -607,7 +607,8 @@ def test_failed_asset_write_retries_files_that_cannot_be_removed_immediately(
             async with sessions() as db:
                 with pytest.raises(OSError, match="cannot read TIFF bounds|boundary write interrupted"):
                     await lifecycle.create_image(
-                        db, user_id, upload_id, "river", 10, date(2026, 1, 1), "satellite", "tif", "3206", boundary_files,
+                        db, user_id, upload_id, "river", 10, lambda: date(2026, 1, 1),
+                        "satellite", "tif", "3206", boundary_files,
                     )
             assert list(journals.glob("*.json"))
 
