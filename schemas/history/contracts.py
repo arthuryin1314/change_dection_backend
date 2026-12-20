@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -6,6 +6,8 @@ from pydantic import BaseModel, Field
 IdentificationId = Annotated[str, Field(strict=True, min_length=1, max_length=32)]
 ComparisonId = Annotated[int, Field(strict=True, gt=0, le=2**63 - 1)]
 BinaryHistoryId = Annotated[str, Field(strict=True, pattern=r"^binary:[0-9a-f]{32}$")]
+HistoryMode = Literal["classification", "binary"]
+HistoryDeletionKind = Literal["identification", "classification"]
 
 
 class IdentificationDeletionPreview(BaseModel):

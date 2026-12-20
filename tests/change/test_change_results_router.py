@@ -14,7 +14,10 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from config.db_config import get_db
+from crud.change import results as crud_results
 from router.change import routes as change_results
+from schemas.change.contracts import CreateChangeResultRequest
+from services.change import report, results, submissions
 from utils.security.get_user_by_token import get_current_user
 
 
@@ -153,19 +156,19 @@ def test_post_always_returns_202_and_schedules_new_task():
     )
     schedule = Mock()
     with patch.object(
-        change_results.crud_results,
+        crud_results,
         "get_request_binding",
         new=AsyncMock(return_value=None),
     ), patch.object(
-        change_results,
+        submissions,
         "_submitted_registry_inputs",
         new=AsyncMock(return_value=_submitted()),
     ), patch.object(
-        change_results.crud_results,
+        submissions,
         "claim_submission",
         new=AsyncMock(return_value=claim),
     ), patch.object(
-        change_results,
+        submissions,
         "schedule_change_orchestration",
         new=schedule,
     ):
@@ -189,7 +192,7 @@ def test_succeeded_result_exposes_persisted_directed_transition_snapshot():
         "nodata_area_m2": 100.0,
     }
     assert (
-        change_results._serialize(row, REQUEST_ID)["transition"]
+        results.serialize_result(row, REQUEST_ID)["transition"]
         == row.transition_snapshot
     )
 
@@ -198,11 +201,11 @@ def test_retry_legacy_submitted_inputs_requires_new_submission():
     client, _ = _client()
     failed = _row(status="FAILED", phase="FAILED", submitted_inputs=_legacy_submitted())
     with patch.object(
-        change_results.crud_results, "expire_request", new=AsyncMock(return_value=0),
+        crud_results, "expire_request", new=AsyncMock(return_value=0),
     ), patch.object(
-        change_results.crud_results, "get_by_request", new=AsyncMock(return_value=failed),
+        crud_results, "get_by_request", new=AsyncMock(return_value=failed),
     ), patch.object(
-        change_results.crud_results, "claim_submission", new=AsyncMock(),
+        submissions, "claim_submission", new=AsyncMock(),
     ) as claim:
         response = client.post(
             f"/api/change-results/{REQUEST_ID}/retry",
@@ -218,16 +221,16 @@ def test_post_replay_of_completed_request_still_returns_202():
     client, _ = _client()
     binding = SimpleNamespace(
         change_result_id=41,
-        request_fingerprint=change_results._request_fingerprint(
-            change_results.CreateChangeResultRequest(**_payload())
+        request_fingerprint=submissions._request_fingerprint(
+            CreateChangeResultRequest(**_payload())
         ),
     )
     with patch.object(
-        change_results.crud_results,
+        crud_results,
         "get_request_binding",
         new=AsyncMock(return_value=binding),
     ), patch.object(
-        change_results.crud_results,
+        crud_results,
         "get_by_id",
         new=AsyncMock(return_value=_succeeded()),
     ):
@@ -241,8 +244,8 @@ def test_post_replay_of_failed_request_returns_202_with_retry_details():
     client, _ = _client()
     binding = SimpleNamespace(
         change_result_id=41,
-        request_fingerprint=change_results._request_fingerprint(
-            change_results.CreateChangeResultRequest(**_payload())
+        request_fingerprint=submissions._request_fingerprint(
+            CreateChangeResultRequest(**_payload())
         ),
     )
     failed = _row(
@@ -254,11 +257,11 @@ def test_post_replay_of_failed_request_returns_202_with_retry_details():
         error_data={"retryable": True, "periods": {"after": {"reason": "推理失败"}}},
     )
     with patch.object(
-        change_results.crud_results,
+        crud_results,
         "get_request_binding",
         new=AsyncMock(return_value=binding),
     ), patch.object(
-        change_results.crud_results,
+        crud_results,
         "get_by_id",
         new=AsyncMock(return_value=failed),
     ):
@@ -276,19 +279,19 @@ def test_post_replay_upgrades_matching_legacy_request_fingerprint():
         request_fingerprint="legacy:0123456789abcdef0123456789abcdef",
     )
     with patch.object(
-        change_results.crud_results,
+        crud_results,
         "get_request_binding",
         new=AsyncMock(return_value=binding),
     ), patch.object(
-        change_results.crud_results,
+        crud_results,
         "get_by_id",
         new=AsyncMock(return_value=_succeeded()),
     ):
         response = client.post("/api/change-results", json=_payload())
 
     assert response.status_code == 202
-    assert binding.request_fingerprint == change_results._request_fingerprint(
-        change_results.CreateChangeResultRequest(**_payload())
+    assert binding.request_fingerprint == submissions._request_fingerprint(
+        CreateChangeResultRequest(**_payload())
     )
     assert database.commits == 1
 
@@ -302,11 +305,11 @@ def test_post_rejects_legacy_request_id_for_different_selection():
     row = _succeeded()
     row.after_image_id = 99
     with patch.object(
-        change_results.crud_results,
+        crud_results,
         "get_request_binding",
         new=AsyncMock(return_value=binding),
     ), patch.object(
-        change_results.crud_results,
+        crud_results,
         "get_by_id",
         new=AsyncMock(return_value=row),
     ):
@@ -325,7 +328,7 @@ def test_post_rejects_same_request_id_for_different_selection():
         request_fingerprint="f" * 64,
     )
     with patch.object(
-        change_results.crud_results,
+        crud_results,
         "get_request_binding",
         new=AsyncMock(return_value=binding),
     ):
@@ -343,11 +346,11 @@ def test_get_processing_includes_selection_and_period_progress():
         before_identity_sha256="a" * 64,
     )
     with patch.object(
-        change_results.crud_results,
+        crud_results,
         "expire_request",
         new=AsyncMock(return_value=0),
     ), patch.object(
-        change_results.crud_results,
+        crud_results,
         "get_by_request",
         new=AsyncMock(return_value=row),
     ):
@@ -395,23 +398,23 @@ def test_retry_expires_stale_request_before_checking_failed_state():
         request_conflict=False,
     )
     with patch.object(
-        change_results.crud_results,
+        crud_results,
         "expire_request",
         new=AsyncMock(side_effect=expire),
     ), patch.object(
-        change_results.crud_results,
+        crud_results,
         "get_by_request",
         new=AsyncMock(side_effect=reload),
     ), patch.object(
-        change_results,
+        submissions,
         "_submitted_registry_inputs",
         new=AsyncMock(return_value=submitted),
     ), patch.object(
-        change_results.crud_results,
+        submissions,
         "claim_submission",
         new=AsyncMock(return_value=claim),
     ), patch.object(
-        change_results,
+        submissions,
         "schedule_change_orchestration",
     ):
         response = client.post(
@@ -426,11 +429,11 @@ def test_retry_expires_stale_request_before_checking_failed_state():
 def test_get_other_users_request_returns_404():
     client, _ = _client(user_id=8)
     with patch.object(
-        change_results.crud_results,
+        crud_results,
         "expire_request",
         new=AsyncMock(return_value=0),
     ), patch.object(
-        change_results.crud_results,
+        crud_results,
         "get_by_request",
         new=AsyncMock(return_value=None),
     ):
@@ -449,12 +452,12 @@ def test_history_lists_complete_and_legacy_results_without_writing():
     legacy.submitted_inputs = _legacy_submitted()
 
     with patch.object(
-        change_results.crud_results,
+        crud_results,
         "list_succeeded_history",
         new=AsyncMock(return_value=([complete, legacy], 2)),
         create=True,
     ), patch.object(
-        change_results.crud_results,
+        crud_results,
         "get_history_model_availability",
         new=AsyncMock(return_value={complete.id: True, legacy.id: False}),
     ):
@@ -498,7 +501,7 @@ def test_history_detail_rejects_incomplete_legacy_result_before_serializing():
     legacy.submitted_inputs = _legacy_submitted()
 
     with patch.object(
-        change_results.crud_results,
+        crud_results,
         "get_succeeded_history_by_id",
         new=AsyncMock(return_value=legacy),
         create=True,
@@ -517,16 +520,16 @@ def test_history_detail_returns_optional_grid_without_expiring_task(model_id):
     row.source_model_id = model_id
 
     with patch.object(
-        change_results.crud_results,
+        crud_results,
         "get_succeeded_history_by_id",
         new=AsyncMock(return_value=row),
         create=True,
     ), patch.object(
-        change_results.crud_results,
+        crud_results,
         "get_history_model_availability",
         new=AsyncMock(return_value={row.id: model_id is not None}),
     ), patch.object(
-        change_results.crud_results,
+        crud_results,
         "expire_request",
         new=AsyncMock(),
     ) as expire:
@@ -556,13 +559,13 @@ def test_preparation_key_ignores_snapshot_metadata_and_keeps_json_scalars_stable
         }
     }
 
-    assert change_results._preparation_key(7, base) == change_results._preparation_key(7, with_metadata)
+    assert submissions._preparation_key(7, base) == submissions._preparation_key(7, with_metadata)
 
 @pytest.mark.parametrize('unit', ['m2', 'ha', 'km2'])
 def test_report_route_passes_unit_and_returns_pdf(unit):
     client, _ = _client()
     with patch.object(
-        change_results,
+        report,
         'build_change_report',
         new=AsyncMock(return_value=b'%PDF-1.4'),
     ) as build_report:
@@ -577,7 +580,7 @@ def test_report_route_passes_unit_and_returns_pdf(unit):
 def test_report_route_defaults_to_hectares():
     client, _ = _client()
     with patch.object(
-        change_results,
+        report,
         'build_change_report',
         new=AsyncMock(return_value=b'%PDF-1.4'),
     ) as build_report:
@@ -587,16 +590,27 @@ def test_report_route_defaults_to_hectares():
     assert build_report.await_args.args[-1] == 'ha'
 
 
-def test_report_route_maps_invalid_unit_to_structured_error():
+@pytest.mark.parametrize(
+    ("availability", "status", "message"),
+    [
+        ("missing", 404, "历史记录不存在或无权访问"),
+        ("incomplete", 409, "历史结果数据不完整"),
+        ("available", 422, "面积单位无效"),
+    ],
+)
+def test_report_validates_the_unit_after_the_history_record(availability, status, message):
     client, _ = _client()
+    row = None if availability == "missing" else _succeeded()
+    if availability == "incomplete":
+        row.calculated_at = None
     with patch.object(
-        change_results,
-        'build_change_report',
-        new=AsyncMock(side_effect=change_results.ReportError(422, '面积单位无效')),
+        crud_results,
+        "get_succeeded_history_by_id",
+        new=AsyncMock(return_value=row),
     ):
         response = client.get('/api/change-results/history/41/report.pdf?unit=acre')
 
-    assert response.status_code == 422
+    assert response.status_code == status
     payload = response.json()
-    assert payload['message'] == '面积单位无效'
+    assert payload['message'] == message
     assert payload['data']['missing_items'] == []

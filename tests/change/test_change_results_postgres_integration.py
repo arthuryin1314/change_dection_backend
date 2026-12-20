@@ -12,6 +12,7 @@ from psycopg2 import sql
 from config.db_config import AsyncSessionLocal, async_engine
 from crud.change import results as change_result_crud
 from services.change import orchestration as change_orchestration
+from services.change.submissions import claim_submission
 from tests.support.postgres import POSTGRES_MARKS
 
 
@@ -192,7 +193,7 @@ def test_postgres_full_identity_collision_rebinds_requests_to_one_winner():
         claims = []
         for index in range(2):
             async with AsyncSessionLocal() as db:
-                claim = await change_result_crud.claim_submission(
+                claim = await claim_submission(
                     db,
                     request_id=request_ids[index],
                     request_fingerprint=hashlib.sha256(
@@ -214,7 +215,7 @@ def test_postgres_full_identity_collision_rebinds_requests_to_one_winner():
         async def freeze(index):
             await barrier.wait()
             async with AsyncSessionLocal() as db:
-                return await change_result_crud.set_frozen_identity(
+                return await change_orchestration.set_frozen_identity(
                     db,
                     result_id=claims[index].row.id,
                     user_id=seeded["user_id"],
@@ -271,7 +272,7 @@ def test_postgres_targeted_expiry_marks_the_request_retryable():
 
     async def scenario():
         async with AsyncSessionLocal() as db:
-            await change_result_crud.claim_submission(
+            await claim_submission(
                 db,
                 request_id=request_id,
                 request_fingerprint="f" * 64,
@@ -309,3 +310,74 @@ def test_postgres_targeted_expiry_marks_the_request_retryable():
         assert row.error_data["retryable"] is True
     finally:
         _cleanup(seeded["user_id"])
+
+
+def test_postgres_stale_scan_preserves_requests_with_a_persisted_heartbeat(monkeypatch):
+    seeded = _seed()
+    user_id = seeded["user_id"]
+    stale_id, active_id = str(uuid4()), str(uuid4())
+    submitted = {
+        "before_image_id": seeded["before_image_id"],
+        "after_image_id": seeded["after_image_id"],
+        "model_id": seeded["model_id"],
+    }
+    monkeypatch.setattr(change_orchestration, "STALE_SCAN_INTERVAL_SECONDS", 0.01)
+
+    async def scenario():
+        now = datetime.now(timezone.utc)
+        active_owner = uuid4().hex
+        async with AsyncSessionLocal() as db:
+            for request_id, owner in ((stale_id, uuid4().hex), (active_id, active_owner)):
+                claim = await claim_submission(
+                    db,
+                    request_id=request_id,
+                    request_fingerprint=hashlib.sha256(request_id.encode()).hexdigest(),
+                    preparation_key=hashlib.sha256(f"prep-{request_id}".encode()).hexdigest(),
+                    submitted_inputs=submitted,
+                    user_id=user_id,
+                    owner=owner,
+                    now=now - timedelta(minutes=3),
+                )
+                assert claim.should_start
+            active_result_id = claim.row.id
+            await db.commit()
+
+        async with AsyncSessionLocal() as db:
+            assert await change_orchestration.set_phase(
+                db,
+                result_id=active_result_id,
+                user_id=user_id,
+                owner=active_owner,
+                phase="ENSURING_BEFORE",
+                now=now,
+            )
+        async with AsyncSessionLocal() as db:
+            active = await change_result_crud.get_by_request(db, active_id, user_id)
+            assert active.phase == "ENSURING_BEFORE"
+            assert active.heartbeat_at == now
+
+        change_orchestration.start_stale_scan()
+        try:
+            async with asyncio.timeout(5):
+                while True:
+                    async with AsyncSessionLocal() as db:
+                        stale = await change_result_crud.get_by_request(db, stale_id, user_id)
+                        if stale.status == "FAILED":
+                            active = await change_result_crud.get_by_request(db, active_id, user_id)
+                            break
+                    await asyncio.sleep(0.01)
+
+            assert stale.phase == "FAILED"
+            assert stale.error_code == "CHANGE_RESULT_INTERRUPTED"
+            assert stale.error_http_status == 409
+            assert stale.error_data["retryable"] is True
+            assert active.status == "PROCESSING"
+            assert active.phase == "ENSURING_BEFORE"
+            assert active.heartbeat_at == now
+        finally:
+            await change_orchestration.stop_change_orchestration()
+
+    try:
+        asyncio.run(scenario())
+    finally:
+        _cleanup(user_id)

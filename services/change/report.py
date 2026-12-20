@@ -1,7 +1,6 @@
 import asyncio
 import io
 import json
-import os
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -10,6 +9,9 @@ from PIL import Image
 from crud.change import results as change_crud
 from crud.identification import results as classification_crud
 from crud.image import records as image_crud
+from schemas.change.contracts import REPORT_UNITS
+from schemas.change.status import SUCCEEDED
+from services.change.orchestration import artifact_root
 from utils.report.images import read_period_images
 from utils.report.pdf import build_pdf, format_crs_label, format_report_datetime
 from utils.gis.classification_area import validate_class_area_m2
@@ -57,7 +59,7 @@ def _artifact_path(row, artifact_name):
     item = metadata.get(artifact_name)
     if not isinstance(item, dict) or not isinstance(item.get("filename"), str):
         return None
-    root = Path(os.environ.get("CHANGE_RESULT_ARTIFACT_DIR", "uploads/change_result_artifacts")).resolve()
+    root = artifact_root().resolve()
     result_directory = (root / str(row.id)).resolve()
     path = (result_directory / item["filename"]).resolve()
     if path.parent != result_directory or not path.is_file():
@@ -120,9 +122,10 @@ async def build_change_report(db, result_id, user_id, unit):
     row = await change_crud.get_succeeded_history_by_id(db, result_id, user_id)
     if row is None:
         raise ReportError(404, "历史记录不存在或无权访问")
-    if row.status != "SUCCEEDED" or row.matrix_m2 is None or row.calculated_at is None:
+    if row.status != SUCCEEDED or row.matrix_m2 is None or row.calculated_at is None:
         raise ReportError(409, "历史结果数据不完整")
-    if unit not in ("m2", "ha", "km2"):
+    # Preserve the order of history lookup errors and invalid report units.
+    if unit not in REPORT_UNITS:
         raise ReportError(422, "面积单位无效")
     periods = {}
     missing = []

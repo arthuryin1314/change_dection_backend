@@ -160,7 +160,7 @@ def test_collect_baseline(monkeypatch, scratch):
 
     from config.db_config import AsyncSessionLocal, async_engine
     from main import app
-    from router.change import routes as change_results
+    from services.change import downloads
 
     fixture = {}
     original_lifespan = app.router.lifespan_context
@@ -178,7 +178,7 @@ def test_collect_baseline(monkeypatch, scratch):
     version_info = version_metadata()
     observer = RequestObserver()
     monkeypatch.setattr(app.router, "lifespan_context", seeded_lifespan)
-    monkeypatch.setattr(change_results, "zipfile", SimpleNamespace(ZipFile=measured_zip_file, ZIP_DEFLATED=ZIP_DEFLATED))
+    monkeypatch.setattr(downloads, "zipfile", SimpleNamespace(ZipFile=measured_zip_file, ZIP_DEFLATED=ZIP_DEFLATED))
     event.listen(async_engine.sync_engine, "before_cursor_execute", observer.count_sql)
     history = []
     zip_results = []

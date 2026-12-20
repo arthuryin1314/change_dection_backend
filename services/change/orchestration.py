@@ -9,11 +9,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import HTTPException
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from config.db_config import AsyncSessionLocal
 from crud.change import results as change_crud
+from models.change_results import ChangeResult
 from services.change.inputs import ResolvedChangeInputs, ResolvedPeriod
 from services.inference_runtime import get_inference_runtime
-from schemas.identification.status import FAILED, PROCESSING, SUCCEEDED
+from schemas.change.status import FAILED, PROCESSING, SUCCEEDED
 from schemas.change.errors import (
     CHANGE_RESULT_FAILED,
     CHANGE_RESULT_INTERRUPTED,
@@ -186,7 +189,7 @@ async def _mark_failure(
         row = await change_crud.get_by_id(db, result_id)
         if row is None:
             return
-        await change_crud.mark_failed(
+        marked = await change_crud.mark_failed(
             db,
             request_id=row.request_id,
             user_id=user_id,
@@ -197,6 +200,11 @@ async def _mark_failure(
             error_data=error_data,
             now=_now(),
         )
+        if not marked:
+            await db.rollback()
+            return
+        await db.commit()
+        await change_crud.get_by_request(db, row.request_id, user_id)
 
 
 async def _execute(result_id: int, user_id: int, owner: str) -> None:
@@ -209,6 +217,53 @@ async def _execute(result_id: int, user_id: int, owner: str) -> None:
     await _execute_registry(result_id, user_id, owner, submitted)
 
 
+async def set_frozen_identity(
+    db: AsyncSession,
+    *,
+    result_id: int,
+    user_id: int,
+    owner: str,
+    orchestration_identity_sha256: str,
+    before_identity_sha256: str,
+    after_identity_sha256: str,
+    frozen_inputs: dict,
+    now: datetime,
+) -> ChangeResult | None:
+    changed, winner = await change_crud.bind_frozen_identity(
+        db,
+        result_id=result_id,
+        user_id=user_id,
+        owner=owner,
+        orchestration_identity_sha256=orchestration_identity_sha256,
+        before_identity_sha256=before_identity_sha256,
+        after_identity_sha256=after_identity_sha256,
+        frozen_inputs=frozen_inputs,
+        now=now,
+    )
+    if not changed and winner is None:
+        return None
+    await db.commit()
+    if changed:
+        return await change_crud.get_by_id(db, result_id)
+    return winner
+
+
+async def set_phase(
+    db: AsyncSession,
+    *,
+    result_id: int,
+    user_id: int,
+    owner: str,
+    phase: str,
+    now: datetime,
+) -> bool:
+    changed = await change_crud.set_phase(
+        db, result_id=result_id, user_id=user_id, owner=owner, phase=phase, now=now,
+    )
+    await db.commit()
+    return changed
+
+
 async def _execute_registry(result_id: int, user_id: int, owner: str, submitted: dict) -> None:
     contract = _validate_analysis_contract(submitted)
     # Different source records can share one cached classification. Keep both
@@ -219,7 +274,7 @@ async def _execute_registry(result_id: int, user_id: int, owner: str, submitted:
     before_identity = submitted["before"]["identity_sha256"]
     after_identity = submitted["after"]["identity_sha256"]
     async with AsyncSessionLocal() as db:
-        winner = await change_crud.set_frozen_identity(
+        winner = await set_frozen_identity(
             db,
             result_id=result_id,
             user_id=user_id,
@@ -237,7 +292,7 @@ async def _execute_registry(result_id: int, user_id: int, owner: str, submitted:
     period_results = {}
     for period in PERIODS:
         async with AsyncSessionLocal() as db:
-            if not await change_crud.set_phase(
+            if not await set_phase(
                 db, result_id=result_id, user_id=user_id, owner=owner, phase=f"ENSURING_{period.upper()}", now=_now(),
             ):
                 return
@@ -246,16 +301,87 @@ async def _execute_registry(result_id: int, user_id: int, owner: str, submitted:
             except HTTPException as exc:
                 raise IdentificationExecutionError(period, str(exc.detail)) from exc
             period_results[period] = period_result
-            if not await change_crud.mark_period_ready(
+            ready = await change_crud.mark_period_ready(
                 db, result_id=result_id, user_id=user_id, owner=owner, period=period, result=period_result, now=_now(),
-            ):
+            )
+            await db.commit()
+            if not ready:
                 return
     await _publish_result(result_id, user_id, owner, submitted, period_results)
 
 
+def _succeeded_values(resolved, result, artifact_metadata, now: datetime) -> dict:
+    transition_snapshot = {
+        "classification_scheme_version": result.classification_scheme_version,
+        "nodata_value": result.nodata_value,
+        "transition_pixel_counts": result.transition_pixel_counts,
+        "transition_area_m2": result.transition_area_m2,
+        "unchanged_pixel_count": result.unchanged_pixel_count,
+        "unchanged_area_m2": result.unchanged_area_m2,
+        "nodata_pixel_count": result.nodata_pixel_count,
+        "nodata_area_m2": result.nodata_area_m2,
+    }
+    identity_payload = {
+        "before_identity_sha256": resolved.before.identity_sha256,
+        "after_identity_sha256": resolved.after.identity_sha256,
+        "calculation_version": CALCULATION_VERSION,
+        "grid_policy_version": GRID_POLICY_VERSION,
+        "grid": {
+            "crs": str(result.grid.crs),
+            "transform": list(result.grid.transform)[:6],
+            "width": result.grid.width,
+            "height": result.grid.height,
+            "bounds": result.bounds,
+        },
+        "analysis": result.analysis,
+        "classification_scheme_version": result.classification_scheme_version,
+        "nodata_value": result.nodata_value,
+    }
+    analysis_identity_sha256 = hashlib.sha256(
+        json.dumps(
+            identity_payload,
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode("utf-8")
+    ).hexdigest()
+    return {
+        "status": SUCCEEDED,
+        "phase": "SUCCEEDED",
+        "completed_at": now,
+        "calculated_at": now,
+        "heartbeat_at": now,
+        "before_snapshot": resolved.before_snapshot,
+        "after_snapshot": resolved.after_snapshot,
+        "matrix_m2": result.matrix_m2,
+        "common_valid_area_m2": result.common_valid_area_m2,
+        "transition_pixel_counts": result.transition_pixel_counts,
+        "transition_area_m2": result.transition_area_m2,
+        "unchanged_pixel_count": result.unchanged_pixel_count,
+        "unchanged_area_m2": result.unchanged_area_m2,
+        "nodata_pixel_count": result.nodata_pixel_count,
+        "nodata_area_m2": result.nodata_area_m2,
+        "nodata_value": result.nodata_value,
+        "classification_scheme_version": result.classification_scheme_version,
+        "transition_snapshot": transition_snapshot,
+        "artifact_metadata": artifact_metadata,
+        "crs": str(result.grid.crs),
+        "transform": list(result.grid.transform)[:6],
+        "raster_width": result.grid.width,
+        "raster_height": result.grid.height,
+        "bounds": result.bounds,
+        "before_window": result.before_window,
+        "after_window": result.after_window,
+        "calculation_version": CALCULATION_VERSION,
+        "grid_policy_version": GRID_POLICY_VERSION,
+        "analysis_identity_sha256": analysis_identity_sha256,
+        "analysis_metadata": result.analysis,
+    }
+
+
 async def _publish_result(result_id: int, user_id: int, owner: str, submitted: dict, period_results: dict) -> None:
     async with AsyncSessionLocal() as db:
-        if not await change_crud.set_phase(
+        if not await set_phase(
             db,
             result_id=result_id,
             user_id=user_id,
@@ -277,7 +403,7 @@ async def _publish_result(result_id: int, user_id: int, owner: str, submitted: d
         resolved.after.valid_mask_path,
     )
     async with AsyncSessionLocal() as db:
-        if not await change_crud.set_phase(
+        if not await set_phase(
             db,
             result_id=result_id,
             user_id=user_id,
@@ -303,17 +429,27 @@ async def _publish_result(result_id: int, user_id: int, owner: str, submitted: d
         row = await change_crud.get_by_id(db, result_id)
         if row is None:
             return
+        now = _now()
+        await change_crud.lock_classification_sources(db, user_id, (resolved.before.id, resolved.after.id))
         published = await change_crud.mark_succeeded(
             db,
             request_id=row.request_id,
             user_id=user_id,
             owner=owner,
-            resolved=resolved,
-            result=result,
-            artifact_metadata=artifact_metadata,
-            now=_now(),
+            before_result_id=resolved.before.id,
+            after_result_id=resolved.after.id,
+            before_identity_sha256=resolved.before.identity_sha256,
+            after_identity_sha256=resolved.after.identity_sha256,
+            before_completed_at=resolved.before.completed_at,
+            after_completed_at=resolved.after.completed_at,
+            values=_succeeded_values(resolved, result, artifact_metadata, now),
         )
-        if published is None:
+        if published:
+            await db.commit()
+            published = await change_crud.get_by_request(db, row.request_id, user_id) is not None
+        else:
+            await db.rollback()
+        if not published:
             await asyncio.to_thread(remove_change_artifacts, ARTIFACT_ROOT, result_id)
 
 

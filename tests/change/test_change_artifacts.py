@@ -15,7 +15,7 @@ os.environ.setdefault(
 from utils.gis.classification_storage import RasterGrid
 from services.change.transition_matrix import compute_transition_matrix_m2
 from services.change.artifacts import _TRANSITION_COLORS, write_change_artifacts
-from router.change.routes import _serialize_artifacts
+from services.change.results import serialize_artifacts
 
 
 def _write(directory: Path, values: np.ndarray, valid: np.ndarray):
@@ -181,6 +181,6 @@ def test_result_details_expose_authenticated_artifact_urls():
             },
         },
     )
-    artifacts = _serialize_artifacts(row)
+    artifacts = serialize_artifacts(row)
     assert artifacts["artifact_version"] == "change-artifacts-v1"
     assert artifacts["legend"]["url"].endswith("/artifacts/legend.json")

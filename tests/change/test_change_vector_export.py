@@ -18,6 +18,7 @@ from shapely.geometry import Point, shape
 os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://user:pass@localhost/test")
 
 from config.db_config import get_db
+from crud.change import results as crud_results
 from router.change import routes as change_results
 from utils.security.get_user_by_token import get_current_user
 
@@ -57,7 +58,7 @@ def vector_case(tmp_path, monkeypatch):
     app.include_router(change_results.router)
     app.dependency_overrides[get_db] = lambda: SimpleNamespace(rollback=AsyncMock())
     app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=7)
-    monkeypatch.setattr(change_results.crud_results, "get_succeeded_history_by_id", lookup)
+    monkeypatch.setattr(crud_results, "get_succeeded_history_by_id", lookup)
     monkeypatch.setenv("CHANGE_RESULT_ARTIFACT_DIR", str(root))
     temporary = tmp_path / "downloads"
     temporary.mkdir()

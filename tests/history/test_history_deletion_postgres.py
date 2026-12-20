@@ -16,12 +16,14 @@ from sqlalchemy.pool import NullPool
 
 from config.db_config import async_engine
 from crud.change import results as change_crud
+from services.change.submissions import claim_submission
 from models.change_results import ChangeResult
 from models.classification_results import ClassificationResult
 from models.users import User
 from router.identification import results as identification_results
 from router.change import routes as change_results
 from router.history import routes as history
+from services.history import deletion
 from utils.web.exception_handler import register_exception_handlers
 from utils.security.jwt_utils import create_access_token
 from tests.support.postgres import POSTGRES_MARKS
@@ -76,7 +78,7 @@ def _auth(user_id):
 def deletion_env(monkeypatch, tmp_path):
     asyncio.run(async_engine.dispose(close=False))
     root = tmp_path / "classifications"
-    monkeypatch.setattr(history, "RESULT_STORAGE_ROOT", root)
+    monkeypatch.setattr(deletion, "IDENTIFICATION_STORAGE_ROOT", root)
     monkeypatch.setenv("CHANGE_RESULT_ARTIFACT_DIR", str(tmp_path / "artifacts"))
     app = FastAPI()
     register_exception_handlers(app)
@@ -169,7 +171,7 @@ def test_reference_and_deletion_serialize_in_postgres(deletion_env, reference_fi
                 claim_pid.append(await other.scalar(text("SELECT pg_backend_pid()")))
                 if not reference_first:
                     claim_begun.set()
-                await change_crud.claim_submission(
+                await claim_submission(
                     other, request_id=request_id, request_fingerprint="a" * 64, preparation_key="b" * 64,
                     submitted_inputs=submitted, user_id=owner.id, owner="registry-test", now=datetime.now(timezone.utc),
                     before_result_id=None if staged_reference else result.id,

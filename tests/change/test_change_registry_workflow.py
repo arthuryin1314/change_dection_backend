@@ -61,11 +61,11 @@ def comparison_env(inference_env, monkeypatch):
 
 
 def test_model_delete_waits_for_active_comparison_after_failed_source_jobs_release_version(comparison_env, monkeypatch):
-    from router.change import routes as change_results
+    from services.change import submissions
 
     env = comparison_env
     scheduled = []
-    monkeypatch.setattr(change_results, "schedule_change_orchestration", lambda *args: scheduled.append(args))
+    monkeypatch.setattr(submissions, "schedule_change_orchestration", lambda *args: scheduled.append(args))
     model = register(env)
     request_id = str(uuid4())
     request = {"request_id": request_id, "model_id": model["model_id"], **pair(env)}
@@ -189,11 +189,11 @@ def test_comparison_reuses_production_classification_and_saves_spatial_swap_and_
 
 
 def test_postgres_concurrent_submission_claims_once_at_application_boundary(comparison_env, monkeypatch):
-    from router.change import routes as change_results
+    from services.change import submissions
 
     env = comparison_env
     scheduled = []
-    monkeypatch.setattr(change_results, "schedule_change_orchestration", lambda *args: scheduled.append(args))
+    monkeypatch.setattr(submissions, "schedule_change_orchestration", lambda *args: scheduled.append(args))
     request_ids = [str(uuid4()), str(uuid4())]
     payload = {"model_id": register(env)["model_id"], **pair(env)}
     start = Barrier(2, timeout=10)
