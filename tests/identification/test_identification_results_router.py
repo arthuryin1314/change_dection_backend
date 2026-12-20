@@ -27,13 +27,18 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from config.db_config import get_db
+from crud import ml_models as crud_ml_models
+from crud.identification import results as crud_results
+from crud.image import records as crud_images
 from router.identification import results as identification_results
+from services.identification import raster, results
 from schemas.identification.status import PROCESSING, SUCCEEDED
 from services.identification.identity import ResultIdentity
 from utils.classification_contract import inference_parameters
 from utils.gis.classification_storage import RasterGrid, write_classification_result
 from utils.security.get_user_by_token import get_current_user
 from utils.gis import classification_area
+from utils.web.exception_handler import register_exception_handlers
 
 
 pytestmark = pytest.mark.http
@@ -113,7 +118,7 @@ def test_identification_vector_download_preserves_saved_pixels_and_crs(
     lookup = AsyncMock(return_value=SimpleNamespace(
         classes_path=str(stored.classes_path), valid_mask_path=str(stored.valid_mask_path),
     ))
-    with patch.object(identification_results.crud_results, "get_succeeded_history_by_id", lookup):
+    with patch.object(crud_results, "get_succeeded_history_by_id", lookup):
         response = client.get(f"/api/identification-results/{result_id}/vector", params={"format": file_format})
 
     assert response.status_code == 200, response.text
@@ -171,14 +176,14 @@ def test_identification_vector_download_requires_own_saved_raster(tmp_path):
     result_id = "b" * 32
     url = f"/api/identification-results/{result_id}/vector?format=gpkg"
 
-    with patch.object(identification_results.crud_results, "get_succeeded_history_by_id", new=AsyncMock(return_value=None)):
+    with patch.object(crud_results, "get_succeeded_history_by_id", new=AsyncMock(return_value=None)):
         response = client.get(url)
     assert response.status_code == 404
 
     for classes_path in (None, str(tmp_path / "missing.tif")):
         old = SimpleNamespace(classes_path=classes_path, valid_mask_path=str(tmp_path / "valid.tif"),
                               crs="EPSG:4326", transform=[1, 0, 120, 0, -1, 32], raster_width=1, raster_height=1)
-        with patch.object(identification_results.crud_results, "get_succeeded_history_by_id", new=AsyncMock(return_value=old)):
+        with patch.object(crud_results, "get_succeeded_history_by_id", new=AsyncMock(return_value=old)):
             response = client.get(url)
         assert response.status_code == 409
         assert response.json()["detail"] == "缺少原始结果栅格，无法导出矢量"
@@ -267,15 +272,15 @@ def test_resolve_returns_complete_identity_match_without_writing_database(tmp_pa
     lookup = AsyncMock(return_value=row)
 
     with patch.object(
-        identification_results.crud_images,
+        crud_images,
         "get_image_by_id",
         new=AsyncMock(return_value=image),
     ), patch.object(
-        identification_results.crud_ml_models,
+        crud_ml_models,
         "get_ml_model_by_id",
         new=AsyncMock(return_value=model),
     ), patch.object(
-        identification_results.crud_results,
+        crud_results,
         "get_result_by_identity",
         new=lookup,
     ):
@@ -300,11 +305,11 @@ def test_resolve_hides_sources_owned_by_another_user(tmp_path, other_source, det
     client, db = _make_client(current_user=SimpleNamespace(id=8, is_admin=True))
     image, model = _sources(tmp_path)
     with patch.object(
-        identification_results.crud_images,
+        crud_images,
         "get_image_by_id",
         new=AsyncMock(return_value=None if other_source == "image" else image),
     ) as get_image, patch.object(
-        identification_results.crud_ml_models,
+        crud_ml_models,
         "get_ml_model_by_id",
         new=AsyncMock(return_value=None if other_source == "model" else model),
     ) as get_model:
@@ -323,12 +328,12 @@ def test_history_lists_saved_results_and_reads_detail_without_writing(tmp_path):
     row = _stored_result(tmp_path)
 
     with patch.object(
-        identification_results.crud_results,
+        crud_results,
         "list_succeeded_history",
         new=AsyncMock(return_value=([row], 1)),
         create=True,
     ), patch.object(
-        identification_results.crud_results,
+        crud_results,
         "get_succeeded_history_by_id",
         new=AsyncMock(return_value=row),
         create=True,
@@ -363,10 +368,10 @@ def test_history_with_removed_model_keeps_saved_result_and_cannot_rerun(tmp_path
     register_exception_handlers(client.app)
     row = _stored_result(tmp_path)
     row.source_model_id = None
-    with patch.object(identification_results.crud_results, "list_succeeded_history", new=AsyncMock(return_value=([row], 1))), patch.object(
-        identification_results.crud_results, "get_succeeded_history_by_id", new=AsyncMock(return_value=row),
+    with patch.object(crud_results, "list_succeeded_history", new=AsyncMock(return_value=([row], 1))), patch.object(
+        crud_results, "get_succeeded_history_by_id", new=AsyncMock(return_value=row),
     ), patch.object(
-        identification_results.crud_images, "get_image_by_id", new=AsyncMock(return_value=SimpleNamespace(id=1)),
+        crud_images, "get_image_by_id", new=AsyncMock(return_value=SimpleNamespace(id=1)),
     ):
         listing = client.get("/api/identification-results/history").json()["data"]
         detail = client.get("/api/identification-results/history/result-1").json()["data"]
@@ -387,12 +392,12 @@ def test_history_detail_reports_missing_saved_files_without_invalidating_result(
     Path(row.classes_path).unlink()
 
     with patch.object(
-        identification_results.crud_results,
+        crud_results,
         "get_succeeded_history_by_id",
         new=AsyncMock(return_value=row),
         create=True,
     ), patch.object(
-        identification_results.crud_results,
+        crud_results,
         "invalidate_succeeded_result",
         new=AsyncMock(),
     ) as invalidate:
@@ -409,19 +414,19 @@ def test_resolve_missing_identity_does_not_write(tmp_path):
     image, model = _sources(tmp_path)
 
     with patch.object(
-        identification_results.crud_images,
+        crud_images,
         "get_image_by_id",
         new=AsyncMock(return_value=image),
     ), patch.object(
-        identification_results.crud_ml_models,
+        crud_ml_models,
         "get_ml_model_by_id",
         new=AsyncMock(return_value=model),
     ), patch.object(
-        identification_results.crud_results,
+        crud_results,
         "get_result_by_identity",
         new=AsyncMock(return_value=None),
     ), patch.object(
-        identification_results.crud_results,
+        crud_results,
         "get_latest_by_sources",
         new=AsyncMock(return_value=None),
     ):
@@ -442,19 +447,19 @@ def test_resolve_snapshots_current_user_before_releasing_read_transaction(tmp_pa
     image, model = _sources(tmp_path)
 
     with patch.object(
-        identification_results.crud_images,
+        crud_images,
         "get_image_by_id",
         new=AsyncMock(return_value=image),
     ), patch.object(
-        identification_results.crud_ml_models,
+        crud_ml_models,
         "get_ml_model_by_id",
         new=AsyncMock(return_value=model),
     ), patch.object(
-        identification_results.crud_results,
+        crud_results,
         "get_result_by_identity",
         new=AsyncMock(return_value=None),
     ), patch.object(
-        identification_results.crud_results,
+        crud_results,
         "get_latest_by_sources",
         new=AsyncMock(return_value=None),
     ):
@@ -476,11 +481,11 @@ def test_area_request_computes_saved_grid_and_commits_complete_summary(tmp_path)
     saved = AsyncMock(return_value=True)
 
     with patch.object(
-        identification_results.crud_results,
+        crud_results,
         "get_result_by_id",
         new=AsyncMock(return_value=row),
     ), patch.object(
-        identification_results.crud_results,
+        crud_results,
         "mark_area_succeeded",
         new=saved,
     ):
@@ -533,18 +538,18 @@ def test_area_requests_serialize_large_raster_scans(tmp_path):
         return [1, 2, 3, 4, 5, 6]
 
     async def run():
-        original_semaphore = identification_results._classification_raster_semaphore
-        identification_results._classification_raster_semaphore = asyncio.Semaphore(1)
+        original_semaphore = raster._classification_raster_semaphore
+        raster._classification_raster_semaphore = asyncio.Semaphore(1)
         with patch.object(
-            identification_results.crud_results,
+            crud_results,
             "get_result_by_id",
             new=lookup,
         ), patch.object(
-            identification_results.crud_results,
+            crud_results,
             "mark_area_succeeded",
             new=save,
         ), patch.object(
-            identification_results,
+            raster,
             "summarize_classification_area_m2",
             new=scan,
         ):
@@ -558,7 +563,7 @@ def test_area_requests_serialize_large_raster_scans(tmp_path):
                     ),
                 )
             finally:
-                identification_results._classification_raster_semaphore = original_semaphore
+                raster._classification_raster_semaphore = original_semaphore
 
     asyncio.run(run())
     assert peak == 1
@@ -571,11 +576,11 @@ def test_area_request_rejects_result_replaced_during_scan(tmp_path):
     row.class_area_m2 = None
 
     with patch.object(
-        identification_results.crud_results,
+        crud_results,
         "get_result_by_id",
         new=AsyncMock(return_value=row),
     ), patch.object(
-        identification_results.crud_results,
+        crud_results,
         "mark_area_succeeded",
         new=AsyncMock(return_value=False),
     ):
@@ -594,7 +599,7 @@ def test_get_returns_persisted_spatial_contract_and_hides_other_users(tmp_path):
     lookup = AsyncMock(side_effect=[row, None])
 
     with patch.object(
-        identification_results.crud_results,
+        crud_results,
         "get_result_by_id",
         new=lookup,
     ):
@@ -622,12 +627,50 @@ def test_get_returns_persisted_spatial_contract_and_hides_other_users(tmp_path):
     assert missing.status_code == 404
 
 
+def test_get_reports_invalidated_result_without_missing_grid_fields(tmp_path):
+    client, db = _make_client()
+    row = _stored_result(tmp_path)
+    row.classes_path = None
+    del row.crs
+
+    with patch.object(crud_results, "get_result_by_id", new=AsyncMock(return_value=row)), patch.object(
+        crud_results, "invalidate_succeeded_result", new=AsyncMock(return_value=True),
+    ):
+        response = client.get("/api/identification-results/result-1")
+
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["status"] == "FAILED"
+    assert data["failure_detail"] == "识别结果文件缺失或损坏"
+    assert "grid" not in data
+    assert db.committed
+
+
+def test_render_preserves_query_validation_order_before_result_lookup():
+    client, _ = _make_client()
+    register_exception_handlers(client.app)
+    url = "/api/identification-results/missing/render"
+    requested = {"bbox": "invalid", "width": 0, "height": 0, "classes": [6]}
+
+    with patch.object(crud_results, "get_result_by_id", new=AsyncMock(return_value=None)):
+        invalid_size = client.get(url, params=requested)
+        invalid_class = client.get(url, params={**requested, "width": 2, "height": 1})
+        missing_result = client.get(url, params={**requested, "width": 2, "height": 1, "classes": [1]})
+
+    assert invalid_size.status_code == 422
+    assert invalid_size.json()["message"].startswith("width: ")
+    assert invalid_class.status_code == 422
+    assert invalid_class.json()["message"] == "classes 中的类别 ID 必须在 0-5 之间"
+    assert missing_result.status_code == 404
+    assert missing_result.json()["message"] == "识别结果不存在"
+
+
 def test_render_defaults_to_1_through_5_but_explicit_zero_renders_background(tmp_path):
     client, _ = _make_client()
     row = _stored_result(tmp_path)
 
     with patch.object(
-        identification_results.crud_results,
+        crud_results,
         "get_result_by_id",
         new=AsyncMock(return_value=row),
     ):
@@ -659,7 +702,7 @@ def test_render_rejects_failed_or_unready_result(tmp_path):
     row = _stored_result(tmp_path, status=PROCESSING)
 
     with patch.object(
-        identification_results.crud_results,
+        crud_results,
         "get_result_by_id",
         new=AsyncMock(return_value=row),
     ):
@@ -699,10 +742,10 @@ def test_first_render_waits_for_area_scan_then_history_and_reuse_render(tmp_path
 
     async def run():
         client, _ = _make_client()
-        with patch.object(identification_results, "_classification_raster_semaphore", asyncio.Semaphore(1)), patch.object(
-            identification_results.crud_results, "get_result_by_id", new=lookup,
+        with patch.object(raster, "_classification_raster_semaphore", asyncio.Semaphore(1)), patch.object(
+            crud_results, "get_result_by_id", new=lookup,
         ), patch.object(
-            identification_results.crud_results, "mark_area_succeeded", new=save,
+            crud_results, "mark_area_succeeded", new=save,
         ), patch.object(classification_area, "classification_result_lock", new=hold_area_lock):
             async with AsyncClient(transport=ASGITransport(app=client.app, raise_app_exceptions=False), base_url="http://test") as http:
                 params = {"bbox": "110,29.99,110.02,30", "width": 2, "height": 1, "classes": [0, 1]}
@@ -740,8 +783,8 @@ def test_first_render_waits_for_area_scan_then_history_and_reuse_render(tmp_path
 def test_render_maps_busy_file_lock_to_retryable_409(tmp_path, busy_step):
     client, _ = _make_client()
     row = _stored_result(tmp_path)
-    with patch.object(identification_results.crud_results, "get_result_by_id", new=AsyncMock(return_value=row)), patch.object(
-        identification_results, busy_step, side_effect=TimeoutError("等待识别结果文件锁超时"),
+    with patch.object(crud_results, "get_result_by_id", new=AsyncMock(return_value=row)), patch.object(
+        raster, busy_step, side_effect=TimeoutError("等待识别结果文件锁超时"),
     ):
         response = client.get("/api/identification-results/result-1/render", params={"bbox": "110,29.99,110.02,30", "width": 2, "height": 1})
     assert response.status_code == 409
@@ -755,19 +798,19 @@ def test_resolve_unavailable_result_does_not_invalidate_or_write(tmp_path):
     Path(row.valid_mask_path).unlink()
 
     with patch.object(
-        identification_results.crud_images,
+        crud_images,
         "get_image_by_id",
         new=AsyncMock(return_value=image),
     ), patch.object(
-        identification_results.crud_ml_models,
+        crud_ml_models,
         "get_ml_model_by_id",
         new=AsyncMock(return_value=model),
     ), patch.object(
-        identification_results.crud_results,
+        crud_results,
         "get_result_by_identity",
         new=AsyncMock(return_value=row),
     ), patch.object(
-        identification_results.crud_results,
+        crud_results,
         "invalidate_succeeded_result",
         new=AsyncMock(),
     ) as invalidate:
@@ -791,19 +834,19 @@ def test_area_failure_is_persisted_without_invalidating_classification(tmp_path)
     save_failure = AsyncMock(return_value=True)
 
     with patch.object(
-        identification_results.crud_results,
+        crud_results,
         "get_result_by_id",
         new=AsyncMock(return_value=row),
     ), patch.object(
-        identification_results,
+        raster,
         "summarize_classification_area_m2",
         side_effect=ValueError("有效掩膜损坏"),
     ), patch.object(
-        identification_results.crud_results,
+        crud_results,
         "mark_area_failed",
         new=save_failure,
     ), patch.object(
-        identification_results.crud_results,
+        crud_results,
         "invalidate_succeeded_result",
         new=AsyncMock(),
     ) as invalidate:
@@ -835,9 +878,9 @@ def test_area_file_error_and_saved_history_expose_diagnostics_only_to_admin(tmp_
         row.area_completed_at = fields["area_completed_at"]
         return True
 
-    with patch.object(identification_results.crud_results, "get_result_by_id", new=AsyncMock(return_value=row)), patch.object(
-        identification_results.crud_results, "mark_area_failed", new=save_failure,
-    ), patch.object(identification_results.crud_results, "get_succeeded_history_by_id", new=AsyncMock(return_value=row)):
+    with patch.object(crud_results, "get_result_by_id", new=AsyncMock(return_value=row)), patch.object(
+        crud_results, "mark_area_failed", new=save_failure,
+    ), patch.object(crud_results, "get_succeeded_history_by_id", new=AsyncMock(return_value=row)):
         failed = client.post("/api/identification-results/result-1/areas", params={"identity_sha256": "c" * 64})
         history = client.get("/api/identification-results/history/result-1")
 
@@ -861,8 +904,8 @@ def test_area_timeout_exposes_only_public_retry_reason_to_regular_user(tmp_path,
     row = _stored_result(tmp_path)
     row.area_status, row.class_area_m2 = "NOT_COMPUTED", None
     diagnostic = f"等待结果锁超时: {row.classes_path}"
-    with patch.object(identification_results.crud_results, "get_result_by_id", new=AsyncMock(return_value=row)), patch.object(
-        identification_results, "summarize_classification_area_m2", side_effect=TimeoutError(diagnostic),
+    with patch.object(crud_results, "get_result_by_id", new=AsyncMock(return_value=row)), patch.object(
+        raster, "summarize_classification_area_m2", side_effect=TimeoutError(diagnostic),
     ):
         response = client.post("/api/identification-results/result-1/areas", params={"identity_sha256": "c" * 64})
     assert response.status_code == 409
@@ -876,11 +919,11 @@ def test_area_request_rejects_stale_identity_before_scanning(tmp_path):
     row.class_area_m2 = None
 
     with patch.object(
-        identification_results.crud_results,
+        crud_results,
         "get_result_by_id",
         new=AsyncMock(return_value=row),
     ), patch.object(
-        identification_results,
+        raster,
         "summarize_classification_area_m2",
     ) as summarize:
         response = client.post(
@@ -910,19 +953,19 @@ def test_resolve_recomputes_changed_source_hash_without_persisting_cache(tmp_pat
     ).sha256()
 
     with patch.object(
-        identification_results.crud_images,
+        crud_images,
         "get_image_by_id",
         new=AsyncMock(return_value=image),
     ), patch.object(
-        identification_results.crud_ml_models,
+        crud_ml_models,
         "get_ml_model_by_id",
         new=AsyncMock(return_value=model),
     ), patch.object(
-        identification_results.crud_results,
+        crud_results,
         "get_result_by_identity",
         new=lookup,
     ), patch.object(
-        identification_results.crud_results,
+        crud_results,
         "get_latest_by_sources",
         new=AsyncMock(return_value=None),
     ):
@@ -957,15 +1000,15 @@ def test_resolve_exposes_matching_unready_status_without_writing(
     row.failure_detail = failure_detail
 
     with patch.object(
-        identification_results.crud_images,
+        crud_images,
         "get_image_by_id",
         new=AsyncMock(return_value=image),
     ), patch.object(
-        identification_results.crud_ml_models,
+        crud_ml_models,
         "get_ml_model_by_id",
         new=AsyncMock(return_value=model),
     ), patch.object(
-        identification_results.crud_results,
+        crud_results,
         "get_result_by_identity",
         new=AsyncMock(return_value=row),
     ):
@@ -986,24 +1029,24 @@ def test_change_resolver_distinguishes_previous_source_version(tmp_path):
     old = SimpleNamespace(id="old-version")
 
     with patch.object(
-        identification_results.crud_images,
+        crud_images,
         "get_image_by_id",
         new=AsyncMock(return_value=image),
     ), patch.object(
-        identification_results.crud_ml_models,
+        crud_ml_models,
         "get_ml_model_by_id",
         new=AsyncMock(return_value=model),
     ), patch.object(
-        identification_results.crud_results,
+        crud_results,
         "get_result_by_identity",
         new=AsyncMock(return_value=None),
     ), patch.object(
-        identification_results.crud_results,
+        crud_results,
         "get_latest_by_sources",
         new=AsyncMock(return_value=old),
     ):
         resolution = asyncio.run(
-            identification_results.resolve_identification_for_change(
+            results.resolve_identification_for_change(
                 db,
                 user_id=7,
                 image_id=1,
@@ -1018,7 +1061,7 @@ def test_change_resolver_distinguishes_previous_source_version(tmp_path):
 def test_resolve_maps_busy_result_lock_to_retryable_409():
     client, _ = _make_client()
     with patch.object(
-        identification_results,
+        results,
         "resolve_identification_for_change",
         new=AsyncMock(side_effect=TimeoutError("等待识别结果文件锁超时")),
     ):
@@ -1039,8 +1082,8 @@ def test_resolve_maps_busy_result_lock_to_retryable_409():
 def test_history_render_grid_produces_reprojected_classification_png(tmp_path, crs, transform):
     client, db = _make_client()
     row = _stored_result(tmp_path, grid=RasterGrid(width=2, height=1, crs=crs, transform=transform))
-    with patch.object(identification_results.crud_results, "get_succeeded_history_by_id", new=AsyncMock(return_value=row)), patch.object(
-        identification_results.crud_results, "get_result_by_id", new=AsyncMock(return_value=row),
+    with patch.object(crud_results, "get_succeeded_history_by_id", new=AsyncMock(return_value=row)), patch.object(
+        crud_results, "get_result_by_id", new=AsyncMock(return_value=row),
     ):
         detail = client.get("/api/identification-results/history/result-1")
         assert detail.status_code == 200
@@ -1073,7 +1116,7 @@ def test_history_projection_failure_keeps_other_detail_readable(tmp_path, crs, b
     row = _stored_result(tmp_path)
     row.crs = crs
     row.bounds = bounds
-    with patch.object(identification_results.crud_results, "get_succeeded_history_by_id", new=AsyncMock(return_value=row)):
+    with patch.object(crud_results, "get_succeeded_history_by_id", new=AsyncMock(return_value=row)):
         response = client.get("/api/identification-results/history/result-1")
     assert response.status_code == 200
     data = response.json()["data"]
@@ -1095,7 +1138,7 @@ def test_history_shows_crs_label_and_preserves_original_definition(tmp_path, crs
     client, _ = _make_client()
     row = _stored_result(tmp_path)
     row.crs = crs
-    with patch.object(identification_results.crud_results, "get_succeeded_history_by_id", new=AsyncMock(return_value=row)):
+    with patch.object(crud_results, "get_succeeded_history_by_id", new=AsyncMock(return_value=row)):
         response = client.get("/api/identification-results/history/result-1")
     assert response.status_code == 200
     data = response.json()["data"]

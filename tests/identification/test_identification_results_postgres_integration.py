@@ -3,7 +3,7 @@
 import asyncio
 import hashlib
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 import numpy as np
@@ -118,11 +118,21 @@ def test_postgres_resolve_scopes_legacy_identity_and_never_creates_results(infer
 
 def test_postgres_startup_recovery_only_expires_legacy_processing_without_a_job(inference_env):  # noqa: F811
     env = inference_env
-    expired_id, _, _ = _seed_legacy_result(env, status="PROCESSING")
+    legacy_id, _, _ = _seed_legacy_result(env, status="PROCESSING")
     queued_id = submit(env, register(env))
-    assert asyncio.run(recover_expired_processing_results(env.sessions, now=datetime.now(timezone.utc))) == 1
+    before_expiry = datetime.now(timezone.utc)
+    expires_at = before_expiry + timedelta(minutes=1)
+    with env.connection.cursor() as cursor:
+        cursor.execute(
+            "UPDATE classification_results SET lease_expires_at = %s WHERE id = %s",
+            (expires_at, legacy_id),
+        )
 
-    expired = env.client.get(f"{RESULTS}/{expired_id}").json()["data"]
+    assert asyncio.run(recover_expired_processing_results(env.sessions, now=before_expiry)) == 0
+    assert env.client.get(f"{RESULTS}/{legacy_id}").json()["data"]["status"] == "PROCESSING"
+    assert asyncio.run(recover_expired_processing_results(env.sessions, now=expires_at)) == 1
+
+    expired = env.client.get(f"{RESULTS}/{legacy_id}").json()["data"]
     assert expired["status"] == "FAILED"
     assert expired["failure_detail"] == "处理进程中断，可重新提交"
     queued = env.client.get(f"{RESULTS}/{queued_id}").json()["data"]

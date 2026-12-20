@@ -1,17 +1,16 @@
-import asyncio
 import base64
 import logging
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
-from pyproj.exceptions import CRSError as ProjectionError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.db_config import get_db
 from schemas.identification.contracts import SegmentRequest
+from services.identification import segment
+from services.identification.errors import IdentificationInvalidError
 from services.inference_runtime import get_inference_runtime
 from services.queued_inference import QueuedInferenceRuntime
-from utils.gis.classification_render import RenderBoundsError, render_classification_png
 from utils.security.get_user_by_token import get_current_user
 from utils.web.errors import InferenceUnavailableError
 from utils.web.response import success_response
@@ -31,20 +30,12 @@ async def segment_image(
     runtime: QueuedInferenceRuntime = Depends(get_inference_runtime),
 ):
     try:
-        row, _ = await runtime.submit(db, payload.image_id, payload.model_id, current_user.id)
-        row = await runtime.wait(db, row.id)
-        try:
-            png = await asyncio.to_thread(render_classification_png,
-                row.classes_path, row.valid_mask_path, bbox=payload.bbox, width=payload.width,
-                height=payload.height, srs=payload.srs,
-                classes=payload.classes if payload.classes is not None else list(range(6)))
-        except RenderBoundsError as exc:
-            raise HTTPException(422, str(exc)) from exc
-        except ProjectionError as exc:
-            raise HTTPException(422, f"srs 不被支持: {payload.srs}") from exc
+        png = await segment.segment_image(db, runtime, current_user.id, payload)
         return success_response(message="识别成功", data={
             "image": "data:image/png;base64," + base64.b64encode(png).decode("ascii"), "bbox": payload.bbox,
         })
+    except IdentificationInvalidError as exc:
+        raise HTTPException(422, str(exc)) from exc
     except (HTTPException, InferenceUnavailableError):
         raise
     except Exception:

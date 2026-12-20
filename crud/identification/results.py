@@ -1,11 +1,13 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import select, update
+from sqlalchemy import exists, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models.classification_results import ClassificationResult
 from crud.history.succeeded import get_for_user, list_for_user
-from schemas.identification.status import FAILED, SUCCEEDED
+from models.classification_results import ClassificationResult
+from models.inference_jobs import InferenceJob
+from models.system_models import SystemModel, SystemModelVersion
+from schemas.identification.status import FAILED, PROCESSING, SUCCEEDED
 from utils.gis.classification_area import validate_class_area_m2
 
 
@@ -78,6 +80,18 @@ async def get_latest_by_sources(
         .limit(1)
     )
     return result.scalar_one_or_none()
+
+
+async def get_registry_source(
+    db: AsyncSession, version_id: int, model_id: int,
+) -> tuple[SystemModelVersion | None, SystemModel | None]:
+    version = await db.get(SystemModelVersion, version_id)
+    model = await db.get(SystemModel, model_id)
+    return version, model
+
+
+async def get_inference_job(db: AsyncSession, result_id: str) -> InferenceJob | None:
+    return await db.scalar(select(InferenceJob).where(InferenceJob.result_id == result_id))
 
 
 async def invalidate_succeeded_result(
@@ -157,3 +171,24 @@ async def mark_area_failed(
     )
     return result.rowcount == 1
 
+
+async def expire_processing_results_without_job(db: AsyncSession, *, now: datetime) -> int:
+    statement = (
+        update(ClassificationResult)
+        .where(
+            ClassificationResult.status == PROCESSING,
+            ~exists().where(InferenceJob.result_id == ClassificationResult.id),
+            or_(
+                ClassificationResult.lease_expires_at.is_(None),
+                ClassificationResult.lease_expires_at <= now,
+            ),
+        )
+        .values(
+            status=FAILED,
+            completed_at=now,
+            failure_detail="处理进程中断，可重新提交",
+            lease_expires_at=None,
+        )
+    )
+    result = await db.execute(statement)
+    return result.rowcount
