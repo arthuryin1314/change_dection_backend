@@ -1,6 +1,33 @@
+from dataclasses import dataclass
 from datetime import date, datetime
-from typing import List, Optional
+from typing import Annotated, List, Optional
+
+from fastapi import File, Form, UploadFile
 from pydantic import BaseModel, Field, ConfigDict
+
+
+@dataclass
+class ImageCreateForm:
+    upload_id: Annotated[str, Form(alias="uploadId")]
+    image_name: Annotated[str, Form(alias="imageName")]
+    resolution: Annotated[float, Form()]
+    capture_date: Annotated[str, Form(alias="captureDate")]
+    satellite: Annotated[str, Form()]
+    image_type: Annotated[str, Form(alias="imageType")]
+    region_code: Annotated[str, Form(alias="regionCode")]
+    boundary_files: Annotated[list[UploadFile], File(alias="boundaryFiles")]
+
+
+@dataclass
+class ImageEditForm:
+    upload_id: Annotated[str | None, Form(alias="uploadId")] = None
+    image_name: Annotated[str | None, Form(alias="imageName")] = None
+    resolution: Annotated[float | None, Form()] = None
+    capture_date: Annotated[str | None, Form(alias="captureDate")] = None
+    satellite: Annotated[str | None, Form()] = None
+    image_type: Annotated[str | None, Form(alias="imageType")] = None
+    region_code: Annotated[str | None, Form(alias="regionCode")] = None
+    boundary_files: Annotated[list[UploadFile] | None, File(alias="boundaryFiles")] = None
 
 
 class ImageCreate(BaseModel):

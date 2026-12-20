@@ -2,25 +2,14 @@ import logging
 from pathlib import Path
 from typing import NoReturn, Optional
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.db_config import get_db
-from crud import images as crud_images
-from router.image import image_lifecycle
-from router.image.image_lifecycle import (
-    WorkflowConflictError,
-    WorkflowNotFoundError,
-    create_image as create_image_asset,
-    edit_image as edit_image_asset,
-)
-from router.image.upload_sessions import (
-    begin_upload_session,
-    save_upload_chunk,
-    start_tmp_cleanup_task,
-    stop_tmp_cleanup_task,
-)
-from schemas.images import (
+from crud.image import records as crud_images
+from schemas.image.contracts import (
+    ImageCreateForm,
+    ImageEditForm,
     ImagePageData,
     ImagePageResponse,
     ImageRecordResponse,
@@ -29,7 +18,8 @@ from schemas.images import (
     UploadSessionRequest,
     UploadSessionResponse,
 )
-from utils.gis.geoserver import GEOSERVER_URL, GEOSERVER_WORKSPACE
+from services.image import lifecycle, upload_sessions
+from services.image.errors import WorkflowConflictError, WorkflowNotFoundError
 from utils.security.get_user_by_token import get_current_user
 from utils.web.response import success_response
 
@@ -78,24 +68,6 @@ def _pick_boundary_paths(image) -> dict:
     return {"shp_path": None, "dbf_path": None, "prj_path": None}
 
 
-def _layer_info(image) -> dict:
-    layer_name = getattr(image, "layer_name", None)
-    wms_url = getattr(image, "wms_url", None)
-    if layer_name or wms_url:
-        return {"layer_name": layer_name, "wms_url": wms_url}
-    if not image.region_code or not image.image_name:
-        return {"layer_name": None, "wms_url": None}
-    layer_name = f"{image.region_code}_{image.image_name}_{image.id}".replace(" ", "_")
-    return {
-        "layer_name": layer_name,
-        "wms_url": (
-            f"{GEOSERVER_URL}/{GEOSERVER_WORKSPACE}/wms"
-            f"?service=WMS&version=1.1.0&request=GetMap"
-            f"&layers={GEOSERVER_WORKSPACE}:{layer_name}&format=image/png"
-        ),
-    }
-
-
 def _serialize_image(image) -> dict:
     return {
         "id": image.id,
@@ -107,7 +79,7 @@ def _serialize_image(image) -> dict:
         "region_code": image.region_code,
         "img_path": _to_public_path(getattr(image, "img_path", None)),
         "bbox": getattr(image, "bbox", None),
-        **_layer_info(image),
+        **lifecycle.image_layer_info(image),
         **_pick_boundary_paths(image),
         "upload_time": image.upload_time,
     }
@@ -123,7 +95,7 @@ async def begin_upload(
     current_user=Depends(get_current_user),
 ):
     try:
-        session = begin_upload_session(
+        session = upload_sessions.begin_upload_session(
             current_user.id,
             file_name=payload.file_name,
             file_size=payload.file_size,
@@ -148,7 +120,7 @@ async def upload_chunk_part(
     current_user=Depends(get_current_user),
 ):
     try:
-        session = await save_upload_chunk(
+        session = await upload_sessions.save_upload_chunk(
             current_user.id,
             upload_id,
             chunk_index,
@@ -161,29 +133,22 @@ async def upload_chunk_part(
 
 @router.post("", response_model=ImageRecordResponse, summary="创建影像")
 async def create_image(
-    upload_id: str = Form(..., alias="uploadId"),
-    image_name: str = Form(..., alias="imageName"),
-    resolution: float = Form(...),
-    capture_date: str = Form(..., alias="captureDate"),
-    satellite: str = Form(...),
-    image_type: str = Form(..., alias="imageType"),
-    region_code: str = Form(..., alias="regionCode"),
-    boundary_files: list[UploadFile] = File(..., alias="boundaryFiles"),
+    form: ImageCreateForm = Depends(),
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
     try:
-        image = await create_image_asset(
+        image = await lifecycle.create_image(
             db,
             current_user.id,
-            upload_id,
-            image_name,
-            resolution,
-            capture_date,
-            satellite,
-            image_type,
-            region_code,
-            [(item.filename or "", item.file) for item in boundary_files],
+            form.upload_id,
+            form.image_name,
+            form.resolution,
+            form.capture_date,
+            form.satellite,
+            form.image_type,
+            form.region_code,
+            [(item.filename or "", item.file) for item in form.boundary_files],
         )
     except Exception as exc:
         _raise_http_error(exc)
@@ -225,31 +190,24 @@ async def query_images(
 @router.put("/{image_id}", response_model=ImageRecordResponse, summary="编辑影像")
 async def edit_image(
     image_id: int,
-    upload_id: Optional[str] = Form(None, alias="uploadId"),
-    image_name: Optional[str] = Form(None, alias="imageName"),
-    resolution: Optional[float] = Form(None),
-    capture_date: Optional[str] = Form(None, alias="captureDate"),
-    satellite: Optional[str] = Form(None),
-    image_type: Optional[str] = Form(None, alias="imageType"),
-    region_code: Optional[str] = Form(None, alias="regionCode"),
-    boundary_files: Optional[list[UploadFile]] = File(None, alias="boundaryFiles"),
+    form: ImageEditForm = Depends(),
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
     try:
-        image = await edit_image_asset(
+        image = await lifecycle.edit_image(
             db,
             current_user.id,
             image_id,
-            upload_id,
-            image_name,
-            resolution,
-            capture_date,
-            satellite,
-            image_type,
-            region_code,
-            [(item.filename or "", item.file) for item in boundary_files]
-            if boundary_files
+            form.upload_id,
+            form.image_name,
+            form.resolution,
+            form.capture_date,
+            form.satellite,
+            form.image_type,
+            form.region_code,
+            [(item.filename or "", item.file) for item in form.boundary_files]
+            if form.boundary_files
             else None,
         )
     except Exception as exc:
@@ -269,14 +227,10 @@ async def get_image(
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
-    image = await crud_images.get_image_by_id(db, image_id, current_user.id)
-    if not image:
-        raise HTTPException(status_code=404, detail="影像不存在")
-    if (
-        expected_sha256 is not None
-        and image.content_sha256 != expected_sha256
-    ):
-        raise HTTPException(status_code=409, detail="历史影像版本已不可用")
+    try:
+        image = await lifecycle.get_image(db, current_user.id, image_id, expected_sha256)
+    except (WorkflowNotFoundError, WorkflowConflictError) as exc:
+        _raise_http_error(exc)
     return success_response(message="获取成功", data=_image_data(image))
 
 
@@ -287,7 +241,7 @@ async def delete_image(
     current_user=Depends(get_current_user),
 ):
     try:
-        deleted = await image_lifecycle.delete_image(db, current_user.id, image_id)
+        deleted = await lifecycle.delete_image(db, current_user.id, image_id)
     except Exception as exc:
         _raise_http_error(exc)
     if not deleted:

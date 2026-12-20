@@ -33,14 +33,14 @@ def _stubs(monkeypatch, *, user=True, cleanup=False):
         account_closure, "binary_result_ids_for_owner", AsyncMock(return_value=()),
     )
     monkeypatch.setattr(
-        account_closure.image_lifecycle,
+        account_closure.lifecycle,
         "prepare_user_image_deletion",
         AsyncMock(return_value=SimpleNamespace(operation_id="op-1", deleted_count=3)),
         raising=False,
     )
     finish_cleanup = AsyncMock(return_value=cleanup)
     monkeypatch.setattr(
-        account_closure.image_lifecycle,
+        account_closure.cleanup,
         "finish_cleanup",
         finish_cleanup,
         raising=False,
@@ -64,7 +64,7 @@ def test_closing_missing_account_rolls_back_without_committing(monkeypatch):
 def test_closing_account_retains_cleanup_record_when_commit_fails(monkeypatch):
     finish_cleanup = _stubs(monkeypatch)
     cancel_cleanup = Mock()
-    monkeypatch.setattr(account_closure.image_lifecycle, "cancel_cleanup", cancel_cleanup)
+    monkeypatch.setattr(account_closure.cleanup, "cancel_cleanup", cancel_cleanup)
     db = _db(commit=RuntimeError("commit failed"))
 
     with pytest.raises(HTTPException) as error:

@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-from router.image import upload_sessions
+from services.image import upload_sessions
 
 
 def test_begin_upload_creates_and_resumes_the_same_session(tmp_path, monkeypatch):

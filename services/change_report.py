@@ -9,7 +9,7 @@ from PIL import Image
 
 from crud import change_results as change_crud
 from crud import classification_results as classification_crud
-from crud import images as image_crud
+from crud.image import records as image_crud
 from utils.report.images import read_period_images
 from utils.report.pdf import build_pdf, format_crs_label, format_report_datetime
 from utils.gis.classification_area import validate_class_area_m2

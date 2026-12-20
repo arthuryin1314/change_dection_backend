@@ -15,7 +15,7 @@ from models.binary_change_results import BinaryChangeResult
 from models.change_results import ChangeResult
 from models.classification_results import ClassificationResult
 from models.inference_jobs import InferenceJob
-from router.image import image_lifecycle
+from services.resource import cleanup
 from utils.gis.classification_result_lock import classification_result_lock
 from utils.security.jwt_utils import create_history_deletion_token, verify_history_deletion_token
 
@@ -150,7 +150,7 @@ async def confirm_history_deletion(
     candidates, skipped = await _select_candidates(db, user_id, history, result_ids, lock=True)
     binary_ids = tuple(row.id for _, row in candidates if isinstance(row, BinaryChangeResult))
     if binary_ids:
-        binary_cleanup = image_lifecycle.prepare_binary_history_cleanup(user_id, binary_ids)
+        binary_cleanup = cleanup.prepare_binary_history_cleanup(user_id, binary_ids)
     for _, row in candidates:
         await db.delete(row)
     deleted_ids = [result_id for result_id, _ in candidates]
@@ -159,5 +159,5 @@ async def confirm_history_deletion(
     if primary_ids:
         await run_in_threadpool(_remove_result_files, history, storage_roots, primary_ids)
     if binary_ids:
-        await image_lifecycle.finish_binary_history_cleanup(binary_cleanup)
+        await cleanup.finish_binary_history_cleanup(binary_cleanup)
     return {"deleted_ids": deleted_ids, "skipped": skipped}

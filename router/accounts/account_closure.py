@@ -3,7 +3,8 @@ from starlette import status
 
 from crud.accounts.users import delete_user as delete_user_record
 from crud.accounts.users import get_user_by_id
-from router.image import image_lifecycle
+from services.image import lifecycle
+from services.resource import cleanup
 from services.binary_change_tasks import binary_result_ids_for_owner, has_unfinished_binary_tasks
 
 
@@ -21,7 +22,7 @@ async def close_account(db, user_id: int) -> dict:
             )
 
         binary_result_ids = await binary_result_ids_for_owner(db, user_id)
-        prepared = await image_lifecycle.prepare_user_image_deletion(db, user_id, binary_result_ids=binary_result_ids)
+        prepared = await lifecycle.prepare_user_image_deletion(db, user_id, binary_result_ids=binary_result_ids)
     except HTTPException:
         await db.rollback()
         raise
@@ -44,21 +45,21 @@ async def close_account(db, user_id: int) -> dict:
         await db.commit()
     except HTTPException:
         await db.rollback()
-        image_lifecycle.cancel_cleanup(prepared.operation_id)
+        cleanup.cancel_cleanup(prepared.operation_id)
         raise
     except Exception as exc:
         await db.rollback()
         # A lost commit acknowledgement leaves the account's removal uncertain.
         # Startup recovery checks the durable account row before removing files.
         if not commit_started:
-            image_lifecycle.cancel_cleanup(prepared.operation_id)
+            cleanup.cancel_cleanup(prepared.operation_id)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="注销失败，请稍后重试",
         ) from exc
 
     try:
-        await image_lifecycle.finish_cleanup(prepared.operation_id)
+        await cleanup.finish_cleanup(prepared.operation_id)
     except Exception:
         pass
 

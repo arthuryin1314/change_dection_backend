@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.db_config import get_db
 from crud import change_results as crud_results
-from crud import images as crud_images
+from crud.image import records as crud_images
 from services import change_orchestration
 from services.change_orchestration import schedule_change_orchestration
 from services.change_report import ReportError, build_change_report

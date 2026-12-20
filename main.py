@@ -15,9 +15,9 @@ from models import inference_jobs as inference_job_metadata
 from models import sms_verification as sms_verification_metadata  # noqa: E402, F401
 from router.accounts import routes as accounts
 from utils.web.exception_handler import register_exception_handlers
-from router.image import images
-from router.image import image_lifecycle
-from router.image import upload_sessions
+from router.image import routes as images
+from services.resource import recovery
+from services.image import upload_sessions
 from router import segment
 from router import ml_models
 from router import identification_results
@@ -45,17 +45,17 @@ async def lifespan(app: FastAPI):
     async with AsyncSessionLocal() as db:
         await change_result_crud.expire_stale(db, now=datetime.now(timezone.utc))
         await db.commit()
-    await image_lifecycle.recover_cleanup_operations(AsyncSessionLocal)
+    await recovery.recover_cleanup_operations(AsyncSessionLocal)
     async with AsyncClient() as sms_http:
         app.state.sms_verification = SmsVerificationService(AsyncSessionLocal, sms_http)
         upload_sessions.start_tmp_cleanup_task()
-        image_lifecycle.start_cleanup_task(AsyncSessionLocal)
+        recovery.start_cleanup_task(AsyncSessionLocal)
         start_stale_scan()
         try:
             yield
         finally:
             await stop_change_orchestration()
-            await image_lifecycle.stop_cleanup_task()
+            await recovery.stop_cleanup_task()
             await upload_sessions.stop_tmp_cleanup_task()
 
 

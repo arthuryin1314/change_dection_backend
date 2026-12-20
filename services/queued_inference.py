@@ -9,7 +9,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
-from crud import images as crud_images
+from crud.image import records as crud_images
 from models.classification_results import ClassificationResult
 from models.inference_jobs import InferenceJob
 from models.system_models import SystemModel, SystemModelVersion

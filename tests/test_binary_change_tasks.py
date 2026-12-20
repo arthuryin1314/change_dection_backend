@@ -26,7 +26,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from inference_worker.worker import InferenceWorker
 from models.binary_change_results import BinaryChangeResult
 from models.inference_jobs import InferenceJob
-from router.image import image_lifecycle
+from services.image import upload_sessions
+from services.resource import cleanup, recovery
 from tests.acceptance.ticket75_acceptance import REFERENCE, RESULTS
 from tests.acceptance.ticket78_acceptance import verify_vector
 from tests.support.binary_change import BinaryContainers, TASKS, consumer, pair, register_binary, submit
@@ -609,7 +610,7 @@ def test_binary_history_cleanup_can_resume_and_retry_after_same_input_replacemen
 
     monkeypatch.setattr(AsyncSession, "commit", pause_delete_commit)
     monkeypatch.setattr(shutil, "rmtree", pause_first_cleanup)
-    monkeypatch.setattr(image_lifecycle.upload_sessions, "TMP_UPLOAD_DIR", env.root / "isolated-tmp-uploads")
+    monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", env.root / "isolated-tmp-uploads")
     env.client.event_hooks["request"].append(observe_submission)
     with ThreadPoolExecutor(max_workers=2) as pool:
         deletion = pool.submit(_confirm_deletion, env, preview)
@@ -635,7 +636,7 @@ def test_binary_history_cleanup_can_resume_and_retry_after_same_input_replacemen
         assert deletion.result(timeout=10) == {"deleted_ids": [old_history_id], "skipped": []}
     assert old_directory.is_dir()
 
-    asyncio.run(image_lifecycle.recover_cleanup_operations(env.sessions))
+    asyncio.run(recovery.recover_cleanup_operations(env.sessions))
     assert len(cleanup_attempts) == 2
     assert not old_directory.exists()
     assert result(env, replacement_id) == saved
@@ -752,15 +753,15 @@ def test_binary_history_cleanup_recovery_respects_the_database_commit(inference_
             await commit(db)
         raise OSError("模拟删除事务提交结果未返回")
 
-    monkeypatch.setattr(image_lifecycle.upload_sessions, "TMP_UPLOAD_DIR", env.root / "isolated-tmp-uploads")
+    monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", env.root / "isolated-tmp-uploads")
     with monkeypatch.context() as failure:
         failure.setattr(AsyncSession, "commit", interrupt_delete_commit)
         with pytest.raises(OSError, match="模拟删除事务提交结果未返回"):
             _confirm_deletion(env, preview)
 
     assert raster_path.read_bytes() == raster_bytes
-    asyncio.run(image_lifecycle.recover_cleanup_operations(env.sessions))
-    assert not list(image_lifecycle.OPERATION_DIR.glob("*.json"))
+    asyncio.run(recovery.recover_cleanup_operations(env.sessions))
+    assert not list(cleanup.OPERATION_DIR.glob("*.json"))
     response = env.client.get(raster_url)
     if committed:
         assert response.status_code == 404, response.text
@@ -966,15 +967,14 @@ def test_timed_out_task_protects_model_until_worker_confirms_cleanup(inference_e
 
 def test_account_closure_keeps_version_protected_until_failed_container_is_cleaned(inference_env, monkeypatch):
     from model_worker.runtime import RuntimeFailure
-    from router.image import image_lifecycle
 
     env = inference_env
     model = register_binary(env)
     request = {**pair(env), "model_id": model["model_id"]}
     operations = env.root / "operations"
     operations.mkdir()
-    monkeypatch.setattr(image_lifecycle, "IMAGE_DIR", env.root)
-    monkeypatch.setattr(image_lifecycle, "OPERATION_DIR", operations)
+    monkeypatch.setattr(cleanup, "IMAGE_DIR", env.root)
+    monkeypatch.setattr(cleanup, "OPERATION_DIR", operations)
     task_id = submit(env, request)["task_id"]
     runtime = BinaryContainers()
     runtime.failure = "TIMEOUT"
@@ -1000,7 +1000,6 @@ def test_account_closure_keeps_version_protected_until_failed_container_is_clean
 
 
 def test_restart_after_account_closure_cleans_only_its_saved_binary_results(inference_env, monkeypatch):
-    from router.image import image_lifecycle
 
     env = inference_env
     model = register_binary(env)
@@ -1027,8 +1026,8 @@ def test_restart_after_account_closure_cleans_only_its_saved_binary_results(infe
 
     operations = env.root / "operations"
     operations.mkdir()
-    monkeypatch.setattr(image_lifecycle, "OPERATION_DIR", operations)
-    monkeypatch.setattr(image_lifecycle.upload_sessions, "TMP_UPLOAD_DIR", env.root / "isolated-tmp-uploads")
+    monkeypatch.setattr(cleanup, "OPERATION_DIR", operations)
+    monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", env.root / "isolated-tmp-uploads")
 
     async def interrupted_cleanup(operation_id):
         raise OSError("模拟注销事务提交后进程退出")
@@ -1037,14 +1036,14 @@ def test_restart_after_account_closure_cleans_only_its_saved_binary_results(infe
     with env.connection.cursor() as cursor:
         cursor.execute("DELETE FROM images WHERE user_id=%s", (owner_id,))
     with monkeypatch.context() as failure:
-        failure.setattr(image_lifecycle, "finish_cleanup", interrupted_cleanup)
+        failure.setattr(cleanup, "finish_cleanup", interrupted_cleanup)
         closed = env.client.delete("/api/users/deleteUser")
     assert closed.status_code == 200, closed.text
     assert env.client.get(f"{TASKS}/{owned_task}/result").status_code == 404
     assert owned_result.is_file()
     assert list(operations.glob("*.json"))
 
-    asyncio.run(image_lifecycle.recover_cleanup_operations(env.sessions))
+    asyncio.run(recovery.recover_cleanup_operations(env.sessions))
     assert not owned_result.parent.exists()
     assert not list(operations.glob("*.json"))
     assert other_result.is_file()

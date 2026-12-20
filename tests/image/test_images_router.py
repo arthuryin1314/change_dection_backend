@@ -16,10 +16,11 @@ from sqlalchemy.dialects import postgresql
 from sqlalchemy.sql import Select
 
 from config.db_config import get_db
-from crud import images as crud_images
-from router.image import image_lifecycle as workflow
-from router.image import images
-from router.image import upload_sessions
+from crud.image import records as crud_images
+from router.image import routes as images
+from services.image import lifecycle as workflow
+from services.image import upload_sessions
+from services.resource import cleanup
 from utils.security.get_user_by_token import get_current_user
 from utils.content_hash import ContentHash
 
@@ -71,7 +72,7 @@ def test_query_images_returns_one_paginated_contract():
     client = _make_client()
 
     with patch.object(
-        images.crud_images,
+        crud_images,
         "query_images",
         new=AsyncMock(return_value=([_image()], 3)),
     ):
@@ -118,7 +119,7 @@ def test_get_image_keeps_the_image_record_contract():
     client = _make_client()
 
     with patch.object(
-        images.crud_images,
+        crud_images,
         "get_image_by_id",
         new=AsyncMock(return_value=_image(image_id=9)),
     ):
@@ -134,7 +135,7 @@ def test_get_image_accepts_the_saved_content_version():
     image = _image(image_id=9)
 
     with patch.object(
-        images.crud_images,
+        crud_images,
         "get_image_by_id",
         new=AsyncMock(return_value=image),
     ):
@@ -150,7 +151,7 @@ def test_get_image_rejects_a_replaced_historical_content_version():
     client = _make_client()
 
     with patch.object(
-        images.crud_images,
+        crud_images,
         "get_image_by_id",
         new=AsyncMock(return_value=_image(image_id=9)),
     ):
@@ -167,7 +168,7 @@ def test_get_image_returns_404_when_the_record_is_missing():
     client = _make_client()
 
     with patch.object(
-        images.crud_images,
+        crud_images,
         "get_image_by_id",
         new=AsyncMock(return_value=None),
     ):
@@ -181,7 +182,7 @@ def test_delete_image_keeps_contract_through_lifecycle_owner():
     client = _make_client()
 
     with patch.object(
-        images.image_lifecycle,
+        workflow,
         "delete_image",
         new=AsyncMock(return_value=True),
     ):
@@ -221,7 +222,7 @@ def test_begin_upload_returns_the_resumable_session_contract():
         "total_chunks": 3,
     }
 
-    with patch.object(images, "begin_upload_session", return_value=session, create=True):
+    with patch.object(upload_sessions, "begin_upload_session", return_value=session):
         response = client.post("/api/images/uploads", json={
             "fileName": "river.tif",
             "fileSize": 12,
@@ -281,10 +282,9 @@ def test_create_image_accepts_the_new_multipart_contract():
     ]
 
     with patch.object(
-        images,
-        "create_image_asset",
+        workflow,
+        "create_image",
         new=AsyncMock(return_value=_image()),
-        create=True,
     ):
         response = client.post("/api/images", data={
             "uploadId": "a" * 32,
@@ -304,8 +304,8 @@ def test_edit_image_accepts_metadata_without_a_new_tif():
     client = _make_client()
 
     with patch.object(
-        images,
-        "edit_image_asset",
+        workflow,
+        "edit_image",
         new=AsyncMock(return_value=_image(image_name="新名称")),
     ) as edit:
         response = client.put("/api/images/1", data={"imageName": "新名称"})
@@ -320,7 +320,7 @@ def test_edit_image_rejects_an_incomplete_boundary_group():
     client = _make_client()
 
     with patch.object(
-        workflow.crud_images,
+        crud_images,
         "get_image_by_id",
         new=AsyncMock(return_value=_image()),
     ):
@@ -346,7 +346,7 @@ def test_create_rejects_a_tif_whose_backend_md5_does_not_match():
         image_dir.mkdir()
         with (
             patch.object(upload_sessions, "TMP_UPLOAD_DIR", temp_root),
-            patch.object(workflow, "IMAGE_DIR", image_dir),
+            patch.object(cleanup, "IMAGE_DIR", image_dir),
         ):
             client = _make_client()
             upload_id = client.post("/api/images/uploads", json={
@@ -387,7 +387,7 @@ def test_merge_tif_calculates_sha256_while_joining_chunks():
         image_dir.mkdir()
         with (
             patch.object(upload_sessions, "TMP_UPLOAD_DIR", temp_root),
-            patch.object(workflow, "IMAGE_DIR", image_dir),
+            patch.object(cleanup, "IMAGE_DIR", image_dir),
             patch.object(workflow, "get_tif_bbox_wgs84", return_value=[1, 2, 3, 4]),
         ):
             session = upload_sessions.begin_upload_session(
@@ -438,8 +438,8 @@ def test_missing_upload_session_returns_404_instead_of_500():
 
 def test_unknown_workflow_errors_do_not_leak_internal_details():
     with patch.object(
-        images,
-        "create_image_asset",
+        workflow,
+        "create_image",
         new=AsyncMock(side_effect=RuntimeError(r"E:\\secret\\image.tif")),
     ):
         response = _make_client().post("/api/images", data={
@@ -509,8 +509,8 @@ def test_create_recovers_a_committed_result_from_a_completing_session():
         ]
 
         with (
-            patch.object(workflow.crud_images, "get_image_by_id", new=AsyncMock(return_value=image)),
-            patch.object(workflow.crud_images, "create_image", new=AsyncMock()) as create_record,
+            patch.object(crud_images, "get_image_by_id", new=AsyncMock(return_value=image)),
+            patch.object(crud_images, "create_image", new=AsyncMock()) as create_record,
         ):
             result = asyncio.run(workflow.create_image(
                 db,
@@ -565,11 +565,11 @@ def test_edit_recovers_a_committed_result_from_a_completing_session():
         db = SimpleNamespace(commit=AsyncMock(), rollback=AsyncMock(), scalar=AsyncMock(return_value=True))
 
         with (
-            patch.object(workflow.crud_images, "get_image_by_id", new=AsyncMock(return_value=image)),
-            patch.object(workflow.crud_images, "update_image_fields", new=AsyncMock()) as update,
-            patch.object(workflow.crud_images, "referenced_assets", new=AsyncMock(return_value=(set(), set()))),
-            patch.object(workflow, "_remove_path") as remove_path,
-            patch.object(workflow, "delete_geotiff_layer", new=AsyncMock()) as delete_layer,
+            patch.object(crud_images, "get_image_by_id", new=AsyncMock(return_value=image)),
+            patch.object(crud_images, "update_image_fields", new=AsyncMock()) as update,
+            patch.object(crud_images, "referenced_assets", new=AsyncMock(return_value=(set(), set()))),
+            patch.object(cleanup, "_remove_path") as remove_path,
+            patch.object(cleanup, "delete_geotiff_layer", new=AsyncMock()) as delete_layer,
         ):
             result = asyncio.run(workflow.edit_image(
                 db,
@@ -638,17 +638,17 @@ def test_edit_persists_old_resource_cleanup_before_commit():
             scalar=AsyncMock(return_value=True),
         )
         with (
-            patch.object(workflow.crud_images, "get_image_by_id", new=AsyncMock(return_value=image)),
-            patch.object(workflow.crud_images, "update_image_fields", new=AsyncMock(side_effect=update_fields)),
-            patch.object(workflow.crud_images, "referenced_assets", new=AsyncMock(return_value=(set(), set()))),
+            patch.object(crud_images, "get_image_by_id", new=AsyncMock(return_value=image)),
+            patch.object(crud_images, "update_image_fields", new=AsyncMock(side_effect=update_fields)),
+            patch.object(crud_images, "referenced_assets", new=AsyncMock(return_value=(set(), set()))),
             patch.object(
                 workflow,
                 "_merge_tif",
                 return_value=(Path("uploads/images/new.tif"), [1, 2, 3, 4], NEW_CONTENT_HASH),
             ),
             patch.object(workflow, "publish_geotiff_layer", new=AsyncMock(return_value="new-wms")),
-            patch.object(workflow, "_remove_path") as remove_path,
-            patch.object(workflow, "delete_geotiff_layer", new=AsyncMock()) as delete_layer,
+            patch.object(cleanup, "_remove_path") as remove_path,
+            patch.object(cleanup, "delete_geotiff_layer", new=AsyncMock()) as delete_layer,
         ):
             asyncio.run(workflow.edit_image(
                 db,
@@ -716,17 +716,17 @@ def test_create_does_not_compensate_resources_after_commit_succeeds():
                     Path("new-boundaries"),
                 ),
             ),
-            patch.object(workflow.crud_images, "create_image", new=AsyncMock(return_value=image)),
-            patch.object(workflow.crud_images, "create_boundary_files", new=AsyncMock()),
-            patch.object(workflow.crud_images, "update_image_fields", new=AsyncMock()),
+            patch.object(crud_images, "create_image", new=AsyncMock(return_value=image)),
+            patch.object(crud_images, "create_boundary_files", new=AsyncMock()),
+            patch.object(crud_images, "update_image_fields", new=AsyncMock()),
             patch.object(
-                workflow.crud_images,
+                crud_images,
                 "get_image_by_id",
                 new=AsyncMock(side_effect=RuntimeError("refresh failed")),
             ),
             patch.object(workflow, "publish_geotiff_layer", new=AsyncMock(return_value="wms")),
-            patch.object(workflow, "delete_geotiff_layer", new=AsyncMock()) as delete_layer,
-            patch.object(workflow, "_remove_path") as remove_path,
+            patch.object(cleanup, "delete_geotiff_layer", new=AsyncMock()) as delete_layer,
+            patch.object(cleanup, "_remove_path") as remove_path,
         ):
             result = asyncio.run(workflow.create_image(
                 db,

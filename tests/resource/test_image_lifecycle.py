@@ -4,8 +4,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from router.image import image_lifecycle as lifecycle
-from router.image import upload_sessions
+from crud.image import records as crud_images
+from services.image import lifecycle, upload_sessions
+from services.resource import cleanup, recovery
 
 
 class FakeDatabase:
@@ -120,8 +121,11 @@ def _asset_environment(tmp_path):
 
 
 def _install_system_seams(monkeypatch, repository, geoserver):
-    monkeypatch.setattr(lifecycle, "crud_images", repository)
-    monkeypatch.setattr(lifecycle, "delete_geotiff_layer", geoserver.delete_layer)
+    monkeypatch.setattr(crud_images, "get_image_by_id", repository.get_image_by_id)
+    monkeypatch.setattr(crud_images, "delete_image_with_files", repository.delete_image_with_files)
+    monkeypatch.setattr(crud_images, "delete_images_by_user_with_files", repository.delete_images_by_user_with_files)
+    monkeypatch.setattr(crud_images, "referenced_assets", repository.referenced_assets)
+    monkeypatch.setattr(cleanup, "delete_geotiff_layer", geoserver.delete_layer)
 
 
 def test_delete_image_cleans_all_assets_after_database_commit(monkeypatch, tmp_path):
@@ -164,13 +168,13 @@ def test_cleanup_failure_is_successfully_retryable(monkeypatch, tmp_path):
     asyncio.run(db.commit())
     geoserver.available = False
 
-    first_attempt = asyncio.run(lifecycle.finish_cleanup(prepared.operation_id))
+    first_attempt = asyncio.run(cleanup.finish_cleanup(prepared.operation_id))
 
     assert first_attempt is False
     assert db.committed
 
     geoserver.available = True
-    second_attempt = asyncio.run(lifecycle.finish_cleanup(prepared.operation_id))
+    second_attempt = asyncio.run(cleanup.finish_cleanup(prepared.operation_id))
 
     assert second_attempt is True
     assert not paths["tif"].exists()
@@ -240,8 +244,8 @@ def test_recovery_removes_uncommitted_boundary_replacement(monkeypatch, tmp_path
         new_paths.append(str(path))
 
     repository = FakeImageRepository(image, single_deletion, bulk_deletion)
-    monkeypatch.setattr(lifecycle, "crud_images", repository)
-    operation_id = lifecycle._prepare_cleanup(
+    monkeypatch.setattr(crud_images, "referenced_assets", repository.referenced_assets)
+    operation_id = cleanup.prepare_cleanup(
         "replacement",
         image.user_id,
         [image.id],
@@ -251,13 +255,13 @@ def test_recovery_removes_uncommitted_boundary_replacement(monkeypatch, tmp_path
         new_paths,
     )
 
-    asyncio.run(lifecycle.recover_cleanup_operations(
+    asyncio.run(recovery.recover_cleanup_operations(
         lambda: FakeSessionContext(FakeDatabase())
     ))
 
     assert all(paths[suffix].exists() for suffix in ("shp", "dbf", "prj"))
     assert not new_dir.exists()
-    assert not lifecycle._operation_path(operation_id).exists()
+    assert not cleanup._operation_path(operation_id).exists()
 
 
 def test_completed_edit_retries_old_layer_cleanup(monkeypatch, tmp_path):
@@ -289,10 +293,10 @@ def test_completed_edit_retries_old_layer_cleanup(monkeypatch, tmp_path):
     upload_sessions.save_session(upload_id, meta)
 
     geoserver.available = False
-    asyncio.run(lifecycle.recover_cleanup_operations(lambda: FakeSessionContext(db)))
+    asyncio.run(recovery.recover_cleanup_operations(lambda: FakeSessionContext(db)))
     assert upload_sessions.load_session(upload_id)["old_layer_name"] == "old-river-layer"
 
     geoserver.available = True
-    asyncio.run(lifecycle.recover_cleanup_operations(lambda: FakeSessionContext(db)))
+    asyncio.run(recovery.recover_cleanup_operations(lambda: FakeSessionContext(db)))
     assert "old_layer_name" not in upload_sessions.load_session(upload_id)
     assert geoserver.deleted_layers == {"old-river-layer"}

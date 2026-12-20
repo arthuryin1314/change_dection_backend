@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import BinaryIO
 from uuid import UUID, uuid4
 
+from services.image.errors import WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError
+
 
 UPLOAD_DIR = Path("uploads")
 TMP_UPLOAD_DIR = UPLOAD_DIR / "tmp"
@@ -20,18 +22,6 @@ TMP_CLEANUP_INTERVAL_SECONDS = 60 * 60
 _UPLOAD_ID_RE = re.compile(r"^[0-9a-fA-F]{32}$")
 REPLACED_ASSET_FIELDS = ("old_tif_path", "old_layer_name", "old_boundary_paths")
 _tmp_cleanup_task: asyncio.Task | None = None
-
-
-class WorkflowInputError(ValueError):
-    pass
-
-
-class WorkflowNotFoundError(LookupError):
-    pass
-
-
-class WorkflowConflictError(RuntimeError):
-    pass
 
 
 def session_dir(upload_id: str) -> Path:

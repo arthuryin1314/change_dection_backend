@@ -10,7 +10,8 @@ import pytest
 
 
 @pytest.mark.parametrize('module', [
-    'main', 'services.queued_inference', 'inference_worker.worker', 'model_worker.worker',
+    'main', 'services.queued_inference', 'services.binary_change_tasks', 'services.history_deletion',
+    'inference_worker.worker', 'model_worker.worker',
 ])
 def test_independent_backend_modules_import_without_torch(module):
     environment = dict(os.environ)
@@ -19,13 +20,16 @@ def test_independent_backend_modules_import_without_torch(module):
         [
             sys.executable,
             "-c",
-            "import importlib.util, os\n"
+            "import importlib.util, os, sys\n"
             "if os.environ.get('RUN_POSTGRES_INTEGRATION') == '1':\n"
             "    from tests.support.postgres import require_isolated_postgres\n"
             "    require_isolated_postgres(os.environ)\n"
             "assert importlib.util.find_spec('torch') is None\n"
             "assert importlib.util.find_spec('torchvision') is None\n"
             f"module = importlib.import_module({module!r})\n"
+            "if module.__name__.startswith('services.'):\n"
+            "    routers = [name for name in sys.modules if name.startswith('router.')]\n"
+            "    assert not routers, routers\n"
             "assert module.app.openapi()['paths'] if hasattr(module, 'app') else module",
         ],
         cwd=Path(__file__).resolve().parents[2],

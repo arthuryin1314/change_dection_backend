@@ -22,7 +22,7 @@
 
 ## 专项覆盖
 
-以下用例位于 [test_image_commit_recovery_postgres.py](../../../tests/test_image_commit_recovery_postgres.py)。样例文件用于检查内容及生命周期，范围读取由测试替身完成。
+以下用例位于 [test_image_commit_recovery_postgres.py](../../../tests/resource/test_image_commit_recovery_postgres.py)。样例文件用于检查内容及生命周期，范围读取由测试替身完成。
 
 | 用例 | 实测行为 |
 | --- | --- |
@@ -38,12 +38,12 @@
 
 ## 检查记录
 
-以下命令均接在 `python -X utf8 scripts/verify_torch_free_backend.py` 后执行。首次在沙箱内连接本机 PostgreSQL 超时，未建库。获准使用本机环境后，各轮隔离库均已清理。
+以下命令均接在 `python -X utf8 scripts/verify_torch_free_backend.py` 后执行。命令中的路径已按 [#44](../image-resource/README.md) 更新，结果保留 #43 当次记录。首次在沙箱内连接本机 PostgreSQL 超时，未建库。获准使用本机环境后，各轮隔离库均已清理。
 
 | 审查前检查 | 参数 | 结果 |
 | --- | --- | --- |
-| 影像专项 | `--level postgres tests/test_image_commit_recovery_postgres.py -q` | 9 项通过 |
-| 无库定点 | `--level daily tests/test_image_lifecycle.py tests/test_images_router.py tests/test_upload_sessions.py -q` | 33 项通过 |
+| 影像专项 | `--level postgres tests/resource/test_image_commit_recovery_postgres.py -q` | 9 项通过 |
+| 无库定点 | `--level daily tests/resource/test_image_lifecycle.py tests/image/test_images_router.py tests/image/test_upload_sessions.py -q` | 33 项通过 |
 | 无库回归 | `--level daily tests -q` | 414 项通过，438 项跳过，其中 389 项需要隔离库 |
 | 全量 | `--level all tests -q` | 803 项通过，49 项跳过，0 项失败。Web 启停、迁移和隔离库清理通过 |
 
@@ -53,7 +53,7 @@
 
 ## 审查与边界
 
-审查时发现旧会话重放会重新发布已被替换的版本。两条新增回归在 `18553841` 上均未触发预期冲突。修复后保留已过时会话的结果身份，沿用原有 409 响应。另在 [test_upload_sessions.py](../../../tests/test_upload_sessions.py) 中模拟分片读取期间会话进入 `completing`，检查迟到的分片不会覆盖提交状态、文件路径或图层名。
+审查时发现旧会话重放会重新发布已被替换的版本。两条新增回归在 `18553841` 上均未触发预期冲突。修复后保留已过时会话的结果身份，沿用原有 409 响应。另在 [test_upload_sessions.py](../../../tests/image/test_upload_sessions.py) 中模拟分片读取期间会话进入 `completing`，检查迟到的分片不会覆盖提交状态、文件路径或图层名。
 
 本次按影像与边界表的实际引用核对清理目标。沿用既有任务处理规则，排队任务依赖的源文件被替换或删除后，仍可能出现 `INPUT_CHANGED`。[#47](https://github.com/arthuryin1314/change_detection/issues/47) 单独安排受理时的输入核验和并发保护，明确不新增在途任务禁止删图规则。
 

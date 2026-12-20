@@ -43,7 +43,7 @@ def account_database(isolated_postgres, request, monkeypatch):
     from models.users import User
     from router import identification_results, ml_models
     from router.accounts import routes as accounts
-    from router.image import images
+    from router.image import routes as images
     from services.sms.verification import SmsVerificationService
     from utils.web.exception_handler import register_exception_handlers
     from utils.security.passwords import get_password_hash

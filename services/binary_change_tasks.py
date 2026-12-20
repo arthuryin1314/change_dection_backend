@@ -9,12 +9,12 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from crud import images
+from crud.image import records as images
 from models.binary_change_results import BinaryArtifactMetadata, BinaryChangeResult
 from models.inference_jobs import InferenceJob
 from models.system_models import SystemModel, SystemModelVersion
 from models.users import User
-from router.image import image_lifecycle
+from services.resource import cleanup
 from schemas.model_manifest import ModelManifest
 from services.binary_artifacts import binary_storage_root, is_binary_artifact_reusable
 from utils.content_hash import resolve_content_sha256
@@ -126,7 +126,7 @@ async def submit_binary_task(
         job = (await db.execute(select(InferenceJob).where(InferenceJob.binary_result_id == row.id))).scalar_one()
         if job.status == "SUCCEEDED" and await get_reusable_artifact(row) is None:
             # A preview and any delayed cleanup still refer to the old result ID.
-            cleanup_operation = image_lifecycle.prepare_binary_history_cleanup(user_id, (row.id,))
+            cleanup_operation = cleanup.prepare_binary_history_cleanup(user_id, (row.id,))
             await db.delete(row)
             await db.flush()
             row = None
@@ -145,5 +145,5 @@ async def submit_binary_task(
         job.container_name, job.worker_id, job.gpu_devices = None, None, []
     await db.commit()
     if cleanup_operation is not None:
-        await image_lifecycle.finish_binary_history_cleanup(cleanup_operation)
+        await cleanup.finish_binary_history_cleanup(cleanup_operation)
     return row, job

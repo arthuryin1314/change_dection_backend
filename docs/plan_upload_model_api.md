@@ -82,7 +82,7 @@
 
 ### Step 3：新建 CRUD `crud/ml_models.py`
 
-**目标**：封装数据库写入逻辑，与 `crud/images.py` 风格一致
+**目标**：封装数据库写入逻辑，与 `crud/image/records.py` 风格一致
 
 **修改文件**：
 - `crud/ml_models.py`（新增）

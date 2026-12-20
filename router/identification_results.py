@@ -25,7 +25,7 @@ from models.users import User
 
 from config.db_config import get_db
 from crud import classification_results as crud_results
-from crud import images as crud_images
+from crud.image import records as crud_images
 from crud import ml_models as crud_ml_models
 from services.history_deletion import (
     HistoryDeletionConfirmation,
