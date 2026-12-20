@@ -58,7 +58,7 @@
     tests/test_inference_worker.py `
     tests/change/test_change_registry_workflow.py `
     tests/binary_change/test_binary_change_tasks.py `
-    tests/binary_change/test_binary_worker.py `
+    tests/test_binary_worker.py `
     tests/history/test_history_deletion_postgres.py `
     tests/test_system_model_permissions.py `
     tests/test_model_package_upload_postgres.py -q -ra

@@ -3,33 +3,31 @@ import asyncio
 from hashlib import sha256
 import json
 from pathlib import Path
-from uuid import uuid4
 
-from fastapi import HTTPException
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from crud.binary_change import tasks as task_crud
 from crud.image import records as images
 from models.binary_change_results import BinaryArtifactMetadata, BinaryChangeResult
 from models.inference_jobs import InferenceJob
-from models.system_models import SystemModel, SystemModelVersion
-from models.users import User
-from services.resource import cleanup
 from schemas.model_manifest import ModelManifest
 from services.binary_change.artifacts import binary_storage_root, is_binary_artifact_reusable
+from services.binary_change.errors import BinaryTaskError
+from services.resource import cleanup
 from utils.content_hash import resolve_content_sha256
+from utils.inference_failures import inference_failure_message
 
 
 def _image_snapshot(image) -> dict:
     if image.img_path is None:
-        raise HTTPException(422, "影像源文件不存在或不可访问")
+        raise BinaryTaskError(422, "影像源文件不存在或不可访问")
     path = Path(image.img_path).resolve()
     mask = path.with_name(path.name + ".msk")
     try:
         content = resolve_content_sha256(path)
         mask_sha256 = resolve_content_sha256(mask).sha256 if mask.is_file() else None
     except OSError as exc:
-        raise HTTPException(422, "影像源文件不存在或不可访问") from exc
+        raise BinaryTaskError(422, "影像源文件不存在或不可访问") from exc
     return {
         "id": image.id,
         "name": image.image_name,
@@ -42,14 +40,9 @@ def _image_snapshot(image) -> dict:
 
 async def resolve_binary_production(db: AsyncSession, model_id: int) -> dict:
     # Switch, offline and deletion all lock the logical model first.
-    model = await db.scalar(select(SystemModel).where(SystemModel.id == model_id).with_for_update())
+    model, version = await task_crud.lock_model_and_get_production(db, model_id)
     if model is None:
-        raise HTTPException(404, "模型不存在")
-    version = (
-        await db.get(SystemModelVersion, model.production_version_id)
-        if model.production_version_id is not None
-        else None
-    )
+        raise BinaryTaskError(404, "模型不存在")
     unavailable = "该模型没有可调用的二值变化检测生产版本"
     if (
         model.model_type != "change-detection"
@@ -60,7 +53,7 @@ async def resolve_binary_production(db: AsyncSession, model_id: int) -> dict:
         or version.storage_key is None
         or version.manifest is None
     ):
-        raise HTTPException(422, unavailable)
+        raise BinaryTaskError(422, unavailable)
     manifest = ModelManifest.model_validate(version.manifest)
     return {
         "id": model.id,
@@ -84,53 +77,76 @@ async def get_reusable_artifact(row: BinaryChangeResult) -> BinaryArtifactMetada
     return None
 
 
+async def get_task(db: AsyncSession, user_id: int, task_id: str) -> tuple[BinaryChangeResult, InferenceJob]:
+    task = await task_crud.get_for_owner(db, user_id, task_id)
+    if task is None:
+        raise BinaryTaskError(404, "二值变化检测任务不存在")
+    return task
+
+
+def serialize_task(row: BinaryChangeResult, job: InferenceJob) -> dict:
+    sources = [{key: source[key] for key in ("id", "name", "capture_date")} for source in row.inputs]
+    failure = None
+    if job.failure is not None:
+        code = job.failure["code"]
+        failure = {"code": code, "message": inference_failure_message(code, binary=True)}
+    return {
+        "task_id": row.id,
+        "status": job.status,
+        "source": {
+            "before": sources[0],
+            "after": sources[1],
+            "model": {key: row.model[key] for key in ("id", "name", "version_id", "version", "threshold")},
+        },
+        "failure": failure,
+        "cleanup_pending": job.cleanup_pending,
+        "started_at": job.started_at,
+        "finished_at": job.finished_at,
+    }
+
+
+async def list_history(db: AsyncSession, user_id: int, page: int, page_size: int) -> dict:
+    tasks, total = await task_crud.list_succeeded(db, user_id, offset=(page - 1) * page_size, limit=page_size)
+    return {
+        "items": [serialize_task(row, job) for row, job in tasks], "total": total, "page": page, "pageSize": page_size,
+    }
+
+
 async def submit_binary_task(
     db: AsyncSession, *, user_id: int, before_image_id: int, after_image_id: int, model_id: int,
 ) -> tuple[BinaryChangeResult, InferenceJob]:
     if before_image_id == after_image_id:
-        raise HTTPException(422, "请选择两条不同的影像记录")
+        raise BinaryTaskError(422, "请选择两条不同的影像记录")
     inputs = []
     for image_id in (before_image_id, after_image_id):
         image = await images.get_image_by_id(db, image_id, user_id)
         if image is None:
-            raise HTTPException(404, "影像不存在")
+            raise BinaryTaskError(404, "影像不存在")
         inputs.append(await asyncio.to_thread(_image_snapshot, image))
 
     # Account closure takes an exclusive lock before checking unfinished jobs.
-    owner_id = await db.scalar(select(User.id).where(User.id == user_id).with_for_update(read=True, key_share=True))
+    owner_id = await task_crud.lock_owner(db, user_id)
     if owner_id is None:
-        raise HTTPException(404, "用户不存在")
+        raise BinaryTaskError(404, "用户不存在")
     model = await resolve_binary_production(db, model_id)
     identity = sha256(json.dumps([
         *((source["id"], source["sha256"], source["mask_sha256"]) for source in inputs),
         model["version_id"], model["threshold"],
     ], separators=(",", ":")).encode()).hexdigest()
-    row = await db.scalar(select(BinaryChangeResult).where(
-        BinaryChangeResult.user_id == user_id, BinaryChangeResult.identity_sha256 == identity,
-    ).with_for_update())
+    task = await task_crud.lock_task_by_identity(db, user_id, identity)
     cleanup_operation = None
-    if row is not None:
-        job = (await db.execute(select(InferenceJob).where(InferenceJob.binary_result_id == row.id))).scalar_one()
+    if task is not None:
+        row, job = task
         if job.status == "SUCCEEDED" and await get_reusable_artifact(row) is None:
             # A preview and any delayed cleanup still refer to the old result ID.
             cleanup_operation = cleanup.prepare_binary_history_cleanup(user_id, (row.id,))
-            await db.delete(row)
-            await db.flush()
-            row = None
-
-    if row is None:
-        row = BinaryChangeResult(id=uuid4().hex, user_id=user_id, identity_sha256=identity, inputs=inputs, model=model)
-        job = InferenceJob(
-            id=uuid4().hex, binary_result_id=row.id, version_id=model["version_id"],
-            image_path=inputs[0]["path"], status="QUEUED",
-        )
-        db.add(row)
-        db.add(job)
-    elif job.can_retry:
-        row.inputs, row.artifact = inputs, None
-        job.requeue(version_id=model["version_id"], image_path=inputs[0]["path"])
-        job.container_name, job.worker_id, job.gpu_devices = None, None, []
+            await task_crud.delete_task(db, row)
+            task = None
+        elif job.can_retry:
+            task_crud.requeue_task(row, job, inputs, model["version_id"])
+    if task is None:
+        task = task_crud.add_task(db, user_id, identity, inputs, model)
     await db.commit()
     if cleanup_operation is not None:
         await cleanup.finish_binary_history_cleanup(cleanup_operation)
-    return row, job
+    return task

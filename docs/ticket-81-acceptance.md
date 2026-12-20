@@ -29,7 +29,7 @@ $env:PYTHONUTF8 = '1'
     tests/test_inference_worker.py `
     tests/change/test_change_registry_workflow.py `
     tests/binary_change/test_binary_change_tasks.py `
-    tests/binary_change/test_binary_worker.py -q
+    tests/test_binary_worker.py -q
 if ($LASTEXITCODE -ne 0) { throw '#81 后端隔离验收失败' }
 ```
 
