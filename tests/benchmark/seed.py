@@ -22,7 +22,7 @@ async def seed(db, artifact_root: Path, password: str) -> dict:
     from models.classification_results import ClassificationResult
     from models.system_models import SystemModel, SystemModelVersion
     from models.users import User
-    from schemas.change import versions
+    from schemas.change.versions import CALCULATION_VERSION, GRID_POLICY_VERSION
     from utils import classification_contract
     from utils.security.passwords import get_password_hash
 
@@ -70,8 +70,8 @@ async def seed(db, artifact_root: Path, password: str) -> dict:
 
     change = ChangeResult(
         request_id=CHANGE_REQUEST, user_id=users["same-version"].id,
-        calculation_version=versions.CALCULATION_VERSION,
-        grid_policy_version=versions.GRID_POLICY_VERSION,
+        calculation_version=CALCULATION_VERSION,
+        grid_policy_version=GRID_POLICY_VERSION,
         status="SUCCEEDED", phase="SUCCEEDED", started_at=at, heartbeat_at=at,
         completed_at=at, calculated_at=at, lease_owner="baseline",
     )
