@@ -117,6 +117,19 @@ async def get_request_binding(db: AsyncSession, request_id: str, user_id: int):
     return result.scalar_one_or_none()
 
 
+def _merged_request_exists(request_id: str, user_id: int):
+    return exists().where(ChangeResult.request_id == request_id, ChangeResult.user_id == user_id, ChangeResult.phase == "MERGED")
+
+
+async def has_request_record(db: AsyncSession, request_id: str, user_id: int) -> bool:
+    bound = exists().where(ChangeRequest.request_id == request_id, ChangeRequest.user_id == user_id)
+    return bool(await db.scalar(select(bound | _merged_request_exists(request_id, user_id))))
+
+
+async def has_merged_request(db: AsyncSession, request_id: str, user_id: int) -> bool:
+    return bool(await db.scalar(select(_merged_request_exists(request_id, user_id))))
+
+
 async def get_bound_submission(db: AsyncSession, request_id: str, user_id: int, *, lock: bool = False):
     statement = (
         select(ChangeRequest, ChangeResult)
@@ -188,7 +201,7 @@ async def get_processing_result(db: AsyncSession, user_id: int, preparation_key:
             ChangeResult.user_id == user_id,
             ChangeResult.preparation_key == preparation_key,
             ChangeResult.status == PROCESSING,
-        ).with_for_update(read=True, key_share=True)
+        ).with_for_update(read=True)
     )
     return active.scalar_one_or_none()
 
@@ -238,6 +251,7 @@ async def bind_frozen_identity(
         )
         .order_by(ChangeResult.completed_at.desc())
         .limit(1)
+        .with_for_update(read=True, key_share=True)
     )
     winner = reusable.scalar_one_or_none()
     if winner is None:
@@ -262,18 +276,14 @@ async def bind_frozen_identity(
                     ChangeResult.orchestration_identity_sha256
                     == orchestration_identity_sha256,
                     ChangeResult.status == PROCESSING,
-                )
+                ).with_for_update(read=True, key_share=True)
             )
             winner = competing.scalar_one()
         else:
             return True, None
 
-    await db.execute(
-        update(ChangeRequest)
-        .where(ChangeRequest.change_result_id == result_id)
-        .values(change_result_id=winner.id)
-    )
-    await db.execute(
+    # Stop new bindings to the losing result before moving its current requests.
+    changed = await db.execute(
         _owned_processing_request_by_id(result_id, user_id, owner).values(
             status=FAILED,
             phase="MERGED",
@@ -284,6 +294,13 @@ async def bind_frozen_identity(
             error_message="变化分析请求已合并",
             error_data={"merged_into": winner.id},
         )
+    )
+    if changed.rowcount != 1:
+        return False, None
+    await db.execute(
+        update(ChangeRequest)
+        .where(ChangeRequest.change_result_id == result_id)
+        .values(change_result_id=winner.id)
     )
     return False, winner
 

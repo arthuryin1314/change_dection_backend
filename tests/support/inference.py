@@ -1,6 +1,7 @@
 """Shared inference integration fixture and controlled container helpers."""
 
 import asyncio
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
@@ -26,6 +27,26 @@ from sqlalchemy.pool import NullPool
 from tests.support.worker_fixtures import GPU_IMAGE, gpu_package
 
 
+def pause_first_input_read(monkeypatch, source: Path) -> tuple[Event, Event]:
+    paused, resume = Event(), Event()
+    open_file = Path.open
+
+    @contextmanager
+    def pause_after_read(path, mode, *args, **kwargs):
+        with open_file(path, mode, *args, **kwargs) as stream:
+            yield stream
+        paused.set()
+        assert resume.wait(10)
+
+    def open_input(path, mode="r", *args, **kwargs):
+        if path == source and mode == "rb" and not paused.is_set():
+            return pause_after_read(path, mode, *args, **kwargs)
+        return open_file(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", open_input)
+    return paused, resume
+
+
 @pytest.fixture(params=["migration", "orm"])
 def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
     from config.db_config import get_db
@@ -38,6 +59,7 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
     from router.model import routes as model_routes
     from router.accounts import routes as accounts
     from router.history import routes as history
+    from services.image import upload_sessions
     from services.resource import cleanup
     from utils.security.get_user_by_token import get_current_user
     from services.model.storage import LocalModelAssetStore, get_model_asset_store
@@ -91,6 +113,7 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
     application.dependency_overrides[get_current_user] = lambda: user
     application.dependency_overrides[get_model_asset_store] = lambda: store
     artifact_root = tmp_path / "artifacts"
+    monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", tmp_path / "isolated-tmp-uploads")
     monkeypatch.setenv("CHANGE_RESULT_ARTIFACT_DIR", str(artifact_root))
     monkeypatch.setattr(cleanup, "OPERATION_DIR", tmp_path / "operations")
     monkeypatch.setenv("CLASSIFICATION_RESULT_DIR", str(tmp_path / "results"))

@@ -44,7 +44,8 @@ class FakeDatabase:
 def available_submission_account(monkeypatch):
     monkeypatch.setattr(submissions, "get_user_by_id", AsyncMock(return_value=SimpleNamespace(id=7)))
     monkeypatch.setattr(submissions, "prepare_inputs", AsyncMock(return_value=()))
-    monkeypatch.setattr(crud_results, "get_request_binding", AsyncMock(return_value=None))
+    monkeypatch.setattr(crud_results, "has_request_record", AsyncMock(return_value=False))
+    monkeypatch.setattr(crud_results, "has_merged_request", AsyncMock(return_value=False))
     monkeypatch.setattr(crud_results, "get_bound_submission", AsyncMock(return_value=None))
 
 
@@ -165,8 +166,8 @@ def test_post_always_returns_202_and_schedules_new_task():
     schedule = Mock()
     with patch.object(
         crud_results,
-        "get_request_binding",
-        new=AsyncMock(return_value=None),
+        "has_request_record",
+        new=AsyncMock(return_value=False),
     ), patch.object(
         submissions,
         "_submitted_registry_inputs",
@@ -225,6 +226,20 @@ def test_retry_legacy_submitted_inputs_requires_new_submission():
     claim.assert_not_awaited()
 
 
+def test_retry_requires_two_distinct_frozen_image_records():
+    client, _ = _client()
+    submitted = _submitted()
+    submitted["after_image_id"] = submitted["before_image_id"]
+    failed = _row(status="FAILED", phase="FAILED", submitted_inputs=submitted)
+    with patch.object(crud_results, "expire_request", new=AsyncMock(return_value=0)), patch.object(
+        crud_results, "get_by_request", new=AsyncMock(return_value=failed),
+    ):
+        response = client.post(f"/api/change-results/{REQUEST_ID}/retry", json={"request_id": RETRY_ID})
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "请选择两条不同的影像记录"
+
+
 def test_post_replay_of_completed_request_still_returns_202():
     client, _ = _client()
     binding = SimpleNamespace(
@@ -235,8 +250,8 @@ def test_post_replay_of_completed_request_still_returns_202():
     )
     with patch.object(
         crud_results,
-        "get_request_binding",
-        new=AsyncMock(return_value=binding),
+        "has_request_record",
+        new=AsyncMock(return_value=True),
     ), patch.object(
         crud_results,
         "get_bound_submission",
@@ -266,8 +281,8 @@ def test_post_replay_of_failed_request_returns_202_with_retry_details():
     )
     with patch.object(
         crud_results,
-        "get_request_binding",
-        new=AsyncMock(return_value=binding),
+        "has_request_record",
+        new=AsyncMock(return_value=True),
     ), patch.object(
         crud_results,
         "get_bound_submission",
@@ -288,8 +303,8 @@ def test_post_replay_upgrades_matching_legacy_request_fingerprint():
     )
     with patch.object(
         crud_results,
-        "get_request_binding",
-        new=AsyncMock(return_value=binding),
+        "has_request_record",
+        new=AsyncMock(return_value=True),
     ), patch.object(
         crud_results,
         "get_bound_submission",
@@ -314,8 +329,8 @@ def test_post_rejects_legacy_request_id_for_different_selection():
     row.after_image_id = 99
     with patch.object(
         crud_results,
-        "get_request_binding",
-        new=AsyncMock(return_value=binding),
+        "has_request_record",
+        new=AsyncMock(return_value=True),
     ), patch.object(
         crud_results,
         "get_bound_submission",
@@ -337,8 +352,8 @@ def test_post_rejects_same_request_id_for_different_selection():
     )
     with patch.object(
         crud_results,
-        "get_request_binding",
-        new=AsyncMock(return_value=binding),
+        "has_request_record",
+        new=AsyncMock(return_value=True),
     ), patch.object(
         crud_results, "get_bound_submission", new=AsyncMock(return_value=(binding, _row())),
     ):

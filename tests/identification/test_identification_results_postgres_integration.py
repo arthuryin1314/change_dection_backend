@@ -2,11 +2,9 @@
 
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
 import hashlib
 import json
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 from threading import Event
 from uuid import uuid4
 
@@ -17,7 +15,7 @@ from services.identification.lifecycle import recover_expired_processing_results
 from services.identification.identity import ResultIdentity
 from services.image import storage
 from tests.support.postgres import POSTGRES_MARKS
-from tests.support.inference import Containers, register, submit, worker
+from tests.support.inference import Containers, pause_first_input_read, register, submit, worker
 from schemas.model.classification import inference_parameters
 from utils.gis.classification_storage import RasterGrid, write_classification_result
 
@@ -148,22 +146,7 @@ def test_postgres_account_closure_can_win_during_identification_input_hash(infer
     env = inference_env
     monkeypatch.setattr(storage, "IMAGE_DIR", env.root)
     model = register(env)
-    hashed, resume = Event(), Event()
-    original_open = Path.open
-
-    @contextmanager
-    def controlled_open(path, mode="r", *args, **kwargs):
-        with original_open(path, mode, *args, **kwargs) as stream:
-            yield stream
-        hashed.set()
-        assert resume.wait(10)
-
-    def open_input(path, mode="r", *args, **kwargs):
-        if path == env.source and mode == "rb":
-            return controlled_open(path, mode, *args, **kwargs)
-        return original_open(path, mode, *args, **kwargs)
-
-    monkeypatch.setattr(Path, "open", open_input)
+    hashed, resume = pause_first_input_read(monkeypatch, env.source)
     payload = {"image_id": env.image_id, "model_id": model["model_id"]}
     with ThreadPoolExecutor(max_workers=2) as requests:
         submission = requests.submit(env.client.post, RESULTS, json=payload)

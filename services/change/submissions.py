@@ -236,12 +236,9 @@ def _request_conflict(request_id: str) -> ChangeResultError:
     )
 
 
-async def _lock_submission_account(db: AsyncSession, user_id: int) -> None:
-    if await get_user_by_id(db, user_id, lock=True) is None:
-        raise ChangeResultError(404, "用户不存在")
-
-
 async def _prepare_change_inputs(db: AsyncSession, user_id: int, payload: CreateChangeResultRequest):
+    if payload.before_image_id == payload.after_image_id:
+        raise ChangeResultError(422, "请选择两条不同的影像记录")
     try:
         return await prepare_inputs(db, user_id, (payload.before_image_id, payload.after_image_id))
     except WorkflowNotFoundError as exc:
@@ -252,12 +249,24 @@ async def _prepare_change_inputs(db: AsyncSession, user_id: int, payload: Create
         raise ChangeResultError(409, str(exc)) from exc
 
 
-async def _replay_submission(
+async def _lock_and_replay_submission(
     db: AsyncSession, user_id: int, request_id: str, *, payload: CreateChangeResultRequest | None = None,
-    retry_of_request_id: str | None = None,
+    retry_of_request_id: str | None = None, before_preparation: bool = False,
 ) -> ChangeResult | None:
+    if before_preparation and not await crud_results.has_request_record(db, request_id, user_id):
+        return None
+    if await get_user_by_id(db, user_id, lock=True) is None:
+        raise ChangeResultError(404, "用户不存在")
     bound = await crud_results.get_bound_submission(db, request_id, user_id, lock=True)
     if bound is None:
+        if await crud_results.has_merged_request(db, request_id, user_id):
+            raise ChangeResultError(
+                409, "原请求的变化分析结果已删除，请使用新的 request_id 提交",
+                {"request_id": request_id, "error_code": REQUEST_ID_CONFLICT},
+            )
+        # Release the account before preparing inputs if history deletion won the race.
+        if before_preparation:
+            await db.rollback()
         return None
     binding, row = bound
     if payload is not None:
@@ -285,18 +294,11 @@ async def create_change_result(
 ) -> ChangeResult:
     request_id = str(payload.request_id)
     try:
-        if await crud_results.get_request_binding(db, request_id, user_id) is not None:
-            await _lock_submission_account(db, user_id)
-            replay = await _replay_submission(db, user_id, request_id, payload=payload)
-            if replay is not None:
-                return replay
-            await db.rollback()
-
-        if payload.before_image_id == payload.after_image_id:
-            raise ChangeResultError(422, "请选择两条不同的影像记录")
+        replay = await _lock_and_replay_submission(db, user_id, request_id, payload=payload, before_preparation=True)
+        if replay is not None:
+            return replay
         prepared = await _prepare_change_inputs(db, user_id, payload)
-        await _lock_submission_account(db, user_id)
-        replay = await _replay_submission(db, user_id, request_id, payload=payload)
+        replay = await _lock_and_replay_submission(db, user_id, request_id, payload=payload)
         if replay is not None:
             return replay
         submitted = await _submitted_registry_inputs(db, user_id, payload.model_id, prepared, runtime)
@@ -324,12 +326,11 @@ async def retry_change_result(
             {"request_id": original_request_id, "error_code": REQUEST_ID_CONFLICT},
         )
     try:
-        if await crud_results.get_request_binding(db, new_request_id, user_id) is not None:
-            await _lock_submission_account(db, user_id)
-            replay = await _replay_submission(db, user_id, new_request_id, retry_of_request_id=original_request_id)
-            if replay is not None:
-                return replay
-            await db.rollback()
+        replay = await _lock_and_replay_submission(
+            db, user_id, new_request_id, retry_of_request_id=original_request_id, before_preparation=True,
+        )
+        if replay is not None:
+            return replay
 
         row = await get_current_result(db, original_request_id, user_id)
         if row.status != FAILED:
@@ -355,8 +356,7 @@ async def retry_change_result(
             "after_result_id": row.after_result_id, "after_identity_sha256": row.after_identity_sha256,
         }
         prepared = await _prepare_change_inputs(db, user_id, retry_payload)
-        await _lock_submission_account(db, user_id)
-        replay = await _replay_submission(db, user_id, new_request_id, retry_of_request_id=original_request_id)
+        replay = await _lock_and_replay_submission(db, user_id, new_request_id, retry_of_request_id=original_request_id)
         if replay is not None:
             return replay
         restaged = await _submitted_registry_inputs(

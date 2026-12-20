@@ -10,7 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from services.change import submissions
-from services.image import storage, upload_sessions
+from services.image import storage
 from tests.support import binary_change
 from tests.support.inference import Containers, register, wait_for_blocked_request, worker
 from tests.support.postgres import POSTGRES_MARKS
@@ -47,7 +47,6 @@ def test_task_submission_and_account_closure_serialize(inference_env, monkeypatc
             monkeypatch.setattr(submissions, "schedule_change_orchestration", lambda *args: None)
 
     monkeypatch.setattr(storage, "IMAGE_DIR", env.root)
-    monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", env.root / "isolated-tmp-uploads")
     commit = AsyncSession.commit
     ready, release = Event(), Event()
     blocker_pid = None

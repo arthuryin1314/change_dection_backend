@@ -11,6 +11,8 @@
 
 只有分类对比使用 `request_id`。同账号、同标识、同输入返回原绑定，成功和失败均可重放。更改请求输入返回 409。失败后从专用重试接口提供新标识。不同标识是否复用取决于完整结果身份和在途状态。
 
+锁外计算覆盖本次提交的原始输入。复用成功结果时仍执行原有的分类栅格像素检查或二值产物摘要校验，这些结果文件的检查仍会占用受理事务。结果较大时，同账号的其他提交、注销和相关影像编辑可能等待。
+
 ## F07 账号接口
 
 两个接口均要求有效的 `Authorization: Bearer …`，无需请求体。响应必有整数 `code`、字符串 `message` 和 `data`。本次涉及的响应中，`code` 等于 HTTP 状态码，失败时 `data` 为 null。页面按状态码分支，向用户显示公开原因。
@@ -24,6 +26,14 @@
 | 两个接口 | 401 | 令牌无效、失效或账号已注销 |
 
 旧账号没有手机号验证时间时，`phone_verified` 为 false。资料接口从当前账号记录生成完整资料，不依赖客户端缓存是否已有这些字段。两接口均没有新增必填参数。
+
+注销被阻止时，`message` 取以下公开原因之一。前端无需解析字符串来判断状态。
+
+- 单期地物识别任务仍在处理或等待清理，请稍后再注销
+- 单期地物识别正在补算面积，请稍后再注销
+- 地物分类对比任务仍在处理，请稍后再注销
+- 二值变化检测任务仍在处理或等待清理，请稍后再注销
+- 资源变更的提交结果待核实，请稍后再注销
 
 ### 同一会话的实测顺序
 
@@ -76,7 +86,7 @@
 
 旧上传会话没有 `ownership_verified` 标记时，归属未确认的 `prepared` 和 `completing` 状态阻止注销。只有恢复流程已核实原始提交、剩余文件或图层可以独立重试时，才记录该标记并允许注销。恢复结束时移除标记。清理日志中已完成归属核实的普通 `cleanup_pending` 和注销自身生成的后续操作不阻止注销。
 
-## 运行记录
+## 首次提交的运行记录
 
 使用 `change-detection-web` 环境和[仓库检查脚本](../../../docs/backend-checks.md)。脚本验证本机维护库、随机库名和本次运行标记后，仅在一次性库中执行迁移与业务写入。专项结果与全量结果有重叠，不累加。
 
@@ -88,3 +98,19 @@
 | `python -X utf8 -m mypy --ignore-missing-imports --follow-imports=silent --explicit-package-bases --disable-error-code import-untyped` | 31 个 Python 文件中尚有 9 条既有诊断，位于识别与分类对比 CRUD 的 SQLAlchemy `rowcount` 和布尔表达式推断。按文件、诊断内容及次数对照基准，无新增 |
 
 隔离库验证使用项目脚本，本机沙箱无法访问 PostgreSQL 时在获准的本机环境运行。测试中用合成影像和受控容器验证受理、输入复制和结果处理。未执行前端请求序列联合验收。
+
+## 审查修复与复验
+
+首次提交 `4c4a88c5` 后，隔离库复现了两种问题。合并请求时，新请求可能在绑定转移后才关联到即将失效的记录。删除合并目标后，重放旧请求会触发唯一约束，并显示与账号注册有关的错误。
+
+修复后，复用在途结果会持有共享行锁。合并方先保护目标结果，确认仍拥有旧任务并将其标记为合并，再转移绑定。原绑定因历史删除而消失、旧合并记录仍占用请求 ID 时，返回 409 和 `REQUEST_ID_CONFLICT`，提示使用新标识。首次提交和重试共用同一套重放及影像记录校验。测试夹具统一隔离了上传会话目录。
+
+下列复验覆盖审查改动，结果有重叠。全量结果对应首次提交。
+
+| 命令 | 结果 |
+| --- | --- |
+| `python scripts/verify_torch_free_backend.py --level daily tests/change tests/identification/test_identification_results_router.py -q` | 122 项通过，30 项等待隔离库验证 |
+| `python scripts/verify_torch_free_backend.py --level postgres tests/change tests/inference/test_task_admission.py tests/identification/test_identification_results_postgres_integration.py -q` | 50 项通过，包括合并期间新请求到达、删除合并目标后的重放和三类受理的两种顺序 |
+| `python -X utf8 scripts/verify_torch_free_backend.py --level postgres tests/identification/test_identification_results_postgres_integration.py tests/binary_change/test_binary_change_tasks.py tests/history/test_history_deletion_postgres.py -k 'account_closure or area_scan or reference_and_deletion or binary_submission_rejects' -q --disable-warnings` | 14 项通过，临时库已清理 |
+
+在独立进程以隔离配置导入账号注销、影像输入、推理队列、分类对比和二值检测服务，未加载 Router。按上文参数复查变更后的 32 个 Python 文件，Ruff 通过，mypy 保留同样的 9 条既有诊断。

@@ -1,7 +1,16 @@
 from dataclasses import dataclass
 from datetime import datetime
+from typing import TypedDict
 
-from utils.result_source import ResultSourceSnapshot
+
+class SourceReference(TypedDict):
+    id: int
+    name: str | None
+
+
+class ResultSourceSnapshot(TypedDict):
+    image: SourceReference
+    model: SourceReference
 
 
 @dataclass(frozen=True)

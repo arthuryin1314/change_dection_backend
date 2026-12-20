@@ -2,9 +2,7 @@
 
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
 from io import BytesIO
-from pathlib import Path
 from threading import Barrier, Event
 import time
 from uuid import uuid4
@@ -18,7 +16,7 @@ from rasterio.transform import from_origin
 from inference_worker.worker import InferenceWorker
 from services.change import orchestration as change_orchestration
 from tests.support.binary_change import BinaryContainers, TASKS, consumer, pair, register_binary, submit
-from tests.support.inference import Containers, register, switch_owner
+from tests.support.inference import Containers, pause_first_input_read, register, switch_owner, wait_for_blocked_request
 from tests.support.worker_fixtures import GPU_IMAGE, gpu_package
 from tests.support.postgres import POSTGRES_MARKS
 
@@ -48,26 +46,6 @@ def _result(env, request_id, *, status_code=200):
         assert response.status_code == 202, response.text
         assert time.monotonic() < deadline, response.text
         time.sleep(0.05)
-
-
-def _hold_first_source_read(monkeypatch, source):
-    hashed, resume = Event(), Event()
-    open_file = Path.open
-
-    @contextmanager
-    def hold_hash(path, mode, *args, **kwargs):
-        with open_file(path, mode, *args, **kwargs) as stream:
-            yield stream
-        hashed.set()
-        assert resume.wait(10)
-
-    def open_input(path, mode="r", *args, **kwargs):
-        if path == source and mode == "rb" and not hashed.is_set():
-            return hold_hash(path, mode, *args, **kwargs)
-        return open_file(path, mode, *args, **kwargs)
-
-    monkeypatch.setattr(Path, "open", open_input)
-    return hashed, resume
 
 
 @pytest.fixture
@@ -486,7 +464,7 @@ def test_failed_comparison_replay_does_not_requeue_and_retry_respects_closure(co
     monkeypatch.setattr(submissions, "schedule_change_orchestration", lambda *args: scheduled.append(args))
     request_id = str(uuid4())
     request = {"request_id": request_id, "model_id": register(env)["model_id"], **pair(env)}
-    hashed, resume = _hold_first_source_read(monkeypatch, env.source)
+    hashed, resume = pause_first_input_read(monkeypatch, env.source)
     runtime = Containers()
     runtime.failure = "NONZERO_EXIT"
     worker = InferenceWorker(env.sessions, env.store, runtime, env.root / "jobs", env.root / "results")
@@ -513,7 +491,7 @@ def test_failed_comparison_replay_does_not_requeue_and_retry_respects_closure(co
     assert not asyncio.run(worker.run_once())
 
     monkeypatch.setattr(storage, "IMAGE_DIR", env.root)
-    hashed, resume = _hold_first_source_read(monkeypatch, env.source)
+    hashed, resume = pause_first_input_read(monkeypatch, env.source)
     retry_id = str(uuid4())
     with ThreadPoolExecutor(max_workers=2) as requests:
         retry = requests.submit(env.client.post, f"{RESULTS}/{request_id}/retry", json={"request_id": retry_id})
@@ -557,7 +535,7 @@ def test_comparison_rollback_does_not_bind_request_to_old_production_version(com
     with env.connection.cursor() as cursor:
         cursor.execute("UPDATE system_model_versions SET status='AVAILABLE', image_digest=%s WHERE id=%s",
                        (GPU_IMAGE, version_id))
-    hashed, resume = _hold_first_source_read(monkeypatch, env.source)
+    hashed, resume = pause_first_input_read(monkeypatch, env.source)
     with ThreadPoolExecutor(max_workers=2) as requests:
         waiting = requests.submit(env.client.post, RESULTS, json=request)
         try:
@@ -601,3 +579,87 @@ def test_comparison_can_start_after_the_in_flight_candidate_expires(comparison_e
     assert second.status_code == 202, second.text
     assert second.json()["data"]["result_id"] != first.json()["data"]["result_id"]
     assert len(scheduled) == 2
+
+
+def _complete_comparison(env):
+    payload = {"model_id": register(env)["model_id"], **pair(env), "request_id": str(uuid4())}
+    response = env.client.post(RESULTS, json=payload)
+    assert response.status_code == 202, response.text
+    runner = InferenceWorker(env.sessions, env.store, ComparisonContainers(), env.root / "jobs", env.root / "results")
+    assert asyncio.run(runner.run_once())
+    assert asyncio.run(runner.run_once())
+    return payload, _result(env, payload["request_id"])["result_id"]
+
+
+def test_comparison_request_cannot_bind_to_row_being_merged(comparison_env, monkeypatch):
+    from sqlalchemy import text
+    from sqlalchemy.ext.asyncio import AsyncSession
+    from sqlalchemy.sql.dml import Update
+
+    from services.change import submissions
+
+    env = comparison_env
+    payload, saved_id = _complete_comparison(env)
+    scheduled = []
+    monkeypatch.setattr(submissions, "schedule_change_orchestration", lambda *args: scheduled.append(args))
+    merging_id, arriving_id = str(uuid4()), str(uuid4())
+    accepted = env.client.post(RESULTS, json={**payload, "request_id": merging_id})
+    assert accepted.status_code == 202, accepted.text
+    [orchestration] = scheduled
+
+    rebound, resume = Event(), Event()
+    blocker_pid = None
+    execute = AsyncSession.execute
+
+    async def pause_merge(db, statement, *args, **kwargs):
+        nonlocal blocker_pid
+        result = await execute(db, statement, *args, **kwargs)
+        if isinstance(statement, Update) and statement.table.name == "change_requests":
+            if not rebound.is_set():
+                blocker_pid = await db.scalar(text("SELECT pg_backend_pid()"))
+                rebound.set()
+                assert await asyncio.to_thread(resume.wait, 10)
+        return result
+
+    def run_merge():
+        asyncio.run(change_orchestration.run_change_orchestration(*orchestration))
+
+    with monkeypatch.context() as held:
+        held.setattr(AsyncSession, "execute", pause_merge)
+        with ThreadPoolExecutor(max_workers=2) as tasks:
+            merging = tasks.submit(run_merge)
+            try:
+                assert rebound.wait(5)
+                arriving = tasks.submit(env.client.post, RESULTS, json={**payload, "request_id": arriving_id})
+                wait_for_blocked_request(env, blocker_pid, arriving)
+            finally:
+                resume.set()
+            merging.result(timeout=10)
+            response = arriving.result(timeout=10)
+
+    assert response.status_code == 202, response.text
+    for work in scheduled[1:]:
+        asyncio.run(change_orchestration.run_change_orchestration(*work))
+    assert _result(env, merging_id)["result_id"] == saved_id
+    assert _result(env, arriving_id)["result_id"] == saved_id
+
+
+def test_comparison_replay_of_deleted_merge_binding_requires_new_request_id(comparison_env):
+    env = comparison_env
+    payload, saved_id = _complete_comparison(env)
+    replay_payload = {**payload, "request_id": str(uuid4())}
+    accepted = env.client.post(RESULTS, json=replay_payload)
+    assert accepted.status_code == 202, accepted.text
+    assert _result(env, replay_payload["request_id"])["result_id"] == saved_id
+
+    preview = env.client.post(f"{RESULTS}/history/delete-preview", json={"result_ids": [saved_id]})
+    assert preview.status_code == 200, preview.text
+    deleted = env.client.post(f"{RESULTS}/history/delete-confirm", json={
+        "confirmation_token": preview.json()["data"]["confirmation_token"],
+    })
+    assert deleted.status_code == 200, deleted.text
+
+    replayed = env.client.post(RESULTS, json=replay_payload)
+    assert replayed.status_code == 409, replayed.text
+    assert "已删除" in replayed.json()["message"]
+    assert replayed.json()["data"]["error_code"] == "REQUEST_ID_CONFLICT"
