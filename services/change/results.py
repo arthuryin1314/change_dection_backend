@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.change import results as crud_results
 from crud.inference import jobs as crud_jobs
-from models.change_results import ChangeResult
+from models.change_results import ChangeRequest, ChangeResult
 from schemas.change.contracts import ChangePeriodProgress
 from schemas.change.errors import IDENTIFICATION_EXECUTION_FAILED
 from schemas.change.status import FAILED, PROCESSING, SUCCEEDED
@@ -178,16 +178,18 @@ def _serialize_history_item(row, model_available: bool) -> dict:
     }
 
 
-async def get_current_result(db: AsyncSession, request_id: str, user_id: int):
-    row = await crud_results.get_by_request(db, request_id, user_id)
+async def get_current_submission(
+    db: AsyncSession, request_id: str, user_id: int,
+) -> tuple[ChangeRequest | None, ChangeResult]:
+    binding, row = await crud_results.get_request_submission(db, request_id, user_id)
     now = datetime.now(timezone.utc)
     if row is not None and row.status == PROCESSING and row.heartbeat_at <= now - crud_results.STALE_AFTER:
         await expire_result(db, row, now=now)
-        row = await crud_results.get_by_request(db, request_id, user_id, refresh=True)
+        binding, row = await crud_results.get_request_submission(db, request_id, user_id, refresh=True)
     if row is None:
         raise ChangeResultError(404, "变化分析结果不存在")
     await db.commit()
-    return row
+    return binding, row
 
 
 def _public_failure(code: str) -> dict:
@@ -221,9 +223,7 @@ async def _live_periods(db: AsyncSession, row: ChangeResult) -> dict:
 
 async def expire_result(db: AsyncSession, row: ChangeResult, *, now: datetime) -> None:
     periods = await _live_periods(db, row)
-    await crud_results.expire_request(
-        db, request_id=row.request_id, user_id=row.user_id, now=now, result_id=row.id, period_progress=periods,
-    )
+    await crud_results.expire_result(db, result_id=row.id, user_id=row.user_id, now=now, period_progress=periods)
 
 
 async def snapshot_failure_periods(db: AsyncSession, row: ChangeResult, errors: dict) -> dict:
@@ -256,8 +256,9 @@ def _serialize_failure(errors: dict | None, periods: dict) -> dict:
     return data
 
 
-async def serialize_request(db: AsyncSession, row: ChangeResult, request_id: str) -> dict:
-    binding = await crud_results.get_request_binding(db, request_id, row.user_id)
+async def serialize_request(
+    db: AsyncSession, row: ChangeResult, request_id: str, binding: ChangeRequest | None,
+) -> dict:
     if row.status == PROCESSING:
         progress = await _live_periods(db, row)
     else:
@@ -276,13 +277,14 @@ async def serialize_request(db: AsyncSession, row: ChangeResult, request_id: str
 
 
 async def get_request_response(db: AsyncSession, request_id: str, user_id: int) -> tuple[int, str, dict]:
-    row = await get_current_result(db, request_id, user_id)
-    data = await serialize_request(db, row, request_id)
+    binding, row = await get_current_submission(db, request_id, user_id)
+    data = await serialize_request(db, row, request_id, binding)
     if row.status == PROCESSING:
         return 202, "变化分析处理中", data
     if row.status == FAILED:
         failure = data["error_data"]
         failure.update(request_id=request_id, status=row.status, phase=row.phase, error_code=row.error_code)
+        assert row.error_http_status is not None and row.error_message is not None
         return row.error_http_status, row.error_message, failure
     return 200, "变化分析完成", data
 

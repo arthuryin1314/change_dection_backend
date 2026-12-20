@@ -65,17 +65,24 @@ async def get_history_model_availability(db: AsyncSession, rows: Sequence[Change
     return available
 
 
-async def get_by_request(db: AsyncSession, request_id: str, user_id: int, *, refresh: bool = False):
+async def get_by_request(db: AsyncSession, request_id: str, user_id: int) -> ChangeResult | None:
+    _, row = await get_request_submission(db, request_id, user_id)
+    return row
+
+
+async def get_request_submission(
+    db: AsyncSession, request_id: str, user_id: int, *, refresh: bool = False,
+) -> tuple[ChangeRequest | None, ChangeResult | None]:
     bound = await get_bound_submission(db, request_id, user_id, refresh=refresh)
     if bound is not None:
-        return bound[1]
+        return bound
     legacy = await db.execute(
         select(ChangeResult).where(
             ChangeResult.request_id == request_id,
             ChangeResult.user_id == user_id,
         ).execution_options(populate_existing=refresh)
     )
-    return legacy.scalar_one_or_none()
+    return None, legacy.scalar_one_or_none()
 
 
 async def get_by_id(db: AsyncSession, result_id: int):
@@ -132,7 +139,7 @@ async def has_merged_request(db: AsyncSession, request_id: str, user_id: int) ->
 
 async def get_bound_submission(
     db: AsyncSession, request_id: str, user_id: int, *, lock: bool = False, refresh: bool = False,
-):
+) -> tuple[ChangeRequest, ChangeResult] | None:
     statement = (
         select(ChangeRequest, ChangeResult)
         .join(ChangeResult, ChangeResult.id == ChangeRequest.change_result_id)
@@ -142,8 +149,11 @@ async def get_bound_submission(
         statement = statement.with_for_update(of=ChangeResult, read=True, key_share=True)
     if lock or refresh:
         statement = statement.execution_options(populate_existing=True)
-    result = await db.execute(statement)
-    return result.one_or_none()
+    result = (await db.execute(statement)).one_or_none()
+    if result is None:
+        return None
+    binding, row = result
+    return binding, row
 
 
 def set_request_fingerprint(binding, fingerprint: str) -> None:
@@ -218,7 +228,7 @@ async def try_insert_request_binding(
     retry_of_request_id: str | None,
     before_source: str | None,
     after_source: str | None,
-) -> bool:
+) -> ChangeRequest | None:
     binding_statement = (
         insert(ChangeRequest)
         .values(
@@ -231,9 +241,9 @@ async def try_insert_request_binding(
             after_source=after_source,
         )
         .on_conflict_do_nothing(index_elements=["user_id", "request_id"])
-        .returning(ChangeRequest.id)
+        .returning(ChangeRequest)
     )
-    return (await db.execute(binding_statement)).scalar_one_or_none() is not None
+    return await db.scalar(binding_statement)
 
 
 async def bind_frozen_identity(
@@ -248,49 +258,71 @@ async def bind_frozen_identity(
     frozen_inputs: dict,
     now: datetime,
 ) -> tuple[bool, ChangeResult | None]:
-    reusable = await db.execute(
-        select(ChangeResult)
+    try:
+        async with db.begin_nested():
+            result = await db.scalar(
+                _owned_processing_request_by_id(result_id, user_id, owner).values(
+                    orchestration_identity_sha256=orchestration_identity_sha256,
+                    before_identity_sha256=before_identity_sha256,
+                    after_identity_sha256=after_identity_sha256,
+                    frozen_inputs=frozen_inputs,
+                    phase="WAITING_BEFORE",
+                    heartbeat_at=now,
+                ).returning(ChangeResult.id)
+            )
+            return result is not None, None
+    except IntegrityError:
+        competing = await db.execute(
+            select(ChangeResult).where(
+                ChangeResult.user_id == user_id,
+                ChangeResult.orchestration_identity_sha256 == orchestration_identity_sha256,
+                ChangeResult.status == PROCESSING,
+            ).with_for_update(read=True, key_share=True)
+        )
+        winner = competing.scalar_one()
+    rebound = await _rebind_requests(db, _owned_processing_request_by_id(result_id, user_id, owner), result_id, winner.id, now)
+    return False, winner if rebound else None
+
+
+async def reuse_succeeded_result(
+    db: AsyncSession,
+    *,
+    result_id: int,
+    user_id: int,
+    owner: str,
+    orchestration_identity_sha256: str,
+    before: ClassificationResult,
+    after: ClassificationResult,
+    now: datetime,
+) -> bool:
+    winner_id = await db.scalar(
+        select(ChangeResult.id)
         .where(
             ChangeResult.user_id == user_id,
             ChangeResult.orchestration_identity_sha256 == orchestration_identity_sha256,
             ChangeResult.status == SUCCEEDED,
+            ChangeResult.before_result_id == before.id,
+            ChangeResult.after_result_id == after.id,
         )
         .order_by(ChangeResult.completed_at.desc())
         .limit(1)
         .with_for_update(read=True, key_share=True)
     )
-    winner = reusable.scalar_one_or_none()
-    if winner is None:
-        try:
-            async with db.begin_nested():
-                changed = await db.execute(
-                    _owned_processing_request_by_id(result_id, user_id, owner).values(
-                        orchestration_identity_sha256=orchestration_identity_sha256,
-                        before_identity_sha256=before_identity_sha256,
-                        after_identity_sha256=after_identity_sha256,
-                        frozen_inputs=frozen_inputs,
-                        phase="WAITING_BEFORE",
-                        heartbeat_at=now,
-                    )
-                )
-                if changed.rowcount != 1:
-                    return False, None
-        except IntegrityError:
-            competing = await db.execute(
-                select(ChangeResult).where(
-                    ChangeResult.user_id == user_id,
-                    ChangeResult.orchestration_identity_sha256
-                    == orchestration_identity_sha256,
-                    ChangeResult.status == PROCESSING,
-                ).with_for_update(read=True, key_share=True)
-            )
-            winner = competing.scalar_one()
-        else:
-            return True, None
+    if winner_id is None:
+        return False
+    owned = _owned_processing_request_by_id(result_id, user_id, owner).where(
+        ChangeResult.before_result_id == before.id,
+        ChangeResult.after_result_id == after.id,
+        _classification_is_current(user_id, before.id, before.identity_sha256, before.completed_at),
+        _classification_is_current(user_id, after.id, after.identity_sha256, after.completed_at),
+    )
+    return await _rebind_requests(db, owned, result_id, winner_id, now)
 
+
+async def _rebind_requests(db: AsyncSession, owned, result_id: int, winner_id: int, now: datetime) -> bool:
     # Stop new bindings to the losing result before moving its current requests.
-    changed = await db.execute(
-        _owned_processing_request_by_id(result_id, user_id, owner).values(
+    merged_id = await db.scalar(
+        owned.values(
             status=FAILED,
             phase="MERGED",
             completed_at=now,
@@ -298,17 +330,17 @@ async def bind_frozen_identity(
             error_http_status=409,
             error_code="CHANGE_RESULT_MERGED",
             error_message="变化分析请求已合并",
-            error_data={"merged_into": winner.id},
-        )
+            error_data={"merged_into": winner_id},
+        ).returning(ChangeResult.id)
     )
-    if changed.rowcount != 1:
-        return False, None
+    if merged_id is None:
+        return False
     await db.execute(
         update(ChangeRequest)
         .where(ChangeRequest.change_result_id == result_id)
-        .values(change_result_id=winner.id)
+        .values(change_result_id=winner_id)
     )
-    return False, winner
+    return True
 
 
 async def set_phase(
@@ -370,24 +402,15 @@ async def list_stale_results(db: AsyncSession, *, now: datetime) -> Sequence[Cha
     )).all()
 
 
-async def expire_request(
+async def expire_result(
     db: AsyncSession,
     *,
-    request_id: str,
+    result_id: int,
     user_id: int,
     now: datetime,
-    result_id: int | None = None,
-    period_progress: dict | None = None,
-) -> int:
-    if result_id is None:
-        row = await get_by_request(db, request_id, user_id)
-        if row is None:
-            return 0
-        result_id = row.id
-    errors = {"error_code": CHANGE_RESULT_INTERRUPTED, "retryable": True}
-    if period_progress is not None:
-        errors["period_progress"] = period_progress
-    result = await db.scalar(
+    period_progress: dict,
+) -> None:
+    await db.execute(
         update(ChangeResult)
         .where(
             ChangeResult.id == result_id,
@@ -402,11 +425,13 @@ async def expire_request(
             error_http_status=409,
             error_code=CHANGE_RESULT_INTERRUPTED,
             error_message="变化分析执行已中断",
-            error_data=errors,
+            error_data={
+                "error_code": CHANGE_RESULT_INTERRUPTED,
+                "retryable": True,
+                "period_progress": period_progress,
+            },
         )
-        .returning(ChangeResult.id)
     )
-    return int(result is not None)
 
 
 async def heartbeat(request_id: str, user_id: int, owner: str, now: datetime, db):
@@ -455,26 +480,27 @@ async def mark_succeeded(
     after_completed_at: datetime,
     values: dict,
 ) -> bool:
-    def source_is_current(result_id: str, identity_sha256: str, completed_at: datetime):
-        return exists().where(
-            ClassificationResult.id == result_id,
-            ClassificationResult.user_id == user_id,
-            ClassificationResult.status == CLASSIFICATION_SUCCEEDED,
-            ClassificationResult.identity_sha256 == identity_sha256,
-            ClassificationResult.completed_at == completed_at,
-        )
-
     changed = await db.execute(
         _owned_processing_request(request_id, user_id, owner)
         .where(
             ChangeResult.before_result_id == before_result_id,
             ChangeResult.after_result_id == after_result_id,
-            source_is_current(before_result_id, before_identity_sha256, before_completed_at),
-            source_is_current(after_result_id, after_identity_sha256, after_completed_at),
+            _classification_is_current(user_id, before_result_id, before_identity_sha256, before_completed_at),
+            _classification_is_current(user_id, after_result_id, after_identity_sha256, after_completed_at),
         )
         .values(**values)
     )
     return changed.rowcount == 1
+
+
+def _classification_is_current(user_id: int, result_id: str, identity_sha256: str, completed_at: datetime):
+    return exists().where(
+        ClassificationResult.id == result_id,
+        ClassificationResult.user_id == user_id,
+        ClassificationResult.status == CLASSIFICATION_SUCCEEDED,
+        ClassificationResult.identity_sha256 == identity_sha256,
+        ClassificationResult.completed_at == completed_at,
+    )
 
 
 async def mark_failed(

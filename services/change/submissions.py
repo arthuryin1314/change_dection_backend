@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from crud.accounts.users import get_user_by_id
 from crud.change import results as crud_results
 from crud.identification.results import lock_classification_staging
-from models.change_results import ChangeResult
+from models.change_results import ChangeRequest, ChangeResult
 from schemas.change.contracts import CreateChangeResultRequest, RetryChangeResultRequest
 from schemas.change.status import FAILED
 from schemas.change.errors import (
@@ -20,7 +20,7 @@ from schemas.change.errors import (
 )
 from services.change.errors import ChangeResultError
 from services.change.orchestration import schedule_change_orchestration
-from services.change.results import get_current_result, serialize_request
+from services.change.results import get_current_submission, serialize_request
 from services.image.errors import WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError
 from services.image.inputs import PreparedInput, lock_inputs, prepare_inputs
 from schemas.change.versions import (
@@ -113,6 +113,7 @@ def _preparation_key(user_id: int, submitted: dict) -> str:
 @dataclass(frozen=True)
 class SubmissionClaim:
     row: ChangeResult
+    binding: ChangeRequest
     should_start: bool
     request_conflict: bool = False
 
@@ -164,7 +165,7 @@ async def claim_submission(
     else:
         raise ChangeResultError(409, "变化分析状态已更新，请重新提交")
 
-    inserted_binding = await crud_results.try_insert_request_binding(
+    binding = await crud_results.try_insert_request_binding(
         db,
         user_id=user_id,
         request_id=request_id,
@@ -174,15 +175,16 @@ async def claim_submission(
         before_source=period_sources[0],
         after_source=period_sources[1],
     )
-    if not inserted_binding:
+    if binding is None:
         binding = await crud_results.get_request_binding(db, request_id, user_id)
         return await _existing_claim(db, binding, request_fingerprint)
-    return SubmissionClaim(row=row, should_start=created is not None)
+    return SubmissionClaim(row=row, binding=binding, should_start=created is not None)
 
 
 async def _existing_claim(db: AsyncSession, binding, request_fingerprint: str) -> SubmissionClaim:
     return SubmissionClaim(
         row=await crud_results.get_by_id(db, binding.change_result_id),
+        binding=binding,
         should_start=False,
         request_conflict=binding.request_fingerprint != request_fingerprint,
     )
@@ -201,7 +203,7 @@ async def _claim(
     before_identity_sha256: str | None = None,
     after_result_id: str | None = None,
     after_identity_sha256: str | None = None,
-) -> ChangeResult:
+) -> dict:
     owner = f"{uuid4().hex}"
     try:
         claim = await claim_submission(
@@ -231,7 +233,7 @@ async def _claim(
             user_id,
             claim.row.lease_owner,
         )
-    return claim.row
+    return await serialize_request(db, claim.row, request_id, claim.binding)
 
 
 def _request_conflict(request_id: str) -> ChangeResultError:
@@ -257,7 +259,7 @@ async def _prepare_change_inputs(db: AsyncSession, user_id: int, payload: Create
 async def _lock_and_replay_submission(
     db: AsyncSession, user_id: int, request_id: str, *, payload: CreateChangeResultRequest | None = None,
     retry_of_request_id: str | None = None, before_preparation: bool = False,
-) -> ChangeResult | None:
+) -> dict | None:
     if before_preparation and not await crud_results.has_request_record(db, request_id, user_id):
         return None
     if await get_user_by_id(db, user_id, lock=True) is None:
@@ -288,7 +290,7 @@ async def _lock_and_replay_submission(
     elif binding.retry_of_request_id != retry_of_request_id:
         raise _request_conflict(request_id)
     await db.commit()
-    return row
+    return await serialize_request(db, row, request_id, binding)
 
 
 async def create_change_result(
@@ -301,17 +303,16 @@ async def create_change_result(
     try:
         replay = await _lock_and_replay_submission(db, user_id, request_id, payload=payload, before_preparation=True)
         if replay is not None:
-            return await serialize_request(db, replay, request_id)
+            return replay
         prepared = await _prepare_change_inputs(db, user_id, payload)
         replay = await _lock_and_replay_submission(db, user_id, request_id, payload=payload)
         if replay is not None:
-            return await serialize_request(db, replay, request_id)
+            return replay
         submitted, period_sources = await _submitted_registry_inputs(db, user_id, payload.model_id, prepared, runtime)
-        row = await _claim(
+        return await _claim(
             db, request_id=request_id, request_fingerprint=_request_fingerprint(payload),
             submitted=submitted, user_id=user_id, period_sources=period_sources,
         )
-        return await serialize_request(db, row, request_id)
     except ChangeResultError:
         await db.rollback()
         raise
@@ -336,9 +337,9 @@ async def retry_change_result(
             db, user_id, new_request_id, retry_of_request_id=original_request_id, before_preparation=True,
         )
         if replay is not None:
-            return await serialize_request(db, replay, new_request_id)
+            return replay
 
-        row = await get_current_result(db, original_request_id, user_id)
+        _, row = await get_current_submission(db, original_request_id, user_id)
         if row.status != FAILED:
             raise ChangeResultError(
                 409, "只有失败的变化分析可以重试",
@@ -364,7 +365,7 @@ async def retry_change_result(
         prepared = await _prepare_change_inputs(db, user_id, retry_payload)
         replay = await _lock_and_replay_submission(db, user_id, new_request_id, retry_of_request_id=original_request_id)
         if replay is not None:
-            return await serialize_request(db, replay, new_request_id)
+            return replay
         restaged, period_sources = await _submitted_registry_inputs(
             db, user_id, retry_payload.model_id, prepared, runtime, version_id=version_id,
         )
@@ -372,13 +373,12 @@ async def retry_change_result(
                for period in ("before", "after")):
             raise ChangeResultError(409, "原任务的影像内容已变化，请重新提交")
         submitted = {**submitted, "before": restaged["before"], "after": restaged["after"]}
-        result = await _claim(
+        return await _claim(
             db, request_id=new_request_id, request_fingerprint=_request_fingerprint(retry_payload),
             submitted=submitted, user_id=user_id, retry_of_request_id=original_request_id,
             period_sources=period_sources,
             **period_refs,
         )
-        return await serialize_request(db, result, new_request_id)
     except ChangeResultError:
         await db.rollback()
         raise

@@ -1,6 +1,6 @@
 from collections.abc import Collection, Iterable, Sequence
 
-from sqlalchemy import Column, ColumnElement, case, func, select
+from sqlalchemy import ColumnElement, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.binary_change_results import BinaryChangeResult
@@ -18,8 +18,8 @@ def _snapshot_name(period: str):
 
 
 async def list_identification_references(db: AsyncSession, result_ids: Collection[str | int]):
-    before: Column[str] = ChangeResult.before_result_id
-    after: Column[str] = ChangeResult.after_result_id
+    before = ChangeResult.before_result_id
+    after = ChangeResult.after_result_id
     processing: ColumnElement[bool] = ChangeResult.status == "PROCESSING"
     staged_before = case((processing, ChangeResult.submitted_inputs["before"]["result_id"].as_string()))
     staged_after = case((processing, ChangeResult.submitted_inputs["after"]["result_id"].as_string()))

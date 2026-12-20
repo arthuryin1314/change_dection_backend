@@ -52,4 +52,27 @@ Worker 在拷贝、校验、加载和准备首批输入后，由容器内运行�
 
 使用无 Torch Web 环境、一次性 PostgreSQL/PostGIS、真实 FastAPI 登录、前端现有 Vite 生产构建和 Chrome。通过 `python -m tests.acceptance.model_worker_acceptance` 登记三幅合成影像，上传既有受控 `success-v1.zip`。分别用 `python -m model_worker` 和 `python -m inference_worker` 的 `--once` 执行验证和推理。使用现有批准镜像和真实 GPU，验证范围为任务链路，未评价生产模型精度。
 
-页面操作覆盖两期补算、刷新、交换前后期等待已有作业、准备资源、进入预测、后期先完成、计算矩阵、结果展示和双期复用。单补算场景将隔离推理时限设为 1 秒，页面保留前期已就绪并显示后期分类超时和公开原因。恢复原时限，点击重试后获得矩阵。文件生成阶段很短，本次页面轮询未单独捕获。两类 Worker 恢复检查及验收入口的 stop、check 均通过，数据库、凭据、临时资产、容器和工作目录已清理。
+页面操作覆盖两期补算、刷新、交换前后期等待已有作业、准备资源、进入预测、后期先完成、计算矩阵、结果展示和双期复用。单补算场景将隔离推理时限设为 1 秒，页面保留前期已就绪并显示后期分类超时和公开原因。恢复原时限，点击重试后获得矩阵。分次联调分别捕获了“正在计算变化矩阵”和“正在生成结果文件”。两类 Worker 恢复检查及验收入口的 stop、check 均通过，数据库、凭据、临时资产、容器和工作目录已清理。
+
+### 自动检查与回归
+
+各项有重叠，不累计通过数。命令在后端根目录运行，数据库验证仅使用脚本创建并核实运行标记的一次性库。临时数据库由脚本在结束时删除。
+
+| 命令或范围 | 结果 |
+| --- | --- |
+| `python -X utf8 scripts/verify_torch_free_backend.py --level daily tests -q --disable-warnings` | 开发阶段 469 项通过，552 项依赖隔离库或可选环境而跳过 |
+| 设置 `RUN_CONTAINER_INTEGRATION=1`，运行 `python -X utf8 scripts/verify_torch_free_backend.py --level postgres tests/inference/test_inference_containers.py -k "success or timeout" -q --disable-warnings` | 4 项通过，覆盖真实 GPU 单期推理成功与超时，分别走迁移和 ORM 初始化 |
+| `python -X utf8 scripts/verify_torch_free_backend.py tests -q --disable-warnings` | 审查修复前的完整回归 969 项通过，53 项跳过（49 项可选容器、4 项外部正式包）。无 Torch 启停、迁移、隔离库清理均通过 |
+| 审查修复后，沿用上述脚本，指定 `--level daily tests/change` 和 `--level postgres tests/change/test_change_registry_workflow.py tests/change/test_change_results_postgres_integration.py` | 分类对比无库 75 项、PostgreSQL 40 项通过 |
+| `--level postgres tests/history/test_history_deletion_postgres.py tests/inference/test_task_admission.py tests/history/test_unified_history_postgres.py` | 历史删除、引用保护、任务受理和统一历史 24 项通过 |
+| [运行器](../../../tests/inference/test_rs_runner.py)与 [Worker](../../../tests/inference/test_inference_worker.py) | 首批预测只通知一次，未进入预测不通知。容器快速退出、过期执行者、终态清空、019 幂等升级与回退均有回归 |
+| [分类对比](../../../tests/change/test_change_registry_workflow.py) | 覆盖并发请求绑定、共享作业、后期先完成、时限与重试、旧请求和 020 回退再升级。保留版本绑定、合并期间再次请求、删除及注销保护 |
+
+过期处理曾在写入失败状态后再次更新进度，可能与相同输入的新请求互相等待。定点回归复现后，改为在同一次带心跳条件的更新中写入失败状态和两期快照。并发测试在测试事务内设置锁等待上限，避免回归时一直挂起。
+
+### 审查后复验
+
+- 进度查询和重放共用本次读到的请求绑定。新建请求使用插入时返回的绑定，避免再查一次来源。
+- 已有成功对比时，在隔离目录中移开后期分类栅格，重新提交同一组输入。实际页面与接口显示前期复用、后期补算。暂停 Worker 时 GET 保持 202，未把旧矩阵的成功状态当成本次补算成功。超时后收到 422，重试成功才复用原对比编号。原来的成功请求和失败请求重放时均保留各自的状态。
+- 多次浏览器验收使用独立的测试数据库。一次 Worker 没有领取作业，关闭测试浏览器 GPU 加速后沿用原任务继续验证，未降低 Worker 的显存要求。
+- 本工单改动的 Python 文件均通过 Ruff 检查。对同一组 28 个后端源文件运行 mypy，诊断从基准版本 `6e461b52` 的 13 条降至 9 条，仍有既有类型问题。

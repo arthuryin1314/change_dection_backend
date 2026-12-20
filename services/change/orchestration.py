@@ -264,13 +264,14 @@ async def _execute_registry(result_id: int, user_id: int, owner: str, submitted:
     }
     before_identity = submitted["before"]["identity_sha256"]
     after_identity = submitted["after"]["identity_sha256"]
+    orchestration_identity = _orchestration_identity(before_identity, after_identity, contract)
     async with AsyncSessionLocal() as db:
         winner = await set_frozen_identity(
             db,
             result_id=result_id,
             user_id=user_id,
             owner=owner,
-            orchestration_identity_sha256=_orchestration_identity(before_identity, after_identity, contract),
+            orchestration_identity_sha256=orchestration_identity,
             before_identity_sha256=before_identity,
             after_identity_sha256=after_identity,
             frozen_inputs={period: submitted[period] for period in PERIODS},
@@ -298,6 +299,15 @@ async def _execute_registry(result_id: int, user_id: int, owner: str, submitted:
             await db.commit()
             if not ready:
                 return
+    async with AsyncSessionLocal() as db:
+        reused = await change_crud.reuse_succeeded_result(
+            db, result_id=result_id, user_id=user_id, owner=owner,
+            orchestration_identity_sha256=orchestration_identity,
+            before=period_results["before"], after=period_results["after"], now=_now(),
+        )
+        if reused:
+            await db.commit()
+            return
     await _publish_result(result_id, user_id, owner, submitted, period_results)
 
 

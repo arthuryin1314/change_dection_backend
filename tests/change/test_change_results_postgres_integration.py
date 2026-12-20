@@ -12,6 +12,7 @@ from psycopg2 import sql
 from config.db_config import AsyncSessionLocal, async_engine
 from crud.change import results as change_result_crud
 from services.change import orchestration as change_orchestration
+from services.change.results import get_request_response
 from services.change.submissions import claim_submission
 from tests.support.postgres import POSTGRES_MARKS
 
@@ -287,26 +288,14 @@ def test_postgres_targeted_expiry_marks_the_request_retryable():
             )
             await db.commit()
         async with AsyncSessionLocal() as db:
-            expired = await change_result_crud.expire_request(
-                db,
-                request_id=request_id,
-                user_id=seeded["user_id"],
-                now=now,
-            )
-            await db.commit()
-            row = await change_result_crud.get_by_request(
-                db,
-                request_id,
-                seeded["user_id"],
-            )
-            return expired, row
+            return await get_request_response(db, request_id, seeded["user_id"])
 
     try:
-        expired, row = asyncio.run(scenario())
+        status, _, data = asyncio.run(scenario())
 
-        assert expired == 1
-        assert row.error_code == "CHANGE_RESULT_INTERRUPTED"
-        assert row.error_data["retryable"] is True
+        assert status == 409
+        assert data["error_code"] == "CHANGE_RESULT_INTERRUPTED"
+        assert data["retryable"] is True
     finally:
         _cleanup(seeded["user_id"])
 

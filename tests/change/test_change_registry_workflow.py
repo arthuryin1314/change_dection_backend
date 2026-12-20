@@ -733,11 +733,11 @@ def test_comparison_can_start_after_the_in_flight_candidate_expires(comparison_e
         cursor.execute("UPDATE change_results SET heartbeat_at=NOW() - INTERVAL '3 minutes' WHERE request_id=%s", (first_id,))
 
     get_processing_result = crud_results.get_processing_result
-    expire_request = crud_results.expire_request
+    expire_result = crud_results.expire_result
 
     async def expire_with_lock_timeout(db, **kwargs):
         await db.execute(text("SET LOCAL lock_timeout = '5s'"))
-        return await expire_request(db, **kwargs)
+        return await expire_result(db, **kwargs)
 
     async def expire_before_lookup(*args):
         expired = await asyncio.to_thread(env.client.get, f"{RESULTS}/{first_id}")
@@ -750,7 +750,7 @@ def test_comparison_can_start_after_the_in_flight_candidate_expires(comparison_e
         }
         return await get_processing_result(*args)
 
-    monkeypatch.setattr(crud_results, "expire_request", expire_with_lock_timeout)
+    monkeypatch.setattr(crud_results, "expire_result", expire_with_lock_timeout)
     monkeypatch.setattr(crud_results, "get_processing_result", expire_before_lookup)
     second = env.client.post(RESULTS, json={**payload, "request_id": second_id})
 
@@ -767,6 +767,52 @@ def _complete_comparison(env):
     assert asyncio.run(runner.run_once())
     assert asyncio.run(runner.run_once())
     return payload, _result(env, payload["request_id"])["result_id"]
+
+
+def test_comparison_waits_for_rebuilding_a_missing_classification_before_reusing_history(comparison_env):
+    env = comparison_env
+    payload, saved_id = _complete_comparison(env)
+    original = _result(env, payload["request_id"])
+    before_id = original["periods"]["before"]["result_id"]
+    (env.root / "results" / before_id / "classes.tif").unlink()
+
+    request_id = str(uuid4())
+    submitted = env.client.post(RESULTS, json={**payload, "request_id": request_id})
+    assert submitted.status_code == 202, submitted.text
+    deadline = time.monotonic() + 8
+    while True:
+        pending = env.client.get(f"{RESULTS}/{request_id}")
+        assert pending.status_code == 202, pending.text
+        data = pending.json()["data"]
+        if data["phase"] == "ENSURING_BEFORE":
+            break
+        assert time.monotonic() < deadline, pending.text
+        time.sleep(0.02)
+    assert data["result_id"] != saved_id
+    assert data["periods"]["before"]["source"] == "CREATED"
+    assert data["periods"]["before"]["task_status"] == "QUEUED"
+    assert data["periods"]["after"]["source"] == "REUSED"
+
+    runtime = ComparisonContainers()
+    worker = InferenceWorker(env.sessions, env.store, runtime, env.root / "jobs", env.root / "results")
+    runtime.failure = "NONZERO_EXIT"
+    assert asyncio.run(worker.run_once())
+    failed = _result(env, request_id, status_code=422)
+    assert failed["periods"]["before"]["task_status"] == "FAILED"
+    assert failed["periods"]["after"]["task_status"] == "SUCCEEDED"
+
+    retry_id = str(uuid4())
+    accepted = env.client.post(f"{RESULTS}/{request_id}/retry", json={"request_id": retry_id})
+    assert accepted.status_code == 202, accepted.text
+    assert accepted.json()["data"]["periods"]["before"]["task_status"] == "QUEUED"
+    runtime.failure = None
+    assert asyncio.run(worker.run_once())
+    saved = _result(env, retry_id)
+    assert saved["result_id"] == saved_id
+    assert saved["periods"]["before"]["source"] == "CREATED"
+    assert saved["periods"]["before"]["result_id"] == before_id
+    assert _result(env, request_id, status_code=422) == failed
+    assert _result(env, payload["request_id"]) == original
 
 
 def test_comparison_request_cannot_bind_to_row_being_merged(comparison_env, monkeypatch):

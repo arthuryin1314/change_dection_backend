@@ -99,6 +99,10 @@ def _legacy_submitted():
     }
 
 
+def _binding(**values):
+    return SimpleNamespace(before_source=None, after_source=None, **values)
+
+
 def _row(**overrides):
     now = datetime(2026, 9, 10, tzinfo=timezone.utc)
     values = {
@@ -162,6 +166,7 @@ def test_post_always_returns_202_and_schedules_new_task():
     row = _row()
     claim = SimpleNamespace(
         row=row,
+        binding=_binding(),
         should_start=True,
         request_conflict=False,
     )
@@ -212,9 +217,9 @@ def test_retry_legacy_submitted_inputs_requires_new_submission():
     client, _ = _client()
     failed = _row(status="FAILED", phase="FAILED", submitted_inputs=_legacy_submitted())
     with patch.object(
-        crud_results, "expire_request", new=AsyncMock(return_value=0),
+        crud_results, "expire_result", new=AsyncMock(),
     ), patch.object(
-        crud_results, "get_by_request", new=AsyncMock(return_value=failed),
+        crud_results, "get_request_submission", new=AsyncMock(return_value=(None, failed)),
     ), patch.object(
         submissions, "claim_submission", new=AsyncMock(),
     ) as claim:
@@ -233,8 +238,8 @@ def test_retry_requires_two_distinct_frozen_image_records():
     submitted = _submitted()
     submitted["after_image_id"] = submitted["before_image_id"]
     failed = _row(status="FAILED", phase="FAILED", submitted_inputs=submitted)
-    with patch.object(crud_results, "expire_request", new=AsyncMock(return_value=0)), patch.object(
-        crud_results, "get_by_request", new=AsyncMock(return_value=failed),
+    with patch.object(crud_results, "expire_result", new=AsyncMock()), patch.object(
+        crud_results, "get_request_submission", new=AsyncMock(return_value=(None, failed)),
     ):
         response = client.post(f"/api/change-results/{REQUEST_ID}/retry", json={"request_id": RETRY_ID})
 
@@ -244,7 +249,7 @@ def test_retry_requires_two_distinct_frozen_image_records():
 
 def test_post_replay_of_completed_request_still_returns_202():
     client, _ = _client()
-    binding = SimpleNamespace(
+    binding = _binding(
         change_result_id=41,
         request_fingerprint=submissions._request_fingerprint(
             CreateChangeResultRequest(**_payload())
@@ -265,9 +270,29 @@ def test_post_replay_of_completed_request_still_returns_202():
     assert response.json()["data"]["status"] == "SUCCEEDED"
 
 
-def test_post_replay_of_failed_request_returns_202_with_retry_details():
+@pytest.mark.parametrize(("method", "expected_status"), [("GET", 200), ("POST", 202)])
+def test_lookup_and_replay_use_the_sources_from_the_bound_result(monkeypatch, method, expected_status):
     client, _ = _client()
     binding = SimpleNamespace(
+        request_fingerprint=submissions._request_fingerprint(CreateChangeResultRequest(**_payload())),
+        before_source="WAITING", after_source="REUSED",
+    )
+    monkeypatch.setattr(crud_results, "has_request_record", AsyncMock(return_value=True))
+    monkeypatch.setattr(crud_results, "get_bound_submission", AsyncMock(return_value=(binding, _succeeded())))
+
+    if method == "GET":
+        response = client.get(f"/api/change-results/{REQUEST_ID}")
+    else:
+        response = client.post("/api/change-results", json=_payload())
+
+    assert response.status_code == expected_status, response.text
+    periods = response.json()["data"]["periods"]
+    assert [periods[period]["source"] for period in ("before", "after")] == ["WAITING", "REUSED"]
+
+
+def test_post_replay_of_failed_request_returns_202_with_retry_details():
+    client, _ = _client()
+    binding = _binding(
         change_result_id=41,
         request_fingerprint=submissions._request_fingerprint(
             CreateChangeResultRequest(**_payload())
@@ -299,7 +324,7 @@ def test_post_replay_of_failed_request_returns_202_with_retry_details():
 
 def test_post_replay_upgrades_matching_legacy_request_fingerprint():
     client, database = _client()
-    binding = SimpleNamespace(
+    binding = _binding(
         change_result_id=41,
         request_fingerprint="legacy:0123456789abcdef0123456789abcdef",
     )
@@ -375,12 +400,12 @@ def test_get_processing_includes_selection_and_period_progress():
     )
     with patch.object(
         crud_results,
-        "expire_request",
-        new=AsyncMock(return_value=0),
+        "expire_result",
+        new=AsyncMock(),
     ), patch.object(
         crud_results,
-        "get_by_request",
-        new=AsyncMock(return_value=row),
+        "get_request_submission",
+        new=AsyncMock(return_value=(None, row)),
     ):
         response = client.get(f"/api/change-results/{REQUEST_ID}")
 
@@ -398,8 +423,8 @@ def test_get_processing_includes_selection_and_period_progress():
 def test_get_registry_job_without_stage_uses_only_confirmed_progress(monkeypatch):
     client, _ = _client()
     row = _row(phase="ENSURING_BEFORE")
-    monkeypatch.setattr(crud_results, "expire_request", AsyncMock(return_value=0))
-    monkeypatch.setattr(crud_results, "get_by_request", AsyncMock(return_value=row))
+    monkeypatch.setattr(crud_results, "expire_result", AsyncMock())
+    monkeypatch.setattr(crud_results, "get_request_submission", AsyncMock(return_value=(None, row)))
     monkeypatch.setattr(results.crud_jobs, "get_classification_progress", AsyncMock(return_value={
         "before-result": results.crud_jobs.ClassificationProgress("PROCESSING", "RUNNING", None, None),
         "after-result": results.crud_jobs.ClassificationProgress("PROCESSING", "QUEUED", None, None),
@@ -433,24 +458,24 @@ def test_retry_expires_stale_request_before_checking_failed_state():
 
     async def expire(*_args, **_kwargs):
         order.append("expire")
-        return 1
 
     async def reload(*_args, **_kwargs):
         order.append("reload")
-        return failed if "expire" in order else stale
+        return None, failed if "expire" in order else stale
 
     claim = SimpleNamespace(
         row=_row(id=42, request_id=RETRY_ID),
+        binding=_binding(),
         should_start=True,
         request_conflict=False,
     )
     with patch.object(
         crud_results,
-        "expire_request",
+        "expire_result",
         new=AsyncMock(side_effect=expire),
     ), patch.object(
         crud_results,
-        "get_by_request",
+        "get_request_submission",
         new=AsyncMock(side_effect=reload),
     ), patch.object(
         submissions,
@@ -477,12 +502,12 @@ def test_get_other_users_request_returns_404():
     client, _ = _client(user_id=8)
     with patch.object(
         crud_results,
-        "expire_request",
-        new=AsyncMock(return_value=0),
+        "expire_result",
+        new=AsyncMock(),
     ), patch.object(
         crud_results,
-        "get_by_request",
-        new=AsyncMock(return_value=None),
+        "get_request_submission",
+        new=AsyncMock(return_value=(None, None)),
     ):
         response = client.get(f"/api/change-results/{REQUEST_ID}")
 
@@ -577,7 +602,7 @@ def test_history_detail_returns_optional_grid_without_expiring_task(model_id):
         new=AsyncMock(return_value={row.id: model_id is not None}),
     ), patch.object(
         crud_results,
-        "expire_request",
+        "expire_result",
         new=AsyncMock(),
     ) as expire:
         response = client.get("/api/change-results/history/41")
