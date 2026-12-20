@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -9,14 +10,34 @@ from model_worker.runtime import DockerRuntime
 from rs_runner import run
 from rs_runner.alignment import NoCommonValidPixelsError
 from schemas.model_manifest import ModelManifest
-from services.binary_artifacts import (
+from services.binary_change.artifacts import (
     BinaryArtifactError,
     binary_artifact_path,
+    binary_storage_root,
     is_binary_artifact_reusable,
     persist_binary_artifact,
 )
 from tests.support.model_package_fixtures import change_manifest
 from tests.support.rasters import ComparePair, write_raster
+
+
+@pytest.mark.parametrize("relative_root", [None, "relative-artifacts"])
+def test_binary_storage_root_resolves_relative_to_backend(monkeypatch, tmp_path, relative_root):
+    monkeypatch.chdir(tmp_path)
+    backend_root = Path(__file__).resolve().parents[2]
+    if relative_root is None:
+        monkeypatch.delenv("CHANGE_RESULT_ARTIFACT_DIR", raising=False)
+        expected = backend_root / "uploads" / "change_result_artifacts" / "binary-change"
+    else:
+        monkeypatch.setenv("CHANGE_RESULT_ARTIFACT_DIR", relative_root)
+        expected = backend_root / "relative-artifacts" / "binary-change"
+    assert binary_storage_root() == expected
+
+
+def test_binary_storage_root_respects_absolute_config(monkeypatch, tmp_path):
+    monkeypatch.setenv("CHANGE_RESULT_ARTIFACT_DIR", str(tmp_path / "results"))
+
+    assert binary_storage_root() == tmp_path / "results" / "binary-change"
 
 
 @pytest.fixture

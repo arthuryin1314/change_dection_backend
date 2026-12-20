@@ -21,8 +21,8 @@ from models.system_models import SystemModelVersion
 from rs_runner import PAIRED_INPUT_FAILURES
 from rs_runner.alignment import ALIGNMENT_VALIDATION_FAILED, AlignmentValidationError
 from schemas.model_manifest import ModelManifest
-from services.binary_artifacts import BinaryArtifactError, persist_binary_artifact
-from services.binary_artifacts import binary_storage_root as configured_binary_storage_root
+from services.binary_change.artifacts import BinaryArtifactError, persist_binary_artifact
+from services.binary_change.artifacts import binary_storage_root as configured_binary_storage_root
 from services.identification.generation import _metadata
 from utils.gis.classification_storage import AtomicClassificationWriter, RasterGrid
 from utils.gis.classification_area import summarize_classification_area_m2

@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.image import records as crud_images
 from crud.resource.cleanup import try_asset_record_lock
-from services.binary_artifacts import binary_storage_root
+from services.binary_change.artifacts import binary_storage_root
 from services.image import storage
 from services.image.errors import WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError
 from utils.gis.geoserver import delete_geotiff_layer

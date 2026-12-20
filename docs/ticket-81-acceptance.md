@@ -28,8 +28,8 @@ $env:PYTHONUTF8 = '1'
     tests/test_model_deletion_references_postgres.py `
     tests/test_inference_worker.py `
     tests/change/test_change_registry_workflow.py `
-    tests/test_binary_change_tasks.py `
-    tests/test_binary_worker.py -q
+    tests/binary_change/test_binary_change_tasks.py `
+    tests/binary_change/test_binary_worker.py -q
 if ($LASTEXITCODE -ne 0) { throw '#81 后端隔离验收失败' }
 ```
 

@@ -43,7 +43,8 @@ class BinaryAreaSummary(TypedDict):
 
 def binary_storage_root() -> Path:
     root = Path(os.environ.get("CHANGE_RESULT_ARTIFACT_DIR", "uploads/change_result_artifacts"))
-    return (Path(__file__).resolve().parents[1] / root / "binary-change").resolve()
+    backend_root = Path(__file__).resolve().parents[2]
+    return (backend_root / root / "binary-change").resolve()
 
 
 def binary_artifact_path(root: Path, result_id: str | int) -> Path:

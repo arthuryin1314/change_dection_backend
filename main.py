@@ -23,7 +23,7 @@ from router.identification import segment
 from router import ml_models
 from router.identification import results as identification_results
 from router.change import routes as change_results
-from router import binary_change_tasks
+from router.binary_change import routes as binary_change_tasks
 from crud.change import results as change_result_crud
 from services.identification.lifecycle import recover_expired_processing_results
 from services.sms.verification import SmsVerificationService

@@ -7,7 +7,6 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, PositiveInt
 from rasterio.errors import RasterioError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,12 +17,13 @@ from config.db_config import get_db
 from models.binary_change_results import BinaryChangeResult
 from models.inference_jobs import InferenceJob
 from models.users import User
-from services.binary_artifacts import (
+from schemas.binary_change.contracts import CreateBinaryChangeTask
+from services.binary_change.artifacts import (
     binary_artifact_path, binary_storage_root, render_binary_preview, summarize_binary_areas,
 )
-from services.binary_change_report import BinaryReportSourceError, build_binary_change_report
-from services.binary_change_tasks import get_reusable_artifact, submit_binary_task
-from services.binary_change_vector_export import export_binary_change_vector
+from services.binary_change.report import BinaryReportSourceError, build_binary_change_report
+from services.binary_change.tasks import get_reusable_artifact, submit_binary_task
+from services.binary_change.vector_export import export_binary_change_vector
 from utils.security.get_user_by_token import get_current_user
 from utils.inference_failures import inference_failure_message
 from utils.gis.raster_vector_export import VectorFormat
@@ -37,12 +37,6 @@ logger = logging.getLogger(__name__)
 _vector_export_semaphore = asyncio.Semaphore(1)
 _MISSING_RASTER = "缺少原始结果栅格，无法导出矢量"
 _UNAVAILABLE_RASTER = "二值变化检测结果文件缺失或损坏，请重新提交"
-
-
-class CreateBinaryChangeTask(BaseModel):
-    before_image_id: PositiveInt
-    after_image_id: PositiveInt
-    model_id: PositiveInt
 
 
 def _owner_tasks(user_id: int):

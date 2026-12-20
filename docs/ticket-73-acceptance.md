@@ -90,7 +90,7 @@ Invoke-Inference
 - 对同一逻辑模型准备权重、阈值都能区分的两个可用版本。选 V1 并提交一组新输入，选 V2 后再提交同一组。两个任务 ID 应不同。分别执行 Worker 后，两个结果的 `source.model.version_id` 与 `threshold` 应各自对应提交时的版本。#72 的 HANet 和 Changer 是两个独立模型，阈值均为 0.5。要复现切换恰好发生在提交事务中间的情况，以及运行中切换、并发重算和清理失败，请运行下面的受控验收。
 
 ```powershell
-& $py -X utf8 scripts/verify_torch_free_backend.py tests/test_binary_change_tasks.py tests/test_binary_worker.py tests/test_binary_artifacts.py -q
+& $py -X utf8 scripts/verify_torch_free_backend.py tests/binary_change/test_binary_change_tasks.py tests/binary_change/test_binary_worker.py tests/binary_change/test_binary_artifacts.py -q
 ```
 
 ## 收尾

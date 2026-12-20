@@ -217,7 +217,7 @@ def test_concurrent_requests_share_one_task_before_during_and_after_container_ru
 
 def test_production_switch_while_version_is_pinned_but_task_is_not_written(inference_env, monkeypatch):
     from router import ml_models
-    from services import binary_change_tasks
+    from services.binary_change import tasks as binary_change_tasks
 
     env = inference_env
     v1 = register_binary(env)

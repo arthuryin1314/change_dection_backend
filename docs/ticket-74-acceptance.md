@@ -88,7 +88,7 @@ DeepLabV3+ 使用同日、同内容的两个独立影像记录完成分类对比
 若手边没有旧数据，可在后端根目录运行以下回归。脚本自行创建并清理临时数据库，覆盖旧矩阵、本人历史、像素颜色、模型版本切换和分类空间互换。
 
 ```powershell
-& 'E:/anaconda3/envs/change-detection-web/python.exe' -X utf8 scripts/verify_torch_free_backend.py tests/test_binary_change_tasks.py tests/change/test_change_registry_workflow.py -q
+& 'E:/anaconda3/envs/change-detection-web/python.exe' -X utf8 scripts/verify_torch_free_backend.py tests/binary_change/test_binary_change_tasks.py tests/change/test_change_registry_workflow.py -q
 ```
 
 ### CGCS2000 真实影像对齐回归

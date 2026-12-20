@@ -120,8 +120,8 @@ def verify_raster(path, variant, *, require_same_bytes=True):
 async def seed_saved_results(db, user_id, records, directory):
     """Use the disposable server's database session and normal result identity."""
     from models.system_models import SystemModel, SystemModelVersion
-    from services.binary_artifacts import binary_storage_root, persist_binary_artifact
-    from services.binary_change_tasks import submit_binary_task
+    from services.binary_change.artifacts import binary_storage_root, persist_binary_artifact
+    from services.binary_change.tasks import submit_binary_task
     from tests.support.model_package_fixtures import change_manifest
 
     model = SystemModel(model_type="change-detection", model_name=MODEL_NAME)

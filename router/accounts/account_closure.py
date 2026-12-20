@@ -3,9 +3,9 @@ from starlette import status
 
 from crud.accounts.users import delete_user as delete_user_record
 from crud.accounts.users import get_user_by_id
+from crud.binary_change.tasks import binary_result_ids_for_owner, has_unfinished_binary_tasks
 from services.image import lifecycle
 from services.resource import cleanup
-from services.binary_change_tasks import binary_result_ids_for_owner, has_unfinished_binary_tasks
 
 
 async def close_account(db, user_id: int) -> dict:

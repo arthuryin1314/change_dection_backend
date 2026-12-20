@@ -16,7 +16,7 @@ from models.system_models import SystemModel, SystemModelVersion
 from models.users import User
 from services.resource import cleanup
 from schemas.model_manifest import ModelManifest
-from services.binary_artifacts import binary_storage_root, is_binary_artifact_reusable
+from services.binary_change.artifacts import binary_storage_root, is_binary_artifact_reusable
 from utils.content_hash import resolve_content_sha256
 
 
@@ -82,19 +82,6 @@ async def get_reusable_artifact(row: BinaryChangeResult) -> BinaryArtifactMetada
     ):
         return artifact
     return None
-
-
-async def has_unfinished_binary_tasks(db: AsyncSession, user_id: int) -> bool:
-    task_id = await db.scalar(select(InferenceJob.id).join(
-        BinaryChangeResult, BinaryChangeResult.id == InferenceJob.binary_result_id,
-    ).where(
-        BinaryChangeResult.user_id == user_id, InferenceJob.finished_at.is_(None),
-    ).limit(1))
-    return task_id is not None
-
-
-async def binary_result_ids_for_owner(db: AsyncSession, user_id: int) -> tuple[str, ...]:
-    return tuple(await db.scalars(select(BinaryChangeResult.id).where(BinaryChangeResult.user_id == user_id)))
 
 
 async def submit_binary_task(
