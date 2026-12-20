@@ -41,6 +41,8 @@
 
 [#39 公共工具、账号和短信的迁移记录](../evidence/spec-17/common-account-sms/README.md)列出测试的新路径和专项验证结果。
 
+[#40 识别、对比、二值、历史归位](../evidence/spec-17/detection-modules/README.md)列出源码和测试路径对照、接口兼容性、任务租约与定时恢复的验证结果。
+
 [#43 影像提交与清理恢复](../evidence/spec-17/image-commit-recovery/README.md)记录提交回执丢失、清理重试和旧记录兼容的验证结果。
 
 [#44 影像与资源清理归位](../evidence/spec-17/image-resource/README.md)列出影像和资源测试的新路径、清单对照与启动恢复验证。
