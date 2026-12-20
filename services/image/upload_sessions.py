@@ -4,6 +4,7 @@ import os
 import re
 import shutil
 import time
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import BinaryIO
@@ -21,6 +22,7 @@ UPLOAD_TTL_SECONDS = 24 * 60 * 60
 TMP_CLEANUP_INTERVAL_SECONDS = 60 * 60
 _UPLOAD_ID_RE = re.compile(r"^[0-9a-fA-F]{32}$")
 REPLACED_ASSET_FIELDS = ("old_tif_path", "old_layer_name", "old_boundary_paths")
+_CHUNK_PART_SUFFIX = ".part"
 _tmp_cleanup_task: asyncio.Task | None = None
 
 
@@ -54,17 +56,28 @@ def load_session(upload_id: str) -> dict:
         raise RuntimeError("上传会话损坏") from exc
 
 
-def list_uploaded_chunks(upload_id: str) -> list[int]:
-    chunks_dir = session_dir(upload_id) / CHUNKS_DIR_NAME
+def _chunk_path(chunks_dir: Path, index: int) -> Path:
+    return chunks_dir / f"{index}{_CHUNK_PART_SUFFIX}"
+
+
+def _list_uploaded_chunks(chunks_dir: Path) -> list[int]:
     if not chunks_dir.exists():
         return []
-    return sorted(int(path.stem) for path in chunks_dir.glob("*.part") if path.stem.isdigit())
+    return sorted(int(path.stem) for path in chunks_dir.glob(f"*{_CHUNK_PART_SUFFIX}") if path.stem.isdigit())
+
+
+def require_uploaded_chunks(upload_id: str, total_chunks: int) -> list[Path]:
+    chunks_dir = session_dir(upload_id) / CHUNKS_DIR_NAME
+    required = list(range(total_chunks))
+    if _list_uploaded_chunks(chunks_dir) != required:
+        raise WorkflowInputError("上传分片不完整")
+    return [_chunk_path(chunks_dir, index) for index in required]
 
 
 def _session_snapshot(upload_id: str, meta: dict) -> dict:
     return {
         "upload_id": upload_id,
-        "uploaded_chunks": list_uploaded_chunks(upload_id),
+        "uploaded_chunks": _list_uploaded_chunks(session_dir(upload_id) / CHUNKS_DIR_NAME),
         "total_chunks": meta["total_chunks"],
     }
 
@@ -127,7 +140,7 @@ async def save_upload_chunk(
     )
     chunks_dir = session_dir(upload_id) / CHUNKS_DIR_NAME
     chunks_dir.mkdir(parents=True, exist_ok=True)
-    part_path = chunks_dir / f"{chunk_index}.part"
+    part_path = _chunk_path(chunks_dir, chunk_index)
     temp_path = chunks_dir / f".{chunk_index}.{uuid4().hex}.tmp"
     written = 0
     try:
@@ -175,6 +188,19 @@ def session_has_pending_assets(meta: dict) -> bool:
     return meta.get("status") in {"prepared", "completing"} or any(
         meta.get(field) for field in REPLACED_ASSET_FIELDS
     )
+
+
+def iter_upload_session_ids() -> Iterator[str]:
+    for meta_file in TMP_UPLOAD_DIR.glob(f"*/{SESSION_META_FILE}"):
+        yield meta_file.parent.name
+
+
+def has_completion_lock(upload_id: str) -> bool:
+    return (session_dir(upload_id) / COMPLETE_LOCK_FILE).exists()
+
+
+def clear_completion_lock(upload_id: str) -> None:
+    (session_dir(upload_id) / COMPLETE_LOCK_FILE).unlink(missing_ok=True)
 
 
 def cleanup_expired_tmp_uploads() -> None:

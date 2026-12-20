@@ -22,9 +22,9 @@ class FakeDatabase:
 
 
 class FakeImageRepository:
-    def __init__(self, image, single_deletion, bulk_deletion):
+    def __init__(self, image, bulk_deletion, *, retained_paths=()):
         self.image = image
-        self.single_deletion = single_deletion
+        self.retained_paths = set(retained_paths)
         self.bulk_deletion = bulk_deletion
 
     async def get_image_by_id(self, db, image_id, user_id, *, lock=False):
@@ -32,9 +32,9 @@ class FakeImageRepository:
             return self.image
         return None
 
-    async def delete_image_with_files(self, db, image_id, user_id):
+    async def delete_image(self, db, image):
+        assert image is self.image
         db.pending_image_deletion = True
-        return self.single_deletion
 
     async def delete_images_by_user_with_files(self, db, user_id):
         db.pending_image_deletion = True
@@ -42,7 +42,7 @@ class FakeImageRepository:
 
     async def referenced_assets(self, db, paths, layers):
         if db.committed and db.pending_image_deletion:
-            return set(), set()
+            return paths.intersection(self.retained_paths), set()
         return paths.intersection(self.bulk_deletion["img_paths"] + self.bulk_deletion["boundary_paths"]), (
             layers.intersection(self.bulk_deletion["layer_names"])
         )
@@ -89,6 +89,7 @@ def _asset_environment(tmp_path):
         path.write_bytes(b"asset")
 
     boundary = SimpleNamespace(
+        id=1,
         shp_path=str(paths["shp"]),
         dbf_path=str(paths["dbf"]),
         prj_path=str(paths["prj"]),
@@ -105,11 +106,6 @@ def _asset_environment(tmp_path):
         str(paths["dbf"]),
         str(paths["prj"]),
     ]
-    single_deletion = {
-        "image_id": image.id,
-        "img_path": image.img_path,
-        "boundary_paths": boundary_paths,
-    }
     bulk_deletion = {
         "deleted_count": 1,
         "image_ids": [image.id],
@@ -117,12 +113,12 @@ def _asset_environment(tmp_path):
         "boundary_paths": boundary_paths,
         "layer_names": [image.layer_name],
     }
-    return paths, image, single_deletion, bulk_deletion
+    return paths, image, bulk_deletion
 
 
 def _install_system_seams(monkeypatch, repository, geoserver):
     monkeypatch.setattr(crud_images, "get_image_by_id", repository.get_image_by_id)
-    monkeypatch.setattr(crud_images, "delete_image_with_files", repository.delete_image_with_files)
+    monkeypatch.setattr(crud_images, "delete_image", repository.delete_image)
     monkeypatch.setattr(crud_images, "delete_images_by_user_with_files", repository.delete_images_by_user_with_files)
     monkeypatch.setattr(crud_images, "referenced_assets", repository.referenced_assets)
     monkeypatch.setattr(cleanup, "delete_geotiff_layer", geoserver.delete_layer)
@@ -130,9 +126,16 @@ def _install_system_seams(monkeypatch, repository, geoserver):
 
 def test_delete_image_cleans_all_assets_after_database_commit(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
-    paths, image, single_deletion, bulk_deletion = _asset_environment(tmp_path)
+    paths, image, bulk_deletion = _asset_environment(tmp_path)
+    other_path = paths["shp"].with_name("other.shp")
+    shared_path = paths["dbf"].with_name("shared.dbf")
+    other_path.write_bytes(b"other boundary")
+    shared_path.write_bytes(b"shared boundary")
+    image.boundary_files.append(SimpleNamespace(
+        id=2, shp_path=str(other_path), dbf_path=str(shared_path), prj_path=None,
+    ))
     db = FakeDatabase()
-    repository = FakeImageRepository(image, single_deletion, bulk_deletion)
+    repository = FakeImageRepository(image, bulk_deletion, retained_paths=[str(shared_path)])
     geoserver = FakeGeoServer(db)
     _install_system_seams(monkeypatch, repository, geoserver)
 
@@ -153,14 +156,16 @@ def test_delete_image_cleans_all_assets_after_database_commit(monkeypatch, tmp_p
     assert not paths["shp"].exists()
     assert not paths["dbf"].exists()
     assert not paths["prj"].exists()
+    assert not other_path.exists()
+    assert shared_path.read_bytes() == b"shared boundary"
     assert geoserver.deleted_layers == {image.layer_name}
 
 
 def test_cleanup_failure_is_successfully_retryable(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
-    paths, image, single_deletion, bulk_deletion = _asset_environment(tmp_path)
+    paths, image, bulk_deletion = _asset_environment(tmp_path)
     db = FakeDatabase()
-    repository = FakeImageRepository(image, single_deletion, bulk_deletion)
+    repository = FakeImageRepository(image, bulk_deletion)
     geoserver = FakeGeoServer(db)
     _install_system_seams(monkeypatch, repository, geoserver)
 
@@ -189,9 +194,9 @@ def test_prepare_user_image_deletion_does_not_clean_external_assets(
     tmp_path,
 ):
     monkeypatch.chdir(tmp_path)
-    paths, image, single_deletion, bulk_deletion = _asset_environment(tmp_path)
+    paths, image, bulk_deletion = _asset_environment(tmp_path)
     db = FakeDatabase()
-    repository = FakeImageRepository(image, single_deletion, bulk_deletion)
+    repository = FakeImageRepository(image, bulk_deletion)
     geoserver = FakeGeoServer(db)
     _install_system_seams(monkeypatch, repository, geoserver)
 
@@ -209,15 +214,14 @@ def test_prepare_user_image_deletion_does_not_clean_external_assets(
 
 def test_delete_image_rejects_assets_outside_upload_root(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
-    paths, image, single_deletion, bulk_deletion = _asset_environment(tmp_path)
+    paths, image, bulk_deletion = _asset_environment(tmp_path)
     outside_path = tmp_path / "outside" / "secret.tif"
     outside_path.parent.mkdir()
     outside_path.write_bytes(b"secret")
     image.img_path = str(outside_path)
-    single_deletion["img_path"] = image.img_path
 
     db = FakeDatabase()
-    repository = FakeImageRepository(image, single_deletion, bulk_deletion)
+    repository = FakeImageRepository(image, bulk_deletion)
     geoserver = FakeGeoServer(db)
     _install_system_seams(monkeypatch, repository, geoserver)
 
@@ -234,7 +238,7 @@ def test_delete_image_rejects_assets_outside_upload_root(monkeypatch, tmp_path):
 def test_recovery_removes_uncommitted_boundary_replacement(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", tmp_path / "uploads" / "tmp")
-    paths, image, single_deletion, bulk_deletion = _asset_environment(tmp_path)
+    paths, image, bulk_deletion = _asset_environment(tmp_path)
     new_dir = tmp_path / "uploads" / "shapefiles" / "new-boundary"
     new_dir.mkdir()
     new_paths = []
@@ -243,7 +247,7 @@ def test_recovery_removes_uncommitted_boundary_replacement(monkeypatch, tmp_path
         path.write_bytes(b"new")
         new_paths.append(str(path))
 
-    repository = FakeImageRepository(image, single_deletion, bulk_deletion)
+    repository = FakeImageRepository(image, bulk_deletion)
     monkeypatch.setattr(crud_images, "referenced_assets", repository.referenced_assets)
     operation_id = cleanup.prepare_cleanup(
         "replacement",
@@ -267,11 +271,11 @@ def test_recovery_removes_uncommitted_boundary_replacement(monkeypatch, tmp_path
 def test_completed_edit_retries_old_layer_cleanup(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", tmp_path / "uploads" / "tmp")
-    _, image, single_deletion, bulk_deletion = _asset_environment(tmp_path)
+    _, image, bulk_deletion = _asset_environment(tmp_path)
     db = FakeDatabase()
     db.committed = True
     geoserver = FakeGeoServer(db)
-    repository = FakeImageRepository(image, single_deletion, bulk_deletion)
+    repository = FakeImageRepository(image, bulk_deletion)
     _install_system_seams(monkeypatch, repository, geoserver)
 
     session = upload_sessions.begin_upload_session(

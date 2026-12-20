@@ -53,3 +53,24 @@
 - 审查发现表单改用依赖注入后，同一请求含多处错误时，表单错误可能先于认证和路径错误返回。新增的 `test_image_form_errors_preserve_authentication_and_path_priority` 三组参数均先失败。调整依赖顺序，并将编辑路径参数与表单一同解析后，缺少认证时先报 `Authorization`，已认证但路径和表单均无效时先报 `image_id`。对比基准和修复后的 8 组异常请求，HTTP 状态码及完整错误消息一致。
 - 在两个独立解释器中将 `DATABASE_URL` 指向不可用地址，比较 `json.dumps(app.openapi(), sort_keys=True)`。62 个路径、65 项操作和 29 个模式定义的序列化内容逐字节一致，SHA256 为 `9c857cdc7f5f993ea622d62dcefc32082bacc18a41c513cc2c5d59b8e10e3a28`。
 - 对迁移模块、直接调用方和相关测试执行 `python -m mypy --ignore-missing-imports --follow-imports=silent --explicit-package-bases --disable-error-code import-untyped` 和 `ruff check --ignore E402 --output-format concise`。两项检查仍返回非零。mypy 前后均有 55 条错误，按诊断内容和次数对照无新增。Ruff 从 6 条减至 4 条，保留 `main.py` 原有的 ORM 注册导入提示。
+
+## 分层复审后的四项修正
+
+本轮以 `06d462db` 为基准，沿用上面的 Web 环境和隔离库检查入口。
+
+| 范围 | 调整与验证 |
+| --- | --- |
+| 会话和恢复 | `upload_sessions` 提供会话遍历、完成锁检查与清除、有序分片路径。`resource/recovery` 仍先取事务锁、重读会话，再按 #43 核实提交结果并决定是否清锁。 |
+| 查询参数 | `schemas/image/contracts.py` 统一约束页码、每页数量、关键词和 `expected_sha256`。保留 `pageSize` 等外部参数名、默认值及认证顺序。 |
+| 边界记录 | 展示与编辑优先选择有路径且 ID 最小的记录。全部为空时复用 ID 最小的一条，没有记录时才新增。单图删除从已加锁的影像收集全部边界路径，校验和记录清理目标共用同一份清单。CRUD 只写入选定记录或删除已锁定记录。 |
+| 拍摄日期 | 表单按原有格式解析日期。服务先核实会话和重放结果，创建时还要保留分片及文件校验的错误顺序。无效日期不写入影像和边界资产。 |
+
+使用临时 Uvicorn、无头 Chrome 和真实隔离库复现了多条边界记录的问题。原先编辑返回成功后，页面仍展示第二条记录的 `source.shp`，新文件落在第一条空记录。修正后同样操作显示 `boundary.shp`，第一条仍为空，日期更新，旧文件移除，源影像保留。数据库回归另覆盖共享文件保留、全空记录复用和第二条记录路径越界时拒绝删除。联调使用本地临时脚本，未连接真实 GeoServer。
+
+### 本轮验证
+
+- 按前述命令重新收集 64 份测试文件，基准 863 项全部保留，最终 873 项。新增 [7 项 HTTP 用例](../../../tests/image/test_images_router.py)覆盖无效日期下的分片、MD5、TIFF 错误顺序和会话重放，新增 [3 项 PostgreSQL 用例](../../../tests/resource/test_image_commit_recovery_postgres.py)覆盖边界选择和删除。原单图删除用例补充多条边界和共享路径断言。
+- 复审期间执行 `--level all tests -q`，822 项通过、49 项跳过，用时 317.97 秒。跳过项包括 45 项真实 GPU 容器检查和 4 项外部正式模型包检查。
+- 复审后统一分片路径和单图删除清单，并补齐日期与文件同时出错的两组用例。最终执行 `--level daily tests -q`，427 项通过、446 项跳过。按上表「迁移后专项」的 PostgreSQL 命令复跑，29 项通过、68 项未选中。包括 #43 原有 14 项恢复用例。Web 启停、迁移及各轮隔离库清理通过。Chrome 再次验证取消、确认删除及提交后清理。最后调整后未重复全量。
+- OpenAPI 逐字节比较结果与上文相同。用临时 TestClient 脚本和基准对照 60 组请求的状态码及完整 JSON。54 组覆盖认证、分页、摘要、日期、上传和重放，另 6 组验证错误日期与 MD5 不符、不可读 TIFF、单片或多片 GeoTIFF 有无坐标系的组合。最初日期错误盖过文件错误，修正后 60 组均一致。仅创建时日期无效且分片齐全才使用 GDAL 只读查看分片，保留文件错误的优先级。正常上传仍在合并时一次性完成流式校验。
+- 对前述 35 份 Python 文件复跑静态检查。mypy 从 55 条降至 50 条，按诊断内容和次数比较无新增。Ruff 仍有 `main.py` 原有的 4 条导入提示，本轮改动的 10 份 Python 文件均通过 Ruff。服务层未发现导入 Router，本轮影像及资源 CRUD 未发现导入 Service。

@@ -4,6 +4,7 @@ import json
 import os
 import time
 from contextlib import asynccontextmanager
+from datetime import date
 from io import BytesIO
 from pathlib import Path
 
@@ -15,8 +16,9 @@ from models.images import BoundaryFile, Image
 from models.users import User
 from services.image import lifecycle
 from services.image import upload_sessions
-from services.image.errors import WorkflowConflictError
+from services.image.errors import WorkflowConflictError, WorkflowInputError
 from services.resource import cleanup, recovery
+from tests.support.accounts import VERIFIED_PHONE, authorization, login
 from tests.support.postgres import POSTGRES_MARKS
 
 
@@ -99,6 +101,109 @@ def _lose_confirmation(monkeypatch, db):
     monkeypatch.setattr(db, "commit", lost_confirmation)
 
 
+@pytest.mark.parametrize("has_populated_boundary,capture_date", [
+    (True, "Sat Aug 29 2026 00:00:00 GMT+0800 (China Standard Time)"),
+    (False, "2026-08-29T12:00:00+08:00"),
+])
+def test_boundary_edit_reuses_the_displayed_record_or_first_empty_record(
+    account_database, image_storage, has_populated_boundary, capture_date,
+):
+    client, _, _, sessions = account_database
+    headers = authorization(login(client, VERIFIED_PHONE))
+
+    async def exercise():
+        _, boundaries, _, _ = image_storage
+        user_id = await _owner(sessions)
+        image_id, _ = await _prepare_image(sessions, user_id, image_storage, has_boundary=False)
+        old_shp, shared_dbf, other_prj = [boundaries / name for name in ("old.shp", "shared.dbf", "other.prj")]
+        if has_populated_boundary:
+            for path in (old_shp, shared_dbf, other_prj):
+                path.write_bytes(b"existing boundary")
+
+        async with sessions.begin() as db:
+            empty = BoundaryFile(image_id=image_id)
+            db.add(empty)
+            await db.flush()
+            first_id = empty.id
+            selected = BoundaryFile(
+                image_id=image_id,
+                shp_path=str(old_shp) if has_populated_boundary else None,
+                dbf_path=str(shared_dbf) if has_populated_boundary else None,
+            )
+            db.add(selected)
+            await db.flush()
+            second_id = selected.id
+            if has_populated_boundary:
+                unused = BoundaryFile(image_id=image_id, dbf_path=str(shared_dbf), prj_path=str(other_prj))
+                db.add(unused)
+                await db.flush()
+                unused_id = unused.id
+
+        endpoint = f"/api/images/{image_id}"
+        before = client.get(endpoint, headers=headers)
+        assert before.status_code == 200, before.text
+        assert before.json()["data"]["shp_path"] == ("old.shp" if has_populated_boundary else None)
+
+        edited = client.put(endpoint, headers=headers, data={"captureDate": capture_date}, files=[
+            ("boundaryFiles", item) for item in _boundary_upload()
+        ])
+        assert edited.status_code == 200, edited.text
+        assert edited.json()["data"]["capture_date"] == "2026-08-29"
+        assert edited.json()["data"]["shp_path"] == "boundary.shp"
+        await recovery.recover_cleanup_operations(sessions)
+
+        after = client.get(endpoint, headers=headers)
+        assert after.status_code == 200, after.text
+        assert after.json()["data"]["shp_path"] == "boundary.shp"
+
+        async with sessions() as db:
+            image = await crud_images.get_image_by_id(db, image_id, user_id)
+            assert image.capture_date == date(2026, 8, 29)
+            by_id = {row.id: row for row in image.boundary_files}
+            assert set(by_id) == ({first_id, second_id, unused_id} if has_populated_boundary else {first_id, second_id})
+            edited = by_id[second_id if has_populated_boundary else first_id]
+            for path in (edited.shp_path, edited.dbf_path, edited.prj_path):
+                assert Path(path).read_bytes() == b"new boundary"
+            empty = by_id[first_id if has_populated_boundary else second_id]
+            assert (empty.shp_path, empty.dbf_path, empty.prj_path) == (None, None, None)
+            if has_populated_boundary:
+                unused = by_id[unused_id]
+                assert (unused.shp_path, unused.dbf_path, unused.prj_path) == (None, str(shared_dbf), str(other_prj))
+
+        if has_populated_boundary:
+            assert not old_shp.exists()
+            assert shared_dbf.read_bytes() == b"existing boundary"
+            assert other_prj.read_bytes() == b"existing boundary"
+
+    asyncio.run(exercise())
+
+
+def test_delete_rejects_an_outside_path_in_any_boundary_record(account_database, image_storage, tmp_path):
+    _, _, _, sessions = account_database
+
+    async def exercise():
+        _, _, journals, _ = image_storage
+        user_id = await _owner(sessions)
+        image_id, assets = await _prepare_image(sessions, user_id, image_storage)
+        outside = tmp_path / "outside.shp"
+        outside.write_bytes(b"outside boundary")
+        async with sessions.begin() as db:
+            db.add(BoundaryFile(image_id=image_id, shp_path=str(outside)))
+
+        async with sessions() as db:
+            with pytest.raises(WorkflowInputError, match="影像资产路径不在 uploads 目录内"):
+                await lifecycle.delete_image(db, user_id, image_id)
+
+        async with sessions() as db:
+            image = await crud_images.get_image_by_id(db, image_id, user_id)
+            assert image is not None and len(image.boundary_files) == 2
+        assert outside.read_bytes() == b"outside boundary"
+        assert all(path.is_file() for path in assets)
+        assert not list(journals.glob("*.json"))
+
+    asyncio.run(exercise())
+
+
 def test_delete_with_lost_commit_confirmation_keeps_recoverable_cleanup(
     account_database, image_storage, monkeypatch,
 ):
@@ -149,7 +254,7 @@ def test_create_with_lost_commit_confirmation_preserves_current_assets(
         images, boundaries, _, layers = image_storage
         user_id = await _owner(sessions)
         upload_id = await _upload(user_id)
-        args = (user_id, upload_id, "river", 10, "2026-01-01", "satellite", "tif", "3206")
+        args = (user_id, upload_id, "river", 10, date(2026, 1, 1), "satellite", "tif", "3206")
         async with sessions() as db:
             _lose_confirmation(monkeypatch, db)
             with pytest.raises(OSError, match="commit confirmation lost"):
@@ -231,7 +336,7 @@ def test_expiry_and_recovery_defer_an_inflight_upload_then_retry_rollback_cleanu
                 monkeypatch.setattr(db, "commit", rollback_in_commit)
                 with pytest.raises(OSError, match="commit interrupted before sending"):
                     await lifecycle.create_image(
-                        db, user_id, upload_id, "river", 10, "2026-01-01", "satellite", "tif", "3206",
+                        db, user_id, upload_id, "river", 10, date(2026, 1, 1), "satellite", "tif", "3206",
                         _boundary_upload(),
                     )
 
@@ -424,7 +529,7 @@ def test_superseded_upload_cannot_reapply_an_older_tiff(
         async def complete_first_upload(db):
             if operation == "create":
                 return await lifecycle.create_image(
-                    db, user_id, upload_id, "river", 10, "2026-01-01", "satellite", "tif", "3206",
+                    db, user_id, upload_id, "river", 10, date(2026, 1, 1), "satellite", "tif", "3206",
                     _boundary_upload(),
                 )
             return await lifecycle.edit_image(
@@ -502,7 +607,7 @@ def test_failed_asset_write_retries_files_that_cannot_be_removed_immediately(
             async with sessions() as db:
                 with pytest.raises(OSError, match="cannot read TIFF bounds|boundary write interrupted"):
                     await lifecycle.create_image(
-                        db, user_id, upload_id, "river", 10, "2026-01-01", "satellite", "tif", "3206", boundary_files,
+                        db, user_id, upload_id, "river", 10, date(2026, 1, 1), "satellite", "tif", "3206", boundary_files,
                     )
             assert list(journals.glob("*.json"))
 

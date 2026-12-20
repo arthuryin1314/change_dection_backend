@@ -2,11 +2,25 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Annotated, List, Optional
 
-from fastapi import File, Form, UploadFile
+from fastapi import File, Form, Query, UploadFile
 from pydantic import BaseModel, Field, ConfigDict
+
+from utils.date_parser import parse_capture_date
 
 
 UploadChunk = Annotated[UploadFile, File(alias="chunk")]
+ImagePageNumber = Annotated[int, Query(ge=1)]
+ImagePageSize = Annotated[int, Query(ge=1, le=100, alias="pageSize")]
+ImageKeyword = Annotated[str | None, Query(max_length=100)]
+ExpectedImageSha256 = Annotated[str | None, Query(min_length=64, max_length=64, pattern=r"^[0-9a-f]{64}$")]
+
+
+def _parse_capture_date(value: str) -> date | ValueError:
+    try:
+        return parse_capture_date(value)
+    except ValueError as error:
+        # The workflow checks any prior submission before surfacing a date error.
+        return error
 
 
 @dataclass
@@ -20,6 +34,10 @@ class ImageCreateForm:
     region_code: Annotated[str, Form(alias="regionCode")]
     boundary_files: Annotated[list[UploadFile], File(alias="boundaryFiles")]
 
+    @property
+    def parsed_capture_date(self) -> date | ValueError:
+        return _parse_capture_date(self.capture_date)
+
 
 @dataclass
 class ImageEditForm:
@@ -32,6 +50,10 @@ class ImageEditForm:
     image_type: Annotated[str | None, Form(alias="imageType")] = None
     region_code: Annotated[str | None, Form(alias="regionCode")] = None
     boundary_files: Annotated[list[UploadFile] | None, File(alias="boundaryFiles")] = None
+
+    @property
+    def parsed_capture_date(self) -> date | ValueError | None:
+        return _parse_capture_date(self.capture_date) if self.capture_date else None
 
 
 class ImageCreate(BaseModel):

@@ -129,14 +129,13 @@ async def recover_cleanup_operations(session_factory) -> None:
         except Exception:
             logger.exception("影像清理记录待恢复 operation_id=%s", path.stem)
 
-    for meta_file in upload_sessions.TMP_UPLOAD_DIR.glob(
-        f"*/{upload_sessions.SESSION_META_FILE}"
-    ):
-        upload_id = meta_file.parent.name
+    for upload_id in upload_sessions.iter_upload_session_ids():
         try:
             meta = upload_sessions.load_session(upload_id)
-            lock_file = meta_file.parent / upload_sessions.COMPLETE_LOCK_FILE
-            if not upload_sessions.session_has_pending_assets(meta) and not lock_file.exists():
+            if not (
+                upload_sessions.session_has_pending_assets(meta)
+                or upload_sessions.has_completion_lock(upload_id)
+            ):
                 continue
             async with session_factory() as db:
                 if not await try_asset_record_lock(db, upload_id):
@@ -151,7 +150,7 @@ async def recover_cleanup_operations(session_factory) -> None:
                     except WorkflowConflictError:
                         pass
                 if meta["status"] not in {"prepared", "completing"}:
-                    lock_file.unlink(missing_ok=True)
+                    upload_sessions.clear_completion_lock(upload_id)
         except (WorkflowConflictError, WorkflowNotFoundError):
             continue
         except Exception:

@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
+import numpy as np
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -21,6 +22,7 @@ from router.image import routes as images
 from services.image import lifecycle as workflow
 from services.image import upload_sessions
 from services.resource import cleanup
+from tests.support.rasters import write_raster
 from utils.security.get_user_by_token import get_current_user
 from utils.content_hash import ContentHash
 from utils.web.exception_handler import register_exception_handlers
@@ -274,31 +276,113 @@ def test_upload_chunk_is_reported_when_the_session_is_resumed():
         assert client.post("/api/images/uploads", json=payload).json()["data"] == response.json()["data"]
 
 
-def test_create_image_accepts_the_new_multipart_contract():
-    client = _make_client()
-    files = [
+def _image_upload_form(upload_id, capture_date):
+    return {
+        "uploadId": upload_id,
+        "imageName": "河流影像",
+        "resolution": "10",
+        "captureDate": capture_date,
+        "satellite": "高分一号",
+        "imageType": "多光谱",
+        "regionCode": "330100",
+    }, [
         ("boundaryFiles", ("river.shp", b"shp", "application/octet-stream")),
         ("boundaryFiles", ("river.dbf", b"dbf", "application/octet-stream")),
         ("boundaryFiles", ("river.prj", b"prj", "application/octet-stream")),
     ]
+
+
+def test_create_image_accepts_the_new_multipart_contract():
+    client = _make_client()
+    data, files = _image_upload_form("a" * 32, "2026-08-29")
 
     with patch.object(
         workflow,
         "create_image",
         new=AsyncMock(return_value=_image()),
     ):
-        response = client.post("/api/images", data={
-            "uploadId": "a" * 32,
-            "imageName": "河流影像",
-            "resolution": "10",
-            "captureDate": "2026-08-29",
-            "satellite": "高分一号",
-            "imageType": "多光谱",
-            "regionCode": "330100",
-        }, files=files)
+        response = client.post("/api/images", data=data, files=files)
 
     assert response.status_code == 200
     assert response.json()["data"]["image_name"] == "河流影像"
+
+
+@pytest.mark.parametrize("chunks_present,md5_matches,tif_readable,expected_status,expected_detail", [
+    (False, True, True, 422, "上传分片不完整"),
+    (True, True, True, 422, "capture_date 格式不正确，支持 YYYY-MM-DD 或 JS Date 字符串"),
+    (True, False, False, 422, "上传文件 MD5 或大小校验失败"),
+    (True, True, False, 500, "影像处理失败，请稍后重试"),
+])
+def test_create_invalid_capture_date_does_not_write_assets(
+    tmp_path, monkeypatch, chunks_present, md5_matches, tif_readable, expected_status, expected_detail,
+):
+    images_dir = tmp_path / "images"
+    shapes_dir = tmp_path / "shapefiles"
+    images_dir.mkdir()
+    shapes_dir.mkdir()
+    monkeypatch.setattr(cleanup, "IMAGE_DIR", images_dir)
+    monkeypatch.setattr(cleanup, "SHAPEFILE_DIR", shapes_dir)
+    monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", tmp_path / "tmp")
+    if tif_readable:
+        raster = write_raster(tmp_path / "readable.tif", np.zeros((1, 2, 2), dtype=np.uint8)).read_bytes()
+    else:
+        raster = b"abcd"
+    chunk_size = (len(raster) + 1) // 2
+    file_hash = hashlib.md5(raster).hexdigest() if md5_matches else "0" * 32
+    session = upload_sessions.begin_upload_session(
+        7, file_name="river.tif", file_size=len(raster), chunk_size=chunk_size, total_chunks=2, file_hash=file_hash,
+    )
+    upload_id = session["upload_id"]
+    if chunks_present:
+        for index, chunk in enumerate((raster[:chunk_size], raster[chunk_size:])):
+            asyncio.run(upload_sessions.save_upload_chunk(7, upload_id, index, BytesIO(chunk)))
+
+    asset_writes = []
+    open_path = Path.open
+
+    def track_open(path, mode="r", *args, **kwargs):
+        if mode == "wb" and (path.is_relative_to(images_dir) or path.is_relative_to(shapes_dir)):
+            asset_writes.append(path)
+        return open_path(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", track_open)
+    data, files = _image_upload_form(upload_id, "无效日期")
+    response = _make_client().post("/api/images", data=data, files=files)
+
+    assert response.status_code == expected_status
+    assert response.json()["detail"] == expected_detail
+    assert upload_sessions.load_session(upload_id)["status"] == "uploading"
+    assert asset_writes == []
+
+
+@pytest.mark.parametrize("method,path,operation,status,result_image_id,expected_status", [
+    ("POST", "/api/images", "create", "completed", 1, 200),
+    ("PUT", "/api/images/1", "edit:1", "completing", 1, 200),
+    ("POST", "/api/images", "create", "completing", None, 409),
+])
+def test_invalid_capture_date_does_not_preempt_upload_recovery(
+    tmp_path, monkeypatch, method, path, operation, status, result_image_id, expected_status,
+):
+    monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", tmp_path / "tmp")
+    session = upload_sessions.begin_upload_session(
+        7, file_name="river.tif", file_size=4, chunk_size=4, total_chunks=1, file_hash="0" * 32,
+    )
+    upload_id = session["upload_id"]
+    meta = upload_sessions.load_session(upload_id)
+    meta.update(status=status, operation=operation, result_image_id=result_image_id)
+    upload_sessions.save_session(upload_id, meta)
+    monkeypatch.setattr(crud_images, "get_image_by_id", AsyncMock(return_value=_image()))
+
+    data, files = _image_upload_form(upload_id, "无效日期")
+    response = _make_client().request(method, path, data=data, files=files)
+
+    assert response.status_code == expected_status
+    if result_image_id is None:
+        assert response.json()["detail"] == "上传会话的提交结果待核实"
+        assert upload_sessions.load_session(upload_id)["status"] == "completing"
+    else:
+        assert response.json()["data"]["id"] == result_image_id
+        assert upload_sessions.load_session(upload_id)["status"] == "completed"
 
 
 @pytest.mark.parametrize("method,path,data,authenticated,expected_field", [
@@ -335,6 +419,7 @@ def test_edit_image_accepts_metadata_without_a_new_tif():
     assert response.status_code == 200
     assert response.json()["data"]["image_name"] == "新名称"
     assert edit.await_args.args[3] is None
+    assert edit.await_args.args[6] is None
     assert edit.await_args.args[-1] is None
 
 
@@ -426,7 +511,8 @@ def test_merge_tif_calculates_sha256_while_joining_chunks():
             (chunks / "1.part").write_bytes(b"secondchunk")
             meta = upload_sessions.load_session(upload_id)
 
-            path, bbox, content_hash = workflow._merge_tif(upload_id, meta)
+            chunk_paths = upload_sessions.require_uploaded_chunks(upload_id, meta["total_chunks"])
+            path, bbox, content_hash = workflow._merge_tif(meta, chunk_paths)
 
         assert path.read_bytes() == payload
         assert bbox == [1, 2, 3, 4]
@@ -540,7 +626,7 @@ def test_create_recovers_a_committed_result_from_a_completing_session():
                 upload_id,
                 "河流影像",
                 10,
-                "2026-08-29",
+                date(2026, 8, 29),
                 "高分一号",
                 "多光谱",
                 "330100",
@@ -631,13 +717,15 @@ def test_edit_persists_old_resource_cleanup_before_commit():
             file_size=4,
             chunk_size=4,
             total_chunks=1,
-            file_hash="0" * 32,
+            file_hash="e2fc714c4727ee9395f324cd2e7f331f",
         )
         upload_id = session["upload_id"]
+        asyncio.run(upload_sessions.save_upload_chunk(7, upload_id, 0, BytesIO(b"abcd")))
         image = _image()
         image.img_path = "uploads/images/old.tif"
         image.layer_name = "old-layer"
         image.boundary_files = [SimpleNamespace(
+            id=1,
             shp_path="uploads/shapefiles/old/boundary.shp",
             dbf_path="uploads/shapefiles/old/boundary.dbf",
             prj_path="uploads/shapefiles/old/boundary.prj",
@@ -708,8 +796,10 @@ def test_create_does_not_compensate_resources_after_commit_succeeds():
             file_size=4,
             chunk_size=4,
             total_chunks=1,
-            file_hash="0" * 32,
+            file_hash="e2fc714c4727ee9395f324cd2e7f331f",
         )
+        asyncio.run(upload_sessions.save_upload_chunk(7, session["upload_id"], 0, BytesIO(b"abcd")))
+
         async def commit_after_intent_is_durable():
             meta = upload_sessions.load_session(session["upload_id"])
             assert meta["status"] == "completing"
@@ -756,7 +846,7 @@ def test_create_does_not_compensate_resources_after_commit_succeeds():
                 session["upload_id"],
                 "河流影像",
                 10,
-                "2026-08-29",
+                date(2026, 8, 29),
                 "高分一号",
                 "多光谱",
                 "330100",

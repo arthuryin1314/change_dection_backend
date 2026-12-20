@@ -147,58 +147,38 @@ async def update_image_fields(db: AsyncSession, image: Image, updates: Dict[str,
 async def upsert_boundary_files(
     db: AsyncSession,
     image: Image,
+    boundary: BoundaryFile | None,
     file_prefix: Optional[str] = None,
     shp_path: Optional[str] = None,
     dbf_path: Optional[str] = None,
     prj_path: Optional[str] = None,
 ) -> BoundaryFile:
     """更新或创建边界文件记录，仅覆盖传入的路径字段"""
-    boundary = image.boundary_files[0] if image.boundary_files else None
-    if not boundary:
+    if boundary is None:
         boundary = BoundaryFile(image_id=image.id)
-        db.add(boundary)
+        image.boundary_files.append(boundary)
 
-    if file_prefix is not None:
-        boundary.file_prefix = file_prefix
-    if shp_path is not None:
-        boundary.shp_path = shp_path
-    if dbf_path is not None:
-        boundary.dbf_path = dbf_path
-    if prj_path is not None:
-        boundary.prj_path = prj_path
+    for key, value in (
+        ("file_prefix", file_prefix),
+        ("shp_path", shp_path),
+        ("dbf_path", dbf_path),
+        ("prj_path", prj_path),
+    ):
+        if value is not None:
+            setattr(boundary, key, value)
 
     await db.flush()
     await db.refresh(boundary)
     return boundary
 
 
-async def delete_image_with_files(db: AsyncSession, image_id: int, user_id: int) -> Optional[Dict[str, Any]]:
-    """删除当前用户影像及其边界文件记录，返回待清理的文件路径"""
-    image = await get_image_by_id(db, image_id, user_id)
-    if not image:
-        return None
-
-    boundary_paths: List[str] = []
-    for bf in image.boundary_files:
-        if bf.shp_path:
-            boundary_paths.append(bf.shp_path)
-        if bf.dbf_path:
-            boundary_paths.append(bf.dbf_path)
-        if bf.prj_path:
-            boundary_paths.append(bf.prj_path)
-
+async def delete_image(db: AsyncSession, image: Image) -> None:
+    """删除已加锁的影像及其边界记录。"""
     for bf in image.boundary_files:
         await db.delete(bf)
 
-    img_path = image.img_path
     await db.delete(image)
     await db.flush()
-
-    return {
-        "image_id": image_id,
-        "img_path": img_path,
-        "boundary_paths": boundary_paths,
-    }
 
 
 async def delete_images_by_user_with_files(db: AsyncSession, user_id: int) -> Dict[str, Any]:

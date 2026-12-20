@@ -3,22 +3,24 @@ import logging
 import re
 from contextlib import nullcontext
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
-from typing import BinaryIO
+from typing import BinaryIO, cast
 from uuid import uuid4
 
 from crud.image import records as crud_images
 from crud.resource.cleanup import try_asset_record_lock
+from models.images import BoundaryFile, Image
 from services.image import upload_sessions
 from services.image.errors import WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError
 from services.resource import cleanup, recovery
 from utils.content_hash import ContentHash
-from utils.date_parser import parse_capture_date
 from utils.gis.geoserver import (
     GEOSERVER_URL,
     GEOSERVER_WORKSPACE,
     get_tif_bbox_wgs84,
     publish_geotiff_layer,
+    virtual_tif_from_chunks,
 )
 
 
@@ -42,13 +44,24 @@ def _safe_prefix(region_code: str, image_name: str) -> str:
     return f"{_safe_name(region_code)}_{_safe_name(image_name)}"
 
 
-def _boundary_paths(image) -> dict[str, str | None]:
-    boundary = (getattr(image, "boundary_files", None) or [None])[0]
+def _boundary_paths(boundary: BoundaryFile | None) -> dict[str, str | None]:
     return {
         "shp_path": getattr(boundary, "shp_path", None),
         "dbf_path": getattr(boundary, "dbf_path", None),
         "prj_path": getattr(boundary, "prj_path", None),
     }
+
+
+def _select_boundary(image: Image) -> BoundaryFile | None:
+    return min(
+        image.boundary_files,
+        key=lambda boundary: (not any(_boundary_paths(boundary).values()), boundary.id),
+        default=None,
+    )
+
+
+def image_boundary_paths(image: Image) -> dict[str, str | None]:
+    return _boundary_paths(_select_boundary(image))
 
 
 def _validate_boundary_files(
@@ -91,34 +104,35 @@ def _save_boundary_files(files: dict[str, BinaryIO], prefix: str, user_id: int) 
         raise
 
 
-def _merge_tif(upload_id: str, meta: dict) -> tuple[Path, list[float], ContentHash]:
-    required = list(range(meta["total_chunks"]))
-    if upload_sessions.list_uploaded_chunks(upload_id) != required:
-        raise WorkflowInputError("上传分片不完整")
-
-    final_path = cleanup.IMAGE_DIR / f"{uuid4().hex}_{_safe_name(meta['file_name'])}"
-    temp_path = final_path.with_suffix(final_path.suffix + ".tmp")
+def _stream_tif_chunks(meta: dict, chunk_paths: list[Path], output: BinaryIO | None = None) -> str:
     digest = hashlib.md5()
     content_digest = hashlib.sha256()
     size = 0
+    for part_path in chunk_paths:
+        with part_path.open("rb") as source:
+            while data := source.read(1024 * 1024):
+                if output is not None:
+                    output.write(data)
+                digest.update(data)
+                content_digest.update(data)
+                size += len(data)
+    if size != meta["file_size"] or digest.hexdigest() != meta["file_hash"]:
+        raise WorkflowInputError("上传文件 MD5 或大小校验失败")
+    return content_digest.hexdigest()
+
+
+def _merge_tif(meta: dict, chunk_paths: list[Path]) -> tuple[Path, list[float], ContentHash]:
+    final_path = cleanup.IMAGE_DIR / f"{uuid4().hex}_{_safe_name(meta['file_name'])}"
+    temp_path = final_path.with_suffix(final_path.suffix + ".tmp")
     try:
         with temp_path.open("wb") as output:
-            for index in required:
-                part_path = upload_sessions.session_dir(upload_id) / upload_sessions.CHUNKS_DIR_NAME / f"{index}.part"
-                with part_path.open("rb") as source:
-                    while data := source.read(1024 * 1024):
-                        output.write(data)
-                        digest.update(data)
-                        content_digest.update(data)
-                        size += len(data)
-        if size != meta["file_size"] or digest.hexdigest() != meta["file_hash"]:
-            raise WorkflowInputError("上传文件 MD5 或大小校验失败")
+            content_sha256 = _stream_tif_chunks(meta, chunk_paths, output)
         temp_path.replace(final_path)
         stat = final_path.stat()
         return (
             final_path,
             get_tif_bbox_wgs84(final_path),
-            ContentHash(content_digest.hexdigest(), stat.st_size, stat.st_mtime_ns),
+            ContentHash(content_sha256, stat.st_size, stat.st_mtime_ns),
         )
     except Exception:
         cleanup.cleanup_failed_file_write(meta["user_id"], image_paths=(temp_path, final_path))
@@ -135,7 +149,7 @@ async def create_image(
     upload_id: str,
     image_name: str,
     resolution: float,
-    capture_date: str,
+    capture_date: date | ValueError,
     satellite: str,
     image_type: str,
     region_code: str,
@@ -159,7 +173,16 @@ async def create_image(
         layer_name = None
         commit_started = False
         try:
-            tif_path, bbox, content_hash = _merge_tif(upload_id, meta)
+            chunk_paths = upload_sessions.require_uploaded_chunks(upload_id, meta["total_chunks"])
+            if isinstance(capture_date, ValueError):
+                # Keep upload errors ahead of the date error without writing any assets.
+                _safe_name(meta["file_name"])
+                _stream_tif_chunks(meta, chunk_paths)
+                with virtual_tif_from_chunks(chunk_paths) as tif_source:
+                    get_tif_bbox_wgs84(tif_source)
+                _safe_prefix(region_code, image_name)
+                raise capture_date
+            tif_path, bbox, content_hash = _merge_tif(meta, chunk_paths)
             boundary_paths, boundary_dir = _save_boundary_files(
                 boundary_group,
                 _safe_prefix(region_code, image_name),
@@ -170,7 +193,7 @@ async def create_image(
                 user_id=user_id,
                 image_name=image_name,
                 resolution=resolution,
-                capture_date=parse_capture_date(capture_date),
+                capture_date=capture_date,
                 satellite=satellite,
                 image_type=image_type,
                 region_code=region_code,
@@ -231,7 +254,7 @@ async def edit_image(
     upload_id: str | None,
     image_name: str | None,
     resolution: float | None,
-    capture_date: str | None,
+    capture_date: date | ValueError | None,
     satellite: str | None,
     image_type: str | None,
     region_code: str | None,
@@ -240,7 +263,8 @@ async def edit_image(
     image = await crud_images.get_image_by_id(db, image_id, user_id, lock=True)
     if not image:
         raise WorkflowNotFoundError("影像不存在")
-    old_boundaries = _boundary_paths(image)
+    boundary = _select_boundary(image)
+    old_boundaries = _boundary_paths(boundary)
     cleanup.validate_permanent_asset_paths([
         path
         for path in [image.img_path, *old_boundaries.values()]
@@ -271,11 +295,13 @@ async def edit_image(
         boundary_cleanup_operation_id = None
         commit_started = False
         try:
+            if isinstance(capture_date, ValueError):
+                raise capture_date
             updates = {
                 key: value for key, value in {
                     "image_name": image_name,
                     "resolution": resolution,
-                    "capture_date": parse_capture_date(capture_date) if capture_date else None,
+                    "capture_date": capture_date,
                     "satellite": satellite,
                     "image_type": image_type,
                     "region_code": region_code,
@@ -284,7 +310,9 @@ async def edit_image(
             final_name = image_name or image.image_name
             final_region = region_code or image.region_code
             if meta:
-                tif_path, bbox, content_hash = _merge_tif(normalized_upload_id, meta)
+                upload_id = meta["upload_id"]
+                chunk_paths = upload_sessions.require_uploaded_chunks(upload_id, meta["total_chunks"])
+                tif_path, bbox, content_hash = _merge_tif(meta, chunk_paths)
                 updates.update(
                     img_path=str(tif_path),
                     bbox=bbox,
@@ -304,6 +332,7 @@ async def edit_image(
                 await crud_images.upsert_boundary_files(
                     db,
                     image,
+                    boundary,
                     file_prefix=boundary_dir.name,
                     **boundary_paths,
                 )
@@ -387,14 +416,17 @@ async def delete_image(db, user_id: int, image_id: int) -> bool:
     image = await crud_images.get_image_by_id(db, image_id, user_id, lock=True)
     if not image:
         return False
-    old_boundaries = _boundary_paths(image)
-    cleanup.validate_permanent_asset_paths([
+    img_path = cast(str | None, image.img_path)
+    image_paths = [img_path] if img_path else []
+    boundary_paths = [
         path
-        for path in [image.img_path, *old_boundaries.values()]
+        for boundary in image.boundary_files
+        for path in _boundary_paths(boundary).values()
         if path
-    ])
-    layer_name = image.layer_name
-    deleted = await crud_images.delete_image_with_files(db, image_id, user_id)
+    ]
+    cleanup.validate_permanent_asset_paths([*boundary_paths, *image_paths])
+    layer_name = cast(str | None, image.layer_name)
+    await crud_images.delete_image(db, image)
     operation_id = uuid4().hex
     if not await try_asset_record_lock(db, operation_id):
         raise WorkflowConflictError("影像资产正在处理")
@@ -402,8 +434,8 @@ async def delete_image(db, user_id: int, image_id: int) -> bool:
         "image_delete",
         user_id,
         [image_id],
-        [deleted["img_path"]] if deleted["img_path"] else [],
-        deleted["boundary_paths"],
+        image_paths,
+        boundary_paths,
         [layer_name] if layer_name else [],
         [],
         operation_id=operation_id,

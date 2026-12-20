@@ -2,16 +2,20 @@ import logging
 from pathlib import Path
 from typing import NoReturn, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.db_config import get_db
 from crud.image import records as crud_images
 from schemas.image.contracts import (
+    ExpectedImageSha256,
     ImageCreateForm,
     ImageEditForm,
+    ImageKeyword,
     ImagePageData,
+    ImagePageNumber,
     ImagePageResponse,
+    ImagePageSize,
     ImageRecordResponse,
     ImageResponse,
     UploadChunk,
@@ -56,19 +60,6 @@ def _to_public_path(path_value: Optional[str]) -> Optional[str]:
     return Path(normalized).name
 
 
-def _pick_boundary_paths(image) -> dict:
-    for boundary in getattr(image, "boundary_files", None) or []:
-        if any(
-            getattr(boundary, field, None)
-            for field in ("shp_path", "dbf_path", "prj_path")
-        ):
-            return {
-                field: _to_public_path(getattr(boundary, field, None))
-                for field in ("shp_path", "dbf_path", "prj_path")
-            }
-    return {"shp_path": None, "dbf_path": None, "prj_path": None}
-
-
 def _serialize_image(image) -> dict:
     return {
         "id": image.id,
@@ -81,7 +72,7 @@ def _serialize_image(image) -> dict:
         "img_path": _to_public_path(getattr(image, "img_path", None)),
         "bbox": getattr(image, "bbox", None),
         **lifecycle.image_layer_info(image),
-        **_pick_boundary_paths(image),
+        **{field: _to_public_path(path) for field, path in lifecycle.image_boundary_paths(image).items()},
         "upload_time": image.upload_time,
     }
 
@@ -145,7 +136,7 @@ async def create_image(
             form.upload_id,
             form.image_name,
             form.resolution,
-            form.capture_date,
+            form.parsed_capture_date,
             form.satellite,
             form.image_type,
             form.region_code,
@@ -158,9 +149,9 @@ async def create_image(
 
 @router.get("", response_model=ImagePageResponse, summary="查询影像目录")
 async def query_images(
-    page: int = Query(1, ge=1),
-    page_size: int = Query(10, ge=1, le=100, alias="pageSize"),
-    keyword: Optional[str] = Query(None, max_length=100),
+    page: ImagePageNumber = 1,
+    page_size: ImagePageSize = 10,
+    keyword: ImageKeyword = None,
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
@@ -202,7 +193,7 @@ async def edit_image(
             form.upload_id,
             form.image_name,
             form.resolution,
-            form.capture_date,
+            form.parsed_capture_date,
             form.satellite,
             form.image_type,
             form.region_code,
@@ -218,12 +209,7 @@ async def edit_image(
 @router.get("/{image_id}", response_model=ImageRecordResponse, summary="根据ID获取影像")
 async def get_image(
     image_id: int,
-    expected_sha256: Optional[str] = Query(
-        None,
-        min_length=64,
-        max_length=64,
-        pattern=r"^[0-9a-f]{64}$",
-    ),
+    expected_sha256: ExpectedImageSha256 = None,
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
