@@ -20,7 +20,7 @@ from config.db_config import get_db
 from crud.image import records as crud_images
 from router.image import routes as images
 from services.image import lifecycle as workflow
-from services.image import upload_sessions
+from services.image import storage, upload_sessions
 from services.resource import cleanup
 from tests.support.rasters import write_raster
 from utils.gis import geoserver
@@ -317,12 +317,9 @@ def _image_upload_form(upload_id, capture_date):
 
 
 def test_create_image_accepts_the_multipart_contract_and_reads_each_chunk_once(tmp_path, monkeypatch):
-    images_dir = tmp_path / "images"
-    boundaries_dir = tmp_path / "shapefiles"
-    images_dir.mkdir()
-    monkeypatch.setattr(cleanup, "IMAGE_DIR", images_dir)
-    monkeypatch.setattr(cleanup, "SHAPEFILE_DIR", boundaries_dir)
-    monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", tmp_path / "tmp")
+    monkeypatch.chdir(tmp_path)
+    images_dir = tmp_path / "uploads" / "images"
+    boundaries_dir = tmp_path / "uploads" / "shapefiles"
     tif_bytes = write_raster(tmp_path / "input.tif", np.zeros((1, 2, 2), dtype=np.uint8)).read_bytes()
     split = (len(tif_bytes) + 1) // 2
     session = upload_sessions.begin_upload_session(
@@ -354,6 +351,7 @@ def test_create_image_accepts_the_multipart_contract_and_reads_each_chunk_once(t
     assert response.status_code == 200
     assert response.json()["data"]["image_name"] == "河流影像"
     assert chunk_reads == ["0.part", "1.part"]
+    assert [path.read_bytes() for path in images_dir.glob("*.tif")] == [tif_bytes]
     assert {path.name: path.read_bytes() for path in boundaries_dir.glob("*/*")} == {
         "boundary.shp": b"shp", "boundary.dbf": b"dbf", "boundary.prj": b"prj",
     }
@@ -373,8 +371,8 @@ def test_create_invalid_capture_date_does_not_write_assets(
     shapes_dir = tmp_path / "shapefiles"
     images_dir.mkdir()
     shapes_dir.mkdir()
-    monkeypatch.setattr(cleanup, "IMAGE_DIR", images_dir)
-    monkeypatch.setattr(cleanup, "SHAPEFILE_DIR", shapes_dir)
+    monkeypatch.setattr(storage, "IMAGE_DIR", images_dir)
+    monkeypatch.setattr(storage, "SHAPEFILE_DIR", shapes_dir)
     monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", tmp_path / "tmp")
     if tif_readable:
         raster = write_raster(tmp_path / "readable.tif", np.zeros((1, 2, 2), dtype=np.uint8)).read_bytes()
@@ -536,7 +534,7 @@ def test_create_rejects_a_tif_whose_backend_md5_does_not_match():
         image_dir.mkdir()
         with (
             patch.object(upload_sessions, "TMP_UPLOAD_DIR", temp_root),
-            patch.object(cleanup, "IMAGE_DIR", image_dir),
+            patch.object(storage, "IMAGE_DIR", image_dir),
         ):
             client = _make_client()
             upload_id = client.post("/api/images/uploads", json={
@@ -577,7 +575,7 @@ def test_merge_tif_calculates_sha256_while_joining_chunks():
         image_dir.mkdir()
         with (
             patch.object(upload_sessions, "TMP_UPLOAD_DIR", temp_root),
-            patch.object(cleanup, "IMAGE_DIR", image_dir),
+            patch.object(storage, "IMAGE_DIR", image_dir),
             patch.object(workflow, "get_tif_bbox_wgs84", return_value=[1, 2, 3, 4]),
         ):
             session = upload_sessions.begin_upload_session(

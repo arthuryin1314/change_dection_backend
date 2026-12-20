@@ -46,16 +46,6 @@ class ImageEditForm:
         return parse_capture_date(self.capture_date) if self.capture_date else None
 
 
-class ImageCreate(BaseModel):
-    """影像创建请求"""
-    ImgName: str = Field(..., description="影像名称")
-    ImgResolution: float = Field(..., description="影像分辨率（米）")
-    ImgDate: date = Field(..., description="影像日期")
-    satellite: str = Field(..., description="卫星名称")
-    type: str = Field(..., description="影像类型")
-    region_code: str = Field(..., description="区域代码")
-
-
 class ImageResponse(BaseModel):
     """影像响应"""
     model_config = ConfigDict(from_attributes=True)
@@ -122,15 +112,3 @@ class UploadSessionResponse(BaseModel):
     code: int
     message: str
     data: UploadSessionData
-
-
-class BoundaryFileResponse(BaseModel):
-    """边界文件响应"""
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    image_id: int
-    file_prefix: Optional[str]
-    shp_path: Optional[str]
-    dbf_path: Optional[str]
-    prj_path: Optional[str]

@@ -7,7 +7,7 @@ from crud.accounts.users import get_user_by_id
 from crud.image import records as crud_images
 from crud.resource.cleanup import lock_binary_results_if_present, try_asset_record_lock
 from schemas.image.upload_id import UploadId
-from services.image import upload_sessions
+from services.image import storage, upload_sessions
 from services.image.boundary_files import BOUNDARY_FILENAMES
 from services.image.errors import WorkflowConflictError, WorkflowNotFoundError
 from services.resource import cleanup
@@ -49,7 +49,7 @@ async def reconcile_upload_result(db, user_id: int, upload_id: UploadId, meta: d
         if boundary_dir := meta.get("boundary_dir"):
             directory = Path(boundary_dir)
             resolved = directory.resolve()
-            root = cleanup.SHAPEFILE_DIR.resolve()
+            root = storage.SHAPEFILE_DIR.resolve()
             if resolved == root or not resolved.is_relative_to(root):
                 raise WorkflowConflictError("上传会话的边界目录超出允许的清理范围")
             paths.extend(str(directory / name) for name in BOUNDARY_FILENAMES.values())

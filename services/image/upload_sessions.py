@@ -11,9 +11,9 @@ from uuid import uuid4
 
 from schemas.image.upload_id import UploadId, disk_upload_id
 from services.image.errors import WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError
+from services.image.storage import UPLOAD_DIR
 
 
-UPLOAD_DIR = Path("uploads")
 TMP_UPLOAD_DIR = UPLOAD_DIR / "tmp"
 SESSION_META_FILE = "session.json"
 CHUNKS_DIR_NAME = "chunks"

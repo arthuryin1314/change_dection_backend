@@ -13,7 +13,7 @@ from crud.image import records as crud_images
 from crud.resource.cleanup import try_asset_record_lock
 from models.images import BoundaryFile, Image
 from schemas.image.upload_id import UploadId, parse_upload_id
-from services.image import upload_sessions
+from services.image import storage, upload_sessions
 from services.image.boundary_files import BOUNDARY_FILENAMES
 from services.image.errors import WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError
 from services.resource import cleanup, recovery
@@ -82,7 +82,7 @@ def _validate_boundary_files(
 
 
 def _save_boundary_files(files: dict[str, BinaryIO], prefix: str, user_id: int) -> tuple[dict[str, str], Path]:
-    target_dir = cleanup.SHAPEFILE_DIR / f"{prefix}_{uuid4().hex}"
+    target_dir = storage.SHAPEFILE_DIR / f"{prefix}_{uuid4().hex}"
     target_dir.mkdir(parents=True, exist_ok=False)
     paths: dict[str, str] = {}
     targets: list[Path] = []
@@ -120,8 +120,9 @@ def _stream_tif_chunks(meta: dict, chunk_paths: list[Path], output: BinaryIO | N
 
 
 def _merge_tif(meta: dict, chunk_paths: list[Path]) -> tuple[Path, list[float], ContentHash]:
-    final_path = cleanup.IMAGE_DIR / f"{uuid4().hex}_{_safe_name(meta['file_name'])}"
+    final_path = storage.IMAGE_DIR / f"{uuid4().hex}_{_safe_name(meta['file_name'])}"
     temp_path = final_path.with_suffix(final_path.suffix + ".tmp")
+    final_path.parent.mkdir(parents=True, exist_ok=True)
     try:
         with temp_path.open("wb") as output:
             content_sha256 = _stream_tif_chunks(meta, chunk_paths, output)
@@ -342,13 +343,10 @@ async def edit_image(
                     {"layer_name": new_layer, "wms_url": wms_url},
                 )
             if boundary_paths and not meta:
-                operation_id = uuid4().hex
-                if not await try_asset_record_lock(db, operation_id):
-                    raise WorkflowConflictError("影像资产正在处理")
-                boundary_cleanup_operation_id = cleanup.prepare_cleanup(
-                    "replacement", user_id, [image_id], [],
+                boundary_cleanup_operation_id = await cleanup.prepare_locked_cleanup(
+                    db, "replacement", user_id, [image_id], [],
                     [path for path in old_boundaries.values() if path], [],
-                    list(boundary_paths.values()), operation_id=operation_id,
+                    list(boundary_paths.values()),
                 )
             if upload_id and meta:
                 meta.update(
@@ -424,10 +422,8 @@ async def delete_image(db, user_id: int, image_id: int) -> bool:
     cleanup.validate_permanent_asset_paths([*boundary_paths, *image_paths])
     layer_name = cast(str | None, image.layer_name)
     await crud_images.delete_image(db, image)
-    operation_id = uuid4().hex
-    if not await try_asset_record_lock(db, operation_id):
-        raise WorkflowConflictError("影像资产正在处理")
-    operation_id = cleanup.prepare_cleanup(
+    operation_id = await cleanup.prepare_locked_cleanup(
+        db,
         "image_delete",
         user_id,
         [image_id],
@@ -435,7 +431,6 @@ async def delete_image(db, user_id: int, image_id: int) -> bool:
         boundary_paths,
         [layer_name] if layer_name else [],
         [],
-        operation_id=operation_id,
     )
     try:
         await db.commit()

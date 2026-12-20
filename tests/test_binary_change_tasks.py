@@ -26,7 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from inference_worker.worker import InferenceWorker
 from models.binary_change_results import BinaryChangeResult
 from models.inference_jobs import InferenceJob
-from services.image import upload_sessions
+from services.image import storage, upload_sessions
 from services.resource import cleanup, recovery
 from tests.acceptance.ticket75_acceptance import REFERENCE, RESULTS
 from tests.acceptance.ticket78_acceptance import verify_vector
@@ -973,7 +973,7 @@ def test_account_closure_keeps_version_protected_until_failed_container_is_clean
     request = {**pair(env), "model_id": model["model_id"]}
     operations = env.root / "operations"
     operations.mkdir()
-    monkeypatch.setattr(cleanup, "IMAGE_DIR", env.root)
+    monkeypatch.setattr(storage, "IMAGE_DIR", env.root)
     monkeypatch.setattr(cleanup, "OPERATION_DIR", operations)
     task_id = submit(env, request)["task_id"]
     runtime = BinaryContainers()

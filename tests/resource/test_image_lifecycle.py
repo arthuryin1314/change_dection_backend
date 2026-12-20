@@ -1,12 +1,41 @@
 import asyncio
+import os
+import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 
 from crud.image import records as crud_images
 from services.image import lifecycle, upload_sessions
+from services.image.errors import WorkflowConflictError
 from services.resource import cleanup, recovery
+
+
+def test_importing_image_and_resource_services_does_not_create_uploads(tmp_path):
+    result = subprocess.run(
+        [sys.executable, "-c", "from services.image import lifecycle; from services.resource import recovery"],
+        cwd=tmp_path,
+        env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[2])},
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert not (tmp_path / "uploads").exists()
+
+
+def test_conflicting_asset_lock_leaves_no_cleanup_record(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    db = SimpleNamespace(scalar=AsyncMock(return_value=False))
+
+    with pytest.raises(WorkflowConflictError, match="影像资产正在处理"):
+        asyncio.run(cleanup.prepare_locked_cleanup(db, "image_delete", 7, [1], [], [], [], []))
+
+    assert not (tmp_path / "uploads" / "operations").exists()
 
 
 class FakeDatabase:

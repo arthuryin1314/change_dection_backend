@@ -8,22 +8,19 @@ from collections.abc import Sequence
 from pathlib import Path
 from uuid import uuid4
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from crud.image import records as crud_images
+from crud.resource.cleanup import try_asset_record_lock
 from services.binary_artifacts import binary_storage_root
-from services.image.errors import WorkflowInputError, WorkflowNotFoundError
+from services.image import storage
+from services.image.errors import WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError
 from utils.gis.geoserver import delete_geotiff_layer
 
 
-UPLOAD_DIR = Path("uploads")
-IMAGE_DIR = UPLOAD_DIR / "images"
-SHAPEFILE_DIR = UPLOAD_DIR / "shapefiles"
-OPERATION_DIR = UPLOAD_DIR / "operations"
+OPERATION_DIR = storage.UPLOAD_DIR / "operations"
 _OPERATION_ID_RE = re.compile(r"^[0-9a-fA-F]{32}$")
 logger = logging.getLogger(__name__)
-
-
-for directory in (IMAGE_DIR, SHAPEFILE_DIR, OPERATION_DIR):
-    directory.mkdir(parents=True, exist_ok=True)
 
 
 def _remove_path(path: str | Path | None) -> bool:
@@ -99,6 +96,26 @@ def prepare_cleanup(
     return operation_id
 
 
+async def prepare_locked_cleanup(
+    db: AsyncSession,
+    kind: str,
+    user_id: int,
+    image_ids: list[int],
+    image_paths: list[str],
+    boundary_paths: list[str],
+    layer_names: list[str],
+    expected_boundary_paths: list[str],
+) -> str:
+    """Protect the cleanup record until the caller's transaction ends."""
+    operation_id = uuid4().hex
+    if not await try_asset_record_lock(db, operation_id):
+        raise WorkflowConflictError("影像资产正在处理")
+    return prepare_cleanup(
+        kind, user_id, image_ids, image_paths, boundary_paths, layer_names,
+        expected_boundary_paths, operation_id=operation_id,
+    )
+
+
 def cancel_cleanup(operation_id: str) -> None:
     _operation_path(operation_id).unlink(missing_ok=True)
 
@@ -117,7 +134,7 @@ def _is_permanent_asset_path(path: Path) -> bool:
     resolved = path.resolve()
     return any(
         resolved.is_relative_to(root.resolve())
-        for root in (IMAGE_DIR, SHAPEFILE_DIR)
+        for root in (storage.IMAGE_DIR, storage.SHAPEFILE_DIR)
     )
 
 
@@ -128,7 +145,7 @@ def _remove_permanent_asset(path_value: str) -> bool:
             return False
         path.unlink(missing_ok=True)
         parent = path.parent
-        if parent != IMAGE_DIR and parent != SHAPEFILE_DIR:
+        if parent not in (storage.IMAGE_DIR, storage.SHAPEFILE_DIR):
             try:
                 parent.rmdir()
             except OSError:

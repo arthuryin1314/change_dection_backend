@@ -15,7 +15,7 @@ from crud.image import records as crud_images
 from models.images import BoundaryFile, Image
 from models.users import User
 from services.image import lifecycle
-from services.image import upload_sessions
+from services.image import storage, upload_sessions
 from services.image.errors import WorkflowConflictError, WorkflowInputError
 from services.resource import cleanup, recovery
 from tests.support.accounts import VERIFIED_PHONE, authorization, login
@@ -32,8 +32,8 @@ def image_storage(monkeypatch, tmp_path):
     journals = tmp_path / "operations"
     images.mkdir()
     boundaries.mkdir()
-    monkeypatch.setattr(cleanup, "IMAGE_DIR", images)
-    monkeypatch.setattr(cleanup, "SHAPEFILE_DIR", boundaries)
+    monkeypatch.setattr(storage, "IMAGE_DIR", images)
+    monkeypatch.setattr(storage, "SHAPEFILE_DIR", boundaries)
     monkeypatch.setattr(cleanup, "OPERATION_DIR", journals)
     monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", tmp_path / "tmp")
     layers = set()
