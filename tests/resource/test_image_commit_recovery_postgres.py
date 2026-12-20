@@ -394,6 +394,10 @@ def test_periodic_recovery_reads_legacy_records_and_preserves_shared_assets(
 
     async def exercise():
         images, boundaries, journals, layers = image_storage
+        classification_root = images.parent / "classifications"
+        artifact_root = images.parent / "artifacts"
+        monkeypatch.setenv("CLASSIFICATION_RESULT_DIR", str(classification_root))
+        monkeypatch.setenv("CHANGE_RESULT_ARTIFACT_DIR", str(artifact_root))
         user_id = await _owner(sessions)
         image_id, assets = await _prepare_image(sessions, user_id, image_storage, has_boundary=False)
         current_boundary = boundaries / "legacy-boundary"
@@ -409,15 +413,32 @@ def test_periodic_recovery_reads_legacy_records_and_preserves_shared_assets(
 
         unused = images / "legacy-unused.tif"
         unused.write_bytes(b"superseded")
-        layers.add("legacy-unused-layer")
+        layers.update(("legacy-unused-layer", "legacy-delayed-layer"))
         journals.mkdir()
         operation_id = "a" * 32
         # Version before this fix could write compensation for a successful commit.
         (journals / f"{operation_id}.json").write_text(json.dumps({
             "operation_id": operation_id, "status": "cleanup_pending", "kind": "compensation",
             "user_id": user_id, "image_ids": [], "image_paths": [str(assets[0])],
-            "boundary_paths": [str(shp)], "layer_names": ["original-layer"],
+            "boundary_paths": [str(shp)], "layer_names": ["original-layer", "legacy-delayed-layer"],
         }), encoding="utf-8")
+        binary_result_id = "b" * 32
+        (journals / f"{binary_result_id}.json").write_text(json.dumps({
+            "operation_id": binary_result_id, "status": "prepared", "kind": "binary_history_delete",
+            "user_id": user_id, "image_ids": [], "image_paths": [], "boundary_paths": [], "layer_names": [],
+            "binary_result_ids": [binary_result_id],
+        }), encoding="utf-8")
+        binary_directory = artifact_root / "binary-change" / binary_result_id
+        binary_directory.mkdir(parents=True)
+        (binary_directory / "binary.tif").write_bytes(b"old binary result")
+        identification_directory = classification_root / "superseded-identification"
+        identification_directory.mkdir(parents=True)
+        (identification_directory / "valid_mask.tif").write_bytes(b"new operation target")
+        async with sessions.begin() as db:
+            await cleanup.prepare_history_cleanup(
+                db, user_id, identification_result_ids=(identification_directory.name,),
+                comparison_result_ids=(), binary_result_ids=(),
+            )
 
         upload_id = await _upload(user_id)
         meta = upload_sessions.load_session(upload_id)
@@ -426,10 +447,14 @@ def test_periodic_recovery_reads_legacy_records_and_preserves_shared_assets(
         upload_sessions.save_session(upload_id, meta)
         (upload_sessions.session_dir(upload_id) / upload_sessions.COMPLETE_LOCK_FILE).write_bytes(b"")
         orphan_removed = asyncio.Event()
+        layer_available = False
 
         async def observe_removal(name):
+            if name == "legacy-delayed-layer" and not layer_available:
+                raise RuntimeError("模拟 GeoServer 暂不可用")
             layers.remove(name)
-            orphan_removed.set()
+            if name == "legacy-unused-layer":
+                orphan_removed.set()
 
         monkeypatch.setattr(cleanup, "delete_geotiff_layer", observe_removal)
         recovery.start_cleanup_task(sessions)
@@ -437,6 +462,12 @@ def test_periodic_recovery_reads_legacy_records_and_preserves_shared_assets(
             await asyncio.wait_for(orphan_removed.wait(), timeout=5)
         finally:
             await recovery.stop_cleanup_task()
+        assert list(journals.glob("*.json")) == [journals / f"{operation_id}.json"]
+        assert not binary_directory.exists() and not identification_directory.exists()
+        assert "legacy-delayed-layer" in layers
+        await recovery.recover_cleanup_operations(sessions)
+        assert list(journals.glob("*.json")) == [journals / f"{operation_id}.json"]
+        layer_available = True
         await recovery.recover_cleanup_operations(sessions)
         assert not unused.exists()
         assert layers == {"original-layer"}

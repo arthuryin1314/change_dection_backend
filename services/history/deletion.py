@@ -1,14 +1,10 @@
 import logging
-import os
-import shutil
 from collections import defaultdict
 from collections.abc import Collection, Sequence
-from contextlib import nullcontext
-from pathlib import Path
 from typing import cast
 
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
-from starlette.concurrency import run_in_threadpool
 
 from crud.change.results import lock_classification_staging
 from crud.history import deletion as history_crud
@@ -16,15 +12,10 @@ from models.binary_change_results import BinaryChangeResult
 from models.change_results import ChangeResult
 from models.classification_results import ClassificationResult
 from schemas.history.contracts import HistoryDeletionKind
-from services.change import orchestration
-from services.resource import cleanup
-from utils.gis.classification_result_lock import classification_result_lock
+from services.resource import cleanup, recovery
 from utils.security.jwt_utils import create_history_deletion_token, verify_history_deletion_token
 
 
-IDENTIFICATION_STORAGE_ROOT = Path(
-    os.environ.get("CLASSIFICATION_RESULT_DIR", "uploads/classification_results")
-)
 logger = logging.getLogger(__name__)
 
 
@@ -84,44 +75,46 @@ async def preview_history_deletion(
     return {"deletable_ids": deletable_ids, "excluded": excluded, "confirmation_token": confirmation_token}
 
 
-def _remove_result_files(history: HistoryDeletionKind, roots: tuple[Path, ...], result_ids: list[str | int]):
-    for result_id in result_ids:
-        for storage_root in roots:
-            try:
-                root = storage_root.resolve()
-                target = root / str(result_id)
-                if target.parent != root or target.resolve() != target:
-                    raise ValueError("历史结果目录不属于该记录")
-                if not target.is_dir():
-                    continue
-                lock = classification_result_lock(target) if history == "identification" else nullcontext()
-                with lock:
-                    shutil.rmtree(target)
-            except FileNotFoundError:
-                continue
-            except (OSError, RuntimeError, ValueError):
-                logger.exception("历史记录已删除，专属文件清理失败 history=%s result_id=%s", history, result_id)
-
-
 async def confirm_history_deletion(
     db: AsyncSession, user_id: int, history: HistoryDeletionKind, token: str,
 ):
-    storage_roots = (
-        (IDENTIFICATION_STORAGE_ROOT,) if history == "identification"
-        else (orchestration.artifact_root(), orchestration.SNAPSHOT_ROOT)
-    )
     result_ids = verify_history_deletion_token(token, user_id, history)
     if history == "identification":
         await lock_classification_staging(db, user_id)
     candidates, skipped = await _select_candidates(db, user_id, history, result_ids, lock=True)
-    binary_ids = tuple(row.id for _, row in candidates if isinstance(row, BinaryChangeResult))
-    binary_cleanup = cleanup.prepare_binary_history_cleanup(user_id, binary_ids) if binary_ids else None
-    await history_crud.delete_results(db, (row for _, row in candidates))
+    if not candidates:
+        return {"deleted_ids": [], "skipped": skipped}
+
+    operation_id = await cleanup.prepare_history_cleanup(
+        db, user_id,
+        identification_result_ids=tuple(cast(str, result_id) for result_id, row in candidates
+                                        if isinstance(row, ClassificationResult)),
+        comparison_result_ids=tuple(cast(int, result_id) for result_id, row in candidates if isinstance(row, ChangeResult)),
+        binary_result_ids=tuple(row.id for _, row in candidates if isinstance(row, BinaryChangeResult)),
+    )
     deleted_ids = [result_id for result_id, _ in candidates]
-    primary_ids = [result_id for result_id, row in candidates if not isinstance(row, BinaryChangeResult)]
-    await db.commit()
-    if primary_ids:
-        await run_in_threadpool(_remove_result_files, history, storage_roots, primary_ids)
-    if binary_cleanup is not None:
-        await cleanup.finish_binary_history_cleanup(binary_cleanup)
+    try:
+        await history_crud.delete_results(db, (row for _, row in candidates))
+    except Exception:
+        await db.rollback()
+        try:
+            cleanup.cancel_cleanup(operation_id)
+        except OSError:
+            logger.exception("撤销历史清理记录失败 operation_id=%s", operation_id)
+        raise
+
+    try:
+        await db.commit()
+    except DBAPIError:
+        # A database error does not establish whether COMMIT succeeded.
+        try:
+            await db.rollback()
+            await recovery.recover_operation(db, operation_id)
+        except Exception:
+            logger.exception("历史删除提交结果待恢复 operation_id=%s", operation_id)
+        raise
+    try:
+        await recovery.recover_operation(db, operation_id)
+    except Exception:
+        logger.exception("历史记录已删除，专属文件清理待恢复 operation_id=%s", operation_id)
     return {"deleted_ids": deleted_ids, "skipped": skipped}

@@ -1,16 +1,22 @@
 import asyncio
 import os
+import shutil
+import subprocess
+import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from pathlib import Path
 from threading import Event
 from uuid import uuid4
 
 import pytest
+from asyncpg import ConnectionDoesNotExistError
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, delete, text
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import NullPool
 
@@ -23,7 +29,9 @@ from models.users import User
 from router.identification import results as identification_results
 from router.change import routes as change_results
 from router.history import routes as history
-from services.history import deletion
+from services.image import upload_sessions
+from services.resource import cleanup, recovery
+from tests.support.binary_change import BinaryContainers, consumer, pair, register_binary, submit
 from utils.web.exception_handler import register_exception_handlers
 from utils.security.jwt_utils import create_access_token
 from tests.support.postgres import POSTGRES_MARKS
@@ -78,8 +86,11 @@ def _auth(user_id):
 def deletion_env(monkeypatch, tmp_path):
     asyncio.run(async_engine.dispose(close=False))
     root = tmp_path / "classifications"
-    monkeypatch.setattr(deletion, "IDENTIFICATION_STORAGE_ROOT", root)
+    monkeypatch.setenv("CLASSIFICATION_RESULT_DIR", str(root))
     monkeypatch.setenv("CHANGE_RESULT_ARTIFACT_DIR", str(tmp_path / "artifacts"))
+    monkeypatch.setenv("CHANGE_INPUT_SNAPSHOT_DIR", str(tmp_path / "snapshots"))
+    monkeypatch.setattr(cleanup, "OPERATION_DIR", tmp_path / "operations")
+    monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", tmp_path / "uploads")
     app = FastAPI()
     register_exception_handlers(app)
     app.include_router(history.router)
@@ -108,6 +119,14 @@ def _preview_confirmation(client, owner_id, *result_ids):
     assert response.status_code == 200
     assert response.json()["data"]["deletable_ids"] == list(result_ids)
     return {"confirmation_token": response.json()["data"]["confirmation_token"]}
+
+
+async def _recover_history_cleanup():
+    engine = create_async_engine(os.environ["DATABASE_URL"], poolclass=NullPool)
+    try:
+        await recovery.recover_cleanup_operations(async_sessionmaker(engine))
+    finally:
+        await engine.dispose()
 
 
 def _await_lock(db, blocker, waiter):
@@ -251,10 +270,183 @@ def test_deferred_commit_failure_preserves_rows_references_and_files(deletion_en
     assert response.status_code == 500
     assert response.json()["data"] is None
     assert {path: path.read_bytes() for path in files} == files
+    assert not list(cleanup.OPERATION_DIR.glob("*.json"))
+    asyncio.run(_recover_history_cleanup())
     for result in results:
         assert client.get(f"{IDENTIFICATION_HISTORY}/{result.id}", headers=_auth(owner.id)).status_code == 200
     db.refresh(reference)
     assert reference.before_result_id == results[0].id
+
+
+@pytest.mark.parametrize("driver_error", [False, True], ids=["deferred-recovery", "immediate-recheck"])
+def test_identification_cleanup_checks_lost_commit_receipt_before_removing_files(deletion_env, monkeypatch, driver_error):
+    db, client, root = deletion_env
+    owner, = _create_users(db, 1)
+    result = _identification(owner.id)
+    db.add(result)
+    db.commit()
+    directory = root / result.id
+    directory.mkdir(parents=True)
+    result_file = directory / "classes.tif"
+    result_file.write_bytes(b"old result")
+    confirmation = _preview_confirmation(client, owner.id, result.id)
+    commit = AsyncSession.commit
+
+    async def lose_commit_receipt(session):
+        await commit(session)
+        assert result_file.read_bytes() == b"old result"
+        if driver_error:
+            error = ConnectionDoesNotExistError("模拟提交已成功但数据库驱动连接断开")
+            raise DBAPIError(None, None, error, connection_invalidated=True)
+        raise OSError("模拟删除事务提交回执丢失")
+
+    with monkeypatch.context() as lost_receipt:
+        lost_receipt.setattr(AsyncSession, "commit", lose_commit_receipt)
+        if driver_error:
+            response = client.post(f"{IDENTIFICATION_HISTORY}/delete-confirm", headers=_auth(owner.id), json=confirmation)
+            assert response.status_code == 500
+            assert response.json()["data"] is None
+        else:
+            with pytest.raises(OSError, match="模拟删除事务提交回执丢失"):
+                client.post(f"{IDENTIFICATION_HISTORY}/delete-confirm", headers=_auth(owner.id), json=confirmation)
+
+    assert client.get(f"{IDENTIFICATION_HISTORY}/{result.id}", headers=_auth(owner.id)).status_code == 404
+    if driver_error:
+        assert not directory.exists()
+        assert not list(cleanup.OPERATION_DIR.glob("*.json"))
+        return
+    assert result_file.read_bytes() == b"old result"
+    assert len(list(cleanup.OPERATION_DIR.glob("*.json"))) == 1
+    db.delete(owner)
+    db.commit()
+    asyncio.run(_recover_history_cleanup())
+    asyncio.run(_recover_history_cleanup())
+    assert not directory.exists()
+    assert not list(cleanup.OPERATION_DIR.glob("*.json"))
+
+
+def test_startup_retries_occupied_history_files_without_removing_new_or_foreign_results(inference_env, monkeypatch):
+    env = inference_env
+    owner_id = env.user.id
+    images = pair(env)
+    binary_request = {**images, "model_id": register_binary(env)["model_id"]}
+    binary_id = submit(env, binary_request)["task_id"]
+    assert asyncio.run(consumer(env, BinaryContainers()).run_once())
+
+    def comparison(user_id):
+        row = _comparison(user_id, None)
+        row.before_image_id = images["before_image_id"]
+        row.after_image_id = images["after_image_id"]
+        return row
+
+    identification = _identification(owner_id)
+    old_comparison = comparison(owner_id)
+    foreign_user = _new_user()
+
+    async def seed():
+        async with env.sessions.begin() as db:
+            db.add_all([identification, old_comparison, foreign_user])
+            await db.flush()
+            foreign_result = _comparison(foreign_user.id, None)
+            db.add(foreign_result)
+        return foreign_result.id
+
+    foreign_id = asyncio.run(seed())
+    artifact_root = env.binary_root.parent
+    snapshot_root = env.root / "snapshots"
+    monkeypatch.setenv("CHANGE_INPUT_SNAPSHOT_DIR", str(snapshot_root))
+    result_root = env.root / "results"
+
+    def write_files(root, result_id, *names):
+        directory = root / str(result_id)
+        directory.mkdir(parents=True)
+        for name in names:
+            (directory / name).write_bytes(str(result_id).encode())
+        return directory
+
+    old_directories = {
+        write_files(result_root, identification.id, "classes.tif", "valid_mask.tif"),
+        write_files(artifact_root, old_comparison.id, "transition.tif"),
+        write_files(snapshot_root, old_comparison.id, "before.tif"),
+        env.binary_root / binary_id,
+    }
+    foreign_directory = write_files(artifact_root, foreign_id, "transition.tif")
+    rmtree = shutil.rmtree
+
+    def remove_while_open(path, *args, **kwargs):
+        if Path(path) in old_directories:
+            raise PermissionError("模拟历史成果仍在使用")
+        return rmtree(path, *args, **kwargs)
+
+    def preview(history, *result_ids):
+        response = env.client.post(f"{history}/delete-preview", json={"result_ids": list(result_ids)})
+        assert response.status_code == 200, response.text
+        return response.json()["data"]
+
+    owned_ids = [old_comparison.id, f"binary:{binary_id}"]
+    comparison_plan = preview(COMPARISON_HISTORY, *owned_ids, foreign_id)
+    assert comparison_plan["deletable_ids"] == owned_ids
+    assert comparison_plan["excluded"] == [{"result_id": foreign_id, "reason": "NOT_AVAILABLE", "references": []}]
+    env.user.id = foreign_user.id
+    assert preview(COMPARISON_HISTORY, *owned_ids, foreign_id)["deletable_ids"] == [foreign_id]
+    env.user.id = owner_id
+    identification_plan = preview(IDENTIFICATION_HISTORY, identification.id)
+
+    with monkeypatch.context() as occupied:
+        occupied.setattr(shutil, "rmtree", remove_while_open)
+        for history, plan in ((COMPARISON_HISTORY, comparison_plan), (IDENTIFICATION_HISTORY, identification_plan)):
+            response = env.client.post(f"{history}/delete-confirm", json={"confirmation_token": plan["confirmation_token"]})
+            assert response.status_code == 200, response.text
+            assert response.json()["data"] == {"deleted_ids": plan["deletable_ids"], "skipped": []}
+
+    assert len(list(cleanup.OPERATION_DIR.glob("*.json"))) == 2
+    assert all(path.is_dir() for path in old_directories)
+
+    new_identification = _identification(owner_id)
+    new_identification.identity_sha256 = identification.identity_sha256
+    new_comparison = comparison(owner_id)
+
+    async def regenerate():
+        async with env.sessions.begin() as db:
+            db.add_all([new_identification, new_comparison])
+
+    asyncio.run(regenerate())
+    new_identification_directory = write_files(result_root, new_identification.id, "classes.tif", "valid_mask.tif")
+    new_comparison_directory = write_files(artifact_root, new_comparison.id, "transition.tif")
+    with env.connection.cursor() as cursor:
+        cursor.execute("SELECT current_schema()")
+        schema = cursor.fetchone()[0]
+    restart = """
+import asyncio
+import os
+from pathlib import Path
+import sys
+from tests.support.postgres import require_isolated_postgres
+target = require_isolated_postgres(os.environ)
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from services.resource import cleanup, recovery
+cleanup.OPERATION_DIR = Path('operations')
+async def exercise():
+    engine = create_async_engine(target, connect_args={'server_settings': {'search_path': sys.argv[1] + ',public'}})
+    try:
+        for _ in range(2):
+            await recovery.recover_cleanup_operations(async_sessionmaker(engine))
+    finally:
+        await engine.dispose()
+asyncio.run(exercise())
+"""
+    process = subprocess.run(
+        [sys.executable, "-X", "utf8", "-c", restart, schema], cwd=env.root,
+        env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[2])},
+        capture_output=True, text=True, timeout=30,
+    )
+    assert process.returncode == 0, process.stderr
+    assert not any(path.exists() for path in old_directories)
+    assert (result_root / ".locks" / f"{identification.id}.lock").is_file()
+    assert not list(cleanup.OPERATION_DIR.glob("*.json"))
+    for directory, result_id in ((foreign_directory, foreign_id), (new_comparison_directory, new_comparison.id),
+                                 (new_identification_directory, new_identification.id)):
+        assert {path.read_bytes() for path in directory.iterdir()} == {str(result_id).encode()}
 
 
 def test_identification_deletes_only_confirmed_owned_candidates_still_unused(deletion_env):

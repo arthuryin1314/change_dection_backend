@@ -14,11 +14,13 @@ from services.image.errors import WorkflowConflictError
 from services.resource import cleanup, recovery
 
 
-def test_importing_image_and_resource_services_does_not_create_uploads(tmp_path):
+def test_importing_image_and_resource_services_needs_no_database_or_uploads(tmp_path):
+    env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[2])}
+    env.pop("DATABASE_URL", None)
     result = subprocess.run(
         [sys.executable, "-c", "from services.image import lifecycle; from services.resource import recovery"],
         cwd=tmp_path,
-        env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[2])},
+        env=env,
         capture_output=True,
         text=True,
         timeout=30,

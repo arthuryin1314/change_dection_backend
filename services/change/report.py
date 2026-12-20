@@ -11,7 +11,7 @@ from crud.identification import results as classification_crud
 from crud.image import records as image_crud
 from schemas.change.contracts import REPORT_UNITS
 from schemas.change.status import SUCCEEDED
-from services.change.orchestration import artifact_root
+from services.change.storage import artifact_root
 from utils.report.images import read_period_images
 from utils.report.pdf import build_pdf, format_crs_label, format_report_datetime
 from utils.gis.classification_area import validate_class_area_m2

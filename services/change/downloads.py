@@ -12,8 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
 from crud.change import results as crud_results
-from services.change.orchestration import artifact_root
 from services.change.errors import ChangeResultError
+from services.change.storage import artifact_root
 from services.change.vector_export import export_classification_change_vector
 from utils.gis.raster_vector_export import VectorFormat
 

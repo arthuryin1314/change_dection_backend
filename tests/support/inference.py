@@ -37,7 +37,6 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
     from router.model import routes as model_routes
     from router.accounts import routes as accounts
     from router.history import routes as history
-    from services.history import deletion
     from services.resource import cleanup
     from utils.security.get_user_by_token import get_current_user
     from services.model.storage import LocalModelAssetStore, get_model_asset_store
@@ -93,7 +92,7 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
     artifact_root = tmp_path / "artifacts"
     monkeypatch.setenv("CHANGE_RESULT_ARTIFACT_DIR", str(artifact_root))
     monkeypatch.setattr(cleanup, "OPERATION_DIR", tmp_path / "operations")
-    monkeypatch.setattr(deletion, "IDENTIFICATION_STORAGE_ROOT", tmp_path / "results")
+    monkeypatch.setenv("CLASSIFICATION_RESULT_DIR", str(tmp_path / "results"))
     try:
         with TestClient(application) as client:
             yield SimpleNamespace(connection=connection, client=client, sessions=sessions, store=store,

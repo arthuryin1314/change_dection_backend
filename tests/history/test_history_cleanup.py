@@ -1,0 +1,59 @@
+import asyncio
+import shutil
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+from models.classification_results import ClassificationResult
+from services.history.deletion import confirm_history_deletion
+from services.image import upload_sessions
+from services.resource import cleanup, recovery
+from utils.security.jwt_utils import create_history_deletion_token
+
+
+def test_identification_cleanup_resumes_after_file_occupancy(monkeypatch, tmp_path):
+    result_id = "before-result"
+    result = ClassificationResult(id=result_id)
+    storage_root = tmp_path / "classifications"
+    result_dir = storage_root / result_id
+    result_dir.mkdir(parents=True)
+    classes, mask = (result_dir / name for name in ("classes.tif", "valid_mask.tif"))
+    for target in (classes, mask):
+        target.write_bytes(b"old classification")
+
+    monkeypatch.setenv("CLASSIFICATION_RESULT_DIR", str(storage_root))
+    monkeypatch.setattr(cleanup, "OPERATION_DIR", tmp_path / "operations")
+    monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", tmp_path / "uploads")
+    rmtree = shutil.rmtree
+
+    def remove_while_open(path, *args, **kwargs):
+        if Path(path) == result_dir:
+            raise PermissionError("模拟识别成果仍在使用")
+        return rmtree(path, *args, **kwargs)
+
+    db = SimpleNamespace(
+        scalars=AsyncMock(return_value=SimpleNamespace(all=lambda: [result], first=lambda: None)),
+        execute=AsyncMock(return_value=SimpleNamespace(all=lambda: [])),
+        scalar=AsyncMock(side_effect=lambda statement: True if not statement.get_final_froms() else None),
+        delete=AsyncMock(), commit=AsyncMock(),
+    )
+
+    class RecoverySession:
+        async def __aenter__(self):
+            return db
+
+        async def __aexit__(self, exc_type, exc, traceback):
+            return False
+
+    token = create_history_deletion_token(4, "identification", [result_id])
+    with monkeypatch.context() as occupied:
+        occupied.setattr(shutil, "rmtree", remove_while_open)
+        confirmed = asyncio.run(confirm_history_deletion(db, 4, "identification", token))
+
+    assert confirmed == {"deleted_ids": [result_id], "skipped": []}
+    assert classes.exists() and mask.exists()
+    asyncio.run(recovery.recover_cleanup_operations(RecoverySession))
+    asyncio.run(recovery.recover_cleanup_operations(RecoverySession))
+    assert not result_dir.exists()
+    assert (storage_root / ".locks" / f"{result_id}.lock").exists()
+    assert not list(cleanup.OPERATION_DIR.glob("*.json"))

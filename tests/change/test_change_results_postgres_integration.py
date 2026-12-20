@@ -22,9 +22,8 @@ pytestmark = POSTGRES_MARKS
 @pytest.fixture(autouse=True)
 def _isolate_async_connection_pool(monkeypatch, tmp_path):
     # A disposable database restarts IDs at 1, so its files need isolation too.
-    monkeypatch.setattr(change_orchestration, "ARTIFACT_ROOT", tmp_path / "artifacts")
-    monkeypatch.setattr(change_orchestration, "SNAPSHOT_ROOT", tmp_path / "snapshots")
     monkeypatch.setenv("CHANGE_RESULT_ARTIFACT_DIR", str(tmp_path / "artifacts"))
+    monkeypatch.setenv("CHANGE_INPUT_SNAPSHOT_DIR", str(tmp_path / "snapshots"))
     asyncio.run(async_engine.dispose(close=False))
     yield
     asyncio.run(async_engine.dispose(close=False))

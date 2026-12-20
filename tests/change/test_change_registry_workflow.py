@@ -52,8 +52,7 @@ def _result(env, request_id, *, status_code=200):
 def comparison_env(inference_env, monkeypatch):
     env = inference_env
     monkeypatch.setattr(change_orchestration, "AsyncSessionLocal", env.sessions)
-    monkeypatch.setattr(change_orchestration, "ARTIFACT_ROOT", env.binary_root.parent)
-    monkeypatch.setattr(change_orchestration, "SNAPSHOT_ROOT", env.root / "snapshots")
+    monkeypatch.setenv("CHANGE_INPUT_SNAPSHOT_DIR", str(env.root / "snapshots"))
     with rasterio.open(env.source, "r+") as source:
         source.crs = "EPSG:4326"
         source.transform = from_origin(121, 32, 0.00001, 0.00001)

@@ -47,3 +47,5 @@
 [#43 影像提交与清理恢复](../evidence/spec-17/image-commit-recovery/README.md)记录提交回执丢失、清理重试和旧记录兼容的验证结果。
 
 [#44 影像与资源清理归位](../evidence/spec-17/image-resource/README.md)列出影像和资源测试的新路径、清单对照与启动恢复验证。
+
+[#46 历史清理与引用保护](../evidence/spec-17/history-cleanup/README.md)记录三类历史删除的并发、提交回执丢失、重启恢复和旧清理记录兼容性验证。

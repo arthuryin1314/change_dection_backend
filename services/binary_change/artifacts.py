@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from functools import lru_cache
-import os
 from io import BytesIO
 from math import isfinite
 from pathlib import Path
@@ -21,6 +20,7 @@ from rasterio.errors import RasterioError
 from rasterio.windows import Window
 
 from rs_runner.alignment import ALIGNMENT_FAILURES, NoCommonValidPixelsError
+from services.change.storage import artifact_root
 from utils.gis.classification_storage import RasterGrid, crs_matches_grid
 from utils.content_hash import resolve_content_sha256
 from utils.gis.pixel_area import UnsupportedAreaGridError, pixel_area_at_cells_m2, pixel_area_axis_m2
@@ -42,9 +42,8 @@ class BinaryAreaSummary(TypedDict):
 
 
 def binary_storage_root() -> Path:
-    root = Path(os.environ.get("CHANGE_RESULT_ARTIFACT_DIR", "uploads/change_result_artifacts"))
     backend_root = Path(__file__).resolve().parents[2]
-    return (backend_root / root / "binary-change").resolve()
+    return (backend_root / artifact_root() / "binary-change").resolve()
 
 
 def binary_artifact_path(root: Path, result_id: str | int) -> Path:

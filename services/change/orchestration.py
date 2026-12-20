@@ -2,11 +2,9 @@ import asyncio
 import hashlib
 import json
 import logging
-import os
 import shutil
 from contextlib import suppress
 from datetime import datetime, timezone
-from pathlib import Path
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,6 +23,7 @@ from schemas.change.errors import (
     INPUT_VERSION_UNAVAILABLE,
 )
 from services.change.artifacts import remove_change_artifacts, write_change_artifacts
+from services.change.storage import artifact_root, snapshot_root
 from schemas.change.versions import CALCULATION_VERSION, GRID_POLICY_VERSION
 from services.change.transition_matrix import (
     TransitionMatrixError,
@@ -36,12 +35,6 @@ logger = logging.getLogger(__name__)
 HEARTBEAT_INTERVAL_SECONDS = 15
 STALE_SCAN_INTERVAL_SECONDS = 30
 PERIODS = ("before", "after")
-SNAPSHOT_ROOT = Path(
-    os.environ.get("CHANGE_INPUT_SNAPSHOT_DIR", "uploads/change_input_snapshots")
-)
-ARTIFACT_ROOT = Path(
-    os.environ.get("CHANGE_RESULT_ARTIFACT_DIR", "uploads/change_result_artifacts")
-)
 _tasks: dict[int, asyncio.Task] = {}
 _stale_scan_task: asyncio.Task | None = None
 
@@ -56,17 +49,13 @@ class IdentificationExecutionError(RuntimeError):
         self.period = period
 
 
-def artifact_root() -> Path:
-    return Path(os.environ.get("CHANGE_RESULT_ARTIFACT_DIR", "uploads/change_result_artifacts"))
-
-
 def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
 def _cleanup(result_id: int) -> None:
-    root = SNAPSHOT_ROOT.resolve()
-    target = (SNAPSHOT_ROOT / str(result_id)).resolve()
+    root = snapshot_root().resolve()
+    target = (root / str(result_id)).resolve()
     if target.parent != root:
         raise RuntimeError("变化任务冻结目录越出存储根")
     shutil.rmtree(target, ignore_errors=True)
@@ -166,7 +155,7 @@ async def _cleanup_unpublished_artifacts(result_id: int) -> None:
         async with AsyncSessionLocal() as db:
             row = await change_crud.get_by_id(db, result_id)
         if row is None or row.status != SUCCEEDED:
-            await asyncio.to_thread(remove_change_artifacts, ARTIFACT_ROOT, result_id)
+            await asyncio.to_thread(remove_change_artifacts, artifact_root(), result_id)
     except Exception:
         logger.warning(
             "未发布变化结果 artifact 清理失败: result_id=%s",
@@ -412,6 +401,7 @@ async def _publish_result(result_id: int, user_id: int, owner: str, submitted: d
             now=_now(),
         ):
             return
+    storage_root = artifact_root()
     artifact_task = asyncio.create_task(
         asyncio.to_thread(
             write_change_artifacts,
@@ -420,7 +410,7 @@ async def _publish_result(result_id: int, user_id: int, owner: str, submitted: d
             after_classes_path=resolved.after.classes_path,
             after_valid_mask_path=resolved.after.valid_mask_path,
             result=result,
-            storage_root=ARTIFACT_ROOT,
+            storage_root=storage_root,
             result_id=result_id,
         )
     )
@@ -450,7 +440,7 @@ async def _publish_result(result_id: int, user_id: int, owner: str, submitted: d
         else:
             await db.rollback()
         if not published:
-            await asyncio.to_thread(remove_change_artifacts, ARTIFACT_ROOT, result_id)
+            await asyncio.to_thread(remove_change_artifacts, storage_root, result_id)
 
 
 async def run_change_orchestration(result_id: int, user_id: int, owner: str) -> None:
