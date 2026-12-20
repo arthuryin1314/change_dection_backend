@@ -22,8 +22,7 @@ from schemas.history.contracts import HistoryPage, HistoryPageSize
 from services.change import downloads, report, results, submissions
 from services.change.errors import ChangeResultError
 from services.identification.errors import IdentificationError
-from services.inference.runtime import get_inference_runtime
-from services.inference.queue import QueuedInferenceRuntime
+from services.inference.queue import QueuedInferenceRuntime, get_inference_runtime
 from utils.security.get_user_by_token import get_current_user
 from utils.web.response import api_response
 

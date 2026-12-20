@@ -1,7 +1,6 @@
 """python -m model_worker --config /trusted/runtime-profiles.json [--once]"""
 from argparse import ArgumentParser
 import asyncio
-import os
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -12,7 +11,7 @@ from model_worker.config import WorkerConfig
 from model_worker.runtime import DockerRuntime
 from model_worker.worker import BuildWorker
 from model_worker.gpu_queue import GpuPool
-from services.model.storage import LocalModelAssetStore
+from services.model.storage import get_model_asset_store
 
 
 BUILD_WORKER_LOCK = 580058
@@ -31,7 +30,7 @@ async def serve(args):
                 raise RuntimeError("已有构建 Worker 持有锁")
             try:
                 worker = BuildWorker(async_sessionmaker(connection, expire_on_commit=False),
-                                     LocalModelAssetStore(Path(os.environ.get("MODEL_ASSET_DIR", "uploads/private-model-assets"))),
+                                     get_model_asset_store(),
                                      DockerRuntime(WorkerConfig.read(args.config), rebuild=args.rebuild), args.work_dir,
                                      gpu_pool=GpuPool(async_sessionmaker(async_engine, expire_on_commit=False)))
                 await worker.recover()

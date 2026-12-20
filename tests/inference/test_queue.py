@@ -4,7 +4,7 @@ import pytest
 
 from models.classification_results import ClassificationResult
 from services.identification.errors import IdentificationInvalidError
-from services.inference.runtime import get_inference_runtime
+from services.inference.queue import get_inference_runtime
 
 
 def test_wait_releases_transaction_before_reading_completed_result():

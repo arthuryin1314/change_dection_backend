@@ -104,8 +104,6 @@ class InferenceExecution:
         self.worker.assign_devices(devices)
         container_cleanup_confirmed = False
         try:
-            if not binary:
-                await self.worker.remove_result(result_id)
             workspace = await self.worker.materialize(version, name)
             if binary:
                 row = await binary_tasks.get_inference_result(db, result_id)
@@ -123,8 +121,8 @@ class InferenceExecution:
             job = await jobs.lock_job(db, job_id, refresh=True)
             if job is None or job.status != "RUNNING" or job.worker_id != self.worker_id:
                 raise RuntimeFailure("OWNERSHIP_LOST", "推理任务所有权已失效")
+            await self.worker.remove_result(result_id, binary=binary)
             if binary:
-                await self.worker.remove_result(result_id, binary=True)
                 artifact = await self.worker.publish_binary(workspace, result_id, report)
                 binary_tasks.save_inference_artifact(row, artifact)
             else:
@@ -139,8 +137,8 @@ class InferenceExecution:
             cancelled = isinstance(error, asyncio.CancelledError)
             await db.rollback()
             job = await jobs.lock_job(db, job_id, refresh=True)
-            # Lost COMMIT acknowledgement must not overwrite a durable success.
-            if job is not None and job.status == "SUCCEEDED":
+            # A lost COMMIT acknowledgement may follow this worker's durable success.
+            if job is not None and job.worker_id == self.worker_id and job.status == "SUCCEEDED":
                 if cancelled:
                     raise asyncio.CancelledError
                 return True

@@ -15,7 +15,7 @@ from crud.change import results as change_crud
 from models.change_results import ChangeResult
 from services.change.inputs import ResolvedChangeInputs, ResolvedPeriod
 from services.identification.errors import IdentificationError
-from services.inference.runtime import get_inference_runtime
+from services.inference.queue import get_inference_runtime
 from schemas.change.status import FAILED, PROCESSING, SUCCEEDED
 from schemas.change.errors import (
     CHANGE_RESULT_FAILED,

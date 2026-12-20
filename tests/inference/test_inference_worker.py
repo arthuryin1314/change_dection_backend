@@ -253,7 +253,8 @@ def test_two_gpus_run_concurrently_third_queues_and_new_worker_does_not_recover_
     assert third.used_devices == [["GPU-fixture-0"]]
 
 
-def test_late_worker_cannot_publish_after_replacement_claims_interrupted_job(inference_env):
+@pytest.mark.parametrize("resume_at", ["replacement-running", "replacement-finished", "before-workspace"])
+def test_late_worker_cannot_publish_after_replacement_claims_interrupted_job(inference_env, monkeypatch, resume_at):
     from sqlalchemy.exc import DBAPIError
 
     from model_worker.gpu_queue import gpu_lock_key
@@ -262,6 +263,7 @@ def test_late_worker_cannot_publish_after_replacement_claims_interrupted_job(inf
     model = register(env)
     result_id = submit(env, model)
     result_path = f"/api/identification-results/{result_id}"
+    saved = env.root / "results" / result_id
 
     class LateContainer(Containers):
         def validate(self, manifest, digest, workspace, name, *, source_path, cleanup_on_exit):
@@ -273,10 +275,22 @@ def test_late_worker_cannot_publish_after_replacement_claims_interrupted_job(inf
             return super().validate(manifest, digest, workspace, name, source_path=source_path,
                                     cleanup_on_exit=cleanup_on_exit)
 
-    old, replacement = LateContainer(), Containers()
+    old = Containers() if resume_at == "before-workspace" else LateContainer()
+    replacement = Containers()
     old.release.clear()
     replacement.release.clear()
     old_worker, new_worker = worker(env, old), worker(env, replacement)
+    if resume_at == "before-workspace":
+        assign_devices = old_worker.assign_devices
+
+        def pause_after_claim(devices):
+            assign_devices(devices)
+            if devices is not None:
+                old.started.set()
+                assert old.release.wait(20), "test did not release old worker after claim"
+
+        monkeypatch.setattr(old_worker, "assign_devices", pause_after_claim)
+
     with ThreadPoolExecutor(max_workers=2) as pool:
         old_run = pool.submit(asyncio.run, old_worker.run_once())
         try:
@@ -314,17 +328,30 @@ def test_late_worker_cannot_publish_after_replacement_claims_interrupted_job(inf
                 assert owner and owner != old_owner and container != old_container
                 assert devices == ["GPU-fixture-1"]
 
+            if resume_at != "replacement-running":
+                replacement.release.set()
+                assert new_run.result(10)
+                assert env.client.get(result_path).json()["data"]["task_status"] == "SUCCEEDED"
+                before = (saved / "classes.tif").read_bytes()
+
             old.release.set()
             with pytest.raises(DBAPIError):
                 old_run.result(10)
-            assert env.client.get(result_path).json()["data"]["task_status"] == "RUNNING"
-            assert not (env.root / "results" / result_id).exists()
+            if resume_at == "replacement-running":
+                assert env.client.get(result_path).json()["data"]["task_status"] == "RUNNING"
+                assert not saved.exists()
+            else:
+                assert (saved / "classes.tif").read_bytes() == before
+            assert not (env.root / "jobs" / old_container).exists()
         finally:
             old.release.set()
             replacement.release.set()
         assert new_run.result(10)
 
-    assert env.client.get(result_path).json()["data"]["task_status"] == "SUCCEEDED"
+    completed = env.client.get(result_path).json()["data"]
+    assert (completed["status"], completed["task_status"]) == ("SUCCEEDED", "SUCCEEDED")
+    with rasterio.open(saved / "classes.tif") as classes:
+        assert classes.read(1).max() == 1
     assert not list((env.root / "jobs").iterdir())
 
 
@@ -394,7 +421,7 @@ def test_committed_inference_success_survives_lost_acknowledgement(inference_env
 
 
 def test_preview_queue_wait_is_bounded_and_returns_explicit_unavailable(inference_env, monkeypatch):
-    from services.inference.runtime import get_inference_runtime
+    from services.inference.queue import get_inference_runtime
     env = inference_env
     model = register(env)
     runtime = get_inference_runtime()
@@ -623,7 +650,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from tests.support.postgres import require_isolated_postgres
 
 target = require_isolated_postgres(os.environ)
-from services.inference.runtime import get_inference_runtime
+from services.inference.queue import get_inference_runtime
 
 
 async def repeat_submission():

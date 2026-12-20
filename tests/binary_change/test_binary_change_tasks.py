@@ -185,12 +185,13 @@ def test_production_switch_while_version_is_pinned_but_task_is_not_written(infer
         return await lock(db, model_id)
 
     monkeypatch.setattr(binary_change_tasks, "resolve_binary_production", pause_creation)
-    monkeypatch.setattr(catalog, "lock_system_model", observe_switch)
     switch_url = f'/api/models/{v1["model_id"]}/versions/{v2["version_id"]}/production'
     with ThreadPoolExecutor(max_workers=2) as pool:
         submit_v1 = pool.submit(submit, env, request)
         try:
             assert pinned.wait(10)
+            # Submission and switching now share the same catalog lock.
+            monkeypatch.setattr(catalog, "lock_system_model", observe_switch)
             switch = pool.submit(env.client.post, switch_url)
             assert switching.wait(10)
         finally:

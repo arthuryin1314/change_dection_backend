@@ -18,9 +18,9 @@ async def serve(args):
     from inference_worker.worker import InferenceWorker
     from model_worker.config import WorkerConfig
     from model_worker.runtime import DockerRuntime
-    from services.model.storage import LocalModelAssetStore
+    from services.model.storage import get_model_asset_store
 
-    worker = InferenceWorker(AsyncSessionLocal, LocalModelAssetStore(Path(os.environ.get("MODEL_ASSET_DIR", "uploads/private-model-assets"))),
+    worker = InferenceWorker(AsyncSessionLocal, get_model_asset_store(),
                              DockerRuntime(WorkerConfig.read(args.config)), args.work_dir,
                              Path(os.environ.get("CLASSIFICATION_RESULT_DIR", "uploads/classification_results")))
     try:

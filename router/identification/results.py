@@ -22,8 +22,7 @@ from schemas.identification.contracts import (
 from schemas.identification.status import FAILED, PROCESSING, SUCCEEDED
 from services.identification import raster, results
 from services.identification.errors import IdentificationError
-from services.inference.runtime import get_inference_runtime
-from services.inference.queue import QueuedInferenceRuntime
+from services.inference.queue import QueuedInferenceRuntime, get_inference_runtime
 from utils.security.get_user_by_token import get_current_user
 from utils.web.response import api_response
 

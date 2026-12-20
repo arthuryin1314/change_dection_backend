@@ -10,8 +10,7 @@ from router.identification.errors import raise_http_error
 from schemas.identification.contracts import SegmentRequest
 from services.identification import segment
 from services.identification.errors import IdentificationError
-from services.inference.runtime import get_inference_runtime
-from services.inference.queue import QueuedInferenceRuntime
+from services.inference.queue import QueuedInferenceRuntime, get_inference_runtime
 from utils.security.get_user_by_token import get_current_user
 from utils.web.errors import InferenceUnavailableError
 from utils.web.response import success_response

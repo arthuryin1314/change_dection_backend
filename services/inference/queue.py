@@ -102,3 +102,7 @@ class QueuedInferenceRuntime:
 
 
 QUEUED_RUNTIME = QueuedInferenceRuntime()
+
+
+def get_inference_runtime() -> QueuedInferenceRuntime:
+    return QUEUED_RUNTIME
