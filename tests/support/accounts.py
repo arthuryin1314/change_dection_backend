@@ -41,7 +41,8 @@ def account_database(isolated_postgres, request, monkeypatch):
     from models.sms_verification import PasswordResetAuthorization, SmsSendCooldown, SmsVerification
     from models.system_models import ModelBuildAttempt, SystemModel, SystemModelVersion
     from models.users import User
-    from router import identification_results, ml_models
+    from router.identification import results as identification_results
+    from router import ml_models
     from router.accounts import routes as accounts
     from router.image import routes as images
     from services.sms.verification import SmsVerificationService

@@ -9,7 +9,6 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
 from pyproj import CRS
 from pyproj.exceptions import CRSError as ProjectionError
 from rasterio.errors import CRSError
@@ -24,9 +23,10 @@ from models.system_models import SystemModel, SystemModelVersion
 from models.users import User
 
 from config.db_config import get_db
-from crud import classification_results as crud_results
+from crud.identification import results as crud_results
 from crud.image import records as crud_images
 from crud import ml_models as crud_ml_models
+from schemas.identification.contracts import CreateIdentificationResultRequest
 from services.history_deletion import (
     HistoryDeletionConfirmation,
     IdentificationDeletionPreview,
@@ -35,12 +35,9 @@ from services.history_deletion import (
 )
 from services.inference_runtime import get_inference_runtime
 from services.queued_inference import QueuedInferenceRuntime
-from services.identification_results import (
-    PROCESSING,
-    SUCCEEDED,
-    ResultIdentity,
-)
-from services.identification_vector_export import MissingIdentificationRasterError, export_identification_vector
+from schemas.identification.status import PROCESSING, SUCCEEDED
+from services.identification.identity import ResultIdentity
+from services.identification.vector_export import MissingIdentificationRasterError, export_identification_vector
 from utils.gis.classification_render import RenderBoundsError, render_classification_png
 from utils.gis.classification_result_lock import classification_result_lock
 from utils.classification_contract import inference_parameters, ordered_class_definitions
@@ -64,11 +61,6 @@ RESULT_STORAGE_ROOT = Path(
 # Keep result reads serial so concurrent area, render and export requests cannot exhaust
 # or destabilize the Uvicorn worker at the same time.
 _classification_raster_semaphore = asyncio.Semaphore(1)
-
-
-class CreateIdentificationResultRequest(BaseModel):
-    image_id: int = Field(..., gt=0)
-    model_id: int = Field(..., gt=0)
 
 
 @dataclass(frozen=True)

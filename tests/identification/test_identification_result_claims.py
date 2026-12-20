@@ -1,6 +1,6 @@
 from dataclasses import replace
 
-from services.identification_results import ResultIdentity
+from services.identification.identity import ResultIdentity
 
 
 def test_identity_uses_content_and_normalized_inference_not_source_ids():

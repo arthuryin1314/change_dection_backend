@@ -19,7 +19,8 @@ from crud import change_results as change_crud
 from models.change_results import ChangeResult
 from models.classification_results import ClassificationResult
 from models.users import User
-from router import change_results, identification_results
+from router.identification import results as identification_results
+from router import change_results
 from utils.web.exception_handler import register_exception_handlers
 from utils.security.jwt_utils import create_access_token
 from tests.support.postgres import POSTGRES_MARKS

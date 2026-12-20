@@ -23,7 +23,7 @@ from rs_runner.alignment import ALIGNMENT_VALIDATION_FAILED, AlignmentValidation
 from schemas.model_manifest import ModelManifest
 from services.binary_artifacts import BinaryArtifactError, persist_binary_artifact
 from services.binary_artifacts import binary_storage_root as configured_binary_storage_root
-from services.classification_generation import _metadata
+from services.identification.generation import _metadata
 from utils.gis.classification_storage import AtomicClassificationWriter, RasterGrid
 from utils.gis.classification_area import summarize_classification_area_m2
 from utils.content_hash import resolve_content_sha256

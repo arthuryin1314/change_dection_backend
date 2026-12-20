@@ -14,7 +14,7 @@ from models.classification_results import ClassificationResult
 from models.inference_jobs import InferenceJob
 from models.system_models import SystemModel, SystemModelVersion
 from schemas.model_manifest import ModelManifest
-from services.identification_results import ResultIdentity
+from services.identification.identity import ResultIdentity
 from utils.web.errors import InferenceUnavailableError
 from utils.gis.classification_storage import is_stored_classification_reusable
 from utils.content_hash import resolve_content_sha256

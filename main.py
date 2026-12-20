@@ -18,13 +18,13 @@ from utils.web.exception_handler import register_exception_handlers
 from router.image import routes as images
 from services.resource import recovery
 from services.image import upload_sessions
-from router import segment
+from router.identification import segment
 from router import ml_models
-from router import identification_results
+from router.identification import results as identification_results
 from router import change_results
 from router import binary_change_tasks
 from crud import change_results as change_result_crud
-from services.generation_lifecycle import recover_expired_processing_results
+from services.identification.lifecycle import recover_expired_processing_results
 from services.sms.verification import SmsVerificationService
 from services.change_orchestration import (
     start_stale_scan,

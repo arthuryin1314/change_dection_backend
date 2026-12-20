@@ -10,10 +10,6 @@ from utils.classification_contract import (
 )
 
 
-PROCESSING = "PROCESSING"
-SUCCEEDED = "SUCCEEDED"
-FAILED = "FAILED"
-
 @dataclass(frozen=True)
 class ResultIdentity:
     user_id: int

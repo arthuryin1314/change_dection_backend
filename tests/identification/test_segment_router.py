@@ -14,7 +14,7 @@ from PIL import Image
 os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://user:pass@localhost/test")
 
 from config.db_config import get_db
-from router import segment
+from router.identification import segment
 from utils.gis.classification_storage import RasterGrid, write_classification_result
 from utils.security.get_user_by_token import get_current_user
 

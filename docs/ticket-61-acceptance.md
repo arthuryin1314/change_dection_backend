@@ -13,7 +13,7 @@
 ```powershell
 cd E:/change_detection/change_detection_backend
 & E:/anaconda3/envs/change-detection-web/python.exe scripts/verify_torch_free_backend.py `
-  tests/test_inference_worker.py tests/test_identification_results_router.py tests/gis/test_classification_area.py -q
+  tests/test_inference_worker.py tests/identification/test_identification_results_router.py tests/gis/test_classification_area.py -q
 ```
 
 测试覆盖 ORM 自动建表和 SQL 队列迁移后的真实保存／查询、普通用户与管理员响应、原版本下线、生产版本切换、源影像文件移除后读取历史、旧快照只读兼容，以及六类各一个有效像元和三个 nodata 的独立面积算例。容器边界受控，不能将其当作真实 GPU 验收。
@@ -75,8 +75,8 @@ cd E:/change_detection/change_detection_backend
 ## 本次验证记录
 
 - 后端受影响接缝：103 项通过，无 Torch 启动成功，隔离数据库已清理。
-- 后端全量：首次执行为 510 项通过、41 项跳过、1 项失败。唯一失败是跨账号鉴权测试身份缺少真实 `User` 的 `is_admin` 字段；补全测试身份后，对应 `tests/test_identification_results_postgres_integration.py` 文件定点重跑 1 项通过。没有把这组结果表述为全量一次通过；41 项跳过仍属于该次全量验证的限制。
-- 最后面积错误脱敏补丁：真实缺失 GeoTIFF／带路径超时先复现普通用户错误响应泄露，再验证普通／管理员 HTTP 和历史权限区别。补丁后定点运行 `tests/test_identification_results_router.py`、`tests/test_identification_results_postgres_integration.py`、`tests/test_classification_area.py` 共 54 项通过；无 Torch 启动和隔离库清理通过。未重复运行全量或 GPU 链路。
+- 后端全量：首次执行为 510 项通过、41 项跳过、1 项失败。唯一失败是跨账号鉴权测试身份缺少真实 `User` 的 `is_admin` 字段；补全测试身份后，对应 `tests/identification/test_identification_results_postgres_integration.py` 文件定点重跑 1 项通过。没有把这组结果表述为全量一次通过；41 项跳过仍属于该次全量验证的限制。
+- 最后面积错误脱敏补丁：真实缺失 GeoTIFF／带路径超时先复现普通用户错误响应泄露，再验证普通／管理员 HTTP 和历史权限区别。补丁后定点运行 `tests/identification/test_identification_results_router.py`、`tests/identification/test_identification_results_postgres_integration.py`、`tests/test_classification_area.py` 共 54 项通过；无 Torch 启动和隔离库清理通过。未重复运行全量或 GPU 链路。
 - 主代理最终组合回归：在上述三个文件基础上加入 `tests/test_inference_worker.py`，最终代码共 **108 项通过、0 项跳过，41.28 秒**。无 Torch 应用启动／关闭和隔离数据库清理通过。
 - 前端：195 项通过、0 项跳过；类型检查、修改文件的只读 ESLint／Oxlint、生产构建全部通过。构建仍有既有的 chunk 大于 500 KB 提示。
 - 真实隔离 GPU：管理员与普通用户两角色均通过六类面积、结果身份保存、权限过滤、PNG 渲染及历史只读验证。该样例为六个有效像元、三个 nodata，六类各一个有效像元、各 `1069626.783188343` m²；与上面用户可复现的默认常量类别 success 适配器样例区分记录。

@@ -4,7 +4,7 @@ from sqlalchemy import exists, or_, update
 
 from models.classification_results import ClassificationResult
 from models.inference_jobs import InferenceJob
-from services.identification_results import FAILED, PROCESSING
+from schemas.identification.status import FAILED, PROCESSING
 
 
 async def recover_expired_processing_results(session_factory, *, now: datetime) -> int:

@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy.dialects import postgresql
 
-from services.generation_lifecycle import (
+from services.identification.lifecycle import (
     recover_expired_processing_results,
 )
 

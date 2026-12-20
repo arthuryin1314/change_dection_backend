@@ -30,7 +30,9 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
     from config.db_config import get_db
     from main import app as metadata_app  # noqa: F401
     from models.Base import Base
-    from router import binary_change_tasks, change_results, identification_results, ml_models, segment
+    from router.identification import results as identification_results
+    from router.identification import segment
+    from router import binary_change_tasks, change_results, ml_models
     from router.accounts import routes as accounts
     from services.resource import cleanup
     from utils.security.get_user_by_token import get_current_user

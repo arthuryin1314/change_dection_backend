@@ -13,11 +13,7 @@ from config.db_config import AsyncSessionLocal
 from crud import change_results as change_crud
 from services.change_inputs import ResolvedChangeInputs, ResolvedPeriod
 from services.inference_runtime import get_inference_runtime
-from services.identification_results import (
-    FAILED,
-    PROCESSING,
-    SUCCEEDED,
-)
+from schemas.identification.status import FAILED, PROCESSING, SUCCEEDED
 from utils.change_result_errors import (
     CHANGE_RESULT_FAILED,
     CHANGE_RESULT_INTERRUPTED,

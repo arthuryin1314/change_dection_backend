@@ -27,12 +27,9 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from config.db_config import get_db
-from router import identification_results
-from services.identification_results import (
-    PROCESSING,
-    SUCCEEDED,
-    ResultIdentity,
-)
+from router.identification import results as identification_results
+from schemas.identification.status import PROCESSING, SUCCEEDED
+from services.identification.identity import ResultIdentity
 from utils.classification_contract import inference_parameters
 from utils.gis.classification_storage import RasterGrid, write_classification_result
 from utils.security.get_user_by_token import get_current_user

@@ -31,13 +31,13 @@
     tests/test_history_deletion_postgres.py `
     tests/test_change_registry_workflow.py `
     tests/test_change_results_postgres_integration.py `
-    tests/test_identification_results_postgres_integration.py -q
+    tests/identification/test_identification_results_postgres_integration.py -q
 if ($LASTEXITCODE -ne 0) { throw '历史删除后端验收失败' }
 ```
 
 本次组合测试通过 27 项，0 项跳过，退出码 0。加强保留文件的断言后，迁移与 ORM 两种初始化的专属文件用例各复验通过。无 Torch 的 ASGI 应用启动和关闭通过，两次隔离库均已删除。测试运行在进程内，业务后端和数据库未用于失败演练。
 
-用同一脚本另跑 `tests/test_change_results_router.py tests/test_identification_results_router.py tests/test_change_orchestration_cancellation.py -q`，识别与对比路由以及编排取消回归共 76 项通过，0 项跳过，退出码 0，临时库已删除。
+用同一脚本另跑 `tests/test_change_results_router.py tests/identification/test_identification_results_router.py tests/test_change_orchestration_cancellation.py -q`，识别与对比路由以及编排取消回归共 76 项通过，0 项跳过，退出码 0，临时库已删除。
 
 | 验收项 | 自动检查 |
 | --- | --- |

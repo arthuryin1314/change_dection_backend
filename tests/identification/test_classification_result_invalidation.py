@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy.dialects import postgresql
 
-from crud.classification_results import (
+from crud.identification.results import (
     invalidate_succeeded_result,
     mark_area_failed,
     mark_area_succeeded,

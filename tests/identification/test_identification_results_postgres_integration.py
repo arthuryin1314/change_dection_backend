@@ -9,8 +9,8 @@ from uuid import uuid4
 import numpy as np
 import rasterio
 
-from services.generation_lifecycle import recover_expired_processing_results
-from services.identification_results import ResultIdentity
+from services.identification.lifecycle import recover_expired_processing_results
+from services.identification.identity import ResultIdentity
 from tests.support.postgres import POSTGRES_MARKS
 from tests.support.inference import register, submit
 from utils.classification_contract import inference_parameters
