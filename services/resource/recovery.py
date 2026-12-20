@@ -5,7 +5,7 @@ from typing import cast
 
 from crud.accounts.users import get_user_by_id
 from crud.image import records as crud_images
-from crud.resource.cleanup import has_locked_binary_results, try_asset_record_lock
+from crud.resource.cleanup import lock_binary_results_if_present, try_asset_record_lock
 from services.image import upload_sessions
 from services.image.errors import WorkflowConflictError, WorkflowNotFoundError
 from services.resource import cleanup
@@ -111,7 +111,7 @@ async def recover_operation(db, operation_id: str) -> None:
             cleanup.cancel_cleanup(operation_id)
             return
     elif kind == "binary_history_delete":
-        if status != "cleanup_pending" and await has_locked_binary_results(db, operation["binary_result_ids"]):
+        if status != "cleanup_pending" and await lock_binary_results_if_present(db, operation["binary_result_ids"]):
             cleanup.cancel_cleanup(operation_id)
             return
     else:

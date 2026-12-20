@@ -2,7 +2,7 @@ import logging
 from pathlib import Path
 from typing import NoReturn, Optional
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.db_config import get_db
@@ -14,6 +14,7 @@ from schemas.image.contracts import (
     ImagePageResponse,
     ImageRecordResponse,
     ImageResponse,
+    UploadChunk,
     UploadSessionData,
     UploadSessionRequest,
     UploadSessionResponse,
@@ -116,7 +117,7 @@ async def begin_upload(
 async def upload_chunk_part(
     upload_id: str,
     chunk_index: int,
-    chunk: UploadFile = File(..., alias="chunk"),
+    chunk: UploadChunk,
     current_user=Depends(get_current_user),
 ):
     try:
@@ -133,9 +134,9 @@ async def upload_chunk_part(
 
 @router.post("", response_model=ImageRecordResponse, summary="创建影像")
 async def create_image(
-    form: ImageCreateForm = Depends(),
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
+    form: ImageCreateForm = Depends(),
 ):
     try:
         image = await lifecycle.create_image(
@@ -189,16 +190,15 @@ async def query_images(
 
 @router.put("/{image_id}", response_model=ImageRecordResponse, summary="编辑影像")
 async def edit_image(
-    image_id: int,
-    form: ImageEditForm = Depends(),
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
+    form: ImageEditForm = Depends(),
 ):
     try:
         image = await lifecycle.edit_image(
             db,
             current_user.id,
-            image_id,
+            form.image_id,
             form.upload_id,
             form.image_name,
             form.resolution,

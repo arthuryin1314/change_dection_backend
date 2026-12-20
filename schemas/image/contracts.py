@@ -6,6 +6,9 @@ from fastapi import File, Form, UploadFile
 from pydantic import BaseModel, Field, ConfigDict
 
 
+UploadChunk = Annotated[UploadFile, File(alias="chunk")]
+
+
 @dataclass
 class ImageCreateForm:
     upload_id: Annotated[str, Form(alias="uploadId")]
@@ -20,6 +23,7 @@ class ImageCreateForm:
 
 @dataclass
 class ImageEditForm:
+    image_id: int
     upload_id: Annotated[str | None, Form(alias="uploadId")] = None
     image_name: Annotated[str | None, Form(alias="imageName")] = None
     resolution: Annotated[float | None, Form()] = None

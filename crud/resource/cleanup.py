@@ -11,7 +11,7 @@ async def try_asset_record_lock(db: AsyncSession, record_id: str) -> bool:
     ))))
 
 
-async def has_locked_binary_results(db: AsyncSession, result_ids: list[str]) -> bool:
+async def lock_binary_results_if_present(db: AsyncSession, result_ids: list[str]) -> bool:
     results = await db.scalars(
         select(BinaryChangeResult.id)
         .where(BinaryChangeResult.id.in_(result_ids))

@@ -23,6 +23,7 @@ from services.image import upload_sessions
 from services.resource import cleanup
 from utils.security.get_user_by_token import get_current_user
 from utils.content_hash import ContentHash
+from utils.web.exception_handler import register_exception_handlers
 
 
 pytestmark = pytest.mark.http
@@ -298,6 +299,27 @@ def test_create_image_accepts_the_new_multipart_contract():
 
     assert response.status_code == 200
     assert response.json()["data"]["image_name"] == "河流影像"
+
+
+@pytest.mark.parametrize("method,path,data,authenticated,expected_field", [
+    ("POST", "/api/images", {}, False, "Authorization"),
+    ("PUT", "/api/images/1", {"resolution": "abc"}, False, "Authorization"),
+    ("PUT", "/api/images/abc", {"resolution": "abc"}, True, "image_id"),
+])
+def test_image_form_errors_preserve_authentication_and_path_priority(
+    method, path, data, authenticated, expected_field,
+):
+    app = FastAPI()
+    app.include_router(images.router)
+    register_exception_handlers(app)
+    app.dependency_overrides[get_db] = _override_db
+    if authenticated:
+        app.dependency_overrides[get_current_user] = _override_user
+
+    response = TestClient(app).request(method, path, data=data)
+
+    assert response.status_code == 422
+    assert response.json()["message"].partition(":")[0] == expected_field
 
 
 def test_edit_image_accepts_metadata_without_a_new_tif():
