@@ -6,7 +6,7 @@ import rasterio
 from affine import Affine
 from pyproj import Transformer
 
-from utils.transition_matrix import (
+from services.change.transition_matrix import (
     NO_COMMON_VALID_AREA,
     TransitionMatrixError,
     compute_transition_matrix_m2,

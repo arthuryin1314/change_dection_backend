@@ -10,8 +10,8 @@ import pytest
 from psycopg2 import sql
 
 from config.db_config import AsyncSessionLocal, async_engine
-from crud import change_results as change_result_crud
-from services import change_orchestration
+from crud.change import results as change_result_crud
+from services.change import orchestration as change_orchestration
 from tests.support.postgres import POSTGRES_MARKS
 
 

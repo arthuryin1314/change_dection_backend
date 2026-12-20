@@ -10,8 +10,8 @@ import rasterio
 from rasterio.transform import from_origin
 from rasterio.windows import Window
 
-from utils.change_artifacts import write_change_artifacts
-from utils.transition_matrix import compute_transition_matrix_m2
+from services.change.artifacts import write_change_artifacts
+from services.change.transition_matrix import compute_transition_matrix_m2
 
 
 SAMPLE_EDGE = 8192

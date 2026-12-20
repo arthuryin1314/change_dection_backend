@@ -15,19 +15,19 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
-from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.db_config import get_db
-from crud import change_results as crud_results
+from crud.change import results as crud_results
 from crud.image import records as crud_images
-from services import change_orchestration
-from services.change_orchestration import artifact_root, schedule_change_orchestration
-from services.change_report import ReportError, build_change_report
-from services.classification_change_vector_export import export_classification_change_vector
+from schemas.change.contracts import CreateChangeResultRequest, RetryChangeResultRequest
+from services.change import orchestration as change_orchestration
+from services.change.orchestration import artifact_root, schedule_change_orchestration
+from services.change.report import ReportError, build_change_report
+from services.change.vector_export import export_classification_change_vector
 from services.inference_runtime import get_inference_runtime
 from services.queued_inference import QueuedInferenceRuntime
-from utils.change_result_errors import (
+from schemas.change.errors import (
     CHANGE_RESULT_NOT_RETRYABLE,
     INPUT_VERSION_UNAVAILABLE,
     REQUEST_ID_CONFLICT,
@@ -37,7 +37,7 @@ from utils.security.get_user_by_token import get_current_user
 from utils.gis.raster_vector_export import VectorFormat
 from utils.web.response import api_response
 from models.users import User
-from utils.transition_matrix import (
+from schemas.change.versions import (
     CALCULATION_VERSION as ANALYSIS_CALCULATION_VERSION,
     GRID_POLICY_VERSION as ANALYSIS_GRID_POLICY_VERSION,
 )
@@ -47,17 +47,6 @@ router = APIRouter(prefix="/api/change-results", tags=["change-results"])
 logger = logging.getLogger(__name__)
 # GDAL polygonization can hold large allocations for each result.
 _vector_export_semaphore = asyncio.Semaphore(1)
-
-
-class CreateChangeResultRequest(BaseModel):
-    request_id: UUID
-    before_image_id: int = Field(..., gt=0)
-    after_image_id: int = Field(..., gt=0)
-    model_id: int = Field(..., gt=0)
-
-
-class RetryChangeResultRequest(BaseModel):
-    request_id: UUID
 
 
 def _now() -> datetime:

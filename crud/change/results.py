@@ -16,8 +16,8 @@ from models.classification_results import ClassificationResult
 from models.inference_jobs import InferenceJob
 from models.system_models import SystemModel, SystemModelVersion
 from crud.history.succeeded import get_for_user, list_for_user
-from utils.change_result_errors import CHANGE_RESULT_INTERRUPTED
-from utils.transition_matrix import CALCULATION_VERSION, GRID_POLICY_VERSION
+from schemas.change.errors import CHANGE_RESULT_INTERRUPTED
+from schemas.change.versions import CALCULATION_VERSION, GRID_POLICY_VERSION
 
 
 PROCESSING = "PROCESSING"

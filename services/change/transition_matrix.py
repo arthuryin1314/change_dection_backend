@@ -13,7 +13,7 @@ from rasterio.errors import RasterioError
 from rasterio.warp import calculate_default_transform, transform_bounds
 from rasterio.windows import Window
 
-from utils.change_result_errors import (
+from schemas.change.errors import (
     AREA_GRID_UNSUPPORTED,
     GRID_MISMATCH,
     IDENTIFICATION_RESULT_BUSY,
@@ -32,8 +32,6 @@ ALIGNMENT_TOLERANCE_PIXELS = 1e-6
 PIXEL_SIZE_RTOL = 1e-9
 WINDOW_SIZE = 256
 GDAL_CACHE_BYTES = 128 * 1024 * 1024
-GRID_POLICY_VERSION = "aligned-grid-v1"
-CALCULATION_VERSION = "transition-matrix-v2"
 EDGE_RULE = "target_pixel_center_full_cell"
 NODATA_VALUE = 255
 

@@ -13,9 +13,9 @@ os.environ.setdefault(
 )
 
 from utils.gis.classification_storage import RasterGrid
-from utils.transition_matrix import compute_transition_matrix_m2
-from utils.change_artifacts import _TRANSITION_COLORS, write_change_artifacts
-from router.change_results import _serialize_artifacts
+from services.change.transition_matrix import compute_transition_matrix_m2
+from services.change.artifacts import _TRANSITION_COLORS, write_change_artifacts
+from router.change.routes import _serialize_artifacts
 
 
 def _write(directory: Path, values: np.ndarray, valid: np.ndarray):

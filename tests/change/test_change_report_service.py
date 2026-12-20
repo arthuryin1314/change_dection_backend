@@ -17,8 +17,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from config.db_config import get_db
-from router import change_results
-from services import change_report
+from router.change import routes as change_results
+from services.change import report as change_report
 from utils.report.pdf import format_crs_label, format_report_datetime
 from utils.gis.classification_storage import RasterGrid, write_classification_result
 from utils.web.exception_handler import register_exception_handlers

@@ -10,21 +10,20 @@ from pathlib import Path
 
 from fastapi import HTTPException
 from config.db_config import AsyncSessionLocal
-from crud import change_results as change_crud
-from services.change_inputs import ResolvedChangeInputs, ResolvedPeriod
+from crud.change import results as change_crud
+from services.change.inputs import ResolvedChangeInputs, ResolvedPeriod
 from services.inference_runtime import get_inference_runtime
 from schemas.identification.status import FAILED, PROCESSING, SUCCEEDED
-from utils.change_result_errors import (
+from schemas.change.errors import (
     CHANGE_RESULT_FAILED,
     CHANGE_RESULT_INTERRUPTED,
     IDENTIFICATION_EXECUTION_FAILED,
     IDENTIFICATION_RESULT_BUSY,
     INPUT_VERSION_UNAVAILABLE,
 )
-from utils.change_artifacts import remove_change_artifacts, write_change_artifacts
-from utils.transition_matrix import (
-    CALCULATION_VERSION,
-    GRID_POLICY_VERSION,
+from services.change.artifacts import remove_change_artifacts, write_change_artifacts
+from schemas.change.versions import CALCULATION_VERSION, GRID_POLICY_VERSION
+from services.change.transition_matrix import (
     TransitionMatrixError,
     compute_transition_matrix_m2,
 )

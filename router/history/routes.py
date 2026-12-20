@@ -12,7 +12,7 @@ from schemas.history.contracts import (
     HistoryDeletionConfirmation,
     IdentificationDeletionPreview,
 )
-from services import change_orchestration
+from services.change import orchestration as change_orchestration
 from services.history.deletion import confirm_history_deletion, preview_history_deletion
 from utils.security.get_user_by_token import get_current_user
 from utils.web.response import api_response

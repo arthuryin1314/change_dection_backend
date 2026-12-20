@@ -32,7 +32,8 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
     from models.Base import Base
     from router.identification import results as identification_results
     from router.identification import segment
-    from router import binary_change_tasks, change_results, ml_models
+    from router.change import routes as change_results
+    from router import binary_change_tasks, ml_models
     from router.accounts import routes as accounts
     from router.history import routes as history
     from services.resource import cleanup

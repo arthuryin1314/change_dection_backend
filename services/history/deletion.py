@@ -9,7 +9,7 @@ from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
-from crud.change_results import lock_classification_staging
+from crud.change.results import lock_classification_staging
 from models.binary_change_results import BinaryChangeResult
 from models.change_results import ChangeResult
 from models.classification_results import ClassificationResult

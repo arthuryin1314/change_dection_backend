@@ -160,7 +160,7 @@ def test_collect_baseline(monkeypatch, scratch):
 
     from config.db_config import AsyncSessionLocal, async_engine
     from main import app
-    from router import change_results
+    from router.change import routes as change_results
 
     fixture = {}
     original_lifespan = app.router.lifespan_context

@@ -11,7 +11,7 @@ import pytest
 
 @pytest.mark.parametrize('module', [
     'main', 'services.queued_inference', 'services.binary_change_tasks', 'services.history.deletion',
-    'services.image.lifecycle', 'services.resource.recovery', 'services.identification.lifecycle',
+    'services.change.orchestration', 'services.image.lifecycle', 'services.resource.recovery', 'services.identification.lifecycle',
     'inference_worker.worker', 'model_worker.worker',
 ])
 def test_independent_backend_modules_import_without_torch(module):

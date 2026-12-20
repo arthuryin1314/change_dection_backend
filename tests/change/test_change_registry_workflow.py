@@ -14,7 +14,7 @@ import rasterio
 from rasterio.transform import from_origin
 
 from inference_worker.worker import InferenceWorker
-from services import change_orchestration
+from services.change import orchestration as change_orchestration
 from tests.support.binary_change import BinaryContainers, TASKS, consumer, pair, register_binary, submit
 from tests.support.inference import Containers, register
 from tests.support.worker_fixtures import GPU_IMAGE, gpu_package
@@ -61,7 +61,7 @@ def comparison_env(inference_env, monkeypatch):
 
 
 def test_model_delete_waits_for_active_comparison_after_failed_source_jobs_release_version(comparison_env, monkeypatch):
-    from router import change_results
+    from router.change import routes as change_results
 
     env = comparison_env
     scheduled = []
@@ -189,7 +189,7 @@ def test_comparison_reuses_production_classification_and_saves_spatial_swap_and_
 
 
 def test_postgres_concurrent_submission_claims_once_at_application_boundary(comparison_env, monkeypatch):
-    from router import change_results
+    from router.change import routes as change_results
 
     env = comparison_env
     scheduled = []

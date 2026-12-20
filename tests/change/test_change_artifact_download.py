@@ -18,7 +18,7 @@ from PIL import Image
 os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://user:pass@localhost/test")
 
 from config.db_config import get_db
-from router import change_results
+from router.change import routes as change_results
 from utils.security.get_user_by_token import get_current_user
 
 

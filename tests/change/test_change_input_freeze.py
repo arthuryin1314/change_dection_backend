@@ -5,7 +5,7 @@ os.environ.setdefault(
     "postgresql+asyncpg://user:pass@localhost/test",
 )
 
-from services.change_orchestration import _resolved_period
+from services.change.orchestration import _resolved_period
 
 
 def test_reused_classification_keeps_names_from_change_submission():

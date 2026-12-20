@@ -4,7 +4,7 @@ import numpy as np
 import rasterio
 from affine import Affine
 
-from utils.transition_matrix import compute_transition_matrix_m2
+from services.change.transition_matrix import compute_transition_matrix_m2
 
 
 def _write_pair(directory: Path, classes: np.ndarray, valid: np.ndarray):

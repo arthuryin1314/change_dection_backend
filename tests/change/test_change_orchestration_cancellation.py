@@ -5,7 +5,7 @@ import pytest
 
 os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://user:pass@localhost/test")
 
-from services.change_orchestration import _await_artifact_task
+from services.change.orchestration import _await_artifact_task
 
 
 def test_artifact_thread_task_finishes_before_cancellation_propagates():

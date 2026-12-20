@@ -15,12 +15,12 @@ from sqlalchemy.orm import Session
 from sqlalchemy.pool import NullPool
 
 from config.db_config import async_engine
-from crud import change_results as change_crud
+from crud.change import results as change_crud
 from models.change_results import ChangeResult
 from models.classification_results import ClassificationResult
 from models.users import User
 from router.identification import results as identification_results
-from router import change_results
+from router.change import routes as change_results
 from router.history import routes as history
 from utils.web.exception_handler import register_exception_handlers
 from utils.security.jwt_utils import create_access_token

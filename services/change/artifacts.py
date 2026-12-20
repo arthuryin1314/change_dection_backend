@@ -21,7 +21,7 @@ from utils.classification_contract import (
 )
 from utils.gis.classification_render import CLASS_COLORS
 from utils.gis.classification_result_lock import classification_result_lock
-from utils.transition_matrix import (
+from services.change.transition_matrix import (
     CLASS_COUNT,
     _read_aligned_pair,
 )
