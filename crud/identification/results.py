@@ -257,6 +257,10 @@ async def expire_processing_results_without_job(db: AsyncSession, *, now: dateti
     return result.rowcount
 
 
+async def result_ids_for_owner(db: AsyncSession, user_id: int) -> tuple[str, ...]:
+    return tuple(await db.scalars(select(ClassificationResult.id).where(ClassificationResult.user_id == user_id)))
+
+
 async def has_unfinished_classification(db: AsyncSession, user_id: int) -> bool:
     return await db.scalar(select(ClassificationResult.id).where(
         ClassificationResult.user_id == user_id,

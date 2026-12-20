@@ -423,14 +423,16 @@ def test_periodic_recovery_reads_legacy_records_and_preserves_shared_assets(
             "boundary_paths": [str(shp)], "layer_names": ["original-layer", "legacy-delayed-layer"],
         }), encoding="utf-8")
         binary_result_id = "b" * 32
-        (journals / f"{binary_result_id}.json").write_text(json.dumps({
-            "operation_id": binary_result_id, "status": "prepared", "kind": "binary_history_delete",
-            "user_id": user_id, "image_ids": [], "image_paths": [], "boundary_paths": [], "layer_names": [],
-            "binary_result_ids": [binary_result_id],
-        }), encoding="utf-8")
         binary_directory = artifact_root / "binary-change" / binary_result_id
         binary_directory.mkdir(parents=True)
         (binary_directory / "binary.tif").write_bytes(b"old binary result")
+        await asyncio.sleep(1.05)
+        legacy_binary_journal = journals / f"{binary_result_id}.json"
+        legacy_binary_journal.write_text(json.dumps({
+            "operation_id": binary_result_id, "status": "prepared", "kind": "binary_history_delete",
+            "user_id": user_id, "image_ids": [], "image_paths": [], "boundary_paths": [], "layer_names": [],
+            "binary_result_ids": [binary_result_id], "created_at": int(time.time()),
+        }), encoding="utf-8")
         identification_directory = classification_root / "superseded-identification"
         identification_directory.mkdir(parents=True)
         (identification_directory / "valid_mask.tif").write_bytes(b"new operation target")
@@ -495,6 +497,105 @@ def test_legacy_session_cannot_clean_boundary_files_outside_shapefile_root(
         await recovery.recover_cleanup_operations(sessions)
         assert outside.read_bytes() == b"outside shapefile root"
         assert upload_sessions.load_session(upload_id)["status"] == "completing"
+
+    asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("timing", ["known-newer", "same-second", "unknown-identity"])
+def test_legacy_prepared_cleanup_needs_a_persisted_timestamp(account_database, image_storage, timing):
+    _, _, _, sessions = account_database
+
+    async def exercise():
+        images, _, journals, _ = image_storage
+        image = images / "legacy-path.tif"
+        image.write_bytes(b"keep replacement")
+        operation_id = "a" * 32
+        journals.mkdir()
+        journal = journals / f"{operation_id}.json"
+        payload = {
+            "operation_id": operation_id, "kind": "image_delete", "status": "prepared",
+            "user_id": await _owner(sessions), "image_paths": [str(image)],
+        }
+        if timing == "known-newer":
+            payload["created_at"] = int(time.time()) - 2
+        elif timing == "same-second":
+            stats = image.stat()
+            payload["created_at"] = max(stats.st_mtime_ns, stats.st_ctime_ns) // 1_000_000_000
+        journal.write_text(json.dumps(payload), encoding="utf-8")
+        for _ in range(2):
+            await recovery.recover_cleanup_operations(sessions)
+
+        assert image.read_bytes() == b"keep replacement"
+        assert journal.exists() == (timing != "known-newer")
+
+    asyncio.run(exercise())
+
+
+def test_late_upload_chunk_does_not_expand_legacy_session_asset_ownership(account_database, image_storage):
+    _, _, _, sessions = account_database
+
+    async def exercise():
+        images, boundaries, _, _ = image_storage
+        uploaded = images / "legacy.tif"
+        boundary = boundaries / "legacy-boundary" / "boundary.shp"
+        boundary.parent.mkdir()
+        for path in (uploaded, boundary):
+            path.write_bytes(b"original upload")
+        # The seconds-precision journal must be strictly later than the original files.
+        await asyncio.sleep(1.05)
+        user_id = await _owner(sessions)
+        upload_id = upload_sessions.begin_upload_session(
+            user_id, file_name=uploaded.name, file_size=1, chunk_size=1, total_chunks=1, file_hash="a" * 32,
+        )["upload_id"]
+        meta = upload_sessions.load_session(upload_id)
+        meta.update(status="completing", operation="create", result_image_id=-1, tif_path=str(uploaded),
+                    boundary_dir=str(boundary.parent))
+        upload_sessions.save_session(upload_id, meta)
+        recorded_at = meta["updated_at"]
+
+        await asyncio.sleep(1.05)
+        replacement = images / "replacement.tif"
+        replacement.write_bytes(b"replacement")
+        replacement.replace(uploaded)
+        await asyncio.sleep(0.05)
+        await upload_sessions.save_upload_chunk(user_id, upload_id, 0, BytesIO(b"x"))
+        metadata = upload_sessions.session_dir(upload_id) / upload_sessions.SESSION_META_FILE
+        assert upload_sessions.load_session(upload_id)["updated_at"] == recorded_at
+        assert metadata.stat().st_mtime_ns > uploaded.stat().st_mtime_ns
+
+        await recovery.recover_cleanup_operations(sessions)
+
+        assert uploaded.read_bytes() == b"replacement"
+        assert not boundary.exists()
+        assert upload_sessions.load_session(upload_id)["status"] == "uploading"
+
+    asyncio.run(exercise())
+
+
+def test_rewritten_legacy_upload_retains_assets_with_uncertain_identity(account_database, image_storage, caplog):
+    _, _, _, sessions = account_database
+
+    async def exercise():
+        images, boundaries, _, _ = image_storage
+        known_old = images / "old.tif"
+        known_old.write_bytes(b"predates the entire upload")
+        await asyncio.sleep(1.05)
+        user_id = await _owner(sessions)
+        upload_id = await _upload(user_id)
+        uncertain = boundaries / "boundary.shp"
+        uncertain.write_bytes(b"possibly replaced during a prior retry")
+        meta = upload_sessions.load_session(upload_id)
+        meta.update(status="completed", operation="edit:-1", result_image_id=-1,
+                    old_tif_path=str(known_old), old_boundary_paths=[str(uncertain)])
+        upload_sessions.save_session(upload_id, meta)
+
+        for _ in range(2):
+            await recovery.recover_cleanup_operations(sessions)
+
+        assert not known_old.exists()
+        assert uncertain.read_bytes() == b"possibly replaced during a prior retry"
+        assert upload_sessions.load_session(upload_id)["old_boundary_paths"] == [str(uncertain)]
+        assert sum(upload_id in record.message and "原文件身份" in record.message for record in caplog.records) == 1
 
     asyncio.run(exercise())
 

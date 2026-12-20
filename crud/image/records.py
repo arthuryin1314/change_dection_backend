@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import func, or_, select
 from sqlalchemy.engine import Result
@@ -5,7 +7,7 @@ from sqlalchemy.orm import selectinload
 from sqlalchemy.sql.elements import ColumnElement
 from models.images import Image, BoundaryFile
 from datetime import datetime
-from typing import List, Optional, Any, Dict, cast
+from typing import List, Optional, Any, Dict
 
 
 async def create_image(
@@ -172,17 +174,15 @@ async def upsert_boundary_files(
     return boundary
 
 
-async def delete_image(db: AsyncSession, image: Image) -> None:
-    """删除已加锁的影像及其边界记录。"""
-    for bf in image.boundary_files:
-        await db.delete(bf)
-
-    await db.delete(image)
+async def delete_images(db: AsyncSession, images: Sequence[Image]) -> None:
+    for image in images:
+        for boundary in image.boundary_files:
+            await db.delete(boundary)
+        await db.delete(image)
     await db.flush()
 
 
-async def delete_images_by_user_with_files(db: AsyncSession, user_id: int) -> Dict[str, Any]:
-    """删除当前用户全部影像及边界文件记录，返回待清理文件路径。"""
+async def lock_images_for_owner(db: AsyncSession, user_id: int) -> list[Image]:
     result = await db.execute(
         select(Image)
         .options(selectinload(Image.boundary_files))
@@ -191,36 +191,4 @@ async def delete_images_by_user_with_files(db: AsyncSession, user_id: int) -> Di
         .with_for_update()
         .execution_options(populate_existing=True)
     )
-    images = list(result.scalars().all())
-
-    image_paths: List[str] = []
-    boundary_paths: List[str] = []
-    layer_names: List[str] = []
-
-    for image in images:
-        img_path = cast(str | None, image.img_path)
-        layer_name = cast(str | None, image.layer_name)
-        if img_path:
-            image_paths.append(img_path)
-        if layer_name:
-            layer_names.append(layer_name)
-
-        for bf in image.boundary_files:
-            if bf.shp_path:
-                boundary_paths.append(bf.shp_path)
-            if bf.dbf_path:
-                boundary_paths.append(bf.dbf_path)
-            if bf.prj_path:
-                boundary_paths.append(bf.prj_path)
-            await db.delete(bf)
-
-        await db.delete(image)
-
-    await db.flush()
-    return {
-        "deleted_count": len(images),
-        "image_ids": [image.id for image in images],
-        "img_paths": image_paths,
-        "boundary_paths": boundary_paths,
-        "layer_names": layer_names,
-    }
+    return list(result.scalars())

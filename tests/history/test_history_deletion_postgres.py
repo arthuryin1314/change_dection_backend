@@ -1,8 +1,5 @@
 import asyncio
 import os
-import shutil
-import subprocess
-import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -35,6 +32,7 @@ from tests.support.binary_change import BinaryContainers, consumer, pair, regist
 from utils.web.exception_handler import register_exception_handlers
 from utils.security.jwt_utils import create_access_token
 from tests.support.postgres import POSTGRES_MARKS
+from tests.support.resource_cleanup import recover_in_fresh_process
 
 
 pytestmark = POSTGRES_MARKS
@@ -371,12 +369,12 @@ def test_startup_retries_occupied_history_files_without_removing_new_or_foreign_
         env.binary_root / binary_id,
     }
     foreign_directory = write_files(artifact_root, foreign_id, "transition.tif")
-    rmtree = shutil.rmtree
+    unlink = Path.unlink
 
     def remove_while_open(path, *args, **kwargs):
-        if Path(path) in old_directories:
+        if path.parent in old_directories:
             raise PermissionError("模拟历史成果仍在使用")
-        return rmtree(path, *args, **kwargs)
+        return unlink(path, *args, **kwargs)
 
     def preview(history, *result_ids):
         response = env.client.post(f"{history}/delete-preview", json={"result_ids": list(result_ids)})
@@ -393,7 +391,7 @@ def test_startup_retries_occupied_history_files_without_removing_new_or_foreign_
     identification_plan = preview(IDENTIFICATION_HISTORY, identification.id)
 
     with monkeypatch.context() as occupied:
-        occupied.setattr(shutil, "rmtree", remove_while_open)
+        occupied.setattr(Path, "unlink", remove_while_open)
         for history, plan in ((COMPARISON_HISTORY, comparison_plan), (IDENTIFICATION_HISTORY, identification_plan)):
             response = env.client.post(f"{history}/delete-confirm", json={"confirmation_token": plan["confirmation_token"]})
             assert response.status_code == 200, response.text
@@ -416,31 +414,7 @@ def test_startup_retries_occupied_history_files_without_removing_new_or_foreign_
     with env.connection.cursor() as cursor:
         cursor.execute("SELECT current_schema()")
         schema = cursor.fetchone()[0]
-    restart = """
-import asyncio
-import os
-from pathlib import Path
-import sys
-from tests.support.postgres import require_isolated_postgres
-target = require_isolated_postgres(os.environ)
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from services.resource import cleanup, recovery
-cleanup.OPERATION_DIR = Path('operations')
-async def exercise():
-    engine = create_async_engine(target, connect_args={'server_settings': {'search_path': sys.argv[1] + ',public'}})
-    try:
-        for _ in range(2):
-            await recovery.recover_cleanup_operations(async_sessionmaker(engine))
-    finally:
-        await engine.dispose()
-asyncio.run(exercise())
-"""
-    process = subprocess.run(
-        [sys.executable, "-X", "utf8", "-c", restart, schema], cwd=env.root,
-        env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[2])},
-        capture_output=True, text=True, timeout=30,
-    )
-    assert process.returncode == 0, process.stderr
+    recover_in_fresh_process(env.root, schema)
     assert not any(path.exists() for path in old_directories)
     assert (result_root / ".locks" / f"{identification.id}.lock").is_file()
     assert not list(cleanup.OPERATION_DIR.glob("*.json"))

@@ -7,8 +7,11 @@ from crud.accounts.users import delete_user as delete_user_record
 from crud.accounts.users import get_user_by_id
 from crud.binary_change.tasks import binary_result_ids_for_owner, has_unfinished_binary_tasks
 from crud.change.results import has_processing_comparison
+from crud.change.results import result_ids_for_owner as comparison_result_ids_for_owner
+from crud.identification.results import result_ids_for_owner as identification_result_ids_for_owner
 from crud.identification.results import has_unfinished_classification, try_area_guard
-from services.image import lifecycle
+from crud.image import records as crud_images
+from services.image import lifecycle, upload_sessions
 from services.resource import cleanup, recovery
 
 
@@ -40,8 +43,15 @@ async def close_account(db: AsyncSession, user_id: int) -> dict[str, int]:
         if not await try_area_guard(db, user_id, scanning=False):
             raise AccountClosureBlockedError("单期地物识别正在补算面积，请稍后再注销")
 
-        binary_result_ids = await binary_result_ids_for_owner(db, user_id)
-        prepared = await lifecycle.prepare_user_image_deletion(db, user_id, binary_result_ids=binary_result_ids)
+        images = await crud_images.lock_images_for_owner(db, user_id)
+        assets = lifecycle.collect_deletion_assets(images)
+        operation_id = await cleanup.prepare_account_cleanup(
+            db, user_id, image_paths=assets.image_paths, boundary_paths=assets.boundary_paths,
+            layer_names=assets.layer_names,
+            identification_result_ids=await identification_result_ids_for_owner(db, user_id),
+            comparison_result_ids=await comparison_result_ids_for_owner(db, user_id),
+            binary_result_ids=await binary_result_ids_for_owner(db, user_id),
+        )
     except (AccountNotFoundError, AccountClosureBlockedError):
         await db.rollback()
         raise
@@ -52,33 +62,35 @@ async def close_account(db: AsyncSession, user_id: int) -> dict[str, int]:
 
     commit_started = False
     try:
+        await crud_images.delete_images(db, images)
         deleted = await delete_user_record(db, user_id)
         if not deleted:
             raise AccountNotFoundError("用户不存在")
         # The flushed deletes wait for in-flight changes to the original resource rows.
-        if await asyncio.to_thread(recovery.has_unresolved_account_assets, user_id):
+        if (await asyncio.to_thread(recovery.has_unresolved_account_operations, user_id)
+                or await asyncio.to_thread(upload_sessions.has_unresolved_account_uploads, user_id)):
             raise AccountClosureBlockedError("资源变更的提交结果待核实，请稍后再注销")
         commit_started = True
         await db.commit()
     except (AccountNotFoundError, AccountClosureBlockedError):
         await db.rollback()
-        cleanup.cancel_cleanup(prepared.operation_id)
+        cleanup.cancel_cleanup(operation_id)
         raise
     except Exception as exc:
         await db.rollback()
         # A lost commit acknowledgement leaves the account's removal uncertain.
         # Startup recovery checks the durable account row before removing files.
         if not commit_started:
-            cleanup.cancel_cleanup(prepared.operation_id)
+            cleanup.cancel_cleanup(operation_id)
         logger.exception("无法确认账号注销 user_id=%s", user_id)
         raise AccountClosureFailedError("注销失败，请稍后重试") from exc
 
     try:
-        await recovery.recover_operation(db, prepared.operation_id)
+        await recovery.recover_operation(db, operation_id)
     except Exception:
-        logger.exception("账号已注销，资产清理待恢复 operation_id=%s", prepared.operation_id)
+        logger.exception("账号已注销，资产清理待恢复 operation_id=%s", operation_id)
 
     return {
         "id": user_id,
-        "deleted_images": prepared.deleted_count,
+        "deleted_images": len(images),
     }

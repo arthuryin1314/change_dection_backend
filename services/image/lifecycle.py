@@ -1,7 +1,7 @@
 import hashlib
 import logging
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import date
@@ -26,9 +26,24 @@ logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
-class PreparedUserImageDeletion:
-    operation_id: str
-    deleted_count: int
+class ImageDeletionAssets:
+    image_paths: list[str]
+    boundary_paths: list[str]
+    layer_names: list[str]
+
+
+def collect_deletion_assets(images: Sequence[Image]) -> ImageDeletionAssets:
+    image_paths = [cast(str, image.img_path) for image in images if image.img_path]
+    boundary_paths = [
+        path
+        for image in images
+        for boundary in image.boundary_files
+        for path in _boundary_paths(boundary).values()
+        if path
+    ]
+    layer_names = [cast(str, image.layer_name) for image in images if image.layer_name]
+    cleanup.validate_permanent_asset_paths([*image_paths, *boundary_paths])
+    return ImageDeletionAssets(image_paths, boundary_paths, layer_names)
 
 
 def _safe_name(value: str) -> str:
@@ -162,7 +177,7 @@ async def create_image(
     with upload_sessions.lock_upload_session(upload_id):
         meta = upload_sessions.load_session(upload_id)
         meta["upload_id"] = upload_id
-        if completed := await recovery.reconcile_upload_result(db, user_id, upload_id, meta, "create"):
+        if completed := await upload_sessions.reconcile_upload_result(db, user_id, upload_id, meta, "create"):
             return completed
 
         tif_path = None
@@ -224,7 +239,7 @@ async def create_image(
                 boundary_dir=str(boundary_dir),
                 layer_name=layer_name,
             )
-            upload_sessions.save_session(upload_id, meta)
+            await upload_sessions.save_prepared_assets(upload_id, meta)
             commit_started = True
             await db.commit()
         except Exception:
@@ -283,7 +298,7 @@ async def edit_image(
             meta["upload_id"] = upload_id
             if meta.get("user_id") != user_id:
                 raise WorkflowNotFoundError("上传会话不存在")
-            if completed := await recovery.reconcile_upload_result(db, user_id, upload_id, meta, f"edit:{image_id}"):
+            if completed := await upload_sessions.reconcile_upload_result(db, user_id, upload_id, meta, f"edit:{image_id}"):
                 return completed
 
         old_tif = image.img_path
@@ -361,7 +376,7 @@ async def edit_image(
                 )
                 if boundary_paths:
                     meta["old_boundary_paths"] = [path for path in old_boundaries.values() if path]
-                upload_sessions.save_session(upload_id, meta)
+                await upload_sessions.save_prepared_assets(upload_id, meta)
             commit_started = True
             await db.commit()
         except Exception:
@@ -383,7 +398,7 @@ async def edit_image(
                 if durable_meta["status"] == "completing":
                     durable_meta["status"] = "completed"
                     upload_sessions.save_session(upload_id, durable_meta)
-                await recovery.reconcile_upload_result(db, user_id, upload_id, durable_meta, f"edit:{image_id}")
+                await upload_sessions.reconcile_upload_result(db, user_id, upload_id, durable_meta, f"edit:{image_id}")
             if boundary_cleanup_operation_id:
                 await recovery.recover_operation(db, boundary_cleanup_operation_id)
         except Exception:
@@ -411,25 +426,16 @@ async def delete_image(db, user_id: int, image_id: int) -> bool:
     image = await crud_images.get_image_by_id(db, image_id, user_id, lock=True)
     if not image:
         return False
-    img_path = cast(str | None, image.img_path)
-    image_paths = [img_path] if img_path else []
-    boundary_paths = [
-        path
-        for boundary in image.boundary_files
-        for path in _boundary_paths(boundary).values()
-        if path
-    ]
-    cleanup.validate_permanent_asset_paths([*boundary_paths, *image_paths])
-    layer_name = cast(str | None, image.layer_name)
-    await crud_images.delete_image(db, image)
+    assets = collect_deletion_assets([image])
+    await crud_images.delete_images(db, [image])
     operation_id = await cleanup.prepare_locked_cleanup(
         db,
         "image_delete",
         user_id,
         [image_id],
-        image_paths,
-        boundary_paths,
-        [layer_name] if layer_name else [],
+        assets.image_paths,
+        assets.boundary_paths,
+        assets.layer_names,
         [],
     )
     try:
@@ -442,30 +448,6 @@ async def delete_image(db, user_id: int, image_id: int) -> bool:
     except Exception:
         logger.exception("影像已删除，资产清理待恢复 operation_id=%s", operation_id)
     return True
-
-
-async def prepare_user_image_deletion(
-    db,
-    user_id: int,
-    *,
-    binary_result_ids: tuple[str, ...] = (),
-) -> PreparedUserImageDeletion:
-    deleted = await crud_images.delete_images_by_user_with_files(db, user_id)
-    cleanup.validate_permanent_asset_paths([
-        *deleted["img_paths"],
-        *deleted["boundary_paths"],
-    ])
-    operation_id = cleanup.prepare_cleanup(
-        "user_image_delete",
-        user_id,
-        deleted["image_ids"],
-        deleted["img_paths"],
-        deleted["boundary_paths"],
-        deleted["layer_names"],
-        [],
-        binary_result_ids=binary_result_ids,
-    )
-    return PreparedUserImageDeletion(operation_id, deleted["deleted_count"])
 
 
 def image_layer_info(image) -> dict:

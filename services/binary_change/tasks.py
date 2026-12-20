@@ -2,6 +2,7 @@
 import asyncio
 from hashlib import sha256
 import json
+import logging
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,7 +17,10 @@ from services.binary_change.errors import BinaryTaskError
 from services.image.errors import WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError
 from services.image.inputs import lock_inputs, prepare_inputs
 from services.inference.errors import inference_failure_message
-from services.resource import cleanup
+from services.resource import cleanup, recovery
+
+
+logger = logging.getLogger(__name__)
 
 
 async def resolve_binary_production(db: AsyncSession, model_id: int) -> dict:
@@ -132,7 +136,7 @@ async def submit_binary_task(
         row, job = task
         if job.status == "SUCCEEDED" and await get_reusable_artifact(row) is None:
             # A preview and any delayed cleanup still refer to the old result ID.
-            cleanup_operation = cleanup.prepare_binary_history_cleanup(user_id, (row.id,))
+            cleanup_operation = await cleanup.prepare_history_cleanup(db, user_id, binary_result_ids=(row.id,))
             await task_crud.delete_task(db, row)
             task = None
         elif job.can_retry:
@@ -141,5 +145,8 @@ async def submit_binary_task(
         task = task_crud.add_task(db, user_id, identity, inputs, model)
     await db.commit()
     if cleanup_operation is not None:
-        await cleanup.finish_binary_history_cleanup(cleanup_operation)
+        try:
+            await recovery.recover_operation(db, cleanup_operation)
+        except Exception:
+            logger.exception("旧二值成果清理待恢复 operation_id=%s", cleanup_operation)
     return task

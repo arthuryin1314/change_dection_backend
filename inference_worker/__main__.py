@@ -2,7 +2,6 @@
 from argparse import ArgumentParser
 import asyncio
 import json
-import os
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -18,11 +17,12 @@ async def serve(args):
     from inference_worker.worker import InferenceWorker
     from model_worker.config import WorkerConfig
     from model_worker.runtime import DockerRuntime
+    from services.identification.storage import classification_result_root
     from services.model.storage import get_model_asset_store
 
     worker = InferenceWorker(AsyncSessionLocal, get_model_asset_store(),
                              DockerRuntime(WorkerConfig.read(args.config)), args.work_dir,
-                             Path(os.environ.get("CLASSIFICATION_RESULT_DIR", "uploads/classification_results")))
+                             classification_result_root())
     try:
         await worker.recover()
         while not args.recover_only:

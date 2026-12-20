@@ -35,16 +35,18 @@ def _stubs(monkeypatch, *, user=True, cleanup=False):
         account_closure, "has_processing_comparison", AsyncMock(return_value=False),
     )
     monkeypatch.setattr(account_closure, "try_area_guard", AsyncMock(return_value=True))
-    monkeypatch.setattr(account_closure.recovery, "has_unresolved_account_assets", Mock(return_value=False))
+    monkeypatch.setattr(account_closure.recovery, "has_unresolved_account_operations", Mock(return_value=False))
+    monkeypatch.setattr(account_closure.upload_sessions, "has_unresolved_account_uploads", Mock(return_value=False))
+    monkeypatch.setattr(account_closure.crud_images, "lock_images_for_owner", AsyncMock(return_value=[]))
+    monkeypatch.setattr(account_closure.crud_images, "delete_images", AsyncMock())
     monkeypatch.setattr(
         account_closure, "binary_result_ids_for_owner", AsyncMock(return_value=()),
     )
     monkeypatch.setattr(
-        account_closure.lifecycle,
-        "prepare_user_image_deletion",
-        AsyncMock(return_value=SimpleNamespace(operation_id="op-1", deleted_count=3)),
-        raising=False,
+        account_closure, "identification_result_ids_for_owner", AsyncMock(return_value=()),
     )
+    monkeypatch.setattr(account_closure, "comparison_result_ids_for_owner", AsyncMock(return_value=()))
+    monkeypatch.setattr(account_closure.cleanup, "prepare_account_cleanup", AsyncMock(return_value="op-1"))
     finish_cleanup = AsyncMock(return_value=cleanup)
     monkeypatch.setattr(
         account_closure.recovery,
@@ -88,7 +90,7 @@ def test_closing_account_succeeds_when_post_commit_cleanup_fails(monkeypatch):
 
     result = asyncio.run(account_closure.close_account(db, 7))
 
-    assert result == {"id": 7, "deleted_images": 3}
+    assert result == {"id": 7, "deleted_images": 0}
     db.commit.assert_awaited_once()
     db.rollback.assert_not_awaited()
     finish_cleanup.assert_awaited_once_with(db, "op-1")

@@ -323,6 +323,10 @@ async def set_phase(
     return changed.rowcount == 1
 
 
+async def result_ids_for_owner(db: AsyncSession, user_id: int) -> tuple[int, ...]:
+    return tuple(await db.scalars(select(ChangeResult.id).where(ChangeResult.user_id == user_id)))
+
+
 async def has_processing_comparison(db: AsyncSession, user_id: int) -> bool:
     return await db.scalar(select(ChangeResult.id).where(
         ChangeResult.user_id == user_id, ChangeResult.status == PROCESSING,

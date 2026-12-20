@@ -565,7 +565,7 @@ def test_binary_history_cleanup_can_resume_and_retry_after_same_input_replacemen
     resubmitting = Event()
     cleanup_started, allow_cleanup = Event(), Event()
     commit = AsyncSession.commit
-    rmtree = shutil.rmtree
+    unlink = Path.unlink
     cleanup_attempts = []
 
     async def pause_delete_commit(db):
@@ -579,16 +579,16 @@ def test_binary_history_cleanup_can_resume_and_retry_after_same_input_replacemen
             resubmitting.set()
 
     def pause_first_cleanup(path, *args, **kwargs):
-        if Path(path) == old_directory:
+        if path == old_directory / "binary.tif":
             cleanup_attempts.append(path)
             if len(cleanup_attempts) == 1:
                 cleanup_started.set()
                 assert allow_cleanup.wait(15), "测试未释放旧成果清理"
                 raise PermissionError("模拟旧成果文件暂时被占用")
-        return rmtree(path, *args, **kwargs)
+        return unlink(path, *args, **kwargs)
 
     monkeypatch.setattr(AsyncSession, "commit", pause_delete_commit)
-    monkeypatch.setattr(shutil, "rmtree", pause_first_cleanup)
+    monkeypatch.setattr(Path, "unlink", pause_first_cleanup)
     monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", env.root / "isolated-tmp-uploads")
     env.client.event_hooks["request"].append(observe_submission)
     with ThreadPoolExecutor(max_workers=2) as pool:

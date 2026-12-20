@@ -63,13 +63,9 @@ class FakeImageRepository:
             return self.image
         return None
 
-    async def delete_image(self, db, image):
-        assert image is self.image
+    async def delete_images(self, db, images):
+        assert images == [self.image]
         db.pending_image_deletion = True
-
-    async def delete_images_by_user_with_files(self, db, user_id):
-        db.pending_image_deletion = True
-        return self.bulk_deletion
 
     async def referenced_assets(self, db, paths, layers):
         if db.committed and db.pending_image_deletion:
@@ -149,8 +145,7 @@ def _asset_environment(tmp_path):
 
 def _install_system_seams(monkeypatch, repository, geoserver):
     monkeypatch.setattr(crud_images, "get_image_by_id", repository.get_image_by_id)
-    monkeypatch.setattr(crud_images, "delete_image", repository.delete_image)
-    monkeypatch.setattr(crud_images, "delete_images_by_user_with_files", repository.delete_images_by_user_with_files)
+    monkeypatch.setattr(crud_images, "delete_images", repository.delete_images)
     monkeypatch.setattr(crud_images, "referenced_assets", repository.referenced_assets)
     monkeypatch.setattr(cleanup, "delete_geotiff_layer", geoserver.delete_layer)
 
@@ -200,47 +195,23 @@ def test_cleanup_failure_is_successfully_retryable(monkeypatch, tmp_path):
     geoserver = FakeGeoServer(db)
     _install_system_seams(monkeypatch, repository, geoserver)
 
-    prepared = asyncio.run(lifecycle.prepare_user_image_deletion(db, image.user_id))
-    asyncio.run(db.commit())
     geoserver.available = False
 
-    first_attempt = asyncio.run(cleanup.finish_cleanup(prepared.operation_id))
+    assert asyncio.run(lifecycle.delete_image(db, image.user_id, image.id)) is True
 
-    assert first_attempt is False
     assert db.committed
+    assert geoserver.deleted_layers == set()
+    assert list(cleanup.OPERATION_DIR.glob("*.json"))
 
     geoserver.available = True
-    second_attempt = asyncio.run(cleanup.finish_cleanup(prepared.operation_id))
+    asyncio.run(recovery.recover_cleanup_operations(lambda: FakeSessionContext(db)))
 
-    assert second_attempt is True
+    assert not list(cleanup.OPERATION_DIR.glob("*.json"))
     assert not paths["tif"].exists()
     assert not paths["shp"].exists()
     assert not paths["dbf"].exists()
     assert not paths["prj"].exists()
     assert geoserver.deleted_layers == {image.layer_name}
-
-
-def test_prepare_user_image_deletion_does_not_clean_external_assets(
-    monkeypatch,
-    tmp_path,
-):
-    monkeypatch.chdir(tmp_path)
-    paths, image, bulk_deletion = _asset_environment(tmp_path)
-    db = FakeDatabase()
-    repository = FakeImageRepository(image, bulk_deletion)
-    geoserver = FakeGeoServer(db)
-    _install_system_seams(monkeypatch, repository, geoserver)
-
-    result = asyncio.run(lifecycle.prepare_user_image_deletion(db, image.user_id))
-
-    assert result.deleted_count == 1
-    assert isinstance(result.operation_id, str)
-    assert result.operation_id
-    assert paths["tif"].exists()
-    assert paths["shp"].exists()
-    assert paths["dbf"].exists()
-    assert paths["prj"].exists()
-    assert geoserver.deleted_layers == set()
 
 
 def test_delete_image_rejects_assets_outside_upload_root(monkeypatch, tmp_path):

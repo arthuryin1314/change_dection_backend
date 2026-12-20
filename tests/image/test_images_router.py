@@ -719,7 +719,21 @@ def test_create_recovers_a_committed_result_from_a_completing_session():
         assert upload_sessions.load_session(upload_id)["status"] == "completed"
 
 
-def test_edit_recovers_a_committed_result_from_a_completing_session():
+@pytest.fixture
+def image_replacement_files(monkeypatch, tmp_path):
+    monkeypatch.setattr(storage, "IMAGE_DIR", tmp_path / "images")
+    monkeypatch.setattr(storage, "SHAPEFILE_DIR", tmp_path / "shapefiles")
+    old_tif = tmp_path / "images" / "old.tif"
+    new_tif = tmp_path / "images" / "new.tif"
+    boundaries = [tmp_path / "shapefiles" / "old" / f"boundary.{ext}" for ext in ("shp", "dbf", "prj")]
+    for path in (old_tif, new_tif, *boundaries):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"stored asset")
+    return old_tif, new_tif, boundaries
+
+
+def test_edit_recovers_a_committed_result_from_a_completing_session(image_replacement_files):
+    old_tif, new_tif, boundaries = image_replacement_files
     with TemporaryDirectory(dir=Path("tests")) as temp_dir, patch.object(
         upload_sessions,
         "TMP_UPLOAD_DIR",
@@ -739,25 +753,20 @@ def test_edit_recovers_a_committed_result_from_a_completing_session():
             status="completing",
             operation="edit:1",
             result_image_id=1,
-            tif_path="uploads/images/new.tif",
-            old_tif_path="uploads/images/old.tif",
+            tif_path=str(new_tif),
+            old_tif_path=str(old_tif),
             old_layer_name="old-layer",
-            old_boundary_paths=[
-                "uploads/shapefiles/old/boundary.shp",
-                "uploads/shapefiles/old/boundary.dbf",
-                "uploads/shapefiles/old/boundary.prj",
-            ],
+            old_boundary_paths=[str(path) for path in boundaries],
         )
-        upload_sessions.save_session(upload_id, meta)
+        asyncio.run(upload_sessions.save_prepared_assets(upload_id, meta))
         image = _image()
-        image.img_path = "uploads/images/new.tif"
+        image.img_path = str(new_tif)
         db = SimpleNamespace(commit=AsyncMock(), rollback=AsyncMock(), scalar=AsyncMock(return_value=True))
 
         with (
             patch.object(crud_images, "get_image_by_id", new=AsyncMock(return_value=image)),
             patch.object(crud_images, "update_image_fields", new=AsyncMock()) as update,
             patch.object(crud_images, "referenced_assets", new=AsyncMock(return_value=(set(), set()))),
-            patch.object(cleanup, "_remove_path") as remove_path,
             patch.object(cleanup, "delete_geotiff_layer", new=AsyncMock()) as delete_layer,
         ):
             result = asyncio.run(workflow.edit_image(
@@ -776,17 +785,14 @@ def test_edit_recovers_a_committed_result_from_a_completing_session():
 
         assert result is image
         update.assert_not_awaited()
-        assert {call.args[0] for call in remove_path.call_args_list} == {
-            "uploads/images/old.tif",
-            "uploads/shapefiles/old/boundary.shp",
-            "uploads/shapefiles/old/boundary.dbf",
-            "uploads/shapefiles/old/boundary.prj",
-        }
+        assert not any(path.exists() for path in (old_tif, *boundaries))
+        assert new_tif.read_bytes() == b"stored asset"
         delete_layer.assert_awaited_once_with("old-layer")
         assert upload_sessions.load_session(upload_id)["status"] == "completed"
 
 
-def test_edit_persists_old_resource_cleanup_before_commit():
+def test_edit_persists_old_resource_cleanup_before_commit(image_replacement_files):
+    old_tif, new_tif, boundaries = image_replacement_files
     with TemporaryDirectory(dir=Path("tests")) as temp_dir, patch.object(
         upload_sessions,
         "TMP_UPLOAD_DIR",
@@ -803,13 +809,13 @@ def test_edit_persists_old_resource_cleanup_before_commit():
         upload_id = session["upload_id"]
         asyncio.run(upload_sessions.save_upload_chunk(7, upload_id, 0, BytesIO(b"abcd")))
         image = _image()
-        image.img_path = "uploads/images/old.tif"
+        image.img_path = str(old_tif)
         image.layer_name = "old-layer"
         image.boundary_files = [SimpleNamespace(
             id=1,
-            shp_path="uploads/shapefiles/old/boundary.shp",
-            dbf_path="uploads/shapefiles/old/boundary.dbf",
-            prj_path="uploads/shapefiles/old/boundary.prj",
+            shp_path=str(boundaries[0]),
+            dbf_path=str(boundaries[1]),
+            prj_path=str(boundaries[2]),
         )]
 
         async def update_fields(db, record, updates):
@@ -819,9 +825,10 @@ def test_edit_persists_old_resource_cleanup_before_commit():
 
         async def commit_after_cleanup_is_durable():
             meta = upload_sessions.load_session(upload_id)
-            assert meta["old_tif_path"] == "uploads/images/old.tif"
+            assert meta["old_tif_path"] == str(old_tif)
             assert meta["old_layer_name"] == "old-layer"
             assert "old_boundary_paths" not in meta
+            assert old_tif.read_bytes() == b"stored asset"
 
         db = SimpleNamespace(
             commit=AsyncMock(side_effect=commit_after_cleanup_is_durable),
@@ -835,10 +842,9 @@ def test_edit_persists_old_resource_cleanup_before_commit():
             patch.object(
                 workflow,
                 "_merge_tif",
-                return_value=(Path("uploads/images/new.tif"), [1, 2, 3, 4], NEW_CONTENT_HASH),
+                return_value=(new_tif, [1, 2, 3, 4], NEW_CONTENT_HASH),
             ),
             patch.object(workflow, "publish_geotiff_layer", new=AsyncMock(return_value="new-wms")),
-            patch.object(cleanup, "_remove_path") as remove_path,
             patch.object(cleanup, "delete_geotiff_layer", new=AsyncMock()) as delete_layer,
         ):
             asyncio.run(workflow.edit_image(
@@ -859,9 +865,8 @@ def test_edit_persists_old_resource_cleanup_before_commit():
         assert image.content_sha256 == NEW_CONTENT_HASH.sha256
         assert image.content_sha256_size == NEW_CONTENT_HASH.size
         assert image.content_sha256_mtime_ns == NEW_CONTENT_HASH.mtime_ns
-        assert {call.args[0] for call in remove_path.call_args_list} == {
-            "uploads/images/old.tif"
-        }
+        assert not old_tif.exists()
+        assert all(path.read_bytes() == b"stored asset" for path in (new_tif, *boundaries))
         delete_layer.assert_awaited_once_with("old-layer")
 
 
@@ -900,13 +905,15 @@ def test_create_does_not_compensate_resources_after_commit_succeeds():
         ]
 
         with (
-            patch.object(workflow, "_merge_tif", return_value=(Path("new.tif"), [1, 2, 3, 4], NEW_CONTENT_HASH)),
+            patch.object(workflow, "_merge_tif", return_value=(
+                workflow.storage.IMAGE_DIR / "new.tif", [1, 2, 3, 4], NEW_CONTENT_HASH,
+            )),
             patch.object(
                 workflow,
                 "_save_boundary_files",
                 return_value=(
                     {"shp_path": "new.shp", "dbf_path": "new.dbf", "prj_path": "new.prj"},
-                    Path("new-boundaries"),
+                    workflow.storage.SHAPEFILE_DIR / "new-boundaries",
                 ),
             ),
             patch.object(crud_images, "create_image", new=AsyncMock(return_value=image)),

@@ -8,3 +8,9 @@ def artifact_root() -> Path:
 
 def snapshot_root() -> Path:
     return Path(os.environ.get("CHANGE_INPUT_SNAPSHOT_DIR", "uploads/change_input_snapshots"))
+
+
+def comparison_cleanup_directories(result_id: int) -> tuple[Path, Path]:
+    if type(result_id) is not int or result_id <= 0:
+        raise ValueError("非法分类对比结果 ID")
+    return artifact_root().resolve() / str(result_id), snapshot_root().resolve() / str(result_id)

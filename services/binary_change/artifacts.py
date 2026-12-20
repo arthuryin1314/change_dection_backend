@@ -6,6 +6,7 @@ from functools import lru_cache
 from io import BytesIO
 from math import isfinite
 from pathlib import Path
+import re
 import shutil
 from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING, TypedDict
@@ -48,6 +49,12 @@ def binary_storage_root() -> Path:
 
 def binary_artifact_path(root: Path, result_id: str | int) -> Path:
     return root / str(result_id) / "binary.tif"
+
+
+def binary_cleanup_directory(result_id: str) -> Path:
+    if not re.fullmatch(r"[0-9a-fA-F]{32}", result_id):
+        raise ValueError("非法二值变化检测结果 ID")
+    return binary_storage_root() / result_id
 
 
 def _check_raster(path: Path, metadata: BinaryArtifactMetadata) -> None:
