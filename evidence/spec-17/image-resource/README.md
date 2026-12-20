@@ -2,6 +2,20 @@
 
 [#44](https://github.com/arthuryin1314/change_detection/issues/44) 对应 [Spec #17 V1.1](https://github.com/arthuryin1314/change_detection/issues/17) 的 T02-11、T06-01 和 AC09 后端部分。迁移基准为 `9bb00b3ae6bff5092b856b3fe737e27fb57031ee`。沿用 [#43 的提交与恢复规则](../image-commit-recovery/README.md)。
 
+## 交付验收
+
+影像创建、编辑和上传会话由 `image` 服务负责，清理、重试和恢复由 `resource` 服务负责。历史删除和二值任务直接调用资源服务。应用启动时核实未完成的操作，运行期间定时重试。提交结果不确定时沿用 #43 的规则，先核实数据库引用，再回收失效资源。
+
+| 验收范围 | 版本与结果 |
+| --- | --- |
+| 最后一次生产代码改动 | `ca29d011` 全量回归 837 项通过、49 项跳过、0 项失败。无 Torch Web 启停、迁移、隔离库清理均通过。跳过的 45 项需要真实 GPU 容器，4 项需要正式模型包。 |
+| 最后一次测试补充 | `9e50b3ad` 仅增加两个独立导入用例。[验收测试文件](../../../tests/acceptance/test_backend_without_torch.py) 13 项全部通过。无库回归 442 项通过、446 项跳过、0 项失败，未重复运行数据库及容器验收。 |
+| 接口和恢复 | OpenAPI 与迁移基准一致。恢复专项覆盖提交回执丢失、仅替换边界、并发锁、重启与定时重试。浏览器联调覆盖编辑和删除。GeoServer 故障使用测试替身，未连接真实 GeoServer。 |
+
+在无 Torch Web 环境执行 `python -X utf8 -m pytest --collect-only -q -p no:cacheprovider`，最终收集 65 份文件、888 项用例。相对 `ca29d011` 的 886 项，仅新增 `services.image.lifecycle` 和 `services.resource.recovery` 两个参数。两者都会导入上传会话。与历史删除、二值任务一样，每个入口都在独立进程中检查是否加载了 `router.*`。在内存中模拟额外导入影像路由，两个新增用例均按预期失败。
+
+复跑无库回归使用 `python -X utf8 scripts/verify_torch_free_backend.py --level daily tests -q --disable-warnings`。以下各节按实施阶段列出迁移对照、专项命令、实测结果及限制。
+
 ## 代码归属
 
 | 原路径 | 迁移后 | 职责 |
@@ -27,7 +41,7 @@
 | `tests/test_image_lifecycle.py` | [tests/resource/test_image_lifecycle.py](../../../tests/resource/test_image_lifecycle.py) | 6 | 删除与注销、越界保护、边界回滚、图层重试 |
 | `tests/test_image_commit_recovery_postgres.py` | [tests/resource/test_image_commit_recovery_postgres.py](../../../tests/resource/test_image_commit_recovery_postgres.py) | 14 | #43 增补的回执丢失、仅编辑边界、旧记录、定时恢复和并发保护 |
 
-工单原列的 3 份文件与 #43 新增的 1 份文件共 48 项。迁移前后均为 64 份测试文件，原有 858 项全部保留，无拆分、替换或减少。[独立导入测试](../../../tests/acceptance/test_backend_without_torch.py) 增加 `services.binary_change_tasks` 和 `services.history_deletion` 两组参数。迁移前这两个入口会加载影像路由，迁移后新解释器分别导入服务时没有加载路由模块。审查后又增加 3 项 HTTP 校验顺序回归，最终收集 863 项。
+工单原列的 3 份文件与 #43 新增的 1 份文件共 48 项。迁移前后均为 64 份测试文件，原有 858 项全部保留，无拆分、替换或减少。[独立导入测试](../../../tests/acceptance/test_backend_without_torch.py) 增加 `services.binary_change_tasks` 和 `services.history_deletion` 两组参数。迁移前这两个入口会加载影像路由，迁移后新解释器分别导入服务时没有加载路由模块。审查后又增加 3 项 HTTP 校验顺序回归，首轮收集 863 项。
 
 ## 验收结果
 
