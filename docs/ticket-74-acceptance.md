@@ -9,8 +9,8 @@
 部署或更新批准配置后，运行以下只读预检。它从 `.idea/runConfigurations/model_build_worker.xml` 和 `model_inference_worker.xml` 分别读取实际启动参数，校验业务库中每个当前生产版本的技术状态、清单、依赖哈希、框架、CUDA 和固定镜像摘要。缺少指定模型的生产版本、版本不可用或批准项不匹配时，命令返回非零退出码。
 
 ```powershell
-$requiredModels = @('--require-model', 'DeepLabV3+（Xception）', '--require-model', 'LCD-Net', '--require-model', 'HANet', '--require-model', 'Changer')
-python -X utf8 -m scripts.model_worker_preflight --run-config-dir .idea/runConfigurations @requiredModels
+python -X utf8 -m scripts.model_worker_preflight --run-config-dir .idea/runConfigurations `
+    --require-model 'DeepLabV3+（Xception）' --require-model LCD-Net --require-model HANet --require-model Changer
 ```
 
 检查输出中的构建、推理配置路径分别与上述两份正式配置相符，且推理超时为 3600 秒。两份 PyCharm 配置使用同一个业务环境文件。没有 PyCharm 启动配置时，用下方命令预检。预检路径应与对应启动命令一致。
@@ -18,7 +18,8 @@ python -X utf8 -m scripts.model_worker_preflight --run-config-dir .idea/runConfi
 ```powershell
 python -X utf8 -m scripts.model_worker_preflight --env-file .env `
     --build-config model_worker/runtime-profiles.build.json `
-    --inference-config model_worker/runtime-profiles.inference.json @requiredModels
+    --inference-config model_worker/runtime-profiles.inference.json `
+    --require-model 'DeepLabV3+（Xception）' --require-model LCD-Net --require-model HANet --require-model Changer
 ```
 
 Worker 在启动时读取批准配置。预检通过后按部署流程重启受影响的 Worker。使用 PyCharm 时，配置为在项目根目录按模块启动 `model_worker` 和 `inference_worker`，分别传入下方对应的参数。使用命令行时，在两个终端各运行一条。
