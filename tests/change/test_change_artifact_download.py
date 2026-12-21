@@ -5,6 +5,7 @@ import os
 import tempfile
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from pathlib import Path
 from threading import Event
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -125,10 +126,14 @@ def test_other_request_responds_while_zip_is_compressing(download_case, monkeypa
     asyncio.run(exercise_download())
 
 
+def _artifact_contents(directory: Path) -> dict[str, bytes]:
+    return {path.name: path.read_bytes() for path in directory.iterdir()}
+
+
 @pytest.mark.parametrize("url", DOWNLOAD_URLS)
 def test_download_zip_preserves_persisted_files_and_cleans_temporary_archive(download_case, url):
     app, _, directory, temporary = download_case
-    originals = {path.name: path.read_bytes() for path in directory.iterdir()}
+    originals = _artifact_contents(directory)
     with TestClient(app) as client:
         response = client.get(url)
     assert response.status_code == 200
@@ -146,14 +151,14 @@ def test_download_zip_preserves_persisted_files_and_cleans_temporary_archive(dow
                 assert dataset.crs.to_epsg() == 3857
                 assert dataset.transform == Affine(10, 0, 100, 0, -10, 200)
     assert list(directory.parent.iterdir()) == [directory]
-    assert {path.name: path.read_bytes() for path in directory.iterdir()} == originals
+    assert _artifact_contents(directory) == originals
     assert list(temporary.iterdir()) == []
 
 
 @pytest.mark.parametrize("url", DOWNLOAD_URLS)
 def test_zip_write_failure_removes_partial_archive_without_touching_sources(download_case, monkeypatch, url):
     app, _, directory, _ = download_case
-    originals = {path.name: path.read_bytes() for path in directory.iterdir()}
+    originals = _artifact_contents(directory)
     original_write = ZipFile.write
 
     def fail_after_first_entry(archive, filename, arcname=None, *args, **kwargs):
@@ -167,7 +172,7 @@ def test_zip_write_failure_removes_partial_archive_without_touching_sources(down
     assert response.status_code == 500
     assert response.json() == {"detail": "变化结果 ZIP 打包失败"}
     assert list(directory.parent.iterdir()) == [directory]
-    assert {path.name: path.read_bytes() for path in directory.iterdir()} == originals
+    assert _artifact_contents(directory) == originals
 
 
 @pytest.mark.parametrize("url", DOWNLOAD_URLS)
