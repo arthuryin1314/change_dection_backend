@@ -220,7 +220,7 @@ def submit(env, model):
     return response.json()["data"]["result_id"]
 
 
-def run_standalone_cli(env, config, *arguments, module="inference_worker", controlled_docker=None):
+def run_standalone_cli(env, config: dict | Path, *arguments, module="inference_worker", controlled_docker=None):
     """Fresh interpreter and actual module CLI with an isolated DB schema.
 
     The parent fixture imports Web for schema setup. No model modules are
@@ -236,8 +236,11 @@ def run_standalone_cli(env, config, *arguments, module="inference_worker", contr
         "CHANGE_RESULT_ARTIFACT_DIR": str(env.binary_root.parent),
     }.items()) + "\n", encoding="utf-8")
     env_file.chmod(0o600)
-    config_file = env.root / "cli-config.json"
-    config_file.write_text(json.dumps(config), encoding="utf-8")
+    if isinstance(config, Path):
+        config_file = config
+    else:
+        config_file = env.root / "cli-config.json"
+        config_file.write_text(json.dumps(config), encoding="utf-8")
     # run_module uses the same __main__ entrypoint as `python -m`. Database
     # connection setup is the external boundary replaced for this test schema.
     code = '''import os, runpy, sys

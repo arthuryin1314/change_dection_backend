@@ -16,6 +16,23 @@ ISSUE68_DEPENDENCY_HASHES = (
 )
 
 
+@pytest.mark.parametrize("filename, timeout", [
+    ("runtime-profiles.build.json", 90),
+    ("runtime-profiles.inference.json", 3600),
+])
+def test_formal_worker_configs_preserve_timeouts_and_resource_limits(filename, timeout):
+    config = WorkerConfig.read(Path("model_worker") / filename)
+
+    assert config.timeout_seconds == timeout
+    assert config.build_timeout_seconds == 600
+    assert config.max_cpu_cores == 16
+    assert config.max_memory_mb == 16384
+    assert config.max_gpu_count == 1
+    assert config.shm_mb == 64
+    assert config.pids_limit == 128
+    assert config.max_output_mb == 4096
+
+
 @pytest.mark.parametrize("dependency_sha256", ISSUE68_DEPENDENCY_HASHES)
 def test_issue68_package_dependencies_are_approved(dependency_sha256):
     config = WorkerConfig.read(Path("model_worker/runtime-profiles.example.json"))

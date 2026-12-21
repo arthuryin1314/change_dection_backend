@@ -62,11 +62,9 @@ WSSNet_Tiny、EMCAD、SelfReg-UNet 的 1.0.1 归档和 EfficientViM 的 1.0.2 �
 
 ### 生产配置预检
 
-```powershell
-python -m scripts.model_worker_preflight --env-file .env --build-config model_worker/runtime-profiles.example.json --inference-config .tmp/inference-runtime-large.json
-```
+2026-12-01 从 PostgreSQL 只读查询 15 个生产版本，#68 四个模型均通过两份实际配置的匹配。另有 HANet 和 Changer 在当时的推理配置中缺少 `opencd110-torch271-cu128`。在临时配置副本补入构建配置中已有的这条批准记录后，15 个版本均通过。当时实际使用的推理配置仍待补齐。
 
-2026-12-01 从 PostgreSQL 只读查询 15 个生产版本，#68 四个模型均通过两份实际配置的匹配。另有 HANet 和 Changer 在推理配置中缺少 `opencd110-torch271-cu128`。在临时配置副本补入构建配置中已有的这条批准记录后，15 个版本均通过。实际推理配置中的这一缺项仍待部署方处理。
+#42 的正式推理配置已包含该批准项。当前预检命令和启动参数见 [#74 业务环境交付前检查](ticket-74-acceptance.md#在业务环境做交付前检查)。
 
 ## 手动验收
 

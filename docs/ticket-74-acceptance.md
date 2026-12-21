@@ -4,17 +4,47 @@
 
 ## 在业务环境做交付前检查
 
-部署或更新 Worker 批准配置后，在后端仓库根目录运行以下只读预检。它从 `.idea/runConfigurations/model_build_worker.xml` 和 `model_inference_worker.xml` 各自读取 `--config`，用两份配置校验业务库中每个当前生产版本的技术状态、清单、依赖哈希、框架、CUDA 和固定镜像摘要。缺少指定模型的生产版本、版本不可用或批准项不匹配时，命令返回非零退出码。
+在后端仓库根目录使用安装了后端依赖的 Python。业务构建使用 `model_worker/runtime-profiles.build.json`，基础验证超时 90 秒，镜像构建超时 600 秒。业务推理使用 `model_worker/runtime-profiles.inference.json`，大图推理超时 3600 秒。批准镜像和资源限制沿用原配置。`model_worker/runtime-profiles.example.json` 供示例和隔离验收使用。两条业务启动命令均显式读取部署方准备的本机 `.env`，该文件由 Git 忽略。
+
+部署或更新批准配置后，运行以下只读预检。它从 `.idea/runConfigurations/model_build_worker.xml` 和 `model_inference_worker.xml` 分别读取实际启动参数，校验业务库中每个当前生产版本的技术状态、清单、依赖哈希、框架、CUDA 和固定镜像摘要。缺少指定模型的生产版本、版本不可用或批准项不匹配时，命令返回非零退出码。
 
 ```powershell
-$py = 'E:/anaconda3/envs/change-detection-web/python.exe'
-& $py -X utf8 -m scripts.model_worker_preflight --run-config-dir .idea/runConfigurations `
-    --require-model 'DeepLabV3+（Xception）' --require-model LCD-Net --require-model HANet --require-model Changer
+$requiredModels = @('--require-model', 'DeepLabV3+（Xception）', '--require-model', 'LCD-Net', '--require-model', 'HANet', '--require-model', 'Changer')
+python -X utf8 -m scripts.model_worker_preflight --run-config-dir .idea/runConfigurations @requiredModels
 ```
 
-检查输出中的两份配置路径。当前构建使用 `model_worker/runtime-profiles.example.json`，推理使用 `.tmp/inference-runtime-large.json`，大图推理超时应显示 3600 秒。两份 PyCharm 配置必须指向同一业务环境文件。没有 PyCharm 启动配置时，可用 `--env-file`、`--build-config`、`--inference-config` 分别传入部署时实际使用的文件，并保留四个 `--require-model` 参数。
+检查输出中的构建、推理配置路径分别与上述两份正式配置相符，且推理超时为 3600 秒。两份 PyCharm 配置使用同一个业务环境文件。没有 PyCharm 启动配置时，用下方命令预检。预检路径应与对应启动命令一致。
 
-Worker 在启动时读取批准配置。配置更新并通过预检后，按部署流程重启受影响的 Worker。确认 API、构建 Worker 和推理 Worker 均已运行后，从业务二值检测页面给 LCD-Net、HANet、Changer 分别提交同一对正式验收影像。验证新部署时，为每个模型选用在该账号下尚无成功结果的影像组合；页面提示复用结果时，只能验证历史读取。三条新任务都成功后，从本人历史逐条核对实际版本、阈值、共同有效范围、二值图和 GeoTIFF 下载。下文的暂停 Worker、切换生产版本等操作在隔离环境进行。
+```powershell
+python -X utf8 -m scripts.model_worker_preflight --env-file .env `
+    --build-config model_worker/runtime-profiles.build.json `
+    --inference-config model_worker/runtime-profiles.inference.json @requiredModels
+```
+
+Worker 在启动时读取批准配置。预检通过后按部署流程重启受影响的 Worker。使用 PyCharm 时，配置为在项目根目录按模块启动 `model_worker` 和 `inference_worker`，分别传入下方对应的参数。使用命令行时，在两个终端各运行一条。
+
+```powershell
+python -X utf8 -m model_worker --env-file .env `
+    --config model_worker/runtime-profiles.build.json --work-dir .tmp/model-build-jobs
+python -X utf8 -m inference_worker --env-file .env `
+    --config model_worker/runtime-profiles.inference.json --work-dir .tmp/inference-jobs
+```
+
+确认 API 和两类 Worker 均已运行后，从业务二值检测页面给 LCD-Net、HANet、Changer 分别提交同一对正式验收影像。验证新部署时，为每个模型选用在该账号下尚无成功结果的影像组合。页面提示复用结果时，这次操作验证历史读取。三条新任务都成功后，从本人历史逐条核对实际版本、阈值、共同有效范围、二值图和 GeoTIFF 下载。下文的暂停 Worker、切换生产版本等操作在隔离环境进行。
+
+### 用正式配置复验两类 Worker
+
+使用现有无 Torch 检查入口，在一次性 PostgreSQL/PostGIS 库中运行真实 GPU 容器。准备已批准镜像，将下面两个 ZIP 路径替换成正式归档的 DeepLabV3+ Xception 和 LCD-Net 模型包。在单独的 PowerShell 终端执行，验收结束后关闭该终端，后续默认检查继续使用原终端的环境设置。
+
+```powershell
+$env:RUN_CONTAINER_INTEGRATION = '1'
+$env:WORKER_XCEPTION_PACKAGE = (Resolve-Path 'DeepLabV3-Xception.zip').Path
+$env:WORKER_LCD_PACKAGE = (Resolve-Path 'LCD-Net.zip').Path
+python -X utf8 scripts/verify_torch_free_backend.py --level postgres `
+    tests/inference/test_standalone_workers.py -k formal -q
+```
+
+预期迁移和 ORM 两种建表方式下的 4 项均通过、0 项跳过。构建 CLI 直接读取正式构建配置，从上传队列取任务，核对版本变为 `AVAILABLE`、构建诊断显示严格权重加载通过。推理 CLI 直接读取正式推理配置，从业务队列取任务，核对 `SUCCEEDED`、保存的版本和栅格网格、类别或二值掩膜。该步骤覆盖地物识别和二值检测的正式模型链路，业务库预检及页面验收按上文分别执行。
 
 ### 从失败任务定位原因
 

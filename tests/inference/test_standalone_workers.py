@@ -1,6 +1,5 @@
 """Independent Worker entrypoints through upload, validation and business inference."""
 
-import json
 from pathlib import Path
 
 import pytest
@@ -27,10 +26,11 @@ def test_standalone_workers_build_and_run_business_inference(inference_env, requ
     if formal:
         fixture = "formal_lcd_package" if paired else "formal_package_path"
         package = request.getfixturevalue(fixture).read_bytes()
-        config = json.loads((ROOT / "model_worker/runtime-profiles.example.json").read_text(encoding="utf-8"))
+        build_config = ROOT / "model_worker/runtime-profiles.build.json"
+        inference_config = ROOT / "model_worker/runtime-profiles.inference.json"
     else:
         package = gpu_package(paired=paired)
-        config = gpu_config()
+        build_config = inference_config = gpu_config()
 
     response = env.client.post("/api/models/upload", data={"model_name": "独立 Worker 验收"},
                                files={"file": ("model.zip", package, "application/zip")})
@@ -40,7 +40,7 @@ def test_standalone_workers_build_and_run_business_inference(inference_env, requ
     assert env.client.get(diagnostics_url).json()["data"]["status"] == "UPLOADING"
 
     controlled_docker = None if formal else "success"
-    build = run_standalone_cli(env, config, "--once", module="model_worker", controlled_docker=controlled_docker)
+    build = run_standalone_cli(env, build_config, "--once", module="model_worker", controlled_docker=controlled_docker)
     assert build.returncode == 0, build.stdout + build.stderr
     diagnostics = env.client.get(diagnostics_url).json()["data"]
     assert diagnostics["status"] == "AVAILABLE", diagnostics
@@ -60,7 +60,7 @@ def test_standalone_workers_build_and_run_business_inference(inference_env, requ
         result_url = f"/api/identification-results/{result_id}"
         assert env.client.get(result_url).json()["data"]["task_status"] == "QUEUED"
 
-    inference = run_standalone_cli(env, config, "--once", controlled_docker=controlled_docker)
+    inference = run_standalone_cli(env, inference_config, "--once", controlled_docker=controlled_docker)
     assert inference.returncode == 0, inference.stdout + inference.stderr
     assert '{"processed": true}' in inference.stdout
     result = env.client.get(result_url).json()["data"]
