@@ -66,25 +66,29 @@ def test_login_works_with_the_clean_environment_dependencies(monkeypatch):
     from unittest.mock import AsyncMock
     from main import app
     from config.db_config import get_db
-    from router.accounts import routes
+    from crud.accounts import users
+    from utils.security import jwt_utils
 
     user = SimpleNamespace(
         id=7, username="environment-test", phone="13800000000",
         password=bcrypt.hashpw(b"ticket54-password", bcrypt.gensalt()).decode("ascii"),
-        is_admin=False, phone_verified_at=None,
+        is_admin=False, phone_verified_at=None, token_version=3,
     )
 
     async def database():
         yield SimpleNamespace(commit=AsyncMock())
 
     monkeypatch.setitem(app.dependency_overrides, get_db, database)
-    monkeypatch.setattr(routes, "get_user_by_telNum", AsyncMock(return_value=user))
-    monkeypatch.setattr(routes, "create_token", AsyncMock(return_value="test-token"))
+    monkeypatch.setattr(users, "get_user_by_telNum", AsyncMock(return_value=user))
+    monkeypatch.setattr(users, "get_user_by_id", AsyncMock(return_value=user))
+    monkeypatch.setattr(jwt_utils, "_get_jwt_settings", lambda: ("x" * 32, "HS256", 24))
     client = TestClient(app)
     response = client.post(
         "/api/users/login", json={"telNum": user.phone, "password": "ticket54-password"}
     )
     assert response.status_code == 200
+    token = response.json()["data"]["token"]
+    assert jwt_utils.verify_access_token(token) == {"user_id": 7, "token_version": 3}
     denied = client.post(
         "/api/users/login", json={"telNum": user.phone, "password": "wrong-password"}
     )

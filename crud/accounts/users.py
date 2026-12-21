@@ -3,9 +3,7 @@ from datetime import datetime
 from sqlalchemy.ext.asyncio import AsyncSession
 from models.users import User
 from sqlalchemy import select, update
-from schemas.accounts.users import UserRequest, UserUpdateRequest
-from utils.security.passwords import get_password_hash
-from utils.security.jwt_utils import create_access_token
+from schemas.accounts.users import UserUpdateRequest
 
 
 async def get_user_by_username(db:AsyncSession,username:str):
@@ -20,12 +18,36 @@ async def get_user_by_telNum(db:AsyncSession,telNum:str):
     return result.scalar_one_or_none()
 
 
-async def get_user_by_id(db: AsyncSession, user_id: int, *, lock: bool = False):
+async def get_user_by_id(db: AsyncSession, user_id: int, *, lock: bool = False, refresh: bool = False) -> User | None:
     query = select(User).where(User.id == user_id)
     if lock:
         query = query.with_for_update()
+    if refresh:
+        query = query.execution_options(populate_existing=True)
     result = await db.execute(query)
     return result.scalar_one_or_none()
+
+
+async def get_user_versions(db: AsyncSession, user_id: int) -> tuple[int, int] | None:
+    result = await db.execute(select(User.token_version, User.phone_binding_version).where(User.id == user_id))
+    versions = result.one_or_none()
+    if versions is None:
+        return None
+    return versions.token_version, versions.phone_binding_version
+
+
+async def get_verified_binding(
+    db: AsyncSession, account_id: int | None, phone: str, binding_version: int | None, *, lock: bool = False,
+) -> User | None:
+    query = select(User).where(
+        User.id == account_id,
+        User.phone == phone,
+        User.phone_binding_version == binding_version,
+        User.phone_verified_at.is_not(None),
+    )
+    if lock:
+        query = query.with_for_update()
+    return await db.scalar(query)
 
 
 async def list_user_accounts(db: AsyncSession, is_admin: bool | None) -> list[dict[str, int | str | bool]]:
@@ -44,27 +66,16 @@ async def promote_user(db: AsyncSession, user_id: int) -> bool:
     return True
 
 
-async def create_user(db: AsyncSession, user_data: UserRequest, *, phone_verified_at: datetime) -> User:
-    hashed_password = get_password_hash(user_data.password)
+async def create_user(
+    db: AsyncSession, username: str, password_hash: str, phone: str, is_admin: bool, *, phone_verified_at: datetime,
+) -> User:
     user = User(
-        username=user_data.name, password=hashed_password, phone=user_data.telNum, is_admin=user_data.is_admin,
+        username=username, password=password_hash, phone=phone, is_admin=is_admin,
         phone_verified_at=phone_verified_at,
     )
     db.add(user)
     await db.flush()
     return user
-
-
-async def create_token(db:AsyncSession,user_id:int):
-    """
-    当前登录态直接签发 JWT，并把 user.token_version 写入 token。
-    """
-    query = select(User).where(User.id == user_id)
-    result = await db.execute(query)
-    user = result.scalar_one_or_none()
-    if not user:
-        raise ValueError("用户不存在")
-    return create_access_token(user.id, user.token_version)
 
 
 async def update_user_info(db: AsyncSession, user_info: UserUpdateRequest, user_id: int) -> User | None:
@@ -78,6 +89,15 @@ async def update_user_info(db: AsyncSession, user_info: UserUpdateRequest, user_
     return (await db.execute(stmt)).scalar_one_or_none()
 
 
+async def update_phone(db: AsyncSession, user_id: int, phone: str, phone_verified_at: datetime) -> User:
+    stmt = (
+        update(User).where(User.id == user_id)
+        .values(phone=phone, phone_verified_at=phone_verified_at)
+        .returning(User).execution_options(populate_existing=True)
+    )
+    return (await db.execute(stmt)).scalar_one()
+
+
 async def clear_user_token(db:AsyncSession,user_id:int):
     """通过递增 token_version 让该用户历史 JWT 全部失效。"""
     stmt = (
@@ -88,6 +108,12 @@ async def clear_user_token(db:AsyncSession,user_id:int):
     )
     result = await db.execute(stmt)
     return result.scalar_one_or_none() is not None
+
+
+async def update_password_and_revoke_sessions(db: AsyncSession, user: User, password_hash: str) -> None:
+    user.password = password_hash
+    await clear_user_token(db, user.id)
+
 
 async def delete_user(db:AsyncSession,user_id:int):
     db_user = await get_user_by_id(db, user_id)
