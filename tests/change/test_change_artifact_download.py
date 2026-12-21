@@ -55,6 +55,7 @@ def download_case(tmp_path, monkeypatch):
     row = SimpleNamespace(
         id=41, request_id=REQUEST_ID, user_id=7, status="SUCCEEDED",
         matrix_m2=[[0] * 6 for _ in range(6)], calculated_at=datetime.now(timezone.utc),
+        crs=None, transform=None, raster_width=None, raster_height=None,
         artifact_metadata={
             "artifact_version": "change-artifacts-v1",
             "transition_geotiff": {"filename": "transition.tif", "media_type": "image/tiff"},
@@ -159,3 +160,15 @@ def test_current_and_history_downloads_require_owner_and_known_artifact_name(dow
             app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=7)
         app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=8)
         assert client.get(VECTOR_URL).status_code == 404
+
+
+def test_current_and_history_downloads_remain_available_when_only_matrix_is_missing(download_case):
+    app, row, _, _ = download_case
+    row.matrix_m2 = None
+    with TestClient(app) as client:
+        for download in DOWNLOAD_URLS:
+            assert client.get(download).status_code == 200
+            for filename in ARTIFACT_FILENAMES:
+                assert client.get(f"{download.removesuffix('/download.zip')}/artifacts/{filename}").status_code == 200
+        for path in ("/api/change-results/history/41", "/api/change-results/history/41/report.pdf"):
+            assert client.get(path).status_code == 409

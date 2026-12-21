@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from io import BytesIO
 import json
 from pathlib import Path
+from shutil import copyfile
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -276,6 +277,8 @@ def known_spatial_case(report_case, tmp_path, monkeypatch):
     sources = (before.classes_path, before.valid_mask_path, after.classes_path, after.valid_mask_path)
     transition = compute_transition_matrix_m2(*sources)
     row.matrix_m2, row.common_valid_area_m2 = transition.matrix_m2, transition.common_valid_area_m2
+    row.crs, row.raster_width, row.raster_height = str(transition.grid.crs), transition.grid.width, transition.grid.height
+    row.transform = list(transition.grid.transform)[:6]
     row.transition_snapshot = {
         key: getattr(transition, key) for key in (
             "classification_scheme_version", "nodata_value", "transition_pixel_counts", "transition_area_m2",
@@ -359,3 +362,67 @@ def test_report_checks_history_owner_before_opening_files(report_case):
     response = client.get("/api/change-results/history/150/report.pdf")
     assert response.status_code == 404
     assert response.json()["data"]["missing_items"] == []
+
+
+@pytest.mark.parametrize("defect", ["empty", "null_transitions", "null_classes", "numeric_classes", "wrong_visualization"])
+def test_invalid_transition_report_resources_fail_report_and_download(known_spatial_case, defect):
+    client, row, _, directory = known_spatial_case
+    artifact_name = "legend.json"
+    if defect == "wrong_visualization":
+        row.artifact_metadata["visualization_png"]["filename"] = "transition.tif"
+        artifact_name = "visualization.png"
+    else:
+        legend = directory / artifact_name
+        content = json.loads(legend.read_text(encoding="utf-8"))
+        if defect == "empty":
+            content = {}
+        elif defect == "null_transitions":
+            content["transitions"] = None
+        elif defect == "null_classes":
+            content["classes"] = None
+        else:
+            content["classes"] = list(range(6))
+        legend.write_text(json.dumps(content), encoding="utf-8")
+    url = "/api/change-results/history/150"
+    report = client.get(f"{url}/report.pdf")
+    assert report.status_code == 409
+    assert report.json()["data"]["missing_items"] == [{"resource": "transition_artifact"}]
+    assert client.get(f"{url}/artifacts/{artifact_name}").status_code == 404
+    assert client.get(f"{url}/download.zip").status_code == 404
+    assert client.get(f"{url}/artifacts/transition.tif").status_code == 200
+    assert client.get(f"{url}/vector?format=gpkg").status_code == 200
+
+
+@pytest.mark.parametrize("defect", ["truncated", "shifted", "wrong_nodata"])
+def test_invalid_transition_rasters_cannot_be_downloaded_or_exported(known_spatial_case, defect):
+    client, _, _, directory = known_spatial_case
+    path = directory / "transition.tif"
+    if defect == "truncated":
+        path.write_bytes(path.read_bytes()[:-8])
+    else:
+        with rasterio.open(path, "r+") as raster:
+            if defect == "shifted":
+                raster.transform = raster.transform * Affine.translation(1, 0)
+            else:
+                raster.nodata = 1
+    url = "/api/change-results/history/150"
+    assert client.get(f"{url}/artifacts/transition.tif").status_code == 404
+    assert client.get(f"{url}/download.zip").status_code == 404
+    assert client.get(f"{url}/vector?format=gpkg").status_code == 422
+    assert client.get(f"{url}/report.pdf").status_code == 200
+
+
+def test_report_rejects_a_classification_pair_on_the_other_period_grid(known_spatial_case):
+    client, _, records, _ = known_spatial_case
+    copyfile(records["after"].classes_path, records["before"].classes_path)
+    copyfile(records["after"].valid_mask_path, records["before"].valid_mask_path)
+
+    response = client.get("/api/change-results/history/150/report.pdf")
+    assert response.status_code == 409
+    assert response.json()["data"]["missing_items"] == [{"period": "before", "resource": "mask"}]
+
+
+def test_legacy_report_can_use_valid_rasters_without_a_saved_transform(report_case):
+    client, _, records, _ = report_case
+    records["before"].transform = None
+    assert client.get("/api/change-results/history/150/report.pdf").status_code == 200

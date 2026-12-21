@@ -4,7 +4,7 @@ import numpy as np
 import rasterio
 from PIL import Image
 
-from utils.gis.classification_storage import RasterGrid, crs_matches_grid
+from utils.gis.classification_storage import RasterGrid, dataset_matches_grid
 
 PALETTE = np.array([(0,0,0),(0,0,255),(0,128,0),(128,128,128),(0,255,0),(255,0,0)], dtype=np.uint8)
 
@@ -31,13 +31,13 @@ def read_report_rgb(path, max_side=1600, *, allow_grayscale=False):
     output = io.BytesIO()
     Image.fromarray(rgb, mode="RGB").save(output, format="PNG")
     return output.getvalue()
-def read_report_classification(classes_path, valid_mask_path, max_side=1600):
+
+
+def read_report_classification(classes_path, valid_mask_path, max_side=1600, *, grid: RasterGrid | None = None):
     with rasterio.open(classes_path) as classes, rasterio.open(valid_mask_path) as valid:
-        if (
-            classes.crs is None or classes.dtypes != ("uint8",) or valid.dtypes != ("uint8",)
-            or classes.shape != valid.shape or not classes.transform.almost_equals(valid.transform)
-            or not crs_matches_grid(valid.crs, RasterGrid(classes.width, classes.height, classes.crs, classes.transform))
-        ):
+        if grid is None and classes.crs is not None:
+            grid = RasterGrid(classes.width, classes.height, classes.crs, classes.transform)
+        if grid is None or not dataset_matches_grid(classes, grid) or not dataset_matches_grid(valid, grid):
             raise ValueError("分类图和有效掩膜的网格或数据类型不匹配")
         scale = min(1.0, max_side / max(classes.width, classes.height))
         height, width = max(1, round(classes.height * scale)), max(1, round(classes.width * scale))

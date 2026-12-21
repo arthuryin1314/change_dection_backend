@@ -84,7 +84,7 @@ def crs_matches_grid(actual_crs: CRS | None, grid: RasterGrid) -> bool:
     return crs_matches
 
 
-def _dataset_matches_grid(dataset, grid: RasterGrid) -> bool:
+def dataset_matches_grid(dataset, grid: RasterGrid) -> bool:
     return (
         dataset.count == 1
         and dataset.dtypes == ("uint8",)
@@ -105,7 +105,7 @@ def stored_classification_validation_error(
         with rasterio.open(stored.classes_path) as classes_ds, rasterio.open(
             stored.valid_mask_path
         ) as valid_ds:
-            if not _dataset_matches_grid(classes_ds, grid):
+            if not dataset_matches_grid(classes_ds, grid):
                 return (
                     "classes.tif 网格或数据类型不匹配: "
                     f"count={classes_ds.count}, dtype={classes_ds.dtypes}, "
@@ -115,7 +115,7 @@ def stored_classification_validation_error(
                     f"transform_equal={classes_ds.transform.almost_equals(grid.transform)}, "
                     f"transform={classes_ds.transform}, expected_transform={grid.transform}"
                 )
-            if not _dataset_matches_grid(valid_ds, grid):
+            if not dataset_matches_grid(valid_ds, grid):
                 return (
                     "valid_mask.tif 网格或数据类型不匹配: "
                     f"count={valid_ds.count}, dtype={valid_ds.dtypes}, "
@@ -162,28 +162,29 @@ def validate_stored_classification(
     )
 
 
-def is_stored_classification_reusable(row, *, verify_pixels: bool = False) -> bool:
-    """Check the rasters from a successful record, propagating lock timeouts."""
+def saved_raster_grid(row) -> RasterGrid | None:
     if (
-        row.classes_path is None
-        or row.valid_mask_path is None
-        or row.crs is None
+        row.crs is None
         or row.transform is None
         or row.raster_width is None
         or row.raster_height is None
     ):
+        return None
+    return RasterGrid(row.raster_width, row.raster_height, row.crs, Affine(*row.transform))
+
+
+def is_stored_classification_reusable(row, *, verify_pixels: bool = False) -> bool:
+    """Check the rasters from a successful record, propagating lock timeouts."""
+    if row.classes_path is None or row.valid_mask_path is None:
+        return False
+    grid = saved_raster_grid(row)
+    if grid is None:
         return False
     classes_path = Path(row.classes_path)
     stored = StoredClassification(
         directory=classes_path.parent,
         classes_path=classes_path,
         valid_mask_path=Path(row.valid_mask_path),
-    )
-    grid = RasterGrid(
-        width=row.raster_width,
-        height=row.raster_height,
-        crs=row.crs,
-        transform=Affine(*row.transform),
     )
     with classification_result_lock(stored.directory, timeout_seconds=2):
         return validate_stored_classification(stored, grid, verify_pixels=verify_pixels)

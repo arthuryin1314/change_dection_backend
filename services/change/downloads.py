@@ -1,5 +1,4 @@
 import asyncio
-import json
 import logging
 import os
 import tempfile
@@ -9,28 +8,29 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
-import rasterio
 from PIL import Image
 from rasterio.errors import RasterioError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
 from crud.change import results as crud_results
-from services.change.artifacts import NODATA_VALUE
+from services.change.artifacts import (
+    ARTIFACT_FILES,
+    open_transition_raster,
+    read_artifact_legend,
+    read_artifact_visualization,
+    resolve_saved_artifact,
+)
 from services.change.errors import ChangeResultError
-from services.change.storage import artifact_root, resolve_artifact_file
+from services.change.storage import artifact_root
 from services.change.vector_export import export_classification_change_vector
+from utils.gis.classification_storage import saved_raster_grid
 from utils.gis.raster_vector_export import VectorFormat
 
 
 logger = logging.getLogger(__name__)
 # GDAL polygonization can hold large allocations for each result.
 _vector_export_semaphore = asyncio.Semaphore(1)
-_DOWNLOAD_ARTIFACTS = {
-    "transition_geotiff": ("transition.tif", "image/tiff"),
-    "visualization_png": ("visualization.png", "image/png"),
-    "legend": ("legend.json", "application/json"),
-}
 
 
 @dataclass(frozen=True)
@@ -41,33 +41,25 @@ class GeneratedDownload:
     cleanup: Callable[[], None]
 
 
-def _check_artifact_file(path: Path, media_type: str) -> None:
-    if media_type == "image/tiff":
-        with rasterio.open(path) as raster:
-            if raster.driver != "GTiff" or raster.crs is None or raster.dtypes != ("uint8",) or raster.nodata != NODATA_VALUE:
-                raise ValueError("转移栅格空间信息或格式无效")
-    elif media_type == "image/png":
-        with Image.open(path, formats=["PNG"]) as image:
-            image.verify()
-    elif not isinstance(json.loads(path.read_text(encoding="utf-8")), dict):
-        raise ValueError("图例必须是 JSON 对象")
+def _check_artifact_file(row, path: Path, kind: str) -> None:
+    if kind == "transition_geotiff":
+        with open_transition_raster(path, saved_raster_grid(row)) as raster:
+            height, width = raster.block_shapes[0]
+            last_block = raster.block_window(1, (raster.height - 1) // height, (raster.width - 1) // width)
+            raster.read(1, window=last_block)
+    elif kind == "visualization_png":
+        read_artifact_visualization(path).close()
+    else:
+        read_artifact_legend(path)
 
 
 def artifact_path(row, artifact_name: str) -> tuple[Path, str]:
-    metadata = getattr(row, "artifact_metadata", None)
-    if not isinstance(metadata, dict):
-        raise ChangeResultError(404, "变化结果 artifact 不存在")
-    for key, (filename, media_type) in _DOWNLOAD_ARTIFACTS.items():
+    for kind, (filename, media_type) in ARTIFACT_FILES.items():
         if filename != artifact_name:
             continue
-        item = metadata.get(key)
-        if not isinstance(item, dict) or item.get("filename") != filename:
-            break
-        path = resolve_artifact_file(row.id, filename)
-        if path is None:
-            raise ChangeResultError(404, "变化结果 artifact 文件不存在")
+        path = resolve_saved_artifact(row.id, row.artifact_metadata, kind)
         try:
-            _check_artifact_file(path, media_type)
+            _check_artifact_file(row, path, kind)
         except (OSError, RasterioError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
             raise ChangeResultError(404, "变化结果 artifact 文件损坏或不可读取") from exc
         return path, media_type
@@ -79,9 +71,9 @@ def _download_artifact_paths(row) -> list[tuple[str, Path]]:
     metadata = getattr(row, "artifact_metadata", None)
     if not isinstance(metadata, dict) or metadata.get("artifact_version") is None:
         raise ChangeResultError(404, "该变化结果没有可下载的 artifact（legacy 结果）")
-    if not _DOWNLOAD_ARTIFACTS.keys() <= metadata.keys():
+    if not ARTIFACT_FILES.keys() <= metadata.keys():
         raise ChangeResultError(404, "变化结果 artifact 不完整，无法下载")
-    return [(filename, artifact_path(row, filename)[0]) for filename, _ in _DOWNLOAD_ARTIFACTS.values()]
+    return [(filename, artifact_path(row, filename)[0]) for filename, _ in ARTIFACT_FILES.values()]
 
 
 def create_zip(row) -> GeneratedDownload:
@@ -132,20 +124,18 @@ async def export_vector(
 
     missing_raster = "缺少原始结果栅格，无法导出矢量"
     metadata = row.artifact_metadata
-    item = metadata.get("transition_geotiff") if isinstance(metadata, dict) else None
-    filename, _ = _DOWNLOAD_ARTIFACTS["transition_geotiff"]
-    if not isinstance(item, dict) or item.get("filename") != filename:
-        raise ChangeResultError(409, missing_raster)
+    grid = saved_raster_grid(row)
     await db.rollback()
 
     def make_download() -> GeneratedDownload:
-        raster_path = resolve_artifact_file(result_id, filename)
-        if raster_path is None:
-            raise ChangeResultError(409, missing_raster)
+        try:
+            raster_path = resolve_saved_artifact(result_id, metadata, "transition_geotiff")
+        except ChangeResultError as exc:
+            raise ChangeResultError(409, missing_raster) from exc
 
         temporary = tempfile.TemporaryDirectory(prefix="classification-change-vector-")
         try:
-            path = export_classification_change_vector(raster_path, Path(temporary.name), file_format)
+            path = export_classification_change_vector(raster_path, Path(temporary.name), file_format, grid)
             return GeneratedDownload(
                 path,
                 media_type="application/geopackage+sqlite3" if file_format == "gpkg" else "application/zip",

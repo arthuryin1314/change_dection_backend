@@ -323,7 +323,7 @@ async def get_history(db: AsyncSession, result_id: int, user_id: int) -> dict:
 
 async def get_downloadable_history(db: AsyncSession, result_id: int, user_id: int) -> ChangeResult:
     row = await crud_results.get_succeeded_history_by_id(db, result_id, user_id)
-    if row is None or _history_result_status(row) == "INCOMPLETE":
+    if row is None:
         raise ChangeResultError(404, "历史记录不存在或无权访问")
     return row
 

@@ -1,6 +1,6 @@
 # #52 后端结果完整性与报告单位
 
-交付版本为 Spec #17 V1.1 的 S16，基准提交 `0d42c14f9951e786f386bbee7febe6fbf61d646a`。供前端 #33 接入使用的 [15 份实测响应](report-responses.json) 由 FastAPI TestClient、合成 GeoTIFF 和真实 PDF 生成器产生。样例中的编号和地理数据均为合成值。PDF 样例记录实测响应头和从文件提取的正文。
+交付版本为 Spec #17 V1.1 的 S16，基准提交 `0d42c14f9951e786f386bbee7febe6fbf61d646a`。供前端 #33 接入使用的 [18 份实测响应](report-responses.json) 由 FastAPI TestClient、合成 GeoTIFF 和真实 PDF 生成器产生。样例中的编号和地理数据均为合成值。PDF 样例记录实测响应头和从文件提取的正文。
 
 ## 报告接口
 
@@ -23,9 +23,9 @@
 ## 旧记录与部分缺件
 
 - 单期识别历史在分类栅格或有效掩膜不可读时仍能查到已保存的面积。历史读取不写回任务状态。
-- 旧分类对比无转移产物元数据时仍可生成保留历史矩阵的报告，两期影像和统计须可用。已有产物的报告依赖转移图和图例。仅缺转移 TIFF 时报告仍可用，矢量导出需要有效转移 TIFF。当前与历史的单文件下载独立校验所需文件，完整 ZIP 要求 TIFF、PNG、JSON 三件齐全。
+- 旧分类对比无转移产物元数据时仍可生成保留历史矩阵的报告，两期影像和统计须可用。已有产物的报告依赖可解码的转移 PNG 和符合结构的图例。精简图例可以缺省类别表或只含部分有效类别。两期分类栅格和有效掩膜应符合各自记录的网格，旧结果缺网格时检查两份栅格是否匹配。矩阵缺失会影响详情和报告，有效的单文件、矢量和完整 ZIP 仍可下载。
 - 旧二值栅格元数据省略 `changed_pixels` 时仍从已保存栅格读取面积。无外置掩膜时，历史输入可省略 `mask_sha256`。缺某期原图仅影响 PDF。统一历史仅凭已保存的栅格校验元数据给出 `result_status`，文件丢失后历史仍保留成功完成的任务，进入结果页或下载时才校验实际资源。
-- 分类对比单文件及 ZIP 对 TIFF 检查可打开性、空间元数据、数据类型及 NoData 标识，未逐块解码整幅影像。矢量与报告会读取各自实际使用的数据。ZIP 压缩性能由 #51 验证。
+- 分类对比当前和历史的单文件下载只校验目标，完整 ZIP 要求有效的 TIFF、PNG、JSON。单文件和 ZIP 校验 TIFF 格式、NoData 及已保存的网格，并解码最后一个数据块以发现已复现的文件尾部截断。其他数据块未逐块校验。矢量导出复用 TIFF 格式和网格判断并读取实际像元。仅缺转移 TIFF 时报告仍可用。ZIP 压缩性能由 #51 验证。
 
 ## 已知答案 GIS 样例
 
@@ -39,9 +39,12 @@
 
 | 检查 | 实测结果 |
 | --- | --- |
-| `python -X utf8 scripts/verify_torch_free_backend.py --level daily tests -q --disable-warnings` | 508 通过，554 跳过。未连接数据库，也未启动业务 Web 和 GPU Worker。跳过项需要隔离数据库、可选容器或外部正式模型包。 |
+| `python -X utf8 scripts/verify_torch_free_backend.py --level daily tests -q --disable-warnings` | 审查修正后 519 通过，554 跳过。未连接数据库，也未启动业务 Web 和 GPU Worker。跳过项需要隔离数据库、可选容器或外部正式模型包。 |
 | `python -X utf8 scripts/verify_torch_free_backend.py --level http tests/change/test_change_report_service.py -k 'known_area or independently' -q --disable-warnings` | 4 通过。核对已知面积、矩阵、栅格、矢量、PDF 单位和报告资源边界。 |
-| 变更 Python 文件的 `ruff check` | `utils/report/pdf.py` 的 9 条诊断与基准相同，其余变更文件通过。 |
-| 变更的 13 个生产文件的 `mypy --explicit-package-bases --ignore-missing-imports --follow-imports=silent --check-untyped-defs` | 10 条既有识别结果 ORM 类型诊断，与基准逐项一致。 |
+| `python -X utf8 scripts/verify_torch_free_backend.py --level http tests/change/test_change_report_service.py tests/change/test_change_artifact_download.py -k 'invalid_transition or other_period_grid or only_matrix or saved_transform' -q --disable-warnings` | 首轮实现复现 10 个失败场景。修正后 11 项通过，涵盖无效图例、两期保存网格错用、旧记录省略变换参数、非法 NoData、转移 TIFF 截断或错位和矩阵缺失。 |
+| `python -X utf8 scripts/verify_torch_free_backend.py tests -q --disable-warnings` | 首轮实现 1009 通过，53 跳过（49 项可选 GPU 容器、4 项外部正式包）。隔离库准备、无 Torch Web 启停、迁移及隔离库清理均通过。 |
+| `python -X utf8 scripts/verify_torch_free_backend.py --level postgres tests/change tests/history/test_unified_history_postgres.py -q --disable-warnings` | 审查修正阶段 42 通过，111 按标签筛除，隔离库清理通过。精简图例兼容调整随后通过无库全套。 |
+| 变更 Python 文件的 `ruff check` | 首轮 `utils/report/pdf.py` 的 9 条诊断与基准相同，其余变更文件通过。审查修正文件全部通过。 |
+| `mypy --explicit-package-bases --ignore-missing-imports --follow-imports=silent --check-untyped-defs` | 首轮 13 个生产文件中有 10 条既有 ORM 类型诊断。审查修正阶段检查 7 个生产文件，5 条诊断均与首轮基准一致。 |
 
 关键测试见 [识别历史](../../../tests/identification/test_identification_results_router.py)、[分类下载](../../../tests/change/test_change_artifact_download.py)、[分类报告与 GIS](../../../tests/change/test_change_report_service.py)、[二值详情与报告](../../../tests/binary_change/test_binary_result_routes.py)和[统一历史 PostgreSQL](../../../tests/history/test_unified_history_postgres.py)。前端页面接入与真实浏览器联调随 #33 验证。

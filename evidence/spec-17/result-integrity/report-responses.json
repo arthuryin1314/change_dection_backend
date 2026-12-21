@@ -268,6 +268,67 @@
           ]
         }
       }
+    },
+    {
+      "case": "分类对比图例的转移列表为 null",
+      "method": "GET",
+      "path": "/api/change-results/history/150/report.pdf",
+      "status": 409,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "code": 409,
+        "message": "报告所需资源缺失",
+        "data": {
+          "missing_items": [
+            {
+              "resource": "transition_artifact"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "case": "分类对比可视化元数据指向转移 TIFF",
+      "method": "GET",
+      "path": "/api/change-results/history/150/report.pdf",
+      "status": 409,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "code": 409,
+        "message": "报告所需资源缺失",
+        "data": {
+          "missing_items": [
+            {
+              "resource": "transition_artifact"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "case": "分类对比前期分类图和掩膜错用后期网格",
+      "method": "GET",
+      "path": "/api/change-results/history/150/report.pdf",
+      "status": 409,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "code": 409,
+        "message": "报告所需资源缺失",
+        "data": {
+          "missing_items": [
+            {
+              "period": "before",
+              "resource": "mask"
+            }
+          ]
+        }
+      }
     }
   ]
 }

@@ -3,18 +3,17 @@ from pathlib import Path
 import rasterio
 from pyproj import CRS
 
-from services.change.artifacts import NODATA_VALUE
+from services.change.artifacts import NODATA_VALUE, open_transition_raster
 from schemas.model.classification import CLASS_NAMES
 from utils.gis.raster_vector_export import VectorFormat, raster_polygons, write_vector_file
+from utils.gis.classification_storage import RasterGrid
 from services.change.transition_matrix import CLASS_COUNT
 
 
 def export_classification_change_vector(
-    raster_path: Path, directory: Path, file_format: VectorFormat,
+    raster_path: Path, directory: Path, file_format: VectorFormat, grid: RasterGrid | None = None,
 ) -> Path:
-    with rasterio.open(raster_path) as transition:
-        if transition.crs is None or transition.dtypes != ("uint8",):
-            raise ValueError("转移栅格须有坐标系且为单波段 uint8")
+    with open_transition_raster(raster_path, grid) as transition:
         crs = CRS.from_wkt(transition.crs.to_wkt())
         polygons = raster_polygons(
             rasterio.band(transition, 1), transition.read_masks(1), transition.transform, crs,

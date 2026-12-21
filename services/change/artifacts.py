@@ -6,7 +6,7 @@ PNG is only a display derivative and must never be used for statistics.
 
 import json
 import shutil
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from uuid import uuid4
 
@@ -19,8 +19,11 @@ from schemas.model.classification import (
     CLASSIFICATION_SCHEME_VERSION,
     CLASS_NAMES,
 )
+from services.change.errors import ChangeResultError
+from services.change.storage import resolve_artifact_file
 from utils.gis.classification_render import CLASS_COLORS
 from utils.gis.classification_result_lock import classification_result_lock
+from utils.gis.classification_storage import RasterGrid, dataset_matches_grid
 from utils.gis.gdal_cache import bounded_gdal_cache
 from services.change.transition_matrix import (
     CLASS_COUNT,
@@ -31,6 +34,11 @@ from services.change.transition_matrix import (
 ARTIFACT_VERSION = "change-artifacts-v1"
 NODATA_VALUE = 255
 MAX_VISUAL_EDGE = 1600
+ARTIFACT_FILES = {
+    "transition_geotiff": ("transition.tif", "image/tiff"),
+    "visualization_png": ("visualization.png", "image/png"),
+    "legend": ("legend.json", "application/json"),
+}
 
 # A stable color table for the 30 directed, non-diagonal transitions.  The
 # diagonal is intentionally absent because unchanged pixels are not artifacts.
@@ -69,6 +77,53 @@ _TRANSITION_COLORS = {
         34: (50, 150, 150),
     }.items()
 }
+
+
+def resolve_saved_artifact(result_id: int, metadata, kind: str) -> Path:
+    filename, _ = ARTIFACT_FILES[kind]
+    item = metadata.get(kind) if isinstance(metadata, dict) else None
+    if not isinstance(item, dict) or item.get("filename") != filename:
+        raise ChangeResultError(404, "变化结果 artifact 不存在")
+    path = resolve_artifact_file(result_id, filename)
+    if path is None:
+        raise ChangeResultError(404, "变化结果 artifact 文件不存在")
+    return path
+
+
+def read_artifact_legend(path: Path) -> dict:
+    legend = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(legend, dict):
+        raise ValueError("图例必须是 JSON 对象")
+    classes, transitions = legend.get("classes", []), legend.get("transitions")
+    if not isinstance(classes, list) or not isinstance(transitions, list):
+        raise ValueError("图例地类或转移列表格式无效")
+    for item in classes:
+        if not isinstance(item, dict) or type(item.get("id")) is not int or not isinstance(item.get("name"), str):
+            raise ValueError("图例地类格式无效")
+    for item in transitions:
+        code = item.get("code") if isinstance(item, dict) else None
+        if type(code) is not int or code not in _TRANSITION_COLORS:
+            raise ValueError("图例转移编码无效")
+        for period in ("before", "after"):
+            source = item.get(period)
+            if source is not None and not isinstance(source, dict):
+                raise ValueError("图例转移地类格式无效")
+    return legend
+
+
+def read_artifact_visualization(path: Path) -> Image.Image:
+    with Image.open(path, formats=["PNG"]) as source:
+        return source.copy()
+
+
+@contextmanager
+def open_transition_raster(path: Path, grid: RasterGrid | None):
+    with rasterio.open(path) as raster:
+        if raster.driver != "GTiff" or raster.crs is None or raster.dtypes != ("uint8",) or raster.nodata != NODATA_VALUE:
+            raise ValueError("转移栅格空间信息或格式无效")
+        if grid is not None and not dataset_matches_grid(raster, grid):
+            raise ValueError("转移栅格与已保存的空间网格不一致")
+        yield raster
 
 
 def _hex(color: tuple[int, int, int]) -> str:

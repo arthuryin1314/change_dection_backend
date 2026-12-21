@@ -46,7 +46,7 @@ def vector_case(tmp_path, monkeypatch):
     directory = root / "41"
     directory.mkdir(parents=True)
     raster = directory / "transition.tif"
-    row = SimpleNamespace(id=41, artifact_metadata={
+    row = SimpleNamespace(id=41, crs=None, transform=None, raster_width=None, raster_height=None, artifact_metadata={
         "artifact_version": "change-artifacts-v1",
         "transition_geotiff": {"filename": "transition.tif", "media_type": "image/tiff"},
     })

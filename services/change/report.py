@@ -1,6 +1,5 @@
 import asyncio
 import io
-import json
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -12,12 +11,13 @@ from crud.identification import results as classification_crud
 from crud.image import records as image_crud
 from schemas.change.contracts import REPORT_UNITS
 from schemas.change.status import SUCCEEDED
-from services.change.storage import resolve_artifact_file
+from services.change.artifacts import MAX_VISUAL_EDGE, read_artifact_legend, read_artifact_visualization, resolve_saved_artifact
+from services.change.errors import ChangeResultError
 from utils.report.images import read_report_classification, read_report_rgb
 from utils.report.pdf import build_pdf, format_crs_label, format_report_datetime
 from utils.gis.classification_area import validate_class_area_m2
 from utils.gis.classification_result_lock import classification_result_lock
-from services.change.artifacts import MAX_VISUAL_EDGE
+from utils.gis.classification_storage import saved_raster_grid
 
 
 class ReportError(Exception):
@@ -54,19 +54,8 @@ def _validate_image_identity(snapshot, classification, period):
     return None
 
 
-def _artifact_path(row, artifact_name):
-    metadata = getattr(row, "artifact_metadata", None)
-    if not isinstance(metadata, dict):
-        return None
-    item = metadata.get(artifact_name)
-    if not isinstance(item, dict) or not isinstance(item.get("filename"), str):
-        return None
-    return resolve_artifact_file(row.id, item["filename"])
-
-
 def _read_artifact_image(path):
-    with Image.open(path) as source:
-        image = source.copy()
+    with read_artifact_visualization(path) as image:
         image.thumbnail((MAX_VISUAL_EDGE, MAX_VISUAL_EDGE), Image.Resampling.NEAREST)
         output = io.BytesIO()
         image.save(output, format="PNG", optimize=True)
@@ -77,18 +66,16 @@ def _load_transition_artifact(row):
     metadata = getattr(row, "artifact_metadata", None)
     if not isinstance(metadata, dict) or not metadata:
         return None
-    image_path = _artifact_path(row, "visualization_png")
-    legend_path = _artifact_path(row, "legend")
     snapshot = getattr(row, "transition_snapshot", None)
-    if image_path is None or legend_path is None or not isinstance(snapshot, dict):
+    if not isinstance(snapshot, dict):
         raise ReportError(409, "报告所需资源缺失", [{"resource": "transition_artifact"}])
     try:
-        legend = json.loads(legend_path.read_text(encoding="utf-8"))
-        if not isinstance(legend, dict):
-            raise ValueError("legend 必须是对象")
+        image_path = resolve_saved_artifact(row.id, metadata, "visualization_png")
+        legend_path = resolve_saved_artifact(row.id, metadata, "legend")
+        legend = read_artifact_legend(legend_path)
         image = _read_artifact_image(image_path)
-    except (OSError, ValueError, json.JSONDecodeError):
-        raise ReportError(409, "报告所需资源缺失", [{"resource": "transition_artifact"}])
+    except (ChangeResultError, OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
+        raise ReportError(409, "报告所需资源缺失", [{"resource": "transition_artifact"}]) from exc
     return image, legend, snapshot
 
 
@@ -156,8 +143,8 @@ async def build_change_report(db, result_id, user_id, unit):
         }
         if transition_artifact is not None:
             report["transition_png"], report["transition_legend"], report["transition_snapshot"] = transition_artifact
-            classes = report["transition_legend"].get("classes")
-            if isinstance(classes, list) and len(classes) == len(report["classes"]):
+            classes = report["transition_legend"].get("classes", [])
+            if [item["id"] for item in classes] == list(range(len(report["classes"]))):
                 report["classes"] = classes
             report["legacy_transition_note"] = None
         for name, (_, classification, image, _) in periods.items():
@@ -168,7 +155,9 @@ async def build_change_report(db, result_id, user_id, unit):
                 continue
             try:
                 with classification_result_lock(Path(classification.classes_path).parent):
-                    classified = read_report_classification(classification.classes_path, classification.valid_mask_path)
+                    classified = read_report_classification(
+                        classification.classes_path, classification.valid_mask_path, grid=saved_raster_grid(classification),
+                    )
             except TimeoutError as exc:
                 raise ReportError(409, "分类图暂时繁忙，请稍后重试") from exc
             except (OSError, RasterioError, ValueError):
