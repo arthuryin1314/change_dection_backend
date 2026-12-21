@@ -84,11 +84,19 @@ def _seed_legacy_result(env, *, status):
 
 def test_postgres_identification_history_bounds_model_queries_per_page(inference_env):
     env = inference_env
-    model = register(env)
-    snapshot = {
-        "image": {"id": env.image_id, "name": "保存时影像"},
-        "model": {"id": model["model_id"], "name": "保存时模型", "version_id": model["version_id"], "version": "1.0.0"},
-    }
+    snapshots = []
+    for version in ("1.0.0", "2.0.0", "3.0.0"):
+        model = register(env, version=version)
+        snapshots.append({
+            "image": {"id": env.image_id, "name": "保存时影像"},
+            "model": {
+                "id": model["model_id"],
+                "name": f"保存时模型 {version}",
+                "version_id": model["version_id"],
+                "version": version,
+            },
+        })
+    history_sources = [snapshots[index] for index in (0, 1, 2, 0, 1, 2, 0, 1)]
     with env.connection.cursor() as cursor:
         cursor.execute(
             """
@@ -98,14 +106,15 @@ def test_postgres_identification_history_bounds_model_queries_per_page(inference
                 classification_scheme_version, pipeline_version, grid_policy_version,
                 started_at, heartbeat_at, lease_owner, completed_at, created_at
             )
-            SELECT lpad(i::text, 32, '0'), %s, %s, %s::json, 'SUCCEEDED', lpad(i::text, 64, '0'),
+            SELECT lpad(i::text, 32, '0'), %s, %s, (%s::json[])[i], 'SUCCEEDED', lpad(i::text, 64, '0'),
                    repeat('a', 64), repeat('b', 64), '{}', 'land-cover-6/v1', 'fixture', 'native-v1',
                    now(), now(), 'history-test', now(), now()
             FROM generate_series(1, 8) AS pages(i)
             """,
-            (env.user.id, env.image_id, json.dumps(snapshot)),
+            (env.user.id, env.image_id, [json.dumps(source) for source in history_sources]),
         )
 
+    env.user.is_admin = False
     model_queries = []
 
     def count_model_queries(conn, cursor, statement, parameters, context, executemany):
@@ -122,6 +131,7 @@ def test_postgres_identification_history_bounds_model_queries_per_page(inference
             data = response.json()["data"]
             assert (data["page"], data["page_size"], data["total"]) == (page, size, 8)
             assert [item["result_id"] for item in data["items"]] == [f"{index:032d}" for index in expected]
+            assert [item["source"] for item in data["items"]] == [history_sources[index - 1] for index in expected]
             assert all(item["model_available"] for item in data["items"])
             assert 0 < len(model_queries) <= 2, f"{size} 条记录发出了 {len(model_queries)} 次模型查询"
         switch_owner(env)
