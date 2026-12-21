@@ -396,10 +396,16 @@ def test_history_with_removed_model_keeps_saved_result_and_cannot_rerun(tmp_path
     assert db.committed is False
 
 
-def test_history_detail_reports_missing_saved_files_without_invalidating_result(tmp_path):
+@pytest.mark.parametrize("file_attr", ["classes_path", "valid_mask_path"])
+@pytest.mark.parametrize("damage", ["removed", "corrupt"])
+def test_history_detail_preserves_statistics_when_saved_rasters_cannot_render(tmp_path, file_attr, damage):
     client, db = _make_client()
     row = _stored_result(tmp_path)
-    Path(row.classes_path).unlink()
+    path = Path(getattr(row, file_attr))
+    if damage == "removed":
+        path.unlink()
+    else:
+        path.write_bytes(b"invalid GeoTIFF")
 
     with patch.object(
         crud_results,
@@ -414,7 +420,11 @@ def test_history_detail_reports_missing_saved_files_without_invalidating_result(
         response = client.get("/api/identification-results/history/result-1")
 
     assert response.status_code == 200
-    assert response.json()["data"]["render_status"] == "UNAVAILABLE"
+    data = response.json()["data"]
+    assert data["render_status"] == "UNAVAILABLE"
+    assert data["render_grid"] is None
+    assert data["class_area_m2"] == row.class_area_m2
+    assert str(path) not in response.text
     assert db.committed is False
     invalidate.assert_not_awaited()
 

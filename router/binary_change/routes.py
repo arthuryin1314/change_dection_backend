@@ -9,7 +9,7 @@ from starlette.background import BackgroundTask
 from config.db_config import get_db
 from models.users import User
 from schemas.binary_change.contracts import (
-    BinaryHistoryPage, BinaryHistoryPageSize, BinaryTaskId, BinaryVectorFormat, CreateBinaryChangeTask,
+    BinaryHistoryPage, BinaryHistoryPageSize, BinaryReportUnit, BinaryTaskId, BinaryVectorFormat, CreateBinaryChangeTask,
 )
 from services.binary_change import results, tasks
 from services.binary_change.errors import BinaryTaskError
@@ -111,9 +111,13 @@ async def download_vector(
 
 @router.get("/{task_id}/result/report.pdf", response_class=Response,
             responses={200: {"content": {"application/pdf": {}}}})
-async def get_report(task_id: BinaryTaskId, db: Database, current_user: CurrentUser) -> Response:
+async def get_report(
+    task_id: BinaryTaskId, db: Database, current_user: CurrentUser, unit: BinaryReportUnit = "ha",
+) -> Response:
     try:
-        pdf = await results.get_report(db, current_user.id, task_id)
+        pdf = await results.get_report(db, current_user.id, task_id, unit)
     except BinaryTaskError as exc:
+        if exc.missing_items is not None:
+            return api_response(exc.status, str(exc), {"missing_items": exc.missing_items})
         raise _http_error(exc) from exc
     return Response(content=pdf, media_type="application/pdf", headers={"Cache-Control": "no-store"})

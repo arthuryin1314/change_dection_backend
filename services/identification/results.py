@@ -222,9 +222,18 @@ async def get_history(db: AsyncSession, result_id: str, user_id: int, is_admin: 
             left, bottom, right, top = bounds
             if not all(math.isfinite(value) for value in bounds) or left >= right or bottom >= top:
                 raise ValueError("展示范围无效")
-            data["render_grid"] = {"crs": "EPSG:3857", "bounds": list(bounds)}
         except (CRSError, CPLE_BaseError, ValueError, TypeError):
             data["render_error"] = "分类图坐标系或范围无法转换为地图坐标，请检查空间网格信息"
+        else:
+            try:
+                readable = await asyncio.to_thread(is_stored_classification_reusable, row)
+            except TimeoutError:
+                data["render_error"] = "分类图暂时繁忙，请稍后重试"
+            else:
+                if readable:
+                    data["render_grid"] = {"crs": "EPSG:3857", "bounds": list(bounds)}
+                else:
+                    data["render_status"] = "UNAVAILABLE"
     return data
 
 

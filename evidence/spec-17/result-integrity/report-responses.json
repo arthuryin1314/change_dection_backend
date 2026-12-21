@@ -1,0 +1,273 @@
+{
+  "scope": "Spec #17 V1.1 / #52 S16",
+  "data": "synthetic fixtures",
+  "responses": [
+    {
+      "case": "分类对比面积单位",
+      "method": "GET",
+      "path": "/api/change-results/history/150/report.pdf",
+      "query": {
+        "unit": "m2"
+      },
+      "status": 200,
+      "headers": {
+        "content-type": "application/pdf",
+        "cache-control": "no-store"
+      },
+      "pdf_summary": [
+        "面积单位：平方米；单期面积统计整幅有效区域，矩阵统计共同有效区域。",
+        "共同有效区域面积：30000 平方米"
+      ]
+    },
+    {
+      "case": "分类对比面积单位",
+      "method": "GET",
+      "path": "/api/change-results/history/150/report.pdf",
+      "query": {
+        "unit": "ha"
+      },
+      "status": 200,
+      "headers": {
+        "content-type": "application/pdf",
+        "cache-control": "no-store"
+      },
+      "pdf_summary": [
+        "面积单位：公顷；单期面积统计整幅有效区域，矩阵统计共同有效区域。",
+        "共同有效区域面积：3 公顷"
+      ]
+    },
+    {
+      "case": "分类对比面积单位",
+      "method": "GET",
+      "path": "/api/change-results/history/150/report.pdf",
+      "query": {
+        "unit": "km2"
+      },
+      "status": 200,
+      "headers": {
+        "content-type": "application/pdf",
+        "cache-control": "no-store"
+      },
+      "pdf_summary": [
+        "面积单位：平方公里；单期面积统计整幅有效区域，矩阵统计共同有效区域。",
+        "共同有效区域面积：0.03 平方公里"
+      ]
+    },
+    {
+      "case": "分类对比面积单位",
+      "method": "GET",
+      "path": "/api/change-results/history/150/report.pdf",
+      "status": 200,
+      "headers": {
+        "content-type": "application/pdf",
+        "cache-control": "no-store"
+      },
+      "pdf_summary": [
+        "面积单位：公顷；单期面积统计整幅有效区域，矩阵统计共同有效区域。",
+        "共同有效区域面积：3 公顷"
+      ]
+    },
+    {
+      "case": "分类对比面积单位",
+      "method": "GET",
+      "path": "/api/change-results/history/150/report.pdf",
+      "query": {
+        "unit": "acre"
+      },
+      "status": 422,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "code": 422,
+        "message": "面积单位无效",
+        "data": {
+          "missing_items": []
+        }
+      }
+    },
+    {
+      "case": "分类对比缺图例",
+      "method": "GET",
+      "path": "/api/change-results/history/150/report.pdf",
+      "status": 409,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "code": 409,
+        "message": "报告所需资源缺失",
+        "data": {
+          "missing_items": [
+            {
+              "resource": "transition_artifact"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "case": "分类对比缺前期有效像元掩膜",
+      "method": "GET",
+      "path": "/api/change-results/history/150/report.pdf",
+      "status": 409,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "code": 409,
+        "message": "报告所需资源缺失",
+        "data": {
+          "missing_items": [
+            {
+              "period": "before",
+              "resource": "mask"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "case": "分类对比旧记录只有历史矩阵",
+      "method": "GET",
+      "path": "/api/change-results/history/150/report.pdf",
+      "status": 200,
+      "headers": {
+        "content-type": "application/pdf",
+        "cache-control": "no-store"
+      },
+      "pdf_summary": [
+        "未保存多值转移结果；以下仅显示历史矩阵。",
+        "面积单位：公顷；单期面积统计整幅有效区域，矩阵统计共同有效区域。",
+        "共同有效区域面积：未记录 公顷"
+      ]
+    },
+    {
+      "case": "二值变化面积单位（旧栅格元数据）",
+      "method": "GET",
+      "path": "/api/binary-change-tasks/11111111111111111111111111111111/result/report.pdf",
+      "query": {
+        "unit": "m2"
+      },
+      "status": 200,
+      "headers": {
+        "content-type": "application/pdf",
+        "cache-control": "no-store"
+      },
+      "pdf_summary": [
+        "20000 平方米",
+        "50000 平方米",
+        "40%"
+      ]
+    },
+    {
+      "case": "二值变化面积单位（旧栅格元数据）",
+      "method": "GET",
+      "path": "/api/binary-change-tasks/11111111111111111111111111111111/result/report.pdf",
+      "query": {
+        "unit": "ha"
+      },
+      "status": 200,
+      "headers": {
+        "content-type": "application/pdf",
+        "cache-control": "no-store"
+      },
+      "pdf_summary": [
+        "2 公顷",
+        "5 公顷",
+        "40%"
+      ]
+    },
+    {
+      "case": "二值变化面积单位（旧栅格元数据）",
+      "method": "GET",
+      "path": "/api/binary-change-tasks/11111111111111111111111111111111/result/report.pdf",
+      "query": {
+        "unit": "km2"
+      },
+      "status": 200,
+      "headers": {
+        "content-type": "application/pdf",
+        "cache-control": "no-store"
+      },
+      "pdf_summary": [
+        "0.02 平方公里",
+        "0.05 平方公里",
+        "40%"
+      ]
+    },
+    {
+      "case": "二值变化面积单位（旧栅格元数据）",
+      "method": "GET",
+      "path": "/api/binary-change-tasks/11111111111111111111111111111111/result/report.pdf",
+      "status": 200,
+      "headers": {
+        "content-type": "application/pdf",
+        "cache-control": "no-store"
+      },
+      "pdf_summary": [
+        "2 公顷",
+        "5 公顷",
+        "40%"
+      ]
+    },
+    {
+      "case": "二值变化面积单位（旧栅格元数据）",
+      "method": "GET",
+      "path": "/api/binary-change-tasks/11111111111111111111111111111111/result/report.pdf",
+      "query": {
+        "unit": "acre"
+      },
+      "status": 422,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "code": 422,
+        "message": "unit: Input should be 'm2', 'ha' or 'km2'",
+        "data": null
+      }
+    },
+    {
+      "case": "二值变化缺后期原图",
+      "method": "GET",
+      "path": "/api/binary-change-tasks/11111111111111111111111111111111/result/report.pdf",
+      "status": 409,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "code": 409,
+        "message": "后期原图缺失、已变更或不可读取，无法生成报告",
+        "data": {
+          "missing_items": [
+            {
+              "period": "after",
+              "resource": "original"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "case": "二值变化缺结果栅格",
+      "method": "GET",
+      "path": "/api/binary-change-tasks/11111111111111111111111111111111/result/report.pdf",
+      "status": 409,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "code": 409,
+        "message": "二值变化检测结果文件缺失或损坏，请重新提交",
+        "data": {
+          "missing_items": [
+            {
+              "resource": "raster"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -4,22 +4,29 @@ import os
 from datetime import datetime, timezone
 from io import BytesIO
 import json
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 os.environ.setdefault('DATABASE_URL', 'postgresql+asyncpg://user:pass@localhost/test')
 
+import fiona
 import numpy as np
 import pytest
 import rasterio
 from affine import Affine
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from pypdf import PdfReader
+from shapely.geometry import box, shape
 
 from config.db_config import get_db
 from router.change import routes as change_results
 from services.change import report as change_report
+from services.change.artifacts import write_change_artifacts
+from services.change.transition_matrix import compute_transition_matrix_m2
 from utils.report.pdf import format_crs_label, format_report_datetime
+from utils.gis.classification_area import summarize_classification_area_m2
 from utils.gis.classification_storage import RasterGrid, write_classification_result
 from utils.web.exception_handler import register_exception_handlers
 from utils.security.get_user_by_token import get_current_user
@@ -67,14 +74,16 @@ def report_case(tmp_path, monkeypatch):
                           matrix_m2=[[0]*6 for _ in range(6)], common_valid_area_m2=None,
                           before_snapshot=snapshots['before'], after_snapshot=snapshots['after'])
     row.matrix_m2[1][1] = 2000
-    monkeypatch.setattr(change_report.change_crud, 'get_succeeded_history_by_id', AsyncMock(return_value=row))
+    monkeypatch.setattr(change_report.change_crud, 'get_succeeded_history_by_id', AsyncMock(
+        side_effect=lambda db, key, user: row if (key, user) == (150, 7) else None,
+    ))
     monkeypatch.setattr(change_report.classification_crud, 'get_result_by_id', AsyncMock(side_effect=lambda db, key, user: records.get(key)))
     monkeypatch.setattr(change_report.image_crud, 'get_image_by_id', AsyncMock(side_effect=lambda db, key, user: images.get(key)))
     app = FastAPI()
     app.include_router(change_results.router)
     register_exception_handlers(app)
     app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=7)
-    app.dependency_overrides[get_db] = lambda: object()
+    app.dependency_overrides[get_db] = lambda: SimpleNamespace(rollback=AsyncMock())
     return TestClient(app, raise_server_exceptions=False), row, records, images
 
 
@@ -86,6 +95,28 @@ def test_missing_saved_area_is_explained_not_500(report_case):
     assert response.status_code == 409
     assert response.headers['content-type'].startswith('application/json')
     assert 'before' in response.text and 'area' in response.text
+
+
+@pytest.mark.parametrize("period", ["before", "after"])
+@pytest.mark.parametrize("resource", ["original", "classes", "mask"])
+@pytest.mark.parametrize("damage", ["missing", "corrupt"])
+def test_report_identifies_unreadable_period_resources(report_case, period, resource, damage):
+    client, _, records, images = report_case
+    path = Path({
+        "original": images[1 if period == "before" else 2].img_path,
+        "classes": records[period].classes_path,
+        "mask": records[period].valid_mask_path,
+    }[resource])
+    if damage == "missing":
+        path.unlink()
+    else:
+        path.write_bytes(b"invalid GeoTIFF")
+
+    response = client.get('/api/change-results/history/150/report.pdf')
+    assert response.status_code == 409
+    expected = {"period": period, "resource": "original" if resource == "original" else "mask"}
+    assert response.json()["data"]["missing_items"] == [expected]
+    assert str(path) not in response.text
 
 
 def test_report_uses_current_image_catalog_metadata(report_case, monkeypatch):
@@ -213,3 +244,118 @@ def test_legacy_report_marks_missing_multi_value_transition_artifact(report_case
     assert captured["transition_snapshot"] is None
     assert captured["transition_legend"] is None
     assert "未保存多值转移结果" in captured["legacy_transition_note"]
+
+
+@pytest.fixture
+def known_spatial_case(report_case, tmp_path, monkeypatch):
+    client, row, records, images = report_case
+    # Equal-area 100 m squares. The later grid starts one column further east.
+    cells = {
+        "before": ([[5, 0, 1, 2], [3, 4, 0, 5]], [[1, 1, 1, 1], [1, 1, 0, 1]]),
+        "after": ([[1, 2, 2, 4], [0, 3, 0, 5]], [[1, 0, 1, 1], [1, 1, 0, 1]]),
+    }
+    for index, (period, (labels, mask)) in enumerate(cells.items(), 1):
+        grid = RasterGrid(4, 2, "EPSG:6933", Affine(100, 0, (index - 1) * 100, 0, -100, 200))
+        path = Path(images[index].img_path)
+        with rasterio.open(path, "w", driver="GTiff", width=4, height=2, count=3,
+                           dtype="uint8", crs=grid.crs, transform=grid.transform) as raster:
+            raster.write(np.arange(24, dtype="uint8").reshape(3, 2, 4))
+        stored = write_classification_result(tmp_path / "known", period, grid,
+                                            np.array(labels, dtype="uint8"), np.array(mask, dtype="uint8"))
+        record = records[period]
+        record.classes_path, record.valid_mask_path = str(stored.classes_path), str(stored.valid_mask_path)
+        record.crs, record.raster_width, record.raster_height = grid.crs, grid.width, grid.height
+        record.transform = list(grid.transform)[:6]
+        images[index].resolution = 100
+        record.image_content_sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
+        record.class_area_m2 = summarize_classification_area_m2(stored.classes_path, stored.valid_mask_path)
+        getattr(row, f"{period}_snapshot").update(
+            image_content_sha256=record.image_content_sha256, class_area_m2=record.class_area_m2,
+        )
+    before, after = records["before"], records["after"]
+    sources = (before.classes_path, before.valid_mask_path, after.classes_path, after.valid_mask_path)
+    transition = compute_transition_matrix_m2(*sources)
+    row.matrix_m2, row.common_valid_area_m2 = transition.matrix_m2, transition.common_valid_area_m2
+    row.transition_snapshot = {
+        key: getattr(transition, key) for key in (
+            "classification_scheme_version", "nodata_value", "transition_pixel_counts", "transition_area_m2",
+            "unchanged_pixel_count", "unchanged_area_m2", "nodata_pixel_count", "nodata_area_m2",
+        )
+    }
+    root = tmp_path / "known-artifacts"
+    monkeypatch.setenv("CHANGE_RESULT_ARTIFACT_DIR", str(root))
+    row.artifact_metadata = write_change_artifacts(
+        before_classes_path=sources[0], before_valid_mask_path=sources[1],
+        after_classes_path=sources[2], after_valid_mask_path=sources[3],
+        result=transition, storage_root=root, result_id=row.id,
+    )
+    return client, row, records, root / str(row.id)
+
+
+def test_known_area_matrix_vectors_and_report_units_share_the_same_saved_result(known_spatial_case, tmp_path):
+    client, row, records, directory = known_spatial_case
+    # Hand-count valid cells in each whole image and the shared 3-by-2 grid.
+    assert records["before"].class_area_m2 == pytest.approx([10000] * 5 + [20000], abs=0.1)
+    assert records["after"].class_area_m2 == pytest.approx([10000] * 6, abs=0.1)
+    matrix = np.zeros((6, 6))
+    matrix[0, 1] = matrix[2, 2] = matrix[4, 0] = 10000
+    assert np.asarray(row.matrix_m2) == pytest.approx(matrix, abs=0.1)
+    assert row.common_valid_area_m2 == pytest.approx(30000, abs=0.1)
+    url = "/api/change-results/history/150"
+    raster = client.get(f"{url}/artifacts/transition.tif")
+    assert raster.status_code == 200
+    with rasterio.MemoryFile(raster.content) as memory, memory.open() as dataset:
+        assert dataset.crs.to_epsg() == 6933
+        assert dataset.transform == Affine(100, 0, 100, 0, -100, 200)
+        assert (dataset.height, dataset.width, dataset.nodata) == (2, 3, 255)
+        np.testing.assert_array_equal(dataset.read(1), [[1, 255, 255], [24, 255, 255]])
+    vector = client.get(f"{url}/vector?format=gpkg")
+    assert vector.status_code == 200
+    gpkg = tmp_path / "known.gpkg"
+    gpkg.write_bytes(vector.content)
+    with fiona.open(gpkg) as layer:
+        assert layer.crs.to_epsg() == 6933
+        expected = {
+            ("其他／背景", "水系"): box(100, 100, 200, 200),
+            ("种植土地", "其他／背景"): box(100, 0, 200, 100),
+        }
+        assert len(layer) == len(expected)
+        for feature in layer:
+            values = feature.properties
+            assert shape(feature.geometry).equals(expected[(values["before_cls"], values["after_cls"])])
+            assert values["area_m2"] == pytest.approx(10000, abs=0.1)
+
+    persisted_matrix = copy.deepcopy(row.matrix_m2)
+    for query, area in [("?unit=m2", "30000 平方米"), ("?unit=km2", "0.03 平方公里"),
+                        ("?unit=ha", "3 公顷"), ("", "3 公顷")]:
+        report = client.get(f"{url}/report.pdf{query}")
+        assert report.status_code == 200, report.text
+        assert report.headers["content-type"] == "application/pdf"
+        assert report.headers["cache-control"] == "no-store"
+        text = "\n".join(page.extract_text() for page in PdfReader(BytesIO(report.content)).pages)
+        assert f"共同有效区域面积：{area}" in text
+    invalid = client.get(f"{url}/report.pdf?unit=acre")
+    assert invalid.status_code == 422
+    assert invalid.json() == {"code": 422, "message": "面积单位无效", "data": {"missing_items": []}}
+    assert row.matrix_m2 == persisted_matrix
+    assert (directory / "transition.tif").read_bytes() == raster.content
+
+
+@pytest.mark.parametrize("filename", ["transition.tif", "visualization.png", "legend.json"])
+def test_report_requires_visualization_and_legend_independently_of_download_raster(known_spatial_case, filename):
+    client, _, _, directory = known_spatial_case
+    (directory / filename).unlink()
+    response = client.get("/api/change-results/history/150/report.pdf")
+    if filename == "transition.tif":
+        assert response.status_code == 200
+    else:
+        assert response.status_code == 409
+        assert response.json()["data"]["missing_items"] == [{"resource": "transition_artifact"}]
+
+
+def test_report_checks_history_owner_before_opening_files(report_case):
+    client, _, _, _ = report_case
+    client.app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=8)
+    response = client.get("/api/change-results/history/150/report.pdf")
+    assert response.status_code == 404
+    assert response.json()["data"]["missing_items"] == []

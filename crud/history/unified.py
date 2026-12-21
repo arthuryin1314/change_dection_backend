@@ -37,7 +37,8 @@ async def list_unified_history(
         BinaryChangeResult.inputs[1].label("after"),
         BinaryChangeResult.model["name"].as_string().label("model_name"),
         literal(True).label("model_available"),
-        literal(True).label("available"),
+        # A saved artifact has a checksum. Result reads validate the file itself.
+        BinaryChangeResult.artifact["sha256"].as_string().is_not(None).label("available"),
     ).join(InferenceJob, InferenceJob.binary_result_id == BinaryChangeResult.id).where(
         BinaryChangeResult.user_id == user_id, InferenceJob.status == SUCCEEDED,
     )

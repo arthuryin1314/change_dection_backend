@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import Path, Query
 from pydantic import BaseModel, PositiveInt
@@ -10,6 +10,7 @@ BinaryTaskId = Annotated[str, Path()]
 BinaryHistoryPage = Annotated[int, Query(ge=1)]
 BinaryHistoryPageSize = Annotated[int, Query(ge=1, le=100)]
 BinaryVectorFormat = Annotated[VectorFormat, Query()]
+BinaryReportUnit = Annotated[Literal["m2", "ha", "km2"], Query()]
 
 
 class CreateBinaryChangeTask(BaseModel):

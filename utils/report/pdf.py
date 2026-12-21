@@ -225,7 +225,7 @@ def build_pdf(report):
     return output.getvalue()
 
 
-def build_binary_pdf(task_id, model, periods, change_png, areas):
+def build_binary_pdf(task_id, model, periods, change_png, areas, *, unit="ha"):
     register_font()
     body = ParagraphStyle("binary-body", fontName=FONT, fontSize=10, leading=15)
     title = ParagraphStyle("binary-title", parent=body, fontSize=19, leading=25)
@@ -252,8 +252,8 @@ def build_binary_pdf(task_id, model, periods, change_png, areas):
     else:
         ratio = _format_report_number(Decimal(str(areas["change_ratio"])) * 100, 2)
         values = [
-            f"{format_area_m2(areas['changed_area_m2'], 'ha')} 公顷",
-            f"{format_area_m2(areas['valid_area_m2'], 'ha')} 公顷",
+            f"{format_area_m2(areas['changed_area_m2'], unit)} {LABELS[unit]}",
+            f"{format_area_m2(areas['valid_area_m2'], unit)} {LABELS[unit]}",
             f"{ratio}%",
         ]
         story.append(_table([

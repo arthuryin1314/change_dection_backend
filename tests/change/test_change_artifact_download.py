@@ -31,6 +31,8 @@ DOWNLOAD_URLS = [
     f"/api/change-results/{REQUEST_ID}/download.zip",
     "/api/change-results/history/41/download.zip",
 ]
+ARTIFACT_FILENAMES = ("transition.tif", "visualization.png", "legend.json")
+VECTOR_URL = "/api/change-results/history/41/vector?format=gpkg"
 
 
 @pytest.fixture
@@ -71,7 +73,7 @@ def download_case(tmp_path, monkeypatch):
     app = FastAPI()
     app.include_router(change_results.router)
     async def database():
-        yield None
+        yield SimpleNamespace(rollback=AsyncMock())
     app.dependency_overrides[get_db] = database
     app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=7)
     return app, row, directory, temporary
@@ -112,3 +114,48 @@ def test_download_requires_owner_and_complete_persisted_artifact(download_case):
         response = client.get(DOWNLOAD_URLS[0])
     assert response.status_code == 404
     assert list(directory.parent.glob(".change-result-*.zip")) == []
+
+
+@pytest.mark.parametrize("filename", ARTIFACT_FILENAMES)
+@pytest.mark.parametrize("damage", ["missing", "corrupt"])
+def test_each_download_checks_its_own_artifacts(download_case, filename, damage):
+    app, _, directory, temporary = download_case
+    broken = directory / filename
+    if damage == "missing":
+        broken.unlink()
+    else:
+        broken.write_bytes(b"broken result file")
+
+    with TestClient(app) as client:
+        for download in DOWNLOAD_URLS:
+            response = client.get(download)
+            assert response.status_code == 404
+            assert str(broken) not in response.text
+            for candidate in ARTIFACT_FILENAMES:
+                artifact = client.get(f"{download.removesuffix('/download.zip')}/artifacts/{candidate}")
+                if candidate == filename:
+                    assert artifact.status_code == 404
+                    assert str(broken) not in artifact.text
+                else:
+                    assert artifact.status_code == 200
+                    assert artifact.content == (directory / candidate).read_bytes()
+        vector = client.get(VECTOR_URL)
+    expected = 200 if filename != "transition.tif" else (409 if damage == "missing" else 422)
+    assert vector.status_code == expected
+    assert not list(directory.parent.glob(".change-result-*.zip"))
+    assert not list(temporary.iterdir())
+
+
+def test_current_and_history_downloads_require_owner_and_known_artifact_name(download_case):
+    app, _, _, _ = download_case
+    with TestClient(app) as client:
+        for download in DOWNLOAD_URLS:
+            prefix = download.removesuffix("/download.zip")
+            assert client.get(f"{prefix}/artifacts/unknown.tif").status_code == 404
+            app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=8)
+            assert client.get(download).status_code == 404
+            for filename in ARTIFACT_FILENAMES:
+                assert client.get(f"{prefix}/artifacts/{filename}").status_code == 404
+            app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=7)
+        app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=8)
+        assert client.get(VECTOR_URL).status_code == 404

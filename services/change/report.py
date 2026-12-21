@@ -5,16 +5,18 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from PIL import Image
+from rasterio.errors import RasterioError
 
 from crud.change import results as change_crud
 from crud.identification import results as classification_crud
 from crud.image import records as image_crud
 from schemas.change.contracts import REPORT_UNITS
 from schemas.change.status import SUCCEEDED
-from services.change.storage import artifact_root
-from utils.report.images import read_period_images
+from services.change.storage import resolve_artifact_file
+from utils.report.images import read_report_classification, read_report_rgb
 from utils.report.pdf import build_pdf, format_crs_label, format_report_datetime
 from utils.gis.classification_area import validate_class_area_m2
+from utils.gis.classification_result_lock import classification_result_lock
 from services.change.artifacts import MAX_VISUAL_EDGE
 
 
@@ -59,12 +61,7 @@ def _artifact_path(row, artifact_name):
     item = metadata.get(artifact_name)
     if not isinstance(item, dict) or not isinstance(item.get("filename"), str):
         return None
-    root = artifact_root().resolve()
-    result_directory = (root / str(row.id)).resolve()
-    path = (result_directory / item["filename"]).resolve()
-    if path.parent != result_directory or not path.is_file():
-        return None
-    return path
+    return resolve_artifact_file(row.id, item["filename"])
 
 
 def _read_artifact_image(path):
@@ -163,9 +160,20 @@ async def build_change_report(db, result_id, user_id, unit):
             if isinstance(classes, list) and len(classes) == len(report["classes"]):
                 report["classes"] = classes
             report["legacy_transition_note"] = None
-        for name, (snapshot, classification, image, _) in periods.items():
-            classification.image_path = image.img_path
-            original, classified = read_period_images(classification)
+        for name, (_, classification, image, _) in periods.items():
+            try:
+                original = read_report_rgb(image.img_path)
+            except (OSError, RasterioError, ValueError):
+                missing.append({"period": name, "resource": "original"})
+                continue
+            try:
+                with classification_result_lock(Path(classification.classes_path).parent):
+                    classified = read_report_classification(classification.classes_path, classification.valid_mask_path)
+            except TimeoutError as exc:
+                raise ReportError(409, "分类图暂时繁忙，请稍后重试") from exc
+            except (OSError, RasterioError, ValueError):
+                missing.append({"period": name, "resource": "mask"})
+                continue
             resolution = None if image.resolution is None else f"{format(image.resolution, 'f').rstrip('0').rstrip('.')} m"
             report[name] = {
                 "original_png": original,
@@ -177,6 +185,8 @@ async def build_change_report(db, result_id, user_id, unit):
                 "crs": format_crs_label(classification.crs),
                 "size": f"{classification.raster_width} × {classification.raster_height}",
             }
+        if missing:
+            raise ReportError(409, "报告所需资源缺失", missing)
         report["before_area"] = periods["before"][3]
         report["after_area"] = periods["after"][3]
         report["model"] = ((periods["before"][0].get("source") or {}).get("model") or {}).get("name")

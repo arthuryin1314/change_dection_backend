@@ -33,7 +33,10 @@ async def _get_saved_result(
     artifact = await get_reusable_artifact(row)
     path = binary_artifact_path(binary_storage_root(), row.id)
     if artifact is None:
-        raise BinaryTaskError(409, _UNAVAILABLE_RASTER if path.is_file() else missing_raster_message)
+        raise BinaryTaskError(
+            409, _UNAVAILABLE_RASTER if path.is_file() else missing_raster_message,
+            missing_items=[{"resource": "raster"}],
+        )
     return row, job, artifact, path
 
 
@@ -41,11 +44,11 @@ async def _get_result_areas(path: Path, sha256: str) -> BinaryAreaSummary:
     try:
         return await asyncio.to_thread(summarize_binary_areas, path, sha256)
     except (OSError, RasterioError) as exc:
-        raise BinaryTaskError(409, _UNAVAILABLE_RASTER) from exc
+        raise BinaryTaskError(409, _UNAVAILABLE_RASTER, missing_items=[{"resource": "raster"}]) from exc
 
 
 async def get_summary(db: AsyncSession, user_id: int, task_id: str) -> dict:
-    row, job, artifact, path = await _get_saved_result(db, user_id, task_id, missing_raster_message=_MISSING_RASTER)
+    row, job, artifact, path = await _get_saved_result(db, user_id, task_id)
     areas = await _get_result_areas(path, artifact["sha256"])
     return {
         **serialize_task(row, job),
@@ -56,7 +59,10 @@ async def get_summary(db: AsyncSession, user_id: int, task_id: str) -> dict:
 
 async def get_preview(db: AsyncSession, user_id: int, task_id: str) -> bytes:
     _, _, _, path = await _get_saved_result(db, user_id, task_id)
-    return await asyncio.to_thread(render_binary_preview, path)
+    try:
+        return await asyncio.to_thread(render_binary_preview, path)
+    except (OSError, RasterioError) as exc:
+        raise BinaryTaskError(409, _UNAVAILABLE_RASTER) from exc
 
 
 async def get_raster_path(db: AsyncSession, user_id: int, task_id: str) -> Path:
@@ -89,12 +95,12 @@ async def export_vector(
         raise BinaryTaskError(422, "矢量导出失败，请检查原始二值结果栅格") from exc
 
 
-async def get_report(db: AsyncSession, user_id: int, task_id: str) -> bytes:
+async def get_report(db: AsyncSession, user_id: int, task_id: str, unit: str) -> bytes:
     row, _, artifact, path = await _get_saved_result(db, user_id, task_id)
     areas = await _get_result_areas(path, artifact["sha256"])
     try:
-        return await asyncio.to_thread(build_binary_change_report, row.id, row.inputs, row.model, path, areas)
+        return await asyncio.to_thread(build_binary_change_report, row.id, row.inputs, row.model, path, areas, unit)
     except BinaryReportSourceError as exc:
-        raise BinaryTaskError(409, str(exc)) from exc
+        raise BinaryTaskError(409, str(exc), missing_items=exc.missing_items) from exc
     except (OSError, RasterioError) as exc:
-        raise BinaryTaskError(409, _UNAVAILABLE_RASTER) from exc
+        raise BinaryTaskError(409, _UNAVAILABLE_RASTER, missing_items=[{"resource": "raster"}]) from exc

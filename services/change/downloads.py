@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 import os
 import tempfile
@@ -8,12 +9,16 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
+import rasterio
+from PIL import Image
+from rasterio.errors import RasterioError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
 from crud.change import results as crud_results
+from services.change.artifacts import NODATA_VALUE
 from services.change.errors import ChangeResultError
-from services.change.storage import artifact_root
+from services.change.storage import artifact_root, resolve_artifact_file
 from services.change.vector_export import export_classification_change_vector
 from utils.gis.raster_vector_export import VectorFormat
 
@@ -21,10 +26,10 @@ from utils.gis.raster_vector_export import VectorFormat
 logger = logging.getLogger(__name__)
 # GDAL polygonization can hold large allocations for each result.
 _vector_export_semaphore = asyncio.Semaphore(1)
-_DOWNLOAD_FILENAMES = {
-    "transition_geotiff": "transition.tif",
-    "visualization_png": "visualization.png",
-    "legend": "legend.json",
+_DOWNLOAD_ARTIFACTS = {
+    "transition_geotiff": ("transition.tif", "image/tiff"),
+    "visualization_png": ("visualization.png", "image/png"),
+    "legend": ("legend.json", "application/json"),
 }
 
 
@@ -36,27 +41,37 @@ class GeneratedDownload:
     cleanup: Callable[[], None]
 
 
+def _check_artifact_file(path: Path, media_type: str) -> None:
+    if media_type == "image/tiff":
+        with rasterio.open(path) as raster:
+            if raster.driver != "GTiff" or raster.crs is None or raster.dtypes != ("uint8",) or raster.nodata != NODATA_VALUE:
+                raise ValueError("转移栅格空间信息或格式无效")
+    elif media_type == "image/png":
+        with Image.open(path, formats=["PNG"]) as image:
+            image.verify()
+    elif not isinstance(json.loads(path.read_text(encoding="utf-8")), dict):
+        raise ValueError("图例必须是 JSON 对象")
+
+
 def artifact_path(row, artifact_name: str) -> tuple[Path, str]:
     metadata = getattr(row, "artifact_metadata", None)
     if not isinstance(metadata, dict):
         raise ChangeResultError(404, "变化结果 artifact 不存在")
-    item = next(
-        (
-            value
-            for key, value in metadata.items()
-            if key != "artifact_version"
-            and isinstance(value, dict)
-            and value.get("filename") == artifact_name
-        ),
-        None,
-    )
-    if item is None:
-        raise ChangeResultError(404, "变化结果 artifact 不存在")
-    root = artifact_root().resolve()
-    path = (root / str(row.id) / artifact_name).resolve()
-    if path.parent != (root / str(row.id)).resolve() or not path.is_file():
-        raise ChangeResultError(404, "变化结果 artifact 文件不存在")
-    return path, item["media_type"]
+    for key, (filename, media_type) in _DOWNLOAD_ARTIFACTS.items():
+        if filename != artifact_name:
+            continue
+        item = metadata.get(key)
+        if not isinstance(item, dict) or item.get("filename") != filename:
+            break
+        path = resolve_artifact_file(row.id, filename)
+        if path is None:
+            raise ChangeResultError(404, "变化结果 artifact 文件不存在")
+        try:
+            _check_artifact_file(path, media_type)
+        except (OSError, RasterioError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
+            raise ChangeResultError(404, "变化结果 artifact 文件损坏或不可读取") from exc
+        return path, media_type
+    raise ChangeResultError(404, "变化结果 artifact 不存在")
 
 
 def _download_artifact_paths(row) -> list[tuple[str, Path]]:
@@ -64,32 +79,9 @@ def _download_artifact_paths(row) -> list[tuple[str, Path]]:
     metadata = getattr(row, "artifact_metadata", None)
     if not isinstance(metadata, dict) or metadata.get("artifact_version") is None:
         raise ChangeResultError(404, "该变化结果没有可下载的 artifact（legacy 结果）")
-    root = artifact_root().resolve()
-    result_directory = (root / str(row.id)).resolve()
-    if result_directory.parent != root:
-        raise ChangeResultError(404, "变化结果 artifact 不存在")
-
-    paths = []
-    for key, item in metadata.items():
-        if key == "artifact_version":
-            continue
-        if key not in _DOWNLOAD_FILENAMES or not isinstance(item, dict):
-            continue
-        filename = item.get("filename")
-        if filename != _DOWNLOAD_FILENAMES[key] or Path(filename).name != filename:
-            raise ChangeResultError(404, "变化结果 artifact 不存在")
-        path = (result_directory / filename).resolve()
-        if path.parent != result_directory or not path.is_file():
-            raise ChangeResultError(404, "变化结果 artifact 文件不存在")
-        paths.append((filename, path))
-
-    if len(paths) != 3 or {filename for filename, _ in paths} != {
-        "transition.tif",
-        "visualization.png",
-        "legend.json",
-    }:
+    if not _DOWNLOAD_ARTIFACTS.keys() <= metadata.keys():
         raise ChangeResultError(404, "变化结果 artifact 不完整，无法下载")
-    return paths
+    return [(filename, artifact_path(row, filename)[0]) for filename, _ in _DOWNLOAD_ARTIFACTS.values()]
 
 
 def create_zip(row) -> GeneratedDownload:
@@ -141,16 +133,14 @@ async def export_vector(
     missing_raster = "缺少原始结果栅格，无法导出矢量"
     metadata = row.artifact_metadata
     item = metadata.get("transition_geotiff") if isinstance(metadata, dict) else None
-    filename = _DOWNLOAD_FILENAMES["transition_geotiff"]
+    filename, _ = _DOWNLOAD_ARTIFACTS["transition_geotiff"]
     if not isinstance(item, dict) or item.get("filename") != filename:
         raise ChangeResultError(409, missing_raster)
     await db.rollback()
 
     def make_download() -> GeneratedDownload:
-        root = artifact_root().resolve()
-        directory = (root / str(result_id)).resolve()
-        raster_path = (directory / filename).resolve()
-        if directory.parent != root or raster_path.parent != directory or not raster_path.is_file():
+        raster_path = resolve_artifact_file(result_id, filename)
+        if raster_path is None:
             raise ChangeResultError(409, missing_raster)
 
         temporary = tempfile.TemporaryDirectory(prefix="classification-change-vector-")

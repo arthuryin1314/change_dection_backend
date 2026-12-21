@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.background import BackgroundTask
+from starlette.concurrency import run_in_threadpool
 
 from config.db_config import get_db
 from router.identification.errors import raise_http_error
@@ -96,7 +97,7 @@ async def get_change_history_artifact(
 ):
     try:
         row = await results.get_downloadable_history(db, result_id, current_user.id)
-        path, media_type = downloads.artifact_path(row, artifact_name)
+        path, media_type = await run_in_threadpool(downloads.artifact_path, row, artifact_name)
     except ChangeResultError as exc:
         raise _http_error(exc) from exc
     return FileResponse(path, media_type=media_type, filename=artifact_name)
@@ -185,7 +186,7 @@ async def get_change_result_artifact(
 ):
     try:
         row = await results.get_downloadable_result(db, str(request_id), current_user.id)
-        path, media_type = downloads.artifact_path(row, artifact_name)
+        path, media_type = await run_in_threadpool(downloads.artifact_path, row, artifact_name)
     except ChangeResultError as exc:
         raise _http_error(exc) from exc
     return FileResponse(path, media_type=media_type, filename=artifact_name)

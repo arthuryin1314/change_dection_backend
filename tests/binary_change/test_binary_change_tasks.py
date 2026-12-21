@@ -404,12 +404,14 @@ def test_binary_vector_requires_owner_and_completed_saved_raster(inference_env):
     vector_url = f"{TASKS}/{task_id}/result/vector"
     assert env.client.get(vector_url, params={"format": "geojson"}).status_code == 422
     (env.binary_root / task_id / "binary.tif").unlink()
-    for url in (f"{TASKS}/{task_id}/result", vector_url + "?format=gpkg", vector_url + "?format=shp"):
+    unified = env.client.get(f"{CHANGE_HISTORY}/unified?mode=binary").json()["data"]["items"]
+    assert [(item["result_id"], item["result_status"]) for item in unified] == [(task_id, "AVAILABLE")]
+    for url in (vector_url + "?format=gpkg", vector_url + "?format=shp"):
         response = env.client.get(url)
         assert response.status_code == 409
         assert response.json()["message"] == "缺少原始结果栅格，无法导出矢量"
-    for download in ("preview", "raster", "report.pdf"):
-        response = env.client.get(f"{TASKS}/{task_id}/result/{download}")
+    for suffix in ("", "/preview", "/raster", "/report.pdf"):
+        response = env.client.get(f"{TASKS}/{task_id}/result{suffix}")
         assert response.status_code == 409
         assert response.json()["message"] == "二值变化检测结果文件缺失或损坏，请重新提交"
     switch_owner(env)

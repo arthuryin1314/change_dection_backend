@@ -47,6 +47,23 @@ def test_unified_history_paginates_across_modes_and_keeps_legacy_detail(inferenc
         filtered = env.client.get(f"{base}/unified", params={"mode": mode}).json()["data"]
         assert (filtered["total"], filtered["items"][0]["result_id"]) == (1, result_id)
     assert env.client.get(f"{base}/{legacy}").json()["data"]["matrix_m2"] == legacy_matrix
+    binary_url = f"/api/binary-change-tasks/{binary}"
+    (env.binary_root / binary / "binary.tif").unlink()
+    for params in ({}, {"mode": "binary"}):
+        items = env.client.get(f"{base}/unified", params=params).json()["data"]["items"]
+        assert [(item["result_id"], item["result_status"]) for item in items if item["mode"] == "binary"] == [
+            (binary, "AVAILABLE"),
+        ]
+    assert env.client.get(f"{binary_url}/result").status_code == 409
+    with env.connection.cursor() as cursor:
+        cursor.execute("UPDATE binary_change_results SET artifact='null'::json WHERE id=%s", (binary,))
+    for params in ({}, {"mode": "binary"}):
+        items = env.client.get(f"{base}/unified", params=params).json()["data"]["items"]
+        assert [(item["result_id"], item["result_status"]) for item in items if item["mode"] == "binary"] == [
+            (binary, "INCOMPLETE"),
+        ]
+    assert env.client.get(binary_url).json()["data"]["status"] == "SUCCEEDED"
+    assert env.client.get(f"{binary_url}/result").status_code == 409
     switch_owner(env)
     assert env.client.get(f"{base}/unified").json()["data"]["total"] == 0
     assert env.client.get(f"{base}/{legacy}").status_code == 404
