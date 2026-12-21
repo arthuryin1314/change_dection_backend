@@ -1,10 +1,11 @@
 from typing import Annotated
 
+from anyio import CancelScope
 from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
-from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
+from starlette.types import Receive, Scope, Send
 
 from config.db_config import get_db
 from router.identification.errors import raise_http_error
@@ -40,14 +41,22 @@ def _error_response(exc: ChangeResultError):
     return api_response(exc.status, str(exc), exc.data)
 
 
-def _download_response(download: downloads.GeneratedDownload) -> FileResponse:
-    return FileResponse(
-        download.path,
-        media_type=download.media_type,
-        filename=download.filename,
-        headers={"Cache-Control": "no-store"},
-        background=BackgroundTask(download.cleanup),
-    )
+class _GeneratedDownloadResponse(FileResponse):
+    def __init__(self, download: downloads.GeneratedDownload) -> None:
+        super().__init__(
+            download.path,
+            media_type=download.media_type,
+            filename=download.filename,
+            headers={"Cache-Control": "no-store"},
+        )
+        self.cleanup = download.cleanup
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            with CancelScope(shield=True):
+                await run_in_threadpool(self.cleanup)
 
 
 @router.get("/history")
@@ -111,10 +120,10 @@ async def download_change_history_artifacts(
 ):
     try:
         row = await results.get_downloadable_history(db, result_id, current_user.id)
-        download = downloads.create_zip(row)
+        download = await downloads.create_zip(db, row)
     except ChangeResultError as exc:
         raise _http_error(exc) from exc
-    return _download_response(download)
+    return _GeneratedDownloadResponse(download)
 
 
 @router.get("/history/{result_id}/vector", response_class=FileResponse)
@@ -128,7 +137,7 @@ async def download_classification_change_vector(
         download = await downloads.export_vector(db, result_id, current_user.id, format)
     except ChangeResultError as exc:
         raise _http_error(exc) from exc
-    return _download_response(download)
+    return _GeneratedDownloadResponse(download)
 
 
 @router.post("")
@@ -200,10 +209,10 @@ async def download_change_result_artifacts(
 ):
     try:
         row = await results.get_downloadable_result(db, str(request_id), current_user.id)
-        download = downloads.create_zip(row)
+        download = await downloads.create_zip(db, row)
     except ChangeResultError as exc:
         raise _http_error(exc) from exc
-    return _download_response(download)
+    return _GeneratedDownloadResponse(download)
 
 
 @router.get("/{request_id}/artifacts")

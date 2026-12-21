@@ -1,12 +1,16 @@
+import asyncio
 import io
 import json
 import os
 import tempfile
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from threading import Event
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from zipfile import ZipFile
 
+import httpx
 import numpy as np
 import pytest
 import rasterio
@@ -80,9 +84,51 @@ def download_case(tmp_path, monkeypatch):
     return app, row, directory, temporary
 
 
+@asynccontextmanager
+async def _paused_zip_download(app, monkeypatch, url):
+    loop = asyncio.get_running_loop()
+    original_write = ZipFile.write
+    compression_started = asyncio.Event()
+    resume_compression = Event()
+    compression_wait_expired = Event()
+
+    def pause_first_write(archive, filename, arcname=None, *args, **kwargs):
+        if arcname == "transition.tif":
+            loop.call_soon_threadsafe(compression_started.set)
+            if not resume_compression.wait(timeout=3):
+                compression_wait_expired.set()
+        return original_write(archive, filename, arcname, *args, **kwargs)
+
+    monkeypatch.setattr(ZipFile, "write", pause_first_write)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://test") as client:
+        request = asyncio.create_task(client.get(url))
+        try:
+            await asyncio.wait_for(compression_started.wait(), timeout=5)
+            yield client, request, compression_wait_expired
+        finally:
+            resume_compression.set()
+            await request
+
+
+@pytest.mark.parametrize("url", DOWNLOAD_URLS)
+def test_other_request_responds_while_zip_is_compressing(download_case, monkeypatch, url):
+    app, _, _, _ = download_case
+
+    async def exercise_download():
+        async with _paused_zip_download(app, monkeypatch, url) as (client, download, wait_expired):
+            probe = await asyncio.wait_for(client.get("/openapi.json"), timeout=2)
+            assert probe.status_code == 200
+            assert not wait_expired.is_set(), "另一个请求等到压缩解除阻塞后才获得响应"
+            assert not download.done()
+        assert download.result().status_code == 200
+
+    asyncio.run(exercise_download())
+
+
 @pytest.mark.parametrize("url", DOWNLOAD_URLS)
 def test_download_zip_preserves_persisted_files_and_cleans_temporary_archive(download_case, url):
-    app, row, directory, temporary = download_case
+    app, _, directory, temporary = download_case
+    originals = {path.name: path.read_bytes() for path in directory.iterdir()}
     with TestClient(app) as client:
         response = client.get(url)
     assert response.status_code == 200
@@ -92,14 +138,72 @@ def test_download_zip_preserves_persisted_files_and_cleans_temporary_archive(dow
     with ZipFile(io.BytesIO(response.content)) as archive:
         assert set(archive.namelist()) == {"transition.tif", "visualization.png", "legend.json"}
         for filename in archive.namelist():
-            assert archive.read(filename) == (directory / filename).read_bytes()
+            assert archive.read(filename) == originals[filename]
         with rasterio.MemoryFile(archive.read("transition.tif")) as memory:
             with memory.open() as dataset:
                 np.testing.assert_array_equal(dataset.read(1), [[1, 255]])
                 assert dataset.nodata == 255
                 assert dataset.crs.to_epsg() == 3857
                 assert dataset.transform == Affine(10, 0, 100, 0, -10, 200)
+    assert list(directory.parent.iterdir()) == [directory]
+    assert {path.name: path.read_bytes() for path in directory.iterdir()} == originals
     assert list(temporary.iterdir()) == []
+
+
+@pytest.mark.parametrize("url", DOWNLOAD_URLS)
+def test_zip_write_failure_removes_partial_archive_without_touching_sources(download_case, monkeypatch, url):
+    app, _, directory, _ = download_case
+    originals = {path.name: path.read_bytes() for path in directory.iterdir()}
+    original_write = ZipFile.write
+
+    def fail_after_first_entry(archive, filename, arcname=None, *args, **kwargs):
+        if arcname == "visualization.png":
+            raise OSError(f"cannot write to {directory.parent}")
+        return original_write(archive, filename, arcname, *args, **kwargs)
+
+    monkeypatch.setattr(ZipFile, "write", fail_after_first_entry)
+    with TestClient(app, raise_server_exceptions=False) as client:
+        response = client.get(url)
+    assert response.status_code == 500
+    assert response.json() == {"detail": "变化结果 ZIP 打包失败"}
+    assert list(directory.parent.iterdir()) == [directory]
+    assert {path.name: path.read_bytes() for path in directory.iterdir()} == originals
+
+
+@pytest.mark.parametrize("url", DOWNLOAD_URLS)
+def test_interrupted_zip_transfer_removes_temporary_archive(download_case, url):
+    app, _, directory, _ = download_case
+
+    async def disconnected_client(scope, receive, send):
+        async def fail_on_body(message):
+            if message["type"] == "http.response.body":
+                raise BrokenPipeError("client disconnected")
+            await send(message)
+
+        await app(scope, receive, fail_on_body)
+
+    async def exercise_transfer():
+        transport = httpx.ASGITransport(disconnected_client)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            with pytest.raises(BrokenPipeError, match="client disconnected"):
+                await client.get(url)
+
+    asyncio.run(exercise_transfer())
+    assert list(directory.parent.iterdir()) == [directory]
+
+
+@pytest.mark.parametrize("url", DOWNLOAD_URLS)
+def test_cancelled_zip_request_removes_archive_after_compression(download_case, monkeypatch, url):
+    app, _, directory, _ = download_case
+
+    async def exercise_cancellation():
+        with pytest.raises(asyncio.CancelledError):
+            async with _paused_zip_download(app, monkeypatch, url) as (_, request, wait_expired):
+                assert not wait_expired.is_set()
+                request.cancel()
+
+    asyncio.run(exercise_cancellation())
+    assert list(directory.parent.iterdir()) == [directory]
 
 
 def test_download_requires_owner_and_complete_persisted_artifact(download_case):

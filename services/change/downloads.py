@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
+from anyio import CancelScope
 from PIL import Image
 from rasterio.errors import RasterioError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,7 +25,7 @@ from services.change.artifacts import (
 from services.change.errors import ChangeResultError
 from services.change.storage import artifact_root
 from services.change.vector_export import export_classification_change_vector
-from utils.gis.classification_storage import saved_raster_grid
+from utils.gis.classification_storage import RasterGrid, saved_raster_grid
 from utils.gis.raster_vector_export import VectorFormat
 
 
@@ -41,66 +42,82 @@ class GeneratedDownload:
     cleanup: Callable[[], None]
 
 
-def _check_artifact_file(row, path: Path, kind: str) -> None:
-    if kind == "transition_geotiff":
-        with open_transition_raster(path, saved_raster_grid(row)) as raster:
-            height, width = raster.block_shapes[0]
-            last_block = raster.block_window(1, (raster.height - 1) // height, (raster.width - 1) // width)
-            raster.read(1, window=last_block)
-    elif kind == "visualization_png":
-        read_artifact_visualization(path).close()
-    else:
-        read_artifact_legend(path)
+def _validated_artifact_path(
+    result_id: int, metadata: dict | None, kind: str, grid: RasterGrid | None,
+) -> Path:
+    path = resolve_saved_artifact(result_id, metadata, kind)
+    try:
+        if kind == "transition_geotiff":
+            with open_transition_raster(path, grid) as raster:
+                height, width = raster.block_shapes[0]
+                last_block = raster.block_window(1, (raster.height - 1) // height, (raster.width - 1) // width)
+                raster.read(1, window=last_block)
+        elif kind == "visualization_png":
+            read_artifact_visualization(path).close()
+        else:
+            read_artifact_legend(path)
+    except (OSError, RasterioError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
+        raise ChangeResultError(404, "变化结果 artifact 文件损坏或不可读取") from exc
+    return path
 
 
 def artifact_path(row, artifact_name: str) -> tuple[Path, str]:
     for kind, (filename, media_type) in ARTIFACT_FILES.items():
-        if filename != artifact_name:
-            continue
-        path = resolve_saved_artifact(row.id, row.artifact_metadata, kind)
-        try:
-            _check_artifact_file(row, path, kind)
-        except (OSError, RasterioError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
-            raise ChangeResultError(404, "变化结果 artifact 文件损坏或不可读取") from exc
-        return path, media_type
+        if filename == artifact_name:
+            grid = saved_raster_grid(row) if kind == "transition_geotiff" else None
+            return _validated_artifact_path(row.id, row.artifact_metadata, kind, grid), media_type
     raise ChangeResultError(404, "变化结果 artifact 不存在")
 
 
-def _download_artifact_paths(row) -> list[tuple[str, Path]]:
-    """Resolve the persisted artifact set without deriving a new result."""
-    metadata = getattr(row, "artifact_metadata", None)
+async def create_zip(db: AsyncSession, row) -> GeneratedDownload:
+    metadata = row.artifact_metadata
     if not isinstance(metadata, dict) or metadata.get("artifact_version") is None:
         raise ChangeResultError(404, "该变化结果没有可下载的 artifact（legacy 结果）")
     if not ARTIFACT_FILES.keys() <= metadata.keys():
         raise ChangeResultError(404, "变化结果 artifact 不完整，无法下载")
-    return [(filename, artifact_path(row, filename)[0]) for filename, _ in ARTIFACT_FILES.values()]
+    result_id = row.id
+    grid = saved_raster_grid(row)
+    await db.rollback()
+    compression = asyncio.create_task(run_in_threadpool(_write_zip, result_id, metadata, grid))
+    try:
+        return await asyncio.shield(compression)
+    except asyncio.CancelledError:
+        # The thread can finish writing after cancellation. Reclaim the ZIP before exiting.
+        with CancelScope(shield=True):
+            (abandoned,) = await asyncio.gather(compression, return_exceptions=True)
+            if isinstance(abandoned, GeneratedDownload):
+                await run_in_threadpool(abandoned.cleanup)
+        raise
+    except OSError as exc:
+        logger.exception("分类对比 ZIP 打包失败 result=%s", result_id)
+        raise ChangeResultError(500, "变化结果 ZIP 打包失败") from exc
 
 
-def create_zip(row) -> GeneratedDownload:
-    paths = _download_artifact_paths(row)
+def _write_zip(result_id: int, metadata: dict, grid: RasterGrid | None) -> GeneratedDownload:
+    paths = [
+        (filename, _validated_artifact_path(result_id, metadata, kind, grid))
+        for kind, (filename, _) in ARTIFACT_FILES.items()
+    ]
     root = artifact_root().resolve()
     root.mkdir(parents=True, exist_ok=True)
     file_descriptor, archive_name = tempfile.mkstemp(
-        prefix=f".change-result-{row.id}-",
+        prefix=f".change-result-{result_id}-",
         suffix=".zip",
         dir=root,
     )
-    os.close(file_descriptor)
     try:
+        os.close(file_descriptor)
         with zipfile.ZipFile(archive_name, "w", compression=zipfile.ZIP_DEFLATED) as archive:
             for filename, path in paths:
                 archive.write(path, arcname=filename)
     except BaseException:
-        try:
-            os.unlink(archive_name)
-        except FileNotFoundError:
-            pass
+        _remove_download_archive(archive_name)
         raise
 
     return GeneratedDownload(
         Path(archive_name),
         media_type="application/zip",
-        filename=f"change-result-{row.id}.zip",
+        filename=f"change-result-{result_id}.zip",
         cleanup=partial(_remove_download_archive, archive_name),
     )
 
