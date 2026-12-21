@@ -1,0 +1,43 @@
+from typing import Annotated, Literal
+from uuid import UUID
+
+from fastapi import Path, Query
+from pydantic import BaseModel, Field
+
+from utils.gis.raster_vector_export import VectorFormat
+
+
+ChangeRequestId = Annotated[UUID, Path()]
+ChangeResultId = Annotated[int, Path()]
+ChangeArtifactName = Annotated[str, Path()]
+ChangeVectorFormat = Annotated[VectorFormat, Query()]
+ReportUnitQuery = Annotated[str, Query()]
+REPORT_UNITS = ("m2", "ha", "km2")
+PeriodSource = Literal["REUSED", "CREATED", "WAITING"]
+PeriodTaskStatus = Literal["QUEUED", "RUNNING", "SUCCEEDED", "FAILED", "TIMEOUT"]
+
+
+class ChangePeriodFailure(BaseModel):
+    code: str
+    message: str
+
+
+class ChangePeriodProgress(BaseModel):
+    status: Literal["PENDING", "PROCESSING", "SUCCEEDED"]
+    result_id: str | None = None
+    identity_sha256: str | None = None
+    source: PeriodSource | None = None
+    task_status: PeriodTaskStatus | None = None
+    execution_stage: Literal["PREPARING", "INFERENCING"] | None = None
+    failure: ChangePeriodFailure | None = None
+
+
+class CreateChangeResultRequest(BaseModel):
+    request_id: UUID
+    before_image_id: int = Field(..., gt=0)
+    after_image_id: int = Field(..., gt=0)
+    model_id: int = Field(..., gt=0)
+
+
+class RetryChangeResultRequest(BaseModel):
+    request_id: UUID

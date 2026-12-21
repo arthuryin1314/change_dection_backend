@@ -23,7 +23,7 @@
 cd E:\change_detection\change_detection_backend
 $py = 'E:\anaconda3\envs\change-detection-web\python.exe'
 $env:PYTHONUTF8 = '1'
-& $py scripts/make_worker_examples.py `
+& $py tests/acceptance/make_worker_examples.py `
   --output .tmp/ticket58-examples `
   --gpu-prep E:/change_detection/runtime-prep/ticket58-gpu `
   --real-model-source E:/change_detection/runtime-prep/ticket58-gpu/model-source.json
@@ -50,7 +50,7 @@ $env:PYTHONUTF8 = '1'
 此工具沿用已有隔离 PostgreSQL、真实应用与认证初始化方式，只在一次性数据库创建验收账号，结束后删除数据库和资产；不修改 `.env` 指向的业务库。账号需有创建数据库和启用 PostGIS 的权限。终端 A：
 
 ```powershell
-& $py scripts/model_worker_acceptance.py --directory .tmp/ticket58-live --port 8158 serve
+& $py tests/acceptance/model_worker_acceptance.py --directory .tmp/ticket58-live --port 8158 serve
 ```
 
 终端 B 从前端目录创建临时 Vite 配置，使所有 API 代理指向隔离后端：
@@ -103,9 +103,9 @@ cd E:\change_detection\change_detection_backend
   --config .tmp/ticket58-examples/runtime-profiles.json --work-dir .tmp/ticket58-live/jobs --recover-only
 docker ps -a --filter label=rs.model-validation=true --format '{{.Names}}'
 Get-ChildItem .tmp/ticket58-live/jobs -Force
-& $py scripts/model_worker_acceptance.py --directory .tmp/ticket58-live stop
+& $py tests/acceptance/model_worker_acceptance.py --directory .tmp/ticket58-live stop
 # 等终端 A 正常退出，再执行：
-& $py scripts/model_worker_acceptance.py --directory .tmp/ticket58-live check
+& $py tests/acceptance/model_worker_acceptance.py --directory .tmp/ticket58-live check
 ```
 
 Docker 和 jobs 两项应没有输出，check 应报告隔离数据库、临时资产和 Worker 凭据已清理。停止前端 Vite，再只删除本次创建的临时配置：

@@ -17,12 +17,10 @@ WSSNet_Tiny、EMCAD、SelfReg-UNet 和 EfficientViM 已分别接入统一的单�
 
 ## 自动验证
 
-后端仓库执行：
+在模型库运行[模型专项测试](agents/model-artifacts.md)，检查适配器、依赖和构包入口。后端仓库执行包解析回归：
 
 ```powershell
-$env:KMP_DUPLICATE_LIB_OK = 'TRUE'
-python -m pytest tests/test_land_cover_model_packages.py tests/test_model_packages.py -q -ra
-python -m compileall -q model_packages/wssnet_tiny model_packages/emcad model_packages/selfreg_unet model_packages/efficientvim
+python -m pytest tests/model/test_model_packages.py -q -ra
 ```
 
 前端仓库执行：
@@ -53,7 +51,7 @@ WSSNet_Tiny、EMCAD、SelfReg-UNet 的 1.0.1 归档和 EfficientViM 的 1.0.2 �
 
 ### EfficientViM 与训练代码的数值对照
 
-使用 `scripts/verify_efficientvim_parity.py`，传入原始独立训练包目录（`--training-root`）、归档 ZIP（`--package`）和 VOC2025 的非均匀影像 `01575.jpg`（`--tile`）。参考输出来自 checkpoint 内的 MMSeg 配置和原始推理代码。打包适配器使用同一权重和同一张 512 × 512 RGB 图。判据为六类概率的最大绝对误差不超过 `1e-5`，且逐像素分类完全相同。
+使用模型库的 `公共工具/scripts/verify_efficientvim_parity.py`，传入原始独立训练包目录（`--training-root`）、归档 ZIP（`--package`）和 VOC2025 的非均匀影像 `01575.jpg`（`--tile`）。参考输出来自 checkpoint 内的 MMSeg 配置和原始推理代码。打包适配器使用同一权重和同一张 512 × 512 RGB 图。判据为六类概率的最大绝对误差不超过 `1e-5`，且逐像素分类完全相同。
 
 | EfficientViM 版本 | 最大概率绝对误差 | 分类不同的像素 / 总像素 |
 |---|---:|---:|
@@ -64,11 +62,9 @@ WSSNet_Tiny、EMCAD、SelfReg-UNet 的 1.0.1 归档和 EfficientViM 的 1.0.2 �
 
 ### 生产配置预检
 
-```powershell
-python -m scripts.model_worker_preflight --env-file .env --build-config model_worker/runtime-profiles.example.json --inference-config .tmp/inference-runtime-large.json
-```
+2026-12-01 从 PostgreSQL 只读查询 15 个生产版本，#68 四个模型均通过两份实际配置的匹配。另有 HANet 和 Changer 在当时的推理配置中缺少 `opencd110-torch271-cu128`。在临时配置副本补入构建配置中已有的这条批准记录后，15 个版本均通过。当时实际使用的推理配置仍待补齐。
 
-2026-12-01 从 PostgreSQL 只读查询 15 个生产版本，#68 四个模型均通过两份实际配置的匹配。另有 HANet 和 Changer 在推理配置中缺少 `opencd110-torch271-cu128`。在临时配置副本补入构建配置中已有的这条批准记录后，15 个版本均通过。实际推理配置中的这一缺项仍待部署方处理。
+#42 的正式推理配置已包含该批准项。当前预检命令和启动参数见 [#74 业务环境交付前检查](ticket-74-acceptance.md#在业务环境做交付前检查)。
 
 ## 手动验收
 

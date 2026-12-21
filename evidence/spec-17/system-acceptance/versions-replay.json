@@ -1,0 +1,329 @@
+{
+  "before": {
+    "time": "2026-12-21 11:44:58.502828+00:00",
+    "production": [
+      {
+        "id": 28,
+        "model_name": "EfficientViM54",
+        "production_version_id": 41
+      },
+      {
+        "id": 29,
+        "model_name": "LCD-Net54",
+        "production_version_id": 42
+      }
+    ],
+    "jobs": [
+      {
+        "id": "9452a6510f924b8c8a0b25c2ce6fd6e7",
+        "result_id": "86a2e77585c64e379d3075e2bf7b5766",
+        "binary_result_id": null,
+        "version_id": 41,
+        "status": "SUCCEEDED",
+        "created_at": "2026-12-21 11:43:47.071246+00:00",
+        "started_at": "2026-12-21 11:44:06.651153+00:00",
+        "finished_at": "2026-12-21 11:44:23.365796+00:00"
+      },
+      {
+        "id": "4f24b327bcf84ee7ac9f5ff20cddc473",
+        "result_id": "97a79f0f67ba4d37b032b599c5163261",
+        "binary_result_id": null,
+        "version_id": 41,
+        "status": "SUCCEEDED",
+        "created_at": "2026-12-21 11:43:47.071246+00:00",
+        "started_at": "2026-12-21 11:43:48.170799+00:00",
+        "finished_at": "2026-12-21 11:44:05.435144+00:00"
+      },
+      {
+        "id": "beb079b67ff643be9362ec3a93e26858",
+        "result_id": null,
+        "binary_result_id": "cea2b33b5e00458abcad39aaad0f99aa",
+        "version_id": 42,
+        "status": "SUCCEEDED",
+        "created_at": "2026-12-21 11:44:29.955545+00:00",
+        "started_at": "2026-12-21 11:44:31.093573+00:00",
+        "finished_at": "2026-12-21 11:44:48.941737+00:00"
+      },
+      {
+        "id": "4b30e0d5ff274880b6d475c7bd44fc6a",
+        "result_id": "62ce2360873a4cc0a7bb6c96a3445d3b",
+        "binary_result_id": null,
+        "version_id": 41,
+        "status": "QUEUED",
+        "created_at": "2026-12-21 11:44:57.321944+00:00",
+        "started_at": null,
+        "finished_at": null
+      },
+      {
+        "id": "c489119465064377a5cc1d888b35a10d",
+        "result_id": null,
+        "binary_result_id": "b9790af62d9b4578b8453adc79d97115",
+        "version_id": 42,
+        "status": "QUEUED",
+        "created_at": "2026-12-21 11:44:58.198196+00:00",
+        "started_at": null,
+        "finished_at": null
+      }
+    ]
+  },
+  "after": {
+    "time": "2026-12-21 11:45:42.671708+00:00",
+    "production": [
+      {
+        "id": 28,
+        "model_name": "EfficientViM54",
+        "production_version_id": 43
+      },
+      {
+        "id": 29,
+        "model_name": "LCD-Net54",
+        "production_version_id": 44
+      }
+    ],
+    "jobs": [
+      {
+        "id": "9452a6510f924b8c8a0b25c2ce6fd6e7",
+        "result_id": "86a2e77585c64e379d3075e2bf7b5766",
+        "binary_result_id": null,
+        "version_id": 41,
+        "status": "SUCCEEDED",
+        "created_at": "2026-12-21 11:43:47.071246+00:00",
+        "started_at": "2026-12-21 11:44:06.651153+00:00",
+        "finished_at": "2026-12-21 11:44:23.365796+00:00"
+      },
+      {
+        "id": "4f24b327bcf84ee7ac9f5ff20cddc473",
+        "result_id": "97a79f0f67ba4d37b032b599c5163261",
+        "binary_result_id": null,
+        "version_id": 41,
+        "status": "SUCCEEDED",
+        "created_at": "2026-12-21 11:43:47.071246+00:00",
+        "started_at": "2026-12-21 11:43:48.170799+00:00",
+        "finished_at": "2026-12-21 11:44:05.435144+00:00"
+      },
+      {
+        "id": "beb079b67ff643be9362ec3a93e26858",
+        "result_id": null,
+        "binary_result_id": "cea2b33b5e00458abcad39aaad0f99aa",
+        "version_id": 42,
+        "status": "SUCCEEDED",
+        "created_at": "2026-12-21 11:44:29.955545+00:00",
+        "started_at": "2026-12-21 11:44:31.093573+00:00",
+        "finished_at": "2026-12-21 11:44:48.941737+00:00"
+      },
+      {
+        "id": "4b30e0d5ff274880b6d475c7bd44fc6a",
+        "result_id": "62ce2360873a4cc0a7bb6c96a3445d3b",
+        "binary_result_id": null,
+        "version_id": 41,
+        "status": "QUEUED",
+        "created_at": "2026-12-21 11:44:57.321944+00:00",
+        "started_at": null,
+        "finished_at": null
+      },
+      {
+        "id": "c489119465064377a5cc1d888b35a10d",
+        "result_id": null,
+        "binary_result_id": "b9790af62d9b4578b8453adc79d97115",
+        "version_id": 42,
+        "status": "QUEUED",
+        "created_at": "2026-12-21 11:44:58.198196+00:00",
+        "started_at": null,
+        "finished_at": null
+      }
+    ]
+  },
+  "final": {
+    "time": "2026-12-21 11:47:10.474155+00:00",
+    "production": [
+      {
+        "id": 28,
+        "model_name": "EfficientViM54",
+        "production_version_id": 43
+      },
+      {
+        "id": 29,
+        "model_name": "LCD-Net54",
+        "production_version_id": 44
+      }
+    ],
+    "jobs": [
+      {
+        "id": "4f24b327bcf84ee7ac9f5ff20cddc473",
+        "result_id": "97a79f0f67ba4d37b032b599c5163261",
+        "binary_result_id": null,
+        "version_id": 41,
+        "status": "SUCCEEDED",
+        "created_at": "2026-12-21 11:43:47.071246+00:00",
+        "started_at": "2026-12-21 11:43:48.170799+00:00",
+        "finished_at": "2026-12-21 11:44:05.435144+00:00"
+      },
+      {
+        "id": "9452a6510f924b8c8a0b25c2ce6fd6e7",
+        "result_id": "86a2e77585c64e379d3075e2bf7b5766",
+        "binary_result_id": null,
+        "version_id": 41,
+        "status": "SUCCEEDED",
+        "created_at": "2026-12-21 11:43:47.071246+00:00",
+        "started_at": "2026-12-21 11:44:06.651153+00:00",
+        "finished_at": "2026-12-21 11:44:23.365796+00:00"
+      },
+      {
+        "id": "beb079b67ff643be9362ec3a93e26858",
+        "result_id": null,
+        "binary_result_id": "cea2b33b5e00458abcad39aaad0f99aa",
+        "version_id": 42,
+        "status": "SUCCEEDED",
+        "created_at": "2026-12-21 11:44:29.955545+00:00",
+        "started_at": "2026-12-21 11:44:31.093573+00:00",
+        "finished_at": "2026-12-21 11:44:48.941737+00:00"
+      },
+      {
+        "id": "4b30e0d5ff274880b6d475c7bd44fc6a",
+        "result_id": "62ce2360873a4cc0a7bb6c96a3445d3b",
+        "binary_result_id": null,
+        "version_id": 41,
+        "status": "SUCCEEDED",
+        "created_at": "2026-12-21 11:44:57.321944+00:00",
+        "started_at": "2026-12-21 11:45:47.696318+00:00",
+        "finished_at": "2026-12-21 11:46:05.024958+00:00"
+      },
+      {
+        "id": "c489119465064377a5cc1d888b35a10d",
+        "result_id": null,
+        "binary_result_id": "b9790af62d9b4578b8453adc79d97115",
+        "version_id": 42,
+        "status": "SUCCEEDED",
+        "created_at": "2026-12-21 11:44:58.198196+00:00",
+        "started_at": "2026-12-21 11:46:06.418397+00:00",
+        "finished_at": "2026-12-21 11:46:24.900473+00:00"
+      },
+      {
+        "id": "95cd5aa07e9f4dfc8b2f62c396179262",
+        "result_id": null,
+        "binary_result_id": "576b5a83530a4cf7b85af411d24f895c",
+        "version_id": 44,
+        "status": "SUCCEEDED",
+        "created_at": "2026-12-21 11:46:26.569819+00:00",
+        "started_at": "2026-12-21 11:46:27.860067+00:00",
+        "finished_at": "2026-12-21 11:46:46.300163+00:00"
+      },
+      {
+        "id": "8050990137a54bcaa51bb3b4b4bc5942",
+        "result_id": "ade37eb47f804a5e811167affe23cbd7",
+        "binary_result_id": null,
+        "version_id": 43,
+        "status": "SUCCEEDED",
+        "created_at": "2026-12-21 11:46:48.913930+00:00",
+        "started_at": "2026-12-21 11:46:50.068493+00:00",
+        "finished_at": "2026-12-21 11:47:07.628225+00:00"
+      }
+    ]
+  },
+  "versions": [
+    {
+      "id": 41,
+      "model_id": 28,
+      "version": "1.0.2",
+      "status": "AVAILABLE",
+      "weight_sha256": "8ef9f5d515164e284956422097bb98b8707f6ea157391c5201ca1735271e6ffc",
+      "code_config_sha256": "2fca89eaa63cb432c3224d68c481896db8707c2af6ca687eed4e07a16266ef8f",
+      "image_digest": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7",
+      "manifest_sha256": "4b6abc0260f2c817b1323a6687681343b68cc15496b2e41c83c2a20112c2fbb7",
+      "package_sha256": "c9eb96a5ab942934c08662b46573bc5b1018fdb346669e3be8dd7fad46b4e84f",
+      "dependency_sha256": "1b945353377e56f997f9edb8b9b1ca1fb1cb49b4d874980b7bfe9490e7e43f24",
+      "assets_verified": 11
+    },
+    {
+      "id": 42,
+      "model_id": 29,
+      "version": "1.1.0",
+      "status": "AVAILABLE",
+      "weight_sha256": "9b87cb21c6f3be12ccc585812f812d5768e1768540d3111be406a31a1b2f894e",
+      "code_config_sha256": "2a1e8470dcfc11289c332c6dba7bfb17c546eaff39842016c789f000d75ff635",
+      "image_digest": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7",
+      "manifest_sha256": "242310badfcd4f345ff75a5ca43b03004a258c8b555a052509e41a3258060a60",
+      "package_sha256": "ba982cd8558c0faf5f4ffc0ee92b3e4d6f5b2d3bdf602f1718a77db46384a2c5",
+      "dependency_sha256": "9031c1a51ec82377fab3b67176ae74923fdfb130d5c97c7e8c201025aa72a9a9",
+      "assets_verified": 7
+    },
+    {
+      "id": 43,
+      "model_id": 28,
+      "version": "1.0.1",
+      "status": "AVAILABLE",
+      "weight_sha256": "8ef9f5d515164e284956422097bb98b8707f6ea157391c5201ca1735271e6ffc",
+      "code_config_sha256": "de4e3dde0b8a6a4ca622a6131a183ae677bffe54e0c7d34245ef3029eb424650",
+      "image_digest": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7",
+      "manifest_sha256": "349028811a9b1bee80a40f9dc5a80948c5dd6705f2e6ea36965643d037b61d89",
+      "package_sha256": "4de6f67ea297c4fabab4464286437f26da1473803c2383ca3347176736547858",
+      "dependency_sha256": "1b945353377e56f997f9edb8b9b1ca1fb1cb49b4d874980b7bfe9490e7e43f24",
+      "assets_verified": 11
+    },
+    {
+      "id": 44,
+      "model_id": 29,
+      "version": "1.0.0",
+      "status": "AVAILABLE",
+      "weight_sha256": "9b87cb21c6f3be12ccc585812f812d5768e1768540d3111be406a31a1b2f894e",
+      "code_config_sha256": "39d36eacbc2bc42a2e4f1a0e9717e321090e727f8765c94d35b2cb8dd8ae2b47",
+      "image_digest": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7",
+      "manifest_sha256": "4f09cb379778892845d61e525eef524debb4dc9098a382fe68021d1c248de649",
+      "package_sha256": "6d26643d3681c89c00f8c27fe5296903766ecc39e905e1ae026ecfc1f69080fb",
+      "dependency_sha256": "9031c1a51ec82377fab3b67176ae74923fdfb130d5c97c7e8c201025aa72a9a9",
+      "assets_verified": 6
+    }
+  ],
+  "attempts": [
+    {
+      "id": 1,
+      "version_id": 41,
+      "stage": "AVAILABLE",
+      "gpu": 1,
+      "valid_pixels": 62
+    },
+    {
+      "id": 2,
+      "version_id": 42,
+      "stage": "AVAILABLE",
+      "gpu": 1,
+      "valid_pixels": 44
+    },
+    {
+      "id": 3,
+      "version_id": 43,
+      "stage": "AVAILABLE",
+      "gpu": 1,
+      "valid_pixels": 62
+    },
+    {
+      "id": 4,
+      "version_id": 44,
+      "stage": "AVAILABLE",
+      "gpu": 1,
+      "valid_pixels": 61
+    }
+  ],
+  "equal_features": 76,
+  "files": {
+    "binary.pdf": "35315de19cd38218df9d1dce5233cb67090fbe3abd8e95a9c4425039147094d8",
+    "binary.tif": "cea39e1dbfcb3b8780ad19a0e59dc73c59c5765a2e2809c203e719da41e79dfe",
+    "example.zip": "b046f010311e8fab61d933ff4fc29231802d3407e4dcd130a74aae3e512f3077",
+    "matrix.pdf": "3ed2533aa7ad2d0d94ae4eff7dc86d7e1da3c2fa45ed869498e5f8c69483fe61",
+    "matrix.zip": "4d255b3f088dae5b39bbf39e743cd02d43c12f46315c60278edde2ec3248130e",
+    "pending.tif": "a49edb72bfcc4a08b9f2f5c4dec339f4ee37d1f208c63383f7e18c5215b9b9c9",
+    "post-binary.pdf": "de2f59ba08c95150bdb1744573855db0a143a30b5cae9196aa0142620540d281",
+    "post-binary.tif": "cea39e1dbfcb3b8780ad19a0e59dc73c59c5765a2e2809c203e719da41e79dfe",
+    "post-matrix.pdf": "6df75d224b08f1231fe02618be443bb6a7f6cb9881a85ec29f6ffd30c13467eb",
+    "post-matrix.zip": "4d255b3f088dae5b39bbf39e743cd02d43c12f46315c60278edde2ec3248130e",
+    "post-single.gpkg": "7b58274c8b4461e6157923469689c894ef25cada56b963bd67fdaf12b9b96507",
+    "pre-binary.pdf": "717174ffb3cda07c8bcedfff1b1d46333e1f52c09abc6926067318ef54e9f658",
+    "pre-binary.tif": "cea39e1dbfcb3b8780ad19a0e59dc73c59c5765a2e2809c203e719da41e79dfe",
+    "pre-matrix.pdf": "2ee3ae62b5a205ba5e4738fcced8ebe2524f3b36ab6b6197323e7aa917c63e32",
+    "pre-matrix.zip": "4d255b3f088dae5b39bbf39e743cd02d43c12f46315c60278edde2ec3248130e",
+    "pre-single.gpkg": "a585ac86730e79fa0c14b12f017b144df9a1fdf66337a42e5f4efce89c3d4aa7",
+    "single.gpkg": "c8f86415f7a61c1a028918c26a3ee9156210a3effa95f595551059b582441df7",
+    "switched.tif": "cea39e1dbfcb3b8780ad19a0e59dc73c59c5765a2e2809c203e719da41e79dfe",
+    "switchedSingle.gpkg": "aeb284b60353e6edd408ca5c6d37085e91f3432addfbe67a09c472c6b0cab582"
+  }
+}

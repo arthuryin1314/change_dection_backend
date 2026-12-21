@@ -16,8 +16,8 @@
 ## 前置条件
 
 - 依赖的接口：无（全新）
-- 认证工具 `utils/get_user_by_token.py` 中的 `get_current_user` 已就绪
-- 响应工具 `utils/response.py` 中的 `success_response` / `error_response` 已就绪
+- 认证工具 `utils/security/get_user_by_token.py` 中的 `get_current_user` 已就绪
+- 响应工具 `utils/web/response.py` 中的 `success_response` / `error_response` 已就绪
 - 坐标系：本模块无地理数据，不涉及坐标系转换
 
 ---
@@ -82,7 +82,7 @@
 
 ### Step 3：新建 CRUD `crud/ml_models.py`
 
-**目标**：封装数据库写入逻辑，与 `crud/images.py` 风格一致
+**目标**：封装数据库写入逻辑，与 `crud/image/records.py` 风格一致
 
 **修改文件**：
 - `crud/ml_models.py`（新增）

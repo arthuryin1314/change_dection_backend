@@ -16,11 +16,10 @@ SAM_RS 作为独立的 `land-cover` 模型包接入统一单输入运行契约�
 
 ## 自动验证
 
-在后端仓库执行：
+在模型库运行 [SAM_RS 专项测试](agents/model-artifacts.md)。在后端仓库执行平台回归：
 
 ```powershell
-python -m pytest tests/test_sam_rs_model_package.py -q -ra
-python -m pytest tests/test_sam_rs_model_package.py tests/test_land_cover_model_packages.py tests/test_rs_runner.py tests/test_model_worker_profiles.py -q -ra
+python -m pytest tests/inference/test_rs_runner.py tests/model/test_model_worker_profiles.py -q -ra
 ```
 
 在前端仓库执行：
@@ -41,6 +40,6 @@ npm run build
 4. 在地物识别页选择 `SAM_RS` 执行一次识别，确认任务完成、结果历史记录模型名称/版本、六类面积和分类图；输出 GeoTIFF 的 CRS、transform、尺寸与输入一致，nodata 为 `255`。
 5. 若验证失败，确认模型库显示“验证失败/暂不兼容”，诊断中有结构化失败码和原因；随后确认其他已有地物模型仍可用、生产版本不变。
 6. 以普通用户登录，确认只能查看公开目录，不能看到日志、内部路径、哈希，也不能上传、重试、下线或下载模型资产。
-7. 收尾运行 Worker 的 `--recover-only` 及既有 `scripts/model_worker_acceptance.py ... stop/check`，确认容器、临时任务目录和上传临时文件已清理。
+7. 收尾运行 Worker 的 `--recover-only` 及既有 `tests/acceptance/model_worker_acceptance.py ... stop/check`，确认容器、临时任务目录和上传临时文件已清理。
 
 真实 GPU、Docker、PostgreSQL 和登录态页面验收依赖本机批准环境；缺少这些环境时，不能将跳过项报告为完整通过。

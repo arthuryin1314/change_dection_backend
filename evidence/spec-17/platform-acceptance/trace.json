@@ -1,0 +1,1457 @@
+{
+  "environment": [
+    {
+      "version": "PostgreSQL 15.13 (Debian 15.13-1.pgdg110+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 10.2.1-6) 10.2.1 20210110, 64-bit",
+      "postgis_version": "3.5 USE_GEOS=1 USE_PROJ=1 USE_STATS=1"
+    }
+  ],
+  "models": [
+    {
+      "id": 2,
+      "model_name": "DeepLabV3+（Xception）",
+      "production_version_id": 4
+    },
+    {
+      "id": 5,
+      "model_name": "HANet",
+      "production_version_id": 33
+    },
+    {
+      "id": 6,
+      "model_name": "EfficientViM53",
+      "production_version_id": 36
+    },
+    {
+      "id": 7,
+      "model_name": "LCD-Net53",
+      "production_version_id": 37
+    }
+  ],
+  "versions": [
+    {
+      "id": 4,
+      "model_id": 2,
+      "version": "1.0.0",
+      "status": "AVAILABLE",
+      "weight_sha256": "e28caf2b885a6ad54e4bb6fdde62b8929c8d2bf8b3d45cf0539512c5a178f9c2",
+      "code_config_sha256": "12581b4d450350b5647cae5da46784d5734257778901aaa6a37d9677970919e3",
+      "image_digest": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7",
+      "manifest_sha256": "87c98b8b0843535c0c7207dda0aae91c0b1e0da93b94af5263ee6c99971167fe",
+      "package_sha256": "390a84371ec62243b37b2677c7885eeb048125fccb3c324e6bf29d63d66d1c8f",
+      "dependency_sha256": "9031c1a51ec82377fab3b67176ae74923fdfb130d5c97c7e8c201025aa72a9a9",
+      "assets_checked": 8
+    },
+    {
+      "id": 33,
+      "model_id": 5,
+      "version": "1.1.0",
+      "status": "AVAILABLE",
+      "weight_sha256": "71f3cc917ff699e9d9ff27cc5b4c8dbb25d439c5b89d46a987162dc5d21f5051",
+      "code_config_sha256": "2e638fca62c17c8e9d5225c576c0cec54573312b72f7eeeb23300c160ae09d55",
+      "image_digest": "sha256:01c37f01ce37de34856e4c53b153b352c8c571d845203922437d49a3e24d777b",
+      "manifest_sha256": "dea03a9c820850c4b62dc84e57a642aaefa4010f97f620b2f6c5651ea5adedee",
+      "package_sha256": "463d931960041e7157743bc65db831151aa25fee39f2329b18ccce2b8152d78a",
+      "dependency_sha256": "6f0cf7c63b98740059f7aabff0ff86d63fa00d99e2aaaad71d350ddc732113d5",
+      "assets_checked": 16
+    },
+    {
+      "id": 34,
+      "model_id": 6,
+      "version": "1.0.2",
+      "status": "AVAILABLE",
+      "weight_sha256": "8ef9f5d515164e284956422097bb98b8707f6ea157391c5201ca1735271e6ffc",
+      "code_config_sha256": "2fca89eaa63cb432c3224d68c481896db8707c2af6ca687eed4e07a16266ef8f",
+      "image_digest": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7",
+      "manifest_sha256": "4b6abc0260f2c817b1323a6687681343b68cc15496b2e41c83c2a20112c2fbb7",
+      "package_sha256": "c9eb96a5ab942934c08662b46573bc5b1018fdb346669e3be8dd7fad46b4e84f",
+      "dependency_sha256": "1b945353377e56f997f9edb8b9b1ca1fb1cb49b4d874980b7bfe9490e7e43f24",
+      "assets_checked": 11,
+      "archive": "地物识别/12-EfficientViM/03-发布包/efficientvim-1.0.2.zip",
+      "zip_sha256": "bd28f25617e4a625a707d43cdf104d90ba2c21e3b0a3b37856ff844942e229d3",
+      "archive_weight_file_sha256": "085eedf21076a3109220af60ec7680821455b31fd186ec9a9bc518cf83a8a3c1"
+    },
+    {
+      "id": 35,
+      "model_id": 7,
+      "version": "1.1.0",
+      "status": "AVAILABLE",
+      "weight_sha256": "9b87cb21c6f3be12ccc585812f812d5768e1768540d3111be406a31a1b2f894e",
+      "code_config_sha256": "2a1e8470dcfc11289c332c6dba7bfb17c546eaff39842016c789f000d75ff635",
+      "image_digest": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7",
+      "manifest_sha256": "242310badfcd4f345ff75a5ca43b03004a258c8b555a052509e41a3258060a60",
+      "package_sha256": "ba982cd8558c0faf5f4ffc0ee92b3e4d6f5b2d3bdf602f1718a77db46384a2c5",
+      "dependency_sha256": "9031c1a51ec82377fab3b67176ae74923fdfb130d5c97c7e8c201025aa72a9a9",
+      "assets_checked": 7,
+      "archive": "变化检测/03-LCD-Net/03-发布包/lcd-net-1.1.0.zip",
+      "zip_sha256": "b046f010311e8fab61d933ff4fc29231802d3407e4dcd130a74aae3e512f3077",
+      "archive_weight_file_sha256": "107cb9a00768bc70e3eafca89659150364f9570cfd35957b7bc34e87ecb4c6b6"
+    },
+    {
+      "id": 36,
+      "model_id": 6,
+      "version": "1.0.1",
+      "status": "AVAILABLE",
+      "weight_sha256": "8ef9f5d515164e284956422097bb98b8707f6ea157391c5201ca1735271e6ffc",
+      "code_config_sha256": "de4e3dde0b8a6a4ca622a6131a183ae677bffe54e0c7d34245ef3029eb424650",
+      "image_digest": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7",
+      "manifest_sha256": "349028811a9b1bee80a40f9dc5a80948c5dd6705f2e6ea36965643d037b61d89",
+      "package_sha256": "4de6f67ea297c4fabab4464286437f26da1473803c2383ca3347176736547858",
+      "dependency_sha256": "1b945353377e56f997f9edb8b9b1ca1fb1cb49b4d874980b7bfe9490e7e43f24",
+      "assets_checked": 11,
+      "archive": "地物识别/12-EfficientViM/03-发布包/efficientvim-1.0.1.zip",
+      "zip_sha256": "b8d96a5b56317e04ac3bedc5814589961d57e14599c1f0aeac623adf80302f51",
+      "archive_weight_file_sha256": "085eedf21076a3109220af60ec7680821455b31fd186ec9a9bc518cf83a8a3c1"
+    },
+    {
+      "id": 37,
+      "model_id": 7,
+      "version": "1.0.0",
+      "status": "AVAILABLE",
+      "weight_sha256": "9b87cb21c6f3be12ccc585812f812d5768e1768540d3111be406a31a1b2f894e",
+      "code_config_sha256": "39d36eacbc2bc42a2e4f1a0e9717e321090e727f8765c94d35b2cb8dd8ae2b47",
+      "image_digest": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7",
+      "manifest_sha256": "4f09cb379778892845d61e525eef524debb4dc9098a382fe68021d1c248de649",
+      "package_sha256": "6d26643d3681c89c00f8c27fe5296903766ecc39e905e1ae026ecfc1f69080fb",
+      "dependency_sha256": "9031c1a51ec82377fab3b67176ae74923fdfb130d5c97c7e8c201025aa72a9a9",
+      "assets_checked": 6,
+      "archive": "变化检测/03-LCD-Net/03-发布包/lcd-net-1.0.0.zip",
+      "zip_sha256": "4dbfd180c5fe0825dc3f92e13b181e98cce3a944446250b4baf1c6bf7c90aa07",
+      "archive_weight_file_sha256": "107cb9a00768bc70e3eafca89659150364f9570cfd35957b7bc34e87ecb4c6b6"
+    }
+  ],
+  "attempts": [
+    {
+      "id": 1,
+      "version_id": 34,
+      "stage": "AVAILABLE",
+      "gpu": 1,
+      "valid_pixels": 62
+    },
+    {
+      "id": 2,
+      "version_id": 35,
+      "stage": "AVAILABLE",
+      "gpu": 1,
+      "valid_pixels": 44
+    },
+    {
+      "id": 3,
+      "version_id": 36,
+      "stage": "AVAILABLE",
+      "gpu": 1,
+      "valid_pixels": 62
+    },
+    {
+      "id": 4,
+      "version_id": 37,
+      "stage": "AVAILABLE",
+      "gpu": 1,
+      "valid_pixels": 61
+    }
+  ],
+  "jobs": [
+    {
+      "id": "20ddbb4a20384b9ca0a8863efd7bdbdb",
+      "result_id": "1840b15081724a4baf1d8f3ae11d6acd",
+      "binary_result_id": null,
+      "version_id": 4,
+      "status": "SUCCEEDED",
+      "created_at": "2026-12-21 07:10:56.822924+00:00",
+      "started_at": "2026-12-21 07:10:59.138757+00:00",
+      "finished_at": "2026-12-21 07:11:14.239602+00:00",
+      "gpu_count": 1
+    },
+    {
+      "id": "686f7f8c97054587bfff5018b4549ee6",
+      "result_id": null,
+      "binary_result_id": "a6c9b3eab89e44589aa57d232eb5d5ca",
+      "version_id": 33,
+      "status": "SUCCEEDED",
+      "created_at": "2026-12-21 07:11:16.696166+00:00",
+      "started_at": "2026-12-21 07:11:18.866210+00:00",
+      "finished_at": "2026-12-21 07:11:36.012138+00:00",
+      "gpu_count": 1
+    },
+    {
+      "id": "13edcb2a9c5e4861b3a147fb0bb583d6",
+      "result_id": "1baac1de865c4fe28bdb5fbbadc71d68",
+      "binary_result_id": null,
+      "version_id": 34,
+      "status": "SUCCEEDED",
+      "created_at": "2026-12-21 07:20:57.729062+00:00",
+      "started_at": "2026-12-21 07:21:00.486911+00:00",
+      "finished_at": "2026-12-21 07:21:17.485663+00:00",
+      "gpu_count": 1
+    },
+    {
+      "id": "6f4bfc8ce6c34c49b102cf77a35e832f",
+      "result_id": "d0d136f846aa45099981906e4f8e5a09",
+      "binary_result_id": null,
+      "version_id": 34,
+      "status": "SUCCEEDED",
+      "created_at": "2026-12-21 07:21:22.134880+00:00",
+      "started_at": "2026-12-21 07:21:27.454006+00:00",
+      "finished_at": "2026-12-21 07:21:45.168462+00:00",
+      "gpu_count": 1
+    },
+    {
+      "id": "298e8bfd71e2491a900ef4a3f8c5ff35",
+      "result_id": null,
+      "binary_result_id": "08a6a654baf0493c93f7f2f9d404b20d",
+      "version_id": 35,
+      "status": "SUCCEEDED",
+      "created_at": "2026-12-21 07:21:50.664193+00:00",
+      "started_at": "2026-12-21 07:21:52.432324+00:00",
+      "finished_at": "2026-12-21 07:22:10.477245+00:00",
+      "gpu_count": 1
+    },
+    {
+      "id": "51dafc19c51745f9a4ef5abea971344b",
+      "result_id": "309fc6d8f7364de0ab20d182d4b1853d",
+      "binary_result_id": null,
+      "version_id": 34,
+      "status": "SUCCEEDED",
+      "created_at": "2026-12-21 07:22:44.199805+00:00",
+      "started_at": "2026-12-21 07:22:46.418830+00:00",
+      "finished_at": "2026-12-21 07:23:03.579156+00:00",
+      "gpu_count": 1
+    },
+    {
+      "id": "a5889b9fdf174a739e460711364af771",
+      "result_id": "9b6348fbc9074a4296f5453ca05fb60e",
+      "binary_result_id": null,
+      "version_id": 34,
+      "status": "SUCCEEDED",
+      "created_at": "2026-12-21 07:22:44.199805+00:00",
+      "started_at": "2026-12-21 07:23:07.601956+00:00",
+      "finished_at": "2026-12-21 07:23:25.641885+00:00",
+      "gpu_count": 1
+    },
+    {
+      "id": "8fab839d21af4a1fbb3292b8875c4cbf",
+      "result_id": "3b98a017873c4a4b8481e0481906a659",
+      "binary_result_id": null,
+      "version_id": null,
+      "status": "TIMEOUT",
+      "created_at": "2026-12-21 07:23:30.270628+00:00",
+      "started_at": "2026-12-21 07:23:32.044109+00:00",
+      "finished_at": "2026-12-21 07:23:33.760372+00:00",
+      "gpu_count": 1
+    },
+    {
+      "id": "a2cc4a1aa9f64ef686fcaa2afe13ceae",
+      "result_id": "1d55c0ac257a4daea33f87ebb5a17391",
+      "binary_result_id": null,
+      "version_id": 4,
+      "status": "SUCCEEDED",
+      "created_at": "2026-12-21 07:24:12.713993+00:00",
+      "started_at": "2026-12-21 07:24:20.781737+00:00",
+      "finished_at": "2026-12-21 07:24:34.017883+00:00",
+      "gpu_count": 1
+    },
+    {
+      "id": "8f33d1b2885a4ae4b31080ef42cb41bc",
+      "result_id": null,
+      "binary_result_id": "f2689a7a3d9c4d1396d8d3d7117f7cb4",
+      "version_id": 35,
+      "status": "SUCCEEDED",
+      "created_at": "2026-12-21 07:24:58.378554+00:00",
+      "started_at": "2026-12-21 07:25:58.532959+00:00",
+      "finished_at": "2026-12-21 07:26:17.240312+00:00",
+      "gpu_count": 1
+    },
+    {
+      "id": "50e762e399e440c1954ead250d078b59",
+      "result_id": null,
+      "binary_result_id": "5b5dd9dcd4c54ca49b07f6bfe686cd02",
+      "version_id": null,
+      "status": "FAILED",
+      "created_at": "2026-12-21 07:26:21.972169+00:00",
+      "started_at": "2026-12-21 07:26:24.180870+00:00",
+      "finished_at": "2026-12-21 07:26:26.243314+00:00",
+      "gpu_count": 1
+    },
+    {
+      "id": "b00b2d5f95824df4930159159331b26c",
+      "result_id": null,
+      "binary_result_id": "590e0d34e133415f9bb26cd84af3798f",
+      "version_id": 37,
+      "status": "SUCCEEDED",
+      "created_at": "2026-12-21 07:28:01.187325+00:00",
+      "started_at": "2026-12-21 07:28:02.922383+00:00",
+      "finished_at": "2026-12-21 07:28:21.003228+00:00",
+      "gpu_count": 1
+    },
+    {
+      "id": "c618cf35deff43518dedffc6d7b0973b",
+      "result_id": "fe7ad85030574ef4b9a24c16a4ebf923",
+      "binary_result_id": null,
+      "version_id": 36,
+      "status": "SUCCEEDED",
+      "created_at": "2026-12-21 07:28:26.273302+00:00",
+      "started_at": "2026-12-21 07:28:28.029282+00:00",
+      "finished_at": "2026-12-21 07:28:45.129874+00:00",
+      "gpu_count": 1
+    }
+  ],
+  "bindings": [
+    {
+      "request_id": "a8b7c695-67dc-4a14-99b4-9021fb7de60d",
+      "change_result_id": 1,
+      "retry_of_request_id": null,
+      "before_source": "REUSED",
+      "after_source": "CREATED"
+    },
+    {
+      "request_id": "2e99988b-4486-4a42-aabf-2138a2b2a180",
+      "change_result_id": 1,
+      "retry_of_request_id": null,
+      "before_source": "REUSED",
+      "after_source": "WAITING"
+    },
+    {
+      "request_id": "8ddf76f3-b3df-4be7-8f15-38225057d348",
+      "change_result_id": 1,
+      "retry_of_request_id": null,
+      "before_source": "REUSED",
+      "after_source": "REUSED"
+    },
+    {
+      "request_id": "9cdc81fc-fe99-4070-9a58-f0057af794d7",
+      "change_result_id": 4,
+      "retry_of_request_id": null,
+      "before_source": "CREATED",
+      "after_source": "CREATED"
+    },
+    {
+      "request_id": "4628846b-80ed-497a-bcaf-58f88e023063",
+      "change_result_id": 5,
+      "retry_of_request_id": null,
+      "before_source": "REUSED",
+      "after_source": "CREATED"
+    },
+    {
+      "request_id": "c3974b3a-f5bf-4609-8e03-e9b77ddd7be3",
+      "change_result_id": 6,
+      "retry_of_request_id": null,
+      "before_source": "REUSED",
+      "after_source": "CREATED"
+    },
+    {
+      "request_id": "3e2c6e55-54ff-4d02-b98c-c00685b0a36e",
+      "change_result_id": 7,
+      "retry_of_request_id": "c3974b3a-f5bf-4609-8e03-e9b77ddd7be3",
+      "before_source": "REUSED",
+      "after_source": "CREATED"
+    }
+  ],
+  "comparisons": [
+    {
+      "id": 1,
+      "before_result_id": "1baac1de865c4fe28bdb5fbbadc71d68",
+      "after_result_id": "d0d136f846aa45099981906e4f8e5a09",
+      "status": "SUCCEEDED",
+      "model": {
+        "id": 6,
+        "name": "EfficientViM53",
+        "version": "1.0.2",
+        "version_id": 34
+      },
+      "common_valid_area_m2": 254398.74641395715,
+      "matrix_m2": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          56.985429082917705,
+          21092.588915799643,
+          257.9335213080697,
+          198.94917423730564,
+          8497.81820269551,
+          2505.3581300531373
+        ],
+        [
+          357.90835449280854,
+          308.9207728220542,
+          14490.269498267953,
+          0.0,
+          1480.620128634754,
+          4362.8822835540905
+        ],
+        [
+          0.0,
+          230.94074112723985,
+          0.0,
+          512.8686756151528,
+          893.7708108230853,
+          967.752291929032
+        ],
+        [
+          226.94152946290654,
+          1758.5480232835976,
+          2693.306224318679,
+          304.9217687803542,
+          52085.63272706334,
+          14000.409417784898
+        ],
+        [
+          251.93555106405853,
+          3378.13386656471,
+          53.986114001578684,
+          1598.5899733058393,
+          7986.948964221917,
+          113843.82532366253
+        ]
+      ],
+      "unchanged_pixel_count": 202077,
+      "nodata_pixel_count": 512,
+      "error_code": null
+    },
+    {
+      "id": 3,
+      "before_result_id": "1baac1de865c4fe28bdb5fbbadc71d68",
+      "after_result_id": "d0d136f846aa45099981906e4f8e5a09",
+      "status": "FAILED",
+      "model": {
+        "id": 6,
+        "name": "EfficientViM53",
+        "version": "1.0.2",
+        "version_id": 34
+      },
+      "common_valid_area_m2": null,
+      "matrix_m2": null,
+      "unchanged_pixel_count": null,
+      "nodata_pixel_count": null,
+      "error_code": "CHANGE_RESULT_MERGED"
+    },
+    {
+      "id": 4,
+      "before_result_id": "9b6348fbc9074a4296f5453ca05fb60e",
+      "after_result_id": "309fc6d8f7364de0ab20d182d4b1853d",
+      "status": "SUCCEEDED",
+      "model": {
+        "id": 6,
+        "name": "EfficientViM53",
+        "version": "1.0.2",
+        "version_id": 34
+      },
+      "common_valid_area_m2": 226245.95912639808,
+      "matrix_m2": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          11.996928956563687,
+          87.97748267743322,
+          910.7666767769131
+        ],
+        [
+          2027.4787012810807,
+          18681.20611989332,
+          30.99202380404043,
+          124.9679645480918,
+          7948.959219517707,
+          3378.134486690985
+        ],
+        [
+          1030.7361287506747,
+          618.8416098430494,
+          13307.574360254905,
+          0.0,
+          1814.5329491290142,
+          5816.5096152874685
+        ],
+        [
+          0.0,
+          143.9630634898608,
+          0.0,
+          747.8081716235716,
+          488.87450768313215,
+          281.9276490498528
+        ],
+        [
+          1475.620382612699,
+          1643.5774134644787,
+          294.92402264833424,
+          441.8865396184424,
+          40310.66465794538,
+          20051.854067841137
+        ],
+        [
+          1321.6599590434832,
+          3444.116960630622,
+          126.96735197810153,
+          1060.7279999481548,
+          5530.580860920955,
+          93090.13125048862
+        ]
+      ],
+      "unchanged_pixel_count": 166180,
+      "nodata_pixel_count": 512,
+      "error_code": null
+    },
+    {
+      "id": 5,
+      "before_result_id": "1840b15081724a4baf1d8f3ae11d6acd",
+      "after_result_id": null,
+      "status": "FAILED",
+      "model": {
+        "id": 2,
+        "name": "DeepLabV3+（Xception）",
+        "version": "1.0.0",
+        "version_id": 4
+      },
+      "common_valid_area_m2": null,
+      "matrix_m2": null,
+      "unchanged_pixel_count": null,
+      "nodata_pixel_count": null,
+      "error_code": "IDENTIFICATION_EXECUTION_FAILED"
+    },
+    {
+      "id": 6,
+      "before_result_id": "1840b15081724a4baf1d8f3ae11d6acd",
+      "after_result_id": null,
+      "status": "FAILED",
+      "model": {
+        "id": 2,
+        "name": "DeepLabV3+（Xception）",
+        "version": "1.0.0",
+        "version_id": 4
+      },
+      "common_valid_area_m2": null,
+      "matrix_m2": null,
+      "unchanged_pixel_count": null,
+      "nodata_pixel_count": null,
+      "error_code": "IDENTIFICATION_EXECUTION_FAILED"
+    },
+    {
+      "id": 7,
+      "before_result_id": "1840b15081724a4baf1d8f3ae11d6acd",
+      "after_result_id": "1d55c0ac257a4daea33f87ebb5a17391",
+      "status": "SUCCEEDED",
+      "model": {
+        "id": 2,
+        "name": "DeepLabV3+（Xception）",
+        "version": "1.0.0",
+        "version_id": 4
+      },
+      "common_valid_area_m2": 254398.74641395718,
+      "matrix_m2": [
+        [
+          360.9076291372388,
+          840.7843201336966,
+          0.0,
+          121.96871686285365,
+          3822.017972234554,
+          1088.7212457736628
+        ],
+        [
+          159.95912000016006,
+          6065.443248291522,
+          0.0,
+          8.997699500167982,
+          2619.3256825228427,
+          75.98058243494404
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          911.766262633513,
+          0.0,
+          1818.5336999624287,
+          1343.6549421305585,
+          416.8933111369622
+        ],
+        [
+          283.9272948091498,
+          9650.52517241418,
+          12.996681561836528,
+          811.7919164597562,
+          54193.06578413183,
+          4429.8634140113645
+        ],
+        [
+          492.8738852375276,
+          20251.811894410726,
+          22.994120336976096,
+          6175.418172332491,
+          49857.205265541605,
+          88561.31837995464
+        ]
+      ],
+      "unchanged_pixel_count": 151038,
+      "nodata_pixel_count": 512,
+      "error_code": null
+    }
+  ],
+  "binary": [
+    {
+      "id": "a6c9b3eab89e44589aa57d232eb5d5ca",
+      "model": {
+        "id": 5,
+        "name": "HANet",
+        "version_id": 33,
+        "version": "1.1.0",
+        "threshold": 0.5
+      },
+      "artifact": {
+        "width": 512,
+        "height": 512,
+        "crs": "EPSG:4528",
+        "transform": [
+          1.0,
+          0.0,
+          40601732.5,
+          0.0,
+          -1.0,
+          3554276.5
+        ],
+        "nodata": 255,
+        "valid_pixels": 254464,
+        "sha256": "07d5f10cb29319f615ff265f3a225479900a1456271e33256f75bda46aa7568b",
+        "changed_pixels": 776
+      }
+    },
+    {
+      "id": "08a6a654baf0493c93f7f2f9d404b20d",
+      "model": {
+        "id": 7,
+        "name": "LCD-Net53",
+        "version_id": 35,
+        "version": "1.1.0",
+        "threshold": 0.5
+      },
+      "artifact": {
+        "width": 512,
+        "height": 512,
+        "crs": "EPSG:4528",
+        "transform": [
+          1.0,
+          0.0,
+          40601732.5,
+          0.0,
+          -1.0,
+          3554276.5
+        ],
+        "nodata": 255,
+        "valid_pixels": 254464,
+        "sha256": "cea39e1dbfcb3b8780ad19a0e59dc73c59c5765a2e2809c203e719da41e79dfe",
+        "changed_pixels": 8270
+      }
+    },
+    {
+      "id": "f2689a7a3d9c4d1396d8d3d7117f7cb4",
+      "model": {
+        "id": 7,
+        "name": "LCD-Net53",
+        "version_id": 35,
+        "version": "1.1.0",
+        "threshold": 0.5
+      },
+      "artifact": {
+        "width": 512,
+        "height": 512,
+        "crs": "EPSG:4528",
+        "transform": [
+          1.0,
+          0.0,
+          40601782.5,
+          0.0,
+          -1.0,
+          3554276.5
+        ],
+        "nodata": 255,
+        "valid_pixels": 226304,
+        "sha256": "a49edb72bfcc4a08b9f2f5c4dec339f4ee37d1f208c63383f7e18c5215b9b9c9",
+        "changed_pixels": 7263
+      }
+    },
+    {
+      "id": "5b5dd9dcd4c54ca49b07f6bfe686cd02",
+      "model": {
+        "id": 7,
+        "name": "LCD-Net53",
+        "version_id": 37,
+        "version": "1.0.0",
+        "threshold": 0.5
+      },
+      "artifact": null
+    },
+    {
+      "id": "590e0d34e133415f9bb26cd84af3798f",
+      "model": {
+        "id": 7,
+        "name": "LCD-Net53",
+        "version_id": 37,
+        "version": "1.0.0",
+        "threshold": 0.5
+      },
+      "artifact": {
+        "width": 512,
+        "height": 512,
+        "crs": "EPSG:4528",
+        "transform": [
+          1.0,
+          0.0,
+          40601732.5,
+          0.0,
+          -1.0,
+          3554276.5
+        ],
+        "nodata": 255,
+        "valid_pixels": 254464,
+        "sha256": "cea39e1dbfcb3b8780ad19a0e59dc73c59c5765a2e2809c203e719da41e79dfe",
+        "changed_pixels": 8270
+      }
+    }
+  ],
+  "single": [
+    {
+      "id": "1840b15081724a4baf1d8f3ae11d6acd",
+      "source_image_id": 1,
+      "model": {
+        "id": 2,
+        "name": "DeepLabV3+（Xception）",
+        "version_id": 4,
+        "version": "1.0.0"
+      },
+      "status": "SUCCEEDED",
+      "class_area_m2": [
+        6343.372075398326,
+        9018.683624353358,
+        0.0,
+        5061.702528078202,
+        69558.12535693965,
+        172094.90328098251
+      ]
+    },
+    {
+      "id": "1baac1de865c4fe28bdb5fbbadc71d68",
+      "source_image_id": 1,
+      "model": {
+        "id": 6,
+        "name": "EfficientViM53",
+        "version_id": 34,
+        "version": "1.0.2"
+      },
+      "status": "SUCCEEDED",
+      "class_area_m2": [
+        0.0,
+        33145.49661311164,
+        21000.60103777166,
+        3058.2169366730677,
+        71404.67421594531,
+        133467.79806225037
+      ]
+    },
+    {
+      "id": "309fc6d8f7364de0ab20d182d4b1853d",
+      "source_image_id": 7,
+      "model": {
+        "id": 6,
+        "name": "EfficientViM53",
+        "version_id": 34,
+        "version": "1.0.2"
+      },
+      "status": "SUCCEEDED",
+      "class_area_m2": [
+        5890.326212258891,
+        28102.23363090292,
+        13758.378277622644,
+        3684.816361043277,
+        57926.90411124673,
+        152714.1542312075
+      ]
+    },
+    {
+      "id": "3b98a017873c4a4b8481e0481906a659",
+      "source_image_id": 7,
+      "model": {
+        "id": 2,
+        "name": "DeepLabV3+（Xception）",
+        "version_id": 4,
+        "version": "1.0.0"
+      },
+      "status": "FAILED",
+      "class_area_m2": null
+    },
+    {
+      "id": "d0d136f846aa45099981906e4f8e5a09",
+      "source_image_id": 3,
+      "model": {
+        "id": 6,
+        "name": "EfficientViM53",
+        "version_id": 34,
+        "version": "1.0.2"
+      },
+      "status": "SUCCEEDED",
+      "class_area_m2": [
+        1343.6548696940595,
+        28521.960487651915,
+        18833.550413514437,
+        2625.886853402364,
+        74188.9545114068,
+        136562.76035655144
+      ]
+    },
+    {
+      "id": "9b6348fbc9074a4296f5453ca05fb60e",
+      "source_image_id": 5,
+      "model": {
+        "id": 6,
+        "name": "EfficientViM53",
+        "version_id": 34,
+        "version": "1.0.2"
+      },
+      "status": "SUCCEEDED",
+      "class_area_m2": [
+        1010.74108841091,
+        33202.47778849997,
+        28498.671102741602,
+        1662.5733918464175,
+        87593.49994003653,
+        110108.75764675757
+      ]
+    },
+    {
+      "id": "1d55c0ac257a4daea33f87ebb5a17391",
+      "source_image_id": 3,
+      "model": {
+        "id": 2,
+        "name": "DeepLabV3+（Xception）",
+        "version_id": 4,
+        "version": "1.0.0"
+      },
+      "status": "SUCCEEDED",
+      "class_area_m2": [
+        2632.923665415382,
+        38504.6886118375,
+        32.63166064659303,
+        9023.607889246581,
+        117096.95328930672,
+        94785.96237576815
+      ]
+    },
+    {
+      "id": "fe7ad85030574ef4b9a24c16a4ebf923",
+      "source_image_id": 1,
+      "model": {
+        "id": 6,
+        "name": "EfficientViM53",
+        "version_id": 36,
+        "version": "1.0.1"
+      },
+      "status": "SUCCEEDED",
+      "class_area_m2": [
+        0.0,
+        32825.58055464748,
+        18012.368674850022,
+        3236.17145557206,
+        79902.49080169189,
+        128100.17537899062
+      ]
+    }
+  ],
+  "branches": {
+    "frontend": "0568168c31f4b1e8a6d6a17d7a6c1ab2347968fc",
+    "backend": "4d2cf35f372684b1cb722e5aa628e4971322eee7"
+  },
+  "mounts": [
+    {
+      "job_id": "51dafc19c51745f9a4ef5abea971344b",
+      "targets": {
+        "/input": "ro",
+        "/model": "ro",
+        "/output": "rw",
+        "/runtime": "ro"
+      }
+    },
+    {
+      "job_id": "a5889b9fdf174a739e460711364af771",
+      "targets": {
+        "/input": "ro",
+        "/model": "ro",
+        "/output": "rw",
+        "/runtime": "ro"
+      }
+    },
+    {
+      "job_id": "8fab839d21af4a1fbb3292b8875c4cbf",
+      "targets": {
+        "/input": "ro",
+        "/model": "ro",
+        "/output": "rw",
+        "/runtime": "ro"
+      }
+    },
+    {
+      "job_id": "a2cc4a1aa9f64ef686fcaa2afe13ceae",
+      "targets": {
+        "/input": "ro",
+        "/model": "ro",
+        "/output": "rw",
+        "/runtime": "ro"
+      }
+    },
+    {
+      "job_id": "8f33d1b2885a4ae4b31080ef42cb41bc",
+      "targets": {
+        "/input": "ro",
+        "/model": "ro",
+        "/output": "rw",
+        "/runtime": "ro"
+      }
+    },
+    {
+      "job_id": "50e762e399e440c1954ead250d078b59",
+      "targets": {
+        "/input": "ro",
+        "/model": "ro",
+        "/output": "rw",
+        "/runtime": "ro"
+      }
+    }
+  ],
+  "http": [
+    {
+      "time": 1797837056900,
+      "url": "/api/identification-results",
+      "s": 202,
+      "m": "POST",
+      "result_id": "1840b15081724a4baf1d8f3ae11d6acd",
+      "status": "PROCESSING"
+    },
+    {
+      "time": 1797837076712,
+      "url": "/api/binary-change-tasks",
+      "s": 202,
+      "m": "POST",
+      "task_id": "a6c9b3eab89e44589aa57d232eb5d5ca",
+      "status": "QUEUED",
+      "model_version_id": 33
+    },
+    {
+      "time": 1797837205458,
+      "url": "/api/models/upload",
+      "s": 200,
+      "m": "POST",
+      "status": "UPLOADING",
+      "model_id": 6,
+      "version_id": 34,
+      "version": "1.0.2"
+    },
+    {
+      "time": 1797837227964,
+      "url": "/api/models/upload",
+      "s": 200,
+      "m": "POST",
+      "status": "UPLOADING",
+      "model_id": 7,
+      "version_id": 35,
+      "version": "1.1.0"
+    },
+    {
+      "time": 1797837657743,
+      "url": "/api/identification-results",
+      "s": 202,
+      "m": "POST",
+      "result_id": "1baac1de865c4fe28bdb5fbbadc71d68",
+      "status": "PROCESSING"
+    },
+    {
+      "time": 1797837682180,
+      "url": "/api/change-results",
+      "s": 202,
+      "m": "POST",
+      "result_id": 1,
+      "request_id": "a8b7c695-67dc-4a14-99b4-9021fb7de60d",
+      "status": "PROCESSING",
+      "inputs": {
+        "before_image_id": 1,
+        "after_image_id": 3,
+        "model_id": 6
+      }
+    },
+    {
+      "time": 1797837685320,
+      "url": "/api/change-results",
+      "s": 202,
+      "m": "POST",
+      "result_id": 1,
+      "request_id": "2e99988b-4486-4a42-aabf-2138a2b2a180",
+      "status": "PROCESSING",
+      "inputs": {
+        "before_image_id": 1,
+        "after_image_id": 3,
+        "model_id": 6
+      }
+    },
+    {
+      "time": 1797837706378,
+      "url": "/api/change-results/a8b7c695-67dc-4a14-99b4-9021fb7de60d",
+      "s": 200,
+      "m": "GET",
+      "result_id": 1,
+      "request_id": "a8b7c695-67dc-4a14-99b4-9021fb7de60d",
+      "status": "SUCCEEDED",
+      "inputs": {
+        "before_image_id": 1,
+        "after_image_id": 3,
+        "model_id": 6
+      }
+    },
+    {
+      "time": 1797837707494,
+      "url": "/api/change-results/2e99988b-4486-4a42-aabf-2138a2b2a180",
+      "s": 200,
+      "m": "GET",
+      "result_id": 1,
+      "request_id": "2e99988b-4486-4a42-aabf-2138a2b2a180",
+      "status": "SUCCEEDED",
+      "inputs": {
+        "before_image_id": 1,
+        "after_image_id": 3,
+        "model_id": 6
+      }
+    },
+    {
+      "time": 1797837710677,
+      "url": "/api/binary-change-tasks",
+      "s": 202,
+      "m": "POST",
+      "task_id": "08a6a654baf0493c93f7f2f9d404b20d",
+      "status": "QUEUED",
+      "model_version_id": 35
+    },
+    {
+      "time": 1797837736060,
+      "url": "/api/binary-change-tasks",
+      "s": 200,
+      "m": "POST",
+      "task_id": "08a6a654baf0493c93f7f2f9d404b20d",
+      "status": "SUCCEEDED",
+      "model_version_id": 35
+    },
+    {
+      "time": 1797837758475,
+      "url": "/api/change-results",
+      "s": 202,
+      "m": "POST",
+      "result_id": 3,
+      "request_id": "8ddf76f3-b3df-4be7-8f15-38225057d348",
+      "status": "PROCESSING",
+      "inputs": {
+        "before_image_id": 1,
+        "after_image_id": 3,
+        "model_id": 6
+      }
+    },
+    {
+      "time": 1797837760514,
+      "url": "/api/change-results/8ddf76f3-b3df-4be7-8f15-38225057d348",
+      "s": 200,
+      "m": "GET",
+      "result_id": 1,
+      "request_id": "8ddf76f3-b3df-4be7-8f15-38225057d348",
+      "status": "SUCCEEDED",
+      "inputs": {
+        "before_image_id": 1,
+        "after_image_id": 3,
+        "model_id": 6
+      }
+    },
+    {
+      "time": 1797837764277,
+      "url": "/api/change-results",
+      "s": 202,
+      "m": "POST",
+      "result_id": 4,
+      "request_id": "9cdc81fc-fe99-4070-9a58-f0057af794d7",
+      "status": "PROCESSING",
+      "inputs": {
+        "before_image_id": 5,
+        "after_image_id": 7,
+        "model_id": 6
+      }
+    },
+    {
+      "time": 1797837803778,
+      "url": "/api/change-results/history/1",
+      "s": 200,
+      "m": "GET",
+      "result_id": 1,
+      "request_id": "a8b7c695-67dc-4a14-99b4-9021fb7de60d",
+      "status": "SUCCEEDED",
+      "inputs": {
+        "before_image_id": 1,
+        "after_image_id": 3,
+        "model_id": 6
+      }
+    },
+    {
+      "time": 1797837806567,
+      "url": "/api/change-results/9cdc81fc-fe99-4070-9a58-f0057af794d7",
+      "s": 200,
+      "m": "GET",
+      "result_id": 4,
+      "request_id": "9cdc81fc-fe99-4070-9a58-f0057af794d7",
+      "status": "SUCCEEDED",
+      "inputs": {
+        "before_image_id": 5,
+        "after_image_id": 7,
+        "model_id": 6
+      }
+    },
+    {
+      "time": 1797837810311,
+      "url": "/api/change-results",
+      "s": 202,
+      "m": "POST",
+      "result_id": 5,
+      "request_id": "4628846b-80ed-497a-bcaf-58f88e023063",
+      "status": "PROCESSING",
+      "inputs": {
+        "before_image_id": 1,
+        "after_image_id": 7,
+        "model_id": 2
+      }
+    },
+    {
+      "time": 1797837816356,
+      "url": "/api/change-results/4628846b-80ed-497a-bcaf-58f88e023063",
+      "s": 422,
+      "m": "GET",
+      "request_id": "4628846b-80ed-497a-bcaf-58f88e023063",
+      "status": "FAILED",
+      "error_code": "IDENTIFICATION_EXECUTION_FAILED",
+      "retryable": true
+    },
+    {
+      "time": 1797837852751,
+      "url": "/api/change-results",
+      "s": 202,
+      "m": "POST",
+      "result_id": 6,
+      "request_id": "c3974b3a-f5bf-4609-8e03-e9b77ddd7be3",
+      "status": "PROCESSING",
+      "inputs": {
+        "before_image_id": 1,
+        "after_image_id": 3,
+        "model_id": 2
+      }
+    },
+    {
+      "time": 1797837858897,
+      "url": "/api/change-results/c3974b3a-f5bf-4609-8e03-e9b77ddd7be3",
+      "s": 422,
+      "m": "GET",
+      "request_id": "c3974b3a-f5bf-4609-8e03-e9b77ddd7be3",
+      "status": "FAILED",
+      "error_code": "IDENTIFICATION_EXECUTION_FAILED",
+      "retryable": true
+    },
+    {
+      "time": 1797837859839,
+      "url": "/api/change-results/c3974b3a-f5bf-4609-8e03-e9b77ddd7be3/retry",
+      "s": 202,
+      "m": "POST",
+      "result_id": 7,
+      "request_id": "3e2c6e55-54ff-4d02-b98c-c00685b0a36e",
+      "status": "PROCESSING",
+      "inputs": {
+        "before_image_id": 1,
+        "after_image_id": 3,
+        "model_id": 2
+      }
+    },
+    {
+      "time": 1797837875968,
+      "url": "/api/change-results/3e2c6e55-54ff-4d02-b98c-c00685b0a36e",
+      "s": 200,
+      "m": "GET",
+      "result_id": 7,
+      "request_id": "3e2c6e55-54ff-4d02-b98c-c00685b0a36e",
+      "status": "SUCCEEDED",
+      "inputs": {
+        "before_image_id": 1,
+        "after_image_id": 3,
+        "model_id": 2
+      }
+    },
+    {
+      "time": 1797837898394,
+      "url": "/api/binary-change-tasks",
+      "s": 202,
+      "m": "POST",
+      "task_id": "f2689a7a3d9c4d1396d8d3d7117f7cb4",
+      "status": "QUEUED",
+      "model_version_id": 35
+    },
+    {
+      "time": 1797837902913,
+      "url": "/api/models/upload",
+      "s": 200,
+      "m": "POST",
+      "status": "UPLOADING",
+      "model_id": 6,
+      "version_id": 36,
+      "version": "1.0.1"
+    },
+    {
+      "time": 1797837923385,
+      "url": "/api/models/6/versions/36/production",
+      "s": 200,
+      "m": "POST",
+      "production_version_id": 36
+    },
+    {
+      "time": 1797837926477,
+      "url": "/api/models/upload",
+      "s": 200,
+      "m": "POST",
+      "status": "UPLOADING",
+      "model_id": 7,
+      "version_id": 37,
+      "version": "1.0.0"
+    },
+    {
+      "time": 1797837947267,
+      "url": "/api/models/7/versions/37/production",
+      "s": 200,
+      "m": "POST",
+      "production_version_id": 37
+    },
+    {
+      "time": 1797837952858,
+      "url": "/api/change-results/history/1",
+      "s": 200,
+      "m": "GET",
+      "result_id": 1,
+      "request_id": "a8b7c695-67dc-4a14-99b4-9021fb7de60d",
+      "status": "SUCCEEDED",
+      "inputs": {
+        "before_image_id": 1,
+        "after_image_id": 3,
+        "model_id": 6
+      }
+    },
+    {
+      "time": 1797837981983,
+      "url": "/api/binary-change-tasks",
+      "s": 202,
+      "m": "POST",
+      "task_id": "5b5dd9dcd4c54ca49b07f6bfe686cd02",
+      "status": "QUEUED",
+      "model_version_id": 37
+    },
+    {
+      "time": 1797838081201,
+      "url": "/api/binary-change-tasks",
+      "s": 202,
+      "m": "POST",
+      "task_id": "590e0d34e133415f9bb26cd84af3798f",
+      "status": "QUEUED",
+      "model_version_id": 37
+    },
+    {
+      "time": 1797838086551,
+      "url": "/api/binary-change-tasks/08a6a654baf0493c93f7f2f9d404b20d/result",
+      "s": 409,
+      "m": "GET"
+    },
+    {
+      "time": 1797838106337,
+      "url": "/api/identification-results",
+      "s": 202,
+      "m": "POST",
+      "result_id": "fe7ad85030574ef4b9a24c16a4ebf923",
+      "status": "PROCESSING"
+    }
+  ],
+  "files": {
+    "1840b15081724a4baf1d8f3ae11d6acd-classes_path.tif": {
+      "bytes": 7894,
+      "sha256": "94346d424ce83aa9007e5d67ec2d2ee761440f6fba9aaf36b6d7c934a7b7f0e6"
+    },
+    "1840b15081724a4baf1d8f3ae11d6acd-valid_mask_path.tif": {
+      "bytes": 806,
+      "sha256": "c69b95b42d4931a8d1106387b205f68d59276d3e01d4e15aea04f5177727ebf1"
+    },
+    "1baac1de865c4fe28bdb5fbbadc71d68-classes_path.tif": {
+      "bytes": 7070,
+      "sha256": "cae84f7c5d8bfc41b58485f9049706f1bf86abfac94a2c79f0030a19f84b5b38"
+    },
+    "1baac1de865c4fe28bdb5fbbadc71d68-valid_mask_path.tif": {
+      "bytes": 806,
+      "sha256": "c69b95b42d4931a8d1106387b205f68d59276d3e01d4e15aea04f5177727ebf1"
+    },
+    "1d55c0ac257a4daea33f87ebb5a17391-classes_path.tif": {
+      "bytes": 17020,
+      "sha256": "0ed61b66f6a3469215cc44552f01c66f596da0049b5348d8968503170c185783"
+    },
+    "1d55c0ac257a4daea33f87ebb5a17391-valid_mask_path.tif": {
+      "bytes": 1768,
+      "sha256": "45eb2d6028f85bb6511d948dcec27bfda82455c31063411cabedfec2bf839803"
+    },
+    "309fc6d8f7364de0ab20d182d4b1853d-classes_path.tif": {
+      "bytes": 10226,
+      "sha256": "044d2e20db3f3698ad10a43c2782c71f10c343bfd43c33d07700fc8a221cd1be"
+    },
+    "309fc6d8f7364de0ab20d182d4b1853d-valid_mask_path.tif": {
+      "bytes": 1768,
+      "sha256": "cf0e15ce8e6d1cb0284f07defd9e185b48c94b52ab163c6c4e7dbad386bd23c6"
+    },
+    "9b6348fbc9074a4296f5453ca05fb60e-classes_path.tif": {
+      "bytes": 7016,
+      "sha256": "4a0c558b382f5f7b025e937ebf282fdae4c696fd92f4bde1d8421b3ebe3b25be"
+    },
+    "9b6348fbc9074a4296f5453ca05fb60e-valid_mask_path.tif": {
+      "bytes": 806,
+      "sha256": "4de6ea20baf0d7e8fb620cb926c9f7db7b3e118d7d31664bf69844d416efc782"
+    },
+    "A53.tif": {
+      "bytes": 787484,
+      "sha256": "3f0bafaf3c276453d9e86e0fb8e7c3c40a0155e8d45bb5781fe5b620a7173c5a"
+    },
+    "B53.tif": {
+      "bytes": 1230194,
+      "sha256": "16469b4279fc066c66149802be71467033128a813e2c5dd8f7e1599b25a8daaf"
+    },
+    "binary.gpkg": {
+      "bytes": 131072,
+      "sha256": "edea171e94d242c0f07aa373fe03e16bf148eab769f080711dc19f84108a9761"
+    },
+    "binary.pdf": {
+      "bytes": 1441539,
+      "sha256": "0bbdd8b235dc13e7a9b26e1e370cc5c9760bf4e524be476c0e9bad11202caa4b"
+    },
+    "binary.tif": {
+      "bytes": 262758,
+      "sha256": "cea39e1dbfcb3b8780ad19a0e59dc73c59c5765a2e2809c203e719da41e79dfe"
+    },
+    "C53.tif": {
+      "bytes": 787484,
+      "sha256": "80e3a387e39e75aefe6d2645590df43e58d7007875b73e285840afa0718c727a"
+    },
+    "d0d136f846aa45099981906e4f8e5a09-classes_path.tif": {
+      "bytes": 10478,
+      "sha256": "38f38939c6c30c9c0ff20c5e56ee94dbd50fdcefede0986affa13b04aaf7ba92"
+    },
+    "d0d136f846aa45099981906e4f8e5a09-valid_mask_path.tif": {
+      "bytes": 1768,
+      "sha256": "45eb2d6028f85bb6511d948dcec27bfda82455c31063411cabedfec2bf839803"
+    },
+    "D53.tif": {
+      "bytes": 1230194,
+      "sha256": "7d73d288694d32db6ce0689a6a4960d587a287334a2f39201fe1946ac9cbc821"
+    },
+    "E53.tif": {
+      "bytes": 787484,
+      "sha256": "e4f0102061e7f74a42b9a66dd82f3af442f2970b017013cc561e5c24b07d7046"
+    },
+    "example.zip": {
+      "bytes": 9695717,
+      "sha256": "b046f010311e8fab61d933ff4fc29231802d3407e4dcd130a74aae3e512f3077"
+    },
+    "fe7ad85030574ef4b9a24c16a4ebf923-classes_path.tif": {
+      "bytes": 7499,
+      "sha256": "80aefbfd4d5e4e362a050cae2749e2e4b6b44be5a65667b570a6541e8c2f3d6b"
+    },
+    "fe7ad85030574ef4b9a24c16a4ebf923-valid_mask_path.tif": {
+      "bytes": 806,
+      "sha256": "c69b95b42d4931a8d1106387b205f68d59276d3e01d4e15aea04f5177727ebf1"
+    },
+    "matrix.gpkg": {
+      "bytes": 421888,
+      "sha256": "846a0de695b558b71dfd9aefe09bfcb1249441a544d5cb120bbce6b67f529afe"
+    },
+    "matrix.json": {
+      "bytes": 6705,
+      "sha256": "34f26875099737d0110fadd96849ad26a8db13a68cf46d7f5506b51612e55146"
+    },
+    "matrix.pdf": {
+      "bytes": 1511119,
+      "sha256": "d224b8c4752d71b940afb35516a648e9d917a414c537ed96d28aa700d92f2e82"
+    },
+    "matrix.png": {
+      "bytes": 17273,
+      "sha256": "a457e21361e27950e83232d3fb156cdd922fe0c0edc785d0006a9c0d98790792"
+    },
+    "matrix.tif": {
+      "bytes": 11944,
+      "sha256": "40409719616e9b8eac2ee24552dadb1a1d0cf886143d00573c49ca85af5d3925"
+    },
+    "matrix.zip": {
+      "bytes": 29735,
+      "sha256": "e897ce8392a9fe1541cb0cb3c4afb5ff544eaac1579e5ef2b344a75abf948f67"
+    },
+    "post-binary.pdf": {
+      "bytes": 1441539,
+      "sha256": "07ebf6c8935cbfc1a5c1626c7976ed302aceba4ff96b1e2cea4d4df80ce28548"
+    },
+    "post-binary.tif": {
+      "bytes": 262758,
+      "sha256": "cea39e1dbfcb3b8780ad19a0e59dc73c59c5765a2e2809c203e719da41e79dfe"
+    },
+    "post-matrix.pdf": {
+      "bytes": 1511120,
+      "sha256": "11052ad650607f93feef37ee762689719c811c8644a7ca0980696b027890f190"
+    },
+    "post-matrix.zip": {
+      "bytes": 29735,
+      "sha256": "e897ce8392a9fe1541cb0cb3c4afb5ff544eaac1579e5ef2b344a75abf948f67"
+    },
+    "post-single.gpkg": {
+      "bytes": 299008,
+      "sha256": "ff45ca7ae4f60eeefb38d85b8ccaa6379256a43c2e57e5dd4f71b732bb211b04"
+    },
+    "pre-binary.pdf": {
+      "bytes": 1441539,
+      "sha256": "ef08cb379e09ee2a493f0e246965bc44deb57e79392eb556b5b9eb0a3395f77a"
+    },
+    "pre-binary.tif": {
+      "bytes": 262758,
+      "sha256": "cea39e1dbfcb3b8780ad19a0e59dc73c59c5765a2e2809c203e719da41e79dfe"
+    },
+    "pre-matrix.pdf": {
+      "bytes": 1511118,
+      "sha256": "d4a1ab5f267e436f36d92e6293958b988c2e1d6c0847571db01929e122f7ce60"
+    },
+    "pre-matrix.zip": {
+      "bytes": 29735,
+      "sha256": "e897ce8392a9fe1541cb0cb3c4afb5ff544eaac1579e5ef2b344a75abf948f67"
+    },
+    "pre-single.gpkg": {
+      "bytes": 299008,
+      "sha256": "b86ee4ad11076f0df141eab1eb19d7b6a842a813069c099d7ffad56536f79bb6"
+    },
+    "restored-binary.tif": {
+      "bytes": 262758,
+      "sha256": "cea39e1dbfcb3b8780ad19a0e59dc73c59c5765a2e2809c203e719da41e79dfe"
+    },
+    "single.gpkg": {
+      "bytes": 299008,
+      "sha256": "2f3ec7aa71a208c3e030bed37c6cbfb723320d518474b2be15d7402e031de42d"
+    },
+    "switched.tif": {
+      "bytes": 262758,
+      "sha256": "cea39e1dbfcb3b8780ad19a0e59dc73c59c5765a2e2809c203e719da41e79dfe"
+    },
+    "switchedSingle.gpkg": {
+      "bytes": 319488,
+      "sha256": "eaa89796cb8924755ea00246ccfd8f14fef7101f1d97475f59bff0fa8265eb99"
+    }
+  }
+}

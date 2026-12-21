@@ -1,0 +1,276 @@
+"""Model catalog, immutable version and production lifecycle rules."""
+import asyncio
+import logging
+import re
+from collections.abc import Sequence
+from typing import BinaryIO
+
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from crud.model import builds, catalog
+from models.system_models import SystemModel, SystemModelVersion
+from schemas.model.contracts import MLModelUpdateRequest
+from services.model.packages import ModelPackage, parse_model_package
+from services.model.storage import ModelAssetStore
+
+
+class ModelNotFound(LookupError):
+    pass
+
+
+class ModelConflict(ValueError):
+    pass
+
+
+class ModelTypeMismatch(ValueError):
+    pass
+
+
+class ModelDeletionBlocked(Exception):
+    def __init__(self, message: str, versions: list[dict]):
+        super().__init__(message)
+        self.versions = versions
+
+
+async def update_model_metadata(db: AsyncSession, model_id: int, metadata: MLModelUpdateRequest) -> None:
+    if not await catalog.update_model_metadata(db, model_id, metadata):
+        raise ModelNotFound("模型不存在")
+    await db.commit()
+
+
+async def _check_model_deletion(db: AsyncSession, versions: Sequence[SystemModelVersion], viewer_id: int) -> None:
+    version_ids = [version.id for version in versions]
+    processing = {version.id for version in versions if version.status in ("UPLOADING", "BUILDING", "VALIDATING")}
+    unfinished = await builds.count_unfinished_attempts(db, version_ids)
+    references = await catalog.list_model_version_references(db, version_ids, viewer_id)
+    if processing:
+        message = "模型仍有待构建、构建中或验证中的版本，请等待处理完成后再删除"
+    elif unfinished:
+        message = "模型仍有未清理的运行任务，请先恢复 Worker 完成清理"
+    elif references:
+        message = "模型仍被历史结果或任务引用，不能删除"
+    else:
+        return
+
+    accounts_by_version: dict[int, dict[str, dict]] = {}
+    for version_id, scope, record_type, status, count in references:
+        by_scope = accounts_by_version.setdefault(version_id, {})
+        account = by_scope.setdefault(scope, {"scope": scope, "records": []})
+        record = {"record_type": record_type, "count": count}
+        if status is not None:
+            record["status"] = status
+        account["records"].append(record)
+
+    details = []
+    for version in versions:
+        system_records = []
+        if version.id in processing:
+            system_records.append({"record_type": "version_processing", "count": 1})
+        elif version.id in unfinished:
+            system_records.append({"record_type": "build_cleanup_pending", "count": unfinished[version.id]})
+        accounts = list(accounts_by_version.get(version.id, {}).values())
+        if accounts or system_records:
+            details.append({
+                "version_id": version.id, "version": version.version,
+                "accounts": accounts, "system_records": system_records,
+            })
+    raise ModelDeletionBlocked(message, details)
+
+
+async def delete_registered_model(db: AsyncSession, model_id: int, store: ModelAssetStore, viewer_id: int) -> bool:
+    """Delete an idle catalog entry; return whether private asset cleanup remains.
+
+    Lock model then versions, matching upload/publication. Worker claims and
+    retries also lock versions, so their status cannot change under this check.
+    Files are removed only after a positively acknowledged database commit.
+    """
+    try:
+        model = await catalog.lock_system_model(db, model_id)
+        if model is None:
+            raise ModelNotFound("模型不存在或已删除")
+        versions = await catalog.list_model_versions(db, model_id, lock=True)
+        await _check_model_deletion(db, versions, viewer_id)
+        version_ids = [version.id for version in versions]
+        storage_keys = [version.storage_key for version in versions if version.storage_key is not None]
+        await catalog.delete_catalog_entry(db, model, version_ids)
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        if getattr(exc.orig, "sqlstate", None) == "23503":
+            raise ModelConflict("模型或版本仍被历史结果或其他记录引用，不能删除") from exc
+        raise
+    except BaseException:
+        await db.rollback()
+        raise
+
+    cleanup_pending = False
+    for key in storage_keys:
+        try:
+            await asyncio.to_thread(store.remove, key)
+        except Exception:
+            # The registry deletion is already durable. Report partial cleanup
+            # and retain its opaque key for operations; never report full success.
+            cleanup_pending = True
+            logging.getLogger(__name__).exception("模型 %s 已删除，资产待清理：%s", model_id, key)
+    return cleanup_pending
+
+
+async def receive_uploaded_model(
+    db: AsyncSession, source: BinaryIO, store: ModelAssetStore, *,
+    model_id: int | None, metadata: MLModelUpdateRequest | None,
+) -> SystemModelVersion:
+    package = await asyncio.to_thread(parse_model_package, source)
+    try:
+        return await receive_model_version(db, package, store, model_id=model_id, metadata=metadata)
+    finally:
+        await asyncio.to_thread(package.close)
+
+
+async def receive_model_version(
+    db: AsyncSession, package: ModelPackage, store: ModelAssetStore, *,
+    model_id: int | None, metadata: MLModelUpdateRequest | None,
+) -> SystemModelVersion:
+    storage_key = None
+    committed = False
+    commit_started = False
+    model: SystemModel | None
+    try:
+        if model_id is None:
+            if metadata is None:
+                raise ValueError("新模型需要目录信息")
+            model = SystemModel(**metadata.model_dump(), model_type=package.manifest.model_type)
+            await catalog.create_system_model(db, model)
+        else:
+            model = await catalog.lock_system_model(db, model_id)
+            if model is None:
+                raise ModelNotFound("模型不存在")
+            if model.model_type != package.manifest.model_type:
+                raise ModelTypeMismatch("模型包类型与已有模型不一致")
+        if await catalog.has_model_version(db, model.id, package.manifest.version):
+            raise ModelConflict("该模型版本号已存在，请使用新版本号")
+        manifest = package.manifest
+        version = SystemModelVersion(
+            model_id=model.id, version=manifest.version, status="UPLOADING",
+            framework=f"{manifest.framework.name} {manifest.framework.version}",
+            input_description=f"{'单幅' if manifest.inputs == 1 else '成对'} GeoTIFF；{len(manifest.input_bands)} 波段",
+            input_bands=manifest.input_bands, resource_requirements=manifest.resources.model_dump(),
+            code_config_sha256=package.code_config_sha256, weight_sha256=package.weight_sha256,
+            package_sha256=package.package_sha256, manifest_sha256=package.manifest_sha256,
+            dependency_sha256=package.dependency_sha256, manifest=manifest.model_dump(mode="json"),
+            asset_index=[{"path": asset.path, "sha256": asset.sha256, "size": asset.size, "kind": asset.kind} for asset in package.assets],
+        )
+        # Publish the isolated namespace before the INSERT; a failed transaction
+        # removes only its own files. No model code is loaded or run here.
+        publish = asyncio.create_task(asyncio.to_thread(store.put, package.assets))
+        try:
+            storage_key = await asyncio.shield(publish)
+        except asyncio.CancelledError:
+            # Cancelling an awaiting request cannot stop a filesystem thread.
+            # Wait for publication before the rollback removes its namespace.
+            storage_key = await publish
+            raise
+        version.storage_key = storage_key
+        await catalog.create_system_model_version(db, version)
+        commit_started = True
+        commit = asyncio.create_task(db.commit())
+        try:
+            await asyncio.shield(commit)
+            committed = True
+        except asyncio.CancelledError:
+            # A COMMIT already sent to PostgreSQL may succeed after the client
+            # disconnects. Keep its published assets when that commit succeeds.
+            await commit
+            committed = True
+            raise
+        return version
+    except BaseException as exc:
+        if not committed:
+            await db.rollback()
+            # Once COMMIT starts, a lost acknowledgement can look like failure
+            # although the row is durable. Retain assets in that uncertain case;
+            # an unreferenced namespace is safer than deleting live model data.
+            if storage_key is not None and not commit_started:
+                await asyncio.to_thread(store.remove, storage_key)
+        if isinstance(exc, IntegrityError) and getattr(exc.orig, "sqlstate", None) == "23505":
+            raise ModelConflict("该模型版本号已存在，请使用新版本号") from exc
+        raise
+
+
+async def complete_model_validation(
+    db: AsyncSession, version_id: int, *, expected_package_sha256: str, image_digest: str,
+) -> SystemModelVersion:
+    """Trusted worker-only Python boundary, deliberately absent from HTTP routes.
+
+    A result is accepted only for the immutable package currently VALIDATING;
+    retrying a stale or forged HTTP result cannot publish a version.
+    """
+    if not re.fullmatch(r"sha256:[a-f0-9]{64}", image_digest):
+        raise ValueError("需要有效的运行环境镜像摘要")
+    records = await catalog.lock_version_for_publication(db, version_id)
+    if records is None:
+        raise ValueError("模型版本不存在")
+    model, version = records
+    if (version.status != "VALIDATING" or version.package_sha256 is None
+            or version.package_sha256 != expected_package_sha256 or version.storage_key is None):
+        raise ValueError("只有对应不可变模型包的验证中版本可以接受验证成功结果")
+    version.image_digest = image_digest
+    version.status = "AVAILABLE"
+    if model.production_version_id is None:
+        model.production_version_id = version.id
+    commit = asyncio.create_task(db.commit())
+    try:
+        await asyncio.shield(commit)
+    except asyncio.CancelledError:
+        # Finish an already-sent COMMIT before Worker decides whether to record
+        # failure; the durable row may already be AVAILABLE.
+        await commit
+        raise
+    return version
+
+
+async def retry_model_validation(db: AsyncSession, model_id: int, version_id: int) -> str:
+    version = await catalog.get_model_version(db, model_id, version_id, lock=True)
+    if version is None:
+        raise ModelNotFound("模型版本不存在")
+    if version.status not in ("BUILD_FAILED", "VALIDATION_FAILED") or version.package_sha256 is None:
+        raise ModelConflict("只有构建或验证失败的不可变模型包可以重试")
+    if await builds.has_unfinished_attempt(db, version_id):
+        raise ModelConflict("上次容器或工作目录尚未清理，请先恢复 Worker")
+    version.status = "UPLOADING"
+    await db.commit()
+    return version.status
+
+
+async def _lock_model_version(
+    db: AsyncSession, model_id: int, version_id: int,
+) -> tuple[SystemModel, SystemModelVersion]:
+    # Submission uses the same model-first order, so it resolves an entire version switch.
+    model = await catalog.lock_system_model(db, model_id)
+    if model is None:
+        raise ModelNotFound("模型不存在")
+    version = await catalog.get_model_version(db, model_id, version_id, lock=True)
+    if version is None:
+        raise ModelNotFound("模型版本不存在")
+    return model, version
+
+
+async def publish_production_version(db: AsyncSession, model_id: int, version_id: int) -> int:
+    model, version = await _lock_model_version(db, model_id, version_id)
+    if (version.status != "AVAILABLE" or version.image_digest is None
+            or version.package_sha256 is None or version.manifest is None or version.storage_key is None):
+        raise ModelConflict("只有已验证且资产完整的可用版本可以设为生产版本")
+    model.production_version_id = version.id
+    await db.commit()
+    return version.id
+
+
+async def retire_model_version(db: AsyncSession, model_id: int, version_id: int) -> int | None:
+    model, version = await _lock_model_version(db, model_id, version_id)
+    if version.status not in ("AVAILABLE", "OFFLINE"):
+        raise ModelConflict("只有已验证的可用版本可以下线")
+    if model.production_version_id == version.id:
+        model.production_version_id = None
+    version.status = "OFFLINE"
+    await db.commit()
+    return model.production_version_id

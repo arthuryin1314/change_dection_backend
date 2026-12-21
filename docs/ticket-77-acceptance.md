@@ -17,10 +17,10 @@
 
 两个页面都调用 `GET /api/change-results/history/{result_id}/vector?format=gpkg|shp`，按当前账号检查已完成的结果。下载直接读取保存的 `transition.tif`。
 
-如需补算识别结果且推理 Worker 尚未运行，在后端另开终端，使用业务部署实际加载的批准配置启动。下面的配置路径沿用当前本机启动记录。已有进程时可继续使用。
+如需补算识别结果且推理 Worker 尚未运行，在后端根目录另开终端，激活 Web 环境后用正式推理配置启动。已有进程时可继续使用。
 
 ```powershell
-& 'E:/anaconda3/envs/change-detection-web/python.exe' -X utf8 -m inference_worker --env-file .env --config .tmp/inference-runtime-large.json
+python -X utf8 -m inference_worker --env-file .env --config model_worker/runtime-profiles.inference.json
 ```
 
 需要核对实际配置路径或排查模型是否可用时，参见 [#74 业务环境配置](ticket-74-acceptance.md#在业务环境做交付前检查)。

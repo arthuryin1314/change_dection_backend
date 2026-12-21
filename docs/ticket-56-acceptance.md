@@ -21,7 +21,7 @@ psql -h localhost -d change_detection -U postgres -v ON_ERROR_STOP=1 -f migratio
 
 ```powershell
 conda run --no-capture-output -n change-detection-web python -m pip install -r requirements-dev.txt
-conda run --no-capture-output -n change-detection-web python scripts/make_model_package_examples.py
+conda run --no-capture-output -n change-detection-web python tests/acceptance/make_model_package_examples.py
 ```
 
 文件生成在后端 `.tmp/ticket-56-packages/`，均是很小的合成文件，**只用于上传验收，不能通过模型运行验证或用于推理**。脚本会覆盖该目录中的同名示例 ZIP，不修改数据库。

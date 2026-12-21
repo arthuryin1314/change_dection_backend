@@ -1,0 +1,514 @@
+{
+  "run_utc": "2026-12-19T06:05:20.033980+00:00",
+  "versions": {
+    "head": "6d16de7604ab48ca89209cfb4d0ac2c83686bf1f",
+    "reference": "6d16de7604ab48ca89209cfb4d0ac2c83686bf1f",
+    "business_paths_changed_from_reference": []
+  },
+  "execution_command": "python scripts/verify_torch_free_backend.py tests/benchmark/performance_baseline.py -q -s",
+  "reproduction_command": "python scripts/verify_torch_free_backend.py --level postgres tests/benchmark/performance_baseline.py -q -s",
+  "warmups_per_case": 1,
+  "repeats_per_case": 5,
+  "environment": {
+    "system": "Windows",
+    "system_version": "10.0.26300",
+    "architecture": "AMD64",
+    "logical_cpus": 16,
+    "processor": "AMD64 Family 26 Model 68 Stepping 0, AuthenticAMD",
+    "python": "3.11.17",
+    "packages": {
+      "asyncpg": "0.32.0",
+      "fastapi": "0.162.0",
+      "httpx": "0.28.1",
+      "numpy": "2.4.6",
+      "pillow": "13.0.0",
+      "rasterio": "1.4.4",
+      "sqlalchemy": "2.1.6",
+      "uvicorn": "0.54.0"
+    },
+    "postgres": "15.13 (Debian 15.13-1.pgdg110+1)",
+    "postgis": "3.5.2",
+    "app_workers": 1,
+    "database": "disposable PostgreSQL/PostGIS",
+    "transport": "loopback HTTP"
+  },
+  "paths": {
+    "current": "/api/change-results/{request_id}/download.zip",
+    "history": "/api/change-results/history/{result_id}/download.zip"
+  },
+  "sample": {
+    "width": 8192,
+    "height": 8192,
+    "seed": 34,
+    "crs": "EPSG:6933",
+    "pixel_size_crs_units": 10,
+    "files": {
+      "legend.json": {
+        "bytes": 8870,
+        "sha256": "57a43584c27b30b02bea029ceb03f0e881a8e3fd208bd78e936ecfd526d17b13"
+      },
+      "transition.tif": {
+        "bytes": 43588425,
+        "sha256": "b1330670089565c12cc68ec3dd9d0807501ac794c2a628b5f06f82331d5f2a76"
+      },
+      "visualization.png": {
+        "bytes": 2327983,
+        "sha256": "470d875bdffc9edf8351004b76d8a05693fa5280048d9b5a1ea1a10ba29624ba"
+      }
+    }
+  },
+  "zip_concurrency": 2,
+  "probe_path": "/api/users/info",
+  "permission": "authenticated non-admin owner",
+  "other_user_download_http_status": {
+    "current": 404,
+    "history": 404
+  },
+  "leftover_temporary_archives": 0,
+  "samples": [
+    {
+      "entry": "current",
+      "warmup": true,
+      "iteration": 1,
+      "idle_probe": {
+        "response_ms": 17.866,
+        "http_status": 200,
+        "failure": null
+      },
+      "downloads": [
+        {
+          "start_offset_ms": 0.857,
+          "response_ms": 1760.356,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 766.718,
+          "compression_ms": 769.516
+        },
+        {
+          "start_offset_ms": 0.658,
+          "response_ms": 1755.371,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 7.473,
+          "compression_ms": 743.512
+        }
+      ],
+      "probe": {
+        "response_ms": 1530.559,
+        "http_status": 200,
+        "failure": null,
+        "start_offset_ms": 7.511,
+        "sent_during_compression": true
+      }
+    },
+    {
+      "entry": "history",
+      "warmup": true,
+      "iteration": 1,
+      "idle_probe": {
+        "response_ms": 4.527,
+        "http_status": 200,
+        "failure": null
+      },
+      "downloads": [
+        {
+          "start_offset_ms": 1.011,
+          "response_ms": 1857.793,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 821.704,
+          "compression_ms": 759.415
+        },
+        {
+          "start_offset_ms": 0.743,
+          "response_ms": 1853.662,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 5.968,
+          "compression_ms": 811.712
+        }
+      ],
+      "probe": {
+        "response_ms": 1578.757,
+        "http_status": 200,
+        "failure": null,
+        "start_offset_ms": 6.009,
+        "sent_during_compression": true
+      }
+    },
+    {
+      "entry": "current",
+      "warmup": false,
+      "iteration": 2,
+      "idle_probe": {
+        "response_ms": 4.579,
+        "http_status": 200,
+        "failure": null
+      },
+      "downloads": [
+        {
+          "start_offset_ms": 0.831,
+          "response_ms": 1885.802,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 797.94,
+          "compression_ms": 790.253
+        },
+        {
+          "start_offset_ms": 0.615,
+          "response_ms": 1886.807,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 7.02,
+          "compression_ms": 788.662
+        }
+      ],
+      "probe": {
+        "response_ms": 1585.688,
+        "http_status": 200,
+        "failure": null,
+        "start_offset_ms": 7.053,
+        "sent_during_compression": true
+      }
+    },
+    {
+      "entry": "history",
+      "warmup": false,
+      "iteration": 2,
+      "idle_probe": {
+        "response_ms": 4.61,
+        "http_status": 200,
+        "failure": null
+      },
+      "downloads": [
+        {
+          "start_offset_ms": 0.625,
+          "response_ms": 1853.516,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 778.44,
+          "compression_ms": 775.778
+        },
+        {
+          "start_offset_ms": 0.446,
+          "response_ms": 1850.144,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 5.961,
+          "compression_ms": 769.138
+        }
+      ],
+      "probe": {
+        "response_ms": 1552.115,
+        "http_status": 200,
+        "failure": null,
+        "start_offset_ms": 5.992,
+        "sent_during_compression": true
+      }
+    },
+    {
+      "entry": "current",
+      "warmup": false,
+      "iteration": 3,
+      "idle_probe": {
+        "response_ms": 4.02,
+        "http_status": 200,
+        "failure": null
+      },
+      "downloads": [
+        {
+          "start_offset_ms": 0.607,
+          "response_ms": 1753.217,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 757.809,
+          "compression_ms": 776.665
+        },
+        {
+          "start_offset_ms": 0.437,
+          "response_ms": 1752.639,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 6.777,
+          "compression_ms": 747.829
+        }
+      ],
+      "probe": {
+        "response_ms": 1531.411,
+        "http_status": 200,
+        "failure": null,
+        "start_offset_ms": 6.81,
+        "sent_during_compression": true
+      }
+    },
+    {
+      "entry": "history",
+      "warmup": false,
+      "iteration": 3,
+      "idle_probe": {
+        "response_ms": 4.507,
+        "http_status": 200,
+        "failure": null
+      },
+      "downloads": [
+        {
+          "start_offset_ms": 0.976,
+          "response_ms": 1749.606,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 782.043,
+          "compression_ms": 751.655
+        },
+        {
+          "start_offset_ms": 0.542,
+          "response_ms": 1749.433,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 6.153,
+          "compression_ms": 773.53
+        }
+      ],
+      "probe": {
+        "response_ms": 1531.871,
+        "http_status": 200,
+        "failure": null,
+        "start_offset_ms": 6.182,
+        "sent_during_compression": true
+      }
+    },
+    {
+      "entry": "current",
+      "warmup": false,
+      "iteration": 4,
+      "idle_probe": {
+        "response_ms": 4.577,
+        "http_status": 200,
+        "failure": null
+      },
+      "downloads": [
+        {
+          "start_offset_ms": 0.638,
+          "response_ms": 1721.71,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 773.277,
+          "compression_ms": 731.542
+        },
+        {
+          "start_offset_ms": 0.417,
+          "response_ms": 1721.207,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 6.404,
+          "compression_ms": 765.009
+        }
+      ],
+      "probe": {
+        "response_ms": 1503.104,
+        "http_status": 200,
+        "failure": null,
+        "start_offset_ms": 6.438,
+        "sent_during_compression": true
+      }
+    },
+    {
+      "entry": "history",
+      "warmup": false,
+      "iteration": 4,
+      "idle_probe": {
+        "response_ms": 4.319,
+        "http_status": 200,
+        "failure": null
+      },
+      "downloads": [
+        {
+          "start_offset_ms": 0.75,
+          "response_ms": 2086.057,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 1028.836,
+          "compression_ms": 760.877
+        },
+        {
+          "start_offset_ms": 0.529,
+          "response_ms": 2086.838,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 6.81,
+          "compression_ms": 1020.397
+        }
+      ],
+      "probe": {
+        "response_ms": 1787.668,
+        "http_status": 200,
+        "failure": null,
+        "start_offset_ms": 6.848,
+        "sent_during_compression": true
+      }
+    },
+    {
+      "entry": "current",
+      "warmup": false,
+      "iteration": 5,
+      "idle_probe": {
+        "response_ms": 4.202,
+        "http_status": 200,
+        "failure": null
+      },
+      "downloads": [
+        {
+          "start_offset_ms": 0.742,
+          "response_ms": 1749.472,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 6.918,
+          "compression_ms": 769.049
+        },
+        {
+          "start_offset_ms": 0.507,
+          "response_ms": 1748.691,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 777.655,
+          "compression_ms": 750.266
+        }
+      ],
+      "probe": {
+        "response_ms": 1525.298,
+        "http_status": 200,
+        "failure": null,
+        "start_offset_ms": 6.947,
+        "sent_during_compression": true
+      }
+    },
+    {
+      "entry": "history",
+      "warmup": false,
+      "iteration": 5,
+      "idle_probe": {
+        "response_ms": 4.398,
+        "http_status": 200,
+        "failure": null
+      },
+      "downloads": [
+        {
+          "start_offset_ms": 0.695,
+          "response_ms": 1838.39,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 780.241,
+          "compression_ms": 748.401
+        },
+        {
+          "start_offset_ms": 0.484,
+          "response_ms": 1837.262,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 5.958,
+          "compression_ms": 772.596
+        }
+      ],
+      "probe": {
+        "response_ms": 1527.483,
+        "http_status": 200,
+        "failure": null,
+        "start_offset_ms": 5.994,
+        "sent_during_compression": true
+      }
+    },
+    {
+      "entry": "current",
+      "warmup": false,
+      "iteration": 6,
+      "idle_probe": {
+        "response_ms": 4.281,
+        "http_status": 200,
+        "failure": null
+      },
+      "downloads": [
+        {
+          "start_offset_ms": 0.7,
+          "response_ms": 1743.733,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 762.704,
+          "compression_ms": 748.523
+        },
+        {
+          "start_offset_ms": 0.512,
+          "response_ms": 1743.789,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 5.981,
+          "compression_ms": 754.748
+        }
+      ],
+      "probe": {
+        "response_ms": 1509.808,
+        "http_status": 200,
+        "failure": null,
+        "start_offset_ms": 6.01,
+        "sent_during_compression": true
+      }
+    },
+    {
+      "entry": "history",
+      "warmup": false,
+      "iteration": 6,
+      "idle_probe": {
+        "response_ms": 4.504,
+        "http_status": 200,
+        "failure": null
+      },
+      "downloads": [
+        {
+          "start_offset_ms": 0.81,
+          "response_ms": 1760.982,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 740.444,
+          "compression_ms": 780.619
+        },
+        {
+          "start_offset_ms": 0.614,
+          "response_ms": 1761.052,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 6.487,
+          "compression_ms": 731.985
+        }
+      ],
+      "probe": {
+        "response_ms": 1520.655,
+        "http_status": 200,
+        "failure": null,
+        "start_offset_ms": 6.515,
+        "sent_during_compression": true
+      }
+    }
+  ]
+}

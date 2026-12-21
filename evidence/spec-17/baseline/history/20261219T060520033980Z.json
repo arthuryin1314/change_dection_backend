@@ -1,0 +1,497 @@
+{
+  "run_utc": "2026-12-19T06:05:20.033980+00:00",
+  "versions": {
+    "head": "6d16de7604ab48ca89209cfb4d0ac2c83686bf1f",
+    "reference": "6d16de7604ab48ca89209cfb4d0ac2c83686bf1f",
+    "business_paths_changed_from_reference": []
+  },
+  "execution_command": "python scripts/verify_torch_free_backend.py tests/benchmark/performance_baseline.py -q -s",
+  "reproduction_command": "python scripts/verify_torch_free_backend.py --level postgres tests/benchmark/performance_baseline.py -q -s",
+  "warmups_per_case": 1,
+  "repeats_per_case": 5,
+  "environment": {
+    "system": "Windows",
+    "system_version": "10.0.26300",
+    "architecture": "AMD64",
+    "logical_cpus": 16,
+    "processor": "AMD64 Family 26 Model 68 Stepping 0, AuthenticAMD",
+    "python": "3.11.17",
+    "packages": {
+      "asyncpg": "0.32.0",
+      "fastapi": "0.162.0",
+      "httpx": "0.28.1",
+      "numpy": "2.4.6",
+      "pillow": "13.0.0",
+      "rasterio": "1.4.4",
+      "sqlalchemy": "2.1.6",
+      "uvicorn": "0.54.0"
+    },
+    "postgres": "15.13 (Debian 15.13-1.pgdg110+1)",
+    "postgis": "3.5.2",
+    "app_workers": 1,
+    "database": "disposable PostgreSQL/PostGIS",
+    "transport": "loopback HTTP"
+  },
+  "path": "/api/identification-results/history",
+  "page": 1,
+  "permission": "two independently authenticated non-admin owners",
+  "rows_per_owner": 100,
+  "samples": [
+    {
+      "group": "same-version",
+      "page_size": 20,
+      "warmup": true,
+      "iteration": 1,
+      "http_status": 200,
+      "failure": null,
+      "response_ms": 49.748,
+      "returned_rows": 20,
+      "owner_total_rows": 100,
+      "versions": [
+        "1.0.0"
+      ],
+      "available_rows": 20,
+      "sql_statements": 43,
+      "model_statements": 40
+    },
+    {
+      "group": "same-version",
+      "page_size": 20,
+      "warmup": false,
+      "iteration": 2,
+      "http_status": 200,
+      "failure": null,
+      "response_ms": 26.851,
+      "returned_rows": 20,
+      "owner_total_rows": 100,
+      "versions": [
+        "1.0.0"
+      ],
+      "available_rows": 20,
+      "sql_statements": 43,
+      "model_statements": 40
+    },
+    {
+      "group": "same-version",
+      "page_size": 20,
+      "warmup": false,
+      "iteration": 3,
+      "http_status": 200,
+      "failure": null,
+      "response_ms": 24.868,
+      "returned_rows": 20,
+      "owner_total_rows": 100,
+      "versions": [
+        "1.0.0"
+      ],
+      "available_rows": 20,
+      "sql_statements": 43,
+      "model_statements": 40
+    },
+    {
+      "group": "same-version",
+      "page_size": 20,
+      "warmup": false,
+      "iteration": 4,
+      "http_status": 200,
+      "failure": null,
+      "response_ms": 25.617,
+      "returned_rows": 20,
+      "owner_total_rows": 100,
+      "versions": [
+        "1.0.0"
+      ],
+      "available_rows": 20,
+      "sql_statements": 43,
+      "model_statements": 40
+    },
+    {
+      "group": "same-version",
+      "page_size": 20,
+      "warmup": false,
+      "iteration": 5,
+      "http_status": 200,
+      "failure": null,
+      "response_ms": 25.432,
+      "returned_rows": 20,
+      "owner_total_rows": 100,
+      "versions": [
+        "1.0.0"
+      ],
+      "available_rows": 20,
+      "sql_statements": 43,
+      "model_statements": 40
+    },
+    {
+      "group": "same-version",
+      "page_size": 20,
+      "warmup": false,
+      "iteration": 6,
+      "http_status": 200,
+      "failure": null,
+      "response_ms": 25.034,
+      "returned_rows": 20,
+      "owner_total_rows": 100,
+      "versions": [
+        "1.0.0"
+      ],
+      "available_rows": 20,
+      "sql_statements": 43,
+      "model_statements": 40
+    },
+    {
+      "group": "same-version",
+      "page_size": 100,
+      "warmup": true,
+      "iteration": 1,
+      "http_status": 200,
+      "failure": null,
+      "response_ms": 113.902,
+      "returned_rows": 100,
+      "owner_total_rows": 100,
+      "versions": [
+        "1.0.0"
+      ],
+      "available_rows": 100,
+      "sql_statements": 203,
+      "model_statements": 200
+    },
+    {
+      "group": "same-version",
+      "page_size": 100,
+      "warmup": false,
+      "iteration": 2,
+      "http_status": 200,
+      "failure": null,
+      "response_ms": 113.057,
+      "returned_rows": 100,
+      "owner_total_rows": 100,
+      "versions": [
+        "1.0.0"
+      ],
+      "available_rows": 100,
+      "sql_statements": 203,
+      "model_statements": 200
+    },
+    {
+      "group": "same-version",
+      "page_size": 100,
+      "warmup": false,
+      "iteration": 3,
+      "http_status": 200,
+      "failure": null,
+      "response_ms": 118.2,
+      "returned_rows": 100,
+      "owner_total_rows": 100,
+      "versions": [
+        "1.0.0"
+      ],
+      "available_rows": 100,
+      "sql_statements": 203,
+      "model_statements": 200
+    },
+    {
+      "group": "same-version",
+      "page_size": 100,
+      "warmup": false,
+      "iteration": 4,
+      "http_status": 200,
+      "failure": null,
+      "response_ms": 122.563,
+      "returned_rows": 100,
+      "owner_total_rows": 100,
+      "versions": [
+        "1.0.0"
+      ],
+      "available_rows": 100,
+      "sql_statements": 203,
+      "model_statements": 200
+    },
+    {
+      "group": "same-version",
+      "page_size": 100,
+      "warmup": false,
+      "iteration": 5,
+      "http_status": 200,
+      "failure": null,
+      "response_ms": 124.121,
+      "returned_rows": 100,
+      "owner_total_rows": 100,
+      "versions": [
+        "1.0.0"
+      ],
+      "available_rows": 100,
+      "sql_statements": 203,
+      "model_statements": 200
+    },
+    {
+      "group": "same-version",
+      "page_size": 100,
+      "warmup": false,
+      "iteration": 6,
+      "http_status": 200,
+      "failure": null,
+      "response_ms": 128.271,
+      "returned_rows": 100,
+      "owner_total_rows": 100,
+      "versions": [
+        "1.0.0"
+      ],
+      "available_rows": 100,
+      "sql_statements": 203,
+      "model_statements": 200
+    },
+    {
+      "group": "mixed-versions",
+      "page_size": 20,
+      "warmup": true,
+      "iteration": 1,
+      "http_status": 200,
+      "failure": null,
+      "response_ms": 32.036,
+      "returned_rows": 20,
+      "owner_total_rows": 100,
+      "versions": [
+        "1.0.0",
+        "2.0.0",
+        "3.0.0",
+        "4.0.0",
+        "5.0.0"
+      ],
+      "available_rows": 4,
+      "sql_statements": 43,
+      "model_statements": 40
+    },
+    {
+      "group": "mixed-versions",
+      "page_size": 20,
+      "warmup": false,
+      "iteration": 2,
+      "http_status": 200,
+      "failure": null,
+      "response_ms": 28.49,
+      "returned_rows": 20,
+      "owner_total_rows": 100,
+      "versions": [
+        "1.0.0",
+        "2.0.0",
+        "3.0.0",
+        "4.0.0",
+        "5.0.0"
+      ],
+      "available_rows": 4,
+      "sql_statements": 43,
+      "model_statements": 40
+    },
+    {
+      "group": "mixed-versions",
+      "page_size": 20,
+      "warmup": false,
+      "iteration": 3,
+      "http_status": 200,
+      "failure": null,
+      "response_ms": 29.291,
+      "returned_rows": 20,
+      "owner_total_rows": 100,
+      "versions": [
+        "1.0.0",
+        "2.0.0",
+        "3.0.0",
+        "4.0.0",
+        "5.0.0"
+      ],
+      "available_rows": 4,
+      "sql_statements": 43,
+      "model_statements": 40
+    },
+    {
+      "group": "mixed-versions",
+      "page_size": 20,
+      "warmup": false,
+      "iteration": 4,
+      "http_status": 200,
+      "failure": null,
+      "response_ms": 28.027,
+      "returned_rows": 20,
+      "owner_total_rows": 100,
+      "versions": [
+        "1.0.0",
+        "2.0.0",
+        "3.0.0",
+        "4.0.0",
+        "5.0.0"
+      ],
+      "available_rows": 4,
+      "sql_statements": 43,
+      "model_statements": 40
+    },
+    {
+      "group": "mixed-versions",
+      "page_size": 20,
+      "warmup": false,
+      "iteration": 5,
+      "http_status": 200,
+      "failure": null,
+      "response_ms": 30.815,
+      "returned_rows": 20,
+      "owner_total_rows": 100,
+      "versions": [
+        "1.0.0",
+        "2.0.0",
+        "3.0.0",
+        "4.0.0",
+        "5.0.0"
+      ],
+      "available_rows": 4,
+      "sql_statements": 43,
+      "model_statements": 40
+    },
+    {
+      "group": "mixed-versions",
+      "page_size": 20,
+      "warmup": false,
+      "iteration": 6,
+      "http_status": 200,
+      "failure": null,
+      "response_ms": 31.623,
+      "returned_rows": 20,
+      "owner_total_rows": 100,
+      "versions": [
+        "1.0.0",
+        "2.0.0",
+        "3.0.0",
+        "4.0.0",
+        "5.0.0"
+      ],
+      "available_rows": 4,
+      "sql_statements": 43,
+      "model_statements": 40
+    },
+    {
+      "group": "mixed-versions",
+      "page_size": 100,
+      "warmup": true,
+      "iteration": 1,
+      "http_status": 200,
+      "failure": null,
+      "response_ms": 128.006,
+      "returned_rows": 100,
+      "owner_total_rows": 100,
+      "versions": [
+        "1.0.0",
+        "2.0.0",
+        "3.0.0",
+        "4.0.0",
+        "5.0.0"
+      ],
+      "available_rows": 20,
+      "sql_statements": 203,
+      "model_statements": 200
+    },
+    {
+      "group": "mixed-versions",
+      "page_size": 100,
+      "warmup": false,
+      "iteration": 2,
+      "http_status": 200,
+      "failure": null,
+      "response_ms": 125.352,
+      "returned_rows": 100,
+      "owner_total_rows": 100,
+      "versions": [
+        "1.0.0",
+        "2.0.0",
+        "3.0.0",
+        "4.0.0",
+        "5.0.0"
+      ],
+      "available_rows": 20,
+      "sql_statements": 203,
+      "model_statements": 200
+    },
+    {
+      "group": "mixed-versions",
+      "page_size": 100,
+      "warmup": false,
+      "iteration": 3,
+      "http_status": 200,
+      "failure": null,
+      "response_ms": 125.386,
+      "returned_rows": 100,
+      "owner_total_rows": 100,
+      "versions": [
+        "1.0.0",
+        "2.0.0",
+        "3.0.0",
+        "4.0.0",
+        "5.0.0"
+      ],
+      "available_rows": 20,
+      "sql_statements": 203,
+      "model_statements": 200
+    },
+    {
+      "group": "mixed-versions",
+      "page_size": 100,
+      "warmup": false,
+      "iteration": 4,
+      "http_status": 200,
+      "failure": null,
+      "response_ms": 117.735,
+      "returned_rows": 100,
+      "owner_total_rows": 100,
+      "versions": [
+        "1.0.0",
+        "2.0.0",
+        "3.0.0",
+        "4.0.0",
+        "5.0.0"
+      ],
+      "available_rows": 20,
+      "sql_statements": 203,
+      "model_statements": 200
+    },
+    {
+      "group": "mixed-versions",
+      "page_size": 100,
+      "warmup": false,
+      "iteration": 5,
+      "http_status": 200,
+      "failure": null,
+      "response_ms": 117.168,
+      "returned_rows": 100,
+      "owner_total_rows": 100,
+      "versions": [
+        "1.0.0",
+        "2.0.0",
+        "3.0.0",
+        "4.0.0",
+        "5.0.0"
+      ],
+      "available_rows": 20,
+      "sql_statements": 203,
+      "model_statements": 200
+    },
+    {
+      "group": "mixed-versions",
+      "page_size": 100,
+      "warmup": false,
+      "iteration": 6,
+      "http_status": 200,
+      "failure": null,
+      "response_ms": 111.264,
+      "returned_rows": 100,
+      "owner_total_rows": 100,
+      "versions": [
+        "1.0.0",
+        "2.0.0",
+        "3.0.0",
+        "4.0.0",
+        "5.0.0"
+      ],
+      "available_rows": 20,
+      "sql_statements": 203,
+      "model_statements": 200
+    }
+  ]
+}

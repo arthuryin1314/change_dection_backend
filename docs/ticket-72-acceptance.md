@@ -42,7 +42,7 @@ Open-CD GPU 专项通过 6 项，覆盖两个适配器的真实概率输出和�
 
    ```powershell
    $py = 'E:/anaconda3/envs/change-detection-web/python.exe'
-   & $py -X utf8 scripts/model_worker_acceptance.py --directory .tmp/ticket72-live --port 8172 serve
+   & $py -X utf8 tests/acceptance/model_worker_acceptance.py --directory .tmp/ticket72-live --port 8172 serve
    ```
 
 2. 在模型库找到已有的 `HANet` 和 `Changer`，各点「追加版本」，分别上传对应的 `1.1.0` 归档。
@@ -61,7 +61,7 @@ Open-CD GPU 专项通过 6 项，覆盖两个适配器的真实概率输出和�
 
    ```powershell
    $py = 'E:/anaconda3/envs/change-detection-web/python.exe'
-   & $py -X utf8 scripts/model_worker_acceptance.py --directory .tmp/ticket72-live --port 8172 stop
+   & $py -X utf8 tests/acceptance/model_worker_acceptance.py --directory .tmp/ticket72-live --port 8172 stop
    if ($LASTEXITCODE -ne 0) { throw '隔离后端停止失败' }
    ```
 
@@ -69,7 +69,7 @@ Open-CD GPU 专项通过 6 项，覆盖两个适配器的真实概率输出和�
 
    ```powershell
    $py = 'E:/anaconda3/envs/change-detection-web/python.exe'
-   & $py -X utf8 scripts/model_worker_acceptance.py --directory .tmp/ticket72-live --port 8172 check
+   & $py -X utf8 tests/acceptance/model_worker_acceptance.py --directory .tmp/ticket72-live --port 8172 check
    ```
 
 ## #74 交接
@@ -88,7 +88,9 @@ Open-CD GPU 专项通过 6 项，覆盖两个适配器的真实概率输出和�
 | `hanet-resolution-mask.tif`、`changer-resolution-mask.tif` | `f4a10690f274ff88118db22e603f95b326424e4977eeca2ebfb8350546236860` |
 | `hanet-partial-mask.tif`、`changer-partial-mask.tif` | `aae68dce89bd04b270e04a0681b8c16dc684f1cbfb20479b65dec7a4d56aae32` |
 
-本机业务推理 Worker 当前使用的 `.tmp/inference-runtime-large.json` 只有 `torch271-cu128`。#74 页面联验需要给该进程配置上述 Open-CD 批准镜像和依赖身份，并保留大图处理所需的超时。若验收需要非空变化矢量，请另准备含变化样本，或使用已知变化位置的受控样本验证矢量输出。
+#72 验收时，本机业务推理配置只有 `torch271-cu128`。当时 #74 页面联验还需要补入上述 Open-CD 批准镜像和依赖身份，并保留大图处理所需的超时。#42 的正式推理配置已包含该批准项，大图推理超时为 3600 秒。当前预检和启动命令见 [#74 业务环境交付前检查](ticket-74-acceptance.md#在业务环境做交付前检查)。
+
+若验收需要非空变化矢量，请另准备含变化样本，或使用已知变化位置的受控样本验证矢量输出。
 
 ### 复验命令
 

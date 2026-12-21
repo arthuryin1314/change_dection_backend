@@ -1,4 +1,6 @@
 """Docker runtime boundary; only the standalone worker uses this module."""
+import asyncio
+from collections.abc import Callable
 from contextlib import ExitStack
 import csv
 import hashlib
@@ -7,6 +9,7 @@ from pathlib import Path
 import platform
 import re
 import shutil
+import stat
 import subprocess
 import time
 
@@ -15,11 +18,12 @@ import rasterio
 from rasterio.transform import from_origin
 
 from model_worker.config import WorkerConfig
-from rs_runner import PAIRED_INPUT_FAILURES
+from rs_runner import INFERENCE_STARTED_MARKER, PAIRED_INPUT_FAILURES
 from rs_runner.alignment import (
     ALIGNMENT_CHECKS, ALIGNMENT_VALIDATION_FAILED, after_validity_on_first_grid, band_validity,
 )
-from utils.classification_storage import RasterGrid, crs_matches_grid
+from schemas.model.manifest import package_path
+from utils.gis.classification_storage import RasterGrid, crs_matches_grid
 
 
 class RuntimeFailure(Exception):
@@ -28,6 +32,36 @@ class RuntimeFailure(Exception):
         self.code = code
         self.logs = logs
         self.alignment_diagnostic = None
+
+
+async def run_blocking(function, *args, **kwargs):
+    task = asyncio.create_task(asyncio.to_thread(function, *args, **kwargs))
+    try:
+        return await asyncio.shield(task)
+    except asyncio.CancelledError:
+        # Keep DB/GPU ownership until the thread returns and cleanup can be confirmed.
+        try:
+            await task
+        except Exception:
+            pass
+        raise
+
+
+def materialize_assets(store, version, workspace):
+    model = workspace / "model"
+    model.mkdir(parents=True)
+    for asset in version.asset_index:
+        destination = model / package_path(asset["path"])
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        with store.open_asset(version.storage_key, asset["sha256"]) as source, destination.open("xb") as target:
+            digest = hashlib.sha256()
+            size = 0
+            while chunk := source.read(1024 * 1024):
+                target.write(chunk)
+                digest.update(chunk)
+                size += len(chunk)
+        if digest.hexdigest() != asset["sha256"] or size != asset["size"]:
+            raise RuntimeFailure("ASSET_CHANGED", "模型资产已改变，需要重新上传新版本")
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -122,7 +156,7 @@ class DockerRuntime:
         _command(["docker", "rm", "--force", name])
 
     def validate(self, manifest, image_digest, workspace, name, *, source_path=None, source_paths=None,
-                 cleanup_on_exit=True):
+                 cleanup_on_exit=True, on_inference_started: Callable[[], None] | None = None):
         config = self.config
         resources = manifest.resources
         if (resources.cpu_cores > config.max_cpu_cores or resources.memory_mb > config.max_memory_mb
@@ -133,8 +167,8 @@ class DockerRuntime:
         for directory in (input_dir, output_dir, runtime):
             directory.mkdir()
             directory.chmod(0o777 if directory == output_dir else 0o755)
-        for relative in ("rs_runner/__init__.py", "rs_runner/alignment.py", "schemas/model_manifest.py",
-                         "utils/classification_contract.py", "model_worker/container_entry.py"):
+        for relative in ("rs_runner/__init__.py", "rs_runner/alignment.py", "schemas/model/manifest.py",
+                         "schemas/model/classification.py", "model_worker/container_entry.py"):
             target = runtime / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / relative, target)
@@ -183,6 +217,8 @@ class DockerRuntime:
             options += ["--gpus", '"device=' + ",".join(devices) + '"', "--env", "NVIDIA_VISIBLE_DEVICES=" + ",".join(devices)]
         else:
             options += ["--env", "NVIDIA_VISIBLE_DEVICES=void"]
+        if on_inference_started is not None:
+            options += ["--env", "RS_REPORT_INFERENCE_STARTED=1"]
         options += ["--entrypoint", "python", image_digest, "-u", "/runtime/model_worker/container_entry.py"]
         _command(options)
         deadline = time.monotonic() + config.timeout_seconds
@@ -190,6 +226,15 @@ class DockerRuntime:
             _command(["docker", "start", name])
             while True:
                 state = json.loads(_command(["docker", "inspect", name]).stdout)[0]["State"]
+                if on_inference_started is not None:
+                    try:
+                        marker = (output_dir / INFERENCE_STARTED_MARKER).lstat()
+                    except FileNotFoundError:
+                        pass
+                    else:
+                        if stat.S_ISREG(marker.st_mode) and marker.st_size == 0:
+                            on_inference_started()
+                            on_inference_started = None
                 if not state["Running"]:
                     break
                 if time.monotonic() >= deadline:

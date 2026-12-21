@@ -1,0 +1,21 @@
+SKIPPED [14] tests\inference\test_inference_containers.py:86: 需要显式启用隔离 PostgreSQL 与真实 GPU 容器验收
+SKIPPED [2] tests\inference\test_inference_containers.py:105: 需要显式启用隔离 PostgreSQL 与真实 GPU 容器验收
+SKIPPED [4] tests\inference\test_standalone_workers.py:19: 需要显式启用隔离 PostgreSQL 与真实 GPU 容器验收
+SKIPPED [2] tests\model\test_external_model_package_containers.py:30: 需要显式启用隔离 PostgreSQL 与真实 GPU 容器验收
+SKIPPED [2] tests\model\test_external_model_package_containers.py:62: 需要显式启用隔离 PostgreSQL 与真实 GPU 容器验收
+SKIPPED [4] tests\model\test_external_model_package_containers.py:97: 需要显式启用隔离 PostgreSQL 与真实 GPU 容器验收
+SKIPPED [1] tests\model\test_external_model_packages.py:10: 需显式指定 build_deeplab_xception_package 生成的正式生产权重包
+SKIPPED [1] tests\model\test_external_model_packages.py:22: 需显式指定 build_lcd_net_package 生成的 LCD-Net 正式包
+SKIPPED [1] tests\model\test_external_model_packages.py:46: 需显式指定正式模型包：WORKER_HANET_PACKAGE
+SKIPPED [1] tests\model\test_external_model_packages.py:46: 需显式指定正式模型包：WORKER_CHANGER_PACKAGE
+SKIPPED [16] tests\model\test_model_worker_containers.py:14: 需要显式启用隔离 PostgreSQL 与真实 GPU 容器验收
+SKIPPED [1] tests\model\test_model_worker_containers.py:60: 需要显式启用隔离 PostgreSQL 与真实 GPU 容器验收
+SKIPPED [2] tests\model\test_model_worker_containers.py:84: 需要显式启用隔离 PostgreSQL 与真实 GPU 容器验收
+SKIPPED [2] tests\model\test_model_worker_containers.py:112: 需要显式启用隔离 PostgreSQL 与真实 GPU 容器验收
+1036 passed, 53 skipped, 1315 warnings in 554.97s (0:09:14)
+验收环境：通过
+隔离库准备：通过
+无 Torch Web 启停：通过
+迁移：通过
+pytest：通过
+隔离库清理：通过

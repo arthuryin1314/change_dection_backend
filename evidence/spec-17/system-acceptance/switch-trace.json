@@ -1,0 +1,686 @@
+{
+  "environment": [
+    {
+      "version": "PostgreSQL 15.13 (Debian 15.13-1.pgdg110+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 10.2.1-6) 10.2.1 20210110, 64-bit",
+      "postgis_version": "3.5 USE_GEOS=1 USE_PROJ=1 USE_STATS=1"
+    }
+  ],
+  "models": [
+    {
+      "id": 1,
+      "model_name": "EfficientViM53",
+      "production_version_id": 3
+    },
+    {
+      "id": 2,
+      "model_name": "LCD-Net53",
+      "production_version_id": 4
+    }
+  ],
+  "versions": [
+    {
+      "id": 1,
+      "model_id": 1,
+      "version": "1.0.2",
+      "status": "AVAILABLE",
+      "weight_sha256": "8ef9f5d515164e284956422097bb98b8707f6ea157391c5201ca1735271e6ffc",
+      "code_config_sha256": "2fca89eaa63cb432c3224d68c481896db8707c2af6ca687eed4e07a16266ef8f",
+      "image_digest": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7",
+      "manifest_sha256": "4b6abc0260f2c817b1323a6687681343b68cc15496b2e41c83c2a20112c2fbb7",
+      "package_sha256": "c9eb96a5ab942934c08662b46573bc5b1018fdb346669e3be8dd7fad46b4e84f",
+      "dependency_sha256": "1b945353377e56f997f9edb8b9b1ca1fb1cb49b4d874980b7bfe9490e7e43f24",
+      "assets_checked": 11,
+      "weight_file_sha256": "085eedf21076a3109220af60ec7680821455b31fd186ec9a9bc518cf83a8a3c1",
+      "weight_path": "weights/efficientvim_best.pth"
+    },
+    {
+      "id": 2,
+      "model_id": 2,
+      "version": "1.1.0",
+      "status": "AVAILABLE",
+      "weight_sha256": "9b87cb21c6f3be12ccc585812f812d5768e1768540d3111be406a31a1b2f894e",
+      "code_config_sha256": "2a1e8470dcfc11289c332c6dba7bfb17c546eaff39842016c789f000d75ff635",
+      "image_digest": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7",
+      "manifest_sha256": "242310badfcd4f345ff75a5ca43b03004a258c8b555a052509e41a3258060a60",
+      "package_sha256": "ba982cd8558c0faf5f4ffc0ee92b3e4d6f5b2d3bdf602f1718a77db46384a2c5",
+      "dependency_sha256": "9031c1a51ec82377fab3b67176ae74923fdfb130d5c97c7e8c201025aa72a9a9",
+      "assets_checked": 7,
+      "weight_file_sha256": "107cb9a00768bc70e3eafca89659150364f9570cfd35957b7bc34e87ecb4c6b6",
+      "weight_path": "weights/LCD_Net_best_iou.pth"
+    },
+    {
+      "id": 3,
+      "model_id": 1,
+      "version": "1.0.1",
+      "status": "AVAILABLE",
+      "weight_sha256": "8ef9f5d515164e284956422097bb98b8707f6ea157391c5201ca1735271e6ffc",
+      "code_config_sha256": "de4e3dde0b8a6a4ca622a6131a183ae677bffe54e0c7d34245ef3029eb424650",
+      "image_digest": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7",
+      "manifest_sha256": "349028811a9b1bee80a40f9dc5a80948c5dd6705f2e6ea36965643d037b61d89",
+      "package_sha256": "4de6f67ea297c4fabab4464286437f26da1473803c2383ca3347176736547858",
+      "dependency_sha256": "1b945353377e56f997f9edb8b9b1ca1fb1cb49b4d874980b7bfe9490e7e43f24",
+      "assets_checked": 11,
+      "weight_file_sha256": "085eedf21076a3109220af60ec7680821455b31fd186ec9a9bc518cf83a8a3c1",
+      "weight_path": "weights/efficientvim_best.pth"
+    },
+    {
+      "id": 4,
+      "model_id": 2,
+      "version": "1.0.0",
+      "status": "AVAILABLE",
+      "weight_sha256": "9b87cb21c6f3be12ccc585812f812d5768e1768540d3111be406a31a1b2f894e",
+      "code_config_sha256": "39d36eacbc2bc42a2e4f1a0e9717e321090e727f8765c94d35b2cb8dd8ae2b47",
+      "image_digest": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7",
+      "manifest_sha256": "4f09cb379778892845d61e525eef524debb4dc9098a382fe68021d1c248de649",
+      "package_sha256": "6d26643d3681c89c00f8c27fe5296903766ecc39e905e1ae026ecfc1f69080fb",
+      "dependency_sha256": "9031c1a51ec82377fab3b67176ae74923fdfb130d5c97c7e8c201025aa72a9a9",
+      "assets_checked": 6,
+      "weight_file_sha256": "107cb9a00768bc70e3eafca89659150364f9570cfd35957b7bc34e87ecb4c6b6",
+      "weight_path": "weights/LCD_Net_best_iou.pth"
+    }
+  ],
+  "attempts": [
+    {
+      "id": 1,
+      "version_id": 1,
+      "stage": "AVAILABLE",
+      "gpu": 1,
+      "valid_pixels": 62
+    },
+    {
+      "id": 2,
+      "version_id": 2,
+      "stage": "AVAILABLE",
+      "gpu": 1,
+      "valid_pixels": 44
+    },
+    {
+      "id": 3,
+      "version_id": 3,
+      "stage": "AVAILABLE",
+      "gpu": 1,
+      "valid_pixels": 62
+    },
+    {
+      "id": 4,
+      "version_id": 4,
+      "stage": "AVAILABLE",
+      "gpu": 1,
+      "valid_pixels": 61
+    }
+  ],
+  "jobs": [
+    {
+      "id": "6c253574c9674b65a442fca842fe3d14",
+      "result_id": "63b3064de9c542eb97292ec0588373fc",
+      "binary_result_id": null,
+      "version_id": 1,
+      "status": "SUCCEEDED",
+      "created_at": "2026-12-21 10:56:41.203475+00:00",
+      "started_at": "2026-12-21 10:56:42.959820+00:00",
+      "finished_at": "2026-12-21 10:56:59.865311+00:00"
+    },
+    {
+      "id": "c616e3628b044c958dbb2f646869d1e2",
+      "result_id": "97ff3816e8644271aee7f349ad96e3c7",
+      "binary_result_id": null,
+      "version_id": 1,
+      "status": "SUCCEEDED",
+      "created_at": "2026-12-21 10:57:53.886620+00:00",
+      "started_at": "2026-12-21 10:57:55.693059+00:00",
+      "finished_at": "2026-12-21 10:58:14.989568+00:00"
+    },
+    {
+      "id": "5d118c4e7dbd425c8d7f16b7277f24d9",
+      "result_id": null,
+      "binary_result_id": "38f782e7b5d24414881bf5f15f3473c1",
+      "version_id": 2,
+      "status": "SUCCEEDED",
+      "created_at": "2026-12-21 10:58:20.347880+00:00",
+      "started_at": "2026-12-21 10:58:22.137263+00:00",
+      "finished_at": "2026-12-21 10:58:40.770655+00:00"
+    },
+    {
+      "id": "a544d813298a42c888d8e12168a92418",
+      "result_id": null,
+      "binary_result_id": "8ffb2d1a2f5d4beda1fd64113b101363",
+      "version_id": 2,
+      "status": "SUCCEEDED",
+      "created_at": "2026-12-21 10:58:53.742757+00:00",
+      "started_at": "2026-12-21 10:59:49.920359+00:00",
+      "finished_at": "2026-12-21 11:00:08.002583+00:00"
+    },
+    {
+      "id": "183de2257fbe4140999fba684e432b1f",
+      "result_id": null,
+      "binary_result_id": "8c99d6c01293478580fe498e1b6fa076",
+      "version_id": 4,
+      "status": "SUCCEEDED",
+      "created_at": "2026-12-21 11:00:12.987690+00:00",
+      "started_at": "2026-12-21 11:00:14.778092+00:00",
+      "finished_at": "2026-12-21 11:00:33.009053+00:00"
+    },
+    {
+      "id": "230fafe106eb48ecb1d41f1060edc432",
+      "result_id": "04f75eac93a448179d81740ba5118afc",
+      "binary_result_id": null,
+      "version_id": 3,
+      "status": "SUCCEEDED",
+      "created_at": "2026-12-21 11:00:37.435707+00:00",
+      "started_at": "2026-12-21 11:00:39.192217+00:00",
+      "finished_at": "2026-12-21 11:00:55.897854+00:00"
+    }
+  ],
+  "bindings": [
+    {
+      "request_id": "5f4c4926-c401-4a0f-8563-092452f70049",
+      "change_result_id": 1,
+      "retry_of_request_id": null,
+      "before_source": "REUSED",
+      "after_source": "CREATED"
+    }
+  ],
+  "comparisons": [
+    {
+      "id": 1,
+      "before_result_id": "63b3064de9c542eb97292ec0588373fc",
+      "after_result_id": "97ff3816e8644271aee7f349ad96e3c7",
+      "status": "SUCCEEDED",
+      "model": {
+        "id": 1,
+        "name": "EfficientViM53",
+        "version": "1.0.2",
+        "version_id": 1
+      },
+      "common_valid_area_m2": 254398.74641395715,
+      "matrix_m2": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          56.985429082917705,
+          21092.588915799643,
+          257.9335213080697,
+          198.94917423730564,
+          8497.81820269551,
+          2505.3581300531373
+        ],
+        [
+          357.90835449280854,
+          308.9207728220542,
+          14490.269498267953,
+          0.0,
+          1480.620128634754,
+          4362.8822835540905
+        ],
+        [
+          0.0,
+          230.94074112723985,
+          0.0,
+          512.8686756151528,
+          893.7708108230853,
+          967.752291929032
+        ],
+        [
+          226.94152946290654,
+          1758.5480232835976,
+          2693.306224318679,
+          304.9217687803542,
+          52085.63272706334,
+          14000.409417784898
+        ],
+        [
+          251.93555106405853,
+          3378.13386656471,
+          53.986114001578684,
+          1598.5899733058393,
+          7986.948964221917,
+          113843.82532366253
+        ]
+      ],
+      "unchanged_pixel_count": 202077,
+      "nodata_pixel_count": 512,
+      "error_code": null
+    }
+  ],
+  "binary": [
+    {
+      "id": "38f782e7b5d24414881bf5f15f3473c1",
+      "model": {
+        "id": 2,
+        "name": "LCD-Net53",
+        "version_id": 2,
+        "version": "1.1.0",
+        "threshold": 0.5,
+        "package_sha256": "ba982cd8558c0faf5f4ffc0ee92b3e4d6f5b2d3bdf602f1718a77db46384a2c5",
+        "weight_sha256": "9b87cb21c6f3be12ccc585812f812d5768e1768540d3111be406a31a1b2f894e",
+        "code_config_sha256": "2a1e8470dcfc11289c332c6dba7bfb17c546eaff39842016c789f000d75ff635",
+        "image_digest": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7"
+      },
+      "artifact": {
+        "width": 512,
+        "height": 512,
+        "crs": "EPSG:4528",
+        "transform": [
+          1.0,
+          0.0,
+          40601732.5,
+          0.0,
+          -1.0,
+          3554276.5
+        ],
+        "nodata": 255,
+        "valid_pixels": 254464,
+        "sha256": "cea39e1dbfcb3b8780ad19a0e59dc73c59c5765a2e2809c203e719da41e79dfe",
+        "changed_pixels": 8270
+      }
+    },
+    {
+      "id": "8ffb2d1a2f5d4beda1fd64113b101363",
+      "model": {
+        "id": 2,
+        "name": "LCD-Net53",
+        "version_id": 2,
+        "version": "1.1.0",
+        "threshold": 0.5,
+        "package_sha256": "ba982cd8558c0faf5f4ffc0ee92b3e4d6f5b2d3bdf602f1718a77db46384a2c5",
+        "weight_sha256": "9b87cb21c6f3be12ccc585812f812d5768e1768540d3111be406a31a1b2f894e",
+        "code_config_sha256": "2a1e8470dcfc11289c332c6dba7bfb17c546eaff39842016c789f000d75ff635",
+        "image_digest": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7"
+      },
+      "artifact": {
+        "width": 512,
+        "height": 512,
+        "crs": "EPSG:4528",
+        "transform": [
+          1.0,
+          0.0,
+          40601782.5,
+          0.0,
+          -1.0,
+          3554276.5
+        ],
+        "nodata": 255,
+        "valid_pixels": 226304,
+        "sha256": "a49edb72bfcc4a08b9f2f5c4dec339f4ee37d1f208c63383f7e18c5215b9b9c9",
+        "changed_pixels": 7263
+      }
+    },
+    {
+      "id": "8c99d6c01293478580fe498e1b6fa076",
+      "model": {
+        "id": 2,
+        "name": "LCD-Net53",
+        "version_id": 4,
+        "version": "1.0.0",
+        "threshold": 0.5,
+        "package_sha256": "6d26643d3681c89c00f8c27fe5296903766ecc39e905e1ae026ecfc1f69080fb",
+        "weight_sha256": "9b87cb21c6f3be12ccc585812f812d5768e1768540d3111be406a31a1b2f894e",
+        "code_config_sha256": "39d36eacbc2bc42a2e4f1a0e9717e321090e727f8765c94d35b2cb8dd8ae2b47",
+        "image_digest": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7"
+      },
+      "artifact": {
+        "width": 512,
+        "height": 512,
+        "crs": "EPSG:4528",
+        "transform": [
+          1.0,
+          0.0,
+          40601732.5,
+          0.0,
+          -1.0,
+          3554276.5
+        ],
+        "nodata": 255,
+        "valid_pixels": 254464,
+        "sha256": "cea39e1dbfcb3b8780ad19a0e59dc73c59c5765a2e2809c203e719da41e79dfe",
+        "changed_pixels": 8270
+      }
+    }
+  ],
+  "single": [
+    {
+      "id": "63b3064de9c542eb97292ec0588373fc",
+      "source_image_id": 1,
+      "model": {
+        "id": 1,
+        "name": "EfficientViM53",
+        "version_id": 1,
+        "version": "1.0.2",
+        "image_digest": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7",
+        "code_config_sha256": "2fca89eaa63cb432c3224d68c481896db8707c2af6ca687eed4e07a16266ef8f",
+        "weight_sha256": "8ef9f5d515164e284956422097bb98b8707f6ea157391c5201ca1735271e6ffc",
+        "package_sha256": "c9eb96a5ab942934c08662b46573bc5b1018fdb346669e3be8dd7fad46b4e84f"
+      },
+      "status": "SUCCEEDED",
+      "class_area_m2": [
+        0.0,
+        33145.49661311164,
+        21000.60103777166,
+        3058.2169366730677,
+        71404.67421594531,
+        133467.79806225037
+      ]
+    },
+    {
+      "id": "97ff3816e8644271aee7f349ad96e3c7",
+      "source_image_id": 3,
+      "model": {
+        "id": 1,
+        "name": "EfficientViM53",
+        "version_id": 1,
+        "version": "1.0.2",
+        "image_digest": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7",
+        "code_config_sha256": "2fca89eaa63cb432c3224d68c481896db8707c2af6ca687eed4e07a16266ef8f",
+        "weight_sha256": "8ef9f5d515164e284956422097bb98b8707f6ea157391c5201ca1735271e6ffc",
+        "package_sha256": "c9eb96a5ab942934c08662b46573bc5b1018fdb346669e3be8dd7fad46b4e84f"
+      },
+      "status": "SUCCEEDED",
+      "class_area_m2": [
+        1343.6548696940595,
+        28521.960487651915,
+        18833.550413514437,
+        2625.886853402364,
+        74188.9545114068,
+        136562.76035655144
+      ]
+    },
+    {
+      "id": "04f75eac93a448179d81740ba5118afc",
+      "source_image_id": 1,
+      "model": {
+        "id": 1,
+        "name": "EfficientViM53",
+        "version_id": 3,
+        "version": "1.0.1",
+        "image_digest": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7",
+        "code_config_sha256": "de4e3dde0b8a6a4ca622a6131a183ae677bffe54e0c7d34245ef3029eb424650",
+        "weight_sha256": "8ef9f5d515164e284956422097bb98b8707f6ea157391c5201ca1735271e6ffc",
+        "package_sha256": "4de6f67ea297c4fabab4464286437f26da1473803c2383ca3347176736547858"
+      },
+      "status": "SUCCEEDED",
+      "class_area_m2": [
+        0.0,
+        32825.58055464748,
+        18012.368674850022,
+        3236.17145557206,
+        79902.49080169189,
+        128100.17537899062
+      ]
+    }
+  ],
+  "checks": {
+    "binary": {
+      "binary.tif": {
+        "changed": 8270,
+        "valid": 254464,
+        "version": "1.1.0",
+        "task": "38f782e7b5d24414881bf5f15f3473c1"
+      },
+      "pending.tif": {
+        "changed": 7263,
+        "valid": 226304,
+        "version": "1.1.0",
+        "task": "8ffb2d1a2f5d4beda1fd64113b101363"
+      },
+      "switched.tif": {
+        "changed": 8270,
+        "valid": 254464,
+        "version": "1.0.0",
+        "task": "8c99d6c01293478580fe498e1b6fa076"
+      }
+    },
+    "single_features": 76,
+    "verified_pdfs": 6
+  },
+  "switch_observations": [
+    {
+      "time": "2026-12-21T10:58:55.159011+00:00",
+      "models": [
+        {
+          "model_name": "EfficientViM53",
+          "production_version_id": 1,
+          "version": "1.0.2"
+        },
+        {
+          "model_name": "LCD-Net53",
+          "production_version_id": 2,
+          "version": "1.1.0"
+        }
+      ],
+      "pending": {
+        "id": "a544d813298a42c888d8e12168a92418",
+        "version_id": 2,
+        "status": "QUEUED",
+        "created_at": "2026-12-21 10:58:53.742757+00:00",
+        "started_at": null,
+        "finished_at": null,
+        "result_id": null,
+        "binary_result_id": "8ffb2d1a2f5d4beda1fd64113b101363"
+      }
+    },
+    {
+      "time": "2026-12-21T10:59:40.674360+00:00",
+      "models": [
+        {
+          "model_name": "EfficientViM53",
+          "production_version_id": 3,
+          "version": "1.0.1"
+        },
+        {
+          "model_name": "LCD-Net53",
+          "production_version_id": 4,
+          "version": "1.0.0"
+        }
+      ],
+      "pending": {
+        "id": "a544d813298a42c888d8e12168a92418",
+        "version_id": 2,
+        "status": "QUEUED",
+        "created_at": "2026-12-21 10:58:53.742757+00:00",
+        "started_at": null,
+        "finished_at": null,
+        "result_id": null,
+        "binary_result_id": "8ffb2d1a2f5d4beda1fd64113b101363"
+      }
+    },
+    {
+      "time": "2026-12-21T11:00:11.933643+00:00",
+      "models": [
+        {
+          "model_name": "EfficientViM53",
+          "production_version_id": 3,
+          "version": "1.0.1"
+        },
+        {
+          "model_name": "LCD-Net53",
+          "production_version_id": 4,
+          "version": "1.0.0"
+        }
+      ],
+      "pending": {
+        "id": "a544d813298a42c888d8e12168a92418",
+        "version_id": 2,
+        "status": "SUCCEEDED",
+        "created_at": "2026-12-21 10:58:53.742757+00:00",
+        "started_at": "2026-12-21 10:59:49.920359+00:00",
+        "finished_at": "2026-12-21 11:00:08.002583+00:00",
+        "result_id": null,
+        "binary_result_id": "8ffb2d1a2f5d4beda1fd64113b101363"
+      }
+    },
+    {
+      "time": "2026-12-21T11:00:59.712648+00:00",
+      "models": [
+        {
+          "model_name": "EfficientViM53",
+          "production_version_id": 3,
+          "version": "1.0.1"
+        },
+        {
+          "model_name": "LCD-Net53",
+          "production_version_id": 4,
+          "version": "1.0.0"
+        }
+      ],
+      "pending": {
+        "id": "a544d813298a42c888d8e12168a92418",
+        "version_id": 2,
+        "status": "SUCCEEDED",
+        "created_at": "2026-12-21 10:58:53.742757+00:00",
+        "started_at": "2026-12-21 10:59:49.920359+00:00",
+        "finished_at": "2026-12-21 11:00:08.002583+00:00",
+        "result_id": null,
+        "binary_result_id": "8ffb2d1a2f5d4beda1fd64113b101363"
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "model": "efficientvim",
+      "version": "1.0.1",
+      "sha256": "b8d96a5b56317e04ac3bedc5814589961d57e14599c1f0aeac623adf80302f51"
+    },
+    {
+      "model": "efficientvim",
+      "version": "1.0.2",
+      "sha256": "bd28f25617e4a625a707d43cdf104d90ba2c21e3b0a3b37856ff844942e229d3"
+    },
+    {
+      "model": "lcd_net",
+      "version": "1.0.0",
+      "sha256": "4dbfd180c5fe0825dc3f92e13b181e98cce3a944446250b4baf1c6bf7c90aa07"
+    },
+    {
+      "model": "lcd_net",
+      "version": "1.1.0",
+      "sha256": "b046f010311e8fab61d933ff4fc29231802d3407e4dcd130a74aae3e512f3077"
+    }
+  ],
+  "binary_submissions": [
+    {
+      "task_id": "38f782e7b5d24414881bf5f15f3473c1",
+      "http": 202,
+      "before": "A53",
+      "after": "E53",
+      "version": "1.1.0"
+    },
+    {
+      "task_id": "8ffb2d1a2f5d4beda1fd64113b101363",
+      "http": 202,
+      "before": "C53",
+      "after": "D53",
+      "version": "1.1.0"
+    },
+    {
+      "task_id": "8c99d6c01293478580fe498e1b6fa076",
+      "http": 202,
+      "before": "A53",
+      "after": "E53",
+      "version": "1.0.0"
+    }
+  ],
+  "files": {
+    "A53.tif": {
+      "sha256": "3f0bafaf3c276453d9e86e0fb8e7c3c40a0155e8d45bb5781fe5b620a7173c5a",
+      "bytes": 787484
+    },
+    "B53.tif": {
+      "sha256": "16469b4279fc066c66149802be71467033128a813e2c5dd8f7e1599b25a8daaf",
+      "bytes": 1230194
+    },
+    "binary.pdf": {
+      "sha256": "3931dcd78c3958dc8ac69e4352792735af9c1cb6c38012ced2a2d02879ac0718",
+      "bytes": 1223014
+    },
+    "binary.tif": {
+      "sha256": "cea39e1dbfcb3b8780ad19a0e59dc73c59c5765a2e2809c203e719da41e79dfe",
+      "bytes": 262758
+    },
+    "C53.tif": {
+      "sha256": "80e3a387e39e75aefe6d2645590df43e58d7007875b73e285840afa0718c727a",
+      "bytes": 787484
+    },
+    "D53.tif": {
+      "sha256": "7d73d288694d32db6ce0689a6a4960d587a287334a2f39201fe1946ac9cbc821",
+      "bytes": 1230194
+    },
+    "E53.tif": {
+      "sha256": "e4f0102061e7f74a42b9a66dd82f3af442f2970b017013cc561e5c24b07d7046",
+      "bytes": 787484
+    },
+    "example.zip": {
+      "sha256": "b046f010311e8fab61d933ff4fc29231802d3407e4dcd130a74aae3e512f3077",
+      "bytes": 9695717
+    },
+    "matrix.pdf": {
+      "sha256": "11394aef96aad9ee66989e3eead085990abd070a0c945d595901d6dc7736fb94",
+      "bytes": 1511120
+    },
+    "matrix.zip": {
+      "sha256": "080c903714b29f2c2346c06d9106c4e96d61a0cc90b3e84ef55535896a84396a",
+      "bytes": 29735
+    },
+    "pending.tif": {
+      "sha256": "a49edb72bfcc4a08b9f2f5c4dec339f4ee37d1f208c63383f7e18c5215b9b9c9",
+      "bytes": 262758
+    },
+    "post-binary.pdf": {
+      "sha256": "4a1e1285a3affa00ce0395a081111a3ee09c7c7e5fa5d7b682fb971645e1fe6c",
+      "bytes": 1223014
+    },
+    "post-binary.tif": {
+      "sha256": "cea39e1dbfcb3b8780ad19a0e59dc73c59c5765a2e2809c203e719da41e79dfe",
+      "bytes": 262758
+    },
+    "post-matrix.pdf": {
+      "sha256": "46f0c8a6ff6c71a5a22175a4a4dac67b727eff0be64d81e406dec7170cb9e7f5",
+      "bytes": 1511122
+    },
+    "post-matrix.zip": {
+      "sha256": "080c903714b29f2c2346c06d9106c4e96d61a0cc90b3e84ef55535896a84396a",
+      "bytes": 29735
+    },
+    "post-single.gpkg": {
+      "sha256": "08bb07db8a4ddf8599fc43b1a3786caf3310baffd3a352d343369897e7bf6625",
+      "bytes": 299008
+    },
+    "pre-binary.pdf": {
+      "sha256": "e4a74dee18e3497c97bc96113b40c9e3c81d0570cf55f865d9f2dcc2800a0148",
+      "bytes": 1223014
+    },
+    "pre-binary.tif": {
+      "sha256": "cea39e1dbfcb3b8780ad19a0e59dc73c59c5765a2e2809c203e719da41e79dfe",
+      "bytes": 262758
+    },
+    "pre-matrix.pdf": {
+      "sha256": "4f1c6a7068e94e912095183adef93cbb6404950cc5852701fbf8978a4bd719f5",
+      "bytes": 1511120
+    },
+    "pre-matrix.zip": {
+      "sha256": "080c903714b29f2c2346c06d9106c4e96d61a0cc90b3e84ef55535896a84396a",
+      "bytes": 29735
+    },
+    "pre-single.gpkg": {
+      "sha256": "af1cb6bc90ba2f1673f6d609053dc18a7f6e504ed4f318341e57c2ddcd16fc59",
+      "bytes": 299008
+    },
+    "single.gpkg": {
+      "sha256": "0458ac2938e1a71d516f531b97b4e12ab5de0c2a29bb191ce1c4bafbf5b321f9",
+      "bytes": 299008
+    },
+    "switched.tif": {
+      "sha256": "cea39e1dbfcb3b8780ad19a0e59dc73c59c5765a2e2809c203e719da41e79dfe",
+      "bytes": 262758
+    },
+    "switchedSingle.gpkg": {
+      "sha256": "f72f1d42116510bfa9bb7c138c7203ed8490bf7bbc3f72235f5ee47780c7279f",
+      "bytes": 319488
+    }
+  }
+}

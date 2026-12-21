@@ -24,7 +24,7 @@ node --test --test-concurrency=1 tests/accountRoles.test.mjs tests/passwordRules
 在后端仓库的无 Torch 环境运行隔离 PostgreSQL 回归。脚本需要创建临时数据库和启用 PostGIS 的权限，结束时删除该库。
 
 ```powershell
-python -X utf8 scripts/verify_torch_free_backend.py -q tests/test_registration_roles_postgres.py
+python -X utf8 scripts/verify_torch_free_backend.py -q tests/accounts/test_registration_roles_postgres.py
 ```
 
 ## 2026-12-15 验收记录

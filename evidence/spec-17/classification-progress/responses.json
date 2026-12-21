@@ -1,0 +1,244 @@
+[
+  {
+    "scenario": "新请求，两期各建一个作业",
+    "method": "POST",
+    "path": "/api/change-results",
+    "http_status": 202,
+    "data": {
+      "status": "PROCESSING",
+      "phase": "PREPARING",
+      "periods": {
+        "before": {"status": "PENDING", "source": "CREATED", "task_status": "QUEUED"},
+        "after": {"status": "PENDING", "source": "CREATED", "task_status": "QUEUED"}
+      },
+      "result_id": 1
+    }
+  },
+  {
+    "scenario": "相同输入，另一请求绑定同一个结果",
+    "method": "POST",
+    "path": "/api/change-results",
+    "http_status": 202,
+    "data": {
+      "status": "PROCESSING",
+      "phase": "ENSURING_BEFORE",
+      "result_id": 1,
+      "periods": {
+        "before": {"status": "PENDING", "source": "WAITING", "task_status": "QUEUED"},
+        "after": {"status": "PENDING", "source": "WAITING", "task_status": "QUEUED"}
+      }
+    }
+  },
+  {
+    "scenario": "后期已领取，尚在准备",
+    "method": "GET",
+    "path": "/api/change-results/{request_id}",
+    "http_status": 202,
+    "data": {
+      "status": "PROCESSING",
+      "phase": "ENSURING_BEFORE",
+      "periods": {
+        "before": {"status": "PENDING", "source": "CREATED", "task_status": "QUEUED"},
+        "after": {"status": "PROCESSING", "source": "CREATED", "task_status": "RUNNING", "execution_stage": "PREPARING"}
+      },
+      "result_id": 1
+    }
+  },
+  {
+    "scenario": "后期进入首批预测",
+    "method": "GET",
+    "path": "/api/change-results/{request_id}",
+    "http_status": 202,
+    "data": {
+      "status": "PROCESSING",
+      "phase": "ENSURING_BEFORE",
+      "periods": {
+        "before": {"status": "PENDING", "source": "CREATED", "task_status": "QUEUED"},
+        "after": {"status": "PROCESSING", "source": "CREATED", "task_status": "RUNNING", "execution_stage": "INFERENCING"}
+      },
+      "result_id": 1
+    }
+  },
+  {
+    "scenario": "前期正在推理，后期已先完成",
+    "method": "GET",
+    "path": "/api/change-results/{request_id}",
+    "http_status": 202,
+    "data": {
+      "status": "PROCESSING",
+      "phase": "ENSURING_BEFORE",
+      "periods": {
+        "before": {"status": "PROCESSING", "source": "CREATED", "task_status": "RUNNING", "execution_stage": "INFERENCING"},
+        "after": {"status": "SUCCEEDED", "result_id": "11111111111111111111111111111111", "identity_sha256": "1111111111111111111111111111111111111111111111111111111111111111", "source": "CREATED", "task_status": "SUCCEEDED"}
+      },
+      "result_id": 1
+    }
+  },
+  {
+    "scenario": "两期就绪，正在计算矩阵",
+    "method": "GET",
+    "path": "/api/change-results/{request_id}",
+    "http_status": 202,
+    "data": {
+      "status": "PROCESSING",
+      "phase": "COMPUTING_MATRIX",
+      "periods": {
+        "before": {"status": "SUCCEEDED", "result_id": "22222222222222222222222222222222", "identity_sha256": "2222222222222222222222222222222222222222222222222222222222222222", "source": "CREATED", "task_status": "SUCCEEDED"},
+        "after": {"status": "SUCCEEDED", "result_id": "11111111111111111111111111111111", "identity_sha256": "1111111111111111111111111111111111111111111111111111111111111111", "source": "CREATED", "task_status": "SUCCEEDED"}
+      },
+      "result_id": 1
+    }
+  },
+  {
+    "scenario": "重放首次请求仍为新建来源",
+    "method": "POST",
+    "path": "/api/change-results",
+    "http_status": 202,
+    "data": {
+      "status": "SUCCEEDED",
+      "phase": "SUCCEEDED",
+      "periods": {
+        "before": {"status": "SUCCEEDED", "result_id": "22222222222222222222222222222222", "identity_sha256": "2222222222222222222222222222222222222222222222222222222222222222", "source": "CREATED", "task_status": "SUCCEEDED"},
+        "after": {"status": "SUCCEEDED", "result_id": "11111111111111111111111111111111", "identity_sha256": "1111111111111111111111111111111111111111111111111111111111111111", "source": "CREATED", "task_status": "SUCCEEDED"}
+      }
+    }
+  },
+  {
+    "scenario": "相同结果下第二次请求保留等待来源",
+    "method": "GET",
+    "path": "/api/change-results/{request_id}",
+    "http_status": 200,
+    "data": {
+      "status": "SUCCEEDED",
+      "phase": "SUCCEEDED",
+      "result_id": 1,
+      "periods": {
+        "before": {"status": "SUCCEEDED", "result_id": "22222222222222222222222222222222", "identity_sha256": "2222222222222222222222222222222222222222222222222222222222222222", "source": "WAITING", "task_status": "SUCCEEDED"},
+        "after": {"status": "SUCCEEDED", "result_id": "11111111111111111111111111111111", "identity_sha256": "1111111111111111111111111111111111111111111111111111111111111111", "source": "WAITING", "task_status": "SUCCEEDED"}
+      }
+    }
+  },
+  {
+    "scenario": "再次提交，两期复用",
+    "method": "POST",
+    "path": "/api/change-results",
+    "http_status": 202,
+    "data": {
+      "status": "PROCESSING",
+      "phase": "PREPARING",
+      "periods": {
+        "before": {"status": "SUCCEEDED", "result_id": "22222222222222222222222222222222", "identity_sha256": "2222222222222222222222222222222222222222222222222222222222222222", "source": "REUSED", "task_status": "SUCCEEDED"},
+        "after": {"status": "SUCCEEDED", "result_id": "11111111111111111111111111111111", "identity_sha256": "1111111111111111111111111111111111111111111111111111111111111111", "source": "REUSED", "task_status": "SUCCEEDED"}
+      },
+      "result_id": 4
+    }
+  },
+  {
+    "scenario": "更换后期，只补算后期",
+    "method": "POST",
+    "path": "/api/change-results",
+    "http_status": 202,
+    "data": {
+      "status": "PROCESSING",
+      "phase": "PREPARING",
+      "periods": {
+        "before": {"status": "SUCCEEDED", "result_id": "11111111111111111111111111111111", "identity_sha256": "1111111111111111111111111111111111111111111111111111111111111111", "source": "REUSED", "task_status": "SUCCEEDED"},
+        "after": {"status": "PENDING", "source": "CREATED", "task_status": "QUEUED"}
+      },
+      "result_id": 5
+    }
+  },
+  {
+    "scenario": "后期超时，前期保留已就绪状态",
+    "method": "GET",
+    "path": "/api/change-results/{request_id}",
+    "http_status": 422,
+    "data": {
+      "status": "FAILED",
+      "phase": "FAILED",
+      "periods": {
+        "before": {"status": "SUCCEEDED", "result_id": "11111111111111111111111111111111", "identity_sha256": "1111111111111111111111111111111111111111111111111111111111111111", "source": "REUSED", "task_status": "SUCCEEDED"},
+        "after": {
+          "status": "TIMEOUT",
+          "source": "CREATED",
+          "task_status": "TIMEOUT",
+          "failure": {
+            "code": "TIMEOUT",
+            "message": "推理容器超过运行时限"
+          },
+          "reason": "TIMEOUT: 推理容器超过运行时限"
+        }
+      },
+      "error_code": "IDENTIFICATION_EXECUTION_FAILED",
+      "retryable": true
+    }
+  },
+  {
+    "scenario": "重试，复用前期并重新排队后期",
+    "method": "POST",
+    "path": "/api/change-results/{request_id}/retry",
+    "http_status": 202,
+    "data": {
+      "status": "PROCESSING",
+      "phase": "PREPARING",
+      "periods": {
+        "before": {"status": "SUCCEEDED", "result_id": "11111111111111111111111111111111", "identity_sha256": "1111111111111111111111111111111111111111111111111111111111111111", "source": "REUSED", "task_status": "SUCCEEDED"},
+        "after": {"status": "PENDING", "source": "CREATED", "task_status": "QUEUED"}
+      },
+      "result_id": 6
+    }
+  },
+  {
+    "scenario": "重试成功",
+    "method": "GET",
+    "path": "/api/change-results/{request_id}",
+    "http_status": 200,
+    "data": {
+      "status": "SUCCEEDED",
+      "phase": "SUCCEEDED",
+      "periods": {
+        "before": {"status": "SUCCEEDED", "result_id": "11111111111111111111111111111111", "identity_sha256": "1111111111111111111111111111111111111111111111111111111111111111", "source": "REUSED", "task_status": "SUCCEEDED"},
+        "after": {"status": "SUCCEEDED", "result_id": "33333333333333333333333333333333", "identity_sha256": "3333333333333333333333333333333333333333333333333333333333333333", "source": "CREATED", "task_status": "SUCCEEDED"}
+      },
+      "result_id": 6
+    }
+  },
+  {
+    "scenario": "重试成功后重放原失败请求",
+    "method": "POST",
+    "path": "/api/change-results",
+    "http_status": 202,
+    "data": {
+      "status": "FAILED",
+      "phase": "FAILED",
+      "periods": {
+        "before": {"status": "SUCCEEDED", "result_id": "11111111111111111111111111111111", "identity_sha256": "1111111111111111111111111111111111111111111111111111111111111111", "source": "REUSED", "task_status": "SUCCEEDED"},
+        "after": {
+          "status": "PENDING",
+          "source": "CREATED",
+          "task_status": "TIMEOUT",
+          "failure": {
+            "code": "TIMEOUT",
+            "message": "推理容器超过运行时限"
+          }
+        }
+      },
+      "error_data": {
+        "periods": {
+          "before": {"status": "SUCCEEDED", "result_id": "11111111111111111111111111111111", "identity_sha256": "1111111111111111111111111111111111111111111111111111111111111111", "source": "REUSED", "task_status": "SUCCEEDED"},
+          "after": {
+            "status": "TIMEOUT",
+            "source": "CREATED",
+            "task_status": "TIMEOUT",
+            "failure": {
+              "code": "TIMEOUT",
+              "message": "推理容器超过运行时限"
+            },
+            "reason": "TIMEOUT: 推理容器超过运行时限"
+          }
+        },
+        "retryable": true
+      }
+    }
+  }
+]

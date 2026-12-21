@@ -1,0 +1,228 @@
+from typing import Annotated
+
+from anyio import CancelScope
+from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi.responses import FileResponse
+from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
+from starlette.types import Receive, Scope, Send
+
+from config.db_config import get_db
+from router.identification.errors import raise_http_error
+from models.users import User
+from schemas.change.contracts import (
+    ChangeArtifactName,
+    ChangeRequestId,
+    ChangeResultId,
+    ChangeVectorFormat,
+    CreateChangeResultRequest,
+    ReportUnitQuery,
+    RetryChangeResultRequest,
+)
+from schemas.history.contracts import HistoryPage, HistoryPageSize
+from services.change import downloads, report, results, submissions
+from services.change.errors import ChangeResultError
+from services.identification.errors import IdentificationError
+from services.inference.queue import QueuedInferenceRuntime, get_inference_runtime
+from utils.security.get_user_by_token import get_current_user
+from utils.web.response import api_response
+
+
+router = APIRouter(prefix="/api/change-results", tags=["change-results"])
+
+
+def _http_error(exc: ChangeResultError) -> HTTPException:
+    return HTTPException(status_code=exc.status, detail=str(exc))
+
+
+def _error_response(exc: ChangeResultError):
+    if exc.data is None:
+        raise _http_error(exc) from exc
+    return api_response(exc.status, str(exc), exc.data)
+
+
+class _GeneratedDownloadResponse(FileResponse):
+    def __init__(self, download: downloads.GeneratedDownload) -> None:
+        super().__init__(
+            download.path,
+            media_type=download.media_type,
+            filename=download.filename,
+            headers={"Cache-Control": "no-store"},
+        )
+        self.cleanup = download.cleanup
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            with CancelScope(shield=True):
+                await run_in_threadpool(self.cleanup)
+
+
+@router.get("/history")
+async def list_change_history(
+    page: HistoryPage = 1,
+    page_size: HistoryPageSize = 20,
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    data = await results.list_history(db, current_user.id, page, page_size)
+    return api_response(200, "查询成功", data)
+
+
+@router.get("/history/{result_id}/report.pdf")
+async def get_change_history_report(
+    result_id: ChangeResultId,
+    unit: ReportUnitQuery = "ha",
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    try:
+        content = await report.build_change_report(db, result_id, current_user.id, unit)
+    except report.ReportError as exc:
+        return api_response(exc.status, exc.message, {"missing_items": exc.missing_items})
+    return Response(content=content, media_type="application/pdf", headers={"Cache-Control": "no-store"})
+
+
+@router.get("/history/{result_id}")
+async def get_change_history(
+    result_id: ChangeResultId,
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    try:
+        data = await results.get_history(db, result_id, current_user.id)
+    except ChangeResultError as exc:
+        return _error_response(exc)
+    return api_response(200, "查询成功", data)
+
+
+@router.get("/history/{result_id}/artifacts/{artifact_name}")
+async def get_change_history_artifact(
+    result_id: ChangeResultId,
+    artifact_name: ChangeArtifactName,
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    try:
+        row = await results.get_downloadable_history(db, result_id, current_user.id)
+        path, media_type = await run_in_threadpool(downloads.artifact_path, row, artifact_name)
+    except ChangeResultError as exc:
+        raise _http_error(exc) from exc
+    return FileResponse(path, media_type=media_type, filename=artifact_name)
+
+
+@router.get("/history/{result_id}/download.zip")
+async def download_change_history_artifacts(
+    result_id: ChangeResultId,
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    try:
+        row = await results.get_downloadable_history(db, result_id, current_user.id)
+        download = await downloads.create_zip(db, row)
+    except ChangeResultError as exc:
+        raise _http_error(exc) from exc
+    return _GeneratedDownloadResponse(download)
+
+
+@router.get("/history/{result_id}/vector", response_class=FileResponse)
+async def download_classification_change_vector(
+    result_id: ChangeResultId,
+    format: ChangeVectorFormat,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> FileResponse:
+    try:
+        download = await downloads.export_vector(db, result_id, current_user.id, format)
+    except ChangeResultError as exc:
+        raise _http_error(exc) from exc
+    return _GeneratedDownloadResponse(download)
+
+
+@router.post("")
+async def create_change_result(
+    payload: CreateChangeResultRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(get_current_user),
+    runtime: QueuedInferenceRuntime = Depends(get_inference_runtime),
+):
+    try:
+        data = await submissions.create_change_result(db, current_user.id, payload, runtime)
+    except IdentificationError as exc:
+        raise_http_error(exc)
+    except ChangeResultError as exc:
+        return _error_response(exc)
+    return api_response(202, "变化分析任务已接收", data)
+
+
+@router.post("/{request_id}/retry")
+async def retry_change_result(
+    request_id: ChangeRequestId,
+    payload: RetryChangeResultRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(get_current_user),
+    runtime: QueuedInferenceRuntime = Depends(get_inference_runtime),
+):
+    try:
+        data = await submissions.retry_change_result(db, current_user.id, str(request_id), payload, runtime)
+    except IdentificationError as exc:
+        raise_http_error(exc)
+    except ChangeResultError as exc:
+        return _error_response(exc)
+    return api_response(202, "变化分析任务已接收", data)
+
+
+@router.get("/{request_id}")
+async def get_change_result(
+    request_id: ChangeRequestId,
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    try:
+        status, message, data = await results.get_request_response(db, str(request_id), current_user.id)
+    except ChangeResultError as exc:
+        raise _http_error(exc) from exc
+    return api_response(status, message, data)
+
+
+@router.get("/{request_id}/artifacts/{artifact_name}")
+async def get_change_result_artifact(
+    request_id: ChangeRequestId,
+    artifact_name: ChangeArtifactName,
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    try:
+        row = await results.get_downloadable_result(db, str(request_id), current_user.id)
+        path, media_type = await run_in_threadpool(downloads.artifact_path, row, artifact_name)
+    except ChangeResultError as exc:
+        raise _http_error(exc) from exc
+    return FileResponse(path, media_type=media_type, filename=artifact_name)
+
+
+@router.get("/{request_id}/download.zip")
+async def download_change_result_artifacts(
+    request_id: ChangeRequestId,
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    try:
+        row = await results.get_downloadable_result(db, str(request_id), current_user.id)
+        download = await downloads.create_zip(db, row)
+    except ChangeResultError as exc:
+        raise _http_error(exc) from exc
+    return _GeneratedDownloadResponse(download)
+
+
+@router.get("/{request_id}/artifacts")
+async def get_change_result_artifacts(
+    request_id: ChangeRequestId,
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    try:
+        data = await results.get_artifact_metadata(db, str(request_id), current_user.id)
+    except ChangeResultError as exc:
+        return _error_response(exc)
+    return api_response(200, "查询成功", data)

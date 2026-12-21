@@ -15,7 +15,7 @@ AFENet 和 DeepKANSeg 各自作为独立的 `land-cover` 模型包接入统一�
 | AFENet | `E:/change_detection/模型库/地物识别模型库/地物识别模型库/6. AFENet/AFENet-main/afenet-1.0.0.zip` | `e8bcb931bb32e65e1c4582fef938a4fc23a67fed5f4489dfe86c9695e21db266` | `69fe24dc9338a555b40a8f2799dc7449f82dd5cc8bd2ebf3e57e1b08048a9683` | `663ebaf1a9b22d80bcd4e252645a16403c021306ed374b34c668da32e12de5f4` |
 | DeepKANSeg | `E:/change_detection/模型库/地物识别模型库/地物识别模型库/7. DeepKANSeg/DeepKANSeg/deepkanseg-1.0.0.zip` | `2666bf46ef0037a143930b90e64bbf24ec5cdd0b6df20b9590c40f58ffc53589` | `37e64909bbed55303fbc14650f2abcf21c319c553ab8957cbf7061a2ead62619` | `971c9da62dc57894098aee7e647ea1e92b14d485e75d1e60c409a31ce0e50b52` |
 
-两份包的 `dependency_sha256` 都是 `1b945353377e56f997f9edb8b9b1ca1fb1cb49b4d874980b7bfe9490e7e43f24`，对应 `torch271-cu128` 已批准运行环境。重新构包时使用：
+两份包的 `dependency_sha256` 都是 `1b945353377e56f997f9edb8b9b1ca1fb1cb49b4d874980b7bfe9490e7e43f24`，对应 `torch271-cu128` 已批准运行环境。当前可从模型库 `公共工具/` 调用同名构包脚本，按[模型开发和归档指引](agents/model-artifacts.md)管理输出。下列路径与命令记录 #66 当时的构建方式。
 
 ```powershell
 $py = "E:\anaconda3\envs\change-detection-web\python.exe"
@@ -32,14 +32,13 @@ if ($LASTEXITCODE -ne 0) { throw 'DeepKANSeg 构包失败' }
 
 ## 自动验证
 
-在后端仓库执行：
+在模型库运行[模型专项测试](agents/model-artifacts.md)，核对各包的 manifest、适配器概率形状、输入不变性和错误权重拒绝。在后端仓库执行平台回归：
 
 ```powershell
-python -m pytest tests/test_land_cover_model_packages.py -q --tb=short
-python -m pytest tests/test_land_cover_model_packages.py tests/test_rs_runner.py tests/test_model_worker_profiles.py -q -ra
+python -m pytest tests/inference/test_rs_runner.py tests/model/test_model_worker_profiles.py -q -ra
 ```
 
-第一条验证六个地物识别包的 manifest、适配器概率形状、输入不变性和错误权重拒绝；第二条增加 runner 的 overlap、nodata、CRS/transform 与批准环境边界。当前 Web 解释器没有 PostgreSQL 时，目录集成测试按既有条件跳过；跳过项不计为通过。
+平台回归覆盖 runner 的 overlap、nodata、CRS/transform 与批准环境边界。
 
 在前端仓库执行：
 
@@ -58,6 +57,6 @@ npm run build
 5. 打开结果历史，确认两次结果分别记录正确的模型名称/版本、六类面积和分类图；下载或查看输出 GeoTIFF 时确认 CRS、transform、尺寸与输入一致，nodata 为 255。
 6. 检查后台日志：适配器只报告模型加载和推理，不出现适配器打开 GeoTIFF、整图拼接或旧 `predict_large_image.py` 路径的日志；重叠 tile 的融合由 runner 完成。
 7. 以普通用户登录，确认两个模型可在模型库中只读查看，不能上传、重试、下线或下载模型资产；识别页仍只显示具有 `land-cover` 业务能力且有生产版本的模型。
-8. 收尾运行 Worker 的 `--recover-only` 和既有 `scripts/model_worker_acceptance.py ... stop/check`，确认容器、jobs 临时目录、隔离数据库和临时上传文件均已清理。
+8. 收尾运行 Worker 的 `--recover-only` 和既有 `tests/acceptance/model_worker_acceptance.py ... stop/check`，确认容器、jobs 临时目录、隔离数据库和临时上传文件均已清理。
 
 真实 GPU、Docker、PostgreSQL 和前端登录验收需要本机批准环境；没有这些环境时只能完成包解析、适配器 CPU 前向和前端自动测试，不能把跳过项写成完整通过。

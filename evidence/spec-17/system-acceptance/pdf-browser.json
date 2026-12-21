@@ -1,0 +1,89 @@
+{
+  "pdf": {
+    "type": "finish",
+    "id": 5,
+    "actor": 0,
+    "route": "browser",
+    "kind": "pdf",
+    "endpoint": "/api/binary-change-tasks/78aef70c3c404177a7966b40f41de262/result/report.pdf?unit=ha",
+    "start": 1797859607992,
+    "status": 200,
+    "mediaType": "application/pdf",
+    "ttfb": 32624,
+    "bytes": 13468806,
+    "signature": "255044462d312e340a25938c8b9e2052",
+    "sha256": "5cf81d3541ca2f9aa1908058caf0993896c17e8954187faeab3060836cbd62f6",
+    "duration": 32751,
+    "httpDuration": 32632.375,
+    "httpTtfb": 32601.126
+  },
+  "calls": [
+    {
+      "type": "follower-finish",
+      "id": 6,
+      "actor": 5,
+      "tab": "binary-status",
+      "endpoint": "/api/binary-change-tasks/1cc0f60efed04f3dbd6828dade1baf2c",
+      "start": 1797859610003,
+      "end": 1797859617354,
+      "duration": 7351,
+      "http": 200,
+      "sameTask": true,
+      "taskStatus": "QUEUED"
+    },
+    {
+      "type": "follower-finish",
+      "id": 7,
+      "actor": 5,
+      "tab": "change-history",
+      "endpoint": "/api/change-results/history/unified",
+      "start": 1797859612418,
+      "end": 1797859617359,
+      "duration": 4941,
+      "http": 200
+    },
+    {
+      "type": "follower-finish",
+      "id": 8,
+      "actor": 5,
+      "tab": "binary-status",
+      "endpoint": "/api/binary-change-tasks/1cc0f60efed04f3dbd6828dade1baf2c",
+      "start": 1797859619364,
+      "end": 1797859619372,
+      "duration": 8,
+      "http": 200,
+      "sameTask": true,
+      "taskStatus": "QUEUED"
+    },
+    {
+      "type": "follower-finish",
+      "id": 9,
+      "actor": 5,
+      "tab": "binary-status",
+      "endpoint": "/api/binary-change-tasks/1cc0f60efed04f3dbd6828dade1baf2c",
+      "start": 1797859621378,
+      "end": 1797859638089,
+      "duration": 16711,
+      "http": 500
+    },
+    {
+      "type": "follower-finish",
+      "id": 10,
+      "actor": 5,
+      "tab": "binary-status",
+      "endpoint": "/api/binary-change-tasks/1cc0f60efed04f3dbd6828dade1baf2c",
+      "start": 1797859641205,
+      "end": 1797859641214,
+      "duration": 9,
+      "http": 200,
+      "sameTask": true,
+      "taskStatus": "QUEUED"
+    }
+  ],
+  "manual": {
+    "http": 200,
+    "sameTask": true,
+    "status": "QUEUED"
+  },
+  "recovered": true
+}

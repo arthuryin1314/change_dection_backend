@@ -23,7 +23,7 @@
 cd E:/change_detection/change_detection_backend
 $py = 'E:/anaconda3/envs/change-detection-web/python.exe'
 $env:PYTHONUTF8 = '1'
-& $py scripts/model_worker_acceptance.py --directory .tmp/ticket60-live --port 8160 `
+& $py tests/acceptance/model_worker_acceptance.py --directory .tmp/ticket60-live --port 8160 `
   --image E:/change_detection/change_detection_backend/.tmp/ticket60-manual-inputs/tongzhou-rgb-a.tif `
   --image E:/change_detection/change_detection_backend/.tmp/ticket60-manual-inputs/tongzhou-rgb-b.tif serve
 ```
@@ -61,7 +61,7 @@ npm run dev -- --config .tmp/ticket60-vite.config.mts
    ```
 
 3. 通过页面确认版本为“技术可用”“当前生产版本”，目录业务能力为“可用于地物识别”。`--once` 退出不等于验证通过，页面和诊断才是依据。重新进入 `/changeDetection/identification`，模型选择器应出现该逻辑模型；模型包通过验证后无需改前端代码或手动登记业务白名单。
-4. 如需变化检测反例，可使用 `scripts/make_worker_examples.py --output .tmp/ticket60-examples` 生成 `paired-v1.zip`，在同一隔离库上传并用上面的构建 Worker 验证。该模型可以出现在模型库，始终不应出现在地物识别选择器。它是合成适配器反例，不是真实变化检测业务模型。
+4. 如需变化检测反例，可使用 `tests/acceptance/make_worker_examples.py --output .tmp/ticket60-examples` 生成 `paired-v1.zip`，在同一隔离库上传并用上面的构建 Worker 验证。该模型可以出现在模型库，始终不应出现在地物识别选择器。它是合成适配器反例，不是真实变化检测业务模型。
 
 ## 排队、单卡串行与真实识别
 
@@ -151,10 +151,10 @@ if ($LASTEXITCODE -ne 0) { throw '推理恢复失败，先处理残留' }
 & $py -m model_worker --env-file .tmp/ticket60-live/worker.env `
   --config model_worker/runtime-profiles.example.json --work-dir .tmp/ticket60-live/build-jobs --recover-only
 if ($LASTEXITCODE -ne 0) { throw '构建恢复失败，先处理残留' }
-& $py scripts/model_worker_acceptance.py --directory .tmp/ticket60-live stop
+& $py tests/acceptance/model_worker_acceptance.py --directory .tmp/ticket60-live stop
 if ($LASTEXITCODE -ne 0) { throw '隔离服务停止失败' }
 # 等终端 A 正常退出，再执行：
-& $py scripts/model_worker_acceptance.py --directory .tmp/ticket60-live check
+& $py tests/acceptance/model_worker_acceptance.py --directory .tmp/ticket60-live check
 if ($LASTEXITCODE -ne 0) { throw '隔离资源清理检查失败' }
 ```
 
@@ -174,7 +174,7 @@ $env:RUN_CONTAINER_INTEGRATION = '1'
 $env:WORKER_XCEPTION_PACKAGE = (Resolve-Path .tmp/ticket59/deeplab-xception-1.0.0.zip).Path
 $env:WORKER_REAL_MODEL_PACKAGE = $env:WORKER_XCEPTION_PACKAGE
 $env:WORKER_GPU_BUILD_CONTEXT = 'E:/change_detection/runtime-prep/ticket58-gpu'
-& $py scripts/verify_torch_free_backend.py tests/test_inference_catalog.py tests/test_inference_worker.py tests/test_inference_containers.py -q
+& $py scripts/verify_torch_free_backend.py tests/model/test_inference_catalog.py tests/inference/test_inference_worker.py tests/inference/test_inference_containers.py -q
 # 最终完整回归：
 & $py scripts/verify_torch_free_backend.py
 ```
@@ -221,7 +221,7 @@ Standards 与 Spec 两轴审查均包含前后端两仓全部已跟踪和未跟�
 
 修复抽取并复用现有栅格存储的 CRS 等价检查。无法直接识别为相同 CRS 时，必须使用无 ballpark 的转换、报告精度恰为 0、有限坐标，且三处栅格点保持原有 `1e-6` 像素的坐标恒等容差。不同 datum 即便使用近似 no-op 并原样返回坐标也会拒绝，例如精度为 1 米的 ETRS89/WGS84 转换。推理输出的 driver、尺寸、affine transform、波段数、dtype 和 nodata 继续精确匹配，没有增加自动重投影或放宽 transform 校验。
 
-两个各 1445 字节的回归夹具保留原始 GeoKeys 和 transform，像素为合成的 9×7 数组，不包含用户原始影像。`tests/test_inference_output_spatial.py` 实际经过 runner 写出与 Worker 校验，覆盖两种真实 CRS 表示及不同投影、单位、基准面、空间网格、输出类型和非有限坐标等拒绝路径。最终修复后的相关 CPU/真实隔离 PostgreSQL 回归为 **188 passed、0 skipped，45.04 秒**，无 Torch 应用启动和关闭通过，一次性数据库已删除。此前记录的 514 项全量运行发生在本次 CGCS 修复之前，不作为本次修复后的全量回归证据。
+两个各 1445 字节的回归夹具保留原始 GeoKeys 和 transform，像素为合成的 9×7 数组，不包含用户原始影像。`tests/inference/test_inference_output_spatial.py` 实际经过 runner 写出与 Worker 校验，覆盖两种真实 CRS 表示及不同投影、单位、基准面、空间网格、输出类型和非有限坐标等拒绝路径。最终修复后的相关 CPU/真实隔离 PostgreSQL 回归为 **188 passed、0 skipped，45.04 秒**，无 Torch 应用启动和关闭通过，一次性数据库已删除。此前记录的 514 项全量运行发生在本次 CGCS 修复之前，不作为本次修复后的全量回归证据。
 
 主代理另外核验业务 version 4 的真实 Xception 私有资产哈希，使用同一批准镜像和共享 GPU 锁，独立执行真实 **2024、2025 两幅整图**，不是前述 512 像素裁块：
 

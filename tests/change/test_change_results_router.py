@@ -1,0 +1,688 @@
+import os
+from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
+from types import SimpleNamespace
+from unittest.mock import ANY, AsyncMock, Mock, patch
+
+os.environ.setdefault(
+    "DATABASE_URL",
+    "postgresql+asyncpg://user:pass@localhost/test",
+)
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from config.db_config import get_db
+from crud.change import results as crud_results
+from router.change import routes as change_results
+from schemas.change.contracts import CreateChangeResultRequest
+from services.change import report, results, submissions
+from utils.security.get_user_by_token import get_current_user
+
+
+pytestmark = pytest.mark.http
+
+
+REQUEST_ID = "90f0bdba-6b7e-4a45-a078-dce12340f6d2"
+RETRY_ID = "16328ca2-acde-4f57-a8f5-201cbeec84f1"
+
+
+class FakeDatabase:
+    def __init__(self):
+        self.commits = 0
+        self.rollbacks = 0
+
+    async def commit(self):
+        self.commits += 1
+
+    async def rollback(self):
+        self.rollbacks += 1
+
+
+@pytest.fixture(autouse=True)
+def available_submission_account(monkeypatch):
+    monkeypatch.setattr(submissions, "get_user_by_id", AsyncMock(return_value=SimpleNamespace(id=7)))
+    monkeypatch.setattr(submissions, "prepare_inputs", AsyncMock(return_value=()))
+    monkeypatch.setattr(crud_results, "has_request_record", AsyncMock(return_value=False))
+    monkeypatch.setattr(crud_results, "has_merged_request", AsyncMock(return_value=False))
+    monkeypatch.setattr(crud_results, "get_bound_submission", AsyncMock(return_value=None))
+    monkeypatch.setattr(crud_results, "get_request_binding", AsyncMock(return_value=None))
+    monkeypatch.setattr(results.crud_jobs, "get_classification_progress", AsyncMock(return_value={}))
+
+
+def _client(user_id=7):
+    database = FakeDatabase()
+
+    async def override_db():
+        yield database
+
+    app = FastAPI()
+    app.include_router(change_results.router)
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=user_id)
+    return TestClient(app), database
+
+
+def _payload(request_id=REQUEST_ID):
+    return {
+        "request_id": request_id,
+        "before_image_id": 1,
+        "after_image_id": 2,
+        "model_id": 11,
+    }
+
+
+def _submitted():
+    return {
+        "before_image_id": 1,
+        "after_image_id": 2,
+        "model_id": 11,
+        "before": {"result_id": "before-result", "identity_sha256": "a" * 64},
+        "after": {"result_id": "after-result", "identity_sha256": "b" * 64},
+        "model": {"id": 11, "name": "分类模型", "version": "1.0.0", "version_id": 31},
+        "analysis_contract": {
+            "calculation_version": "transition-matrix-v2",
+            "grid_policy_version": "aligned-grid-v1",
+        },
+    }
+
+
+def _legacy_submitted():
+    return {
+        "before_image_id": 1,
+        "after_image_id": 2,
+        "model_id": 11,
+        "before": {"path": "uploads/images/before.tif"},
+        "after": {"path": "uploads/images/after.tif"},
+        "model": {"weight_path": "uploads/model_assets/weights.pth"},
+    }
+
+
+def _binding(**values):
+    return SimpleNamespace(before_source=None, after_source=None, **values)
+
+
+def _row(**overrides):
+    now = datetime(2026, 9, 10, tzinfo=timezone.utc)
+    values = {
+        "id": 41,
+        "request_id": REQUEST_ID,
+        "user_id": 7,
+        "status": "PROCESSING",
+        "phase": "PREPARING",
+        "lease_owner": "owner",
+        "started_at": now,
+        "heartbeat_at": now,
+        "completed_at": None,
+        "before_image_id": 1,
+        "after_image_id": 2,
+        "source_model_id": 11,
+        "before_result_id": None,
+        "before_identity_sha256": None,
+        "after_result_id": None,
+        "after_identity_sha256": None,
+        "submitted_inputs": _submitted(),
+        "error_http_status": None,
+        "error_code": None,
+        "error_message": None,
+        "error_data": None,
+    }
+    values.update(overrides)
+    return SimpleNamespace(**values)
+
+
+def _succeeded():
+    row = _row(
+        status="SUCCEEDED",
+        phase="SUCCEEDED",
+        completed_at=datetime(2026, 9, 10, tzinfo=timezone.utc),
+        before_result_id="before-result",
+        before_identity_sha256="a" * 64,
+        after_result_id="after-result",
+        after_identity_sha256="b" * 64,
+        before_snapshot={"result_id": "before-result", "identity_sha256": "a" * 64},
+        after_snapshot={"result_id": "after-result", "identity_sha256": "b" * 64},
+        matrix_m2=[[0.0] * 6 for _ in range(6)],
+        common_valid_area_m2=1.0,
+        crs="EPSG:4528",
+        transform=[1, 0, 0, 0, -1, 1],
+        raster_width=1,
+        raster_height=1,
+        bounds=[0, 0, 1, 1],
+        before_window=None,
+        after_window=None,
+        calculation_version="transition-matrix-v2",
+        grid_policy_version="aligned-grid-v1",
+        analysis_identity_sha256="c" * 64,
+        analysis_metadata={"alignment_mode": "DIRECT"},
+        calculated_at=datetime(2026, 9, 10, tzinfo=timezone.utc),
+    )
+    return row
+
+
+def test_post_always_returns_202_and_schedules_new_task():
+    client, _ = _client()
+    row = _row()
+    claim = SimpleNamespace(
+        row=row,
+        binding=_binding(),
+        should_start=True,
+        request_conflict=False,
+    )
+    schedule = Mock()
+    with patch.object(
+        crud_results,
+        "has_request_record",
+        new=AsyncMock(return_value=False),
+    ), patch.object(
+        submissions,
+        "_submitted_registry_inputs",
+        new=AsyncMock(return_value=(_submitted(), ("CREATED", "CREATED"))),
+    ), patch.object(
+        submissions,
+        "claim_submission",
+        new=AsyncMock(return_value=claim),
+    ), patch.object(
+        submissions,
+        "schedule_change_orchestration",
+        new=schedule,
+    ):
+        response = client.post("/api/change-results", json=_payload())
+
+    assert response.status_code == 202
+    assert response.json()["data"]["phase"] == "PREPARING"
+    schedule.assert_called_once_with(41, 7, "owner")
+
+
+def test_succeeded_result_exposes_persisted_directed_transition_snapshot():
+    row = _succeeded()
+    row.transition_snapshot = {
+        "classification_scheme_version": "land-cover-6/v1",
+        "nodata_value": 255,
+        "transition_pixel_counts": [0, 1] + [0] * 34,
+        "transition_area_m2": [0.0, 100.0] + [0.0] * 34,
+        "unchanged_pixel_count": 2,
+        "unchanged_area_m2": 200.0,
+        "nodata_pixel_count": 1,
+        "nodata_area_m2": 100.0,
+    }
+    assert (
+        results.serialize_result(row, REQUEST_ID)["transition"]
+        == row.transition_snapshot
+    )
+
+
+def test_retry_legacy_submitted_inputs_requires_new_submission():
+    client, _ = _client()
+    failed = _row(status="FAILED", phase="FAILED", submitted_inputs=_legacy_submitted())
+    with patch.object(
+        crud_results, "expire_result", new=AsyncMock(),
+    ), patch.object(
+        crud_results, "get_request_submission", new=AsyncMock(return_value=(None, failed)),
+    ), patch.object(
+        submissions, "claim_submission", new=AsyncMock(),
+    ) as claim:
+        response = client.post(
+            f"/api/change-results/{REQUEST_ID}/retry",
+            json={"request_id": RETRY_ID},
+        )
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "原任务所用模型版本已不可用，请重新提交"
+    claim.assert_not_awaited()
+
+
+def test_retry_requires_two_distinct_frozen_image_records():
+    client, _ = _client()
+    submitted = _submitted()
+    submitted["after_image_id"] = submitted["before_image_id"]
+    failed = _row(status="FAILED", phase="FAILED", submitted_inputs=submitted)
+    with patch.object(crud_results, "expire_result", new=AsyncMock()), patch.object(
+        crud_results, "get_request_submission", new=AsyncMock(return_value=(None, failed)),
+    ):
+        response = client.post(f"/api/change-results/{REQUEST_ID}/retry", json={"request_id": RETRY_ID})
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "请选择两条不同的影像记录"
+
+
+def test_post_replay_of_completed_request_still_returns_202():
+    client, _ = _client()
+    binding = _binding(
+        change_result_id=41,
+        request_fingerprint=submissions._request_fingerprint(
+            CreateChangeResultRequest(**_payload())
+        ),
+    )
+    with patch.object(
+        crud_results,
+        "has_request_record",
+        new=AsyncMock(return_value=True),
+    ), patch.object(
+        crud_results,
+        "get_bound_submission",
+        new=AsyncMock(return_value=(binding, _succeeded())),
+    ):
+        response = client.post("/api/change-results", json=_payload())
+
+    assert response.status_code == 202
+    assert response.json()["data"]["status"] == "SUCCEEDED"
+
+
+@pytest.mark.parametrize(("method", "expected_status"), [("GET", 200), ("POST", 202)])
+def test_lookup_and_replay_use_the_sources_from_the_bound_result(monkeypatch, method, expected_status):
+    client, _ = _client()
+    binding = SimpleNamespace(
+        request_fingerprint=submissions._request_fingerprint(CreateChangeResultRequest(**_payload())),
+        before_source="WAITING", after_source="REUSED",
+    )
+    monkeypatch.setattr(crud_results, "has_request_record", AsyncMock(return_value=True))
+    monkeypatch.setattr(crud_results, "get_bound_submission", AsyncMock(return_value=(binding, _succeeded())))
+
+    if method == "GET":
+        response = client.get(f"/api/change-results/{REQUEST_ID}")
+    else:
+        response = client.post("/api/change-results", json=_payload())
+
+    assert response.status_code == expected_status, response.text
+    periods = response.json()["data"]["periods"]
+    assert [periods[period]["source"] for period in ("before", "after")] == ["WAITING", "REUSED"]
+
+
+def test_post_replay_of_failed_request_returns_202_with_retry_details():
+    client, _ = _client()
+    binding = _binding(
+        change_result_id=41,
+        request_fingerprint=submissions._request_fingerprint(
+            CreateChangeResultRequest(**_payload())
+        ),
+    )
+    failed = _row(
+        status="FAILED",
+        phase="FAILED",
+        completed_at=datetime(2026, 9, 10, tzinfo=timezone.utc),
+        error_code="IDENTIFICATION_EXECUTION_FAILED",
+        error_message="识别执行失败",
+        error_data={"retryable": True, "periods": {"after": {"reason": "推理失败"}}},
+    )
+    with patch.object(
+        crud_results,
+        "has_request_record",
+        new=AsyncMock(return_value=True),
+    ), patch.object(
+        crud_results,
+        "get_bound_submission",
+        new=AsyncMock(return_value=(binding, failed)),
+    ):
+        response = client.post("/api/change-results", json=_payload())
+
+    assert response.status_code == 202
+    assert response.json()["data"]["error_code"] == "IDENTIFICATION_EXECUTION_FAILED"
+    assert response.json()["data"]["error_data"]["retryable"] is True
+
+
+def test_post_replay_upgrades_matching_legacy_request_fingerprint():
+    client, database = _client()
+    binding = _binding(
+        change_result_id=41,
+        request_fingerprint="legacy:0123456789abcdef0123456789abcdef",
+    )
+    with patch.object(
+        crud_results,
+        "has_request_record",
+        new=AsyncMock(return_value=True),
+    ), patch.object(
+        crud_results,
+        "get_bound_submission",
+        new=AsyncMock(return_value=(binding, _succeeded())),
+    ):
+        response = client.post("/api/change-results", json=_payload())
+
+    assert response.status_code == 202
+    assert binding.request_fingerprint == submissions._request_fingerprint(
+        CreateChangeResultRequest(**_payload())
+    )
+    assert database.commits == 1
+
+
+def test_post_rejects_legacy_request_id_for_different_selection():
+    client, database = _client()
+    binding = SimpleNamespace(
+        change_result_id=41,
+        request_fingerprint="legacy:0123456789abcdef0123456789abcdef",
+    )
+    row = _succeeded()
+    row.after_image_id = 99
+    with patch.object(
+        crud_results,
+        "has_request_record",
+        new=AsyncMock(return_value=True),
+    ), patch.object(
+        crud_results,
+        "get_bound_submission",
+        new=AsyncMock(return_value=(binding, row)),
+    ):
+        response = client.post("/api/change-results", json=_payload())
+
+    assert response.status_code == 409
+    assert response.json()["data"]["error_code"] == "REQUEST_ID_CONFLICT"
+    assert binding.request_fingerprint.startswith("legacy:")
+    assert database.commits == 0
+
+
+def test_post_rejects_same_request_id_for_different_selection():
+    client, _ = _client()
+    binding = SimpleNamespace(
+        change_result_id=41,
+        request_fingerprint="f" * 64,
+    )
+    with patch.object(
+        crud_results,
+        "has_request_record",
+        new=AsyncMock(return_value=True),
+    ), patch.object(
+        crud_results, "get_bound_submission", new=AsyncMock(return_value=(binding, _row())),
+    ):
+        response = client.post("/api/change-results", json=_payload())
+
+    assert response.status_code == 409
+    assert response.json()["data"]["error_code"] == "REQUEST_ID_CONFLICT"
+
+
+def test_get_processing_includes_selection_and_period_progress():
+    client, _ = _client()
+    row = _row(
+        phase="ENSURING_AFTER",
+        submitted_inputs=_legacy_submitted(),
+        before_result_id="before-result",
+        before_identity_sha256="a" * 64,
+    )
+    with patch.object(
+        crud_results,
+        "expire_result",
+        new=AsyncMock(),
+    ), patch.object(
+        crud_results,
+        "get_request_submission",
+        new=AsyncMock(return_value=(None, row)),
+    ):
+        response = client.get(f"/api/change-results/{REQUEST_ID}")
+
+    assert response.status_code == 202
+    data = response.json()["data"]
+    assert data["inputs"] == {
+        "before_image_id": 1,
+        "after_image_id": 2,
+        "model_id": 11,
+    }
+    assert data["periods"]["before"]["status"] == "SUCCEEDED"
+    assert data["periods"]["after"]["status"] == "PROCESSING"
+
+
+def test_get_registry_job_without_stage_uses_only_confirmed_progress(monkeypatch):
+    client, _ = _client()
+    row = _row(phase="ENSURING_BEFORE")
+    monkeypatch.setattr(crud_results, "expire_result", AsyncMock())
+    monkeypatch.setattr(crud_results, "get_request_submission", AsyncMock(return_value=(None, row)))
+    monkeypatch.setattr(results.crud_jobs, "get_classification_progress", AsyncMock(return_value={
+        "before-result": results.crud_jobs.ClassificationProgress("PROCESSING", "RUNNING", None, None),
+        "after-result": results.crud_jobs.ClassificationProgress("PROCESSING", "QUEUED", None, None),
+    }))
+
+    response = client.get(f"/api/change-results/{REQUEST_ID}")
+
+    assert response.status_code == 202
+    assert response.json()["data"]["periods"] == {
+        "before": {"status": "PROCESSING", "task_status": "RUNNING"},
+        "after": {"status": "PENDING", "task_status": "QUEUED"},
+    }
+
+
+def test_retry_expires_stale_request_before_checking_failed_state():
+    client, _ = _client()
+    stale = _row(
+        heartbeat_at=datetime.now(timezone.utc) - timedelta(minutes=3),
+    )
+    submitted = _submitted()
+    failed = _row(
+        submitted_inputs=submitted,
+        status="FAILED",
+        phase="FAILED",
+        error_http_status=409,
+        error_code="CHANGE_RESULT_INTERRUPTED",
+        error_message="变化分析执行已中断",
+        error_data={"retryable": True},
+    )
+    order = []
+
+    async def expire(*_args, **_kwargs):
+        order.append("expire")
+
+    async def reload(*_args, **_kwargs):
+        order.append("reload")
+        return None, failed if "expire" in order else stale
+
+    claim = SimpleNamespace(
+        row=_row(id=42, request_id=RETRY_ID),
+        binding=_binding(),
+        should_start=True,
+        request_conflict=False,
+    )
+    with patch.object(
+        crud_results,
+        "expire_result",
+        new=AsyncMock(side_effect=expire),
+    ), patch.object(
+        crud_results,
+        "get_request_submission",
+        new=AsyncMock(side_effect=reload),
+    ), patch.object(
+        submissions,
+        "_submitted_registry_inputs",
+        new=AsyncMock(return_value=(submitted, ("CREATED", "CREATED"))),
+    ), patch.object(
+        submissions,
+        "claim_submission",
+        new=AsyncMock(return_value=claim),
+    ), patch.object(
+        submissions,
+        "schedule_change_orchestration",
+    ):
+        response = client.post(
+            f"/api/change-results/{REQUEST_ID}/retry",
+            json={"request_id": RETRY_ID},
+        )
+
+    assert response.status_code == 202
+    assert order[:3] == ["reload", "expire", "reload"]
+
+
+def test_get_other_users_request_returns_404():
+    client, _ = _client(user_id=8)
+    with patch.object(
+        crud_results,
+        "expire_result",
+        new=AsyncMock(),
+    ), patch.object(
+        crud_results,
+        "get_request_submission",
+        new=AsyncMock(return_value=(None, None)),
+    ):
+        response = client.get(f"/api/change-results/{REQUEST_ID}")
+
+    assert response.status_code == 404
+
+
+def test_history_lists_complete_and_legacy_results_without_writing():
+    client, db = _client()
+    complete = _succeeded()
+    legacy = _succeeded()
+    legacy.id = 40
+    legacy.calculated_at = None
+    legacy.source_model_id = None
+    legacy.submitted_inputs = _legacy_submitted()
+
+    with patch.object(
+        crud_results,
+        "list_succeeded_history",
+        new=AsyncMock(return_value=([complete, legacy], 2)),
+        create=True,
+    ), patch.object(
+        crud_results,
+        "get_history_model_availability",
+        new=AsyncMock(return_value={complete.id: True, legacy.id: False}),
+    ):
+        response = client.get("/api/change-results/history")
+
+    assert response.status_code == 200
+    assert response.json()["data"] == {
+        "items": [
+            {
+                "result_id": 41,
+                "request_id": REQUEST_ID,
+                "completed_at": "2026-09-10T00:00:00+00:00",
+                "calculated_at": "2026-09-10T00:00:00+00:00",
+                "result_status": "AVAILABLE",
+                "model_available": True,
+                "before": complete.before_snapshot,
+                "after": complete.after_snapshot,
+            },
+            {
+                "result_id": 40,
+                "request_id": REQUEST_ID,
+                "completed_at": "2026-09-10T00:00:00+00:00",
+                "calculated_at": None,
+                "result_status": "INCOMPLETE",
+                "model_available": False,
+                "before": legacy.before_snapshot,
+                "after": legacy.after_snapshot,
+            },
+        ],
+        "total": 2,
+        "page": 1,
+        "page_size": 20,
+    }
+    assert db.commits == 0
+
+
+def test_history_detail_rejects_incomplete_legacy_result_before_serializing():
+    client, db = _client()
+    legacy = _succeeded()
+    legacy.calculated_at = None
+    legacy.submitted_inputs = _legacy_submitted()
+
+    with patch.object(
+        crud_results,
+        "get_succeeded_history_by_id",
+        new=AsyncMock(return_value=legacy),
+        create=True,
+    ):
+        response = client.get("/api/change-results/history/41")
+
+    assert response.status_code == 409
+    assert response.json()["data"] == {"result_id": 41, "status": "INCOMPLETE"}
+    assert db.commits == 0
+
+
+@pytest.mark.parametrize("model_id", [11, None])
+def test_history_detail_returns_optional_grid_without_expiring_task(model_id):
+    client, db = _client()
+    row = _succeeded()
+    row.source_model_id = model_id
+
+    with patch.object(
+        crud_results,
+        "get_succeeded_history_by_id",
+        new=AsyncMock(return_value=row),
+        create=True,
+    ), patch.object(
+        crud_results,
+        "get_history_model_availability",
+        new=AsyncMock(return_value={row.id: model_id is not None}),
+    ), patch.object(
+        crud_results,
+        "expire_result",
+        new=AsyncMock(),
+    ) as expire:
+        response = client.get("/api/change-results/history/41")
+
+    assert response.status_code == 200
+    assert response.json()["data"]["result_id"] == 41
+    assert response.json()["data"]["model_available"] is (model_id is not None)
+    assert response.json()["data"]["matrix_m2"] == row.matrix_m2
+    assert response.json()["data"]["before"] == row.before_snapshot
+    assert response.json()["data"]["after"] == row.after_snapshot
+    assert response.json()["data"]["grid"]["crs"] == "EPSG:4528"
+    assert response.json()["data"]["analysis"]["resolution"] is None
+    assert db.commits == 0
+    expire.assert_not_awaited()
+
+
+def test_preparation_key_ignores_snapshot_metadata_and_keeps_json_scalars_stable():
+    base = _submitted()
+    with_metadata = dict(base)
+    with_metadata["snapshot_metadata"] = {
+        "before": {
+            "name": "影像",
+            "capture_date": date(2024, 5, 1).isoformat(),
+            "satellite": "Sentinel-2",
+            "resolution": format(Decimal("10.0000"), "f"),
+        }
+    }
+
+    assert submissions._preparation_key(7, base) == submissions._preparation_key(7, with_metadata)
+
+@pytest.mark.parametrize('unit', ['m2', 'ha', 'km2'])
+def test_report_route_passes_unit_and_returns_pdf(unit):
+    client, _ = _client()
+    with patch.object(
+        report,
+        'build_change_report',
+        new=AsyncMock(return_value=b'%PDF-1.4'),
+    ) as build_report:
+        response = client.get(f'/api/change-results/history/41/report.pdf?unit={unit}')
+
+    assert response.status_code == 200
+    assert response.headers['content-type'].startswith('application/pdf')
+    assert response.headers['cache-control'] == 'no-store'
+    build_report.assert_awaited_once_with(ANY, 41, 7, unit)
+
+
+def test_report_route_defaults_to_hectares():
+    client, _ = _client()
+    with patch.object(
+        report,
+        'build_change_report',
+        new=AsyncMock(return_value=b'%PDF-1.4'),
+    ) as build_report:
+        response = client.get('/api/change-results/history/41/report.pdf')
+
+    assert response.status_code == 200
+    assert build_report.await_args.args[-1] == 'ha'
+
+
+@pytest.mark.parametrize(
+    ("availability", "status", "message"),
+    [
+        ("missing", 404, "历史记录不存在或无权访问"),
+        ("incomplete", 409, "历史结果数据不完整"),
+        ("available", 422, "面积单位无效"),
+    ],
+)
+def test_report_validates_the_unit_after_the_history_record(availability, status, message):
+    client, _ = _client()
+    row = None if availability == "missing" else _succeeded()
+    if availability == "incomplete":
+        row.calculated_at = None
+    with patch.object(
+        crud_results,
+        "get_succeeded_history_by_id",
+        new=AsyncMock(return_value=row),
+    ):
+        response = client.get('/api/change-results/history/41/report.pdf?unit=acre')
+
+    assert response.status_code == status
+    payload = response.json()
+    assert payload['message'] == message
+    assert payload['data']['missing_items'] == []

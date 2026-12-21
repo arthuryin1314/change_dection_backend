@@ -1,0 +1,215 @@
+# #36 测试收集对照
+
+改前 963 项，改后 903 项。其中 87 个原节点移除或改名，新增 27 个节点。
+以下列出每个减少项的完整测试名称。同一函数的参数化节点一并列出。
+
+## 减少或改名的节点
+
+### test_backend_without_torch.py
+
+应用导入改为四个独立解释器入口。旧占位器注入导致的四个 503 已无生产入口。真实队列等候超时的 503 由 test_preview_queue_wait_is_bounded_and_returns_explicit_unavailable 验证，队列识别、分割、对比和重试由 test_inference_worker.py 与 test_change_registry_workflow.py 验证。
+
+- `test_application_imports_without_torch`
+- `test_inference_requests_fail_before_database_or_file_work[/api/change-results-payload2-INFERENCE_UNAVAILABLE]`
+- `test_inference_requests_fail_before_database_or_file_work[/api/change-results/90f0bdba-6b7e-4a45-a078-dce12340f6d2/retry-payload3-INFERENCE_UNAVAILABLE]`
+- `test_inference_requests_fail_before_database_or_file_work[/api/identification-results-payload1-INFERENCE_UNAVAILABLE]`
+- `test_inference_requests_fail_before_database_or_file_work[/api/segment-payload0-INFERENCE_UNAVAILABLE]`
+
+### test_change_input_freeze.py
+
+旧编排复制源文件和同步身份构造退役。队列内容变化与重试约束由 test_changed_input_fails_without_running_container 和 test_comparison_retry_keeps_the_original_version_after_a_production_switch 的 changed-image 场景覆盖。共享快照、提交时名称与缺少元数据的旧输入仍由本文件两个保留用例、test_history_keeps_complete_production_identity_and_hides_private_hashes 与队列对比正常流程覆盖。
+
+- `test_classification_source_snapshot_keeps_narrow_shared_contract`
+- `test_freeze_file_keeps_submitted_bytes_after_source_is_deleted`
+- `test_result_identity_uses_the_submitted_contract`
+
+### test_change_registry_workflow.py
+
+原模型切换后重试的两种建表路径，改为分别执行保留原版本和修改影像被拒两个场景。
+
+- `test_comparison_retry_keeps_the_original_version_after_a_production_switch[migration]`
+- `test_comparison_retry_keeps_the_original_version_after_a_production_switch[orm]`
+
+### test_change_results_postgres_integration.py
+
+原并发提交用例改以真实 HTTP 从队列起点并发。提交、结果重查、重放、冲突和跨账号访问由 test_comparison_reuses_production_classification_and_saves_spatial_swap_and_zero_result 覆盖。该用例和 test_history_deletion_removes_only_the_confirmed_records_files_and_job 合计覆盖两期均需、仅一期需和两期均无需新推理。识别失败重试、版本固定及改影像的 409 由 test_comparison_retry_keeps_the_original_version_after_a_production_switch 覆盖。test_comparison_matrix_failure_retries_with_both_existing_classifications 验证两期识别均成功后遇到矩阵错误，使用新请求标识重试时复用两期结果和身份，未执行新推理。旧同步识别锁的等待预算随锁退役，真实队列等待和失败回写由 test_comparison_reuses_production_classification_and_saves_spatial_swap_and_zero_result 与 test_model_delete_waits_for_active_comparison_after_failed_source_jobs_release_version 覆盖。迁移、身份合并和目标请求过期仍由本文件验证。
+
+- `test_postgres_change_api_persists_reloads_deduplicates_and_authorizes`
+- `test_postgres_changed_image_bytes_do_not_reuse_old_classification`
+- `test_postgres_concurrent_submission_claims_once_at_application_boundary`
+- `test_postgres_identification_failure_can_retry_with_new_request_id`
+- `test_postgres_matrix_retry_reuses_both_periods_after_pipeline_upgrade`
+- `test_postgres_orchestration_reuses_or_generates_each_missing_period[missing_periods0-0]`
+- `test_postgres_orchestration_reuses_or_generates_each_missing_period[missing_periods1-1]`
+- `test_postgres_orchestration_reuses_or_generates_each_missing_period[missing_periods2-2]`
+- `test_postgres_waiting_for_owned_identification_has_a_busy_budget`
+
+### test_change_results_router.py
+
+新队列真实对比用例 test_comparison_reuses_production_classification_and_saves_spatial_swap_and_zero_result 验证提交时名称、日期、四位小数分辨率和模型版本快照。旧输入无目录模型版本时，test_retry_legacy_submitted_inputs_requires_new_submission 验证生产路径原有 409。历史旧快照由 test_history_lists_complete_and_legacy_results_without_writing 等保留用例覆盖。
+
+- `test_post_freezes_source_names_with_submitted_inputs`
+- `test_retry_legacy_submitted_inputs_without_snapshot_metadata_keeps_payload_usable`
+- `test_submitted_inputs_normalize_decimal_and_date_for_json`
+
+### test_classification_generation.py
+
+同步生成专有的固定条带、预测器不可用、内存阶段排队、暂存回退和发布前租约回调随实现退役。保留原生网格、分类掩膜、临时结果清理及故障一致性，由 test_pinned_production_job_is_queued_then_succeeds_and_can_render_preview、test_completed_history_already_contains_six_areas_excluding_nodata、test_failed_container_reports_structured_failure_without_reusable_artifacts、test_cleanup_failure_prevents_delete_and_retry_until_recovered、test_committed_inference_success_survives_lost_acknowledgement、test_missing_success_artifacts_are_regenerated_instead_of_reused、test_repeat_submission_reuses_only_complete_valid_outputs 和 test_classification_storage.py 覆盖。
+
+- `test_cancelling_generation_stops_worker_before_publish`
+- `test_cleanup_failure_after_publish_keeps_generation_successful`
+- `test_concurrent_generations_are_queued_before_high_memory_stage`
+- `test_database_success_transition_happens_only_after_files_are_readable`
+- `test_existing_result_reuse_uses_metadata_validation_only`
+- `test_failed_old_worker_never_replaces_a_concurrently_published_result`
+- `test_failed_rebuild_restores_quarantined_result`
+- `test_generation_failure_is_marked_failed_without_visible_files`
+- `test_heartbeat_failure_stops_worker_and_prevents_publish`
+- `test_lost_lease_at_publication_fences_stale_worker`
+- `test_programmatic_generation_persists_native_grid_and_spatial_metadata`
+- `test_programmatic_generation_uses_frozen_inference_parameters`
+- `test_programmatic_generation_writes_every_streamed_band`
+- `test_retry_replaces_a_corrupt_published_directory`
+- `test_unavailable_runtime_marks_generation_failed_without_publishing`
+
+### test_classification_source.py
+
+同步读取器 RGB、指定掩膜合并方式、重采样实现和读取次数均随读取器退役。执行器按模型包契约处理有效像元，后端保留有效黑像元与 NoData 的区别，由 test_completed_history_already_contains_six_areas_excluding_nodata、test_comparison_preserves_a_hole_in_only_one_period_in_saved_transition 和 test_classification_storage.py 验证。
+
+- `test_dataset_mask_uses_or_semantics_across_rgb_bands`
+- `test_native_read_gets_rgb_and_validity_without_a_second_dataset_mask_read`
+- `test_resampled_mask_is_nearest_neighbor_not_interpolated`
+- `test_valid_black_pixel_limit_is_explicitly_source_mask_driven`
+
+### test_generation_lifecycle.py
+
+旧识别租约、单条 UPDATE 和失败字段实现退役。队列 Worker 的成功、失败、清理和接管行为由 test_pinned_production_job_is_queued_then_succeeds_and_can_render_preview、test_failed_container_reports_structured_failure_without_reusable_artifacts、test_recovery_rechecks_a_retry_queued_after_its_initial_scan 和 test_two_gpus_run_concurrently_third_queues_and_new_worker_does_not_recover_live_jobs 覆盖。旧孤立识别过期恢复的 SQL 检查保留，并增加隔离库中的数据行为验证。
+
+- `test_failure_transition_does_not_publish_paths`
+- `test_heartbeat_only_renews_the_owned_processing_lease`
+- `test_success_transition_writes_spatial_contract_in_same_update`
+
+### test_identification_result_claims.py
+
+旧认领对象和五分钟租约相关断言退役。内容身份计算仍保留。成功复用、失败后同身份再次排队、活动作业免于错误恢复和队列约束由 test_repeat_submission_reuses_result_without_loading_web_router、test_requeued_identity_uses_reuploaded_identical_image_after_original_is_deleted、test_two_gpus_run_concurrently_third_queues_and_new_worker_does_not_recover_live_jobs、test_queue_constraints_reject_invalid_state_and_unknown_version 和旧记录过期恢复专项验证。
+
+- `test_concurrent_duplicate_claims_create_one_result_and_one_worker`
+- `test_duplicate_succeeded_result_is_reused_without_starting_work`
+- `test_expired_processing_lease_is_atomically_taken_over`
+- `test_failed_result_keeps_its_id_when_retried`
+- `test_processing_result_with_missing_lease_is_atomically_taken_over`
+- `test_unexpired_processing_lease_is_not_taken_over`
+
+### test_identification_result_persistence.py
+
+旧认领的 INSERT 和过期接管 SQL 形状断言退役。用户身份唯一性、源记录外键及面积字段契约仍在本文件验证。同身份队列复用见 test_repeat_submission_reuses_result_without_loading_web_router。
+
+- `test_insert_claim_uses_postgresql_conflict_handling_instead_of_check_then_insert`
+- `test_stale_takeover_is_one_conditional_update`
+
+### test_identification_results_postgres_integration.py
+
+以已保存的旧栅格和旧身份替代旧预测器，验证真正的 /resolve、面积、详情、历史、矢量及权限。模型版本变化、计算失败、作业状态、结果渲染与复用由 test_inference_worker.py 的实际队列用例验证。
+
+- `test_postgres_api_create_complete_read_reuse_and_authorization`
+
+### test_identification_results_router.py
+
+旧 _schedule_generation 调度、回调、认领写入与其测试替身退役。队列提交、提交后的任务状态、缓存复用、源归属及名称快照由 test_pinned_production_job_is_queued_then_succeeds_and_can_render_preview、test_repeat_submission_reuses_result_without_loading_web_router、test_history_keeps_complete_production_identity_and_hides_private_hashes 与 /resolve 权限专项覆盖。未命中用例改名并继续验证无写入。旧 is_result_reusable 异步实现退役，保留实际读取栅格路径的回归。
+
+- `test_old_generation_callback_does_not_unregister_replacement_task`
+- `test_post_captures_source_names_outside_result_identity`
+- `test_post_returns_202_and_schedules_only_after_database_commit`
+- `test_post_reuses_succeeded_identity_without_scheduling`
+- `test_post_scopes_both_sources_to_current_user`
+- `test_resolve_missing_identity_does_not_create_or_schedule_result`
+- `test_reusability_validation_is_offloaded_from_async_request_loop`
+
+### test_segment_router.py
+
+旧同步中间 PNG 尺寸、旧权重框架及后缀校验、直接读取数据库指定旧文件和旧 Predictor 传参退役。保留 Web 请求验证和队列错误映射，新增实际栅格裁剪、透明区、类 0、422 和 500 验证。test_pinned_production_job_is_queued_then_succeeds_and_can_render_preview 执行完整队列提交与预览。
+
+- `test_segment_endpoint_accepts_background_class_zero`
+- `test_segment_endpoint_aligns_partial_overlap_to_full_bbox_canvas`
+- `test_segment_endpoint_checks_current_user_image`
+- `test_segment_endpoint_handles_large_intermediate_png`
+- `test_segment_endpoint_maps_incompatible_weight_to_422`
+- `test_segment_endpoint_maps_no_overlap_to_422`
+- `test_segment_endpoint_maps_read_errors_to_500`
+- `test_segment_endpoint_maps_unsupported_srs_to_422`
+- `test_segment_endpoint_passes_classes_to_service`
+- `test_segment_endpoint_reads_only_database_img_path`
+- `test_segment_endpoint_rejects_incompatible_model_metadata`
+- `test_segment_endpoint_rejects_missing_img_path`
+- `test_segment_endpoint_rejects_unreadable_or_unsupported_weight`
+- `test_segment_endpoint_returns_data_url`
+- `test_segment_endpoint_scopes_image_and_model_to_current_user`
+
+### test_streaming_classification.py
+
+旧 RGB 重叠条带按行覆盖与同步预测跳块退役。Runner 的瓦片融合与有效像素继续由既有模型包、推理 Worker、分类存储和矩阵用例验证。
+
+- `test_all_invalid_tiles_skip_inference_and_emit_zero`
+- `test_partially_valid_tile_is_inferred_but_invalid_pixels_are_normalized`
+- `test_streaming_is_pixel_equal_to_existing_row_major_overwrite[511]`
+- `test_streaming_is_pixel_equal_to_existing_row_major_overwrite[512]`
+- `test_streaming_is_pixel_equal_to_existing_row_major_overwrite[513]`
+- `test_streaming_is_pixel_equal_to_existing_row_major_overwrite[895]`
+
+### test_tif_reader.py
+
+旧 RGB 读取器的画布上限、重采样公式和尺寸断言退役。分割调用实际已保存分类栅格，范围、投影和输出尺寸由改写后的 test_segment_router.py 覆盖。
+
+- `test_cap_dimensions_keeps_boundary_value`
+- `test_cap_dimensions_keeps_small_window`
+- `test_cap_dimensions_scales_large_window_proportionally`
+- `test_read_tif_rgb_window_rejects_outside_bbox`
+- `test_read_tif_rgb_window_rejects_unsupported_srs`
+- `test_read_tif_rgb_window_returns_expected_size`
+
+## 新增或改名后的节点
+
+### test_backend_without_torch.py
+
+- `test_independent_backend_modules_import_without_torch[inference_worker.worker]`
+- `test_independent_backend_modules_import_without_torch[main]`
+- `test_independent_backend_modules_import_without_torch[model_worker.worker]`
+- `test_independent_backend_modules_import_without_torch[services.queued_inference]`
+
+### test_change_registry_workflow.py
+
+- `test_comparison_matrix_failure_retries_with_both_existing_classifications[migration]`
+- `test_comparison_matrix_failure_retries_with_both_existing_classifications[orm]`
+- `test_comparison_retry_keeps_the_original_version_after_a_production_switch[migration-changed-image]`
+- `test_comparison_retry_keeps_the_original_version_after_a_production_switch[migration-pinned-version]`
+- `test_comparison_retry_keeps_the_original_version_after_a_production_switch[orm-changed-image]`
+- `test_comparison_retry_keeps_the_original_version_after_a_production_switch[orm-pinned-version]`
+- `test_postgres_concurrent_submission_claims_once_at_application_boundary[migration]`
+- `test_postgres_concurrent_submission_claims_once_at_application_boundary[orm]`
+
+### test_change_results_router.py
+
+- `test_retry_legacy_submitted_inputs_requires_new_submission`
+
+### test_identification_results_postgres_integration.py
+
+- `test_postgres_resolve_scopes_legacy_identity_and_never_creates_results[migration]`
+- `test_postgres_resolve_scopes_legacy_identity_and_never_creates_results[orm]`
+- `test_postgres_startup_recovery_only_expires_legacy_processing_without_a_job[migration]`
+- `test_postgres_startup_recovery_only_expires_legacy_processing_without_a_job[orm]`
+
+### test_identification_results_router.py
+
+- `test_resolve_hides_sources_owned_by_another_user[image-\u5f71\u50cf\u4e0d\u5b58\u5728]`
+- `test_resolve_hides_sources_owned_by_another_user[model-\u6a21\u578b\u4e0d\u5b58\u5728]`
+- `test_resolve_missing_identity_does_not_write`
+
+### test_segment_router.py
+
+- `test_segment_maps_queued_raster_read_failure_to_500`
+- `test_segment_preserves_queue_submission_errors[404-\u5f71\u50cf\u4e0d\u5b58\u5728]`
+- `test_segment_preserves_queue_submission_errors[422-\u5f71\u50cf\u6e90\u6587\u4ef6\u4e0d\u5b58\u5728\u6216\u4e0d\u53ef\u8bbf\u95ee]`
+- `test_segment_preserves_queue_submission_errors[422-\u8be5\u6a21\u578b\u6ca1\u6709\u53ef\u8c03\u7528\u7684\u5730\u7269\u8bc6\u522b\u751f\u4ea7\u7248\u672c]`
+- `test_segment_rejects_unsupported_projection_or_nonoverlapping_bbox[updates0]`
+- `test_segment_rejects_unsupported_projection_or_nonoverlapping_bbox[updates1]`
+- `test_segment_renders_queued_result_in_requested_bbox_with_class_zero`

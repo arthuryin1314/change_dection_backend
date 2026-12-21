@@ -1,0 +1,948 @@
+import asyncio
+import hashlib
+import os
+import time
+from datetime import date, datetime
+from io import BytesIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
+
+import numpy as np
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy.dialects import postgresql
+from sqlalchemy.sql import Select
+
+from config.db_config import get_db
+from crud.image import records as crud_images
+from router.image import routes as images
+from services.image import lifecycle as workflow
+from services.image import storage, upload_sessions
+from services.resource import cleanup
+from tests.support.rasters import write_raster
+from utils.gis import geoserver
+from utils.security.get_user_by_token import get_current_user
+from utils.content_hash import ContentHash
+from utils.web.exception_handler import register_exception_handlers
+
+
+pytestmark = pytest.mark.http
+
+
+NEW_CONTENT_HASH = ContentHash("b" * 64, 10, 456)
+
+
+async def _override_db():
+    yield SimpleNamespace(commit=AsyncMock(), rollback=AsyncMock(), scalar=AsyncMock(return_value=True))
+
+
+def _override_user():
+    return SimpleNamespace(id=7)
+
+
+def _make_client() -> TestClient:
+    app = FastAPI()
+    app.include_router(images.router)
+    app.dependency_overrides[get_db] = _override_db
+    app.dependency_overrides[get_current_user] = _override_user
+    return TestClient(app)
+
+
+def _image(image_id: int = 1, image_name: str = "河流影像") -> SimpleNamespace:
+    return SimpleNamespace(
+        id=image_id,
+        image_name=image_name,
+        resolution=10.0,
+        capture_date=date(2026, 8, 29),
+        satellite="高分一号",
+        image_type="多光谱",
+        region_code="330100",
+        img_path="uploads/images/river.tif",
+        content_sha256="a" * 64,
+        content_sha256_size=4,
+        content_sha256_mtime_ns=123,
+        bbox=[120.0, 30.0, 121.0, 31.0],
+        layer_name="river",
+        wms_url="http://example.com/river",
+        boundary_files=[],
+        upload_time=datetime(2026, 8, 29, 12, 0, 0),
+    )
+
+
+def test_query_images_returns_one_paginated_contract():
+    client = _make_client()
+
+    with patch.object(
+        crud_images,
+        "query_images",
+        new=AsyncMock(return_value=([_image()], 3)),
+    ):
+        response = client.get(
+            "/api/images",
+            params={"page": 2, "pageSize": 2, "keyword": " 河流 "},
+        )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["code"] == 200
+    assert body["data"]["items"][0]["image_name"] == "河流影像"
+    assert body["data"] | {"items": []} == {
+        "items": [],
+        "total": 3,
+        "page": 2,
+        "pageSize": 2,
+        "totalPages": 2,
+    }
+
+
+def test_legacy_image_catalog_routes_are_not_published():
+    paths = _make_client().get("/openapi.json").json()["paths"]
+
+    assert "/api/images/list" not in paths
+    assert "/api/images/search" not in paths
+    assert "/api/images/upload" not in paths
+    assert "/api/images/upload/init" not in paths
+    assert "/api/images/upload/status" not in paths
+    assert "/api/images/upload/chunk" not in paths
+    assert "/api/images/upload/complete" not in paths
+    assert "/api/images/update/{image_id}" not in paths
+
+
+def test_query_images_rejects_invalid_pagination_and_keyword_length():
+    client = _make_client()
+
+    assert client.get("/api/images", params={"page": 0}).status_code == 422
+    assert client.get("/api/images", params={"pageSize": 101}).status_code == 422
+    assert client.get("/api/images", params={"keyword": "x" * 101}).status_code == 422
+
+
+def test_get_image_keeps_the_image_record_contract():
+    client = _make_client()
+
+    with patch.object(
+        crud_images,
+        "get_image_by_id",
+        new=AsyncMock(return_value=_image(image_id=9)),
+    ):
+        response = client.get("/api/images/9")
+
+    assert response.status_code == 200
+    assert response.json()["data"]["id"] == 9
+    assert response.json()["data"]["image_name"] == "河流影像"
+
+
+@pytest.mark.parametrize("saved_layer,saved_url,expected_layer,expected_url", [
+    (None, None, "330100_河流_影像_1",
+     "http://example.com/geoserver/ws/wms?service=WMS&version=1.1.0&request=GetMap"
+     "&layers=ws:330100_河流_影像_1&format=image/png"),
+    ("stored-layer", None, "stored-layer", None),
+    (None, "http://example.com/saved", None, "http://example.com/saved"),
+])
+def test_get_image_keeps_existing_and_legacy_layer_urls(
+    monkeypatch, saved_layer, saved_url, expected_layer, expected_url,
+):
+    monkeypatch.setattr(geoserver, "GEOSERVER_URL", "http://example.com/geoserver")
+    monkeypatch.setattr(geoserver, "GEOSERVER_WORKSPACE", "ws")
+    image = _image(image_name="河流 影像")
+    image.layer_name, image.wms_url = saved_layer, saved_url
+    monkeypatch.setattr(crud_images, "get_image_by_id", AsyncMock(return_value=image))
+
+    response = _make_client().get("/api/images/1")
+
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert (data["layer_name"], data["wms_url"]) == (expected_layer, expected_url)
+
+
+def test_get_image_accepts_the_saved_content_version():
+    client = _make_client()
+    image = _image(image_id=9)
+
+    with patch.object(
+        crud_images,
+        "get_image_by_id",
+        new=AsyncMock(return_value=image),
+    ):
+        response = client.get(
+            "/api/images/9",
+            params={"expected_sha256": image.content_sha256},
+        )
+
+    assert response.status_code == 200
+
+
+def test_get_image_rejects_a_replaced_historical_content_version():
+    client = _make_client()
+
+    with patch.object(
+        crud_images,
+        "get_image_by_id",
+        new=AsyncMock(return_value=_image(image_id=9)),
+    ):
+        response = client.get(
+            "/api/images/9",
+            params={"expected_sha256": "f" * 64},
+        )
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "历史影像版本已不可用"
+
+
+def test_get_image_returns_404_when_the_record_is_missing():
+    client = _make_client()
+
+    with patch.object(
+        crud_images,
+        "get_image_by_id",
+        new=AsyncMock(return_value=None),
+    ):
+        response = client.get("/api/images/999")
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "影像不存在"
+
+
+def test_delete_image_keeps_contract_through_lifecycle_owner():
+    client = _make_client()
+
+    with patch.object(
+        workflow,
+        "delete_image",
+        new=AsyncMock(return_value=True),
+    ):
+        response = client.delete("/api/images/delete/9")
+
+    assert response.status_code == 200
+    assert response.json()["data"] == {"id": 9}
+
+
+def test_query_images_uses_one_escaped_filter_for_count_and_page():
+    expected_items = [_image()]
+    db = SimpleNamespace(execute=AsyncMock(side_effect=[
+        SimpleNamespace(scalar=lambda: 12),
+        SimpleNamespace(scalars=lambda: SimpleNamespace(all=lambda: expected_items)),
+    ]))
+
+    items, total = asyncio.run(crud_images.query_images(db, 7, 2, 5, "  %_\\  "))
+
+    count_query, page_query = [call.args[0] for call in db.execute.await_args_list]
+    assert isinstance(count_query, Select) and isinstance(page_query, Select)
+    assert count_query.whereclause.compare(page_query.whereclause)
+    assert "%\\%\\_\\\\%" in count_query.compile(dialect=postgresql.dialect()).params.values()
+    sql = " ".join(str(page_query.compile(
+        dialect=postgresql.dialect(),
+        compile_kwargs={"literal_binds": True},
+    )).split())
+    assert "LIMIT 5 OFFSET 5" in sql
+    assert items == expected_items
+    assert total == 12
+
+
+def test_begin_upload_returns_the_resumable_session_contract():
+    client = _make_client()
+    session = {
+        "upload_id": "a" * 32,
+        "uploaded_chunks": [0, 2],
+        "total_chunks": 3,
+    }
+
+    with patch.object(upload_sessions, "begin_upload_session", return_value=session):
+        response = client.post("/api/images/uploads", json={
+            "fileName": "river.tif",
+            "fileSize": 12,
+            "chunkSize": 4,
+            "totalChunks": 3,
+            "fileHash": "b" * 32,
+        })
+
+    assert response.status_code == 200
+    assert response.json()["data"] == {
+        "uploadId": "a" * 32,
+        "uploadedChunks": [0, 2],
+        "totalChunks": 3,
+    }
+
+
+def test_upload_chunk_is_reported_when_the_session_is_resumed():
+    with TemporaryDirectory(dir=Path("tests")) as temp_dir, patch.object(
+        upload_sessions,
+        "TMP_UPLOAD_DIR",
+        Path(temp_dir),
+    ):
+        client = _make_client()
+        payload = {
+            "fileName": "river.tif",
+            "fileSize": 8,
+            "chunkSize": 4,
+            "totalChunks": 2,
+            "fileHash": "e8dc4081b13434b45189a720b77b6818",
+        }
+
+        upload_id = client.post("/api/images/uploads", json=payload).json()["data"]["uploadId"]
+        meta_file = upload_sessions.session_dir(upload_id) / upload_sessions.SESSION_META_FILE
+        stale = time.time() - 60
+        os.utime(meta_file, (stale, stale))
+        response = client.put(
+            f"/api/images/uploads/%20{upload_id.upper()}%20/chunks/0",
+            files={"chunk": ("0.part", b"abcd", "application/octet-stream")},
+        )
+
+        assert response.status_code == 200
+        assert meta_file.stat().st_mtime > stale
+        assert response.json()["data"] == {
+            "uploadId": upload_id,
+            "uploadedChunks": [0],
+            "totalChunks": 2,
+        }
+        assert client.post("/api/images/uploads", json=payload).json()["data"] == response.json()["data"]
+
+
+def _image_upload_form(upload_id, capture_date):
+    return {
+        "uploadId": upload_id,
+        "imageName": "河流影像",
+        "resolution": "10",
+        "captureDate": capture_date,
+        "satellite": "高分一号",
+        "imageType": "多光谱",
+        "regionCode": "330100",
+    }, [
+        ("boundaryFiles", ("river.shp", b"shp", "application/octet-stream")),
+        ("boundaryFiles", ("river.dbf", b"dbf", "application/octet-stream")),
+        ("boundaryFiles", ("river.prj", b"prj", "application/octet-stream")),
+    ]
+
+
+def test_create_image_accepts_the_multipart_contract_and_reads_each_chunk_once(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    images_dir = tmp_path / "uploads" / "images"
+    boundaries_dir = tmp_path / "uploads" / "shapefiles"
+    tif_bytes = write_raster(tmp_path / "input.tif", np.zeros((1, 2, 2), dtype=np.uint8)).read_bytes()
+    split = (len(tif_bytes) + 1) // 2
+    session = upload_sessions.begin_upload_session(
+        7, file_name="river.tif", file_size=len(tif_bytes), chunk_size=split, total_chunks=2,
+        file_hash=hashlib.md5(tif_bytes).hexdigest(),
+    )
+    upload_id = session["upload_id"]
+    for index, chunk in enumerate((tif_bytes[:split], tif_bytes[split:])):
+        asyncio.run(upload_sessions.save_upload_chunk(7, upload_id, index, BytesIO(chunk)))
+    image = _image()
+    monkeypatch.setattr(crud_images, "create_image", AsyncMock(return_value=image))
+    monkeypatch.setattr(crud_images, "create_boundary_files", AsyncMock())
+    monkeypatch.setattr(crud_images, "update_image_fields", AsyncMock())
+    monkeypatch.setattr(crud_images, "get_image_by_id", AsyncMock(return_value=image))
+    monkeypatch.setattr(workflow, "publish_geotiff_layer", AsyncMock(return_value="http://example.com/river"))
+
+    chunk_reads = []
+    open_path = Path.open
+
+    def track_open(path, mode="r", *args, **kwargs):
+        if mode == "rb" and path.suffix == ".part":
+            chunk_reads.append(path.name)
+        return open_path(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", track_open)
+    data, files = _image_upload_form(f" {upload_id.upper()} ", "2026-08-29")
+    response = _make_client().post("/api/images", data=data, files=files)
+
+    assert response.status_code == 200
+    assert response.json()["data"]["image_name"] == "河流影像"
+    assert chunk_reads == ["0.part", "1.part"]
+    assert [path.read_bytes() for path in images_dir.glob("*.tif")] == [tif_bytes]
+    assert {path.name: path.read_bytes() for path in boundaries_dir.glob("*/*")} == {
+        "boundary.shp": b"shp", "boundary.dbf": b"dbf", "boundary.prj": b"prj",
+    }
+
+
+@pytest.mark.parametrize("capture_date,chunks_present,md5_matches,tif_readable,expected_status,expected_detail", [
+    ("无效日期", False, True, True, 422, "上传分片不完整"),
+    ("无效日期", True, True, True, 422, "capture_date 格式不正确，支持 YYYY-MM-DD 或 JS Date 字符串"),
+    ("   ", True, True, True, 422, "capture_date 不能为空"),
+    ("无效日期", True, False, False, 422, "上传文件 MD5 或大小校验失败"),
+    ("无效日期", True, True, False, 500, "影像处理失败，请稍后重试"),
+])
+def test_create_invalid_capture_date_does_not_write_assets(
+    tmp_path, monkeypatch, capture_date, chunks_present, md5_matches, tif_readable, expected_status, expected_detail,
+):
+    images_dir = tmp_path / "images"
+    shapes_dir = tmp_path / "shapefiles"
+    images_dir.mkdir()
+    shapes_dir.mkdir()
+    monkeypatch.setattr(storage, "IMAGE_DIR", images_dir)
+    monkeypatch.setattr(storage, "SHAPEFILE_DIR", shapes_dir)
+    monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", tmp_path / "tmp")
+    if tif_readable:
+        raster = write_raster(tmp_path / "readable.tif", np.zeros((1, 2, 2), dtype=np.uint8)).read_bytes()
+    else:
+        raster = b"abcd"
+    chunk_size = (len(raster) + 1) // 2
+    file_hash = hashlib.md5(raster).hexdigest() if md5_matches else "0" * 32
+    session = upload_sessions.begin_upload_session(
+        7, file_name="river.tif", file_size=len(raster), chunk_size=chunk_size, total_chunks=2, file_hash=file_hash,
+    )
+    upload_id = session["upload_id"]
+    if chunks_present:
+        for index, chunk in enumerate((raster[:chunk_size], raster[chunk_size:])):
+            asyncio.run(upload_sessions.save_upload_chunk(7, upload_id, index, BytesIO(chunk)))
+
+    asset_writes = []
+    open_path = Path.open
+
+    def track_open(path, mode="r", *args, **kwargs):
+        if mode == "wb" and (path.is_relative_to(images_dir) or path.is_relative_to(shapes_dir)):
+            asset_writes.append(path)
+        return open_path(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", track_open)
+    data, files = _image_upload_form(upload_id, capture_date)
+    response = _make_client().post("/api/images", data=data, files=files)
+
+    assert response.status_code == expected_status
+    assert response.json()["detail"] == expected_detail
+    assert upload_sessions.load_session(upload_id)["status"] == "uploading"
+    assert asset_writes == []
+
+
+@pytest.mark.parametrize("method,path,operation,status,result_image_id,expected_status", [
+    ("POST", "/api/images", "create", "completed", 1, 200),
+    ("PUT", "/api/images/1", "edit:1", "completing", 1, 200),
+    ("POST", "/api/images", "create", "completing", None, 409),
+])
+def test_invalid_capture_date_does_not_preempt_upload_recovery(
+    tmp_path, monkeypatch, method, path, operation, status, result_image_id, expected_status,
+):
+    monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", tmp_path / "tmp")
+    session = upload_sessions.begin_upload_session(
+        7, file_name="river.tif", file_size=4, chunk_size=4, total_chunks=1, file_hash="0" * 32,
+    )
+    upload_id = session["upload_id"]
+    meta = upload_sessions.load_session(upload_id)
+    meta.update(status=status, operation=operation, result_image_id=result_image_id)
+    upload_sessions.save_session(upload_id, meta)
+    monkeypatch.setattr(crud_images, "get_image_by_id", AsyncMock(return_value=_image()))
+
+    data, files = _image_upload_form(f" {upload_id.upper()} ", "无效日期")
+    response = _make_client().request(method, path, data=data, files=files)
+
+    assert response.status_code == expected_status
+    if result_image_id is None:
+        assert response.json()["detail"] == "上传会话的提交结果待核实"
+        assert upload_sessions.load_session(upload_id)["status"] == "completing"
+    else:
+        assert response.json()["data"]["id"] == result_image_id
+        assert upload_sessions.load_session(upload_id)["status"] == "completed"
+
+
+@pytest.mark.parametrize("method,path,data,authenticated,expected_field", [
+    ("POST", "/api/images", {}, False, "Authorization"),
+    ("PUT", "/api/images/1", {"resolution": "abc"}, False, "Authorization"),
+    ("PUT", "/api/images/abc", {"resolution": "abc"}, True, "image_id"),
+])
+def test_image_form_errors_preserve_authentication_and_path_priority(
+    method, path, data, authenticated, expected_field,
+):
+    app = FastAPI()
+    app.include_router(images.router)
+    register_exception_handlers(app)
+    app.dependency_overrides[get_db] = _override_db
+    if authenticated:
+        app.dependency_overrides[get_current_user] = _override_user
+
+    response = TestClient(app).request(method, path, data=data)
+
+    assert response.status_code == 422
+    assert response.json()["message"].partition(":")[0] == expected_field
+
+
+def test_edit_image_accepts_metadata_without_a_new_tif():
+    client = _make_client()
+
+    with patch.object(
+        workflow,
+        "edit_image",
+        new=AsyncMock(return_value=_image(image_name="新名称")),
+    ) as edit:
+        response = client.put("/api/images/1", data={"imageName": "新名称"})
+
+    assert response.status_code == 200
+    assert response.json()["data"]["image_name"] == "新名称"
+    assert edit.await_args.args[3] is None
+    assert edit.await_args.args[6]() is None
+    assert edit.await_args.args[-1] is None
+
+
+@pytest.mark.parametrize("image_exists,upload_id,expected_status,expected_detail", [
+    (False, "../outside", 404, "影像不存在"),
+    (True, "../outside", 422, "uploadId 格式非法"),
+    (True, "   ", 422, "uploadId 格式非法"),
+    (True, "", 200, None),
+])
+def test_edit_upload_id_preserves_missing_image_priority_and_optional_value(
+    monkeypatch, image_exists, upload_id, expected_status, expected_detail,
+):
+    monkeypatch.setattr(crud_images, "get_image_by_id", AsyncMock(return_value=_image() if image_exists else None))
+
+    response = _make_client().put("/api/images/1", data={"uploadId": upload_id})
+
+    assert response.status_code == expected_status
+    if expected_detail:
+        assert response.json()["detail"] == expected_detail
+
+
+def test_chunk_requires_the_file_before_validating_the_upload_id():
+    path = "/api/images/uploads/invalid/chunks/0"
+    client = _make_client()
+
+    missing = client.put(path)
+    invalid = client.put(path, files={"chunk": ("0.part", b"abcd")})
+
+    assert missing.status_code == invalid.status_code == 422
+    assert missing.json()["detail"][0]["loc"] == ["body", "chunk"]
+    assert invalid.json()["detail"] == "uploadId 格式非法"
+
+
+def test_edit_image_rejects_an_incomplete_boundary_group():
+    client = _make_client()
+
+    with patch.object(
+        crud_images,
+        "get_image_by_id",
+        new=AsyncMock(return_value=_image()),
+    ):
+        response = client.put(
+            "/api/images/1",
+            files={
+                "boundaryFiles": (
+                    "river.shp",
+                    b"shp",
+                    "application/octet-stream",
+                ),
+            },
+        )
+
+    assert response.status_code == 422
+    assert "完整 shp/dbf/prj" in response.json()["detail"]
+
+
+def test_create_rejects_a_tif_whose_backend_md5_does_not_match():
+    with TemporaryDirectory(dir=Path("tests")) as temp_dir:
+        temp_root = Path(temp_dir)
+        image_dir = temp_root / "images"
+        image_dir.mkdir()
+        with (
+            patch.object(upload_sessions, "TMP_UPLOAD_DIR", temp_root),
+            patch.object(storage, "IMAGE_DIR", image_dir),
+        ):
+            client = _make_client()
+            upload_id = client.post("/api/images/uploads", json={
+                "fileName": "river.tif",
+                "fileSize": 4,
+                "chunkSize": 4,
+                "totalChunks": 1,
+                "fileHash": "0" * 32,
+            }).json()["data"]["uploadId"]
+            assert client.put(
+                f"/api/images/uploads/{upload_id}/chunks/0",
+                files={"chunk": ("0.part", b"abcd", "application/octet-stream")},
+            ).status_code == 200
+
+            response = client.post("/api/images", data={
+                "uploadId": upload_id,
+                "imageName": "河流影像",
+                "resolution": "10",
+                "captureDate": "2026-08-29",
+                "satellite": "高分一号",
+                "imageType": "多光谱",
+                "regionCode": "330100",
+            }, files=[
+                ("boundaryFiles", ("river.shp", b"shp")),
+                ("boundaryFiles", ("river.dbf", b"dbf")),
+                ("boundaryFiles", ("river.prj", b"prj")),
+            ])
+
+        assert response.status_code == 422
+        assert "MD5" in response.json()["detail"]
+
+
+def test_merge_tif_calculates_sha256_while_joining_chunks():
+    payload = b"first-chunksecondchunk"
+    with TemporaryDirectory(dir=Path("tests")) as temp_dir:
+        temp_root = Path(temp_dir)
+        image_dir = temp_root / "images"
+        image_dir.mkdir()
+        with (
+            patch.object(upload_sessions, "TMP_UPLOAD_DIR", temp_root),
+            patch.object(storage, "IMAGE_DIR", image_dir),
+            patch.object(workflow, "get_tif_bbox_wgs84", return_value=[1, 2, 3, 4]),
+        ):
+            session = upload_sessions.begin_upload_session(
+                7,
+                file_name="river.tif",
+                file_size=len(payload),
+                chunk_size=len(b"first-chunk"),
+                total_chunks=2,
+                file_hash=hashlib.md5(payload).hexdigest(),
+            )
+            upload_id = session["upload_id"]
+            chunks = upload_sessions.session_dir(upload_id) / upload_sessions.CHUNKS_DIR_NAME
+            (chunks / "0.part").write_bytes(b"first-chunk")
+            (chunks / "1.part").write_bytes(b"secondchunk")
+            meta = upload_sessions.load_session(upload_id)
+
+            chunk_paths = upload_sessions.require_uploaded_chunks(upload_id, meta["total_chunks"])
+            path, bbox, content_hash = workflow._merge_tif(meta, chunk_paths)
+
+        assert path.read_bytes() == payload
+        assert bbox == [1, 2, 3, 4]
+        assert content_hash.sha256 == hashlib.sha256(payload).hexdigest()
+        assert content_hash.size == len(payload)
+        assert content_hash.mtime_ns == path.stat().st_mtime_ns
+
+
+def test_missing_upload_session_returns_404_instead_of_500():
+    with TemporaryDirectory(dir=Path("tests")) as temp_dir, patch.object(
+        upload_sessions,
+        "TMP_UPLOAD_DIR",
+        Path(temp_dir),
+    ):
+        response = _make_client().post("/api/images", data={
+            "uploadId": "a" * 32,
+            "imageName": "河流影像",
+            "resolution": "10",
+            "captureDate": "2026-08-29",
+            "satellite": "高分一号",
+            "imageType": "多光谱",
+            "regionCode": "330100",
+        }, files=[
+            ("boundaryFiles", ("river.shp", b"shp")),
+            ("boundaryFiles", ("river.dbf", b"dbf")),
+            ("boundaryFiles", ("river.prj", b"prj")),
+        ])
+
+    assert response.status_code == 404
+
+
+def test_unknown_workflow_errors_do_not_leak_internal_details():
+    with patch.object(
+        workflow,
+        "create_image",
+        new=AsyncMock(side_effect=RuntimeError(r"E:\\secret\\image.tif")),
+    ):
+        response = _make_client().post("/api/images", data={
+            "uploadId": "a" * 32,
+            "imageName": "河流影像",
+            "resolution": "10",
+            "captureDate": "2026-08-29",
+            "satellite": "高分一号",
+            "imageType": "多光谱",
+            "regionCode": "330100",
+        }, files=[
+            ("boundaryFiles", ("river.shp", b"shp")),
+            ("boundaryFiles", ("river.dbf", b"dbf")),
+            ("boundaryFiles", ("river.prj", b"prj")),
+        ])
+
+    assert response.status_code == 500
+    assert response.json()["detail"] == "影像处理失败，请稍后重试"
+    assert "secret" not in response.text
+
+
+def test_cleanup_reclaims_a_stale_completion_lock():
+    with TemporaryDirectory(dir=Path("tests")) as temp_dir, patch.object(
+        upload_sessions,
+        "TMP_UPLOAD_DIR",
+        Path(temp_dir),
+    ):
+        session_dir = Path(temp_dir) / ("a" * 32)
+        session_dir.mkdir()
+        meta_file = session_dir / upload_sessions.SESSION_META_FILE
+        meta_file.write_text("{}", encoding="utf-8")
+        lock_file = session_dir / upload_sessions.COMPLETE_LOCK_FILE
+        lock_file.write_text("", encoding="utf-8")
+        stale_time = time.time() - upload_sessions.UPLOAD_TTL_SECONDS - 1
+        os.utime(lock_file, (stale_time, stale_time))
+
+        upload_sessions.cleanup_expired_tmp_uploads()
+
+        assert session_dir.exists()
+        assert not lock_file.exists()
+
+
+def test_create_recovers_a_committed_result_from_a_completing_session():
+    with TemporaryDirectory(dir=Path("tests")) as temp_dir, patch.object(
+        upload_sessions,
+        "TMP_UPLOAD_DIR",
+        Path(temp_dir),
+    ):
+        session = upload_sessions.begin_upload_session(
+            7,
+            file_name="river.tif",
+            file_size=4,
+            chunk_size=4,
+            total_chunks=1,
+            file_hash="0" * 32,
+        )
+        upload_id = session["upload_id"]
+        meta = upload_sessions.load_session(upload_id)
+        meta.update(status="completing", operation="create", result_image_id=1)
+        upload_sessions.save_session(upload_id, meta)
+        image = _image()
+        db = SimpleNamespace(commit=AsyncMock(), rollback=AsyncMock(), scalar=AsyncMock(return_value=True))
+        boundary_streams = [
+            ("river.shp", BytesIO(b"shp")),
+            ("river.dbf", BytesIO(b"dbf")),
+            ("river.prj", BytesIO(b"prj")),
+        ]
+
+        with (
+            patch.object(crud_images, "get_image_by_id", new=AsyncMock(return_value=image)),
+            patch.object(crud_images, "create_image", new=AsyncMock()) as create_record,
+        ):
+            result = asyncio.run(workflow.create_image(
+                db,
+                7,
+                upload_id,
+                "河流影像",
+                10,
+                lambda: date(2026, 8, 29),
+                "高分一号",
+                "多光谱",
+                "330100",
+                boundary_streams,
+            ))
+
+        assert result is image
+        create_record.assert_not_awaited()
+        assert upload_sessions.load_session(upload_id)["status"] == "completed"
+
+
+@pytest.fixture
+def image_replacement_files(monkeypatch, tmp_path):
+    monkeypatch.setattr(storage, "IMAGE_DIR", tmp_path / "images")
+    monkeypatch.setattr(storage, "SHAPEFILE_DIR", tmp_path / "shapefiles")
+    old_tif = tmp_path / "images" / "old.tif"
+    new_tif = tmp_path / "images" / "new.tif"
+    boundaries = [tmp_path / "shapefiles" / "old" / f"boundary.{ext}" for ext in ("shp", "dbf", "prj")]
+    for path in (old_tif, new_tif, *boundaries):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"stored asset")
+    return old_tif, new_tif, boundaries
+
+
+def test_edit_recovers_a_committed_result_from_a_completing_session(image_replacement_files):
+    old_tif, new_tif, boundaries = image_replacement_files
+    with TemporaryDirectory(dir=Path("tests")) as temp_dir, patch.object(
+        upload_sessions,
+        "TMP_UPLOAD_DIR",
+        Path(temp_dir),
+    ):
+        session = upload_sessions.begin_upload_session(
+            7,
+            file_name="river.tif",
+            file_size=4,
+            chunk_size=4,
+            total_chunks=1,
+            file_hash="0" * 32,
+        )
+        upload_id = session["upload_id"]
+        meta = upload_sessions.load_session(upload_id)
+        meta.update(
+            status="completing",
+            operation="edit:1",
+            result_image_id=1,
+            tif_path=str(new_tif),
+            old_tif_path=str(old_tif),
+            old_layer_name="old-layer",
+            old_boundary_paths=[str(path) for path in boundaries],
+        )
+        asyncio.run(upload_sessions.save_prepared_assets(upload_id, meta))
+        image = _image()
+        image.img_path = str(new_tif)
+        db = SimpleNamespace(commit=AsyncMock(), rollback=AsyncMock(), scalar=AsyncMock(return_value=True))
+
+        with (
+            patch.object(crud_images, "get_image_by_id", new=AsyncMock(return_value=image)),
+            patch.object(crud_images, "update_image_fields", new=AsyncMock()) as update,
+            patch.object(crud_images, "referenced_assets", new=AsyncMock(return_value=(set(), set()))),
+            patch.object(cleanup, "delete_geotiff_layer", new=AsyncMock()) as delete_layer,
+        ):
+            result = asyncio.run(workflow.edit_image(
+                db,
+                7,
+                1,
+                upload_id,
+                None,
+                None,
+                lambda: None,
+                None,
+                None,
+                None,
+                None,
+            ))
+
+        assert result is image
+        update.assert_not_awaited()
+        assert not any(path.exists() for path in (old_tif, *boundaries))
+        assert new_tif.read_bytes() == b"stored asset"
+        delete_layer.assert_awaited_once_with("old-layer")
+        assert upload_sessions.load_session(upload_id)["status"] == "completed"
+
+
+def test_edit_persists_old_resource_cleanup_before_commit(image_replacement_files):
+    old_tif, new_tif, boundaries = image_replacement_files
+    with TemporaryDirectory(dir=Path("tests")) as temp_dir, patch.object(
+        upload_sessions,
+        "TMP_UPLOAD_DIR",
+        Path(temp_dir),
+    ):
+        session = upload_sessions.begin_upload_session(
+            7,
+            file_name="river.tif",
+            file_size=4,
+            chunk_size=4,
+            total_chunks=1,
+            file_hash="e2fc714c4727ee9395f324cd2e7f331f",
+        )
+        upload_id = session["upload_id"]
+        asyncio.run(upload_sessions.save_upload_chunk(7, upload_id, 0, BytesIO(b"abcd")))
+        image = _image()
+        image.img_path = str(old_tif)
+        image.layer_name = "old-layer"
+        image.boundary_files = [SimpleNamespace(
+            id=1,
+            shp_path=str(boundaries[0]),
+            dbf_path=str(boundaries[1]),
+            prj_path=str(boundaries[2]),
+        )]
+
+        async def update_fields(db, record, updates):
+            for field, value in updates.items():
+                setattr(record, field, value)
+            return record
+
+        async def commit_after_cleanup_is_durable():
+            meta = upload_sessions.load_session(upload_id)
+            assert meta["old_tif_path"] == str(old_tif)
+            assert meta["old_layer_name"] == "old-layer"
+            assert "old_boundary_paths" not in meta
+            assert old_tif.read_bytes() == b"stored asset"
+
+        db = SimpleNamespace(
+            commit=AsyncMock(side_effect=commit_after_cleanup_is_durable),
+            rollback=AsyncMock(),
+            scalar=AsyncMock(return_value=True),
+        )
+        with (
+            patch.object(crud_images, "get_image_by_id", new=AsyncMock(return_value=image)),
+            patch.object(crud_images, "update_image_fields", new=AsyncMock(side_effect=update_fields)),
+            patch.object(crud_images, "referenced_assets", new=AsyncMock(return_value=(set(), set()))),
+            patch.object(
+                workflow,
+                "_merge_tif",
+                return_value=(new_tif, [1, 2, 3, 4], NEW_CONTENT_HASH),
+            ),
+            patch.object(workflow, "publish_geotiff_layer", new=AsyncMock(return_value="new-wms")),
+            patch.object(cleanup, "delete_geotiff_layer", new=AsyncMock()) as delete_layer,
+        ):
+            asyncio.run(workflow.edit_image(
+                db,
+                7,
+                1,
+                upload_id,
+                None,
+                None,
+                lambda: None,
+                None,
+                None,
+                None,
+                None,
+            ))
+
+        db.commit.assert_awaited_once()
+        assert image.content_sha256 == NEW_CONTENT_HASH.sha256
+        assert image.content_sha256_size == NEW_CONTENT_HASH.size
+        assert image.content_sha256_mtime_ns == NEW_CONTENT_HASH.mtime_ns
+        assert not old_tif.exists()
+        assert all(path.read_bytes() == b"stored asset" for path in (new_tif, *boundaries))
+        delete_layer.assert_awaited_once_with("old-layer")
+
+
+def test_create_does_not_compensate_resources_after_commit_succeeds():
+    with TemporaryDirectory(dir=Path("tests")) as temp_dir, patch.object(
+        upload_sessions,
+        "TMP_UPLOAD_DIR",
+        Path(temp_dir),
+    ):
+        session = upload_sessions.begin_upload_session(
+            7,
+            file_name="river.tif",
+            file_size=4,
+            chunk_size=4,
+            total_chunks=1,
+            file_hash="e2fc714c4727ee9395f324cd2e7f331f",
+        )
+        asyncio.run(upload_sessions.save_upload_chunk(7, session["upload_id"], 0, BytesIO(b"abcd")))
+
+        async def commit_after_intent_is_durable():
+            meta = upload_sessions.load_session(session["upload_id"])
+            assert meta["status"] == "completing"
+            assert meta["operation"] == "create"
+            assert meta["result_image_id"] == 1
+
+        db = SimpleNamespace(
+            commit=AsyncMock(side_effect=commit_after_intent_is_durable),
+            rollback=AsyncMock(),
+            scalar=AsyncMock(return_value=True),
+        )
+        image = _image()
+        boundary_streams = [
+            ("river.shp", BytesIO(b"shp")),
+            ("river.dbf", BytesIO(b"dbf")),
+            ("river.prj", BytesIO(b"prj")),
+        ]
+
+        with (
+            patch.object(workflow, "_merge_tif", return_value=(
+                workflow.storage.IMAGE_DIR / "new.tif", [1, 2, 3, 4], NEW_CONTENT_HASH,
+            )),
+            patch.object(
+                workflow,
+                "_save_boundary_files",
+                return_value=(
+                    {"shp_path": "new.shp", "dbf_path": "new.dbf", "prj_path": "new.prj"},
+                    workflow.storage.SHAPEFILE_DIR / "new-boundaries",
+                ),
+            ),
+            patch.object(crud_images, "create_image", new=AsyncMock(return_value=image)),
+            patch.object(crud_images, "create_boundary_files", new=AsyncMock()),
+            patch.object(crud_images, "update_image_fields", new=AsyncMock()),
+            patch.object(
+                crud_images,
+                "get_image_by_id",
+                new=AsyncMock(side_effect=RuntimeError("refresh failed")),
+            ),
+            patch.object(workflow, "publish_geotiff_layer", new=AsyncMock(return_value="wms")),
+            patch.object(cleanup, "delete_geotiff_layer", new=AsyncMock()) as delete_layer,
+            patch.object(cleanup, "_remove_path") as remove_path,
+        ):
+            result = asyncio.run(workflow.create_image(
+                db,
+                7,
+                session["upload_id"],
+                "河流影像",
+                10,
+                lambda: date(2026, 8, 29),
+                "高分一号",
+                "多光谱",
+                "330100",
+                boundary_streams,
+            ))
+
+        assert result is image
+        db.commit.assert_awaited_once()
+        db.rollback.assert_not_awaited()
+        delete_layer.assert_not_awaited()
+        remove_path.assert_not_called()

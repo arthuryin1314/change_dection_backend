@@ -1,0 +1,120 @@
+import logging
+from collections import defaultdict
+from collections.abc import Collection, Sequence
+from typing import cast
+
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from crud.identification.results import lock_classification_staging
+from crud.history import deletion as history_crud
+from models.binary_change_results import BinaryChangeResult
+from models.change_results import ChangeResult
+from models.classification_results import ClassificationResult
+from schemas.history.contracts import HistoryDeletionKind
+from services.resource import cleanup, recovery
+from utils.security.jwt_utils import create_history_deletion_token, verify_history_deletion_token
+
+
+logger = logging.getLogger(__name__)
+
+
+async def _identification_references(db: AsyncSession, user_id: int, result_ids: Collection[str | int]):
+    rows = await history_crud.list_identification_references(db, result_ids)
+    references: dict[str | int, list[dict]] = defaultdict(list)
+    for change_id, owner_id, before_id, after_id, staged_before_id, staged_after_id, before_name, after_name in rows:
+        for result_id in {before_id, after_id, staged_before_id, staged_after_id}.intersection(result_ids):
+            related = references[result_id]
+            if owner_id == user_id:
+                related.append({
+                    "result_id": change_id,
+                    "before_image_name": before_name,
+                    "after_image_name": after_name,
+                })
+    return references
+
+
+async def _select_candidates(
+    db: AsyncSession, user_id: int, history: HistoryDeletionKind, result_ids: Sequence[str | int], *, lock: bool,
+):
+    model = ClassificationResult if history == "identification" else ChangeResult
+    if history == "identification":
+        primary_ids = result_ids
+        binary_ids = []
+    else:
+        primary_ids = [result_id for result_id in result_ids if isinstance(result_id, int)]
+        binary_ids = [result_id.removeprefix("binary:") for result_id in result_ids if isinstance(result_id, str)]
+
+    owned: dict[str | int, ClassificationResult | ChangeResult | BinaryChangeResult] = {}
+    if primary_ids:
+        primary = await history_crud.list_owned_succeeded(db, model, user_id, primary_ids, lock=lock)
+        owned.update((cast(str | int, row.id), row) for row in primary)
+    if binary_ids:
+        binary = await history_crud.list_owned_succeeded_binary(db, user_id, binary_ids, lock=lock)
+        owned.update((f"binary:{row.id}", row) for row in binary)
+    references = await _identification_references(db, user_id, owned) if owned and history == "identification" else {}
+
+    candidates = []
+    excluded: list[dict] = []
+    for result_id in dict.fromkeys(result_ids):
+        if result_id not in owned:
+            excluded.append({"result_id": result_id, "reason": "NOT_AVAILABLE", "references": []})
+        elif result_id in references:
+            excluded.append({"result_id": result_id, "reason": "REFERENCED", "references": references[result_id]})
+        else:
+            candidates.append((result_id, owned[result_id]))
+    return candidates, excluded
+
+
+async def preview_history_deletion(
+    db: AsyncSession, user_id: int, history: HistoryDeletionKind, result_ids: Sequence[str | int],
+):
+    candidates, excluded = await _select_candidates(db, user_id, history, result_ids, lock=False)
+    deletable_ids = [result_id for result_id, _ in candidates]
+    confirmation_token = create_history_deletion_token(user_id, history, deletable_ids) if deletable_ids else None
+    return {"deletable_ids": deletable_ids, "excluded": excluded, "confirmation_token": confirmation_token}
+
+
+async def confirm_history_deletion(
+    db: AsyncSession, user_id: int, history: HistoryDeletionKind, token: str,
+):
+    result_ids = verify_history_deletion_token(token, user_id, history)
+    if history == "identification":
+        await lock_classification_staging(db, user_id)
+    candidates, skipped = await _select_candidates(db, user_id, history, result_ids, lock=True)
+    if not candidates:
+        return {"deleted_ids": [], "skipped": skipped}
+
+    operation_id = await cleanup.prepare_history_cleanup(
+        db, user_id,
+        identification_result_ids=tuple(cast(str, result_id) for result_id, row in candidates
+                                        if isinstance(row, ClassificationResult)),
+        comparison_result_ids=tuple(cast(int, result_id) for result_id, row in candidates if isinstance(row, ChangeResult)),
+        binary_result_ids=tuple(row.id for _, row in candidates if isinstance(row, BinaryChangeResult)),
+    )
+    deleted_ids = [result_id for result_id, _ in candidates]
+    try:
+        await history_crud.delete_results(db, (row for _, row in candidates))
+    except Exception:
+        await db.rollback()
+        try:
+            cleanup.cancel_cleanup(operation_id)
+        except OSError:
+            logger.exception("撤销历史清理记录失败 operation_id=%s", operation_id)
+        raise
+
+    try:
+        await db.commit()
+    except DBAPIError:
+        # A database error does not establish whether COMMIT succeeded.
+        try:
+            await db.rollback()
+            await recovery.recover_operation(db, operation_id)
+        except Exception:
+            logger.exception("历史删除提交结果待恢复 operation_id=%s", operation_id)
+        raise
+    try:
+        await recovery.recover_operation(db, operation_id)
+    except Exception:
+        logger.exception("历史记录已删除，专属文件清理待恢复 operation_id=%s", operation_id)
+    return {"deleted_ids": deleted_ids, "skipped": skipped}

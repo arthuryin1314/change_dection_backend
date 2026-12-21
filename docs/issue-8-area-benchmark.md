@@ -42,4 +42,4 @@
 
 在 Rasterio/GDAL 数据集仍打开时，目录替换返回 `WinError 5`，递归删除返回 `WinError 32`。生成、面积读取和渲染因此共用跨进程结果目录锁；生成失败后的隔离目录恢复与清理由异常安全路径处理。
 
-复现实验入口为 `scripts/benchmark_area_evidence.py`，提供 `scan`、`hash` 和 `handle-probe` 三个子命令。真实数据路径由运行者通过参数提供，不写入仓库。
+复现实验入口为 `tests/benchmark/benchmark_area_evidence.py`，提供 `scan`、`hash` 和 `handle-probe` 三个子命令。真实数据路径由运行者通过参数提供，不写入仓库。

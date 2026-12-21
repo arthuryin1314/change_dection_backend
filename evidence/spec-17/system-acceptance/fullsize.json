@@ -1,0 +1,546 @@
+{
+  "backend_commit": "f303d2288124e28d7a6e3feec29221f28531c34e",
+  "has_uncommitted_acceptance_changes": true,
+  "inputs": [
+    {
+      "name": "2024_cut.tif",
+      "width": 21141,
+      "height": 22649,
+      "pixel": [
+        1.0,
+        1.0
+      ],
+      "transform": [
+        1.0,
+        0.0,
+        40591232.5,
+        0.0,
+        -1.0,
+        3565276.5
+      ],
+      "bounds": [
+        40591232.5,
+        3542627.5,
+        40612373.5,
+        3565276.5
+      ],
+      "crs_wkt": "PROJCS[\"CGCS2000 / 3-degree Gauss-Kruger zone 40\",GEOGCS[\"China Geodetic Coordinate System 2000\",DATUM[\"China_2000\",SPHEROID[\"CGCS2000\",6378137,298.257222101004,AUTHORITY[\"EPSG\",\"1024\"]],AUTHORITY[\"EPSG\",\"1043\"]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433,AUTHORITY[\"EPSG\",\"9122\"]],AUTHORITY[\"EPSG\",\"4490\"]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",120],PARAMETER[\"scale_factor\",1],PARAMETER[\"false_easting\",40500000],PARAMETER[\"false_northing\",0],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH],AUTHORITY[\"EPSG\",\"4528\"]]",
+      "sha256": "f9c9e1c14fba564418be5b69d30a8f6ae124076aa15467eb4079b4caf120c0cc",
+      "bytes": 1445073721
+    },
+    {
+      "name": "2025_cut.tif",
+      "width": 26426,
+      "height": 28311,
+      "pixel": [
+        0.7999999999998872,
+        0.7999999999998947
+      ],
+      "transform": [
+        0.7999999999998872,
+        0.0,
+        40591232.800000004,
+        0.0,
+        -0.7999999999998947,
+        3565276.799999997
+      ],
+      "bounds": [
+        40591232.800000004,
+        3542628.0,
+        40612373.6,
+        3565276.799999997
+      ],
+      "crs_wkt": "PROJCS[\"CGCS2000 / 3-degree Gauss-Kruger zone 40\",GEOGCS[\"China Geodetic Coordinate System 2000\",DATUM[\"China_2000\",SPHEROID[\"CGCS2000\",6378137,298.257222101004,AUTHORITY[\"EPSG\",\"1024\"]],AUTHORITY[\"EPSG\",\"1043\"]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433,AUTHORITY[\"EPSG\",\"9122\"]],AUTHORITY[\"EPSG\",\"4490\"]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",120],PARAMETER[\"scale_factor\",1],PARAMETER[\"false_easting\",40500000],PARAMETER[\"false_northing\",0],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH],AUTHORITY[\"EPSG\",\"4528\"]]",
+      "sha256": "b8782ac548e55076bb693f0b219b8811f091de5d28321dc834706c57e049cb31",
+      "bytes": 2261866770
+    }
+  ],
+  "common_valid_pixels": 478778711,
+  "result_crs": "CGCS2000 / 3-degree Gauss-Kruger zone 40",
+  "result_grid_reference": "2024_cut.tif",
+  "hardware": {
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "vram_mib": 16311
+  },
+  "worker": {
+    "container_timeout_seconds": 3600,
+    "min_free_gpu_mib": 2048,
+    "execution": "serial"
+  },
+  "counts": {
+    "SUCCEEDED": 14,
+    "FAILED": 0,
+    "TIMEOUT": 0
+  },
+  "raster_verified_count": 14,
+  "verified_mount_count": 14,
+  "binary_baseline_sha256_comparison": {
+    "LCD-Net": {
+      "prior_sha256": "b18ab4ac7aa0092259f3a4e5f0a229fe618ad5aa5c12966a174265baef45e785",
+      "identical": true
+    },
+    "HANet": {
+      "prior_sha256": "965e450298d710b505a3dc733466c741a3d9e793758b4b4c76ae6c19e6b25b47",
+      "identical": true
+    },
+    "Changer": {
+      "prior_sha256": "c170e6351cf6a5529ca18d19dd14c3bb80a1363a33f3a12eaf51d475d26c4a40",
+      "identical": true
+    }
+  },
+  "minimum_scratch_free_gib": 69.27,
+  "capacity_observations": {
+    "samples": 64,
+    "min_host_ram_free_gib": 19.81,
+    "min_c_free_gib": 70.66,
+    "min_e_free_gib": 11.2,
+    "min_gpu_free_mib": 13130
+  },
+  "isolation_cleanup_confirmed": true,
+  "models": [
+    {
+      "name": "DeepLabV3+（Xception）",
+      "version": "1.0.0",
+      "model_type": "land-cover",
+      "input_names": [
+        "2024_cut.tif"
+      ],
+      "submit_http": 202,
+      "status": "SUCCEEDED",
+      "failure_code": null,
+      "worker_seconds": 201.071636,
+      "gpu_count": 1,
+      "mount_confinement": true,
+      "mount_contract": true,
+      "raster": {
+        "valid": 478778720,
+        "classes": [
+          5351957,
+          15014564,
+          19262917,
+          44913260,
+          204609150,
+          189626872
+        ],
+        "area_status": "SUCCEEDED",
+        "classes_sha256": "61f1aa321676c042e0fb956980443e6b4ef94bb865938292de72b930520ffeb3",
+        "valid_mask_sha256": "5699155d604c398f377c39e8ae8f48b7e1f06a9f1a35ecf47f04628f14fd52d5",
+        "width": 21141,
+        "height": 22649
+      },
+      "raster_status": "VERIFIED",
+      "workspace_cleared": true
+    },
+    {
+      "name": "LCD-Net",
+      "version": "1.1.0",
+      "model_type": "change-detection",
+      "input_names": [
+        "2024_cut.tif",
+        "2025_cut.tif"
+      ],
+      "submit_http": 202,
+      "status": "SUCCEEDED",
+      "failure_code": null,
+      "worker_seconds": 425.192968,
+      "gpu_count": 1,
+      "mount_confinement": true,
+      "mount_contract": true,
+      "raster": {
+        "valid": 478778711,
+        "unchanged": 474015741,
+        "changed": 4762970,
+        "nodata": 43798,
+        "sha256": "b18ab4ac7aa0092259f3a4e5f0a229fe618ad5aa5c12966a174265baef45e785",
+        "width": 21141,
+        "height": 22649
+      },
+      "raster_status": "VERIFIED",
+      "workspace_cleared": true
+    },
+    {
+      "name": "HANet",
+      "version": "1.1.0",
+      "model_type": "change-detection",
+      "input_names": [
+        "2024_cut.tif",
+        "2025_cut.tif"
+      ],
+      "submit_http": 202,
+      "status": "SUCCEEDED",
+      "failure_code": null,
+      "worker_seconds": 502.982346,
+      "gpu_count": 1,
+      "mount_confinement": true,
+      "mount_contract": true,
+      "raster": {
+        "valid": 478778711,
+        "unchanged": 474872934,
+        "changed": 3905777,
+        "nodata": 43798,
+        "sha256": "965e450298d710b505a3dc733466c741a3d9e793758b4b4c76ae6c19e6b25b47",
+        "width": 21141,
+        "height": 22649
+      },
+      "raster_status": "VERIFIED",
+      "workspace_cleared": true
+    },
+    {
+      "name": "Changer",
+      "version": "1.1.0",
+      "model_type": "change-detection",
+      "input_names": [
+        "2024_cut.tif",
+        "2025_cut.tif"
+      ],
+      "submit_http": 202,
+      "status": "SUCCEEDED",
+      "failure_code": null,
+      "worker_seconds": 423.014676,
+      "gpu_count": 1,
+      "mount_confinement": true,
+      "mount_contract": true,
+      "raster": {
+        "valid": 478778711,
+        "unchanged": 476763053,
+        "changed": 2015658,
+        "nodata": 43798,
+        "sha256": "c170e6351cf6a5529ca18d19dd14c3bb80a1363a33f3a12eaf51d475d26c4a40",
+        "width": 21141,
+        "height": 22649
+      },
+      "raster_status": "VERIFIED",
+      "workspace_cleared": true
+    },
+    {
+      "name": "DA-DLV3+",
+      "version": "1.0.0",
+      "model_type": "land-cover",
+      "input_names": [
+        "2024_cut.tif"
+      ],
+      "submit_http": 202,
+      "status": "SUCCEEDED",
+      "failure_code": null,
+      "worker_seconds": 172.713514,
+      "gpu_count": 1,
+      "mount_confinement": true,
+      "mount_contract": true,
+      "raster": {
+        "valid": 478778720,
+        "classes": [
+          7254849,
+          14462022,
+          1264165,
+          13765513,
+          204034939,
+          237997232
+        ],
+        "area_status": "SUCCEEDED",
+        "classes_sha256": "451ef3f37c8564741e2768d6cd641be3c4437d73f4d610c4253d88049f4532ac",
+        "valid_mask_sha256": "5699155d604c398f377c39e8ae8f48b7e1f06a9f1a35ecf47f04628f14fd52d5",
+        "width": 21141,
+        "height": 22649
+      },
+      "raster_status": "VERIFIED",
+      "workspace_cleared": true
+    },
+    {
+      "name": "U-Net",
+      "version": "1.0.0",
+      "model_type": "land-cover",
+      "input_names": [
+        "2024_cut.tif"
+      ],
+      "submit_http": 202,
+      "status": "SUCCEEDED",
+      "failure_code": null,
+      "worker_seconds": 134.921501,
+      "gpu_count": 1,
+      "mount_confinement": true,
+      "mount_contract": true,
+      "raster": {
+        "valid": 478778720,
+        "classes": [
+          10778697,
+          18692398,
+          12901762,
+          28875049,
+          234477714,
+          173053100
+        ],
+        "area_status": "SUCCEEDED",
+        "classes_sha256": "e41572da85c0230287ea0098058060d97182f61d4e09833695099755d8f40630",
+        "valid_mask_sha256": "5699155d604c398f377c39e8ae8f48b7e1f06a9f1a35ecf47f04628f14fd52d5",
+        "width": 21141,
+        "height": 22649
+      },
+      "raster_status": "VERIFIED",
+      "workspace_cleared": true
+    },
+    {
+      "name": "UNetFormer",
+      "version": "1.0.0",
+      "model_type": "land-cover",
+      "input_names": [
+        "2024_cut.tif"
+      ],
+      "submit_http": 202,
+      "status": "SUCCEEDED",
+      "failure_code": null,
+      "worker_seconds": 91.88558,
+      "gpu_count": 1,
+      "mount_confinement": true,
+      "mount_contract": true,
+      "raster": {
+        "valid": 478778720,
+        "classes": [
+          11190781,
+          20996446,
+          6587272,
+          20822098,
+          210801726,
+          208380397
+        ],
+        "area_status": "SUCCEEDED",
+        "classes_sha256": "1082488ad2799cb25456e772587fbd5de87eb2ff0d99183bebcacb513b8786dc",
+        "valid_mask_sha256": "5699155d604c398f377c39e8ae8f48b7e1f06a9f1a35ecf47f04628f14fd52d5",
+        "width": 21141,
+        "height": 22649
+      },
+      "raster_status": "VERIFIED",
+      "workspace_cleared": true
+    },
+    {
+      "name": "TransUNet",
+      "version": "1.0.0",
+      "model_type": "land-cover",
+      "input_names": [
+        "2024_cut.tif"
+      ],
+      "submit_http": 202,
+      "status": "SUCCEEDED",
+      "failure_code": null,
+      "worker_seconds": 100.045551,
+      "gpu_count": 1,
+      "mount_confinement": true,
+      "mount_contract": true,
+      "raster": {
+        "valid": 478778720,
+        "classes": [
+          9720180,
+          11303502,
+          3202461,
+          21389419,
+          284163637,
+          148999521
+        ],
+        "area_status": "SUCCEEDED",
+        "classes_sha256": "6604aa51c7a8b3cc77961fca6d4edb3f9326a77fbdbbe30b475849b6ea06fdc0",
+        "valid_mask_sha256": "5699155d604c398f377c39e8ae8f48b7e1f06a9f1a35ecf47f04628f14fd52d5",
+        "width": 21141,
+        "height": 22649
+      },
+      "raster_status": "VERIFIED",
+      "workspace_cleared": true
+    },
+    {
+      "name": "AFENet",
+      "version": "1.0.0",
+      "model_type": "land-cover",
+      "input_names": [
+        "2024_cut.tif"
+      ],
+      "submit_http": 202,
+      "status": "SUCCEEDED",
+      "failure_code": null,
+      "worker_seconds": 169.275091,
+      "gpu_count": 1,
+      "mount_confinement": true,
+      "mount_contract": true,
+      "raster": {
+        "valid": 478778720,
+        "classes": [
+          14764172,
+          8127273,
+          9462079,
+          19789766,
+          204211778,
+          222423652
+        ],
+        "area_status": "SUCCEEDED",
+        "classes_sha256": "4b5183365b8bc1e7d93770dca5ca9785bd8ba7066a3f71cfb9bb26fd77da6d7d",
+        "valid_mask_sha256": "5699155d604c398f377c39e8ae8f48b7e1f06a9f1a35ecf47f04628f14fd52d5",
+        "width": 21141,
+        "height": 22649
+      },
+      "raster_status": "VERIFIED",
+      "workspace_cleared": true
+    },
+    {
+      "name": "DeepKANSeg",
+      "version": "1.0.0",
+      "model_type": "land-cover",
+      "input_names": [
+        "2024_cut.tif"
+      ],
+      "submit_http": 202,
+      "status": "SUCCEEDED",
+      "failure_code": null,
+      "worker_seconds": 160.728872,
+      "gpu_count": 1,
+      "mount_confinement": true,
+      "mount_contract": true,
+      "raster": {
+        "valid": 478778720,
+        "classes": [
+          8917942,
+          1006584,
+          5241374,
+          22762354,
+          2312945,
+          438537521
+        ],
+        "area_status": "SUCCEEDED",
+        "classes_sha256": "fd60ea5e83df26d74800ecdad3cf391aff4cd5f6c05c8201a96b568d07bc7f4e",
+        "valid_mask_sha256": "5699155d604c398f377c39e8ae8f48b7e1f06a9f1a35ecf47f04628f14fd52d5",
+        "width": 21141,
+        "height": 22649
+      },
+      "raster_status": "VERIFIED",
+      "workspace_cleared": true
+    },
+    {
+      "name": "SAMRS",
+      "version": "1.0.0",
+      "model_type": "land-cover",
+      "input_names": [
+        "2024_cut.tif"
+      ],
+      "submit_http": 202,
+      "status": "SUCCEEDED",
+      "failure_code": null,
+      "worker_seconds": 118.670337,
+      "gpu_count": 1,
+      "mount_confinement": true,
+      "mount_contract": true,
+      "raster": {
+        "valid": 478778720,
+        "classes": [
+          54852836,
+          31317022,
+          26416969,
+          13800129,
+          234831350,
+          117560414
+        ],
+        "area_status": "SUCCEEDED",
+        "classes_sha256": "ce58172a50fbc84201aef28591dfd874cd6e56b7160ba9a62d6755b4a5a184e3",
+        "valid_mask_sha256": "5699155d604c398f377c39e8ae8f48b7e1f06a9f1a35ecf47f04628f14fd52d5",
+        "width": 21141,
+        "height": 22649
+      },
+      "raster_status": "VERIFIED",
+      "workspace_cleared": true
+    },
+    {
+      "name": "EMCAD",
+      "version": "1.0.1",
+      "model_type": "land-cover",
+      "input_names": [
+        "2024_cut.tif"
+      ],
+      "submit_http": 202,
+      "status": "SUCCEEDED",
+      "failure_code": null,
+      "worker_seconds": 180.058314,
+      "gpu_count": 1,
+      "mount_confinement": true,
+      "mount_contract": true,
+      "raster": {
+        "valid": 478778720,
+        "classes": [
+          16847749,
+          38162043,
+          26075444,
+          25889641,
+          235237390,
+          136566453
+        ],
+        "area_status": "SUCCEEDED",
+        "classes_sha256": "dfffb4d8648d2a42c0bfd6f51b83a1a20eea588f70fb94baddf5669ea732bfbe",
+        "valid_mask_sha256": "5699155d604c398f377c39e8ae8f48b7e1f06a9f1a35ecf47f04628f14fd52d5",
+        "width": 21141,
+        "height": 22649
+      },
+      "raster_status": "VERIFIED",
+      "workspace_cleared": true
+    },
+    {
+      "name": "SelfReg-UNet",
+      "version": "1.0.1",
+      "model_type": "land-cover",
+      "input_names": [
+        "2024_cut.tif"
+      ],
+      "submit_http": 202,
+      "status": "SUCCEEDED",
+      "failure_code": null,
+      "worker_seconds": 210.250358,
+      "gpu_count": 1,
+      "mount_confinement": true,
+      "mount_contract": true,
+      "raster": {
+        "valid": 478778720,
+        "classes": [
+          366425,
+          22714471,
+          6074399,
+          26826231,
+          192791274,
+          230005920
+        ],
+        "area_status": "SUCCEEDED",
+        "classes_sha256": "1c8b7bf8d2e11e1144e51eec6a45c7a33d0e8386f3d647b86b321bbc3f16bce0",
+        "valid_mask_sha256": "5699155d604c398f377c39e8ae8f48b7e1f06a9f1a35ecf47f04628f14fd52d5",
+        "width": 21141,
+        "height": 22649
+      },
+      "raster_status": "VERIFIED",
+      "workspace_cleared": true
+    },
+    {
+      "name": "WSSNet_Tiny",
+      "version": "1.0.1",
+      "model_type": "land-cover",
+      "input_names": [
+        "2024_cut.tif"
+      ],
+      "submit_http": 202,
+      "status": "SUCCEEDED",
+      "failure_code": null,
+      "worker_seconds": 140.158872,
+      "gpu_count": 1,
+      "mount_confinement": true,
+      "mount_contract": true,
+      "raster": {
+        "valid": 478778720,
+        "classes": [
+          24964,
+          4459437,
+          2438704,
+          14061724,
+          325896134,
+          131897757
+        ],
+        "area_status": "SUCCEEDED",
+        "classes_sha256": "d54376af2e0a12d0fff4fe79dfc3b632ea7c5e305db8d04daa2b44c431b0dda1",
+        "valid_mask_sha256": "5699155d604c398f377c39e8ae8f48b7e1f06a9f1a35ecf47f04628f14fd52d5",
+        "width": 21141,
+        "height": 22649
+      },
+      "raster_status": "VERIFIED",
+      "workspace_cleared": true
+    }
+  ]
+}

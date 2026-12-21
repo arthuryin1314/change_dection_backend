@@ -1,0 +1,411 @@
+import asyncio
+import json
+import logging
+import os
+import shutil
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+from typing import BinaryIO, cast
+from uuid import uuid4
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from crud.image import records as crud_images
+from crud.resource.cleanup import try_asset_record_lock
+from models.images import Image
+from schemas.image.upload_id import UploadId, disk_upload_id
+from services.image import storage
+from services.image.boundary_files import BOUNDARY_FILENAMES
+from services.image.errors import (
+    WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError, WorkflowRecordCorruptError,
+)
+from services.resource import cleanup
+
+
+TMP_UPLOAD_DIR = storage.UPLOAD_DIR / "tmp"
+SESSION_META_FILE = "session.json"
+CHUNKS_DIR_NAME = "chunks"
+COMPLETE_LOCK_FILE = ".complete.lock"
+UPLOAD_TTL_SECONDS = 24 * 60 * 60
+TMP_CLEANUP_INTERVAL_SECONDS = 60 * 60
+REPLACED_ASSET_FIELDS = ("old_tif_path", "old_layer_name", "old_boundary_paths")
+_UNRESOLVED_COMMIT_STATUSES = {"prepared", "completing"}
+_CHUNK_PART_SUFFIX = ".part"
+_tmp_cleanup_task: asyncio.Task | None = None
+logger = logging.getLogger(__name__)
+
+
+def session_dir(upload_id: UploadId) -> Path:
+    return TMP_UPLOAD_DIR / upload_id
+
+
+def save_session(upload_id: UploadId, meta: dict) -> None:
+    meta["updated_at"] = int(time.time())
+    meta_file = session_dir(upload_id) / SESSION_META_FILE
+    meta_file.parent.mkdir(parents=True, exist_ok=True)
+    temp_file = meta_file.with_name(f".{meta_file.name}.{uuid4().hex}.tmp")
+    try:
+        temp_file.write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+        temp_file.replace(meta_file)
+    finally:
+        temp_file.unlink(missing_ok=True)
+
+
+def load_session(upload_id: UploadId) -> dict:
+    meta_file = session_dir(upload_id) / SESSION_META_FILE
+    try:
+        meta = json.loads(meta_file.read_text(encoding="utf-8"))
+    except FileNotFoundError as exc:
+        raise WorkflowNotFoundError("上传会话不存在") from exc
+    except OSError as exc:
+        raise RuntimeError("无法读取上传会话") from exc
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise WorkflowRecordCorruptError("上传会话损坏") from exc
+    if not isinstance(meta, dict):
+        raise WorkflowRecordCorruptError("上传会话损坏")
+    return meta
+
+
+def _chunk_path(chunks_dir: Path, index: int) -> Path:
+    return chunks_dir / f"{index}{_CHUNK_PART_SUFFIX}"
+
+
+def _list_uploaded_chunks(chunks_dir: Path) -> list[int]:
+    if not chunks_dir.exists():
+        return []
+    return sorted(int(path.stem) for path in chunks_dir.glob(f"*{_CHUNK_PART_SUFFIX}") if path.stem.isdigit())
+
+
+def require_uploaded_chunks(upload_id: UploadId, total_chunks: int) -> list[Path]:
+    chunks_dir = session_dir(upload_id) / CHUNKS_DIR_NAME
+    required = list(range(total_chunks))
+    if _list_uploaded_chunks(chunks_dir) != required:
+        raise WorkflowInputError("上传分片不完整")
+    return [_chunk_path(chunks_dir, index) for index in required]
+
+
+def _session_snapshot(upload_id: UploadId, meta: dict) -> dict:
+    return {
+        "upload_id": upload_id,
+        "uploaded_chunks": _list_uploaded_chunks(session_dir(upload_id) / CHUNKS_DIR_NAME),
+        "total_chunks": meta["total_chunks"],
+    }
+
+
+def begin_upload_session(
+    user_id: int,
+    *,
+    file_name: str,
+    file_size: int,
+    chunk_size: int,
+    total_chunks: int,
+    file_hash: str,
+) -> dict:
+    TMP_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    if total_chunks != (file_size + chunk_size - 1) // chunk_size:
+        raise WorkflowInputError("totalChunks 与文件大小不一致")
+
+    expected = {
+        "user_id": user_id,
+        "file_hash": file_hash.lower(),
+        "file_name": Path(file_name).name,
+        "file_size": file_size,
+        "chunk_size": chunk_size,
+        "total_chunks": total_chunks,
+    }
+    for upload_id in iter_upload_session_ids():
+        meta_file = session_dir(upload_id) / SESSION_META_FILE
+        try:
+            meta = json.loads(meta_file.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if meta.get("status") == "uploading" and all(
+            meta.get(key) == value for key, value in expected.items()
+        ):
+            return _session_snapshot(upload_id, meta)
+
+    upload_id = UploadId(uuid4().hex)
+    chunks_dir = session_dir(upload_id) / CHUNKS_DIR_NAME
+    chunks_dir.mkdir(parents=True)
+    meta = {**expected, "status": "uploading", "created_at": int(time.time())}
+    save_session(upload_id, meta)
+    return _session_snapshot(upload_id, meta)
+
+
+async def save_upload_chunk(
+    user_id: int,
+    upload_id: UploadId,
+    chunk_index: int,
+    chunk: BinaryIO,
+) -> dict:
+    meta = load_session(upload_id)
+    if meta.get("user_id") != user_id:
+        raise WorkflowNotFoundError("上传会话不存在")
+    if chunk_index < 0 or chunk_index >= meta["total_chunks"]:
+        raise WorkflowInputError("chunkIndex 超出范围")
+
+    expected_size = min(
+        meta["chunk_size"],
+        meta["file_size"] - chunk_index * meta["chunk_size"],
+    )
+    chunks_dir = session_dir(upload_id) / CHUNKS_DIR_NAME
+    chunks_dir.mkdir(parents=True, exist_ok=True)
+    part_path = _chunk_path(chunks_dir, chunk_index)
+    temp_path = chunks_dir / f".{chunk_index}.{uuid4().hex}.tmp"
+    written = 0
+    try:
+        with temp_path.open("wb") as destination:
+            while data := chunk.read(1024 * 1024):
+                destination.write(data)
+                written += len(data)
+        if written != expected_size:
+            raise WorkflowInputError("分片大小不正确")
+        temp_path.replace(part_path)
+        # A chunk finishing in another process must not overwrite a completion journal.
+        os.utime(session_dir(upload_id) / SESSION_META_FILE, None)
+    finally:
+        temp_path.unlink(missing_ok=True)
+
+    return _session_snapshot(upload_id, meta)
+
+
+@contextmanager
+def lock_upload_session(upload_id: UploadId):
+    directory = session_dir(upload_id)
+    if not directory.is_dir():
+        raise WorkflowNotFoundError("上传会话不存在")
+    lock_path = directory / COMPLETE_LOCK_FILE
+    owner = uuid4().hex.encode("ascii")
+    try:
+        descriptor = os.open(str(lock_path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except FileExistsError as exc:
+        raise WorkflowConflictError("上传会话正在处理") from exc
+    except FileNotFoundError as exc:
+        raise WorkflowNotFoundError("上传会话不存在") from exc
+    try:
+        with os.fdopen(descriptor, "wb") as lock:
+            lock.write(owner)
+        yield
+    finally:
+        try:
+            if lock_path.read_bytes() == owner:
+                lock_path.unlink(missing_ok=True)
+        except FileNotFoundError:
+            pass
+
+
+def session_has_pending_assets(meta: dict) -> bool:
+    return meta.get("status") in _UNRESOLVED_COMMIT_STATUSES or any(
+        meta.get(field) for field in REPLACED_ASSET_FIELDS
+    )
+
+
+def has_unresolved_account_uploads(user_id: int) -> bool:
+    for upload_id in iter_upload_session_ids():
+        try:
+            meta = load_session(upload_id)
+        except WorkflowNotFoundError:
+            continue
+        except WorkflowRecordCorruptError:
+            logger.warning("无法识别待恢复的上传会话 upload_id=%s", upload_id, exc_info=True)
+            continue
+        if (meta.get("user_id") == user_id and meta.get("status") in _UNRESOLVED_COMMIT_STATUSES
+                and meta.get("ownership_verified") is not True):
+            return True
+    return False
+
+
+def _new_asset_paths(meta: dict) -> list[str]:
+    paths = [meta["tif_path"]] if meta.get("tif_path") else []
+    if boundary_dir := meta.get("boundary_dir"):
+        directory = Path(boundary_dir)
+        resolved = directory.resolve()
+        root = storage.SHAPEFILE_DIR.resolve()
+        if resolved == root or not resolved.is_relative_to(root):
+            raise WorkflowConflictError("上传会话的边界目录超出允许的清理范围")
+        paths.extend(str(directory / name) for name in BOUNDARY_FILENAMES.values())
+    return paths
+
+
+def _old_asset_paths(meta: dict) -> list[str]:
+    paths = list(meta.get("old_boundary_paths", ()))
+    if old_tif := meta.get("old_tif_path"):
+        paths.append(old_tif)
+    return paths
+
+
+async def save_prepared_assets(upload_id: UploadId, meta: dict) -> None:
+    paths = [*_old_asset_paths(meta), *_new_asset_paths(meta)]
+    meta["asset_identities"] = await asyncio.to_thread(cleanup.capture_image_assets, paths)
+    save_session(upload_id, meta)
+
+
+async def reconcile_upload_result(
+    db: AsyncSession, user_id: int, upload_id: UploadId, meta: dict, operation: str,
+) -> Image | None:
+    status = meta.get("status")
+    if status not in {*_UNRESOLVED_COMMIT_STATUSES, "completed"}:
+        return None
+    if meta.get("operation") != operation:
+        raise WorkflowConflictError("上传会话已用于其他操作")
+    image_id = meta.get("result_image_id")
+    if image_id is None:
+        raise WorkflowConflictError("上传会话的提交结果待核实")
+    image = await crud_images.get_image_by_id(db, image_id, user_id)
+    expected_tif = meta.get("tif_path")
+    old_tif = meta.get("old_tif_path")
+    superseded = False
+    current_tif = cast(str | None, image.img_path) if image else None
+    if image and expected_tif and current_tif != expected_tif:
+        # An edit can resume when the original TIFF is still current. A later version
+        # must keep this upload's result identity so a retry cannot publish it again.
+        superseded = operation == "create" or "old_tif_path" not in meta or current_tif != old_tif
+        image = None
+
+    old_layer = meta.get("old_layer_name")
+    old_boundaries = meta.get("old_boundary_paths", [])
+    paths = _old_asset_paths(meta)
+    layers = [old_layer] if old_layer else []
+    pending_result = not image and status != "completed"
+    if pending_result:
+        paths.extend(_new_asset_paths(meta))
+        if layer := meta.get("layer_name"):
+            layers.append(layer)
+
+    if "asset_identities" not in meta and paths:
+        # A late upload chunk can change the journal file's mtime without changing its recorded update time.
+        # For a rewritten journal, only files predating the whole session can be identified by time.
+        rewritten = status == "completed" or meta.get("ownership_verified") is True
+        recorded_at = meta.get("created_at" if rewritten else "updated_at")
+        before_ns = recorded_at * 1_000_000_000 if type(recorded_at) is int and recorded_at > 0 else 0
+        identities = await asyncio.to_thread(
+            cleanup.capture_image_assets, paths, before_ns=before_ns, newer_is_unverified=rewritten,
+        )
+        meta["asset_identities"] = identities
+        if "unverified" in identities.values():
+            logger.warning("旧上传会话部分原文件身份待核实 upload_id=%s", upload_id)
+        save_session(upload_id, meta)
+    pending_paths, pending_layers = await cleanup.cleanup_unreferenced_assets(
+        db, paths, layers, meta.get("asset_identities", {}),
+    )
+    if pending_result:
+        if pending_paths or pending_layers:
+            # The durable row has resolved the commit. Remaining assets can be retried independently.
+            meta["ownership_verified"] = True
+            save_session(upload_id, meta)
+            raise WorkflowConflictError("上传会话正在回收未生效的资产")
+        for field in ("boundary_dir", "layer_name", *REPLACED_ASSET_FIELDS):
+            meta.pop(field, None)
+        if superseded:
+            meta["status"] = "completed"
+        else:
+            for field in ("operation", "result_image_id", "tif_path"):
+                meta.pop(field, None)
+            meta["status"] = "uploading"
+    else:
+        for field in REPLACED_ASSET_FIELDS:
+            meta.pop(field, None)
+        if old_tif in pending_paths:
+            meta["old_tif_path"] = old_tif
+        if pending_boundaries := [path for path in old_boundaries if path in pending_paths]:
+            meta["old_boundary_paths"] = pending_boundaries
+        if old_layer in pending_layers:
+            meta["old_layer_name"] = old_layer
+        meta["status"] = "completed"
+    meta.pop("ownership_verified", None)
+    if not pending_paths and not pending_layers:
+        meta.pop("asset_identities", None)
+    save_session(upload_id, meta)
+    if not image and meta["status"] == "completed":
+        raise WorkflowConflictError("上传会话结果已不存在")
+    return image
+
+
+async def recover_upload_session(db: AsyncSession, upload_id: UploadId) -> None:
+    meta = load_session(upload_id)
+    if not (session_has_pending_assets(meta) or has_completion_lock(upload_id)):
+        return
+    if not await try_asset_record_lock(db, upload_id):
+        return
+    meta = load_session(upload_id)
+    meta["upload_id"] = upload_id
+    if session_has_pending_assets(meta):
+        if not (operation := meta.get("operation")):
+            return
+        try:
+            await reconcile_upload_result(db, meta["user_id"], upload_id, meta, operation)
+        except WorkflowConflictError:
+            pass
+    if meta["status"] not in _UNRESOLVED_COMMIT_STATUSES:
+        clear_completion_lock(upload_id)
+
+
+def iter_upload_session_ids() -> Iterator[UploadId]:
+    for meta_file in TMP_UPLOAD_DIR.glob(f"*/{SESSION_META_FILE}"):
+        if upload_id := disk_upload_id(meta_file.parent.name):
+            yield upload_id
+
+
+def has_completion_lock(upload_id: UploadId) -> bool:
+    return (session_dir(upload_id) / COMPLETE_LOCK_FILE).exists()
+
+
+def clear_completion_lock(upload_id: UploadId) -> None:
+    (session_dir(upload_id) / COMPLETE_LOCK_FILE).unlink(missing_ok=True)
+
+
+def cleanup_expired_tmp_uploads() -> None:
+    if not TMP_UPLOAD_DIR.exists():
+        return
+    now = time.time()
+    for directory in TMP_UPLOAD_DIR.iterdir():
+        upload_id = disk_upload_id(directory.name)
+        if not upload_id or not directory.is_dir():
+            continue
+        lock_file = directory / COMPLETE_LOCK_FILE
+        meta_file = directory / SESSION_META_FILE
+        try:
+            if lock_file.exists():
+                if now - lock_file.stat().st_mtime <= UPLOAD_TTL_SECONDS:
+                    continue
+                if meta_file.exists() and session_has_pending_assets(load_session(upload_id)):
+                    continue
+                lock_file.unlink(missing_ok=True)
+            meta_exists = meta_file.exists()
+            if now - (meta_file if meta_exists else directory).stat().st_mtime <= UPLOAD_TTL_SECONDS:
+                continue
+            with lock_upload_session(upload_id):
+                if meta_exists and (
+                    now - meta_file.stat().st_mtime <= UPLOAD_TTL_SECONDS
+                    or session_has_pending_assets(load_session(upload_id))
+                ):
+                    continue
+                shutil.rmtree(directory, ignore_errors=True)
+        except (OSError, WorkflowNotFoundError, RuntimeError):
+            continue
+
+
+async def _periodic_tmp_cleanup() -> None:
+    while True:
+        await asyncio.to_thread(cleanup_expired_tmp_uploads)
+        await asyncio.sleep(TMP_CLEANUP_INTERVAL_SECONDS)
+
+
+def start_tmp_cleanup_task() -> None:
+    global _tmp_cleanup_task
+    if _tmp_cleanup_task is None or _tmp_cleanup_task.done():
+        _tmp_cleanup_task = asyncio.create_task(_periodic_tmp_cleanup())
+
+
+async def stop_tmp_cleanup_task() -> None:
+    global _tmp_cleanup_task
+    task = _tmp_cleanup_task
+    _tmp_cleanup_task = None
+    if task:
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass

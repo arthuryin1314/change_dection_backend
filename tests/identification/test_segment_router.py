@@ -1,0 +1,131 @@
+import base64
+import io
+import os
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import numpy as np
+import pytest
+from affine import Affine
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from PIL import Image
+
+os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://user:pass@localhost/test")
+
+from config.db_config import get_db
+from router.identification import segment
+from services.identification.errors import IdentificationConflictError, IdentificationInvalidError, IdentificationNotFoundError
+from utils.gis.classification_storage import RasterGrid, write_classification_result
+from utils.security.get_user_by_token import get_current_user
+
+
+pytestmark = pytest.mark.http
+
+
+def _make_client(runtime=None):
+    app = FastAPI()
+    app.include_router(segment.router)
+
+    async def database():
+        yield SimpleNamespace()
+
+    app.dependency_overrides[get_db] = database
+    app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=7)
+    if runtime is not None:
+        app.dependency_overrides[segment.get_inference_runtime] = lambda: runtime
+    return TestClient(app)
+
+
+def _payload(**updates):
+    return {
+        "image_id": 1, "model_id": 11, "bbox": "119,30,122,32",
+        "width": 3, "height": 2, **updates,
+    }
+
+
+@pytest.fixture
+def queued_result(tmp_path):
+    grid = RasterGrid(width=2, height=2, crs="EPSG:4326", transform=Affine(1, 0, 120, 0, -1, 32))
+    results = write_classification_result(
+        tmp_path, "queued", grid, np.array([[0, 5], [0, 5]], dtype=np.uint8),
+        np.ones((2, 2), dtype=np.uint8),
+    )
+    return SimpleNamespace(
+        submit=AsyncMock(return_value=(SimpleNamespace(id="queued"), None)),
+        wait=AsyncMock(return_value=results),
+    )
+
+
+def test_segment_renders_queued_result_in_requested_bbox_with_class_zero(queued_result):
+    response = _make_client(queued_result).post("/api/segment", json=_payload(classes=[0, 0]))
+    assert response.status_code == 200, response.text
+    data = response.json()["data"]
+    assert data["bbox"] == "119,30,122,32"
+    assert data["image"].startswith("data:image/png;base64,")
+    pixels = Image.open(io.BytesIO(base64.b64decode(data["image"].split(",")[1]))).convert("RGBA")
+    assert pixels.size == (3, 2)
+    assert list(pixels.getchannel("A").tobytes()) == [0, 180, 0, 0, 180, 0]
+    assert queued_result.submit.await_args.args[1:] == (1, 11, 7)
+    assert queued_result.wait.await_args.args[1:] == ("queued",)
+
+
+@pytest.mark.parametrize("updates", [{"srs": "EPSG:999999"}, {"bbox": "0,0,1,1"}])
+def test_segment_rejects_unsupported_projection_or_nonoverlapping_bbox(queued_result, updates):
+    response = _make_client(queued_result).post("/api/segment", json=_payload(**updates))
+    assert response.status_code == 422, response.text
+
+
+def test_segment_maps_queued_raster_read_failure_to_500(queued_result):
+    queued_result.wait.return_value.classes_path.unlink()
+    response = _make_client(queued_result).post("/api/segment", json=_payload())
+    assert response.status_code == 500
+    assert response.json()["detail"] == "地物识别失败，请稍后重试"
+
+
+@pytest.mark.parametrize(("error", "status", "detail"), [
+    (IdentificationNotFoundError, 404, "影像不存在"),
+    (IdentificationConflictError, 409, "上次推理任务尚未完成清理，请等待 Worker 恢复后重试"),
+    (IdentificationInvalidError, 422, "影像源文件不存在或不可访问"),
+    (IdentificationInvalidError, 422, "该模型没有可调用的地物识别生产版本"),
+])
+def test_segment_preserves_queue_submission_errors(error, status, detail):
+    runtime = SimpleNamespace(submit=AsyncMock(side_effect=error(detail)), wait=AsyncMock())
+    response = _make_client(runtime).post("/api/segment", json=_payload())
+    assert response.status_code == status
+    assert response.json()["detail"] == detail
+    runtime.wait.assert_not_awaited()
+
+
+def test_segment_endpoint_rejects_invalid_classes():
+    client = _make_client()
+
+    response = client.post(
+        "/api/segment",
+        json={
+            "image_id": 1,
+            "model_id": 11,
+            "bbox": "116.3,39.8,116.5,40.0",
+            "width": 800,
+            "height": 600,
+            "srs": "EPSG:4326",
+            "classes": [-1, 6],
+        },
+    )
+
+    assert response.status_code == 422
+    assert "classes 中的类别 ID 必须在 0-5 之间" in response.text
+
+def test_segment_endpoint_requires_model_id():
+    response = _make_client().post(
+        "/api/segment",
+        json={
+            "image_id": 1,
+            "bbox": "116.3,39.8,116.5,40.0",
+            "width": 800,
+            "height": 600,
+            "srs": "EPSG:4326",
+        },
+    )
+
+    assert response.status_code == 422

@@ -1,20 +1,51 @@
 # #74 双模式菜单和统一历史手动验收
 
-前端使用 `feature/74-change-modes-ui`，后端使用 `feature/74-unified-change-history`。前端的 `/api` 代理指向本机 8000 端口。业务环境从交付前检查开始。三种二值模型都要有已验证的生产版本，分类对比还需要一个可用的地物识别生产模型。
+原 #74 使用前端 `feature/74-change-modes-ui` 和后端 `feature/74-unified-change-history`。复验时使用待交付的前后端版本并记录两仓提交，[#54 系统验收](../evidence/spec-17/system-acceptance/README.md)列出了本次基准。前端的 `/api` 代理默认指向本机 8000 端口。业务环境从交付前检查开始。三种二值模型都要有已验证的生产版本，分类对比还需要一个可用的地物识别生产模型。
 
 ## 在业务环境做交付前检查
 
-部署或更新 Worker 批准配置后，在后端仓库根目录运行以下只读预检。它从 `.idea/runConfigurations/model_build_worker.xml` 和 `model_inference_worker.xml` 各自读取 `--config`，用两份配置校验业务库中每个当前生产版本的技术状态、清单、依赖哈希、框架、CUDA 和固定镜像摘要。缺少指定模型的生产版本、版本不可用或批准项不匹配时，命令返回非零退出码。
+在后端仓库根目录使用安装了后端依赖的 Python。业务构建使用 `model_worker/runtime-profiles.build.json`，基础验证超时 90 秒，镜像构建超时 600 秒。业务推理使用 `model_worker/runtime-profiles.inference.json`，大图推理超时 3600 秒。批准镜像和资源限制沿用原配置。`model_worker/runtime-profiles.example.json` 供示例和隔离验收使用。两条业务启动命令均显式读取部署方准备的本机 `.env`，该文件由 Git 忽略。
+
+部署或更新批准配置后，运行以下只读预检。它从 `.idea/runConfigurations/model_build_worker.xml` 和 `model_inference_worker.xml` 分别读取实际启动参数，校验业务库中每个当前生产版本的技术状态、清单、依赖哈希、框架、CUDA 和固定镜像摘要。缺少指定模型的生产版本、版本不可用或批准项不匹配时，命令返回非零退出码。
 
 ```powershell
-$py = 'E:/anaconda3/envs/change-detection-web/python.exe'
-& $py -X utf8 -m scripts.model_worker_preflight --run-config-dir .idea/runConfigurations `
+python -X utf8 -m scripts.model_worker_preflight --run-config-dir .idea/runConfigurations `
     --require-model 'DeepLabV3+（Xception）' --require-model LCD-Net --require-model HANet --require-model Changer
 ```
 
-检查输出中的两份配置路径。当前构建使用 `model_worker/runtime-profiles.example.json`，推理使用 `.tmp/inference-runtime-large.json`，大图推理超时应显示 3600 秒。两份 PyCharm 配置必须指向同一业务环境文件。没有 PyCharm 启动配置时，可用 `--env-file`、`--build-config`、`--inference-config` 分别传入部署时实际使用的文件，并保留四个 `--require-model` 参数。
+检查输出中的构建、推理配置路径分别与上述两份正式配置相符，且推理超时为 3600 秒。两份 PyCharm 配置使用同一个业务环境文件。没有 PyCharm 启动配置时，用下方命令预检。预检路径应与对应启动命令一致。
 
-Worker 在启动时读取批准配置。配置更新并通过预检后，按部署流程重启受影响的 Worker。确认 API、构建 Worker 和推理 Worker 均已运行后，从业务二值检测页面给 LCD-Net、HANet、Changer 分别提交同一对正式验收影像。验证新部署时，为每个模型选用在该账号下尚无成功结果的影像组合；页面提示复用结果时，只能验证历史读取。三条新任务都成功后，从本人历史逐条核对实际版本、阈值、共同有效范围、二值图和 GeoTIFF 下载。下文的暂停 Worker、切换生产版本等操作在隔离环境进行。
+```powershell
+python -X utf8 -m scripts.model_worker_preflight --env-file .env `
+    --build-config model_worker/runtime-profiles.build.json `
+    --inference-config model_worker/runtime-profiles.inference.json `
+    --require-model 'DeepLabV3+（Xception）' --require-model LCD-Net --require-model HANet --require-model Changer
+```
+
+Worker 在启动时读取批准配置。预检通过后按部署流程重启受影响的 Worker。使用 PyCharm 时，配置为在项目根目录按模块启动 `model_worker` 和 `inference_worker`，分别传入下方对应的参数。使用命令行时，在两个终端各运行一条。
+
+```powershell
+python -X utf8 -m model_worker --env-file .env `
+    --config model_worker/runtime-profiles.build.json --work-dir .tmp/model-build-jobs
+python -X utf8 -m inference_worker --env-file .env `
+    --config model_worker/runtime-profiles.inference.json --work-dir .tmp/inference-jobs
+```
+
+确认 API 和两类 Worker 均已运行后，从业务二值检测页面给 LCD-Net、HANet、Changer 分别提交同一对正式验收影像。验证新部署时，为每个模型选用在该账号下尚无成功结果的影像组合。页面提示复用结果时，这次操作验证历史读取。三条新任务都成功后，从本人历史逐条核对实际版本、阈值、共同有效范围、二值图和 GeoTIFF 下载。下文的暂停 Worker、切换生产版本等操作在隔离环境进行。
+
+### 用正式配置复验两类 Worker
+
+使用现有无 Torch 检查入口，在一次性 PostgreSQL/PostGIS 库中运行真实 GPU 容器。准备已批准镜像，将下面两个 ZIP 路径替换成正式归档的 DeepLabV3+ Xception 和 LCD-Net 模型包。在单独的 PowerShell 终端执行，验收结束后关闭该终端，后续默认检查继续使用原终端的环境设置。
+
+```powershell
+$env:RUN_CONTAINER_INTEGRATION = '1'
+$env:WORKER_XCEPTION_PACKAGE = (Resolve-Path 'DeepLabV3-Xception.zip').Path
+$env:WORKER_LCD_PACKAGE = (Resolve-Path 'LCD-Net.zip').Path
+python -X utf8 scripts/verify_torch_free_backend.py --level postgres `
+    tests/inference/test_standalone_workers.py -k formal -q
+```
+
+预期迁移和 ORM 两种建表方式下的 4 项均通过、0 项跳过。构建 CLI 直接读取正式构建配置，从上传队列取任务，核对版本变为 `AVAILABLE`、构建诊断显示严格权重加载通过。推理 CLI 直接读取正式推理配置，从业务队列取任务，核对 `SUCCEEDED`、保存的版本和栅格网格、类别或二值掩膜。该步骤覆盖地物识别和二值检测的正式模型链路，业务库预检及页面验收按上文分别执行。
 
 ### 从失败任务定位原因
 
@@ -39,7 +70,7 @@ WHERE binary_result_id = :task_id;
    ```powershell
    $py = 'E:/anaconda3/envs/change-detection-web/python.exe'
    $samples = 'E:/change_detection/模型库/变化检测/ticket-72-acceptance'
-   & $py -X utf8 scripts/model_worker_acceptance.py --directory .tmp/ticket74-manual --port 8000 --image "$samples/before.tif" --image "$samples/after-partial.tif" --image "$samples/after-empty.tif" serve
+   & $py -X utf8 tests/acceptance/model_worker_acceptance.py --directory .tmp/ticket74-manual --port 8000 --image "$samples/before.tif" --image "$samples/after-partial.tif" --image "$samples/after-empty.tif" serve
    ```
 
 2. 在前端仓库运行 `npm run dev`，打开它输出的地址。隔离管理员手机号为 `13900000058`，另一个测试账号为 `13900000059`。隔离账号登录说明见 [#73 验收手册](ticket-73-acceptance.md#启动验收服务)。
@@ -67,8 +98,8 @@ WHERE binary_result_id = :task_id;
 8. 隔离复验结束后，停止这次启动的前端和两个 Worker。在后端根目录执行以下命令，等 `serve` 终端退出，再执行第二条核对清理结果。
 
    ```powershell
-   & 'E:/anaconda3/envs/change-detection-web/python.exe' scripts/model_worker_acceptance.py --directory .tmp/ticket74-manual stop
-   & 'E:/anaconda3/envs/change-detection-web/python.exe' scripts/model_worker_acceptance.py --directory .tmp/ticket74-manual check
+   & 'E:/anaconda3/envs/change-detection-web/python.exe' tests/acceptance/model_worker_acceptance.py --directory .tmp/ticket74-manual stop
+   & 'E:/anaconda3/envs/change-detection-web/python.exe' tests/acceptance/model_worker_acceptance.py --directory .tmp/ticket74-manual check
    ```
 
 ## 本次页面实测
@@ -88,14 +119,14 @@ DeepLabV3+ 使用同日、同内容的两个独立影像记录完成分类对比
 若手边没有旧数据，可在后端根目录运行以下回归。脚本自行创建并清理临时数据库，覆盖旧矩阵、本人历史、像素颜色、模型版本切换和分类空间互换。
 
 ```powershell
-& 'E:/anaconda3/envs/change-detection-web/python.exe' -X utf8 scripts/verify_torch_free_backend.py tests/test_binary_change_tasks.py tests/test_change_registry_workflow.py -q
+& 'E:/anaconda3/envs/change-detection-web/python.exe' -X utf8 scripts/verify_torch_free_backend.py tests/binary_change/test_binary_change_tasks.py tests/change/test_change_registry_workflow.py -q
 ```
 
 ### CGCS2000 真实影像对齐回归
 
 从二值页面提交 2024 年裁剪影像（1 米）与 2025 年裁剪影像（0.8 米），使用 LCD-Net 1.1.0、阈值 0.5 和 3600 秒的大图推理配置。离开提交页后，从统一历史找回并下载 GeoTIFF。下载结果沿用前期网格，EPSG:4528、21,141 列 × 22,649 行。逐块统计得到 474,015,741 个未变化像素、4,762,970 个变化像素和 43,798 个 NoData 像素。抽查的 361 个位置均与原两期影像的共同有效性一致。
 
-快速复验使用 `tests/test_change_alignment.py` 和两份保留原始 GeoKeys 的小图，覆盖 GeoTIFF 重写后的等价坐标系、不同基准、中央经线变化、错位及掩膜不符。
+快速复验使用 `tests/inference/test_change_alignment.py` 和两份保留原始 GeoKeys 的小图，覆盖 GeoTIFF 重写后的等价坐标系、不同基准、中央经线变化、错位及掩膜不符。
 
 ### 本机业务环境的三模型结果
 

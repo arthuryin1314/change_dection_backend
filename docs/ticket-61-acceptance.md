@@ -13,7 +13,7 @@
 ```powershell
 cd E:/change_detection/change_detection_backend
 & E:/anaconda3/envs/change-detection-web/python.exe scripts/verify_torch_free_backend.py `
-  tests/test_inference_worker.py tests/test_identification_results_router.py tests/test_classification_area.py -q
+  tests/inference/test_inference_worker.py tests/identification/test_identification_results_router.py tests/gis/test_classification_area.py -q
 ```
 
 测试覆盖 ORM 自动建表和 SQL 队列迁移后的真实保存／查询、普通用户与管理员响应、原版本下线、生产版本切换、源影像文件移除后读取历史、旧快照只读兼容，以及六类各一个有效像元和三个 nodata 的独立面积算例。容器边界受控，不能将其当作真实 GPU 验收。
@@ -31,7 +31,7 @@ node --test --test-concurrency=1 tests/identificationHistoryRender.test.mjs `
 
 复用 [#60 隔离环境启动方式](ticket-60-acceptance.md#启动隔离环境和真实影像)、真实登录、前端代理和 Worker 配置。不要对业务库执行版本状态变更。已有受控 GPU 构建目录和运行配置仍按 [#58/#59 的验收要求](ticket-59-acceptance.md)准备。
 
-1. 用 `scripts/make_worker_examples.py --output .tmp/ticket61-examples` 生成 `success-v1.zip`、`success-v2.zip`、`success-v3.zip`。如需生成可重建的 GPU 配置，追加 `--gpu-prep` 并指向已有受控离线构建目录。v3 预留给失败恢复，不在前两步消耗。
+1. 用 `tests/acceptance/make_worker_examples.py --output .tmp/ticket61-examples` 生成 `success-v1.zip`、`success-v2.zip`、`success-v3.zip`。如需生成可重建的 GPU 配置，追加 `--gpu-prep` 并指向已有受控离线构建目录。v3 预留给失败恢复，不在前两步消耗。
 2. 生成一个量化验收影像（9×1，三波段，WGS84，六个有效像元／三个 nodata）：
 
    ```powershell
@@ -48,7 +48,7 @@ node --test --test-concurrency=1 tests/identificationHistoryRender.test.mjs `
    '@ | & E:/anaconda3/envs/change-detection-web/python.exe -
    ```
 
-3. 启动 `model_worker_acceptance.py` 时通过 `--image` 加入该 TIFF。管理员通过页面登录并上传 v1，用构建 Worker 完成验证。普通用户登录后选择该影像和逻辑模型，提交地物识别；启动推理 Worker，等待成功。
+3. 启动 `tests/acceptance/model_worker_acceptance.py` 时通过 `--image` 加入该 TIFF。管理员通过页面登录并上传 v1，用构建 Worker 完成验证。普通用户登录后选择该影像和逻辑模型，提交地物识别；启动推理 Worker，等待成功。
 4. 打开 `/changeDetection/identification-history`，列表应显示“面积已保存”；详情能显示分类图、六类面积、原影像／模型名称、生产版本 `1.0.0`、完成时间、CRS `EPSG:4326`、尺寸 `9 × 1`、范围 `[110, 29.99, 110.09, 30]`。默认 success 适配器将全部有效像元预测为类别 1，预期面积为 `[0, 6417760.699130058, 0, 0, 0, 0]` m²（允许浮点误差）；类别 0 必须是零。此样例证明有效范围和持久化，六类分布另由自动测试核算。
 5. 在浏览器网络面板检查普通用户的结果查询、历史列表和详情：都能读取，`source.model` 含原模型 ID、名称、版本 ID／版本号；不含镜像摘要或资产哈希，详情也不含 `weight_content_sha256` 或 `inference_parameters.package_sha256`。以管理员账号对其自己的识别结果重复检查，应能看到完整生产身份及页面中的镜像、代码／配置和权重信息；不同账号不能读取对方的历史详情。
 6. 记录结果 ID、生产版本 ID／版本号、六类面积及完成时间。点击详情“刷新”，返回列表并重新打开，再刷新浏览器：分类图、版本、面积和时间都应相同；网络请求只读取列表、详情和已保存分类图，不应创建新的识别任务或推理容器。
@@ -62,7 +62,7 @@ node --test --test-concurrency=1 tests/identificationHistoryRender.test.mjs `
 ```powershell
 cd E:/change_detection/change_detection_backend
 & E:/anaconda3/envs/change-detection-web/python.exe scripts/verify_torch_free_backend.py `
-  tests/test_inference_worker.py `
+  tests/inference/test_inference_worker.py `
   -k 'test_production_switch_keeps_history_pinned_and_never_enqueues_inference or test_history_keeps_complete_production_identity_and_hides_private_hashes or test_legacy_queue_history_resolves_exact_version_without_rewriting_snapshot' -q
 ```
 
@@ -75,9 +75,9 @@ cd E:/change_detection/change_detection_backend
 ## 本次验证记录
 
 - 后端受影响接缝：103 项通过，无 Torch 启动成功，隔离数据库已清理。
-- 后端全量：首次执行为 510 项通过、41 项跳过、1 项失败。唯一失败是跨账号鉴权测试身份缺少真实 `User` 的 `is_admin` 字段；补全测试身份后，对应 `tests/test_identification_results_postgres_integration.py` 文件定点重跑 1 项通过。没有把这组结果表述为全量一次通过；41 项跳过仍属于该次全量验证的限制。
-- 最后面积错误脱敏补丁：真实缺失 GeoTIFF／带路径超时先复现普通用户错误响应泄露，再验证普通／管理员 HTTP 和历史权限区别。补丁后定点运行 `tests/test_identification_results_router.py`、`tests/test_identification_results_postgres_integration.py`、`tests/test_classification_area.py` 共 54 项通过；无 Torch 启动和隔离库清理通过。未重复运行全量或 GPU 链路。
-- 主代理最终组合回归：在上述三个文件基础上加入 `tests/test_inference_worker.py`，最终代码共 **108 项通过、0 项跳过，41.28 秒**。无 Torch 应用启动／关闭和隔离数据库清理通过。
+- 后端全量：首次执行为 510 项通过、41 项跳过、1 项失败。唯一失败是跨账号鉴权测试身份缺少真实 `User` 的 `is_admin` 字段；补全测试身份后，对应 `tests/identification/test_identification_results_postgres_integration.py` 文件定点重跑 1 项通过。没有把这组结果表述为全量一次通过；41 项跳过仍属于该次全量验证的限制。
+- 最后面积错误脱敏补丁：真实缺失 GeoTIFF／带路径超时先复现普通用户错误响应泄露，再验证普通／管理员 HTTP 和历史权限区别。补丁后定点运行 `tests/identification/test_identification_results_router.py`、`tests/identification/test_identification_results_postgres_integration.py`、`tests/test_classification_area.py` 共 54 项通过；无 Torch 启动和隔离库清理通过。未重复运行全量或 GPU 链路。
+- 主代理最终组合回归：在上述三个文件基础上加入 `tests/inference/test_inference_worker.py`，最终代码共 **108 项通过、0 项跳过，41.28 秒**。无 Torch 应用启动／关闭和隔离数据库清理通过。
 - 前端：195 项通过、0 项跳过；类型检查、修改文件的只读 ESLint／Oxlint、生产构建全部通过。构建仍有既有的 chunk 大于 500 KB 提示。
 - 真实隔离 GPU：管理员与普通用户两角色均通过六类面积、结果身份保存、权限过滤、PNG 渲染及历史只读验证。该样例为六个有效像元、三个 nodata，六类各一个有效像元、各 `1069626.783188343` m²；与上面用户可复现的默认常量类别 success 适配器样例区分记录。
 - 真实版本状态验证：v2 完成真实 GPU 构建后确认仍未自动成为生产版本，随后仅在隔离库受控切换生产指针、将原 v1 设为 `OFFLINE`。旧身份、面积、时间、空间网格和 PNG 均保留，任务数未增加。

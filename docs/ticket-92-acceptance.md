@@ -35,7 +35,7 @@ node --test --test-concurrency=1 tests/accountRoles.test.mjs tests/passwordRules
 后端仓库在无 Torch 环境执行。脚本需要创建一次性数据库和启用 PostGIS 的权限。测试以独立数据库连接访问真实路由，在 PNVS 的 HTTP 传输层替换外部服务，脚本退出时删除隔离库。
 
 ```powershell
-python -X utf8 scripts/verify_torch_free_backend.py -q tests/test_registration_roles_postgres.py tests/test_sms_verification_postgres.py
+python -X utf8 scripts/verify_torch_free_backend.py -q tests/accounts/test_registration_roles_postgres.py tests/sms/test_sms_verification_postgres.py
 ```
 
 ## 2026-12-15 隔离验收

@@ -14,12 +14,10 @@
 
 ### 影像
 
-- `router/image/upload_sessions.py`：上传分片以临时文件写入后原子替换单个分片；过期上传会话按 TTL 清理。
-- `router/image/image_lifecycle.py::_merge_tif`：合并分片到 `.tmp`，同时计算 SHA-256，最终原子替换到 UUID 命名的新 TIFF 路径。
-- `router/image/image_lifecycle.py::create_image`：数据库记录引用新 TIFF；失败时补偿删除新文件。
-- `router/image/image_lifecycle.py::update_image`：新影像写入新的 UUID 路径，数据库提交后清理旧 TIFF、旧图层和旧边界文件，不修改旧 TIFF 内容。
-- `router/image/image_lifecycle.py::delete_image`、`prepare_user_image_deletion` 和恢复／清理函数：数据库提交后删除已登记的旧影像路径。
-- `crud/images.py`：只保存、更新或返回路径，不写影像文件内容。
+- `services/image/upload_sessions.py` 以临时文件写入分片，原子替换单个分片，并按 TTL 清理过期会话。
+- `services/image/lifecycle.py` 在合并分片时计算 SHA-256。创建或替换影像时写入新的 UUID 路径，保留旧 TIFF 内容。删除影像和注销账号时先登记清理目标。
+- `services/resource/` 在提交结果明确后清理可回收的影像、图层和边界。提交回执丢失时保留记录，待核实持久状态后恢复。
+- `crud/image/records.py` 只保存、更新或返回路径，不写影像文件内容。
 
 ### 模型
 

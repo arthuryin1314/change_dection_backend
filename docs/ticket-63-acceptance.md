@@ -6,7 +6,7 @@ LCD-Net 以 `change-detection`、版本 `1.0.0` 登记；构建 Worker 使用两
 
 ## 包与推理契约
 
-源资产在 `model_packages/lcd_net/`，`source.json` 记录来源、原始源码哈希及参数证据。正式 ZIP 固定包含以下六个文件，不包含训练脚本、日志、数据集、开发工具、其他检查点或原 `predict_large.py`：
+#63 当时将源资产放在 `model_packages/lcd_net/`，`source.json` 记录来源、原始源码哈希及参数证据。正式 ZIP 固定包含以下六个文件，不包含训练脚本、日志、数据集、开发工具、其他检查点或原 `predict_large.py`：
 
 ```text
 adapter.py
@@ -39,6 +39,8 @@ weights/LCD_Net_best_iou.pth
 
 ## 重建正式包
 
+当前构包入口位于模型库 `公共工具/scripts/build_lcd_net_package.py`。运行前按[模型开发和归档指引](agents/model-artifacts.md)指定输出及归档位置。下列命令和输出路径记录 #63 当时的构建方式。
+
 后端使用现有无 Torch Python，无需安装训练依赖。以下临时目录只影响当前 PowerShell 进程，避免沙箱系统临时目录权限影响解析：
 
 ```powershell
@@ -69,7 +71,7 @@ sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7
 cd E:/change_detection/change_detection_backend
 $py = 'E:/anaconda3/envs/change-detection-web/python.exe'
 $env:PYTHONUTF8 = '1'
-& $py scripts/model_worker_acceptance.py --directory .tmp/ticket63-live --port 8163 serve
+& $py tests/acceptance/model_worker_acceptance.py --directory .tmp/ticket63-live --port 8163 serve
 ```
 
 终端 B 从前端启动隔离代理，临时配置仅供本次验收，结束后删除，不纳入提交：
@@ -116,9 +118,9 @@ $py = 'E:/anaconda3/envs/change-detection-web/python.exe'
 if ($LASTEXITCODE -ne 0) { throw 'Worker 回收失败' }
 docker ps -a --filter label=rs.model-validation=true --format '{{.Names}}'
 Get-ChildItem .tmp/ticket63-live/jobs -Force
-& $py scripts/model_worker_acceptance.py --directory .tmp/ticket63-live stop
+& $py tests/acceptance/model_worker_acceptance.py --directory .tmp/ticket63-live stop
 # 等终端 A 正常退出后：
-& $py scripts/model_worker_acceptance.py --directory .tmp/ticket63-live check
+& $py tests/acceptance/model_worker_acceptance.py --directory .tmp/ticket63-live check
 if ($LASTEXITCODE -ne 0) { throw '隔离资源清理检查失败' }
 ```
 
@@ -133,16 +135,15 @@ cd E:/change_detection/change_detection_backend
 $py = 'E:/anaconda3/envs/change-detection-web/python.exe'
 $env:PYTHONUTF8 = '1'
 $env:RUN_CONTAINER_INTEGRATION = '1'
-$env:WORKER_LCD_PACKAGE = (Resolve-Path .tmp/ticket63/lcd-net-1.0.0.zip).Path
+$env:WORKER_LCD_PACKAGE = (Resolve-Path '../模型库/变化检测/03-LCD-Net/03-发布包/lcd-net-1.0.0.zip').Path
 & $py scripts/verify_torch_free_backend.py `
-  tests/test_lcd_net_package.py tests/test_lcd_net_containers.py tests/test_inference_catalog.py -q -ra
+  tests/model/test_external_model_packages.py tests/model/test_external_model_package_containers.py tests/model/test_inference_catalog.py -k 'lcd or only_inference_assets or business_catalog_lists' -q -ra
 if ($LASTEXITCODE -ne 0) { throw 'LCD-Net 接缝验收失败' }
 ```
 
-- 包契约检查生产权重哈希、固定资产、环境身份、manifest 和业务类型；五类空间不一致反例无需 Torch。
-- 真实 GPU 容器检查完整权重严格加载、缺键拒绝、批概率形状／范围／和、批与单张一致、输入不变。独立确定性 logits 算例验证两幅输入的归一化、首输出头、通道语义；随后通过双 GeoTIFF runner 验证网格、nodata、阈值与不一致拒绝。
+- 后端包契约检查生产权重哈希、固定资产、环境身份和 manifest。
+- 双输入归一化、首输出头、通道语义、权重严格加载与批次概率属于[模型库专项测试](agents/model-artifacts.md)。通用双 GeoTIFF runner 空间回归在后端 `tests/inference/test_binary_worker.py` 及 `tests/inference/test_change_alignment.py` 中运行。
 - 正式包经上传、BuildWorker 和目录 API 验证技术可用及两个角色的业务目录过滤，同时覆盖 ORM 建表和 SQL 迁移两种初始化。
-- Web 环境中的两个可选 Torch CPU 算例会跳过；上述相同数值与双输入行为仍由显式启用的真实 GPU 容器测试执行。
 
 前端沿用已有业务过滤和目录组件测试，无生产代码改动：
 

@@ -1,0 +1,344 @@
+from datetime import datetime, timezone
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from crud.change import results as crud_results
+from crud.inference import jobs as crud_jobs
+from models.change_results import ChangeRequest, ChangeResult
+from schemas.change.contracts import ChangePeriodProgress
+from schemas.change.errors import IDENTIFICATION_EXECUTION_FAILED
+from schemas.change.status import FAILED, PROCESSING, SUCCEEDED
+from services.change.errors import ChangeResultError
+from services.inference.errors import FAILURE_MESSAGES, inference_failure_message
+from schemas.model.classification import ordered_class_definitions
+
+
+def format_timestamp(value):
+    return value.isoformat() if value is not None else None
+
+
+def _normalize_snapshot(snapshot):
+    if not isinstance(snapshot, dict):
+        return snapshot
+    source = snapshot.get("source")
+    if not isinstance(source, dict):
+        return snapshot
+    image = source.get("image")
+    if not isinstance(image, dict):
+        return snapshot
+    normalized = dict(snapshot)
+    normalized_source = dict(source)
+    normalized_image = dict(image)
+    fields = ("capture_date", "satellite", "resolution", "raster_resolution", "crs", "width", "height")
+    for field in fields:
+        normalized_image.setdefault(field, None)
+    normalized_source["image"] = normalized_image
+    normalized["source"] = normalized_source
+    return normalized
+
+
+def _period_status(row, period: str) -> dict:
+    result_id = getattr(row, f"{period}_result_id")
+    identity = getattr(row, f"{period}_identity_sha256")
+    if result_id is not None:
+        return {
+            "status": "SUCCEEDED",
+            "result_id": result_id,
+            "identity_sha256": identity,
+        }
+    phase = row.phase
+    if phase == f"ENSURING_{period.upper()}" and "result_id" not in row.submitted_inputs.get(period, {}):
+        return {"status": "PROCESSING"}
+    return {"status": "PENDING"}
+
+
+def _serialize_transition(row) -> dict | None:
+    snapshot = getattr(row, "transition_snapshot", None)
+    if isinstance(snapshot, dict):
+        return dict(snapshot)
+    values = {
+        "classification_scheme_version": getattr(
+            row, "classification_scheme_version", None
+        ),
+        "nodata_value": getattr(row, "nodata_value", None),
+        "transition_pixel_counts": getattr(row, "transition_pixel_counts", None),
+        "transition_area_m2": getattr(row, "transition_area_m2", None),
+        "unchanged_pixel_count": getattr(row, "unchanged_pixel_count", None),
+        "unchanged_area_m2": getattr(row, "unchanged_area_m2", None),
+        "nodata_pixel_count": getattr(row, "nodata_pixel_count", None),
+        "nodata_area_m2": getattr(row, "nodata_area_m2", None),
+    }
+    if all(value is None for value in values.values()):
+        return None
+    return values
+
+
+def serialize_result(row, request_id: str, periods: dict | None = None) -> dict:
+    model = row.submitted_inputs.get("model", {})
+    data = {
+        "result_id": row.id,
+        "request_id": request_id,
+        "status": row.status,
+        "phase": row.phase,
+        "inputs": {
+            "before_image_id": row.before_image_id,
+            "after_image_id": row.after_image_id,
+            "model_id": model["id"] if "version_id" in model else row.source_model_id,
+        },
+        "periods": periods if periods is not None else {
+            "before": _period_status(row, "before"),
+            "after": _period_status(row, "after"),
+        },
+        "started_at": format_timestamp(row.started_at),
+        "heartbeat_at": format_timestamp(row.heartbeat_at),
+        "completed_at": format_timestamp(row.completed_at),
+    }
+    if row.status == SUCCEEDED:
+        transition = _serialize_transition(row)
+        artifacts = serialize_artifacts(row)
+        data.update(
+            {
+                "classes": ordered_class_definitions(),
+                "before": _normalize_snapshot(row.before_snapshot),
+                "after": _normalize_snapshot(row.after_snapshot),
+                "matrix_m2": row.matrix_m2,
+                "common_valid_area_m2": row.common_valid_area_m2,
+                "transition": transition,
+                "artifacts": artifacts,
+                "before_window": row.before_window,
+                "after_window": row.after_window,
+                "analysis": {
+                    "calculation_version": row.calculation_version,
+                    "grid_policy_version": row.grid_policy_version,
+                    "identity_sha256": row.analysis_identity_sha256,
+                    "resolution": (row.analysis_metadata or {}).get("resolution"),
+                    **(row.analysis_metadata or {}),
+                },
+                "calculated_at": format_timestamp(row.calculated_at),
+            }
+        )
+        grid_values = (
+            row.crs,
+            row.transform,
+            row.raster_width,
+            row.raster_height,
+            row.bounds,
+        )
+        if all(value is not None for value in grid_values):
+            data["grid"] = {
+                "crs": row.crs,
+                "transform": row.transform,
+                "width": row.raster_width,
+                "height": row.raster_height,
+                "bounds": row.bounds,
+            }
+    elif row.status == FAILED:
+        data.update(
+            {
+                "error_code": row.error_code,
+                "error_message": row.error_message,
+                "error_data": _serialize_failure(row.error_data, data["periods"]),
+            }
+        )
+    return data
+
+
+def serialize_artifacts(row) -> dict | None:
+    metadata = getattr(row, "artifact_metadata", None)
+    if not isinstance(metadata, dict):
+        return None
+    result = {}
+    for name, value in metadata.items():
+        if name == "artifact_version" or not isinstance(value, dict):
+            continue
+        item = dict(value)
+        filename = item.get("filename")
+        if isinstance(filename, str):
+            item["url"] = f"/api/change-results/{row.request_id}/artifacts/{filename}"
+        result[name] = item
+    return {"artifact_version": metadata.get("artifact_version"), **result}
+
+
+def _history_result_status(row) -> str:
+    if row.matrix_m2 is None or row.calculated_at is None:
+        return "INCOMPLETE"
+    return "AVAILABLE"
+
+
+def _serialize_history_item(row, model_available: bool) -> dict:
+    return {
+        "result_id": row.id,
+        "request_id": row.request_id,
+        "completed_at": format_timestamp(row.completed_at),
+        "calculated_at": format_timestamp(row.calculated_at),
+        "result_status": _history_result_status(row),
+        "model_available": model_available,
+        "before": _normalize_snapshot(row.before_snapshot),
+        "after": _normalize_snapshot(row.after_snapshot),
+    }
+
+
+async def get_current_submission(
+    db: AsyncSession, request_id: str, user_id: int,
+) -> tuple[ChangeRequest | None, ChangeResult]:
+    binding, row = await crud_results.get_request_submission(db, request_id, user_id)
+    now = datetime.now(timezone.utc)
+    if row is not None and row.status == PROCESSING and row.heartbeat_at <= now - crud_results.STALE_AFTER:
+        await expire_result(db, row, now=now)
+        binding, row = await crud_results.get_request_submission(db, request_id, user_id, refresh=True)
+    if row is None:
+        raise ChangeResultError(404, "变化分析结果不存在")
+    await db.commit()
+    return binding, row
+
+
+def _public_failure(code: str) -> dict:
+    return {"code": code, "message": inference_failure_message(code, binary=False)}
+
+
+async def _live_periods(db: AsyncSession, row: ChangeResult) -> dict:
+    submitted = {period: row.submitted_inputs.get(period, {}) for period in ("before", "after")}
+    progress = await crud_jobs.get_classification_progress(
+        db, row.user_id,
+        {value["result_id"] for value in submitted.values() if "result_id" in value},
+    )
+    periods = {}
+    for period, selected in submitted.items():
+        data = _period_status(row, period)
+        live = progress.get(selected.get("result_id"))
+        if live is not None:
+            if live.status == SUCCEEDED:
+                data.update(status=SUCCEEDED, result_id=selected["result_id"], identity_sha256=selected["identity_sha256"])
+            else:
+                processing = live.status == PROCESSING and live.task_status != "QUEUED"
+                data = {"status": PROCESSING if processing else "PENDING"}
+            data["task_status"] = live.task_status
+            if live.task_status == "RUNNING":
+                data["execution_stage"] = live.execution_stage
+            if live.task_status in (FAILED, "TIMEOUT") and live.failure_code is not None:
+                data["failure"] = _public_failure(live.failure_code)
+        periods[period] = data
+    return periods
+
+
+async def expire_result(db: AsyncSession, row: ChangeResult, *, now: datetime) -> None:
+    periods = await _live_periods(db, row)
+    await crud_results.expire_result(db, result_id=row.id, user_id=row.user_id, now=now, period_progress=periods)
+
+
+async def snapshot_failure_periods(db: AsyncSession, row: ChangeResult, errors: dict) -> dict:
+    periods = await _live_periods(db, row)
+    for period, error in errors.get("periods", {}).items():
+        # The poll may already have seen a failure whose shared job was requeued.
+        code = error["reason"].partition(": ")[0]
+        if code in FAILURE_MESSAGES or "failure" not in periods[period]:
+            public_code = code if code in FAILURE_MESSAGES else IDENTIFICATION_EXECUTION_FAILED
+            periods[period] = {
+                "status": "PENDING",
+                "task_status": "TIMEOUT" if code == "TIMEOUT" else FAILED,
+                "failure": _public_failure(public_code),
+            }
+    return {**errors, "period_progress": periods}
+
+
+def _serialize_failure(errors: dict | None, periods: dict) -> dict:
+    data = dict(errors or {})
+    data.pop("period_progress", None)
+    legacy = data.get("periods", {})
+    failures = {}
+    for period, progress in periods.items():
+        failure = {**progress, **legacy.get(period, {})}
+        if "failure" in progress:
+            detail = progress["failure"]
+            failure.update(status=progress["task_status"], reason=f"{detail['code']}: {detail['message']}")
+        failures[period] = failure
+    data["periods"] = failures
+    return data
+
+
+async def serialize_request(
+    db: AsyncSession, row: ChangeResult, request_id: str, binding: ChangeRequest | None,
+) -> dict:
+    if row.status == PROCESSING:
+        progress = await _live_periods(db, row)
+    else:
+        stored_error = row.error_data or {}
+        progress = stored_error.get("period_progress", {}) if row.status == FAILED else {}
+    periods = {}
+    for period in ("before", "after"):
+        data = dict(progress[period]) if period in progress else _period_status(row, period)
+        if binding is not None:
+            data["source"] = getattr(binding, f"{period}_source")
+        if row.status == SUCCEEDED and data["status"] == SUCCEEDED and data.get("source") is not None:
+            data["task_status"] = SUCCEEDED
+        fields = {key: value for key, value in data.items() if value is not None or key == "identity_sha256"}
+        periods[period] = ChangePeriodProgress.model_validate(fields).model_dump(exclude_unset=True)
+    return serialize_result(row, request_id, periods)
+
+
+async def get_request_response(db: AsyncSession, request_id: str, user_id: int) -> tuple[int, str, dict]:
+    binding, row = await get_current_submission(db, request_id, user_id)
+    data = await serialize_request(db, row, request_id, binding)
+    if row.status == PROCESSING:
+        return 202, "变化分析处理中", data
+    if row.status == FAILED:
+        failure = data["error_data"]
+        failure.update(request_id=request_id, status=row.status, phase=row.phase, error_code=row.error_code)
+        assert row.error_http_status is not None and row.error_message is not None
+        return row.error_http_status, row.error_message, failure
+    return 200, "变化分析完成", data
+
+
+async def list_history(db: AsyncSession, user_id: int, page: int, page_size: int) -> dict:
+    rows, total = await crud_results.list_succeeded_history(
+        db,
+        user_id,
+        offset=(page - 1) * page_size,
+        limit=page_size,
+    )
+    model_availability = await crud_results.get_history_model_availability(db, rows)
+    return {
+        "items": [_serialize_history_item(row, model_availability[row.id]) for row in rows],
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+    }
+
+
+async def get_history(db: AsyncSession, result_id: int, user_id: int) -> dict:
+    row = await crud_results.get_succeeded_history_by_id(db, result_id, user_id)
+    if row is None:
+        raise ChangeResultError(404, "历史记录不存在或无权访问")
+    if _history_result_status(row) == "INCOMPLETE":
+        raise ChangeResultError(
+            409,
+            "变化历史结果数据不完整",
+            {"result_id": result_id, "status": "INCOMPLETE"},
+        )
+    data = serialize_result(row, row.request_id)
+    model_availability = await crud_results.get_history_model_availability(db, [row])
+    data["model_available"] = model_availability[row.id]
+    return data
+
+
+async def get_downloadable_history(db: AsyncSession, result_id: int, user_id: int) -> ChangeResult:
+    row = await crud_results.get_succeeded_history_by_id(db, result_id, user_id)
+    if row is None:
+        raise ChangeResultError(404, "历史记录不存在或无权访问")
+    return row
+
+
+async def get_downloadable_result(db: AsyncSession, request_id: str, user_id: int) -> ChangeResult:
+    row = await crud_results.get_by_request(db, request_id, user_id)
+    if row is None or row.status != SUCCEEDED:
+        raise ChangeResultError(404, "变化结果不存在或尚未完成")
+    return row
+
+
+async def get_artifact_metadata(db: AsyncSession, request_id: str, user_id: int) -> dict | None:
+    row = await crud_results.get_by_request(db, request_id, user_id)
+    if row is None:
+        raise ChangeResultError(404, "变化结果不存在")
+    if row.status != SUCCEEDED:
+        raise ChangeResultError(409, "变化结果尚未完成", {"status": row.status})
+    return serialize_artifacts(row)

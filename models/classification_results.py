@@ -14,6 +14,8 @@ from sqlalchemy import (
     UniqueConstraint,
 )
 
+from sqlalchemy.orm import Mapped, mapped_column
+
 from models.Base import Base
 
 
@@ -36,7 +38,7 @@ class ClassificationResult(Base):
         Index("ix_classification_results_user_status", "user_id", "status"),
     )
 
-    id = Column(String(32), primary_key=True)
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
     user_id = Column(
         BigInteger,
         ForeignKey("user_info.id", ondelete="CASCADE"),
@@ -52,7 +54,7 @@ class ClassificationResult(Base):
         ForeignKey("model_library.id", ondelete="SET NULL"),
         nullable=True,
     )
-    source_snapshot = Column(JSON, nullable=True)
+    source_snapshot: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     identity_sha256 = Column(String(64), nullable=False)
     image_content_sha256 = Column(String(64), nullable=False)
     weight_content_sha256 = Column(String(64), nullable=False)
@@ -60,31 +62,31 @@ class ClassificationResult(Base):
     classification_scheme_version = Column(String(64), nullable=False)
     pipeline_version = Column(String(64), nullable=False)
     grid_policy_version = Column(String(64), nullable=False)
-    status = Column(String(16), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
     started_at = Column(DateTime(timezone=True), nullable=False)
     heartbeat_at = Column(DateTime(timezone=True), nullable=False)
     lease_expires_at = Column(DateTime(timezone=True), nullable=True)
     lease_owner = Column(String(128), nullable=False)
-    completed_at = Column(DateTime(timezone=True), nullable=True)
-    failure_detail = Column(Text, nullable=True)
-    classes_path = Column(Text, nullable=True)
-    valid_mask_path = Column(Text, nullable=True)
-    crs = Column(Text, nullable=True)
-    transform = Column(JSON, nullable=True)
-    raster_width = Column(Integer, nullable=True)
-    raster_height = Column(Integer, nullable=True)
-    resolution = Column(JSON, nullable=True)
-    bounds = Column(JSON, nullable=True)
-    generation_metrics = Column(JSON, nullable=True)
-    class_area_m2 = Column(JSON, nullable=True)
-    area_status = Column(
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    failure_detail: Mapped[str | None] = mapped_column(Text, nullable=True)
+    classes_path: Mapped[str | None] = mapped_column(Text, nullable=True)
+    valid_mask_path: Mapped[str | None] = mapped_column(Text, nullable=True)
+    crs: Mapped[str | None] = mapped_column(Text, nullable=True)
+    transform: Mapped[list[float] | None] = mapped_column(JSON, nullable=True)
+    raster_width: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    raster_height: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    resolution: Mapped[list[float] | None] = mapped_column(JSON, nullable=True)
+    bounds: Mapped[list[float] | None] = mapped_column(JSON, nullable=True)
+    generation_metrics: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    class_area_m2: Mapped[list[float] | None] = mapped_column(JSON, nullable=True)
+    area_status: Mapped[str] = mapped_column(
         String(16),
         nullable=False,
         default="NOT_COMPUTED",
         server_default="NOT_COMPUTED",
     )
-    area_completed_at = Column(DateTime(timezone=True), nullable=True)
-    area_failure_detail = Column(Text, nullable=True)
+    area_completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    area_failure_detail: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at = Column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),

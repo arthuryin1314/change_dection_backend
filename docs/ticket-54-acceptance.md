@@ -41,7 +41,7 @@ conda run --no-capture-output -n change-detection-web python scripts/verify_torc
 如只检查本 ticket 的 HTTP 行为、应用导入和登录依赖，可运行：
 
 ```powershell
-conda run --no-capture-output -n change-detection-web python -m pytest tests/test_backend_without_torch.py -q -p no:cacheprovider
+conda run --no-capture-output -n change-detection-web python -m pytest tests/acceptance/test_backend_without_torch.py -q -p no:cacheprovider
 ```
 
 ## 手动验收

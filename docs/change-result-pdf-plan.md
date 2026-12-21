@@ -30,7 +30,7 @@
 - 图片和矩阵的数据不足、非有限值等情况明确报错，不自动补零或重跑识别。
 - 成功返回 application/pdf，设置 no-store。前端保留同一 Blob 供预览与下载。
 
-建议模块：services/change_report.py 负责取数、身份与资源检查；utils/change_report_pdf.py 负责排版和纯数值格式化。路由仅做鉴权、参数校验与响应。
+建议模块：services/change_report.py 负责取数、身份与资源检查；utils/report/pdf.py 负责排版和纯数值格式化。路由仅做鉴权、参数校验与响应。
 
 ## 3. PDF 排版
 

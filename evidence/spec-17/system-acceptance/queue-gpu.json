@@ -1,0 +1,181 @@
+{
+  "start_utc": "2026-12-21T12:47:29.288081+00:00",
+  "last_seen_success_utc": "2026-12-21T12:54:19.328095+00:00",
+  "models": [
+    {
+      "name": "DeepLabV3+（Xception）",
+      "version": "1.0.0",
+      "version_id": 4
+    },
+    {
+      "name": "LCD-Net",
+      "version": "1.1.0",
+      "version_id": 32
+    }
+  ],
+  "submissions": {
+    "single": 8,
+    "binary": 6,
+    "comparison": 6
+  },
+  "time_to_last_ack_s": 0.464,
+  "initial_jobs": {
+    "QUEUED": 26
+  },
+  "job_versions": {
+    "4": 20,
+    "32": 6
+  },
+  "job_wait_s": {
+    "min": 4.567,
+    "median": 211.329,
+    "p95": 382.337,
+    "max": 396.339
+  },
+  "job_run_s": {
+    "min": 12.563,
+    "median": 12.974,
+    "p95": 18.718,
+    "max": 18.889
+  },
+  "user_elapsed_s": {
+    "min": 21.102,
+    "median": 172.174,
+    "p95": 381.779,
+    "max": 410.04
+  },
+  "by_role_s": {
+    "binary": {
+      "min": 143.024,
+      "median": 191.314,
+      "p95": 269.91,
+      "max": 269.91
+    },
+    "comparison": {
+      "min": 250.615,
+      "median": 341.073,
+      "p95": 410.04,
+      "max": 410.04
+    },
+    "single": {
+      "min": 21.102,
+      "median": 72.363,
+      "p95": 122.21,
+      "max": 122.21
+    }
+  },
+  "samples": 81,
+  "min_free_memory_mib": 22451,
+  "min_free_gpu_mib": 13315,
+  "max_gpu_utilization_pct": 8,
+  "audit": {
+    "owners": 20,
+    "input_and_job_matches": {
+      "single": 8,
+      "comparison": 6,
+      "binary": 6
+    },
+    "jobs": {
+      "SUCCEEDED": 26
+    },
+    "classification": {
+      "SUCCEEDED": 20
+    },
+    "classification_paths": 20,
+    "comparisons": {
+      "SUCCEEDED": 6
+    },
+    "binary": 6,
+    "binary_artifacts": 6,
+    "own": {
+      "200 SUCCEEDED": 20
+    },
+    "other": {
+      "404": 20
+    }
+  },
+  "client_ms": {
+    "background-list": {
+      "count": 136,
+      "status": {
+        "200": 136
+      },
+      "median": 8.89,
+      "p95": 16.57,
+      "max": 91.66
+    },
+    "background-profile": {
+      "count": 136,
+      "status": {
+        "200": 136
+      },
+      "median": 4.03,
+      "p95": 5.44,
+      "max": 9.66
+    },
+    "login": {
+      "count": 20,
+      "status": {
+        "200": 20
+      },
+      "median": 155.865,
+      "p95": 158.54,
+      "max": 186.1
+    },
+    "poll-binary": {
+      "count": 580,
+      "status": {
+        "200": 580
+      },
+      "median": 10.92,
+      "p95": 18.28,
+      "max": 86.11
+    },
+    "poll-comparison": {
+      "count": 996,
+      "status": {
+        "202": 990,
+        "200": 6
+      },
+      "median": 12.34,
+      "p95": 20.24,
+      "max": 99.47
+    },
+    "poll-single": {
+      "count": 543,
+      "status": {
+        "200": 543
+      },
+      "median": 16.09,
+      "p95": 29.11,
+      "max": 90.76
+    },
+    "submit-binary": {
+      "count": 6,
+      "status": {
+        "202": 6
+      },
+      "median": 276.85,
+      "p95": 299.05,
+      "max": 299.05
+    },
+    "submit-comparison": {
+      "count": 6,
+      "status": {
+        "202": 6
+      },
+      "median": 408.29499999999996,
+      "p95": 460.06,
+      "max": 460.06
+    },
+    "submit-single": {
+      "count": 8,
+      "status": {
+        "202": 8
+      },
+      "median": 294.26,
+      "p95": 331.85,
+      "max": 331.85
+    }
+  }
+}

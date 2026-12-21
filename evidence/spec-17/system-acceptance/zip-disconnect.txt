@@ -1,0 +1,4 @@
+current early close 65536 active temporary zips 1
+current after interruption 0 temporary ZIPs, redownload 45928685 originals intact, archive verified, remaining 0
+history early close 65536 active temporary zips 1
+history after interruption 0 temporary ZIPs, redownload 45928685 originals intact, archive verified, remaining 0

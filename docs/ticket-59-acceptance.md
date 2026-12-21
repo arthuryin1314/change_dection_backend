@@ -4,7 +4,7 @@
 
 ## 包内资产与来源
 
-可版本控制的资产在 `model_packages/deeplab_xception/`，`source.json` 记录来源、原始源码哈希及参数证据。原始目录为：
+#59 当时将可版本控制的资产放在 `model_packages/deeplab_xception/`，`source.json` 记录来源、原始源码哈希及参数证据。原始目录为：
 
 ```text
 E:/change_detection/模型库/地物识别模型库/地物识别模型库/0. DeeplabV3-plus/
@@ -34,6 +34,8 @@ E:/change_detection/模型库/地物识别模型库/地物识别模型库/0. Dee
 
 ## 重建正式上传包
 
+当前构包入口位于模型库 `公共工具/scripts/build_deeplab_xception_package.py`。运行前按[模型开发和归档指引](agents/model-artifacts.md)指定输出及归档位置。下列命令和输出路径记录 #59 当时的构建方式。
+
 在后端目录执行，无需安装 Torch。打包器不导入模型源码，也不操作数据库或 Docker：
 
 ```powershell
@@ -62,7 +64,7 @@ sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7
 cd E:\change_detection\change_detection_backend
 $py = 'E:\anaconda3\envs\change-detection-web\python.exe'
 $env:PYTHONUTF8 = '1'
-& $py scripts/model_worker_acceptance.py --directory .tmp/ticket59-live --port 8159 serve
+& $py tests/acceptance/model_worker_acceptance.py --directory .tmp/ticket59-live --port 8159 serve
 ```
 
 终端 B 从前端启动隔离代理（临时配置放在已忽略的 `.tmp`）：
@@ -105,9 +107,9 @@ npm run dev -- --config .tmp/ticket59-vite.config.mts
   --config model_worker/runtime-profiles.example.json --work-dir .tmp/ticket59-live/jobs --recover-only
 docker ps -a --filter label=rs.model-validation=true --format '{{.Names}}'
 Get-ChildItem .tmp/ticket59-live/jobs -Force
-& $py scripts/model_worker_acceptance.py --directory .tmp/ticket59-live stop
+& $py tests/acceptance/model_worker_acceptance.py --directory .tmp/ticket59-live stop
 # 等终端 A 正常退出后：
-& $py scripts/model_worker_acceptance.py --directory .tmp/ticket59-live check
+& $py tests/acceptance/model_worker_acceptance.py --directory .tmp/ticket59-live check
 ```
 
 Docker 容器和 jobs 检查均应无输出；`check` 应报告隔离数据库、资产及凭据已清理。停止终端 B 的 Vite 后，可删除本次配置 `E:/change_detection/change_detection/.tmp/ticket59-vite.config.mts`。保留正式包用于后续上传，不删除其他任务目录。
@@ -121,16 +123,11 @@ cd E:\change_detection\change_detection_backend
 $py = 'E:\anaconda3\envs\change-detection-web\python.exe'
 $env:PYTHONUTF8 = '1'
 $env:RUN_CONTAINER_INTEGRATION = '1'
-$env:WORKER_XCEPTION_PACKAGE = (Resolve-Path .tmp/ticket59/deeplab-xception-1.0.0.zip).Path
-$env:WORKER_REAL_MODEL_PACKAGE = $env:WORKER_XCEPTION_PACKAGE
-$env:WORKER_GPU_BUILD_CONTEXT = 'E:/change_detection/runtime-prep/ticket58-gpu'
-# 只验本票三个接缝：
-& $py scripts/verify_torch_free_backend.py tests/test_deeplab_xception_package.py tests/test_deeplab_xception_containers.py -q
-# 最终完整回归：
-& $py scripts/verify_torch_free_backend.py
+$env:WORKER_XCEPTION_PACKAGE = (Resolve-Path '../模型库/地物识别/01-DeepLabV3+/03-发布包/deeplab-xception-1.0.0.zip').Path
+& $py scripts/verify_torch_free_backend.py tests/model/test_external_model_packages.py tests/model/test_external_model_package_containers.py -k 'archived_checkpoint or first_production' -q
 ```
 
-三个接缝分别检查固定资产及权重文件哈希/manifest/类别映射；真实 GPU 容器中 `load()/predict(batch)` 严格加载、缺键拒绝和概率契约；正式包经过上传、Worker、普通用户目录查询后技术可用且首版自动生产（迁移和 ORM 两种数据库初始化）。适配器检查使用 N=2 的非正方形输入，并核对批预测和逐张预测一致；不在 Web 环境安装 Torch，也不 mock 模型网络。
+后端命令检查固定资产、权重文件哈希，以及正式包经过上传、Worker 和普通用户目录查询后首版自动生产（迁移和 ORM 两种数据库初始化）。适配器的 `load()/predict(batch)` 严格加载、缺键拒绝及批次概率检查在[模型库专项测试](agents/model-artifacts.md)中运行。
 
 尚无 CI/hooks 自动执行真实 GPU 验收；这些命令需在具备受控镜像和硬件的环境显式运行。合成 GeoTIFF 与概率契约检查只证明基础运行正确，不证明真实影像精度、六类效果、类别训练语义或模型校准。
 

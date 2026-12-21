@@ -2,9 +2,9 @@
 from contextlib import asynccontextmanager
 import hashlib
 
-from sqlalchemy import select, text
-from models.inference_jobs import InferenceJob
-from models.system_models import ModelBuildAttempt
+from crud.inference.jobs import list_unfinished_jobs
+from crud.inference.locks import release_advisory_lock, try_advisory_lock
+from crud.model.builds import list_unfinished_attempts
 
 
 def gpu_lock_key(device):
@@ -26,22 +26,21 @@ class GpuPool:
                 for device in candidates:
                     if len(owned) == count:
                         break
-                    if await connection.scalar(text("SELECT pg_try_advisory_lock(:key)"), {"key": gpu_lock_key(device)}):
+                    if await try_advisory_lock(connection, gpu_lock_key(device)):
                         if check_occupancy and await self._occupied(db, device):
-                            await connection.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": gpu_lock_key(device)})
+                            await release_advisory_lock(connection, gpu_lock_key(device))
                             continue
                         owned.append(device)
                 yield owned if len(owned) == count else None
             finally:
                 for device in owned:
-                    await connection.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": gpu_lock_key(device)})
+                    await release_advisory_lock(connection, gpu_lock_key(device))
 
     @staticmethod
     async def _occupied(db, device):
-        jobs = (await db.scalars(select(InferenceJob).where(InferenceJob.finished_at.is_(None),
-                                                           InferenceJob.status != "QUEUED"))).all()
+        jobs = await list_unfinished_jobs(db)
         if any(device in job.gpu_devices for job in jobs):
             return True
-        attempts = (await db.scalars(select(ModelBuildAttempt).where(ModelBuildAttempt.finished_at.is_(None)))).all()
+        attempts = await list_unfinished_attempts(db)
         return any(attempt.result is not None and "gpu_devices" in attempt.result
                    and device in attempt.result["gpu_devices"] for attempt in attempts)

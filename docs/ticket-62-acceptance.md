@@ -23,12 +23,12 @@
 cd E:/change_detection/change_detection_backend
 $env:PYTHONUTF8 = '1'
 & E:/anaconda3/envs/change-detection-web/python.exe scripts/verify_torch_free_backend.py `
-  tests/test_inference_worker.py tests/test_system_model_permissions.py `
-  tests/test_inference_catalog.py tests/test_model_package_upload_postgres.py `
-  tests/test_identification_results_router.py -q
+  tests/inference/test_inference_worker.py tests/model/test_system_model_permissions.py `
+  tests/model/test_inference_catalog.py tests/model/test_model_package_upload_postgres.py `
+  tests/identification/test_identification_results_router.py -q
 ```
 
-新增行为位于 `tests/test_inference_worker.py`，同时覆盖 ORM 与 SQL 队列迁移两条路径：
+新增行为位于 `tests/inference/test_inference_worker.py`，同时覆盖 ORM 与 SQL 队列迁移两条路径：
 
 - `test_admin_switches_production_and_offlines_without_changing_history`：切换、权限、旧历史、非空面积、新任务、下线选择器、被引用资产禁止删除。
 - `test_repeat_submission_reuses_only_complete_valid_outputs`：不变命中无新任务；两种资产缺失、非法像元、不可读及无压缩资产重新推理。
@@ -48,7 +48,7 @@ node --test tests/modelCatalogPage.test.mjs
 
 ## 页面手动验收
 
-1. 沿用 [#60 隔离服务、真实登录和前端代理](ticket-60-acceptance.md#启动隔离环境和真实影像)，使用独立验收目录、端口和数据库。生成 `scripts/make_worker_examples.py --output .tmp/ticket62-examples` 的 `success-v1.zip`、`success-v2.zip`；v3 预留给失败恢复。使用 [#61 的九像元影像](ticket-61-acceptance.md#用户页面验收)或自有合法三波段 GeoTIFF。真实 GPU 构建继续使用部署者批准的离线镜像配置。
+1. 沿用 [#60 隔离服务、真实登录和前端代理](ticket-60-acceptance.md#启动隔离环境和真实影像)，使用独立验收目录、端口和数据库。生成 `tests/acceptance/make_worker_examples.py --output .tmp/ticket62-examples` 的 `success-v1.zip`、`success-v2.zip`；v3 预留给失败恢复。使用 [#61 的九像元影像](ticket-61-acceptance.md#用户页面验收)或自有合法三波段 GeoTIFF。真实 GPU 构建继续使用部署者批准的离线镜像配置。
 2. 管理员上传 v1，运行构建 Worker 并在页面确认技术可用及生产标识。普通用户执行一次地物识别，运行推理 Worker 至成功，记录结果 ID、版本、面积、时间和网格。重复提交应返回同一结果 ID，不产生新推理任务。
 3. 管理员为同一逻辑模型追加 v2，运行构建 Worker 至验证通过。此时 v1 仍是生产版本；普通用户在版本弹窗只看到公开状态和生产标识，看不到生产管理按钮。
 4. 管理员打开 v2 所在“版本状态”，点击“设为生产版本”，确认标识移动到 v2，关闭弹窗后目录显示新版。普通用户刷新地物识别页，对同一影像与同一逻辑模型再次提交；应创建不同结果 ID，Worker 完成后版本为 v2。
@@ -70,7 +70,7 @@ node --test tests/modelCatalogPage.test.mjs
 - 真实 GPU 验收使用六类／nodata 的合成适配器，证明容器、GPU、生产切换、资产修复、结果与历史链路，不代表真实模型精度。这轮验收当时尚待资源清理核对；最终清理结果见下方补充记录。
 
 - Spec 定向审查发现并修复无压缩 TIFF 的 `compression=None` 路径：修复前，分类图／有效掩膜 × ORM／迁移的 4 项真实 HTTP 红测均返回 500（预期 202），原因是压缩属性直接访问 `.name`。共享存储校验改为直接比较 `Compression.deflate` 枚举，并直接输出压缩值作为诊断；无压缩资产按不完整输出重新排队，没有扩大异常捕获。
-- 补丁后相关组合回归：`scripts/verify_torch_free_backend.py tests/test_inference_worker.py tests/test_classification_storage.py tests/test_classification_result_invalidation.py tests/test_identification_results_router.py tests/test_identification_results_postgres_integration.py tests/test_inference_output_spatial.py tests/test_classification_area.py tests/test_classification_generation.py -q -ra`，193 passed、0 skipped，68.83 秒，退出码 0；其中完整资产 HTTP 矩阵为 14 项，覆盖重新排队及 Worker 修复成功。无 Torch 应用启动／关闭、隔离 PostgreSQL/PostGIS 及本次测试库删除通过。日志保留在 `.tmp/ticket62-checks/backend-compression-regression.log`。
+- 补丁后相关组合回归：`scripts/verify_torch_free_backend.py tests/inference/test_inference_worker.py tests/test_classification_storage.py tests/identification/test_classification_result_invalidation.py tests/identification/test_identification_results_router.py tests/identification/test_identification_results_postgres_integration.py tests/inference/test_inference_output_spatial.py tests/test_classification_area.py tests/test_classification_generation.py -q -ra`，193 passed、0 skipped，68.83 秒，退出码 0；其中完整资产 HTTP 矩阵为 14 项，覆盖重新排队及 Worker 修复成功。无 Torch 应用启动／关闭、隔离 PostgreSQL/PostGIS 及本次测试库删除通过。日志保留在 `.tmp/ticket62-checks/backend-compression-regression.log`。
 - 无压缩资产补丁后未重复无关全量；上列 543 项后端全量为该补丁前执行。主代理后续 GPU／清理和前端关闭守卫验证另列，自动测试库与页面／GPU 隔离验收环境分别核对。
 
 - 主代理在压缩枚举最小修复后使用全新隔离库，分别将 `classes.tif`、`valid_mask.tif` 改为无压缩 TIFF，保持合法内容和网格；真实 HTTP 均返回 202 重新排队，真实 GPU Worker 恢复 deflate 输出，随后重复 POST 均返回 200 复用。报告保留在 `.tmp/issue62-root-smoke/compression-report.json`。这轮发生在后续前端关闭守卫补丁前，后端代码此后未改。

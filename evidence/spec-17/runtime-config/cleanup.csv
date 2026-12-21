@@ -1,0 +1,48 @@
+路径,文件数,文件字节,删除依据
+.conda_change_detection_cuda,15075,453759746,旧 CUDA 环境残留且没有解释器或使用引用
+.conda_cuda,13675,433809215,旧 CUDA 环境残留且没有解释器或使用引用
+.conda_cuda2,15075,453759746,旧 CUDA 环境残留且没有解释器或使用引用
+.venv_cuda,0,0,仅空目录结构
+.pytest-handoff-tmp,4,44,旧测试的四个 11 字节权重替身
+.pytest-tmp-merge37-admin,0,0,已结束的测试只剩空目录
+.pytest-tmp-ticket38,0,0,已结束的测试只剩空目录
+tools,5,37623,已迁出工具或适配器仅余 Python 缓存
+adapters,33,222241,已迁出工具或适配器仅余 Python 缓存
+worktrees,0,0,空目录且未登记为 Git 工作树
+.tmp/mypy-49-worker,18,29745381,历史 mypy 缓存且无启动引用
+.tmp/mypy-49-worker-base-cache,18,14061797,历史 mypy 缓存且无启动引用
+.tmp/mypy-52-all-review-baseline,18,26280165,历史 mypy 缓存且无启动引用
+.tmp/mypy-52-review,18,26284261,历史 mypy 缓存且无启动引用
+.tmp/mypy-52-review-baseline,18,26280165,历史 mypy 缓存且无启动引用
+.tmp/mypy-91-review,18,30089445,历史 mypy 缓存且无启动引用
+.tmp/mypy-92,19,30282019,历史 mypy 缓存且无启动引用
+.tmp/mypy-94-backend,19,29868292,历史 mypy 缓存且无启动引用
+.tmp/mypy-ticket49,18,26759397,历史 mypy 缓存且无启动引用
+.tmp/mypy-ticket49-comparison,18,26751205,历史 mypy 缓存且无启动引用
+.tmp/mypy-ticket49-review,18,26452197,历史 mypy 缓存且无启动引用
+.tmp/mypy-ticket52,18,27893989,历史 mypy 缓存且无启动引用
+.tmp/mypy-ticket52-baseline,18,27893989,历史 mypy 缓存且无启动引用
+.tmp/p0-mypy,18,10686693,历史 mypy 缓存且无启动引用
+.tmp/p46roots-baseline-cache,18,26251493,历史 mypy 缓存且无启动引用
+.tmp/p46roots-mypy,18,27549925,历史 mypy 缓存且无启动引用
+.tmp/p46roots-mypy-final,18,27570405,历史 mypy 缓存且无启动引用
+.tmp/s05-mypy-cache,18,31523045,历史 mypy 缓存且无启动引用
+.tmp/s12-accounts-mypy,18,27521253,历史 mypy 缓存且无启动引用
+.tmp/s12-mypy,18,31346917,历史 mypy 缓存且无启动引用
+.tmp/stored-classification-reuse-base-mypy-cache,18,27570405,历史 mypy 缓存且无启动引用
+.tmp/stored-classification-reuse-current-mypy-cache,18,27566309,历史 mypy 缓存且无启动引用
+.tmp/p46roots-red,0,0,历史临时工作区仅剩空目录
+.tmp/pytest-56-ack-red,0,0,历史临时工作区仅剩空目录
+.tmp/pytest-56-review-red,0,0,历史临时工作区仅剩空目录
+.tmp/pytest59-red,0,0,历史临时工作区仅剩空目录
+.tmp/three-impl,0,0,历史临时工作区仅剩空目录
+.tmp/ticket56-metadata-20261024-205016,0,0,历史临时工作区仅剩空目录
+.tmp/ticket63-red2,0,0,历史临时工作区仅剩空目录
+.tmp/ticket63-temp,0,0,历史临时工作区仅剩空目录
+.tmp/ticket75-fixture-test-red,0,0,历史临时工作区仅剩空目录
+.tmp/pytest-56-review-final,90,14502,旧 pytest 生成的微型模型资产
+.tmp/pytest-56-review-green,90,14502,旧 pytest 生成的微型模型资产
+.tmp/pytest59-focused,1,48,旧 pytest 的 48 字节权重替身
+.tmp/pytest59-green,1,48,旧 pytest 的 48 字节权重替身
+.tmp/pytest59-package,1,48,旧 pytest 的 48 字节权重替身
+.tmp/inference-runtime-large.json,1,1495,推理配置已等效迁移并通过实际验证
