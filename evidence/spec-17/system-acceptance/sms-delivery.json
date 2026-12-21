@@ -1,0 +1,13 @@
+{
+  "scenario": "registration",
+  "at_utc": "2026-12-21T12:17:00.4197267Z",
+  "requests": 1,
+  "endpoint": "POST /api/users/register/sms",
+  "http": 200,
+  "provider_receipt_present": true,
+  "recipient_match": true,
+  "retry_seconds": 60,
+  "handset_receipt_confirmed_by_user": true,
+  "code_redeemed": false,
+  "account_created": false
+}

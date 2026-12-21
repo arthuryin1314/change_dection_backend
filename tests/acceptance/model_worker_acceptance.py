@@ -28,6 +28,7 @@ async def serve(directory, port, images, scratch, ticket75_fixtures):
     from config.db_config import AsyncSessionLocal, async_engine
     from models.users import User
     from models.images import Image
+    from services.image.storage import IMAGE_DIR
     import rasterio
     from rasterio.warp import transform_bounds
     from utils.security.passwords import get_password_hash
@@ -56,7 +57,7 @@ async def serve(directory, port, images, scratch, ticket75_fixtures):
                     if not all(math.isfinite(value) for value in bbox) or bbox[0] >= bbox[2] or bbox[1] >= bbox[3]:
                         raise ValueError(f"验收影像无法转换到有效的经纬度范围：{source_path.name}")
                     for user in users:
-                        destination = scratch / "images" / str(user.id) / f"{index}-{source_path.name}"
+                        destination = scratch / IMAGE_DIR / str(user.id) / f"{index}-{source_path.name}"
                         destination.parent.mkdir(parents=True, exist_ok=True)
                         shutil.copyfile(source_path, destination)
                         image = Image(user_id=user.id, image_name=source_path.stem,

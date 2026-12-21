@@ -1,0 +1,443 @@
+{
+  "environment": [
+    {
+      "version": "PostgreSQL 15.13 (Debian 15.13-1.pgdg110+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 10.2.1-6) 10.2.1 20210110, 64-bit",
+      "postgis_version": "3.5 USE_GEOS=1 USE_PROJ=1 USE_STATS=1"
+    }
+  ],
+  "models": [
+    {
+      "id": 1,
+      "model_name": "EfficientViM53",
+      "production_version_id": 1
+    },
+    {
+      "id": 2,
+      "model_name": "LCD-Net53",
+      "production_version_id": 2
+    }
+  ],
+  "versions": [
+    {
+      "id": 1,
+      "model_id": 1,
+      "version": "1.0.2",
+      "status": "AVAILABLE",
+      "weight_sha256": "8ef9f5d515164e284956422097bb98b8707f6ea157391c5201ca1735271e6ffc",
+      "code_config_sha256": "2fca89eaa63cb432c3224d68c481896db8707c2af6ca687eed4e07a16266ef8f",
+      "image_digest": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7",
+      "manifest_sha256": "4b6abc0260f2c817b1323a6687681343b68cc15496b2e41c83c2a20112c2fbb7",
+      "package_sha256": "c9eb96a5ab942934c08662b46573bc5b1018fdb346669e3be8dd7fad46b4e84f",
+      "dependency_sha256": "1b945353377e56f997f9edb8b9b1ca1fb1cb49b4d874980b7bfe9490e7e43f24",
+      "assets_checked": 11
+    },
+    {
+      "id": 2,
+      "model_id": 2,
+      "version": "1.1.0",
+      "status": "AVAILABLE",
+      "weight_sha256": "9b87cb21c6f3be12ccc585812f812d5768e1768540d3111be406a31a1b2f894e",
+      "code_config_sha256": "2a1e8470dcfc11289c332c6dba7bfb17c546eaff39842016c789f000d75ff635",
+      "image_digest": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7",
+      "manifest_sha256": "242310badfcd4f345ff75a5ca43b03004a258c8b555a052509e41a3258060a60",
+      "package_sha256": "ba982cd8558c0faf5f4ffc0ee92b3e4d6f5b2d3bdf602f1718a77db46384a2c5",
+      "dependency_sha256": "9031c1a51ec82377fab3b67176ae74923fdfb130d5c97c7e8c201025aa72a9a9",
+      "assets_checked": 7
+    },
+    {
+      "id": 3,
+      "model_id": 1,
+      "version": "1.0.1",
+      "status": "VALIDATING",
+      "weight_sha256": "8ef9f5d515164e284956422097bb98b8707f6ea157391c5201ca1735271e6ffc",
+      "code_config_sha256": "de4e3dde0b8a6a4ca622a6131a183ae677bffe54e0c7d34245ef3029eb424650",
+      "image_digest": null,
+      "manifest_sha256": "349028811a9b1bee80a40f9dc5a80948c5dd6705f2e6ea36965643d037b61d89",
+      "package_sha256": "4de6f67ea297c4fabab4464286437f26da1473803c2383ca3347176736547858",
+      "dependency_sha256": "1b945353377e56f997f9edb8b9b1ca1fb1cb49b4d874980b7bfe9490e7e43f24",
+      "assets_checked": 11
+    }
+  ],
+  "attempts": [
+    {
+      "id": 1,
+      "version_id": 1,
+      "stage": "AVAILABLE",
+      "gpu": 1,
+      "valid_pixels": 62
+    },
+    {
+      "id": 2,
+      "version_id": 2,
+      "stage": "AVAILABLE",
+      "gpu": 1,
+      "valid_pixels": 44
+    },
+    {
+      "id": 3,
+      "version_id": 3,
+      "stage": "VALIDATING",
+      "gpu": null,
+      "valid_pixels": null
+    }
+  ],
+  "jobs": [
+    {
+      "id": "43e123d6f3b74c42a6bead753bd3699d",
+      "result_id": "6f6dc46efecf4d5e94c83c7de4f5a7cc",
+      "binary_result_id": null,
+      "version_id": 1,
+      "status": "SUCCEEDED",
+      "created_at": "2026-12-21 09:51:52.532444+00:00",
+      "started_at": "2026-12-21 09:53:49.274611+00:00",
+      "finished_at": "2026-12-21 09:54:12.190939+00:00"
+    },
+    {
+      "id": "36b0324ab8014fb781c925edc349e6b6",
+      "result_id": "45407f2216e3407ea37761c14a54f15f",
+      "binary_result_id": null,
+      "version_id": 1,
+      "status": "SUCCEEDED",
+      "created_at": "2026-12-21 09:54:40.996067+00:00",
+      "started_at": "2026-12-21 09:54:46.328691+00:00",
+      "finished_at": "2026-12-21 09:55:08.001287+00:00"
+    },
+    {
+      "id": "31205bbf003f4db9aa635f4fff660acb",
+      "result_id": null,
+      "binary_result_id": "e9ed240dfbfe4f04a0c4951d4c9e87cb",
+      "version_id": 2,
+      "status": "SUCCEEDED",
+      "created_at": "2026-12-21 09:55:15.324217+00:00",
+      "started_at": "2026-12-21 09:55:17.468348+00:00",
+      "finished_at": "2026-12-21 09:55:37.811859+00:00"
+    },
+    {
+      "id": "8f0e435249504a7295062b389dfb2b51",
+      "result_id": null,
+      "binary_result_id": "fffcae865e3845808ac05339020f2e85",
+      "version_id": 2,
+      "status": "QUEUED",
+      "created_at": "2026-12-21 09:56:19.734476+00:00",
+      "started_at": null,
+      "finished_at": null
+    }
+  ],
+  "bindings": [
+    {
+      "request_id": "560ce652-79f2-4469-a08d-1ae0bf5b0ad0",
+      "change_result_id": 1,
+      "retry_of_request_id": null,
+      "before_source": "REUSED",
+      "after_source": "CREATED"
+    },
+    {
+      "request_id": "dfd0628a-a8e1-425f-9980-f13bed6aafe2",
+      "change_result_id": 1,
+      "retry_of_request_id": null,
+      "before_source": "REUSED",
+      "after_source": "WAITING"
+    },
+    {
+      "request_id": "169fcdca-e6b6-4599-807f-881ef149688f",
+      "change_result_id": 1,
+      "retry_of_request_id": null,
+      "before_source": "REUSED",
+      "after_source": "REUSED"
+    }
+  ],
+  "comparisons": [
+    {
+      "id": 1,
+      "before_result_id": "6f6dc46efecf4d5e94c83c7de4f5a7cc",
+      "after_result_id": "45407f2216e3407ea37761c14a54f15f",
+      "status": "SUCCEEDED",
+      "model": {
+        "id": 1,
+        "name": "EfficientViM53",
+        "version": "1.0.2",
+        "version_id": 1
+      },
+      "common_valid_area_m2": 254398.74641395715,
+      "matrix_m2": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          56.985429082917705,
+          21092.588915799643,
+          257.9335213080697,
+          198.94917423730564,
+          8497.81820269551,
+          2505.3581300531373
+        ],
+        [
+          357.90835449280854,
+          308.9207728220542,
+          14490.269498267953,
+          0.0,
+          1480.620128634754,
+          4362.8822835540905
+        ],
+        [
+          0.0,
+          230.94074112723985,
+          0.0,
+          512.8686756151528,
+          893.7708108230853,
+          967.752291929032
+        ],
+        [
+          226.94152946290654,
+          1758.5480232835976,
+          2693.306224318679,
+          304.9217687803542,
+          52085.63272706334,
+          14000.409417784898
+        ],
+        [
+          251.93555106405853,
+          3378.13386656471,
+          53.986114001578684,
+          1598.5899733058393,
+          7986.948964221917,
+          113843.82532366253
+        ]
+      ],
+      "unchanged_pixel_count": 202077,
+      "nodata_pixel_count": 512,
+      "error_code": null
+    },
+    {
+      "id": 3,
+      "before_result_id": "6f6dc46efecf4d5e94c83c7de4f5a7cc",
+      "after_result_id": "45407f2216e3407ea37761c14a54f15f",
+      "status": "FAILED",
+      "model": {
+        "id": 1,
+        "name": "EfficientViM53",
+        "version": "1.0.2",
+        "version_id": 1
+      },
+      "common_valid_area_m2": null,
+      "matrix_m2": null,
+      "unchanged_pixel_count": null,
+      "nodata_pixel_count": null,
+      "error_code": "CHANGE_RESULT_MERGED"
+    }
+  ],
+  "binary": [
+    {
+      "id": "e9ed240dfbfe4f04a0c4951d4c9e87cb",
+      "model": {
+        "id": 2,
+        "name": "LCD-Net53",
+        "version_id": 2,
+        "version": "1.1.0",
+        "threshold": 0.5,
+        "package_sha256": "ba982cd8558c0faf5f4ffc0ee92b3e4d6f5b2d3bdf602f1718a77db46384a2c5",
+        "weight_sha256": "9b87cb21c6f3be12ccc585812f812d5768e1768540d3111be406a31a1b2f894e",
+        "code_config_sha256": "2a1e8470dcfc11289c332c6dba7bfb17c546eaff39842016c789f000d75ff635",
+        "image_digest": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7"
+      },
+      "artifact": {
+        "width": 512,
+        "height": 512,
+        "crs": "EPSG:4528",
+        "transform": [
+          1.0,
+          0.0,
+          40601732.5,
+          0.0,
+          -1.0,
+          3554276.5
+        ],
+        "nodata": 255,
+        "valid_pixels": 254464,
+        "sha256": "cea39e1dbfcb3b8780ad19a0e59dc73c59c5765a2e2809c203e719da41e79dfe",
+        "changed_pixels": 8270
+      }
+    },
+    {
+      "id": "fffcae865e3845808ac05339020f2e85",
+      "model": {
+        "id": 2,
+        "name": "LCD-Net53",
+        "version_id": 2,
+        "version": "1.1.0",
+        "threshold": 0.5,
+        "package_sha256": "ba982cd8558c0faf5f4ffc0ee92b3e4d6f5b2d3bdf602f1718a77db46384a2c5",
+        "weight_sha256": "9b87cb21c6f3be12ccc585812f812d5768e1768540d3111be406a31a1b2f894e",
+        "code_config_sha256": "2a1e8470dcfc11289c332c6dba7bfb17c546eaff39842016c789f000d75ff635",
+        "image_digest": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7"
+      },
+      "artifact": null
+    }
+  ],
+  "single": [
+    {
+      "id": "6f6dc46efecf4d5e94c83c7de4f5a7cc",
+      "source_image_id": 1,
+      "model": {
+        "id": 1,
+        "name": "EfficientViM53",
+        "version_id": 1,
+        "version": "1.0.2",
+        "image_digest": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7",
+        "code_config_sha256": "2fca89eaa63cb432c3224d68c481896db8707c2af6ca687eed4e07a16266ef8f",
+        "weight_sha256": "8ef9f5d515164e284956422097bb98b8707f6ea157391c5201ca1735271e6ffc",
+        "package_sha256": "c9eb96a5ab942934c08662b46573bc5b1018fdb346669e3be8dd7fad46b4e84f"
+      },
+      "status": "SUCCEEDED",
+      "class_area_m2": [
+        0.0,
+        33145.49661311164,
+        21000.60103777166,
+        3058.2169366730677,
+        71404.67421594531,
+        133467.79806225037
+      ]
+    },
+    {
+      "id": "45407f2216e3407ea37761c14a54f15f",
+      "source_image_id": 3,
+      "model": {
+        "id": 1,
+        "name": "EfficientViM53",
+        "version_id": 1,
+        "version": "1.0.2",
+        "image_digest": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7",
+        "code_config_sha256": "2fca89eaa63cb432c3224d68c481896db8707c2af6ca687eed4e07a16266ef8f",
+        "weight_sha256": "8ef9f5d515164e284956422097bb98b8707f6ea157391c5201ca1735271e6ffc",
+        "package_sha256": "c9eb96a5ab942934c08662b46573bc5b1018fdb346669e3be8dd7fad46b4e84f"
+      },
+      "status": "SUCCEEDED",
+      "class_area_m2": [
+        1343.6548696940595,
+        28521.960487651915,
+        18833.550413514437,
+        2625.886853402364,
+        74188.9545114068,
+        136562.76035655144
+      ]
+    }
+  ],
+  "files": {
+    "A53.tif": {
+      "bytes": 787484,
+      "sha256": "3f0bafaf3c276453d9e86e0fb8e7c3c40a0155e8d45bb5781fe5b620a7173c5a"
+    },
+    "B53.tif": {
+      "bytes": 1230194,
+      "sha256": "16469b4279fc066c66149802be71467033128a813e2c5dd8f7e1599b25a8daaf"
+    },
+    "binary.gpkg": {
+      "bytes": 131072,
+      "sha256": "1851a265e6909bae375d25148954f84bb302a5cfcb049e84d10d5d5ff942a150"
+    },
+    "binary.pdf": {
+      "bytes": 1441538,
+      "sha256": "7bae3228190f59415cca9fa494cdcd44579c87e81912d305136d2b3765ef6b1b"
+    },
+    "binary.tif": {
+      "bytes": 262758,
+      "sha256": "cea39e1dbfcb3b8780ad19a0e59dc73c59c5765a2e2809c203e719da41e79dfe"
+    },
+    "C53.tif": {
+      "bytes": 787484,
+      "sha256": "80e3a387e39e75aefe6d2645590df43e58d7007875b73e285840afa0718c727a"
+    },
+    "D53.tif": {
+      "bytes": 1230194,
+      "sha256": "7d73d288694d32db6ce0689a6a4960d587a287334a2f39201fe1946ac9cbc821"
+    },
+    "example.zip": {
+      "bytes": 9695717,
+      "sha256": "b046f010311e8fab61d933ff4fc29231802d3407e4dcd130a74aae3e512f3077"
+    },
+    "matrix.gpkg": {
+      "bytes": 421888,
+      "sha256": "d538ae20bea2b25488a55d17f44aeb9b40994780ec788987962fd4426da2e0ce"
+    },
+    "matrix.json": {
+      "bytes": 6705,
+      "sha256": "34f26875099737d0110fadd96849ad26a8db13a68cf46d7f5506b51612e55146"
+    },
+    "matrix.pdf": {
+      "bytes": 1511127,
+      "sha256": "93737629fe8f8f7d23bc7c8da26dc51e28c7337fda05f7b6959a177d2c7a0fc2"
+    },
+    "matrix.png": {
+      "bytes": 17273,
+      "sha256": "a457e21361e27950e83232d3fb156cdd922fe0c0edc785d0006a9c0d98790792"
+    },
+    "matrix.tif": {
+      "bytes": 11944,
+      "sha256": "40409719616e9b8eac2ee24552dadb1a1d0cf886143d00573c49ca85af5d3925"
+    },
+    "matrix.zip": {
+      "bytes": 29735,
+      "sha256": "d9b8752b99b7cb9659c1884202ea866e05a7d91d38215f98b538731acdda9326"
+    },
+    "pre-binary.pdf": {
+      "bytes": 1441538,
+      "sha256": "6abe549dc654e72c1fa16002cc80061331591e2682dde482c3738e1f8bedc585"
+    },
+    "pre-binary.tif": {
+      "bytes": 262758,
+      "sha256": "cea39e1dbfcb3b8780ad19a0e59dc73c59c5765a2e2809c203e719da41e79dfe"
+    },
+    "pre-matrix.pdf": {
+      "bytes": 1511127,
+      "sha256": "6d3e97b2f1dcb80de5df0e91ac563d93a279d19bb142134170d6f0171a04c557"
+    },
+    "pre-matrix.zip": {
+      "bytes": 29735,
+      "sha256": "d9b8752b99b7cb9659c1884202ea866e05a7d91d38215f98b538731acdda9326"
+    },
+    "pre-single.gpkg": {
+      "bytes": 299008,
+      "sha256": "4f78dedc01c486c89bb5d636de0cdd7816be35868ec546da87eaf5f88cad05c6"
+    },
+    "single.gpkg": {
+      "bytes": 299008,
+      "sha256": "713e4f302bf54bbecd8b1e2a9c59aaa26e514333a3cace8b47650197345cdb76"
+    }
+  },
+  "source_zips": [
+    {
+      "model": "efficientvim",
+      "version": "1.0.1",
+      "sha256": "b8d96a5b56317e04ac3bedc5814589961d57e14599c1f0aeac623adf80302f51"
+    },
+    {
+      "model": "efficientvim",
+      "version": "1.0.2",
+      "sha256": "bd28f25617e4a625a707d43cdf104d90ba2c21e3b0a3b37856ff844942e229d3"
+    },
+    {
+      "model": "lcd_net",
+      "version": "1.1.0",
+      "sha256": "b046f010311e8fab61d933ff4fc29231802d3407e4dcd130a74aae3e512f3077"
+    }
+  ],
+  "gis": [
+    "independent common area 254464 254398.7465462424",
+    "6f6dc4 1.0.2 262144 262076.78686575204 262076.78700159118",
+    "45407f 1.0.2 409600 262076.76749222103 262076.76762837917",
+    "binary.tif 8270",
+    "GDAL tie count 961",
+    "matrix 254464 52387 254398.74641395715 202077 512",
+    "binary 45 8267.88158156228",
+    "matrix 501 52373.56122920791",
+    "single 76 262076.7868613407",
+    "pre-single 76 262076.7868613407",
+    "OK"
+  ],
+  "scope": "隔离验收取样。第三次构建在等待显存，第四条推理作业尚未执行。采样后停止该环境。"
+}

@@ -1,0 +1,254 @@
+[
+  {
+    "phase": "pdf-1-others-5",
+    "stageStart": 1797859455697,
+    "reportStart": 1797859457900,
+    "reportEnd": 1797859488701,
+    "reportCount": 1,
+    "userCount": 5,
+    "elapsed": 30.801,
+    "reports": [
+      {
+        "type": "finish",
+        "id": 35,
+        "actor": 0,
+        "route": "browser",
+        "kind": "pdf",
+        "endpoint": "/api/binary-change-tasks/78aef70c3c404177a7966b40f41de262/result/report.pdf?unit=ha",
+        "start": 1797859457901,
+        "status": 200,
+        "mediaType": "application/pdf",
+        "ttfb": 30206,
+        "bytes": 13468806,
+        "signature": "255044462d312e340a25938c8b9e2052",
+        "sha256": "ed09b915ebe34e27557b71320b96bdaf05dd0809c3821b74573ae06ba3da2e43",
+        "duration": 30330,
+        "httpDuration": 30217.906,
+        "httpTtfb": 30184.644
+      }
+    ],
+    "activity": {
+      "direct": {
+        "requests": 16,
+        "success": 12,
+        "failed": 4,
+        "successP95Ms": 5486,
+        "allP95Ms": 8011,
+        "ttfbP95Ms": 5486,
+        "failures": [
+          {
+            "route": "direct",
+            "kind": "status",
+            "error": "deadline",
+            "duration": 8011
+          },
+          {
+            "route": "direct",
+            "kind": "images",
+            "error": "deadline",
+            "duration": 8011
+          },
+          {
+            "route": "direct",
+            "kind": "profile",
+            "error": "deadline",
+            "duration": 8007
+          },
+          {
+            "route": "direct",
+            "kind": "history",
+            "error": "deadline",
+            "duration": 8006
+          }
+        ]
+      },
+      "proxy": {
+        "requests": 24,
+        "success": 18,
+        "failed": 6,
+        "successP95Ms": 5255,
+        "allP95Ms": 8011,
+        "ttfbP95Ms": 5255,
+        "failures": [
+          {
+            "route": "proxy",
+            "kind": "history",
+            "error": "deadline",
+            "duration": 8011
+          },
+          {
+            "route": "proxy",
+            "kind": "images",
+            "error": "deadline",
+            "duration": 8011
+          },
+          {
+            "route": "proxy",
+            "kind": "profile",
+            "error": "deadline",
+            "duration": 8011
+          },
+          {
+            "route": "proxy",
+            "kind": "status",
+            "error": "deadline",
+            "duration": 8007
+          },
+          {
+            "route": "proxy",
+            "kind": "history",
+            "error": "deadline",
+            "duration": 8006
+          },
+          {
+            "route": "proxy",
+            "kind": "status",
+            "error": "deadline",
+            "duration": 8005
+          }
+        ]
+      }
+    },
+    "requestRate": 1.2986591344436869,
+    "activitySuccessRate": 0.9739943508327652,
+    "activityByEndpoint": {
+      "status": {
+        "requests": 16,
+        "success": 13,
+        "failed": 3,
+        "successP95Ms": 5486,
+        "allP95Ms": 8011,
+        "ttfbP95Ms": 5486,
+        "failures": [
+          {
+            "route": "direct",
+            "kind": "status",
+            "error": "deadline",
+            "duration": 8011
+          },
+          {
+            "route": "proxy",
+            "kind": "status",
+            "error": "deadline",
+            "duration": 8007
+          },
+          {
+            "route": "proxy",
+            "kind": "status",
+            "error": "deadline",
+            "duration": 8005
+          }
+        ]
+      },
+      "history": {
+        "requests": 8,
+        "success": 5,
+        "failed": 3,
+        "successP95Ms": 447,
+        "allP95Ms": 8011,
+        "ttfbP95Ms": 447,
+        "failures": [
+          {
+            "route": "proxy",
+            "kind": "history",
+            "error": "deadline",
+            "duration": 8011
+          },
+          {
+            "route": "direct",
+            "kind": "history",
+            "error": "deadline",
+            "duration": 8006
+          },
+          {
+            "route": "proxy",
+            "kind": "history",
+            "error": "deadline",
+            "duration": 8006
+          }
+        ]
+      },
+      "images": {
+        "requests": 7,
+        "success": 5,
+        "failed": 2,
+        "successP95Ms": 4850,
+        "allP95Ms": 8011,
+        "ttfbP95Ms": 4849,
+        "failures": [
+          {
+            "route": "direct",
+            "kind": "images",
+            "error": "deadline",
+            "duration": 8011
+          },
+          {
+            "route": "proxy",
+            "kind": "images",
+            "error": "deadline",
+            "duration": 8011
+          }
+        ]
+      },
+      "profile": {
+        "requests": 9,
+        "success": 7,
+        "failed": 2,
+        "successP95Ms": 5255,
+        "allP95Ms": 8011,
+        "ttfbP95Ms": 5255,
+        "failures": [
+          {
+            "route": "proxy",
+            "kind": "profile",
+            "error": "deadline",
+            "duration": 8011
+          },
+          {
+            "route": "direct",
+            "kind": "profile",
+            "error": "deadline",
+            "duration": 8007
+          }
+        ]
+      }
+    },
+    "pairs": {
+      "requests": 12,
+      "success": 8,
+      "failed": 4,
+      "successP95Ms": 3880,
+      "allP95Ms": 6513,
+      "ttfbP95Ms": 3880,
+      "failures": [
+        {
+          "route": "proxy",
+          "kind": "status-pair",
+          "error": "deadline",
+          "duration": 6508
+        },
+        {
+          "route": "direct",
+          "kind": "status-pair",
+          "error": "deadline",
+          "duration": 6508
+        },
+        {
+          "route": "proxy",
+          "kind": "status-pair",
+          "error": "deadline",
+          "duration": 6513
+        },
+        {
+          "route": "direct",
+          "kind": "status-pair",
+          "error": "deadline",
+          "duration": 6512
+        }
+      ]
+    },
+    "recovery": true,
+    "badPDF": false,
+    "dropRatio": 0.25
+  }
+]

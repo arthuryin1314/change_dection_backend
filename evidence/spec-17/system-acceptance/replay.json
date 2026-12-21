@@ -1,0 +1,1211 @@
+{
+  "versions": [
+    {
+      "id": 1,
+      "model_id": 1,
+      "version": "1.0.2",
+      "status": "AVAILABLE",
+      "weight_sha256": "8ef9f5d515164e284956422097bb98b8707f6ea157391c5201ca1735271e6ffc",
+      "code_config_sha256": "2fca89eaa63cb432c3224d68c481896db8707c2af6ca687eed4e07a16266ef8f",
+      "image_digest": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7",
+      "manifest_sha256": "4b6abc0260f2c817b1323a6687681343b68cc15496b2e41c83c2a20112c2fbb7",
+      "package_sha256": "c9eb96a5ab942934c08662b46573bc5b1018fdb346669e3be8dd7fad46b4e84f",
+      "dependency_sha256": "1b945353377e56f997f9edb8b9b1ca1fb1cb49b4d874980b7bfe9490e7e43f24",
+      "assets_checked": 11
+    },
+    {
+      "id": 2,
+      "model_id": 2,
+      "version": "1.1.0",
+      "status": "AVAILABLE",
+      "weight_sha256": "9b87cb21c6f3be12ccc585812f812d5768e1768540d3111be406a31a1b2f894e",
+      "code_config_sha256": "2a1e8470dcfc11289c332c6dba7bfb17c546eaff39842016c789f000d75ff635",
+      "image_digest": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7",
+      "manifest_sha256": "242310badfcd4f345ff75a5ca43b03004a258c8b555a052509e41a3258060a60",
+      "package_sha256": "ba982cd8558c0faf5f4ffc0ee92b3e4d6f5b2d3bdf602f1718a77db46384a2c5",
+      "dependency_sha256": "9031c1a51ec82377fab3b67176ae74923fdfb130d5c97c7e8c201025aa72a9a9",
+      "assets_checked": 7
+    }
+  ],
+  "jobs": [
+    {
+      "id": "400f626279fb45d68bb5c97d517320f3",
+      "result_id": "95cb79bc33c443b1afbf7e8417ff7712",
+      "binary_result_id": null,
+      "version_id": 1,
+      "status": "SUCCEEDED",
+      "created_at": "2026-12-21 11:17:55.466782+00:00",
+      "started_at": "2026-12-21 11:17:57.687877+00:00",
+      "finished_at": "2026-12-21 11:18:18.042638+00:00"
+    },
+    {
+      "id": "3226a2a1be46495a9f93ee762c0abd89",
+      "result_id": "e790d758d9644926a5a79af1563e5b28",
+      "binary_result_id": null,
+      "version_id": 1,
+      "status": "SUCCEEDED",
+      "created_at": "2026-12-21 11:18:22.646400+00:00",
+      "started_at": "2026-12-21 11:18:28.272753+00:00",
+      "finished_at": "2026-12-21 11:18:47.784958+00:00"
+    },
+    {
+      "id": "3074d9ee6e2542d49b6bbe44e4d151bc",
+      "result_id": null,
+      "binary_result_id": "bd981572e69d4282aa87f64391c3c09e",
+      "version_id": 2,
+      "status": "SUCCEEDED",
+      "created_at": "2026-12-21 11:18:58.701652+00:00",
+      "started_at": "2026-12-21 11:19:05.729480+00:00",
+      "finished_at": "2026-12-21 11:19:25.084710+00:00"
+    },
+    {
+      "id": "731cfdba8ea34131a8b0ce5be73cbb0f",
+      "result_id": "7d62265765774303aaa2651e77f550a3",
+      "binary_result_id": null,
+      "version_id": 1,
+      "status": "SUCCEEDED",
+      "created_at": "2026-12-21 11:23:27.945922+00:00",
+      "started_at": "2026-12-21 11:35:31.012270+00:00",
+      "finished_at": "2026-12-21 11:35:48.014689+00:00"
+    },
+    {
+      "id": "59671cec7ce3447ea84ca45b3352114f",
+      "result_id": "cb825ba62a8a4629ade5acda0d9894cc",
+      "binary_result_id": null,
+      "version_id": 1,
+      "status": "SUCCEEDED",
+      "created_at": "2026-12-21 11:35:28.674027+00:00",
+      "started_at": "2026-12-21 11:35:58.868914+00:00",
+      "finished_at": "2026-12-21 11:36:15.906799+00:00"
+    }
+  ],
+  "binary": [
+    {
+      "id": "bd981572e69d4282aa87f64391c3c09e",
+      "model": {
+        "id": 2,
+        "name": "LCD-Net53",
+        "version_id": 2,
+        "version": "1.1.0",
+        "threshold": 0.5,
+        "package_sha256": "ba982cd8558c0faf5f4ffc0ee92b3e4d6f5b2d3bdf602f1718a77db46384a2c5",
+        "weight_sha256": "9b87cb21c6f3be12ccc585812f812d5768e1768540d3111be406a31a1b2f894e",
+        "code_config_sha256": "2a1e8470dcfc11289c332c6dba7bfb17c546eaff39842016c789f000d75ff635",
+        "image_digest": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7"
+      },
+      "artifact": {
+        "width": 512,
+        "height": 512,
+        "crs": "EPSG:4528",
+        "transform": [
+          1.0,
+          0.0,
+          40601732.5,
+          0.0,
+          -1.0,
+          3554276.5
+        ],
+        "nodata": 255,
+        "valid_pixels": 254464,
+        "sha256": "cea39e1dbfcb3b8780ad19a0e59dc73c59c5765a2e2809c203e719da41e79dfe",
+        "changed_pixels": 8270
+      }
+    }
+  ],
+  "bindings": [
+    {
+      "request_id": "cbe8e898-9abd-4ca8-abdc-afed6f941600",
+      "change_result_id": 1,
+      "retry_of_request_id": null,
+      "before_source": "REUSED",
+      "after_source": "CREATED"
+    },
+    {
+      "request_id": "7118251f-8910-4142-ae0e-dddcdfecba6c",
+      "change_result_id": 1,
+      "retry_of_request_id": null,
+      "before_source": "REUSED",
+      "after_source": "WAITING"
+    },
+    {
+      "request_id": "13bd8de1-5ebc-4307-a56e-648c269b1f6e",
+      "change_result_id": 1,
+      "retry_of_request_id": null,
+      "before_source": "REUSED",
+      "after_source": "REUSED"
+    },
+    {
+      "request_id": "068d2b01-6154-4ca2-9f61-49ab15e8237f",
+      "change_result_id": 1,
+      "retry_of_request_id": null,
+      "before_source": "REUSED",
+      "after_source": "REUSED"
+    },
+    {
+      "request_id": "00cc81a3-e742-48e3-9302-f0e090837f12",
+      "change_result_id": 5,
+      "retry_of_request_id": null,
+      "before_source": "REUSED",
+      "after_source": "CREATED"
+    },
+    {
+      "request_id": "9d84128b-1b82-4e5d-b8fb-a33861c02b52",
+      "change_result_id": 5,
+      "retry_of_request_id": null,
+      "before_source": "REUSED",
+      "after_source": "WAITING"
+    },
+    {
+      "request_id": "05795016-fea2-4bf7-8137-9ee0db909061",
+      "change_result_id": 1,
+      "retry_of_request_id": null,
+      "before_source": "REUSED",
+      "after_source": "REUSED"
+    },
+    {
+      "request_id": "7561c8ff-4be1-47ba-adb7-37402a5d12f3",
+      "change_result_id": 1,
+      "retry_of_request_id": null,
+      "before_source": "REUSED",
+      "after_source": "REUSED"
+    },
+    {
+      "request_id": "bfcfd046-a3a2-424b-810e-31e09de2cae0",
+      "change_result_id": 1,
+      "retry_of_request_id": null,
+      "before_source": "REUSED",
+      "after_source": "REUSED"
+    },
+    {
+      "request_id": "ec8111bb-db01-4c3c-a63e-f174d3939d23",
+      "change_result_id": 10,
+      "retry_of_request_id": null,
+      "before_source": "CREATED",
+      "after_source": "CREATED"
+    },
+    {
+      "request_id": "933e91c4-c0f8-4e85-89bf-a5fe32671f29",
+      "change_result_id": 11,
+      "retry_of_request_id": "ec8111bb-db01-4c3c-a63e-f174d3939d23",
+      "before_source": "REUSED",
+      "after_source": "CREATED"
+    },
+    {
+      "request_id": "9eab1dcf-245c-40af-9f44-b1809b6666c4",
+      "change_result_id": 11,
+      "retry_of_request_id": null,
+      "before_source": "REUSED",
+      "after_source": "REUSED"
+    }
+  ],
+  "comparisons": [
+    {
+      "id": 1,
+      "before_result_id": "95cb79bc33c443b1afbf7e8417ff7712",
+      "after_result_id": "e790d758d9644926a5a79af1563e5b28",
+      "status": "SUCCEEDED",
+      "model": {
+        "id": 1,
+        "name": "EfficientViM53",
+        "version": "1.0.2",
+        "version_id": 1
+      },
+      "common_valid_area_m2": 254398.74641395715,
+      "matrix_m2": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          56.985429082917705,
+          21092.588915799643,
+          257.9335213080697,
+          198.94917423730564,
+          8497.81820269551,
+          2505.3581300531373
+        ],
+        [
+          357.90835449280854,
+          308.9207728220542,
+          14490.269498267953,
+          0.0,
+          1480.620128634754,
+          4362.8822835540905
+        ],
+        [
+          0.0,
+          230.94074112723985,
+          0.0,
+          512.8686756151528,
+          893.7708108230853,
+          967.752291929032
+        ],
+        [
+          226.94152946290654,
+          1758.5480232835976,
+          2693.306224318679,
+          304.9217687803542,
+          52085.63272706334,
+          14000.409417784898
+        ],
+        [
+          251.93555106405853,
+          3378.13386656471,
+          53.986114001578684,
+          1598.5899733058393,
+          7986.948964221917,
+          113843.82532366253
+        ]
+      ],
+      "unchanged_pixel_count": 202077,
+      "nodata_pixel_count": 512,
+      "error_code": null
+    },
+    {
+      "id": 3,
+      "before_result_id": "95cb79bc33c443b1afbf7e8417ff7712",
+      "after_result_id": "e790d758d9644926a5a79af1563e5b28",
+      "status": "FAILED",
+      "model": {
+        "id": 1,
+        "name": "EfficientViM53",
+        "version": "1.0.2",
+        "version_id": 1
+      },
+      "common_valid_area_m2": null,
+      "matrix_m2": null,
+      "unchanged_pixel_count": null,
+      "nodata_pixel_count": null,
+      "error_code": "CHANGE_RESULT_MERGED"
+    },
+    {
+      "id": 4,
+      "before_result_id": "95cb79bc33c443b1afbf7e8417ff7712",
+      "after_result_id": "e790d758d9644926a5a79af1563e5b28",
+      "status": "FAILED",
+      "model": {
+        "id": 1,
+        "name": "EfficientViM53",
+        "version": "1.0.2",
+        "version_id": 1
+      },
+      "common_valid_area_m2": null,
+      "matrix_m2": null,
+      "unchanged_pixel_count": null,
+      "nodata_pixel_count": null,
+      "error_code": "CHANGE_RESULT_MERGED"
+    },
+    {
+      "id": 5,
+      "before_result_id": "95cb79bc33c443b1afbf7e8417ff7712",
+      "after_result_id": null,
+      "status": "FAILED",
+      "model": {
+        "id": 1,
+        "name": "EfficientViM53",
+        "version": "1.0.2",
+        "version_id": 1
+      },
+      "common_valid_area_m2": null,
+      "matrix_m2": null,
+      "unchanged_pixel_count": null,
+      "nodata_pixel_count": null,
+      "error_code": "IDENTIFICATION_EXECUTION_FAILED"
+    },
+    {
+      "id": 7,
+      "before_result_id": "95cb79bc33c443b1afbf7e8417ff7712",
+      "after_result_id": "e790d758d9644926a5a79af1563e5b28",
+      "status": "FAILED",
+      "model": {
+        "id": 1,
+        "name": "EfficientViM53",
+        "version": "1.0.2",
+        "version_id": 1
+      },
+      "common_valid_area_m2": null,
+      "matrix_m2": null,
+      "unchanged_pixel_count": null,
+      "nodata_pixel_count": null,
+      "error_code": "CHANGE_RESULT_MERGED"
+    },
+    {
+      "id": 8,
+      "before_result_id": "95cb79bc33c443b1afbf7e8417ff7712",
+      "after_result_id": "e790d758d9644926a5a79af1563e5b28",
+      "status": "FAILED",
+      "model": {
+        "id": 1,
+        "name": "EfficientViM53",
+        "version": "1.0.2",
+        "version_id": 1
+      },
+      "common_valid_area_m2": null,
+      "matrix_m2": null,
+      "unchanged_pixel_count": null,
+      "nodata_pixel_count": null,
+      "error_code": "CHANGE_RESULT_MERGED"
+    },
+    {
+      "id": 9,
+      "before_result_id": "95cb79bc33c443b1afbf7e8417ff7712",
+      "after_result_id": "e790d758d9644926a5a79af1563e5b28",
+      "status": "FAILED",
+      "model": {
+        "id": 1,
+        "name": "EfficientViM53",
+        "version": "1.0.2",
+        "version_id": 1
+      },
+      "common_valid_area_m2": null,
+      "matrix_m2": null,
+      "unchanged_pixel_count": null,
+      "nodata_pixel_count": null,
+      "error_code": "CHANGE_RESULT_MERGED"
+    },
+    {
+      "id": 10,
+      "before_result_id": "7d62265765774303aaa2651e77f550a3",
+      "after_result_id": null,
+      "status": "FAILED",
+      "model": {
+        "id": 1,
+        "name": "EfficientViM53",
+        "version": "1.0.2",
+        "version_id": 1
+      },
+      "common_valid_area_m2": null,
+      "matrix_m2": null,
+      "unchanged_pixel_count": null,
+      "nodata_pixel_count": null,
+      "error_code": "IDENTIFICATION_EXECUTION_FAILED"
+    },
+    {
+      "id": 11,
+      "before_result_id": "7d62265765774303aaa2651e77f550a3",
+      "after_result_id": "cb825ba62a8a4629ade5acda0d9894cc",
+      "status": "SUCCEEDED",
+      "model": {
+        "id": 1,
+        "name": "EfficientViM53",
+        "version": "1.0.2",
+        "version_id": 1
+      },
+      "common_valid_area_m2": 226245.95912639808,
+      "matrix_m2": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          11.996928956563687,
+          87.97748267743322,
+          910.7666767769131
+        ],
+        [
+          2027.4787012810807,
+          18681.20611989332,
+          30.99202380404043,
+          124.9679645480918,
+          7948.959219517707,
+          3378.134486690985
+        ],
+        [
+          1030.7361287506747,
+          618.8416098430494,
+          13307.574360254905,
+          0.0,
+          1814.5329491290142,
+          5816.5096152874685
+        ],
+        [
+          0.0,
+          143.9630634898608,
+          0.0,
+          747.8081716235716,
+          488.87450768313215,
+          281.9276490498528
+        ],
+        [
+          1475.620382612699,
+          1643.5774134644787,
+          294.92402264833424,
+          441.8865396184424,
+          40310.66465794538,
+          20051.854067841137
+        ],
+        [
+          1321.6599590434832,
+          3444.116960630622,
+          126.96735197810153,
+          1060.7279999481548,
+          5530.580860920955,
+          93090.13125048862
+        ]
+      ],
+      "unchanged_pixel_count": 166180,
+      "nodata_pixel_count": 512,
+      "error_code": null
+    },
+    {
+      "id": 12,
+      "before_result_id": "7d62265765774303aaa2651e77f550a3",
+      "after_result_id": "cb825ba62a8a4629ade5acda0d9894cc",
+      "status": "FAILED",
+      "model": {
+        "id": 1,
+        "name": "EfficientViM53",
+        "version": "1.0.2",
+        "version_id": 1
+      },
+      "common_valid_area_m2": null,
+      "matrix_m2": null,
+      "unchanged_pixel_count": null,
+      "nodata_pixel_count": null,
+      "error_code": "CHANGE_RESULT_MERGED"
+    }
+  ],
+  "single": [
+    {
+      "id": "95cb79bc33c443b1afbf7e8417ff7712",
+      "source_image_id": 1,
+      "model": {
+        "id": 1,
+        "name": "EfficientViM53",
+        "version_id": 1,
+        "version": "1.0.2",
+        "image_digest": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7",
+        "code_config_sha256": "2fca89eaa63cb432c3224d68c481896db8707c2af6ca687eed4e07a16266ef8f",
+        "weight_sha256": "8ef9f5d515164e284956422097bb98b8707f6ea157391c5201ca1735271e6ffc",
+        "package_sha256": "c9eb96a5ab942934c08662b46573bc5b1018fdb346669e3be8dd7fad46b4e84f"
+      },
+      "status": "SUCCEEDED",
+      "class_area_m2": [
+        0.0,
+        33145.49661311164,
+        21000.60103777166,
+        3058.2169366730677,
+        71404.67421594531,
+        133467.79806225037
+      ]
+    },
+    {
+      "id": "e790d758d9644926a5a79af1563e5b28",
+      "source_image_id": 3,
+      "model": {
+        "id": 1,
+        "name": "EfficientViM53",
+        "version_id": 1,
+        "version": "1.0.2",
+        "image_digest": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7",
+        "code_config_sha256": "2fca89eaa63cb432c3224d68c481896db8707c2af6ca687eed4e07a16266ef8f",
+        "weight_sha256": "8ef9f5d515164e284956422097bb98b8707f6ea157391c5201ca1735271e6ffc",
+        "package_sha256": "c9eb96a5ab942934c08662b46573bc5b1018fdb346669e3be8dd7fad46b4e84f"
+      },
+      "status": "SUCCEEDED",
+      "class_area_m2": [
+        1343.6548696940595,
+        28521.960487651915,
+        18833.550413514437,
+        2625.886853402364,
+        74188.9545114068,
+        136562.76035655144
+      ]
+    },
+    {
+      "id": "7d62265765774303aaa2651e77f550a3",
+      "source_image_id": 5,
+      "model": {
+        "id": 1,
+        "name": "EfficientViM53",
+        "version_id": 1,
+        "version": "1.0.2",
+        "image_digest": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7",
+        "code_config_sha256": "2fca89eaa63cb432c3224d68c481896db8707c2af6ca687eed4e07a16266ef8f",
+        "weight_sha256": "8ef9f5d515164e284956422097bb98b8707f6ea157391c5201ca1735271e6ffc",
+        "package_sha256": "c9eb96a5ab942934c08662b46573bc5b1018fdb346669e3be8dd7fad46b4e84f"
+      },
+      "status": "SUCCEEDED",
+      "class_area_m2": [
+        1010.74108841091,
+        33202.47778849997,
+        28498.671102741602,
+        1662.5733918464175,
+        87593.49994003653,
+        110108.75764675757
+      ]
+    },
+    {
+      "id": "cb825ba62a8a4629ade5acda0d9894cc",
+      "source_image_id": 7,
+      "model": {
+        "id": 1,
+        "name": "EfficientViM53",
+        "version_id": 1,
+        "version": "1.0.2",
+        "image_digest": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7",
+        "code_config_sha256": "2fca89eaa63cb432c3224d68c481896db8707c2af6ca687eed4e07a16266ef8f",
+        "weight_sha256": "8ef9f5d515164e284956422097bb98b8707f6ea157391c5201ca1735271e6ffc",
+        "package_sha256": "c9eb96a5ab942934c08662b46573bc5b1018fdb346669e3be8dd7fad46b4e84f"
+      },
+      "status": "SUCCEEDED",
+      "class_area_m2": [
+        5890.326212258891,
+        28102.23363090292,
+        13758.378277622644,
+        3684.816361043277,
+        57926.90411124673,
+        152714.1542312075
+      ]
+    }
+  ],
+  "gis": [
+    "independent common area 254464 254398.7465462424",
+    "95cb79 1.0.2 262144 262076.78686575204 262076.78700159118",
+    "e790d7 1.0.2 409600 262076.76749222103 262076.76762837917",
+    "binary.tif 8270",
+    "GDAL tie count 961",
+    "matrix 254464 52387 254398.74641395715 202077 512",
+    "binary 45 8267.88158156228",
+    "matrix 501 52373.56122920791",
+    "single 76 262076.7868613407",
+    "pre-single 76 262076.7868613407",
+    "OK"
+  ],
+  "reports": {
+    "current-binary-ha.pdf": {
+      "model": "LCD-Net53",
+      "common": "25.4399 公顷",
+      "pages": 1,
+      "sha256": "bb802f596bd92326aba85d5f61ba9a5e3a1b4e903f2f2ea2420b76bcf92adebe"
+    },
+    "current-binary-m2.pdf": {
+      "model": "LCD-Net53",
+      "common": "254398.75 平方米",
+      "pages": 1,
+      "sha256": "217ffc3f58063bf7d5e2ab75547809a3ec49f6a3109fd20af9fb147cc31cb750"
+    },
+    "current-binary-km2.pdf": {
+      "model": "LCD-Net53",
+      "common": "0.2544 平方公里",
+      "pages": 1,
+      "sha256": "a24643ee27943bab3207f14cf9762309308758654e209d8ed1b328e60319636c"
+    },
+    "current-matrix-ha.pdf": {
+      "model": "EfficientViM53",
+      "common": "25.4399 公顷",
+      "pages": 5,
+      "sha256": "40d1e24e16d9828dc6c49c725fdf5a7fbbf754879374597297a9f7ae4b2313a1"
+    },
+    "current-matrix-m2.pdf": {
+      "model": "EfficientViM53",
+      "common": "254398.75 平方米",
+      "pages": 5,
+      "sha256": "14a2a053b4e6450e75eaa3c6fa50cdd6a85922f0ab9e49477bb527b7d57740e7"
+    },
+    "current-matrix-km2.pdf": {
+      "model": "EfficientViM53",
+      "common": "0.2544 平方公里",
+      "pages": 5,
+      "sha256": "36c34286abb142a8bc9557a9429e2842413270c72148f3bb4389fcff49387913"
+    },
+    "history-binary-ha.pdf": {
+      "model": "LCD-Net53",
+      "common": "25.4399 公顷",
+      "pages": 1,
+      "sha256": "2aced60ffd3b83abcf9a02f05ec55eb069e2c0713dee46242014518f8dd06334"
+    },
+    "history-binary-m2.pdf": {
+      "model": "LCD-Net53",
+      "common": "254398.75 平方米",
+      "pages": 1,
+      "sha256": "e7f37dac43db2969b5dc58a56fcdc315860dce7c847a258a1a5b96215851e18b"
+    },
+    "history-binary-km2.pdf": {
+      "model": "LCD-Net53",
+      "common": "0.2544 平方公里",
+      "pages": 1,
+      "sha256": "706858b56e663f8479de3f81c17b9dbef4f0beacea2df1b6a143d2ed9958a6ab"
+    },
+    "history-matrix-ha.pdf": {
+      "model": "EfficientViM53",
+      "common": "25.4399 公顷",
+      "pages": 5,
+      "sha256": "2a8d76ee6b210f783eab365585883f766402339c729bd501e0159cffc50b7f47"
+    },
+    "history-matrix-m2.pdf": {
+      "model": "EfficientViM53",
+      "common": "254398.75 平方米",
+      "pages": 5,
+      "sha256": "9295306a7027824c10614c3426f7c8197d56d66f32e5bd360ee8cd27d3c05f24"
+    },
+    "history-matrix-km2.pdf": {
+      "model": "EfficientViM53",
+      "common": "0.2544 平方公里",
+      "pages": 5,
+      "sha256": "9de2d8428c20fdf701059381a7b9c6a576ed4bc17a843b6177e060470f9d84aa"
+    }
+  },
+  "observations": [
+    {
+      "time": 1797851875504,
+      "url": "/api/identification-results",
+      "s": 202,
+      "m": "POST"
+    },
+    {
+      "time": 1797851902711,
+      "url": "/api/change-results",
+      "s": 202,
+      "m": "POST"
+    },
+    {
+      "time": 1797851905680,
+      "url": "/api/change-results",
+      "s": 202,
+      "m": "POST"
+    },
+    {
+      "time": 1797851933802,
+      "url": "/api/change-results",
+      "s": 202,
+      "m": "POST"
+    },
+    {
+      "time": 1797851937330,
+      "url": "/api/change-results/history/1/report.pdf?unit=ha",
+      "s": 200,
+      "m": "GET"
+    },
+    {
+      "time": 1797851938717,
+      "url": "/api/binary-change-tasks",
+      "s": 202,
+      "m": "POST"
+    },
+    {
+      "time": 1797851969350,
+      "url": "/api/binary-change-tasks",
+      "s": 200,
+      "m": "POST"
+    },
+    {
+      "time": 1797851970842,
+      "url": "/api/binary-change-tasks/bd981572e69d4282aa87f64391c3c09e/result/report.pdf?unit=ha",
+      "s": 200,
+      "m": "GET"
+    },
+    {
+      "time": 1797851972299,
+      "url": "/api/binary-change-tasks",
+      "s": 200,
+      "m": "POST"
+    },
+    {
+      "time": 1797851982276,
+      "url": "/api/binary-change-tasks/bd981572e69d4282aa87f64391c3c09e/result/report.pdf?unit=ha",
+      "s": 200,
+      "m": "GET"
+    },
+    {
+      "time": 1797851984274,
+      "url": "/api/binary-change-tasks/bd981572e69d4282aa87f64391c3c09e/result/report.pdf?unit=ha",
+      "s": 200,
+      "m": "GET"
+    },
+    {
+      "time": 1797851986606,
+      "url": "/api/binary-change-tasks/bd981572e69d4282aa87f64391c3c09e/result/report.pdf?unit=m2",
+      "s": 200,
+      "m": "GET"
+    },
+    {
+      "time": 1797852047165,
+      "url": "/api/binary-change-tasks/bd981572e69d4282aa87f64391c3c09e/result/report.pdf?unit=ha",
+      "s": 200,
+      "m": "GET"
+    },
+    {
+      "time": 1797852051069,
+      "url": "/api/binary-change-tasks/bd981572e69d4282aa87f64391c3c09e/result/report.pdf?unit=m2",
+      "s": 200,
+      "m": "GET"
+    },
+    {
+      "time": 1797852055030,
+      "url": "/api/binary-change-tasks/bd981572e69d4282aa87f64391c3c09e/result/report.pdf?unit=km2",
+      "s": 200,
+      "m": "GET"
+    },
+    {
+      "time": 1797852060821,
+      "url": "/api/change-results/history/1/report.pdf?unit=km2",
+      "s": 200,
+      "m": "GET"
+    },
+    {
+      "time": 1797852063077,
+      "url": "/api/change-results/history/1/report.pdf?unit=ha",
+      "s": 200,
+      "m": "GET"
+    },
+    {
+      "time": 1797852067205,
+      "url": "/api/change-results/history/1/report.pdf?unit=m2",
+      "s": 200,
+      "m": "GET"
+    },
+    {
+      "time": 1797852071194,
+      "url": "/api/change-results/history/1/report.pdf?unit=km2",
+      "s": 200,
+      "m": "GET"
+    },
+    {
+      "time": 1797852077293,
+      "url": "/api/change-results",
+      "s": 202,
+      "m": "POST"
+    },
+    {
+      "time": 1797852081096,
+      "url": "/api/change-results/history/1/report.pdf?unit=ha",
+      "s": 200,
+      "m": "GET"
+    },
+    {
+      "time": 1797852085215,
+      "url": "/api/change-results/history/1/report.pdf?unit=m2",
+      "s": 200,
+      "m": "GET"
+    },
+    {
+      "time": 1797852089366,
+      "url": "/api/change-results/history/1/report.pdf?unit=km2",
+      "s": 200,
+      "m": "GET"
+    },
+    {
+      "time": 1797852093226,
+      "url": "/api/binary-change-tasks",
+      "s": 200,
+      "m": "POST"
+    },
+    {
+      "time": 1797852095099,
+      "url": "/api/binary-change-tasks/bd981572e69d4282aa87f64391c3c09e/result/report.pdf?unit=ha",
+      "s": 200,
+      "m": "GET"
+    },
+    {
+      "time": 1797852099101,
+      "url": "/api/binary-change-tasks/bd981572e69d4282aa87f64391c3c09e/result/report.pdf?unit=m2",
+      "s": 200,
+      "m": "GET"
+    },
+    {
+      "time": 1797852103043,
+      "url": "/api/binary-change-tasks/bd981572e69d4282aa87f64391c3c09e/result/report.pdf?unit=km2",
+      "s": 200,
+      "m": "GET"
+    },
+    {
+      "time": 1797852113776,
+      "url": "/api/binary-change-tasks/bd981572e69d4282aa87f64391c3c09e/result",
+      "s": 409,
+      "m": "GET"
+    },
+    {
+      "time": 1797852118010,
+      "url": "/api/change-results/history/1/artifacts/visualization.png",
+      "s": 404,
+      "m": "GET"
+    },
+    {
+      "time": 1797852119735,
+      "url": "/api/change-results/history/1/report.pdf?unit=ha",
+      "s": 409,
+      "m": "GET"
+    },
+    {
+      "time": 1797852207996,
+      "url": "/api/change-results",
+      "s": 202,
+      "m": "POST"
+    },
+    {
+      "time": 1797852244627,
+      "url": "/api/change-results",
+      "s": 202,
+      "m": "POST"
+    },
+    {
+      "time": 1797852295767,
+      "url": "/api/change-results/9d84128b-1b82-4e5d-b8fb-a33861c02b52",
+      "s": 422,
+      "m": "GET"
+    },
+    {
+      "time": 1797852385066,
+      "url": "/api/change-results/history/1/report.pdf?unit=ha",
+      "s": 200,
+      "m": "GET"
+    },
+    {
+      "time": 1797852386290,
+      "url": "/api/change-results/history/1/report.pdf?unit=ha",
+      "s": 200,
+      "m": "GET"
+    },
+    {
+      "time": 1797852563586,
+      "url": "/api/identification-results",
+      "s": 200,
+      "m": "POST"
+    },
+    {
+      "time": 1797852569983,
+      "url": "/api/change-results",
+      "s": 202,
+      "m": "POST"
+    },
+    {
+      "time": 1797852659327,
+      "url": "/api/change-results/6489ee0a-3f2b-4dab-b482-95f4868a017e",
+      "s": 404,
+      "m": "GET"
+    },
+    {
+      "time": 1797852664336,
+      "url": "/api/change-results",
+      "s": 202,
+      "m": "POST"
+    },
+    {
+      "time": 1797852928751,
+      "url": "/api/change-results",
+      "s": 202,
+      "m": "POST"
+    },
+    {
+      "time": 1797852956557,
+      "url": "/api/change-results/ec8111bb-db01-4c3c-a63e-f174d3939d23",
+      "s": 422,
+      "m": "GET"
+    },
+    {
+      "time": 1797852957473,
+      "url": "/api/change-results/ec8111bb-db01-4c3c-a63e-f174d3939d23/retry",
+      "s": 202,
+      "m": "POST"
+    },
+    {
+      "time": 1797852980666,
+      "url": "/api/change-results",
+      "s": 202,
+      "m": "POST"
+    },
+    {
+      "time": 1797853014671,
+      "url": "/api/identification-results/history/delete-preview",
+      "s": 200,
+      "m": "POST"
+    },
+    {
+      "time": 1797853050698,
+      "url": "/api/identification-results/history/delete-preview",
+      "s": 200,
+      "m": "POST"
+    },
+    {
+      "time": 1797853051399,
+      "url": "/api/change-results/history/delete-preview",
+      "s": 200,
+      "m": "POST"
+    },
+    {
+      "time": 1797853051909,
+      "url": "/api/change-results/history/delete-confirm",
+      "s": 500,
+      "m": "POST"
+    },
+    {
+      "time": 1797853094434,
+      "url": "/api/identification-results/history/delete-preview",
+      "s": 200,
+      "m": "POST"
+    },
+    {
+      "time": 1797853095148,
+      "url": "/api/change-results/history/delete-preview",
+      "s": 200,
+      "m": "POST"
+    },
+    {
+      "time": 1797853095671,
+      "url": "/api/change-results/history/delete-confirm",
+      "s": 200,
+      "m": "POST"
+    }
+  ],
+  "replay": [
+    "cbe8e898-9abd-4ca8-abdc-afed6f941600 3 202 变化分析任务已接收 1",
+    "cbe8e898-9abd-4ca8-abdc-afed6f941600 5 409 request_id 已用于另一组变化分析输入",
+    "invalid unit /api/change-results/history/1/report.pdf?unit=wrong 422",
+    "invalid unit /api/binary-change-tasks/bd981572e69d4282aa87f64391c3c09e/result/report.pdf?unit=wrong 422",
+    "closed PDF object URL no longer accessible true",
+    "reopen.pdf 1511123"
+  ],
+  "cross_account": [
+    "other /api/binary-change-tasks/bd981572e69d4282aa87f64391c3c09e/result 404",
+    "other /api/binary-change-tasks/bd981572e69d4282aa87f64391c3c09e/result/raster 404",
+    "other /api/binary-change-tasks/bd981572e69d4282aa87f64391c3c09e/result/report.pdf?unit=ha 404",
+    "other /api/change-results/history/1/download.zip 404",
+    "other /api/change-results/history/1/report.pdf?unit=ha 404",
+    "other /api/change-results/cbe8e898-9abd-4ca8-abdc-afed6f941600/download.zip 404"
+  ],
+  "outage": [
+    "accepted 9d84128b-1b82-4e5d-b8fb-a33861c02b52",
+    "offline polls 4 after refresh 0",
+    "continue same id 9d84128b-1b82-4e5d-b8fb-a33861c02b52",
+    "after confirmed terminal failure refresh, retry buttons 0 selected rows 0"
+  ],
+  "files": {
+    "7d62265765774303aaa2651e77f550a3-classes_path.tif": {
+      "sha256": "4a0c558b382f5f7b025e937ebf282fdae4c696fd92f4bde1d8421b3ebe3b25be",
+      "bytes": 7016
+    },
+    "7d62265765774303aaa2651e77f550a3-valid_mask_path.tif": {
+      "sha256": "4de6ea20baf0d7e8fb620cb926c9f7db7b3e118d7d31664bf69844d416efc782",
+      "bytes": 806
+    },
+    "95cb79bc33c443b1afbf7e8417ff7712-classes_path.tif": {
+      "sha256": "cae84f7c5d8bfc41b58485f9049706f1bf86abfac94a2c79f0030a19f84b5b38",
+      "bytes": 7070
+    },
+    "95cb79bc33c443b1afbf7e8417ff7712-valid_mask_path.tif": {
+      "sha256": "c69b95b42d4931a8d1106387b205f68d59276d3e01d4e15aea04f5177727ebf1",
+      "bytes": 806
+    },
+    "A53.tif": {
+      "sha256": "3f0bafaf3c276453d9e86e0fb8e7c3c40a0155e8d45bb5781fe5b620a7173c5a",
+      "bytes": 787484
+    },
+    "B53.tif": {
+      "sha256": "16469b4279fc066c66149802be71467033128a813e2c5dd8f7e1599b25a8daaf",
+      "bytes": 1230194
+    },
+    "binary.gpkg": {
+      "sha256": "94d9ecaf250368f27c5f3b5fcda21c727cb011c308ce27e77d4a5f029a7bfb1a",
+      "bytes": 131072
+    },
+    "binary.pdf": {
+      "sha256": "e0786a65613d08d123ba9d05f515643a8769b2dd041d9713500c368e04685fab",
+      "bytes": 1441536
+    },
+    "binary.tif": {
+      "sha256": "cea39e1dbfcb3b8780ad19a0e59dc73c59c5765a2e2809c203e719da41e79dfe",
+      "bytes": 262758
+    },
+    "C53.tif": {
+      "sha256": "80e3a387e39e75aefe6d2645590df43e58d7007875b73e285840afa0718c727a",
+      "bytes": 787484
+    },
+    "cb825ba62a8a4629ade5acda0d9894cc-classes_path.tif": {
+      "sha256": "044d2e20db3f3698ad10a43c2782c71f10c343bfd43c33d07700fc8a221cd1be",
+      "bytes": 10226
+    },
+    "cb825ba62a8a4629ade5acda0d9894cc-valid_mask_path.tif": {
+      "sha256": "cf0e15ce8e6d1cb0284f07defd9e185b48c94b52ab163c6c4e7dbad386bd23c6",
+      "bytes": 1768
+    },
+    "current-binary-ha.pdf": {
+      "sha256": "bb802f596bd92326aba85d5f61ba9a5e3a1b4e903f2f2ea2420b76bcf92adebe",
+      "bytes": 1441536
+    },
+    "current-binary-km2.pdf": {
+      "sha256": "a24643ee27943bab3207f14cf9762309308758654e209d8ed1b328e60319636c",
+      "bytes": 1441543
+    },
+    "current-binary-m2.pdf": {
+      "sha256": "217ffc3f58063bf7d5e2ab75547809a3ec49f6a3109fd20af9fb147cc31cb750",
+      "bytes": 1441544
+    },
+    "current-matrix-ha.pdf": {
+      "sha256": "40d1e24e16d9828dc6c49c725fdf5a7fbbf754879374597297a9f7ae4b2313a1",
+      "bytes": 1511125
+    },
+    "current-matrix-km2.pdf": {
+      "sha256": "36c34286abb142a8bc9557a9429e2842413270c72148f3bb4389fcff49387913",
+      "bytes": 1511019
+    },
+    "current-matrix-m2.pdf": {
+      "sha256": "14a2a053b4e6450e75eaa3c6fa50cdd6a85922f0ab9e49477bb527b7d57740e7",
+      "bytes": 1511225
+    },
+    "D53.tif": {
+      "sha256": "7d73d288694d32db6ce0689a6a4960d587a287334a2f39201fe1946ac9cbc821",
+      "bytes": 1230194
+    },
+    "e790d758d9644926a5a79af1563e5b28-classes_path.tif": {
+      "sha256": "38f38939c6c30c9c0ff20c5e56ee94dbd50fdcefede0986affa13b04aaf7ba92",
+      "bytes": 10478
+    },
+    "e790d758d9644926a5a79af1563e5b28-valid_mask_path.tif": {
+      "sha256": "45eb2d6028f85bb6511d948dcec27bfda82455c31063411cabedfec2bf839803",
+      "bytes": 1768
+    },
+    "example.zip": {
+      "sha256": "b046f010311e8fab61d933ff4fc29231802d3407e4dcd130a74aae3e512f3077",
+      "bytes": 9695717
+    },
+    "history-binary-ha.pdf": {
+      "sha256": "2aced60ffd3b83abcf9a02f05ec55eb069e2c0713dee46242014518f8dd06334",
+      "bytes": 1441536
+    },
+    "history-binary-km2.pdf": {
+      "sha256": "706858b56e663f8479de3f81c17b9dbef4f0beacea2df1b6a143d2ed9958a6ab",
+      "bytes": 1441543
+    },
+    "history-binary-m2.pdf": {
+      "sha256": "e7f37dac43db2969b5dc58a56fcdc315860dce7c847a258a1a5b96215851e18b",
+      "bytes": 1441544
+    },
+    "history-matrix-ha.pdf": {
+      "sha256": "2a8d76ee6b210f783eab365585883f766402339c729bd501e0159cffc50b7f47",
+      "bytes": 1511124
+    },
+    "history-matrix-km2.pdf": {
+      "sha256": "9de2d8428c20fdf701059381a7b9c6a576ed4bc17a843b6177e060470f9d84aa",
+      "bytes": 1511021
+    },
+    "history-matrix-m2.pdf": {
+      "sha256": "9295306a7027824c10614c3426f7c8197d56d66f32e5bd360ee8cd27d3c05f24",
+      "bytes": 1511226
+    },
+    "matrix.gpkg": {
+      "sha256": "6357785387e522bf8c6e2539514597d6f3219ee8198c9034f6f2b6f57624a9f9",
+      "bytes": 421888
+    },
+    "matrix.json": {
+      "sha256": "34f26875099737d0110fadd96849ad26a8db13a68cf46d7f5506b51612e55146",
+      "bytes": 6705
+    },
+    "matrix.pdf": {
+      "sha256": "121e5efc8d5e3f7c64d185a4df5ec679afa3e5db2c16e8f146f54660f4de314b",
+      "bytes": 1511119
+    },
+    "matrix.png": {
+      "sha256": "a457e21361e27950e83232d3fb156cdd922fe0c0edc785d0006a9c0d98790792",
+      "bytes": 17273
+    },
+    "matrix.tif": {
+      "sha256": "40409719616e9b8eac2ee24552dadb1a1d0cf886143d00573c49ca85af5d3925",
+      "bytes": 11944
+    },
+    "matrix.zip": {
+      "sha256": "8e54b73d8af63abaf54f65aba40c253e76555d0a72333eda76318cc420d86ee7",
+      "bytes": 29735
+    },
+    "pre-binary.pdf": {
+      "sha256": "ddf93141f95efcac0956939676ec8acd3da8fa8a052a1067d19446ab594ea2ab",
+      "bytes": 1441536
+    },
+    "pre-binary.tif": {
+      "sha256": "cea39e1dbfcb3b8780ad19a0e59dc73c59c5765a2e2809c203e719da41e79dfe",
+      "bytes": 262758
+    },
+    "pre-matrix.pdf": {
+      "sha256": "8044ecf0000f8b501b3b5ddecab32bda6a466e04b11bb037b336f871f0414aa9",
+      "bytes": 1511023
+    },
+    "pre-matrix.zip": {
+      "sha256": "8e54b73d8af63abaf54f65aba40c253e76555d0a72333eda76318cc420d86ee7",
+      "bytes": 29735
+    },
+    "pre-single.gpkg": {
+      "sha256": "5bfdf57a69040a234da628722c4b0cde52387ec72495f53797daa3f60f924189",
+      "bytes": 299008
+    },
+    "reopen.pdf": {
+      "sha256": "363209ff6de672d151dea95c46a48fdfb0c529530a32215aedb6795c909959cb",
+      "bytes": 1511123
+    },
+    "restored-binary.tif": {
+      "sha256": "cea39e1dbfcb3b8780ad19a0e59dc73c59c5765a2e2809c203e719da41e79dfe",
+      "bytes": 262758
+    },
+    "restored-matrix.zip": {
+      "sha256": "8e54b73d8af63abaf54f65aba40c253e76555d0a72333eda76318cc420d86ee7",
+      "bytes": 29735
+    },
+    "rollback.tif": {
+      "sha256": "cea39e1dbfcb3b8780ad19a0e59dc73c59c5765a2e2809c203e719da41e79dfe",
+      "bytes": 262758
+    },
+    "rollback.zip": {
+      "sha256": "8e54b73d8af63abaf54f65aba40c253e76555d0a72333eda76318cc420d86ee7",
+      "bytes": 29735
+    },
+    "single.gpkg": {
+      "sha256": "130cb0b33d9137378ae91b92a837679f739ef57accb4b882239696a6c4c86bc7",
+      "bytes": 299008
+    }
+  },
+  "history": {
+    "reviewDelete": [
+      "已选 4 条，可删除 0 条，无法删除 4 条（被引用 4 条）。",
+      "已选 3 条，可删除 3 条，无法删除 0 条（被引用 0 条）。",
+      "confirm 500",
+      "history after 3",
+      "rollback.tif 262758",
+      "rollback.zip 29735"
+    ],
+    "confirmed": [
+      "已选 4 条，可删除 0 条，无法删除 4 条（被引用 4 条）。",
+      "已选 3 条，可删除 3 条，无法删除 0 条（被引用 0 条）。",
+      "confirm 200",
+      "history after 0"
+    ],
+    "locked": [
+      "occupied file True pending manifests 1",
+      "cleanup manifests before 1"
+    ],
+    "fresh_process": [
+      "cleanup manifests before 1",
+      "cleanup manifests after 0 file remains False"
+    ]
+  },
+  "injected_timeouts": [
+    "inference 0 推理任务失败 job=731cfdba8ea34131a8b0ce5be73cbb0f code=TIMEOUT: RuntimeFailure('验证容器超过运行时限')",
+    "inference 0 推理任务失败 job=59671cec7ce3447ea84ca45b3352114f code=TIMEOUT: RuntimeFailure('验证容器超过运行时限')"
+  ],
+  "receipt": [
+    "unconfirmed [ '6489ee0a-3f2b-4dab-b482-95f4868a017e' ] [ '6489ee0a-3f2b-4dab-b482-95f4868a017e' ]",
+    "resubmitted 7561c8ff-4be1-47ba-adb7-37402a5d12f3",
+    "origin accepted 202",
+    "accepted but response held [ 'bfcfd046-a3a2-424b-810e-31e09de2cae0' ] [ 'bfcfd046-a3a2-424b-810e-31e09de2cae0' ]"
+  ],
+  "maps": [
+    "databasePreview [ 'databasePreview' ] {",
+    "  center: [ 13471204.750480989, 3777746.2691285736 ],",
+    "  zoom: 14.112646835495791",
+    "}",
+    "compareLeft [ 'compareLeft' ] {",
+    "  center: [ 13478595.058957076, 3777088.411461314 ],",
+    "  zoom: 18.31687629597576",
+    "}",
+    "compareRight [ 'compareRight' ] {",
+    "  center: [ 13478612.636674698, 3777088.5922783166 ],",
+    "  zoom: 18.316874283677492",
+    "}",
+    "identification [ 'identification' ] { center: [ 13474208.525686704, 3774900.981480402 ], zoom: 12 }",
+    "identificationHistory [ 'identificationHistory' ] { center: [ 13478539.75823477, 3777091.5853474205 ], zoom: 17 }",
+    "change [ 'change' ] { center: [ 13478556.43539943, 3777078.271475646 ], zoom: 17 }",
+    "changeHistory [ 'changeHistory' ] { center: [ 13478587.425326137, 3777078.364782565 ], zoom: 17 }",
+    "7 stored, 0 after logout"
+  ]
+}

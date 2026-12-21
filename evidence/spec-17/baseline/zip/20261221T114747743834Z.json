@@ -1,0 +1,669 @@
+{
+  "run_utc": "2026-12-21T11:47:47.743834+00:00",
+  "versions": {
+    "head": "f303d2288124e28d7a6e3feec29221f28531c34e",
+    "reference": "6d16de7604ab48ca89209cfb4d0ac2c83686bf1f",
+    "business_paths_changed_from_reference": [
+      "crud/accounts/password_reset.py",
+      "crud/accounts/users.py",
+      "crud/binary_change/__init__.py",
+      "crud/binary_change/tasks.py",
+      "crud/change/__init__.py",
+      "crud/change/results.py",
+      "crud/change_results.py",
+      "crud/classification_results.py",
+      "crud/history/__init__.py",
+      "crud/history/deletion.py",
+      "crud/history/succeeded.py",
+      "crud/history/unified.py",
+      "crud/identification/__init__.py",
+      "crud/identification/results.py",
+      "crud/identification_results.py",
+      "crud/image/__init__.py",
+      "crud/image/records.py",
+      "crud/inference/__init__.py",
+      "crud/inference/jobs.py",
+      "crud/inference/locks.py",
+      "crud/model/builds.py",
+      "crud/model/catalog.py",
+      "crud/model/legacy.py",
+      "crud/resource/__init__.py",
+      "crud/resource/cleanup.py",
+      "main.py",
+      "migrations/019_inference_job_execution_stage.sql",
+      "migrations/020_change_request_period_progress.sql",
+      "migrations/rollback/019_inference_job_execution_stage.sql",
+      "migrations/rollback/020_change_request_period_progress.sql",
+      "models/change_results.py",
+      "models/classification_results.py",
+      "models/inference_jobs.py",
+      "router/accounts/__init__.py",
+      "router/accounts/routes.py",
+      "router/binary_change/__init__.py",
+      "router/binary_change/routes.py",
+      "router/binary_change_tasks.py",
+      "router/change/__init__.py",
+      "router/change/routes.py",
+      "router/change_results.py",
+      "router/history/__init__.py",
+      "router/history/routes.py",
+      "router/identification/__init__.py",
+      "router/identification/errors.py",
+      "router/identification/results.py",
+      "router/identification/segment.py",
+      "router/identification_results.py",
+      "router/image/image_lifecycle.py",
+      "router/image/routes.py",
+      "router/image/upload_sessions.py",
+      "router/ml_models.py",
+      "router/model/permissions.py",
+      "router/model/routes.py",
+      "router/model/upload.py",
+      "router/segment.py",
+      "router/users/__init__.py",
+      "router/users/account_closure.py",
+      "router/users/routes.py",
+      "services/accounts/account_closure.py",
+      "services/accounts/credentials.py",
+      "services/accounts/errors.py",
+      "services/accounts/password_reset.py",
+      "services/accounts/phone_change.py",
+      "services/accounts/registration.py",
+      "services/accounts/sms.py",
+      "services/binary_change/__init__.py",
+      "services/binary_change/artifacts.py",
+      "services/binary_change/errors.py",
+      "services/binary_change/report.py",
+      "services/binary_change/results.py",
+      "services/binary_change/tasks.py",
+      "services/binary_change/vector_export.py",
+      "services/binary_change_report.py",
+      "services/binary_change_tasks.py",
+      "services/change/__init__.py",
+      "services/change/artifacts.py",
+      "services/change/downloads.py",
+      "services/change/errors.py",
+      "services/change/inputs.py",
+      "services/change/orchestration.py",
+      "services/change/report.py",
+      "services/change/results.py",
+      "services/change/storage.py",
+      "services/change/submissions.py",
+      "services/change/transition_matrix.py",
+      "services/change/vector_export.py",
+      "services/change_input_freeze.py",
+      "services/classification_generation.py",
+      "services/generation_lifecycle.py",
+      "services/history/__init__.py",
+      "services/history/deletion.py",
+      "services/history_deletion.py",
+      "services/identification/__init__.py",
+      "services/identification/errors.py",
+      "services/identification/generation.py",
+      "services/identification/identity.py",
+      "services/identification/lifecycle.py",
+      "services/identification/raster.py",
+      "services/identification/results.py",
+      "services/identification/segment.py",
+      "services/identification/storage.py",
+      "services/identification/vector_export.py",
+      "services/identification_results.py",
+      "services/image/__init__.py",
+      "services/image/boundary_files.py",
+      "services/image/errors.py",
+      "services/image/inputs.py",
+      "services/image/lifecycle.py",
+      "services/image/storage.py",
+      "services/image/upload_sessions.py",
+      "services/inference/__init__.py",
+      "services/inference/errors.py",
+      "services/inference/execution.py",
+      "services/inference/queue.py",
+      "services/inference_runtime.py",
+      "services/model/builds.py",
+      "services/model/packages.py",
+      "services/model/registry.py",
+      "services/model/storage.py",
+      "services/password_reset.py",
+      "services/queued_inference.py",
+      "services/resource/__init__.py",
+      "services/resource/cleanup.py",
+      "services/resource/files.py",
+      "services/resource/recovery.py",
+      "services/sms/pnvs.py",
+      "services/sms/verification.py",
+      "utils/change_result_errors.py",
+      "utils/classification_contract.py",
+      "utils/classification_source.py",
+      "utils/content_hash.py",
+      "utils/gis/classification_area.py",
+      "utils/gis/classification_render.py",
+      "utils/gis/classification_result_lock.py",
+      "utils/gis/classification_storage.py",
+      "utils/gis/gdal_cache.py",
+      "utils/gis/geoserver.py",
+      "utils/gis/pixel_area.py",
+      "utils/gis/raster.py",
+      "utils/gis/raster_vector_export.py",
+      "utils/model_upload_request.py",
+      "utils/report/images.py",
+      "utils/report/pdf.py",
+      "utils/result_source.py",
+      "utils/security/get_user_by_token.py",
+      "utils/security/jwt_utils.py",
+      "utils/security/passwords.py",
+      "utils/streaming_classification.py",
+      "utils/tif_reader.py",
+      "utils/utils.py",
+      "utils/web/errors.py",
+      "utils/web/exception.py",
+      "utils/web/exception_handler.py",
+      "utils/web/response.py"
+    ]
+  },
+  "reproduction_command": "python scripts/verify_torch_free_backend.py --level postgres tests/benchmark/performance_baseline.py -q -s",
+  "warmups_per_case": 1,
+  "repeats_per_case": 5,
+  "environment": {
+    "system": "Windows",
+    "system_version": "10.0.26300",
+    "architecture": "AMD64",
+    "logical_cpus": 16,
+    "processor": "AMD64 Family 26 Model 68 Stepping 0, AuthenticAMD",
+    "python": "3.11.17",
+    "packages": {
+      "asyncpg": "0.32.0",
+      "fastapi": "0.162.0",
+      "httpx": "0.28.1",
+      "numpy": "2.4.6",
+      "pillow": "13.0.0",
+      "rasterio": "1.4.4",
+      "sqlalchemy": "2.1.6",
+      "uvicorn": "0.54.0"
+    },
+    "postgres": "15.13 (Debian 15.13-1.pgdg110+1)",
+    "postgis": "3.5.2",
+    "app_workers": 1,
+    "database": "disposable PostgreSQL/PostGIS",
+    "transport": "loopback HTTP"
+  },
+  "paths": {
+    "current": "/api/change-results/{request_id}/download.zip",
+    "history": "/api/change-results/history/{result_id}/download.zip"
+  },
+  "sample": {
+    "width": 8192,
+    "height": 8192,
+    "seed": 34,
+    "crs": "EPSG:6933",
+    "pixel_size_crs_units": 10,
+    "files": {
+      "legend.json": {
+        "bytes": 8870,
+        "sha256": "57a43584c27b30b02bea029ceb03f0e881a8e3fd208bd78e936ecfd526d17b13"
+      },
+      "transition.tif": {
+        "bytes": 43588425,
+        "sha256": "b1330670089565c12cc68ec3dd9d0807501ac794c2a628b5f06f82331d5f2a76"
+      },
+      "visualization.png": {
+        "bytes": 2327983,
+        "sha256": "470d875bdffc9edf8351004b76d8a05693fa5280048d9b5a1ea1a10ba29624ba"
+      }
+    }
+  },
+  "zip_concurrency": 2,
+  "probe_path": "/api/users/info",
+  "permission": "authenticated non-admin owner",
+  "other_user_download_http_status": {
+    "current": 404,
+    "history": 404
+  },
+  "leftover_temporary_archives": 0,
+  "samples": [
+    {
+      "entry": "current",
+      "warmup": true,
+      "iteration": 1,
+      "idle_probe": {
+        "response_ms": 16.961,
+        "http_status": 200,
+        "failure": null
+      },
+      "downloads": [
+        {
+          "start_offset_ms": 1.213,
+          "response_ms": 1087.094,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 45.771,
+          "compression_ms": 861.435
+        },
+        {
+          "start_offset_ms": 1.029,
+          "response_ms": 1074.636,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 45.815,
+          "compression_ms": 840.401
+        }
+      ],
+      "probe": {
+        "response_ms": 15.605,
+        "http_status": 200,
+        "failure": null,
+        "start_offset_ms": 45.839,
+        "sent_during_compression": true
+      }
+    },
+    {
+      "entry": "history",
+      "warmup": true,
+      "iteration": 1,
+      "idle_probe": {
+        "response_ms": 4.311,
+        "http_status": 200,
+        "failure": null
+      },
+      "downloads": [
+        {
+          "start_offset_ms": 0.609,
+          "response_ms": 1115.956,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 27.986,
+          "compression_ms": 848.345
+        },
+        {
+          "start_offset_ms": 0.443,
+          "response_ms": 1118.34,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 28.026,
+          "compression_ms": 850.254
+        }
+      ],
+      "probe": {
+        "response_ms": 3.937,
+        "http_status": 200,
+        "failure": null,
+        "start_offset_ms": 28.05,
+        "sent_during_compression": true
+      }
+    },
+    {
+      "entry": "current",
+      "warmup": false,
+      "iteration": 2,
+      "idle_probe": {
+        "response_ms": 4.591,
+        "http_status": 200,
+        "failure": null
+      },
+      "downloads": [
+        {
+          "start_offset_ms": 0.626,
+          "response_ms": 1169.934,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 27.753,
+          "compression_ms": 853.14
+        },
+        {
+          "start_offset_ms": 0.448,
+          "response_ms": 1171.48,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 27.788,
+          "compression_ms": 855.119
+        }
+      ],
+      "probe": {
+        "response_ms": 5.481,
+        "http_status": 200,
+        "failure": null,
+        "start_offset_ms": 27.807,
+        "sent_during_compression": true
+      }
+    },
+    {
+      "entry": "history",
+      "warmup": false,
+      "iteration": 2,
+      "idle_probe": {
+        "response_ms": 4.191,
+        "http_status": 200,
+        "failure": null
+      },
+      "downloads": [
+        {
+          "start_offset_ms": 0.649,
+          "response_ms": 1129.683,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 27.575,
+          "compression_ms": 845.052
+        },
+        {
+          "start_offset_ms": 0.428,
+          "response_ms": 1137.327,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 27.539,
+          "compression_ms": 852.773
+        }
+      ],
+      "probe": {
+        "response_ms": 5.455,
+        "http_status": 200,
+        "failure": null,
+        "start_offset_ms": 27.598,
+        "sent_during_compression": true
+      }
+    },
+    {
+      "entry": "current",
+      "warmup": false,
+      "iteration": 3,
+      "idle_probe": {
+        "response_ms": 4.149,
+        "http_status": 200,
+        "failure": null
+      },
+      "downloads": [
+        {
+          "start_offset_ms": 0.769,
+          "response_ms": 1082.55,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 27.942,
+          "compression_ms": 840.563
+        },
+        {
+          "start_offset_ms": 0.423,
+          "response_ms": 1086.497,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 28.21,
+          "compression_ms": 845.774
+        }
+      ],
+      "probe": {
+        "response_ms": 4.564,
+        "http_status": 200,
+        "failure": null,
+        "start_offset_ms": 27.98,
+        "sent_during_compression": true
+      }
+    },
+    {
+      "entry": "history",
+      "warmup": false,
+      "iteration": 3,
+      "idle_probe": {
+        "response_ms": 4.761,
+        "http_status": 200,
+        "failure": null
+      },
+      "downloads": [
+        {
+          "start_offset_ms": 0.633,
+          "response_ms": 1129.172,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 27.715,
+          "compression_ms": 864.048
+        },
+        {
+          "start_offset_ms": 0.446,
+          "response_ms": 1140.94,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 25.185,
+          "compression_ms": 881.568
+        }
+      ],
+      "probe": {
+        "response_ms": 4.931,
+        "http_status": 200,
+        "failure": null,
+        "start_offset_ms": 25.23,
+        "sent_during_compression": true
+      }
+    },
+    {
+      "entry": "current",
+      "warmup": false,
+      "iteration": 4,
+      "idle_probe": {
+        "response_ms": 4.616,
+        "http_status": 200,
+        "failure": null
+      },
+      "downloads": [
+        {
+          "start_offset_ms": 0.77,
+          "response_ms": 1124.455,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 26.611,
+          "compression_ms": 861.056
+        },
+        {
+          "start_offset_ms": 0.583,
+          "response_ms": 1119.053,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 26.961,
+          "compression_ms": 853.95
+        }
+      ],
+      "probe": {
+        "response_ms": 4.305,
+        "http_status": 200,
+        "failure": null,
+        "start_offset_ms": 26.643,
+        "sent_during_compression": true
+      }
+    },
+    {
+      "entry": "history",
+      "warmup": false,
+      "iteration": 4,
+      "idle_probe": {
+        "response_ms": 4.656,
+        "http_status": 200,
+        "failure": null
+      },
+      "downloads": [
+        {
+          "start_offset_ms": 0.576,
+          "response_ms": 1131.219,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 26.358,
+          "compression_ms": 875.922
+        },
+        {
+          "start_offset_ms": 0.403,
+          "response_ms": 1117.73,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 26.328,
+          "compression_ms": 865.678
+        }
+      ],
+      "probe": {
+        "response_ms": 4.255,
+        "http_status": 200,
+        "failure": null,
+        "start_offset_ms": 26.379,
+        "sent_during_compression": true
+      }
+    },
+    {
+      "entry": "current",
+      "warmup": false,
+      "iteration": 5,
+      "idle_probe": {
+        "response_ms": 4.742,
+        "http_status": 200,
+        "failure": null
+      },
+      "downloads": [
+        {
+          "start_offset_ms": 1.01,
+          "response_ms": 1094.453,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 29.679,
+          "compression_ms": 849.401
+        },
+        {
+          "start_offset_ms": 0.76,
+          "response_ms": 1095.951,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 29.245,
+          "compression_ms": 851.616
+        }
+      ],
+      "probe": {
+        "response_ms": 5.22,
+        "http_status": 200,
+        "failure": null,
+        "start_offset_ms": 29.292,
+        "sent_during_compression": true
+      }
+    },
+    {
+      "entry": "history",
+      "warmup": false,
+      "iteration": 5,
+      "idle_probe": {
+        "response_ms": 4.752,
+        "http_status": 200,
+        "failure": null
+      },
+      "downloads": [
+        {
+          "start_offset_ms": 0.706,
+          "response_ms": 1102.172,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 30.152,
+          "compression_ms": 838.492
+        },
+        {
+          "start_offset_ms": 0.466,
+          "response_ms": 1104.679,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 30.552,
+          "compression_ms": 841.593
+        }
+      ],
+      "probe": {
+        "response_ms": 4.783,
+        "http_status": 200,
+        "failure": null,
+        "start_offset_ms": 30.202,
+        "sent_during_compression": true
+      }
+    },
+    {
+      "entry": "current",
+      "warmup": false,
+      "iteration": 6,
+      "idle_probe": {
+        "response_ms": 4.452,
+        "http_status": 200,
+        "failure": null
+      },
+      "downloads": [
+        {
+          "start_offset_ms": 0.64,
+          "response_ms": 1132.547,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 28.742,
+          "compression_ms": 851.565
+        },
+        {
+          "start_offset_ms": 0.461,
+          "response_ms": 1140.059,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 29.103,
+          "compression_ms": 857.701
+        }
+      ],
+      "probe": {
+        "response_ms": 4.647,
+        "http_status": 200,
+        "failure": null,
+        "start_offset_ms": 28.776,
+        "sent_during_compression": true
+      }
+    },
+    {
+      "entry": "history",
+      "warmup": false,
+      "iteration": 6,
+      "idle_probe": {
+        "response_ms": 4.505,
+        "http_status": 200,
+        "failure": null
+      },
+      "downloads": [
+        {
+          "start_offset_ms": 0.887,
+          "response_ms": 1116.546,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 27.674,
+          "compression_ms": 821.344
+        },
+        {
+          "start_offset_ms": 0.642,
+          "response_ms": 1117.31,
+          "http_status": 200,
+          "bytes": 45928685,
+          "failure": null,
+          "compression_start_offset_ms": 28.062,
+          "compression_ms": 821.025
+        }
+      ],
+      "probe": {
+        "response_ms": 4.516,
+        "http_status": 200,
+        "failure": null,
+        "start_offset_ms": 27.711,
+        "sent_during_compression": true
+      }
+    }
+  ]
+}

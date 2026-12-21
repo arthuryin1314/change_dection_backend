@@ -1,0 +1,434 @@
+[
+  {
+    "time": "2026-12-21T11:17:43.173Z",
+    "name": "register",
+    "role": false,
+    "cancelledAdminConfirmation": false,
+    "smsAuthenticated": false,
+    "receiptSeconds": 60
+  },
+  {
+    "time": "2026-12-21T11:17:44.36Z",
+    "name": "register",
+    "role": true,
+    "cancelledAdminConfirmation": true,
+    "smsAuthenticated": false,
+    "receiptSeconds": 60
+  },
+  {
+    "time": "2026-12-21T11:18:24.031Z",
+    "name": "register",
+    "role": false,
+    "cancelledAdminConfirmation": false,
+    "smsAuthenticated": false,
+    "receiptSeconds": 60
+  },
+  {
+    "time": "2026-12-21T11:18:25.23Z",
+    "name": "register",
+    "role": true,
+    "cancelledAdminConfirmation": true,
+    "smsAuthenticated": false,
+    "receiptSeconds": 60
+  },
+  {
+    "time": "2026-12-21T11:18:26.42Z",
+    "name": "menu and role upgrade",
+    "ordinaryList": 403,
+    "ordinaryPromotion": 403,
+    "adminPromotion": 200,
+    "sameOldTokenSeesNewRole": true,
+    "sameAccount": true
+  },
+  {
+    "time": "2026-12-21T11:18:29.104Z",
+    "name": "profile and phone binding",
+    "wrongCode": 400,
+    "correctCode": 200,
+    "authenticatedSms": true,
+    "unsavedNamePreserved": true,
+    "persistedAfterReload": true,
+    "previousPhoneLogin": 400,
+    "sameAccount": true
+  },
+  {
+    "time": "2026-12-21T11:18:33.282Z",
+    "name": "password change",
+    "wrongOld": 400,
+    "formClearedAfterClose": true,
+    "changed": 200,
+    "concurrentSession": 401,
+    "oldPassword": 400,
+    "newPassword": 200
+  },
+  {
+    "time": "2026-12-21T11:20:48.39Z",
+    "name": "register",
+    "role": false,
+    "cancelledAdminConfirmation": false,
+    "smsAuthenticated": false,
+    "receiptSeconds": 60
+  },
+  {
+    "time": "2026-12-21T11:20:49.658Z",
+    "name": "register",
+    "role": true,
+    "cancelledAdminConfirmation": true,
+    "smsAuthenticated": false,
+    "receiptSeconds": 60
+  },
+  {
+    "time": "2026-12-21T11:20:50.889Z",
+    "name": "menu and role upgrade",
+    "ordinaryList": 403,
+    "ordinaryPromotion": 403,
+    "adminPromotion": 200,
+    "sameOldTokenSeesNewRole": true,
+    "sameAccount": true
+  },
+  {
+    "time": "2026-12-21T11:20:53.221Z",
+    "name": "profile and phone binding",
+    "wrongCode": 400,
+    "correctCode": 200,
+    "authenticatedSms": true,
+    "unsavedNamePreserved": true,
+    "persistedAfterReload": true,
+    "previousPhoneLogin": 400,
+    "sameAccount": true
+  },
+  {
+    "time": "2026-12-21T11:20:57.35Z",
+    "name": "password change",
+    "wrongOld": 400,
+    "formClearedAfterClose": true,
+    "changed": 200,
+    "concurrentSession": 401,
+    "oldPassword": 400,
+    "newPassword": 200
+  },
+  {
+    "time": "2026-12-21T11:21:51.399Z",
+    "name": "D04 committed",
+    "elapsed": 60274,
+    "delete": 1,
+    "verify": 1,
+    "observedVerified": 401,
+    "actualDelete": 200
+  },
+  {
+    "time": "2026-12-21T11:21:51.484Z",
+    "name": "D04 network",
+    "elapsed": 60098,
+    "delete": 1,
+    "verify": 2,
+    "observedVerified": 200
+  },
+  {
+    "time": "2026-12-21T11:21:51.867Z",
+    "name": "D04 valid",
+    "elapsed": 60782,
+    "delete": 1,
+    "verify": 1,
+    "observedVerified": 200
+  },
+  {
+    "time": "2026-12-21T11:21:51.868Z",
+    "name": "timeouts completed"
+  },
+  {
+    "time": "2026-12-21T11:21:52.283Z",
+    "name": "password recovery",
+    "anonymousSms": true,
+    "verify": 200,
+    "noStore": true,
+    "reset": 200,
+    "previousSession": 401,
+    "previousPassword": 400,
+    "newPassword": 200
+  },
+  {
+    "time": "2026-12-21T11:21:53.509Z",
+    "name": "logout",
+    "browserLoginRoute": true,
+    "previousSession": 401,
+    "localTokenCleared": true
+  },
+  {
+    "time": "2026-12-21T11:21:53.51Z",
+    "name": "accounts completed"
+  },
+  {
+    "time": "2026-12-21T11:22:17.668Z",
+    "name": "image uploads and ownership",
+    "created": 5,
+    "format": "GeoTIFF + SHP/DBF/PRJ",
+    "size": "256x192",
+    "crossAccountList": 0,
+    "detail": 404,
+    "deletion": 404
+  },
+  {
+    "time": "2026-12-21T11:22:20.275Z",
+    "name": "image map and comparison",
+    "preview": {
+      "status": 200,
+      "bytes": 1670,
+      "layer": "V5420_V5420-IMG-1_2_0244767aee54418ead6f7de631efc7ec"
+    },
+    "left": {
+      "status": 200,
+      "bytes": 1670,
+      "layer": "V5420_V5420-IMG-1_2_0244767aee54418ead6f7de631efc7ec"
+    },
+    "right": {
+      "status": 200,
+      "bytes": 1670,
+      "layer": "V5420_V5420-IMG-5_6_03e74602855d453285dfb216586f584d"
+    },
+    "pages": [
+      2,
+      1
+    ],
+    "wipeDragged": true,
+    "swap": true
+  },
+  {
+    "time": "2026-12-21T11:22:24.55Z",
+    "name": "editing, filtering and source replacement",
+    "filterRetainedAcrossRoutes": true,
+    "compareSelectionRefreshed": true,
+    "independentComparePages": [
+      2,
+      1
+    ],
+    "previousSha256": 409,
+    "newSha256": 200,
+    "newSource": {
+      "status": 200,
+      "bytes": 1670,
+      "layer": "V5420_V5420-RENAMED_2_21bec85cc682456f95f5cb99c5835fed"
+    }
+  },
+  {
+    "time": "2026-12-21T11:23:31.414Z",
+    "name": "image uploads and ownership",
+    "created": 5,
+    "format": "GeoTIFF + SHP/DBF/PRJ",
+    "size": "256x192",
+    "crossAccountList": 0,
+    "detail": 404,
+    "deletion": 404
+  },
+  {
+    "time": "2026-12-21T11:23:34.507Z",
+    "name": "image map and comparison",
+    "preview": {
+      "status": 200,
+      "bytes": 1670,
+      "layer": "V5421_V5421-IMG-1_7_94ce4b6d8c494aebb23c9271c574e218"
+    },
+    "left": {
+      "status": 200,
+      "bytes": 1670,
+      "layer": "V5421_V5421-IMG-1_7_94ce4b6d8c494aebb23c9271c574e218"
+    },
+    "right": {
+      "status": 200,
+      "bytes": 1670,
+      "layer": "V5421_V5421-IMG-5_11_4891525c403647fcb2e07272407d71f0"
+    },
+    "pages": [
+      2,
+      1
+    ],
+    "wipeDragged": true,
+    "swap": true
+  },
+  {
+    "time": "2026-12-21T11:23:38.827Z",
+    "name": "editing, filtering and source replacement",
+    "filterRetainedAcrossRoutes": true,
+    "compareSelectionRefreshed": true,
+    "independentComparePages": [
+      2,
+      1
+    ],
+    "previousSha256": 409,
+    "newSha256": 200,
+    "newSource": {
+      "status": 200,
+      "bytes": 1670,
+      "layer": "V5421_V5421-RENAMED_7_0870ae098e9e45599220640ed48d8f7b"
+    }
+  },
+  {
+    "time": "2026-12-21T11:23:41.031Z",
+    "name": "image deletion and cross-page catalog",
+    "deletion": 200,
+    "deletedDetail": 404,
+    "retainedOtherSelection": true,
+    "compareReset": true,
+    "identification": true,
+    "classification": true,
+    "binary": true
+  },
+  {
+    "time": "2026-12-21T11:23:42.941Z",
+    "name": "image session switch",
+    "catalogEmpty": true,
+    "selectionsCleared": true
+  },
+  {
+    "time": "2026-12-21T11:23:42.942Z",
+    "name": "images completed"
+  },
+  {
+    "time": "2026-12-21T11:23:43.784Z",
+    "name": "legacy browser session",
+    "oldTokenRetained": true,
+    "roleRead": true,
+    "phoneVerificationRead": true
+  },
+  {
+    "time": "2026-12-21T11:23:46.008Z",
+    "name": "late image list after account switch",
+    "oldResponse": 200,
+    "oldRows": 8,
+    "delivery": "delivered",
+    "newCatalogRows": 0,
+    "preservedNewSession": true
+  },
+  {
+    "time": "2026-12-21T11:23:46.008Z",
+    "name": "stale completed"
+  },
+  {
+    "time": "2026-12-21T11:23:49.886Z",
+    "name": "account closure with owned resources",
+    "deletion": 200,
+    "oldSession": 401,
+    "loginAfterClosure": 400,
+    "foreignCatalogRetained": true,
+    "deletedOwnerWmsContentType": "application/vnd.ogc.se_xml;charset=utf-8",
+    "survivor": {
+      "status": 200,
+      "bytes": 1670,
+      "layer": "V54ISOLATED_V54-SURVIVOR_12_16c1ec1ce2ef487b938b8da4127f00c8"
+    }
+  },
+  {
+    "time": "2026-12-21T11:23:49.887Z",
+    "name": "closure completed"
+  },
+  {
+    "time": "2026-12-21T11:26:14.258Z",
+    "name": "B01 delayed successful login",
+    "realLogin": 200,
+    "delivered": true,
+    "stillRecovery": true,
+    "tokenStored": false
+  },
+  {
+    "time": "2026-12-21T11:26:14.609Z",
+    "name": "B03 HTTP 200 missing SMS receipt field",
+    "realBackendStatus": 200,
+    "omittedFieldAtBrowserBoundary": "request_id",
+    "successToast": false,
+    "retryEnabled": true
+  },
+  {
+    "time": "2026-12-21T11:26:15.13Z",
+    "name": "B02 layout and guard",
+    "role": "reader",
+    "profileHttp": 200,
+    "sharedProfileRequestCount": 1,
+    "routeConsistent": true,
+    "menuConsistent": true
+  },
+  {
+    "time": "2026-12-21T11:26:15.146Z",
+    "name": "B02 layout and guard",
+    "role": "admin",
+    "profileHttp": 200,
+    "sharedProfileRequestCount": 1,
+    "routeConsistent": true,
+    "menuConsistent": true
+  },
+  {
+    "time": "2026-12-21T11:26:15.146Z",
+    "name": "baselines completed"
+  },
+  {
+    "time": "2026-12-21T11:27:08.699Z",
+    "name": "AC09 routes, menus, breadcrumb and cache",
+    "coldLegacyModuleRedirect": true,
+    "oldLinks": [
+      "/changeDetection/compare",
+      "/changeDetection/change",
+      "/changeDetection/binary-change",
+      "/changeDetection/identification-history",
+      "/changeDetection/change-history"
+    ],
+    "historyQueryAfterReload": true,
+    "missingHistoryDetailResponses": [
+      404,
+      404
+    ],
+    "hiddenHistoryKeepsMenuHighlight": true,
+    "browserBackForward": true,
+    "sameDomInFourPages": true,
+    "catalogKeyword": "SURVIVOR"
+  },
+  {
+    "time": "2026-12-21T11:27:08.699Z",
+    "name": "routes completed"
+  },
+  {
+    "time": "2026-12-21T11:27:10.38Z",
+    "name": "independent map zoom",
+    "leftImages": 30,
+    "rightImages": 0,
+    "wipeForcedSync": true,
+    "inputsDiffer": true
+  },
+  {
+    "time": "2026-12-21T11:27:10.38Z",
+    "name": "maps completed"
+  },
+  {
+    "time": "2026-12-21T11:29:59.99Z",
+    "name": "register",
+    "role": false,
+    "cancelledAdminConfirmation": false,
+    "smsAuthenticated": false,
+    "receiptSeconds": 60
+  },
+  {
+    "time": "2026-12-21T11:31:03.476Z",
+    "name": "D04 previous verification after switch",
+    "oldVerification": 401,
+    "previousCheckRequests": 1,
+    "deleteRequests": 1,
+    "elapsed": 60375,
+    "delivered": true,
+    "newUserStayedLoggedIn": true,
+    "oldVerificationStateCleared": true,
+    "actualDelete": 200
+  },
+  {
+    "time": "2026-12-21T11:31:03.62Z",
+    "name": "D04 previous verification after switch",
+    "oldVerification": 200,
+    "previousCheckRequests": 1,
+    "deleteRequests": 1,
+    "elapsed": 60326,
+    "delivered": true,
+    "newUserStayedLoggedIn": true,
+    "oldVerificationStateCleared": true
+  },
+  {
+    "time": "2026-12-21T11:31:03.62Z",
+    "name": "timeout-switch completed"
+  }
+]

@@ -1,0 +1,299 @@
+{
+  "aggregate": {
+    "login": {
+      "count": 158,
+      "status": {
+        "200": 158
+      },
+      "median": 155.59,
+      "p95": 157.5,
+      "max": 185.4
+    },
+    "submit-binary": {
+      "count": 47,
+      "status": {
+        "0": 1,
+        "202": 46
+      },
+      "median": 946.25,
+      "p95": 1712.73,
+      "max": 1916.56
+    },
+    "submit-comparison": {
+      "count": 47,
+      "status": {
+        "202": 47
+      },
+      "median": 1527.33,
+      "p95": 2081.31,
+      "max": 2163.71
+    },
+    "submit-single": {
+      "count": 64,
+      "status": {
+        "202": 64
+      },
+      "median": 1746.9450000000002,
+      "p95": 2139.69,
+      "max": 2187.5
+    },
+    "verify-binary": {
+      "count": 46,
+      "status": {
+        "200": 46
+      },
+      "median": 16.53,
+      "p95": 19.11,
+      "max": 19.69
+    },
+    "verify-comparison": {
+      "count": 47,
+      "status": {
+        "202": 47
+      },
+      "median": 22.97,
+      "p95": 29.13,
+      "max": 29.88
+    },
+    "verify-single": {
+      "count": 64,
+      "status": {
+        "200": 64
+      },
+      "median": 23.21,
+      "p95": 41.67,
+      "max": 43.22
+    }
+  },
+  "elapsed_s": 2.198,
+  "users": 158,
+  "status": {
+    "202": 157,
+    "0": 1
+  },
+  "jobs": {
+    "QUEUED": 204
+  },
+  "job_count_mismatch": [
+    126
+  ],
+  "owners": 157,
+  "confirmed": {
+    "200": 110,
+    "202": 47,
+    "0": 1
+  },
+  "finished": "2026-12-21T13:19:56.073755+00:00",
+  "start_utc": "2026-12-21T13:19:41.333053+00:00",
+  "audit": {
+    "input_and_job_matches": {
+      "single": 64,
+      "comparison": 47,
+      "binary": 46
+    },
+    "jobs": {
+      "QUEUED": 204
+    },
+    "classification": {
+      "PROCESSING": 158
+    },
+    "classification_paths": 0,
+    "comparisons": {
+      "PROCESSING": 47
+    },
+    "binary": 46,
+    "binary_artifacts": 0,
+    "own": {
+      "200 PROCESSING": 64,
+      "202 PROCESSING": 47,
+      "200 QUEUED": 46
+    },
+    "other": {
+      "404": 157
+    },
+    "tested_accounts": 158
+  },
+  "submissions": {
+    "single": 64,
+    "comparison": 47,
+    "binary": 47
+  },
+  "job_versions": {
+    "32": 46,
+    "4": 158
+  },
+  "status_0_note": "HTTP client or JSON decoding error. No HTTP status recorded. The corresponding user had no queued task.",
+  "after_single_browser_retry": {
+    "retried_one_user": true,
+    "binary_matches_original_images": true,
+    "owners": 158,
+    "jobs": {
+      "QUEUED": 205
+    },
+    "job_count_mismatch": 0
+  },
+  "ui_checks": [
+    {
+      "time": "2026-12-21T13:22:24.543Z",
+      "type": "login-wait",
+      "buttons": [
+        [
+          "忘记密码？",
+          false,
+          false
+        ],
+        [
+          "登录",
+          true,
+          true
+        ],
+        [
+          "注册",
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "time": "2026-12-21T13:22:28.533Z",
+      "type": "login-wait",
+      "buttons": [
+        [
+          "忘记密码？",
+          false,
+          false
+        ],
+        [
+          "登录",
+          true,
+          true
+        ],
+        [
+          "注册",
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "time": "2026-12-21T13:22:35.532Z",
+      "type": "login-wait",
+      "buttons": [
+        [
+          "忘记密码？",
+          false,
+          false
+        ],
+        [
+          "登录",
+          true,
+          true
+        ],
+        [
+          "注册",
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "time": "2026-12-21T13:22:43.534Z",
+      "type": "database"
+    },
+    {
+      "time": "2026-12-21T13:22:47.096Z",
+      "type": "others",
+      "success": 157,
+      "errors": []
+    },
+    {
+      "time": "2026-12-21T13:22:47.898Z",
+      "type": "retry-reply",
+      "http": 202,
+      "task": true
+    },
+    {
+      "time": "2026-12-21T13:22:51.512Z",
+      "type": "retry-queue",
+      "buttons": [
+        [
+          "P",
+          false,
+          false
+        ],
+        [
+          "变化历史",
+          false,
+          false
+        ],
+        [
+          "",
+          true,
+          false
+        ],
+        [
+          "",
+          true,
+          false
+        ],
+        [
+          "",
+          true,
+          false
+        ],
+        [
+          "",
+          true,
+          false
+        ],
+        [
+          "开始检测",
+          true,
+          false
+        ]
+      ]
+    },
+    {
+      "time": "2026-12-21T13:22:54.847Z",
+      "type": "retry-refresh",
+      "buttons": [
+        [
+          "P",
+          false,
+          false
+        ],
+        [
+          "变化历史",
+          false,
+          false
+        ],
+        [
+          "",
+          true,
+          false
+        ],
+        [
+          "",
+          true,
+          false
+        ],
+        [
+          "",
+          true,
+          false
+        ],
+        [
+          "",
+          true,
+          false
+        ],
+        [
+          "开始检测",
+          true,
+          false
+        ]
+      ]
+    }
+  ],
+  "ui_checks_note": "Observed login still pending at 12 seconds and dashboard present at 20 seconds. Sample times are not the exact response time."
+}

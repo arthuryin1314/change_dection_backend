@@ -1,6 +1,6 @@
 # #74 双模式菜单和统一历史手动验收
 
-前端使用 `feature/74-change-modes-ui`，后端使用 `feature/74-unified-change-history`。前端的 `/api` 代理指向本机 8000 端口。业务环境从交付前检查开始。三种二值模型都要有已验证的生产版本，分类对比还需要一个可用的地物识别生产模型。
+原 #74 使用前端 `feature/74-change-modes-ui` 和后端 `feature/74-unified-change-history`。复验时使用待交付的前后端版本并记录两仓提交，[#54 系统验收](../evidence/spec-17/system-acceptance/README.md)列出了本次基准。前端的 `/api` 代理默认指向本机 8000 端口。业务环境从交付前检查开始。三种二值模型都要有已验证的生产版本，分类对比还需要一个可用的地物识别生产模型。
 
 ## 在业务环境做交付前检查
 
