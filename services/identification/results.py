@@ -12,11 +12,13 @@ from rasterio.errors import CRSError
 from rasterio.warp import transform_bounds
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from crud.model import legacy as crud_ml_models
 from crud.identification import results as crud_results
 from crud.image import records as crud_images
 from crud.inference import jobs as crud_jobs
+from crud.model import catalog as crud_catalog
+from crud.model import legacy as crud_ml_models
 from models.classification_results import ClassificationResult
+from models.system_models import SystemModel, SystemModelVersion
 from schemas.identification.status import FAILED, PROCESSING, SUCCEEDED
 from services.identification.errors import (
     IdentificationConflictError,
@@ -83,16 +85,71 @@ def _iso(value):
     return value.isoformat() if value is not None else None
 
 
-def _serialize_result(row: ClassificationResult, invalidated: bool) -> dict:
-    registry_model = row.source_snapshot is not None and "version_id" in row.source_snapshot["model"]
+def _registry_source_ids(row: ClassificationResult) -> tuple[int, int] | None:
+    if row.source_snapshot is None:
+        return None
+    model = row.source_snapshot["model"]
+    return (model["id"], model["version_id"]) if "version_id" in model else None
+
+
+async def _load_registry_source(
+    db: AsyncSession, row: ClassificationResult,
+) -> tuple[SystemModel | None, SystemModelVersion | None]:
+    reference = _registry_source_ids(row)
+    if reference is None:
+        return None, None
+    model_id, version_id = reference
+    version = await crud_catalog.get_version(db, version_id)
+    model = await crud_catalog.get_system_model(db, model_id)
+    return model, version
+
+
+def _serialize_source_for_user(
+    row: ClassificationResult, is_admin: bool, model: SystemModel | None, version: SystemModelVersion | None,
+) -> tuple[dict | None, bool]:
+    source = row.source_snapshot
+    model_available = row.source_model_id is not None
+    if source is None:
+        return None, model_available
+    model_snapshot = source["model"]
+    registry_model = "version_id" in model_snapshot
+    if registry_model:
+        model_available = (
+            model is not None and version is not None and model.production_version_id == version.id
+            and version.status == "AVAILABLE" and version.image_digest is not None
+        )
+    if not is_admin:
+        model_snapshot = {
+            key: value for key, value in model_snapshot.items() if key in ("id", "name", "version_id", "version")
+        }
+    elif registry_model:
+        # Older snapshots can omit identity fields. Fill them from the version saved with the result.
+        model_snapshot = dict(model_snapshot)
+        if version is not None:
+            for key in ("image_digest", "code_config_sha256", "weight_sha256", "package_sha256"):
+                if key not in model_snapshot:
+                    model_snapshot[key] = getattr(version, key)
+    else:
+        return source, model_available
+    return {"image": dict(source["image"]), "model": model_snapshot}, model_available
+
+
+def _serialize_result_for_user(
+    row: ClassificationResult, is_admin: bool, model: SystemModel | None, version: SystemModelVersion | None,
+    *, invalidated: bool = False,
+) -> dict:
+    source, model_available = _serialize_source_for_user(row, is_admin, model, version)
+    source_model_id = row.source_model_id
+    if source is not None and "version_id" in source["model"]:
+        source_model_id = source["model"]["id"]
     status = FAILED if invalidated else row.status
     data: dict[str, Any] = {
         "result_id": row.id,
         "status": status,
         "source_image_id": row.source_image_id,
-        "source_model_id": row.source_model_id,
-        "model_available": registry_model or row.source_model_id is not None,
-        "source": row.source_snapshot,
+        "source_model_id": source_model_id,
+        "model_available": model_available,
+        "source": source,
         "identity_sha256": row.identity_sha256,
         "image_content_sha256": row.image_content_sha256,
         "weight_content_sha256": row.weight_content_sha256,
@@ -118,30 +175,6 @@ def _serialize_result(row: ClassificationResult, invalidated: bool) -> dict:
             "resolution": row.resolution,
             "bounds": row.bounds,
         }
-    return data
-
-
-async def _serialize_result_for_user(
-    db: AsyncSession, row: ClassificationResult, is_admin: bool, *, invalidated: bool = False,
-) -> dict:
-    data = _serialize_result(row, invalidated)
-    if row.source_snapshot is not None and "version_id" in row.source_snapshot["model"]:
-        source = row.source_snapshot
-        model = dict(source["model"])
-        # Older queue results only saved version_id/version. Resolve that exact
-        # immutable version, never the model's current production identity.
-        version, logical_model = await crud_results.get_registry_source(db, model["version_id"], model["id"])
-        data["model_available"] = (
-            logical_model is not None and version is not None
-            and logical_model.production_version_id == version.id
-            and version.status == "AVAILABLE" and version.image_digest is not None
-        )
-        if version is not None:
-            for key in ("image_digest", "code_config_sha256", "weight_sha256", "package_sha256"):
-                if key not in model:
-                    model[key] = getattr(version, key)
-        data["source"] = {"image": dict(source["image"]), "model": model}
-        data["source_model_id"] = model["id"]
     if not is_admin:
         data.pop("weight_content_sha256")
         if data["area_failure_detail"] is not None:
@@ -149,11 +182,6 @@ async def _serialize_result_for_user(
         data["inference_parameters"] = {
             key: value for key, value in row.inference_parameters.items() if key != "package_sha256"
         }
-        if data["source"] is not None:
-            model = data["source"]["model"]
-            data["source"] = {"image": dict(data["source"]["image"]), "model": {
-                key: value for key, value in model.items() if key in ("id", "name", "version_id", "version")
-            }}
     return data
 
 
@@ -176,23 +204,28 @@ def _history_render_status(row: ClassificationResult) -> str:
     return "AVAILABLE"
 
 
-async def _serialize_history_item(db: AsyncSession, row: ClassificationResult, is_admin: bool) -> dict:
-    detail = await _serialize_result_for_user(db, row, is_admin)
-    return {
-        "result_id": row.id,
-        "model_available": detail["model_available"],
-        "source": detail["source"],
-        "completed_at": _iso(row.completed_at),
-        "area_status": row.area_status,
-    }
-
-
 async def list_history(db: AsyncSession, user_id: int, is_admin: bool, page: int, page_size: int) -> dict:
     rows, total = await crud_results.list_succeeded_history(
         db, user_id, offset=(page - 1) * page_size, limit=page_size,
     )
+    references = {reference for row in rows if (reference := _registry_source_ids(row)) is not None}
+    models, versions = await crud_catalog.get_models_and_versions(db, references)
+    items = []
+    for row in rows:
+        model, version = None, None
+        if (reference := _registry_source_ids(row)) is not None:
+            model_id, version_id = reference
+            model, version = models.get(model_id), versions.get(version_id)
+        source, model_available = _serialize_source_for_user(row, is_admin, model, version)
+        items.append({
+            "result_id": row.id,
+            "model_available": model_available,
+            "source": source,
+            "completed_at": _iso(row.completed_at),
+            "area_status": row.area_status,
+        })
     return {
-        "items": [await _serialize_history_item(db, row, is_admin) for row in rows],
+        "items": items,
         "total": total,
         "page": page,
         "page_size": page_size,
@@ -207,7 +240,8 @@ async def get_history(db: AsyncSession, result_id: str, user_id: int, is_admin: 
     )
     if row is None:
         raise IdentificationNotFoundError("历史记录不存在或无权访问")
-    data = await _serialize_result_for_user(db, row, is_admin)
+    model, version = await _load_registry_source(db, row)
+    data = _serialize_result_for_user(row, is_admin, model, version)
     data["crs_label"] = await asyncio.to_thread(_crs_label, row.crs)
     data["render_status"] = _history_render_status(row)
     data["render_grid"] = None
@@ -316,7 +350,8 @@ async def resolve_result(
         data["failure_detail"] = resolution.reason
     if resolution.status == SUCCEEDED:
         assert resolution.row is not None
-        data["result"] = await _serialize_result_for_user(db, resolution.row, is_admin)
+        model, version = await _load_registry_source(db, resolution.row)
+        data["result"] = _serialize_result_for_user(resolution.row, is_admin, model, version)
     return data
 
 
@@ -329,7 +364,8 @@ async def get_result(db: AsyncSession, result_id: str, user_id: int, is_admin: b
         await crud_results.invalidate_succeeded_result(db, result_id, user_id)
         await db.commit()
         invalidated = True
-    data = await _serialize_result_for_user(db, row, is_admin, invalidated=invalidated)
+    model, version = await _load_registry_source(db, row)
+    data = _serialize_result_for_user(row, is_admin, model, version, invalidated=invalidated)
     job = await crud_jobs.get_classification_job(db, result_id)
     if job is not None:
         data.update(task_status=job.status, failure=job.failure)

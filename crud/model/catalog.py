@@ -24,6 +24,19 @@ async def get_version(db: AsyncSession, version_id: int) -> SystemModelVersion |
     return await db.get(SystemModelVersion, version_id)
 
 
+async def get_models_and_versions(
+    db: AsyncSession, references: set[tuple[int, int]],
+) -> tuple[dict[int, SystemModel], dict[int, SystemModelVersion]]:
+    """Load catalog entries for the supplied (model_id, version_id) pairs."""
+    if not references:
+        return {}, {}
+    model_ids = {model_id for model_id, _ in references}
+    version_ids = {version_id for _, version_id in references}
+    versions = await db.scalars(select(SystemModelVersion).where(SystemModelVersion.id.in_(version_ids)))
+    models = await db.scalars(select(SystemModel).where(SystemModel.id.in_(model_ids)))
+    return {model.id: model for model in models}, {version.id: version for version in versions}
+
+
 async def update_model_metadata(db: AsyncSession, model_id: int, metadata: MLModelUpdateRequest) -> bool:
     model = await get_system_model(db, model_id)
     if model is None:

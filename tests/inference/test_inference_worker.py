@@ -118,6 +118,8 @@ def test_production_switch_keeps_history_pinned_and_never_enqueues_inference(inf
     assert after["completed_at"] == before["completed_at"]
     assert after["model_available"] is False
     assert listing["items"][0]["model_available"] is False
+    assert listing["items"][0]["source"] == before["source"]
+    assert after["render_status"] == "AVAILABLE"
     assert asyncio.run(consumer.run_once()) is False
 
 
@@ -127,15 +129,22 @@ def test_legacy_queue_history_resolves_exact_version_without_rewriting_snapshot(
     result_id = submit(env, model)
     assert asyncio.run(worker(env, Containers()).run_once())
     detail = env.client.get(f"/api/identification-results/history/{result_id}").json()["data"]
-    snapshot = detail["source"]
-    snapshot["model"] = {key: value for key, value in snapshot["model"].items()
-                         if key in ("id", "name", "version_id", "version")}
+    snapshot = {"image": detail["source"]["image"], "model": {
+        key: value for key, value in detail["source"]["model"].items() if key in ("id", "name", "version_id", "version")
+    }}
     with env.connection.cursor() as cursor:
         cursor.execute("UPDATE classification_results SET source_snapshot=%s WHERE id=%s", (json.dumps(snapshot), result_id))
         cursor.execute("UPDATE system_model_versions SET status='OFFLINE' WHERE id=%s", (model["version_id"],))
     restored = env.client.get(f"/api/identification-results/history/{result_id}").json()["data"]
+    listing = env.client.get("/api/identification-results/history").json()["data"]["items"]
+    assert restored["source"] == listing[0]["source"] == detail["source"]
     assert restored["source"]["model"]["image_digest"] == GPU_IMAGE
     assert restored["source"]["model"]["version_id"] == model["version_id"]
+    assert restored["model_available"] is False and listing[0]["model_available"] is False
+    env.user.is_admin = False
+    listing = env.client.get("/api/identification-results/history").json()["data"]["items"]
+    restored = env.client.get(f"/api/identification-results/history/{result_id}").json()["data"]
+    assert restored["source"] == listing[0]["source"] == snapshot
     with env.connection.cursor() as cursor:
         cursor.execute("SELECT source_snapshot FROM classification_results WHERE id=%s", (result_id,))
         assert cursor.fetchone()[0] == snapshot
@@ -852,6 +861,11 @@ def test_admin_switches_production_and_offlines_without_changing_history(product
     for key in ("source", "class_area_m2", "completed_at", "grid"):
         assert after[key] == before[key]
     assert after["model_available"] is False
+    listing = env.client.get("/api/identification-results/history").json()["data"]["items"]
+    assert {
+        item["result_id"]: (item["source"]["model"]["version_id"], item["model_available"])
+        for item in listing
+    } == {next_result: (second["version_id"], True), old_result: (first["version_id"], False)}
     model_path = f'/api/models/{first["model_id"]}'
     blocked = env.client.delete(model_path)
     assert blocked.status_code == 409, blocked.text

@@ -1,21 +1,23 @@
-"""Legacy rows remain readable and eligible for the existing startup recovery."""
+"""Identification results and history against isolated PostgreSQL."""
 
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
+import re
 from datetime import datetime, timedelta, timezone
 from threading import Event
 from uuid import uuid4
 
 import numpy as np
 import rasterio
+from sqlalchemy import event
 
 from services.identification.lifecycle import recover_expired_processing_results
 from services.identification.identity import ResultIdentity
 from services.image import storage
 from tests.support.postgres import POSTGRES_MARKS
-from tests.support.inference import Containers, pause_first_input_read, register, submit, worker
+from tests.support.inference import Containers, pause_first_input_read, register, submit, switch_owner, worker
 from schemas.model.classification import inference_parameters
 from utils.gis.classification_storage import RasterGrid, write_classification_result
 
@@ -78,6 +80,60 @@ def _seed_legacy_result(env, *, status):
              json.dumps([grid.transform.a, -grid.transform.e]), json.dumps(list(bounds))),
         )
     return result_id, model_id, weight
+
+
+def test_postgres_identification_history_bounds_model_queries_per_page(inference_env):
+    env = inference_env
+    model = register(env)
+    snapshot = {
+        "image": {"id": env.image_id, "name": "保存时影像"},
+        "model": {"id": model["model_id"], "name": "保存时模型", "version_id": model["version_id"], "version": "1.0.0"},
+    }
+    with env.connection.cursor() as cursor:
+        cursor.execute(
+            """
+            INSERT INTO classification_results (
+                id, user_id, source_image_id, source_snapshot, status, identity_sha256,
+                image_content_sha256, weight_content_sha256, inference_parameters,
+                classification_scheme_version, pipeline_version, grid_policy_version,
+                started_at, heartbeat_at, lease_owner, completed_at, created_at
+            )
+            SELECT lpad(i::text, 32, '0'), %s, %s, %s::json, 'SUCCEEDED', lpad(i::text, 64, '0'),
+                   repeat('a', 64), repeat('b', 64), '{}', 'land-cover-6/v1', 'fixture', 'native-v1',
+                   now(), now(), 'history-test', now(), now()
+            FROM generate_series(1, 8) AS pages(i)
+            """,
+            (env.user.id, env.image_id, json.dumps(snapshot)),
+        )
+
+    model_queries = []
+
+    def count_model_queries(conn, cursor, statement, parameters, context, executemany):
+        if re.search(r"\b(system_models|system_model_versions)\b", statement, re.IGNORECASE):
+            model_queries.append(statement)
+
+    engine = env.sessions.kw["bind"].sync_engine
+    event.listen(engine, "before_cursor_execute", count_model_queries)
+    try:
+        for page, size, expected in [(1, 1, [8]), (1, 8, list(range(8, 0, -1))), (2, 3, [5, 4, 3])]:
+            model_queries.clear()
+            response = env.client.get(f"{RESULTS}/history", params={"page": page, "page_size": size})
+            assert response.status_code == 200, response.text
+            data = response.json()["data"]
+            assert (data["page"], data["page_size"], data["total"]) == (page, size, 8)
+            assert [item["result_id"] for item in data["items"]] == [f"{index:032d}" for index in expected]
+            assert all(item["model_available"] for item in data["items"])
+            assert 0 < len(model_queries) <= 2, f"{size} 条记录发出了 {len(model_queries)} 次模型查询"
+        switch_owner(env)
+        for is_admin in (False, True):
+            env.user.is_admin = is_admin
+            model_queries.clear()
+            response = env.client.get(f"{RESULTS}/history")
+            assert response.status_code == 200, response.text
+            assert response.json()["data"] == {"items": [], "total": 0, "page": 1, "page_size": 20}
+            assert model_queries == []
+    finally:
+        event.remove(engine, "before_cursor_execute", count_model_queries)
 
 
 def test_postgres_resolve_scopes_legacy_identity_and_never_creates_results(inference_env):  # noqa: F811

@@ -7,7 +7,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from crud.history.succeeded import get_for_user, list_for_user
 from models.classification_results import ClassificationResult
 from models.inference_jobs import InferenceJob
-from models.system_models import SystemModel, SystemModelVersion
 from schemas.identification.status import FAILED, PROCESSING, SUCCEEDED
 from utils.gis.classification_area import validate_class_area_m2
 
@@ -81,14 +80,6 @@ async def get_latest_by_sources(
         .limit(1)
     )
     return result.scalar_one_or_none()
-
-
-async def get_registry_source(
-    db: AsyncSession, version_id: int, model_id: int,
-) -> tuple[SystemModelVersion | None, SystemModel | None]:
-    version = await db.get(SystemModelVersion, version_id)
-    model = await db.get(SystemModel, model_id)
-    return version, model
 
 
 async def lock_classification_staging(db: AsyncSession, user_id: int) -> None:
