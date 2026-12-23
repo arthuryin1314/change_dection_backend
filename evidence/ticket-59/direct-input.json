@@ -1,0 +1,62 @@
+{
+  "utc": "2026-12-23T13:10:51.220044+00:00",
+  "rasterio": "1.4.4",
+  "gdal": "3.10.3",
+  "inputs": {
+    "reference_classes": {
+      "path": "E:\\change_detection\\change_detection_backend\\.tmp\\p0-49-1797776805823\\before\\classes.tif",
+      "sha256": "61f1aa321676c042e0fb956980443e6b4ef94bb865938292de72b930520ffeb3",
+      "bytes": 15130057,
+      "sha256_seconds": 0.011309900000924245
+    },
+    "reference_valid_mask": {
+      "path": "E:\\change_detection\\change_detection_backend\\.tmp\\p0-49-1797776805823\\before\\valid_mask.tif",
+      "sha256": "5699155d604c398f377c39e8ae8f48b7e1f06a9f1a35ecf47f04628f14fd52d5",
+      "bytes": 724570,
+      "sha256_seconds": 0.0025499999974272214
+    },
+    "source_classes": {
+      "path": "E:\\change_detection\\change_detection_backend\\.tmp\\p0-49-1797776805823\\after\\classes.tif",
+      "sha256": "1b07c47eeec48a5193fb895f251361a4c9b8377d5387ea2c4a3a7c537174c8f1",
+      "bytes": 21784661,
+      "sha256_seconds": 0.015387599996756762
+    },
+    "source_valid_mask": {
+      "path": "E:\\change_detection\\change_detection_backend\\.tmp\\p0-49-1797776805823\\after\\valid_mask.tif",
+      "sha256": "a1d0f484597c3e85073ce5944b74e08494a33133d929d6e8b44d7b03bc5b8864",
+      "bytes": 1098888,
+      "sha256_seconds": 0.0029902000023867004
+    }
+  },
+  "resampling": "nearest_target_pixel_center",
+  "gdal_cache_bytes": 134217728,
+  "valid_pixels": 478801359,
+  "seconds": 23.894459399998595,
+  "grid": {
+    "width": 21141,
+    "height": 22649,
+    "crs": "EPSG:4528",
+    "transform": [
+      1.0,
+      0.0,
+      40591232.5,
+      0.0,
+      -1.0,
+      3565276.5
+    ]
+  },
+  "outputs": {
+    "classes.tif": {
+      "path": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\imagery\\2025-on-2024-grid\\classes.tif",
+      "sha256": "c5842866f8144c4d8b1fcbf7a15e99592bd7f37d86f44b80c7c821e1bc7b8ee8",
+      "bytes": 16228773,
+      "sha256_seconds": 0.010037899999588262
+    },
+    "valid_mask.tif": {
+      "path": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\imagery\\2025-on-2024-grid\\valid_mask.tif",
+      "sha256": "54186f7ffd6c8e5e2407d6c02fb748aaa17f0550ab8d5acc9b381a5f470829fd",
+      "bytes": 705700,
+      "sha256_seconds": 0.0018512999959057197
+    }
+  }
+}

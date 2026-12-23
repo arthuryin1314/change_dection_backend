@@ -1,0 +1,667 @@
+{
+  "utc": "2026-12-23T12:11:08.801262+00:00",
+  "rasterio": "1.4.4",
+  "gdal": "3.10.3",
+  "rasters": {
+    "2023-erhai-band4": {
+      "file": {
+        "path": "E:\\change_detection\\数据\\局科研数据\\test\\erhai20230601\\LC08_L2SP_131042_20230601_20230607_02_T1_SR_B4.TIF",
+        "sha256": "adc30699901f12dbb2454cd57e187f13ebf1b228b1c8736a4cb2776030080869",
+        "bytes": 91118907,
+        "sha256_seconds": 0.07329820000450127
+      },
+      "sidecars": [],
+      "grid": {
+        "width": 7581,
+        "height": 7731,
+        "crs": "EPSG:32647",
+        "crs_wkt": "PROJCS[\"WGS 84 / UTM zone 47N\",GEOGCS[\"WGS 84\",DATUM[\"WGS_1984\",SPHEROID[\"WGS 84\",6378137,298.257223563,AUTHORITY[\"EPSG\",\"7030\"]],AUTHORITY[\"EPSG\",\"6326\"]],PRIMEM[\"Greenwich\",0,AUTHORITY[\"EPSG\",\"8901\"]],UNIT[\"degree\",0.0174532925199433,AUTHORITY[\"EPSG\",\"9122\"]],AUTHORITY[\"EPSG\",\"4326\"]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",99],PARAMETER[\"scale_factor\",0.9996],PARAMETER[\"false_easting\",500000],PARAMETER[\"false_northing\",0],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH],AUTHORITY[\"EPSG\",\"32647\"]]",
+        "transform": [
+          30.0,
+          0.0,
+          524385.0,
+          0.0,
+          -30.0,
+          2991015.0
+        ],
+        "bounds": [
+          524385.0,
+          2759085.0,
+          751815.0,
+          2991015.0
+        ],
+        "resolution": [
+          30.0,
+          30.0
+        ]
+      },
+      "dtypes": [
+        "uint16"
+      ],
+      "nodata_by_band": [
+        0.0
+      ],
+      "block_shapes": [
+        [
+          256,
+          256
+        ]
+      ],
+      "overview_factors_by_band": [
+        [
+          2,
+          4,
+          8,
+          16,
+          32,
+          64
+        ]
+      ],
+      "mask": {
+        "method": "gdal_dataset_mask",
+        "flags_by_band": [
+          [
+            "nodata"
+          ]
+        ],
+        "valid_pixels": 40408696,
+        "invalid_pixels": 18200015,
+        "other_pixels": 0,
+        "scan_seconds": 0.5090149999959976
+      },
+      "elapsed_seconds": 0.6043256999982987
+    },
+    "2023-erhai-qa": {
+      "file": {
+        "path": "E:\\change_detection\\数据\\局科研数据\\test\\erhai20230601\\LC08_L2SP_131042_20230601_20230607_02_T1_QA_PIXEL.TIF",
+        "sha256": "1250ea59ced7fc6f7864de97efbfd557e2d615c323fcc060080c2b6f662edd8b",
+        "bytes": 1381272,
+        "sha256_seconds": 0.015851399999519344
+      },
+      "sidecars": [],
+      "grid": {
+        "width": 7581,
+        "height": 7731,
+        "crs": "EPSG:32647",
+        "crs_wkt": "PROJCS[\"WGS 84 / UTM zone 47N\",GEOGCS[\"WGS 84\",DATUM[\"WGS_1984\",SPHEROID[\"WGS 84\",6378137,298.257223563,AUTHORITY[\"EPSG\",\"7030\"]],AUTHORITY[\"EPSG\",\"6326\"]],PRIMEM[\"Greenwich\",0,AUTHORITY[\"EPSG\",\"8901\"]],UNIT[\"degree\",0.0174532925199433,AUTHORITY[\"EPSG\",\"9122\"]],AUTHORITY[\"EPSG\",\"4326\"]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",99],PARAMETER[\"scale_factor\",0.9996],PARAMETER[\"false_easting\",500000],PARAMETER[\"false_northing\",0],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH],AUTHORITY[\"EPSG\",\"32647\"]]",
+        "transform": [
+          30.0,
+          0.0,
+          524385.0,
+          0.0,
+          -30.0,
+          2991015.0
+        ],
+        "bounds": [
+          524385.0,
+          2759085.0,
+          751815.0,
+          2991015.0
+        ],
+        "resolution": [
+          30.0,
+          30.0
+        ]
+      },
+      "dtypes": [
+        "uint16"
+      ],
+      "nodata_by_band": [
+        null
+      ],
+      "block_shapes": [
+        [
+          256,
+          256
+        ]
+      ],
+      "overview_factors_by_band": [
+        [
+          2,
+          4,
+          8,
+          16,
+          32,
+          64
+        ]
+      ],
+      "mask": {
+        "method": "gdal_dataset_mask",
+        "flags_by_band": [
+          [
+            "all_valid"
+          ]
+        ],
+        "valid_pixels": 58608711,
+        "invalid_pixels": 0,
+        "other_pixels": 0,
+        "scan_seconds": 0.12526519999664742
+      },
+      "elapsed_seconds": 0.14410469999711495
+    },
+    "2024-original": {
+      "file": {
+        "path": "E:\\change_detection\\数据\\研究区影像.zip\\研究区影像\\2024_cut.tif",
+        "sha256": "f9c9e1c14fba564418be5b69d30a8f6ae124076aa15467eb4079b4caf120c0cc",
+        "bytes": 1445073721,
+        "sha256_seconds": 1.0651596000025165
+      },
+      "sidecars": [
+        {
+          "path": "E:\\change_detection\\数据\\研究区影像.zip\\研究区影像\\2024_cut.tif.ovr",
+          "sha256": "30663d72d28ad177e6ffedacdc46b1eb0d3a163e1078ad47d0854bd2224c9ceb",
+          "bytes": 378244345,
+          "sha256_seconds": 0.26614600000175415
+        }
+      ],
+      "grid": {
+        "width": 21141,
+        "height": 22649,
+        "crs": "PROJCS[\"CGCS2000 / 3-degree Gauss-Kruger zone 40\",GEOGCS[\"China Geodetic Coordinate System 2000\",DATUM[\"China_2000\",SPHEROID[\"CGCS2000\",6378137,298.257222101004,AUTHORITY[\"EPSG\",\"1024\"]],AUTHORITY[\"EPSG\",\"1043\"]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433,AUTHORITY[\"EPSG\",\"9122\"]],AUTHORITY[\"EPSG\",\"4490\"]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",120],PARAMETER[\"scale_factor\",1],PARAMETER[\"false_easting\",40500000],PARAMETER[\"false_northing\",0],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH],AUTHORITY[\"EPSG\",\"4528\"]]",
+        "crs_wkt": "PROJCS[\"CGCS2000 / 3-degree Gauss-Kruger zone 40\",GEOGCS[\"China Geodetic Coordinate System 2000\",DATUM[\"China_2000\",SPHEROID[\"CGCS2000\",6378137,298.257222101004,AUTHORITY[\"EPSG\",\"1024\"]],AUTHORITY[\"EPSG\",\"1043\"]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433,AUTHORITY[\"EPSG\",\"9122\"]],AUTHORITY[\"EPSG\",\"4490\"]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",120],PARAMETER[\"scale_factor\",1],PARAMETER[\"false_easting\",40500000],PARAMETER[\"false_northing\",0],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH],AUTHORITY[\"EPSG\",\"4528\"]]",
+        "transform": [
+          1.0,
+          0.0,
+          40591232.5,
+          0.0,
+          -1.0,
+          3565276.5
+        ],
+        "bounds": [
+          40591232.5,
+          3542627.5,
+          40612373.5,
+          3565276.5
+        ],
+        "resolution": [
+          1.0,
+          1.0
+        ]
+      },
+      "dtypes": [
+        "uint8",
+        "uint8",
+        "uint8"
+      ],
+      "nodata_by_band": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "block_shapes": [
+        [
+          128,
+          128
+        ],
+        [
+          128,
+          128
+        ],
+        [
+          128,
+          128
+        ]
+      ],
+      "overview_factors_by_band": [
+        [
+          2,
+          4,
+          8,
+          16,
+          32,
+          64,
+          127
+        ],
+        [
+          2,
+          4,
+          8,
+          16,
+          32,
+          64,
+          127
+        ],
+        [
+          2,
+          4,
+          8,
+          16,
+          32,
+          64,
+          127
+        ]
+      ],
+      "mask": {
+        "method": "gdal_dataset_mask",
+        "flags_by_band": [
+          [
+            "nodata"
+          ],
+          [
+            "nodata"
+          ],
+          [
+            "nodata"
+          ]
+        ],
+        "valid_pixels": 478778720,
+        "invalid_pixels": 43789,
+        "other_pixels": 0,
+        "scan_seconds": 2.9483525000032387
+      },
+      "elapsed_seconds": 4.295637399998668
+    },
+    "2025-original": {
+      "file": {
+        "path": "E:\\change_detection\\数据\\研究区影像.zip\\研究区影像\\2025_cut.tif",
+        "sha256": "b8782ac548e55076bb693f0b219b8811f091de5d28321dc834706c57e049cb31",
+        "bytes": 2261866770,
+        "sha256_seconds": 1.3774864000006346
+      },
+      "sidecars": [
+        {
+          "path": "E:\\change_detection\\数据\\研究区影像.zip\\研究区影像\\2025_cut.tif.ovr",
+          "sha256": "736c3cbaddc13f6a4592092e2e9692947286ac7a9ec176765d085fe76605801d",
+          "bytes": 414149495,
+          "sha256_seconds": 0.2515977000002749
+        }
+      ],
+      "grid": {
+        "width": 26426,
+        "height": 28311,
+        "crs": "PROJCS[\"CGCS2000 / 3-degree Gauss-Kruger zone 40\",GEOGCS[\"China Geodetic Coordinate System 2000\",DATUM[\"China_2000\",SPHEROID[\"CGCS2000\",6378137,298.257222101004,AUTHORITY[\"EPSG\",\"1024\"]],AUTHORITY[\"EPSG\",\"1043\"]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433,AUTHORITY[\"EPSG\",\"9122\"]],AUTHORITY[\"EPSG\",\"4490\"]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",120],PARAMETER[\"scale_factor\",1],PARAMETER[\"false_easting\",40500000],PARAMETER[\"false_northing\",0],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH],AUTHORITY[\"EPSG\",\"4528\"]]",
+        "crs_wkt": "PROJCS[\"CGCS2000 / 3-degree Gauss-Kruger zone 40\",GEOGCS[\"China Geodetic Coordinate System 2000\",DATUM[\"China_2000\",SPHEROID[\"CGCS2000\",6378137,298.257222101004,AUTHORITY[\"EPSG\",\"1024\"]],AUTHORITY[\"EPSG\",\"1043\"]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433,AUTHORITY[\"EPSG\",\"9122\"]],AUTHORITY[\"EPSG\",\"4490\"]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",120],PARAMETER[\"scale_factor\",1],PARAMETER[\"false_easting\",40500000],PARAMETER[\"false_northing\",0],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH],AUTHORITY[\"EPSG\",\"4528\"]]",
+        "transform": [
+          0.7999999999998872,
+          0.0,
+          40591232.800000004,
+          0.0,
+          -0.7999999999998947,
+          3565276.799999997
+        ],
+        "bounds": [
+          40591232.800000004,
+          3542628.0,
+          40612373.6,
+          3565276.799999997
+        ],
+        "resolution": [
+          0.7999999999998872,
+          0.7999999999998947
+        ]
+      },
+      "dtypes": [
+        "uint8",
+        "uint8",
+        "uint8"
+      ],
+      "nodata_by_band": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "block_shapes": [
+        [
+          128,
+          128
+        ],
+        [
+          128,
+          128
+        ],
+        [
+          128,
+          128
+        ]
+      ],
+      "overview_factors_by_band": [
+        [
+          2,
+          4,
+          8,
+          16,
+          32
+        ],
+        [
+          2,
+          4,
+          8,
+          16,
+          32
+        ],
+        [
+          2,
+          4,
+          8,
+          16,
+          32
+        ]
+      ],
+      "mask": {
+        "method": "gdal_dataset_mask",
+        "flags_by_band": [
+          [
+            "nodata"
+          ],
+          [
+            "nodata"
+          ],
+          [
+            "nodata"
+          ]
+        ],
+        "valid_pixels": 748146472,
+        "invalid_pixels": 14,
+        "other_pixels": 0,
+        "scan_seconds": 3.1150076999983867
+      },
+      "elapsed_seconds": 4.752783700001601
+    },
+    "2024-classification": {
+      "file": {
+        "path": "E:\\change_detection\\change_detection_backend\\.tmp\\p0-49-1797776805823\\before\\classes.tif",
+        "sha256": "61f1aa321676c042e0fb956980443e6b4ef94bb865938292de72b930520ffeb3",
+        "bytes": 15130057,
+        "sha256_seconds": 0.015238899999530986
+      },
+      "sidecars": [],
+      "grid": {
+        "width": 21141,
+        "height": 22649,
+        "crs": "EPSG:4528",
+        "crs_wkt": "PROJCS[\"CGCS2000 / 3-degree Gauss-Kruger zone 40\",GEOGCS[\"China Geodetic Coordinate System 2000\",DATUM[\"China_2000\",SPHEROID[\"CGCS2000\",6378137,298.257222101,AUTHORITY[\"EPSG\",\"1024\"]],AUTHORITY[\"EPSG\",\"1043\"]],PRIMEM[\"Greenwich\",0,AUTHORITY[\"EPSG\",\"8901\"]],UNIT[\"degree\",0.0174532925199433,AUTHORITY[\"EPSG\",\"9122\"]],AUTHORITY[\"EPSG\",\"4490\"]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",120],PARAMETER[\"scale_factor\",1],PARAMETER[\"false_easting\",40500000],PARAMETER[\"false_northing\",0],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Northing\",NORTH],AXIS[\"Easting\",EAST],AUTHORITY[\"EPSG\",\"4528\"]]",
+        "transform": [
+          1.0,
+          0.0,
+          40591232.5,
+          0.0,
+          -1.0,
+          3565276.5
+        ],
+        "bounds": [
+          40591232.5,
+          3542627.5,
+          40612373.5,
+          3565276.5
+        ],
+        "resolution": [
+          1.0,
+          1.0
+        ]
+      },
+      "dtypes": [
+        "uint8"
+      ],
+      "nodata_by_band": [
+        null
+      ],
+      "block_shapes": [
+        [
+          256,
+          256
+        ]
+      ],
+      "overview_factors_by_band": [
+        []
+      ],
+      "mask": {
+        "method": "gdal_dataset_mask",
+        "flags_by_band": [
+          [
+            "all_valid"
+          ]
+        ],
+        "valid_pixels": 478822509,
+        "invalid_pixels": 0,
+        "other_pixels": 0,
+        "scan_seconds": 0.6998319000049378
+      },
+      "elapsed_seconds": 0.7182007000010344
+    },
+    "2025-classification": {
+      "file": {
+        "path": "E:\\change_detection\\change_detection_backend\\.tmp\\p0-49-1797776805823\\after\\classes.tif",
+        "sha256": "1b07c47eeec48a5193fb895f251361a4c9b8377d5387ea2c4a3a7c537174c8f1",
+        "bytes": 21784661,
+        "sha256_seconds": 0.023245500000484753
+      },
+      "sidecars": [],
+      "grid": {
+        "width": 26426,
+        "height": 28311,
+        "crs": "EPSG:4528",
+        "crs_wkt": "PROJCS[\"CGCS2000 / 3-degree Gauss-Kruger zone 40\",GEOGCS[\"China Geodetic Coordinate System 2000\",DATUM[\"China_2000\",SPHEROID[\"CGCS2000\",6378137,298.257222101,AUTHORITY[\"EPSG\",\"1024\"]],AUTHORITY[\"EPSG\",\"1043\"]],PRIMEM[\"Greenwich\",0,AUTHORITY[\"EPSG\",\"8901\"]],UNIT[\"degree\",0.0174532925199433,AUTHORITY[\"EPSG\",\"9122\"]],AUTHORITY[\"EPSG\",\"4490\"]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",120],PARAMETER[\"scale_factor\",1],PARAMETER[\"false_easting\",40500000],PARAMETER[\"false_northing\",0],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Northing\",NORTH],AXIS[\"Easting\",EAST],AUTHORITY[\"EPSG\",\"4528\"]]",
+        "transform": [
+          0.7999999999998872,
+          0.0,
+          40591232.800000004,
+          0.0,
+          -0.7999999999998947,
+          3565276.799999997
+        ],
+        "bounds": [
+          40591232.800000004,
+          3542628.0,
+          40612373.6,
+          3565276.799999997
+        ],
+        "resolution": [
+          0.7999999999998872,
+          0.7999999999998947
+        ]
+      },
+      "dtypes": [
+        "uint8"
+      ],
+      "nodata_by_band": [
+        null
+      ],
+      "block_shapes": [
+        [
+          256,
+          256
+        ]
+      ],
+      "overview_factors_by_band": [
+        []
+      ],
+      "mask": {
+        "method": "gdal_dataset_mask",
+        "flags_by_band": [
+          [
+            "all_valid"
+          ]
+        ],
+        "valid_pixels": 748146486,
+        "invalid_pixels": 0,
+        "other_pixels": 0,
+        "scan_seconds": 1.1634244000015315
+      },
+      "elapsed_seconds": 1.189275099997758
+    },
+    "lcd-net-binary": {
+      "file": {
+        "path": "E:\\change_detection\\change_detection_backend\\.tmp\\ticket74-crs\\history-result.tif",
+        "sha256": "b18ab4ac7aa0092259f3a4e5f0a229fe618ad5aa5c12966a174265baef45e785",
+        "bytes": 478958825,
+        "sha256_seconds": 0.33487619999505114
+      },
+      "sidecars": [],
+      "grid": {
+        "width": 21141,
+        "height": 22649,
+        "crs": "EPSG:4528",
+        "crs_wkt": "PROJCS[\"CGCS2000 / 3-degree Gauss-Kruger zone 40\",GEOGCS[\"China Geodetic Coordinate System 2000\",DATUM[\"China_2000\",SPHEROID[\"CGCS2000\",6378137,298.257222101,AUTHORITY[\"EPSG\",\"1024\"]],AUTHORITY[\"EPSG\",\"1043\"]],PRIMEM[\"Greenwich\",0,AUTHORITY[\"EPSG\",\"8901\"]],UNIT[\"degree\",0.0174532925199433,AUTHORITY[\"EPSG\",\"9122\"]],AUTHORITY[\"EPSG\",\"4490\"]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",120],PARAMETER[\"scale_factor\",1],PARAMETER[\"false_easting\",40500000],PARAMETER[\"false_northing\",0],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Northing\",NORTH],AXIS[\"Easting\",EAST],AUTHORITY[\"EPSG\",\"4528\"]]",
+        "transform": [
+          1.0,
+          0.0,
+          40591232.5,
+          0.0,
+          -1.0,
+          3565276.5
+        ],
+        "bounds": [
+          40591232.5,
+          3542627.5,
+          40612373.5,
+          3565276.5
+        ],
+        "resolution": [
+          1.0,
+          1.0
+        ]
+      },
+      "dtypes": [
+        "uint8"
+      ],
+      "nodata_by_band": [
+        255.0
+      ],
+      "block_shapes": [
+        [
+          1,
+          21141
+        ]
+      ],
+      "overview_factors_by_band": [
+        []
+      ],
+      "mask": {
+        "method": "gdal_dataset_mask",
+        "flags_by_band": [
+          [
+            "nodata"
+          ]
+        ],
+        "valid_pixels": 478778711,
+        "invalid_pixels": 43798,
+        "other_pixels": 0,
+        "scan_seconds": 1.2710011000017403
+      },
+      "elapsed_seconds": 1.6088490999973146
+    },
+    "2024-valid": {
+      "file": {
+        "path": "E:\\change_detection\\change_detection_backend\\.tmp\\p0-49-1797776805823\\before\\valid_mask.tif",
+        "sha256": "5699155d604c398f377c39e8ae8f48b7e1f06a9f1a35ecf47f04628f14fd52d5",
+        "bytes": 724570,
+        "sha256_seconds": 0.00941410000086762
+      },
+      "sidecars": [],
+      "grid": {
+        "width": 21141,
+        "height": 22649,
+        "crs": "EPSG:4528",
+        "crs_wkt": "PROJCS[\"CGCS2000 / 3-degree Gauss-Kruger zone 40\",GEOGCS[\"China Geodetic Coordinate System 2000\",DATUM[\"China_2000\",SPHEROID[\"CGCS2000\",6378137,298.257222101,AUTHORITY[\"EPSG\",\"1024\"]],AUTHORITY[\"EPSG\",\"1043\"]],PRIMEM[\"Greenwich\",0,AUTHORITY[\"EPSG\",\"8901\"]],UNIT[\"degree\",0.0174532925199433,AUTHORITY[\"EPSG\",\"9122\"]],AUTHORITY[\"EPSG\",\"4490\"]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",120],PARAMETER[\"scale_factor\",1],PARAMETER[\"false_easting\",40500000],PARAMETER[\"false_northing\",0],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Northing\",NORTH],AXIS[\"Easting\",EAST],AUTHORITY[\"EPSG\",\"4528\"]]",
+        "transform": [
+          1.0,
+          0.0,
+          40591232.5,
+          0.0,
+          -1.0,
+          3565276.5
+        ],
+        "bounds": [
+          40591232.5,
+          3542627.5,
+          40612373.5,
+          3565276.5
+        ],
+        "resolution": [
+          1.0,
+          1.0
+        ]
+      },
+      "dtypes": [
+        "uint8"
+      ],
+      "nodata_by_band": [
+        null
+      ],
+      "block_shapes": [
+        [
+          256,
+          256
+        ]
+      ],
+      "overview_factors_by_band": [
+        []
+      ],
+      "mask": {
+        "method": "binary_0_1",
+        "flags_by_band": [
+          [
+            "all_valid"
+          ]
+        ],
+        "valid_pixels": 478778720,
+        "invalid_pixels": 43789,
+        "other_pixels": 0,
+        "scan_seconds": 1.1130551000023843
+      },
+      "elapsed_seconds": 1.124996500002453
+    },
+    "2025-valid": {
+      "file": {
+        "path": "E:\\change_detection\\change_detection_backend\\.tmp\\p0-49-1797776805823\\after\\valid_mask.tif",
+        "sha256": "a1d0f484597c3e85073ce5944b74e08494a33133d929d6e8b44d7b03bc5b8864",
+        "bytes": 1098888,
+        "sha256_seconds": 0.009717499997350387
+      },
+      "sidecars": [],
+      "grid": {
+        "width": 26426,
+        "height": 28311,
+        "crs": "EPSG:4528",
+        "crs_wkt": "PROJCS[\"CGCS2000 / 3-degree Gauss-Kruger zone 40\",GEOGCS[\"China Geodetic Coordinate System 2000\",DATUM[\"China_2000\",SPHEROID[\"CGCS2000\",6378137,298.257222101,AUTHORITY[\"EPSG\",\"1024\"]],AUTHORITY[\"EPSG\",\"1043\"]],PRIMEM[\"Greenwich\",0,AUTHORITY[\"EPSG\",\"8901\"]],UNIT[\"degree\",0.0174532925199433,AUTHORITY[\"EPSG\",\"9122\"]],AUTHORITY[\"EPSG\",\"4490\"]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",120],PARAMETER[\"scale_factor\",1],PARAMETER[\"false_easting\",40500000],PARAMETER[\"false_northing\",0],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Northing\",NORTH],AXIS[\"Easting\",EAST],AUTHORITY[\"EPSG\",\"4528\"]]",
+        "transform": [
+          0.7999999999998872,
+          0.0,
+          40591232.800000004,
+          0.0,
+          -0.7999999999998947,
+          3565276.799999997
+        ],
+        "bounds": [
+          40591232.800000004,
+          3542628.0,
+          40612373.6,
+          3565276.799999997
+        ],
+        "resolution": [
+          0.7999999999998872,
+          0.7999999999998947
+        ]
+      },
+      "dtypes": [
+        "uint8"
+      ],
+      "nodata_by_band": [
+        null
+      ],
+      "block_shapes": [
+        [
+          256,
+          256
+        ]
+      ],
+      "overview_factors_by_band": [
+        []
+      ],
+      "mask": {
+        "method": "binary_0_1",
+        "flags_by_band": [
+          [
+            "all_valid"
+          ]
+        ],
+        "valid_pixels": 748146472,
+        "invalid_pixels": 14,
+        "other_pixels": 0,
+        "scan_seconds": 1.7413807999982964
+      },
+      "elapsed_seconds": 1.7540426999985357
+    }
+  },
+  "errors": {}
+}

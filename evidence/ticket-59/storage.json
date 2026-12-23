@@ -1,0 +1,126 @@
+{
+  "utc": "2026-12-23T13:00:35.1683598Z",
+  "volume": "E",
+  "freeBytes": 10891759616,
+  "source": "2025_cut.tif",
+  "sourceBytes": 2261866770,
+  "bufferBytes": 8388608,
+  "readMode": "sequential cached filesystem",
+  "writeMode": "sequential WriteThrough, Flush(true), DeleteOnClose",
+  "runs": [
+    {
+      "writeMiBps": 2252.41218565016,
+      "writeSeconds": 0.9576774,
+      "readSeconds": 0.2689055,
+      "bytes": 2261866770,
+      "elapsedSeconds": 1.2361323,
+      "blocks": [
+        {
+          "readMs": 33.4353,
+          "cumulativeBytes": 268435456,
+          "writeMs": 112.0905
+        },
+        {
+          "readMs": 62.2922,
+          "cumulativeBytes": 536870912,
+          "writeMs": 220.7975
+        },
+        {
+          "readMs": 94.7004,
+          "cumulativeBytes": 805306368,
+          "writeMs": 336.0399
+        },
+        {
+          "readMs": 132.1291,
+          "cumulativeBytes": 1073741824,
+          "writeMs": 455.2816
+        },
+        {
+          "readMs": 167.9274,
+          "cumulativeBytes": 1342177280,
+          "writeMs": 575.3529
+        },
+        {
+          "readMs": 199.3543,
+          "cumulativeBytes": 1610612736,
+          "writeMs": 688.4584
+        },
+        {
+          "readMs": 228.1232,
+          "cumulativeBytes": 1879048192,
+          "writeMs": 799.0044
+        },
+        {
+          "readMs": 256.0678,
+          "cumulativeBytes": 2147483648,
+          "writeMs": 907.0353
+        },
+        {
+          "readMs": 268.9055,
+          "cumulativeBytes": 2261866770,
+          "writeMs": 955.4713
+        }
+      ],
+      "copyMiBps": 1745.0270053470513,
+      "readMiBps": 8021.718580251288,
+      "round": 1
+    },
+    {
+      "writeMiBps": 2255.2135486534826,
+      "writeSeconds": 0.9564878,
+      "readSeconds": 0.2721852,
+      "bytes": 2261866770,
+      "elapsedSeconds": 1.2315848,
+      "blocks": [
+        {
+          "readMs": 31.7042,
+          "cumulativeBytes": 268435456,
+          "writeMs": 113.9025
+        },
+        {
+          "readMs": 64.9263,
+          "cumulativeBytes": 536870912,
+          "writeMs": 228.2164
+        },
+        {
+          "readMs": 93.5115,
+          "cumulativeBytes": 805306368,
+          "writeMs": 335.2178
+        },
+        {
+          "readMs": 125.0008,
+          "cumulativeBytes": 1073741824,
+          "writeMs": 448.2724
+        },
+        {
+          "readMs": 156.735,
+          "cumulativeBytes": 1342177280,
+          "writeMs": 560.8354
+        },
+        {
+          "readMs": 191.3292,
+          "cumulativeBytes": 1610612736,
+          "writeMs": 680.0735
+        },
+        {
+          "readMs": 223.8795,
+          "cumulativeBytes": 1879048192,
+          "writeMs": 792.3623
+        },
+        {
+          "readMs": 259.6524,
+          "cumulativeBytes": 2147483648,
+          "writeMs": 909.6313
+        },
+        {
+          "readMs": 272.1852,
+          "cumulativeBytes": 2261866770,
+          "writeMs": 956.0528
+        }
+      ],
+      "copyMiBps": 1751.470337797091,
+      "readMiBps": 7925.060751582976,
+      "round": 2
+    }
+  ]
+}

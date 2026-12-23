@@ -1,0 +1,31 @@
+{
+  "utc": "2026-12-23T13:15:00.196671+00:00",
+  "rasterio": "1.4.4",
+  "gdal": "3.10.3",
+  "pair": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\imagery\\warped-pair.json",
+  "errors": {},
+  "zip": {
+    "file": {
+      "path": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\imagery\\warped-downloads\\change-result-1.zip",
+      "sha256": "98a4f2e11eaf496b55adfb797d754c0f1605b50fdabcb6a5ec90630a9193d907",
+      "bytes": 28032532,
+      "sha256_seconds": 0.01728039999579778
+    },
+    "members": [
+      "transition.tif",
+      "visualization.png",
+      "legend.json"
+    ],
+    "seconds": 0.6264494999995804
+  },
+  "vector": {
+    "file": {
+      "path": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\imagery\\warped-downloads\\classification-change.gpkg",
+      "sha256": "46f189aa02eb0dc317af847e355799e15b5affca7e8dcc018a005e5bca79186e",
+      "bytes": 966504448,
+      "sha256_seconds": 0.5633556000029785
+    },
+    "features": 1584589,
+    "seconds": 132.55667579999863
+  }
+}

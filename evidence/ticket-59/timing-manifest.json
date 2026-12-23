@@ -1,0 +1,39 @@
+{
+  "frontend": "b526793104fce6c782e7d6ffcdc712fcde25024a",
+  "backend": "c8f90b9d8e264bff1271f567bc3ea72b283d9f94",
+  "frontendDistIndexSha256": "bd2cdfaf0c714a15c6f4a01e03e1a6dd9a12efb6c4cf9d10b30822c263a2e0fa",
+  "host": "Windows 11 / Ryzen 7 9700X / 16 logical CPUs",
+  "network": "loopback Chrome to Vite to one FastAPI; local PostgreSQL",
+  "chrome": "159.0.8154.112",
+  "playwright": "1.62.1",
+  "node": "24.13.1",
+  "vite": "7.3.1",
+  "webPython": "3.11.17",
+  "postgres": "15.13",
+  "postgis": "3.5.2",
+  "sqlalchemy": "2.1.6",
+  "pool": "10 + 20 overflow with pre-ping",
+  "cache": "new disposable DB, isolated asset dir, fresh Chrome and contexts, same browser routing/cache disabled, warm-uncontrolled operating-system filesystem cache",
+  "geoserver": "not contacted; external basemap tiles blocked identically",
+  "inference": "A1 synthetic container and same model version, real queue worker for small and history, whole real acceptance with queue consumer held",
+  "loginInput": "isolated real password validation, each account owns independently named generated 64x64 image records",
+  "smallInput": "generated deterministic 64x64 GeoTIFF for each account",
+  "wholeInput": [
+    {
+      "path": "E:\\change_detection\\数据\\研究区影像.zip\\研究区影像\\2024_cut.tif",
+      "sha256": "f9c9e1c14fba564418be5b69d30a8f6ae124076aa15467eb4079b4caf120c0cc",
+      "bytes": 1445073721,
+      "sha256_seconds": 1.0651596000025165
+    },
+    {
+      "path": "E:\\change_detection\\数据\\研究区影像.zip\\研究区影像\\2025_cut.tif",
+      "sha256": "b8782ac548e55076bb693f0b219b8811f091de5d28321dc834706c57e049cb31",
+      "bytes": 2261866770,
+      "sha256_seconds": 1.3774864000006346
+    }
+  ],
+  "historyInput": "precreated per-account result from 64x64 GeoTIFFs",
+  "timing": "same lightweight endpoint proof, on additionally browser route tracing and service stage log",
+  "timeoutMs": 90000,
+  "wholeTimeoutMs": 180000
+}

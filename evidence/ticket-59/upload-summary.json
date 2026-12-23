@@ -1,0 +1,1031 @@
+{
+  "frozenFrontend": "b526793104fce6c782e7d6ffcdc712fcde25024a",
+  "frozenBackendBusiness": "c8f90b9d8e264bff1271f567bc3ea72b283d9f94",
+  "geoServerVersion": "2.28.2",
+  "proxy": "loopback Vite over one FastAPI instance on Windows",
+  "concurrentUsers": 1,
+  "cache": "one sequential source verification read before each arm",
+  "reference": "tests/benchmark/baseline/upload/run.mjs",
+  "businessTargets": {
+    "businessToDirectPercentMin": 80,
+    "identificationAfterReceiveMsMax": 5000,
+    "mapAfterReceiveMsMax": 30000
+  },
+  "initialAttempts": [
+    {
+      "round": "upload-2024-01",
+      "runId": "ea1da51255ec4a4883d658c43aa0cff4",
+      "input": {
+        "image": "2024_cut.tif",
+        "bytes": 1445073721,
+        "sha256": "f9c9e1c14fba564418be5b69d30a8f6ae124076aa15467eb4079b4caf120c0cc",
+        "adjacentOverviewBytes": 378244345,
+        "boundary": [
+          {
+            "name": "3206122024xq.shp",
+            "bytes": 767596
+          },
+          {
+            "name": "3206122024xq.dbf",
+            "bytes": 6656
+          },
+          {
+            "name": "3206122024xq.prj",
+            "bytes": 439
+          }
+        ],
+        "imageName": "A2-2024_cut.tif",
+        "captureDate": "2024-01-01",
+        "resolution": 1
+      },
+      "order": [
+        "business",
+        "direct"
+      ],
+      "browser": "159.0.8154.112",
+      "status": "unverified",
+      "warnings": [
+        {
+          "mode": "direct",
+          "reason": "clock_uncertainty_or_drift"
+        },
+        {
+          "mode": "business",
+          "reason": "resource_samples_missing_or_driver_saturation"
+        },
+        {
+          "mode": "direct",
+          "reason": "resource_samples_missing_or_driver_saturation"
+        }
+      ],
+      "resources": {
+        "business": {
+          "driver": {
+            "complete": true,
+            "saturated": true,
+            "flags": [
+              "process_cpu"
+            ],
+            "peakHostCpuPercent": 72.2,
+            "peakChromeCpuPercent": 319.8
+          },
+          "server": {
+            "complete": true,
+            "saturated": false,
+            "flags": [],
+            "peakHostCpuPercent": 70.7,
+            "peakChromeCpuPercent": 0
+          }
+        },
+        "direct": {
+          "driver": {
+            "complete": true,
+            "saturated": true,
+            "flags": [
+              "process_cpu"
+            ],
+            "peakHostCpuPercent": 33.5,
+            "peakChromeCpuPercent": 155.9
+          },
+          "server": {
+            "complete": true,
+            "saturated": false,
+            "flags": [],
+            "peakHostCpuPercent": 33.5,
+            "peakChromeCpuPercent": 0
+          }
+        }
+      },
+      "error": null,
+      "transfers": {
+        "business": {
+          "chunkCount": 138,
+          "finalChunkOffsetMs": 24076.910888671875,
+          "firstChunkSentOffsetMs": null,
+          "firstChunkToFinalChunkMs": null,
+          "allDataReceivedOffsetMs": 24100.38330078125,
+          "receiptOffsetMs": 27172.342041015625,
+          "storedIdentityMatches": true,
+          "mapAfterReceiveMs": 5586.516845703125,
+          "mapAfterClickMs": 29686.900146484375,
+          "identificationAfterReceiveMs": 5557.85693359375,
+          "identificationAfterClickMs": 29658.240234375
+        },
+        "direct": {
+          "bytes": null,
+          "transferMs": null,
+          "storedIdentityMatches": false
+        },
+        "businessToDirectPercent": null
+      },
+      "businessReceiptStatus": 200,
+      "businessRequestIssues": [
+        {
+          "id": "ea1da51255ec4a4883d658c43aa0cff4/u001/upload/1/23",
+          "method": "PUT",
+          "path": "/api/images/uploads/22c949aeffa44ef0916c57123a812b50/chunks/21",
+          "status": null,
+          "failure": "net::ERR_CONNECTION_TIMED_OUT"
+        },
+        {
+          "id": "ea1da51255ec4a4883d658c43aa0cff4/u001/upload/1/58",
+          "method": "PUT",
+          "path": "/api/images/uploads/22c949aeffa44ef0916c57123a812b50/chunks/55",
+          "status": null,
+          "failure": "net::ERR_CONNECTION_TIMED_OUT"
+        },
+        {
+          "id": "ea1da51255ec4a4883d658c43aa0cff4/u001/upload/1/85",
+          "method": "PUT",
+          "path": "/api/images/uploads/22c949aeffa44ef0916c57123a812b50/chunks/81",
+          "status": null,
+          "failure": "net::ERR_CONNECTION_TIMED_OUT"
+        }
+      ],
+      "identification": {
+        "status": 202,
+        "resultId": "5393fcaede11474fa7b0863d4e74e8cc",
+        "readyEpochMs": 1798030918901.1401
+      },
+      "map": {
+        "clickedEpochMs": 1798030916797.2,
+        "url": "http://127.0.0.1:5260/geoserver/a2_ea1da51255ec4a4883d658c43aa0cff4/wms?REQUEST=GetMap&SERVICE=WMS&VERSION=1.3.0&FORMAT=image%2Fpng&STYLES=&TRANSPARENT=true&LAYERS=a2_ea1da51255ec4a4883d658c43aa0cff4%3A320612_A2-2024_cut.tif_3_2cd49eb426624f45a8b93b57ea8ba5f2&TILED=true&WIDTH=256&HEIGHT=256&CRS=EPSG%3A3857&BBOX=12523442.714243278%2C2504688.542848654%2C15028131.257091934%2C5009377.08569731",
+        "drawnEpochMs": 1798030918153.0999,
+        "imageBounds": [
+          120.965508,
+          32.001416,
+          121.191854,
+          32.207536
+        ],
+        "tileBounds": [
+          112.50000000000001,
+          21.94304553343818,
+          135.00000000000003,
+          40.979898069620134
+        ],
+        "readyEpochMs": 1798030918929.8
+      },
+      "imageMergeMs": 2471.63,
+      "mapPublishMs": 556.78,
+      "directReceipt": null,
+      "directFailure": "page.waitForFunction: Target page, context or browser has been closed"
+    },
+    {
+      "round": "upload-2024-02",
+      "runId": "7b035808d0d44c13b64d83c2df02541a",
+      "input": {
+        "image": "2024_cut.tif",
+        "bytes": 1445073721,
+        "sha256": "f9c9e1c14fba564418be5b69d30a8f6ae124076aa15467eb4079b4caf120c0cc",
+        "adjacentOverviewBytes": 378244345,
+        "boundary": [
+          {
+            "name": "3206122024xq.shp",
+            "bytes": 767596
+          },
+          {
+            "name": "3206122024xq.dbf",
+            "bytes": 6656
+          },
+          {
+            "name": "3206122024xq.prj",
+            "bytes": 439
+          }
+        ],
+        "imageName": "A2-2024_cut.tif",
+        "captureDate": "2024-01-01",
+        "resolution": 1
+      },
+      "order": [
+        "direct",
+        "business"
+      ],
+      "browser": "159.0.8154.112",
+      "status": "unverified",
+      "warnings": [
+        {
+          "mode": "direct",
+          "reason": "resource_samples_missing_or_driver_saturation"
+        },
+        {
+          "mode": "business",
+          "reason": "resource_samples_missing_or_driver_saturation"
+        }
+      ],
+      "resources": {
+        "direct": {
+          "driver": {
+            "complete": true,
+            "saturated": true,
+            "flags": [
+              "process_cpu"
+            ],
+            "peakHostCpuPercent": 52.4,
+            "peakChromeCpuPercent": 210.6
+          },
+          "server": {
+            "complete": true,
+            "saturated": false,
+            "flags": [],
+            "peakHostCpuPercent": 51.9,
+            "peakChromeCpuPercent": 0
+          }
+        },
+        "business": {
+          "driver": {
+            "complete": true,
+            "saturated": true,
+            "flags": [
+              "process_cpu"
+            ],
+            "peakHostCpuPercent": 99.6,
+            "peakChromeCpuPercent": 351.1
+          },
+          "server": {
+            "complete": true,
+            "saturated": true,
+            "flags": [
+              "process_cpu"
+            ],
+            "peakHostCpuPercent": 99.4,
+            "peakChromeCpuPercent": 0
+          }
+        }
+      },
+      "error": null,
+      "transfers": {
+        "business": {
+          "chunkCount": 138,
+          "finalChunkOffsetMs": 13377.67724609375,
+          "firstChunkSentOffsetMs": 8567.498046875,
+          "firstChunkToFinalChunkMs": 4810.17919921875,
+          "allDataReceivedOffsetMs": 13393.269775390625,
+          "receiptOffsetMs": 16429.60791015625,
+          "storedIdentityMatches": true,
+          "mapAfterReceiveMs": 5981.63037109375,
+          "mapAfterClickMs": 19374.900146484375,
+          "identificationAfterReceiveMs": 5960.7685546875,
+          "identificationAfterClickMs": 19354.038330078125
+        },
+        "direct": {
+          "bytes": 1445073721,
+          "transferMs": 1802.80615234375,
+          "storedIdentityMatches": true
+        },
+        "businessToDirectPercent": 13.460537886396526
+      },
+      "businessReceiptStatus": 200,
+      "businessRequestIssues": [
+        {
+          "id": null,
+          "method": "PUT",
+          "path": "/api/images/uploads/3362b1d6f93049e28c5bbe61a2957816/chunks/127",
+          "status": null,
+          "failure": "net::ERR_CONNECTION_TIMED_OUT"
+        },
+        {
+          "id": null,
+          "method": "PUT",
+          "path": "/api/images/uploads/3362b1d6f93049e28c5bbe61a2957816/chunks/136",
+          "status": null,
+          "failure": "net::ERR_CONNECTION_TIMED_OUT"
+        },
+        {
+          "id": null,
+          "method": "PUT",
+          "path": "/api/images/uploads/3362b1d6f93049e28c5bbe61a2957816/chunks/136",
+          "status": null,
+          "failure": "net::ERR_CONNECTION_TIMED_OUT"
+        }
+      ],
+      "identification": {
+        "status": 202,
+        "resultId": "6710424fa16749a99b2c0e9364d3a5fa",
+        "readyEpochMs": 1798031102487.0383
+      },
+      "map": {
+        "clickedEpochMs": 1798031099960.5,
+        "url": "http://127.0.0.1:5260/geoserver/a2_7b035808d0d44c13b64d83c2df02541a/wms?REQUEST=GetMap&SERVICE=WMS&VERSION=1.3.0&FORMAT=image%2Fpng&STYLES=&TRANSPARENT=true&LAYERS=a2_7b035808d0d44c13b64d83c2df02541a%3A320612_A2-2024_cut.tif_3_8f221d39660943fcb18558286bca2d3c&TILED=true&WIDTH=256&HEIGHT=256&CRS=EPSG%3A3857&BBOX=13462700.917811524%2C3776600.6935139876%2C13482268.797052529%2C3796168.5727549926",
+        "drawnEpochMs": 1798031102309.2002,
+        "imageBounds": [
+          120.965508,
+          32.001416,
+          121.191854,
+          32.207536
+        ],
+        "tileBounds": [
+          120.93750000000001,
+          32.10118973232094,
+          121.11328125000001,
+          32.24997445586331
+        ],
+        "readyEpochMs": 1798031102507.9001
+      },
+      "imageMergeMs": 2473.185,
+      "mapPublishMs": 524.18,
+      "directReceipt": {
+        "status": 200,
+        "bytes": 1445073721
+      },
+      "directFailure": null
+    }
+  ],
+  "sameSamplerPairedAttempts": [
+    {
+      "round": "upload-2024-03",
+      "runId": "ef0f542bb78340609165800c3ad8dfb5",
+      "input": {
+        "image": "2024_cut.tif",
+        "bytes": 1445073721,
+        "sha256": "f9c9e1c14fba564418be5b69d30a8f6ae124076aa15467eb4079b4caf120c0cc",
+        "adjacentOverviewBytes": 378244345,
+        "boundary": [
+          {
+            "name": "3206122024xq.shp",
+            "bytes": 767596
+          },
+          {
+            "name": "3206122024xq.dbf",
+            "bytes": 6656
+          },
+          {
+            "name": "3206122024xq.prj",
+            "bytes": 439
+          }
+        ],
+        "imageName": "A2-2024_cut.tif",
+        "captureDate": "2024-01-01",
+        "resolution": 1
+      },
+      "order": [
+        "business",
+        "direct"
+      ],
+      "browser": "159.0.8154.112",
+      "status": "unverified",
+      "warnings": [
+        {
+          "mode": "business",
+          "reason": "resource_samples_missing_or_driver_saturation"
+        }
+      ],
+      "resources": {
+        "business": {
+          "driver": {
+            "complete": true,
+            "saturated": true,
+            "flags": [
+              "process_cpu"
+            ],
+            "peakHostCpuPercent": 86.7,
+            "peakChromeCpuPercent": 288.7
+          },
+          "server": {
+            "complete": true,
+            "saturated": true,
+            "flags": [
+              "process_cpu"
+            ],
+            "peakHostCpuPercent": 85,
+            "peakChromeCpuPercent": 0
+          },
+          "frontendProxy": {
+            "complete": true,
+            "saturated": false,
+            "flags": [],
+            "peakHostCpuPercent": 85.3,
+            "peakChromeCpuPercent": 0
+          }
+        },
+        "direct": {
+          "driver": {
+            "complete": true,
+            "saturated": false,
+            "flags": [],
+            "peakHostCpuPercent": 54,
+            "peakChromeCpuPercent": 218.3
+          },
+          "server": {
+            "complete": true,
+            "saturated": false,
+            "flags": [],
+            "peakHostCpuPercent": 54,
+            "peakChromeCpuPercent": 0
+          },
+          "frontendProxy": {
+            "complete": true,
+            "saturated": false,
+            "flags": [],
+            "peakHostCpuPercent": 54,
+            "peakChromeCpuPercent": 0
+          }
+        }
+      },
+      "error": null,
+      "transfers": {
+        "business": {
+          "chunkCount": 138,
+          "finalChunkOffsetMs": 13796.02392578125,
+          "firstChunkSentOffsetMs": 8689.914306640625,
+          "firstChunkToFinalChunkMs": 5106.109619140625,
+          "allDataReceivedOffsetMs": 13814.180419921875,
+          "receiptOffsetMs": 16917.592041015625,
+          "storedIdentityMatches": true,
+          "mapAfterReceiveMs": 5766.419677734375,
+          "mapAfterClickMs": 19580.60009765625,
+          "identificationAfterReceiveMs": 5740.780029296875,
+          "identificationAfterClickMs": 19554.96044921875
+        },
+        "direct": {
+          "bytes": 1445073721,
+          "transferMs": 1819.10791015625,
+          "storedIdentityMatches": true
+        },
+        "businessToDirectPercent": 13.16840995889163
+      },
+      "businessReceiptStatus": 200,
+      "businessRequestIssues": [
+        {
+          "id": null,
+          "method": "PUT",
+          "path": "/api/images/uploads/3ab4c43662d44a6787f2fd5ff6c69e67/chunks/48",
+          "status": null,
+          "failure": "net::ERR_CONNECTION_TIMED_OUT"
+        },
+        {
+          "id": null,
+          "method": "PUT",
+          "path": "/api/images/uploads/3ab4c43662d44a6787f2fd5ff6c69e67/chunks/87",
+          "status": null,
+          "failure": "net::ERR_CONNECTION_TIMED_OUT"
+        },
+        {
+          "id": null,
+          "method": "PUT",
+          "path": "/api/images/uploads/3ab4c43662d44a6787f2fd5ff6c69e67/chunks/103",
+          "status": null,
+          "failure": "net::ERR_CONNECTION_TIMED_OUT"
+        },
+        {
+          "id": null,
+          "method": "PUT",
+          "path": "/api/images/uploads/3ab4c43662d44a6787f2fd5ff6c69e67/chunks/131",
+          "status": null,
+          "failure": "net::ERR_CONNECTION_TIMED_OUT"
+        },
+        {
+          "id": null,
+          "method": "PUT",
+          "path": "/api/images/uploads/3ab4c43662d44a6787f2fd5ff6c69e67/chunks/137",
+          "status": null,
+          "failure": "net::ERR_CONNECTION_TIMED_OUT"
+        }
+      ],
+      "identification": {
+        "status": 202,
+        "resultId": "7c0ceed1dfe04e66ab7f65e7a1c378c9",
+        "readyEpochMs": 1798031226961.5603
+      },
+      "map": {
+        "clickedEpochMs": 1798031224674.2,
+        "url": "http://127.0.0.1:5260/geoserver/a2_ef0f542bb78340609165800c3ad8dfb5/wms?REQUEST=GetMap&SERVICE=WMS&VERSION=1.3.0&FORMAT=image%2Fpng&STYLES=&TRANSPARENT=true&LAYERS=a2_ef0f542bb78340609165800c3ad8dfb5%3A320612_A2-2024_cut.tif_3_c4964502133b4a349ae5e92238b53679&TILED=true&WIDTH=256&HEIGHT=256&CRS=EPSG%3A3857&BBOX=13462700.917811524%2C3776600.6935139876%2C13482268.797052529%2C3796168.5727549926",
+        "drawnEpochMs": 1798031226033.5999,
+        "imageBounds": [
+          120.965508,
+          32.001416,
+          121.191854,
+          32.207536
+        ],
+        "tileBounds": [
+          120.93750000000001,
+          32.10118973232094,
+          121.11328125000001,
+          32.24997445586331
+        ],
+        "readyEpochMs": 1798031226987.2
+      },
+      "imageMergeMs": 2545.699,
+      "mapPublishMs": 513.411,
+      "directReceipt": {
+        "status": 200,
+        "bytes": 1445073721
+      },
+      "directFailure": null
+    },
+    {
+      "round": "upload-2024-04",
+      "runId": "2d91e0b804054b2aad4611dbd7cd9130",
+      "input": {
+        "image": "2024_cut.tif",
+        "bytes": 1445073721,
+        "sha256": "f9c9e1c14fba564418be5b69d30a8f6ae124076aa15467eb4079b4caf120c0cc",
+        "adjacentOverviewBytes": 378244345,
+        "boundary": [
+          {
+            "name": "3206122024xq.shp",
+            "bytes": 767596
+          },
+          {
+            "name": "3206122024xq.dbf",
+            "bytes": 6656
+          },
+          {
+            "name": "3206122024xq.prj",
+            "bytes": 439
+          }
+        ],
+        "imageName": "A2-2024_cut.tif",
+        "captureDate": "2024-01-01",
+        "resolution": 1
+      },
+      "order": [
+        "direct",
+        "business"
+      ],
+      "browser": "159.0.8154.112",
+      "status": "unverified",
+      "warnings": [
+        {
+          "mode": "business",
+          "reason": "resource_samples_missing_or_driver_saturation"
+        }
+      ],
+      "resources": {
+        "direct": {
+          "driver": {
+            "complete": true,
+            "saturated": false,
+            "flags": [],
+            "peakHostCpuPercent": 53.1,
+            "peakChromeCpuPercent": 242
+          },
+          "server": {
+            "complete": true,
+            "saturated": false,
+            "flags": [],
+            "peakHostCpuPercent": 53.1,
+            "peakChromeCpuPercent": 0
+          },
+          "frontendProxy": {
+            "complete": true,
+            "saturated": false,
+            "flags": [],
+            "peakHostCpuPercent": 53.1,
+            "peakChromeCpuPercent": 0
+          }
+        },
+        "business": {
+          "driver": {
+            "complete": true,
+            "saturated": true,
+            "flags": [
+              "process_cpu"
+            ],
+            "peakHostCpuPercent": 87.8,
+            "peakChromeCpuPercent": 280.7
+          },
+          "server": {
+            "complete": true,
+            "saturated": true,
+            "flags": [
+              "process_cpu"
+            ],
+            "peakHostCpuPercent": 87.8,
+            "peakChromeCpuPercent": 0
+          },
+          "frontendProxy": {
+            "complete": true,
+            "saturated": false,
+            "flags": [],
+            "peakHostCpuPercent": 87.8,
+            "peakChromeCpuPercent": 0
+          }
+        }
+      },
+      "error": null,
+      "transfers": {
+        "business": {
+          "chunkCount": 138,
+          "finalChunkOffsetMs": 13108.67236328125,
+          "firstChunkSentOffsetMs": 8518.686767578125,
+          "firstChunkToFinalChunkMs": 4589.985595703125,
+          "allDataReceivedOffsetMs": 13129.21533203125,
+          "receiptOffsetMs": 16156.020751953125,
+          "storedIdentityMatches": true,
+          "mapAfterReceiveMs": 5720.6845703125,
+          "mapAfterClickMs": 18849.89990234375,
+          "identificationAfterReceiveMs": 5693.140625,
+          "identificationAfterClickMs": 18822.35595703125
+        },
+        "direct": {
+          "bytes": 1445073721,
+          "transferMs": 1773.30126953125,
+          "storedIdentityMatches": true
+        },
+        "businessToDirectPercent": 13.506528948496562
+      },
+      "businessReceiptStatus": 200,
+      "businessRequestIssues": [
+        {
+          "id": null,
+          "method": "PUT",
+          "path": "/api/images/uploads/a060a825b5364c6aa2bc3b60753c85fb/chunks/58",
+          "status": null,
+          "failure": "net::ERR_CONNECTION_TIMED_OUT"
+        },
+        {
+          "id": null,
+          "method": "PUT",
+          "path": "/api/images/uploads/a060a825b5364c6aa2bc3b60753c85fb/chunks/85",
+          "status": null,
+          "failure": "net::ERR_CONNECTION_TIMED_OUT"
+        },
+        {
+          "id": null,
+          "method": "PUT",
+          "path": "/api/images/uploads/a060a825b5364c6aa2bc3b60753c85fb/chunks/129",
+          "status": null,
+          "failure": "net::ERR_CONNECTION_TIMED_OUT"
+        },
+        {
+          "id": null,
+          "method": "PUT",
+          "path": "/api/images/uploads/a060a825b5364c6aa2bc3b60753c85fb/chunks/137",
+          "status": null,
+          "failure": "net::ERR_CONNECTION_TIMED_OUT"
+        }
+      ],
+      "identification": {
+        "status": 202,
+        "resultId": "569f167c0c9e42ecb5e18fe01cddeee3",
+        "readyEpochMs": 1798031296045.156
+      },
+      "map": {
+        "clickedEpochMs": 1798031293745,
+        "url": "http://127.0.0.1:5260/geoserver/a2_2d91e0b804054b2aad4611dbd7cd9130/wms?REQUEST=GetMap&SERVICE=WMS&VERSION=1.3.0&FORMAT=image%2Fpng&STYLES=&TRANSPARENT=true&LAYERS=a2_2d91e0b804054b2aad4611dbd7cd9130%3A320612_A2-2024_cut.tif_3_c492ca426a974a869f798b2b74f061b4&TILED=true&WIDTH=256&HEIGHT=256&CRS=EPSG%3A3857&BBOX=13462700.917811524%2C3776600.6935139876%2C13482268.797052529%2C3796168.5727549926",
+        "drawnEpochMs": 1798031295098.8,
+        "imageBounds": [
+          120.965508,
+          32.001416,
+          121.191854,
+          32.207536
+        ],
+        "tileBounds": [
+          120.93750000000001,
+          32.10118973232094,
+          121.11328125000001,
+          32.24997445586331
+        ],
+        "readyEpochMs": 1798031296072.7
+      },
+      "imageMergeMs": 2476.9,
+      "mapPublishMs": 507.401,
+      "directReceipt": {
+        "status": 200,
+        "bytes": 1445073721
+      },
+      "directFailure": null
+    },
+    {
+      "round": "upload-2025-01",
+      "runId": "9eeef7301fa1415397299645b9542d7f",
+      "input": {
+        "image": "2025_cut.tif",
+        "bytes": 2261866770,
+        "sha256": "b8782ac548e55076bb693f0b219b8811f091de5d28321dc834706c57e049cb31",
+        "adjacentOverviewBytes": 414149495,
+        "boundary": [
+          {
+            "name": "32061201xq.shp",
+            "bytes": 792144
+          },
+          {
+            "name": "32061201xq.dbf",
+            "bytes": 6554
+          },
+          {
+            "name": "32061201xq.prj",
+            "bytes": 432
+          }
+        ],
+        "imageName": "A2-2025_cut.tif",
+        "captureDate": "2025-01-01",
+        "resolution": 0.8
+      },
+      "order": [
+        "business",
+        "direct"
+      ],
+      "browser": "159.0.8154.112",
+      "status": "unverified",
+      "warnings": [
+        {
+          "mode": "business",
+          "reason": "resource_samples_missing_or_driver_saturation"
+        }
+      ],
+      "resources": {
+        "business": {
+          "driver": {
+            "complete": true,
+            "saturated": true,
+            "flags": [
+              "process_cpu"
+            ],
+            "peakHostCpuPercent": 81.1,
+            "peakChromeCpuPercent": 374.8
+          },
+          "server": {
+            "complete": true,
+            "saturated": true,
+            "flags": [
+              "process_cpu"
+            ],
+            "peakHostCpuPercent": 81.1,
+            "peakChromeCpuPercent": 0
+          },
+          "frontendProxy": {
+            "complete": true,
+            "saturated": false,
+            "flags": [],
+            "peakHostCpuPercent": 80.1,
+            "peakChromeCpuPercent": 0
+          }
+        },
+        "direct": {
+          "driver": {
+            "complete": true,
+            "saturated": false,
+            "flags": [],
+            "peakHostCpuPercent": 69.7,
+            "peakChromeCpuPercent": 226.3
+          },
+          "server": {
+            "complete": true,
+            "saturated": false,
+            "flags": [],
+            "peakHostCpuPercent": 69.7,
+            "peakChromeCpuPercent": 0
+          },
+          "frontendProxy": {
+            "complete": true,
+            "saturated": false,
+            "flags": [],
+            "peakHostCpuPercent": 69.7,
+            "peakChromeCpuPercent": 0
+          }
+        }
+      },
+      "error": null,
+      "transfers": {
+        "business": {
+          "chunkCount": 216,
+          "finalChunkOffsetMs": 21589.734130859375,
+          "firstChunkSentOffsetMs": 13344.943115234375,
+          "firstChunkToFinalChunkMs": 8244.791015625,
+          "allDataReceivedOffsetMs": 21612.660888671875,
+          "receiptOffsetMs": 26088.9560546875,
+          "storedIdentityMatches": true,
+          "mapAfterReceiveMs": 8151.339111328125,
+          "mapAfterClickMs": 29764,
+          "identificationAfterReceiveMs": 8121.8310546875,
+          "identificationAfterClickMs": 29734.491943359375
+        },
+        "direct": {
+          "bytes": 2261866770,
+          "transferMs": 2689.294189453125,
+          "storedIdentityMatches": true
+        },
+        "businessToDirectPercent": 12.443142486276178
+      },
+      "businessReceiptStatus": 200,
+      "businessRequestIssues": [
+        {
+          "id": null,
+          "method": "PUT",
+          "path": "/api/images/uploads/eb02a85667334056902a853c562296f3/chunks/64",
+          "status": null,
+          "failure": "net::ERR_CONNECTION_RESET"
+        },
+        {
+          "id": null,
+          "method": "PUT",
+          "path": "/api/images/uploads/eb02a85667334056902a853c562296f3/chunks/135",
+          "status": null,
+          "failure": "net::ERR_CONNECTION_TIMED_OUT"
+        },
+        {
+          "id": null,
+          "method": "PUT",
+          "path": "/api/images/uploads/eb02a85667334056902a853c562296f3/chunks/135",
+          "status": null,
+          "failure": "net::ERR_CONNECTION_TIMED_OUT"
+        },
+        {
+          "id": null,
+          "method": "PUT",
+          "path": "/api/images/uploads/eb02a85667334056902a853c562296f3/chunks/138",
+          "status": null,
+          "failure": "net::ERR_CONNECTION_TIMED_OUT"
+        }
+      ],
+      "identification": {
+        "status": 202,
+        "resultId": "9a5975b328974da6a67472a766bf3160",
+        "readyEpochMs": 1798031341596.692
+      },
+      "map": {
+        "clickedEpochMs": 1798031338342.1,
+        "url": "http://127.0.0.1:5260/geoserver/a2_9eeef7301fa1415397299645b9542d7f/wms?REQUEST=GetMap&SERVICE=WMS&VERSION=1.3.0&FORMAT=image%2Fpng&STYLES=&TRANSPARENT=true&LAYERS=a2_9eeef7301fa1415397299645b9542d7f%3A320612_A2-2025_cut.tif_3_810a4e4f5479446182ae295db7e36161&TILED=true&WIDTH=256&HEIGHT=256&CRS=EPSG%3A3857&BBOX=13462700.917811524%2C3776600.6935139876%2C13482268.797052529%2C3796168.5727549926",
+        "drawnEpochMs": 1798031340675.5,
+        "imageBounds": [
+          120.965511,
+          32.00142,
+          121.191855,
+          32.207539
+        ],
+        "tileBounds": [
+          120.93750000000001,
+          32.10118973232094,
+          121.11328125000001,
+          32.24997445586331
+        ],
+        "readyEpochMs": 1798031341626.2
+      },
+      "imageMergeMs": 3887.763,
+      "mapPublishMs": 542.607,
+      "directReceipt": {
+        "status": 200,
+        "bytes": 2261866770
+      },
+      "directFailure": null
+    },
+    {
+      "round": "upload-2025-02",
+      "runId": "f8bcaa2527414c47bd1fb76d90930034",
+      "input": {
+        "image": "2025_cut.tif",
+        "bytes": 2261866770,
+        "sha256": "b8782ac548e55076bb693f0b219b8811f091de5d28321dc834706c57e049cb31",
+        "adjacentOverviewBytes": 414149495,
+        "boundary": [
+          {
+            "name": "32061201xq.shp",
+            "bytes": 792144
+          },
+          {
+            "name": "32061201xq.dbf",
+            "bytes": 6554
+          },
+          {
+            "name": "32061201xq.prj",
+            "bytes": 432
+          }
+        ],
+        "imageName": "A2-2025_cut.tif",
+        "captureDate": "2025-01-01",
+        "resolution": 0.8
+      },
+      "order": [
+        "direct",
+        "business"
+      ],
+      "browser": "159.0.8154.112",
+      "status": "unverified",
+      "warnings": [
+        {
+          "mode": "business",
+          "reason": "resource_samples_missing_or_driver_saturation"
+        }
+      ],
+      "resources": {
+        "direct": {
+          "driver": {
+            "complete": true,
+            "saturated": false,
+            "flags": [],
+            "peakHostCpuPercent": 41.5,
+            "peakChromeCpuPercent": 226.2
+          },
+          "server": {
+            "complete": true,
+            "saturated": false,
+            "flags": [],
+            "peakHostCpuPercent": 41.3,
+            "peakChromeCpuPercent": 0
+          },
+          "frontendProxy": {
+            "complete": true,
+            "saturated": false,
+            "flags": [],
+            "peakHostCpuPercent": 40.3,
+            "peakChromeCpuPercent": 0
+          }
+        },
+        "business": {
+          "driver": {
+            "complete": true,
+            "saturated": true,
+            "flags": [
+              "process_cpu"
+            ],
+            "peakHostCpuPercent": 89.2,
+            "peakChromeCpuPercent": 273.1
+          },
+          "server": {
+            "complete": true,
+            "saturated": true,
+            "flags": [
+              "process_cpu"
+            ],
+            "peakHostCpuPercent": 89.2,
+            "peakChromeCpuPercent": 0
+          },
+          "frontendProxy": {
+            "complete": true,
+            "saturated": false,
+            "flags": [],
+            "peakHostCpuPercent": 89.2,
+            "peakChromeCpuPercent": 0
+          }
+        }
+      },
+      "error": null,
+      "transfers": {
+        "business": {
+          "chunkCount": 216,
+          "finalChunkOffsetMs": 19637.044921875,
+          "firstChunkSentOffsetMs": 13315.224853515625,
+          "firstChunkToFinalChunkMs": 6321.820068359375,
+          "allDataReceivedOffsetMs": 19666.033935546875,
+          "receiptOffsetMs": 24124.22998046875,
+          "storedIdentityMatches": true,
+          "mapAfterReceiveMs": 7335.566162109375,
+          "mapAfterClickMs": 27001.60009765625,
+          "identificationAfterReceiveMs": 7312.778076171875,
+          "identificationAfterClickMs": 26978.81201171875
+        },
+        "direct": {
+          "bytes": 2261866770,
+          "transferMs": 2718.326904296875,
+          "storedIdentityMatches": true
+        },
+        "businessToDirectPercent": 13.822445914645897
+      },
+      "businessReceiptStatus": 200,
+      "businessRequestIssues": [
+        {
+          "id": null,
+          "method": "PUT",
+          "path": "/api/images/uploads/a41ec322045d4408a19570706e0dfbd1/chunks/94",
+          "status": null,
+          "failure": "net::ERR_CONNECTION_TIMED_OUT"
+        },
+        {
+          "id": null,
+          "method": "PUT",
+          "path": "/api/images/uploads/a41ec322045d4408a19570706e0dfbd1/chunks/151",
+          "status": null,
+          "failure": "net::ERR_CONNECTION_TIMED_OUT"
+        },
+        {
+          "id": null,
+          "method": "PUT",
+          "path": "/api/images/uploads/a41ec322045d4408a19570706e0dfbd1/chunks/215",
+          "status": null,
+          "failure": "net::ERR_CONNECTION_TIMED_OUT"
+        }
+      ],
+      "identification": {
+        "status": 202,
+        "resultId": "33118487c6c7436b8338d114bed575de",
+        "readyEpochMs": 1798031393840.012
+      },
+      "map": {
+        "clickedEpochMs": 1798031391364.9,
+        "url": "http://127.0.0.1:5260/geoserver/a2_f8bcaa2527414c47bd1fb76d90930034/wms?REQUEST=GetMap&SERVICE=WMS&VERSION=1.3.0&FORMAT=image%2Fpng&STYLES=&TRANSPARENT=true&LAYERS=a2_f8bcaa2527414c47bd1fb76d90930034%3A320612_A2-2025_cut.tif_3_d4779403df5f4f81aa73354d011a87e9&TILED=true&WIDTH=256&HEIGHT=256&CRS=EPSG%3A3857&BBOX=13462700.917811524%2C3776600.6935139876%2C13482268.797052529%2C3796168.5727549926",
+        "drawnEpochMs": 1798031393709.4,
+        "imageBounds": [
+          120.965511,
+          32.00142,
+          121.191855,
+          32.207539
+        ],
+        "tileBounds": [
+          120.93750000000001,
+          32.10118973232094,
+          121.11328125000001,
+          32.24997445586331
+        ],
+        "readyEpochMs": 1798031393862.8
+      },
+      "imageMergeMs": 3884.357,
+      "mapPublishMs": 530.847,
+      "directReceipt": {
+        "status": 200,
+        "bytes": 2261866770
+      },
+      "directFailure": null
+    }
+  ]
+}

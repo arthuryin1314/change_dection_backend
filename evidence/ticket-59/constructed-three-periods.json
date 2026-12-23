@@ -1,0 +1,998 @@
+{
+  "utc": "2026-12-23T12:26:39.158031+00:00",
+  "rasterio": "1.4.4",
+  "gdal": "3.10.3",
+  "source": "constructed-2023-2024-2025",
+  "inference": "A1 synthetic container boundary",
+  "account": "u001",
+  "images": {
+    "2023": {
+      "path": "E:\\change_detection\\change_detection_backend\\.tmp\\check-biq4ojaf\\pytest\\test_same_owner_and_model_reus0\\constructed\\2023.tif",
+      "sha256": "f005b5b0bb8e582417546262ab4a9c5d207338b8cd6306debe8df0d1f2a9285b",
+      "bytes": 12686,
+      "sha256_seconds": 0.003334300003189128
+    },
+    "2024": {
+      "path": "E:\\change_detection\\change_detection_backend\\.tmp\\check-biq4ojaf\\pytest\\test_same_owner_and_model_reus0\\uploads\\images\\1\\A1-u001-before.tif",
+      "sha256": "48e044a0b6bc50f4fda03d2d79348f64c3419f71d479e5073436038e56caa13a",
+      "bytes": 12686,
+      "sha256_seconds": 0.002486099998350255
+    },
+    "2025": {
+      "path": "E:\\change_detection\\change_detection_backend\\.tmp\\check-biq4ojaf\\pytest\\test_same_owner_and_model_reus0\\uploads\\images\\1\\A1-u001-after.tif",
+      "sha256": "260ba1c4175a226e0bb5d5021eb6bd607611860f6330780739b9905c25792122",
+      "bytes": 12686,
+      "sha256_seconds": 0.0026485999987926334
+    }
+  },
+  "pairs": [
+    {
+      "request_id": "93fae969-b717-457b-8224-d1a700539747",
+      "accepted_http_status": 202,
+      "status_checks": [
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "PREPARING",
+          "elapsed_seconds": 0.030999999995401595
+        },
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "ENSURING_BEFORE",
+          "elapsed_seconds": 0.0930000000007567
+        },
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "ENSURING_BEFORE",
+          "elapsed_seconds": 0.17199999999866122
+        },
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "ENSURING_BEFORE",
+          "elapsed_seconds": 0.23399999999674037
+        },
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "ENSURING_BEFORE",
+          "elapsed_seconds": 0.2969999999986612
+        },
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "ENSURING_BEFORE",
+          "elapsed_seconds": 0.35899999999674037
+        },
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "ENSURING_BEFORE",
+          "elapsed_seconds": 0.4219999999986612
+        },
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "ENSURING_BEFORE",
+          "elapsed_seconds": 0.48399999999674037
+        },
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "ENSURING_BEFORE",
+          "elapsed_seconds": 0.5469999999986612
+        },
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "ENSURING_BEFORE",
+          "elapsed_seconds": 0.6089999999967404
+        },
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "ENSURING_BEFORE",
+          "elapsed_seconds": 0.6559999999954016
+        },
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "ENSURING_BEFORE",
+          "elapsed_seconds": 0.7180000000007567
+        },
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "ENSURING_BEFORE",
+          "elapsed_seconds": 0.7809999999954016
+        },
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "ENSURING_BEFORE",
+          "elapsed_seconds": 0.8430000000007567
+        },
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "ENSURING_BEFORE",
+          "elapsed_seconds": 0.9059999999954016
+        },
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "ENSURING_BEFORE",
+          "elapsed_seconds": 0.9680000000007567
+        },
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "ENSURING_BEFORE",
+          "elapsed_seconds": 1.0309999999954016
+        },
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "ENSURING_AFTER",
+          "elapsed_seconds": 1.0930000000007567
+        },
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "GENERATING_ARTIFACTS",
+          "elapsed_seconds": 1.1719999999986612
+        },
+        {
+          "http_status": 200,
+          "status": "SUCCEEDED",
+          "phase": "SUCCEEDED",
+          "elapsed_seconds": 1.2180000000007567
+        }
+      ],
+      "result": {
+        "result_id": 1,
+        "request_id": "93fae969-b717-457b-8224-d1a700539747",
+        "status": "SUCCEEDED",
+        "phase": "SUCCEEDED",
+        "inputs": {
+          "before_image_id": 5,
+          "after_image_id": 1,
+          "model_id": 1
+        },
+        "periods": {
+          "before": {
+            "status": "SUCCEEDED",
+            "result_id": "a689b316b20d484b9b2111f638b7cf67",
+            "identity_sha256": "382e9a0ec35d247464968a3310ee13dcc5e844057f9b96725e84ae397c13ddb0",
+            "source": "CREATED",
+            "task_status": "SUCCEEDED"
+          },
+          "after": {
+            "status": "SUCCEEDED",
+            "result_id": "dc9be5d2aba84532b9c85a0feaa295e2",
+            "identity_sha256": "014469fd45cea476f1d32e99618eed4bc3521bc73a4a4841288ec94e3ddcb556",
+            "source": "CREATED",
+            "task_status": "SUCCEEDED"
+          }
+        },
+        "started_at": "2026-12-23T12:26:36.535398+00:00",
+        "heartbeat_at": "2026-12-23T12:26:37.707894+00:00",
+        "completed_at": "2026-12-23T12:26:37.707894+00:00",
+        "classes": [
+          {
+            "id": 0,
+            "name": "其他／背景"
+          },
+          {
+            "id": 1,
+            "name": "水系"
+          },
+          {
+            "id": 2,
+            "name": "林地"
+          },
+          {
+            "id": 3,
+            "name": "道路"
+          },
+          {
+            "id": 4,
+            "name": "种植土地"
+          },
+          {
+            "id": 5,
+            "name": "房屋建筑"
+          }
+        ],
+        "before": {
+          "result_id": "a689b316b20d484b9b2111f638b7cf67",
+          "identity_sha256": "382e9a0ec35d247464968a3310ee13dcc5e844057f9b96725e84ae397c13ddb0",
+          "source_image_id": 5,
+          "source_model_id": 1,
+          "source": {
+            "image": {
+              "id": 5,
+              "name": "A2-constructed-2023",
+              "capture_date": "2023-03-01",
+              "satellite": "constructed",
+              "resolution": "0.8000",
+              "raster_resolution": [
+                1e-05,
+                1e-05
+              ],
+              "crs": "EPSG:4326",
+              "width": 64,
+              "height": 64
+            },
+            "model": {
+              "id": 1,
+              "name": "A1 合成地物模型",
+              "version": "1.0.0",
+              "version_id": 1
+            }
+          },
+          "image_content_sha256": "f005b5b0bb8e582417546262ab4a9c5d207338b8cd6306debe8df0d1f2a9285b",
+          "inference_parameters": {
+            "tile_size": 256,
+            "overlap": 32,
+            "model_version_id": 1
+          },
+          "classification_scheme_version": "land-cover-6/v1",
+          "pipeline_version": "rs-runner/v1",
+          "grid_policy_version": "native-v1",
+          "completed_at": "2026-12-23T12:26:36.660790+00:00",
+          "area_status": "SUCCEEDED",
+          "class_area_m2": [
+            502.9478970989585,
+            502.9469790607691,
+            771.1860277578235,
+            1039.425535455346,
+            804.7171460539103,
+            536.478556394577
+          ],
+          "area_completed_at": "2026-12-23T12:26:36.659790+00:00",
+          "area_failure_detail": null
+        },
+        "after": {
+          "result_id": "dc9be5d2aba84532b9c85a0feaa295e2",
+          "identity_sha256": "014469fd45cea476f1d32e99618eed4bc3521bc73a4a4841288ec94e3ddcb556",
+          "source_image_id": 1,
+          "source_model_id": 1,
+          "source": {
+            "image": {
+              "id": 1,
+              "name": "A1-u001-before",
+              "capture_date": "2024-03-01",
+              "satellite": "A1 synthetic",
+              "resolution": "0.8000",
+              "raster_resolution": [
+                1e-05,
+                1e-05
+              ],
+              "crs": "EPSG:4326",
+              "width": 64,
+              "height": 64
+            },
+            "model": {
+              "id": 1,
+              "name": "A1 合成地物模型",
+              "version": "1.0.0",
+              "version_id": 1
+            }
+          },
+          "image_content_sha256": "48e044a0b6bc50f4fda03d2d79348f64c3419f71d479e5073436038e56caa13a",
+          "inference_parameters": {
+            "tile_size": 256,
+            "overlap": 32,
+            "model_version_id": 1
+          },
+          "classification_scheme_version": "land-cover-6/v1",
+          "pipeline_version": "rs-runner/v1",
+          "grid_policy_version": "native-v1",
+          "completed_at": "2026-12-23T12:26:36.758816+00:00",
+          "area_status": "SUCCEEDED",
+          "class_area_m2": [
+            536.478556394577,
+            502.9478970989585,
+            502.9469790607691,
+            771.1860277578235,
+            1039.425535455346,
+            804.7171460539103
+          ],
+          "area_completed_at": "2026-12-23T12:26:36.753311+00:00",
+          "area_failure_detail": null
+        },
+        "matrix_m2": [
+          [
+            0.0,
+            502.9478970989585,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            502.9469790607691,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            771.1860277578235,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1039.425535455346,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            804.7171460539103
+          ],
+          [
+            536.478556394577,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        ],
+        "common_valid_area_m2": 4157.702141821384,
+        "transition": {
+          "classification_scheme_version": "land-cover-6/v1",
+          "nodata_value": 255,
+          "transition_pixel_counts": [
+            0,
+            480,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            480,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            736,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            992,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            768,
+            512,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "transition_area_m2": [
+            0.0,
+            502.9478970989585,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            502.9469790607691,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            771.1860277578235,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1039.425535455346,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            804.7171460539103,
+            536.478556394577,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "unchanged_pixel_count": 0,
+          "unchanged_area_m2": 0.0,
+          "nodata_pixel_count": 128,
+          "nodata_area_m2": 134.11896485090256
+        },
+        "artifacts": {
+          "artifact_version": "change-artifacts-v1",
+          "transition_geotiff": {
+            "filename": "transition.tif",
+            "media_type": "image/tiff",
+            "width": 64,
+            "height": 64,
+            "nodata_value": 255,
+            "url": "/api/change-results/93fae969-b717-457b-8224-d1a700539747/artifacts/transition.tif"
+          },
+          "visualization_png": {
+            "filename": "visualization.png",
+            "media_type": "image/png",
+            "width": 64,
+            "height": 64,
+            "max_edge": 1600,
+            "url": "/api/change-results/93fae969-b717-457b-8224-d1a700539747/artifacts/visualization.png"
+          },
+          "legend": {
+            "filename": "legend.json",
+            "media_type": "application/json",
+            "url": "/api/change-results/93fae969-b717-457b-8224-d1a700539747/artifacts/legend.json"
+          }
+        },
+        "before_window": [
+          0,
+          0,
+          64,
+          64
+        ],
+        "after_window": [
+          0,
+          0,
+          64,
+          64
+        ],
+        "analysis": {
+          "calculation_version": "transition-matrix-v2",
+          "grid_policy_version": "aligned-grid-v1",
+          "identity_sha256": "c469c890119d8bc4cfbcb0d3702a103cbd57ec3f749283c876618044f797b395",
+          "resolution": [
+            1e-05,
+            1e-05
+          ],
+          "alignment_mode": "DIRECT",
+          "reference_period": "before",
+          "resampling": "none",
+          "coordinate_transform_tolerance": 0.0,
+          "alignment_tolerance_pixels": 1e-06,
+          "pixel_size_rtol": 1e-09,
+          "edge_rule": "target_pixel_center_full_cell"
+        },
+        "calculated_at": "2026-12-23T12:26:37.707894+00:00",
+        "grid": {
+          "crs": "EPSG:4326",
+          "transform": [
+            1e-05,
+            0.0,
+            120.9,
+            0.0,
+            -1e-05,
+            32.0
+          ],
+          "width": 64,
+          "height": 64,
+          "bounds": [
+            120.9,
+            31.99936,
+            120.90064000000001,
+            32.0
+          ]
+        }
+      }
+    },
+    {
+      "request_id": "3ac1bf0e-6f75-404b-a627-18e9d433f4ae",
+      "accepted_http_status": 202,
+      "status_checks": [
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "PREPARING",
+          "elapsed_seconds": 0.0
+        },
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "ENSURING_AFTER",
+          "elapsed_seconds": 0.06199999999807915
+        },
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "ENSURING_AFTER",
+          "elapsed_seconds": 0.125
+        },
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "ENSURING_AFTER",
+          "elapsed_seconds": 0.18699999999807915
+        },
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "ENSURING_AFTER",
+          "elapsed_seconds": 0.25
+        },
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "ENSURING_AFTER",
+          "elapsed_seconds": 0.31199999999807915
+        },
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "ENSURING_AFTER",
+          "elapsed_seconds": 0.375
+        },
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "ENSURING_AFTER",
+          "elapsed_seconds": 0.43699999999807915
+        },
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "ENSURING_AFTER",
+          "elapsed_seconds": 0.5
+        },
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "ENSURING_AFTER",
+          "elapsed_seconds": 0.5619999999980791
+        },
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "ENSURING_AFTER",
+          "elapsed_seconds": 0.625
+        },
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "ENSURING_AFTER",
+          "elapsed_seconds": 0.6869999999980791
+        },
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "ENSURING_AFTER",
+          "elapsed_seconds": 0.75
+        },
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "ENSURING_AFTER",
+          "elapsed_seconds": 0.8119999999980791
+        },
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "ENSURING_AFTER",
+          "elapsed_seconds": 0.875
+        },
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "ENSURING_AFTER",
+          "elapsed_seconds": 0.9369999999980791
+        },
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "ENSURING_AFTER",
+          "elapsed_seconds": 1.0
+        },
+        {
+          "http_status": 202,
+          "status": "PROCESSING",
+          "phase": "COMPUTING_MATRIX",
+          "elapsed_seconds": 1.0780000000013388
+        },
+        {
+          "http_status": 200,
+          "status": "SUCCEEDED",
+          "phase": "SUCCEEDED",
+          "elapsed_seconds": 1.139999999999418
+        }
+      ],
+      "result": {
+        "result_id": 2,
+        "request_id": "3ac1bf0e-6f75-404b-a627-18e9d433f4ae",
+        "status": "SUCCEEDED",
+        "phase": "SUCCEEDED",
+        "inputs": {
+          "before_image_id": 1,
+          "after_image_id": 2,
+          "model_id": 1
+        },
+        "periods": {
+          "before": {
+            "status": "SUCCEEDED",
+            "result_id": "dc9be5d2aba84532b9c85a0feaa295e2",
+            "identity_sha256": "014469fd45cea476f1d32e99618eed4bc3521bc73a4a4841288ec94e3ddcb556",
+            "source": "REUSED",
+            "task_status": "SUCCEEDED"
+          },
+          "after": {
+            "status": "SUCCEEDED",
+            "result_id": "a8bcd234f5a7456f9b570c79fed0cf81",
+            "identity_sha256": "bad33080088fb98b5b8aff8a66a53c30699a97b4b18ee73853ae484e252b763f",
+            "source": "CREATED",
+            "task_status": "SUCCEEDED"
+          }
+        },
+        "started_at": "2026-12-23T12:26:37.833585+00:00",
+        "heartbeat_at": "2026-12-23T12:26:38.949595+00:00",
+        "completed_at": "2026-12-23T12:26:38.949595+00:00",
+        "classes": [
+          {
+            "id": 0,
+            "name": "其他／背景"
+          },
+          {
+            "id": 1,
+            "name": "水系"
+          },
+          {
+            "id": 2,
+            "name": "林地"
+          },
+          {
+            "id": 3,
+            "name": "道路"
+          },
+          {
+            "id": 4,
+            "name": "种植土地"
+          },
+          {
+            "id": 5,
+            "name": "房屋建筑"
+          }
+        ],
+        "before": {
+          "result_id": "dc9be5d2aba84532b9c85a0feaa295e2",
+          "identity_sha256": "014469fd45cea476f1d32e99618eed4bc3521bc73a4a4841288ec94e3ddcb556",
+          "source_image_id": 1,
+          "source_model_id": 1,
+          "source": {
+            "image": {
+              "id": 1,
+              "name": "A1-u001-before",
+              "capture_date": "2024-03-01",
+              "satellite": "A1 synthetic",
+              "resolution": "0.8000",
+              "raster_resolution": [
+                1e-05,
+                1e-05
+              ],
+              "crs": "EPSG:4326",
+              "width": 64,
+              "height": 64
+            },
+            "model": {
+              "id": 1,
+              "name": "A1 合成地物模型",
+              "version": "1.0.0",
+              "version_id": 1
+            }
+          },
+          "image_content_sha256": "48e044a0b6bc50f4fda03d2d79348f64c3419f71d479e5073436038e56caa13a",
+          "inference_parameters": {
+            "tile_size": 256,
+            "overlap": 32,
+            "model_version_id": 1
+          },
+          "classification_scheme_version": "land-cover-6/v1",
+          "pipeline_version": "rs-runner/v1",
+          "grid_policy_version": "native-v1",
+          "completed_at": "2026-12-23T12:26:36.758816+00:00",
+          "area_status": "SUCCEEDED",
+          "class_area_m2": [
+            536.478556394577,
+            502.9478970989585,
+            502.9469790607691,
+            771.1860277578235,
+            1039.425535455346,
+            804.7171460539103
+          ],
+          "area_completed_at": "2026-12-23T12:26:36.753311+00:00",
+          "area_failure_detail": null
+        },
+        "after": {
+          "result_id": "a8bcd234f5a7456f9b570c79fed0cf81",
+          "identity_sha256": "bad33080088fb98b5b8aff8a66a53c30699a97b4b18ee73853ae484e252b763f",
+          "source_image_id": 2,
+          "source_model_id": 1,
+          "source": {
+            "image": {
+              "id": 2,
+              "name": "A1-u001-after",
+              "capture_date": "2025-03-01",
+              "satellite": "A1 synthetic",
+              "resolution": "0.8000",
+              "raster_resolution": [
+                1e-05,
+                1e-05
+              ],
+              "crs": "EPSG:4326",
+              "width": 64,
+              "height": 64
+            },
+            "model": {
+              "id": 1,
+              "name": "A1 合成地物模型",
+              "version": "1.0.0",
+              "version_id": 1
+            }
+          },
+          "image_content_sha256": "260ba1c4175a226e0bb5d5021eb6bd607611860f6330780739b9905c25792122",
+          "inference_parameters": {
+            "tile_size": 256,
+            "overlap": 32,
+            "model_version_id": 1
+          },
+          "classification_scheme_version": "land-cover-6/v1",
+          "pipeline_version": "rs-runner/v1",
+          "grid_policy_version": "native-v1",
+          "completed_at": "2026-12-23T12:26:37.904180+00:00",
+          "area_status": "SUCCEEDED",
+          "class_area_m2": [
+            804.7171460539103,
+            536.478556394577,
+            502.9478970989585,
+            502.9469790607691,
+            771.1860277578235,
+            1039.425535455346
+          ],
+          "area_completed_at": "2026-12-23T12:26:37.903179+00:00",
+          "area_failure_detail": null
+        },
+        "matrix_m2": [
+          [
+            0.0,
+            536.478556394577,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            502.9478970989585,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            502.9469790607691,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            771.1860277578235,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1039.425535455346
+          ],
+          [
+            804.7171460539103,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        ],
+        "common_valid_area_m2": 4157.702141821384,
+        "transition": {
+          "classification_scheme_version": "land-cover-6/v1",
+          "nodata_value": 255,
+          "transition_pixel_counts": [
+            0,
+            512,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            480,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            480,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            736,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            992,
+            768,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "transition_area_m2": [
+            0.0,
+            536.478556394577,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            502.9478970989585,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            502.9469790607691,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            771.1860277578235,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1039.425535455346,
+            804.7171460539103,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "unchanged_pixel_count": 0,
+          "unchanged_area_m2": 0.0,
+          "nodata_pixel_count": 128,
+          "nodata_area_m2": 134.11896485090256
+        },
+        "artifacts": {
+          "artifact_version": "change-artifacts-v1",
+          "transition_geotiff": {
+            "filename": "transition.tif",
+            "media_type": "image/tiff",
+            "width": 64,
+            "height": 64,
+            "nodata_value": 255,
+            "url": "/api/change-results/3ac1bf0e-6f75-404b-a627-18e9d433f4ae/artifacts/transition.tif"
+          },
+          "visualization_png": {
+            "filename": "visualization.png",
+            "media_type": "image/png",
+            "width": 64,
+            "height": 64,
+            "max_edge": 1600,
+            "url": "/api/change-results/3ac1bf0e-6f75-404b-a627-18e9d433f4ae/artifacts/visualization.png"
+          },
+          "legend": {
+            "filename": "legend.json",
+            "media_type": "application/json",
+            "url": "/api/change-results/3ac1bf0e-6f75-404b-a627-18e9d433f4ae/artifacts/legend.json"
+          }
+        },
+        "before_window": [
+          0,
+          0,
+          64,
+          64
+        ],
+        "after_window": [
+          0,
+          0,
+          64,
+          64
+        ],
+        "analysis": {
+          "calculation_version": "transition-matrix-v2",
+          "grid_policy_version": "aligned-grid-v1",
+          "identity_sha256": "ced9c7cf9bc76f75c99ee40f466bb18ef9bb3ee5e4595d2733cbf3949bd9594f",
+          "resolution": [
+            1e-05,
+            1e-05
+          ],
+          "alignment_mode": "DIRECT",
+          "reference_period": "before",
+          "resampling": "none",
+          "coordinate_transform_tolerance": 0.0,
+          "alignment_tolerance_pixels": 1e-06,
+          "pixel_size_rtol": 1e-09,
+          "edge_rule": "target_pixel_center_full_cell"
+        },
+        "calculated_at": "2026-12-23T12:26:38.949595+00:00",
+        "grid": {
+          "crs": "EPSG:4326",
+          "transform": [
+            1e-05,
+            0.0,
+            120.9,
+            0.0,
+            -1e-05,
+            32.0
+          ],
+          "width": 64,
+          "height": 64,
+          "bounds": [
+            120.9,
+            31.99936,
+            120.90064000000001,
+            32.0
+          ]
+        }
+      }
+    }
+  ]
+}

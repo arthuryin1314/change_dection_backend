@@ -1,0 +1,2412 @@
+{
+  "plan": {
+    "rounds": [
+      {
+        "scenario": "login",
+        "concurrency": 1,
+        "round": 1
+      },
+      {
+        "scenario": "login",
+        "concurrency": 1,
+        "round": 2
+      },
+      {
+        "scenario": "login",
+        "concurrency": 4,
+        "round": 1
+      },
+      {
+        "scenario": "login",
+        "concurrency": 4,
+        "round": 2
+      },
+      {
+        "scenario": "small",
+        "concurrency": 1,
+        "round": 1
+      },
+      {
+        "scenario": "small",
+        "concurrency": 1,
+        "round": 2
+      },
+      {
+        "scenario": "small",
+        "concurrency": 4,
+        "round": 1
+      },
+      {
+        "scenario": "small",
+        "concurrency": 4,
+        "round": 2
+      },
+      {
+        "scenario": "history",
+        "concurrency": 1,
+        "round": 1
+      },
+      {
+        "scenario": "history",
+        "concurrency": 1,
+        "round": 2
+      },
+      {
+        "scenario": "history",
+        "concurrency": 4,
+        "round": 1
+      },
+      {
+        "scenario": "history",
+        "concurrency": 4,
+        "round": 2
+      },
+      {
+        "scenario": "whole",
+        "concurrency": 1,
+        "round": 1
+      },
+      {
+        "scenario": "whole",
+        "concurrency": 1,
+        "round": 2
+      },
+      {
+        "scenario": "whole",
+        "concurrency": 4,
+        "round": 1
+      },
+      {
+        "scenario": "whole",
+        "concurrency": 4,
+        "round": 2
+      }
+    ]
+  },
+  "sources": [
+    {
+      "runId": "2b7e270ea6944772a7a75b0eada90895",
+      "scenario": "history",
+      "concurrency": 1,
+      "round": 2,
+      "timing": "on",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\paired-low\\history-001-02-1-on\\business.json"
+    },
+    {
+      "runId": "7bb943fe8a074b5ab68933f625122af8",
+      "scenario": "history",
+      "concurrency": 1,
+      "round": 2,
+      "timing": "off",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\paired-low\\history-001-02-2-off\\business.json"
+    },
+    {
+      "runId": "612f0766a60045f8b203973462b74e77",
+      "scenario": "history",
+      "concurrency": 4,
+      "round": 1,
+      "timing": "off",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\paired-low\\history-004-01-1-off\\business.json"
+    },
+    {
+      "runId": "9e8f6db3da1244d0aabca3029a334255",
+      "scenario": "history",
+      "concurrency": 4,
+      "round": 1,
+      "timing": "on",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\paired-low\\history-004-01-2-on\\business.json"
+    },
+    {
+      "runId": "22a271b38ef74fbbba4e13429f86e7a8",
+      "scenario": "history",
+      "concurrency": 4,
+      "round": 2,
+      "timing": "on",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\paired-low\\history-004-02-1-on\\business.json"
+    },
+    {
+      "runId": "22bd1e26b5e24d109c4d9a59020c3aa9",
+      "scenario": "history",
+      "concurrency": 4,
+      "round": 2,
+      "timing": "off",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\paired-low\\history-004-02-2-off\\business.json"
+    },
+    {
+      "runId": "41e65fd4fc4a44ff9d0677a3327827d5",
+      "scenario": "login",
+      "concurrency": 1,
+      "round": 1,
+      "timing": "off",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\paired-low\\login-001-01-1-off\\business.json"
+    },
+    {
+      "runId": "9b050939d5b043518b0d4e87f3e4ce09",
+      "scenario": "login",
+      "concurrency": 1,
+      "round": 1,
+      "timing": "on",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\paired-low\\login-001-01-2-on\\business.json"
+    },
+    {
+      "runId": "9f8ca115bc7a478697c39626b6096267",
+      "scenario": "login",
+      "concurrency": 1,
+      "round": 2,
+      "timing": "on",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\paired-low\\login-001-02-1-on\\business.json"
+    },
+    {
+      "runId": "df3338a6d6a0423d916c34c981b3aef1",
+      "scenario": "login",
+      "concurrency": 1,
+      "round": 2,
+      "timing": "off",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\paired-low\\login-001-02-2-off\\business.json"
+    },
+    {
+      "runId": "0373a7c0bfd446cf91f04d37438c0e33",
+      "scenario": "login",
+      "concurrency": 4,
+      "round": 1,
+      "timing": "off",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\paired-low\\login-004-01-1-off\\business.json"
+    },
+    {
+      "runId": "a1c047344b4142f88bc7242b06d6aa13",
+      "scenario": "login",
+      "concurrency": 4,
+      "round": 1,
+      "timing": "on",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\paired-low\\login-004-01-2-on\\business.json"
+    },
+    {
+      "runId": "a57caa0827944146af0c6653b0fcfb7f",
+      "scenario": "login",
+      "concurrency": 4,
+      "round": 2,
+      "timing": "on",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\paired-low\\login-004-02-1-on\\business.json"
+    },
+    {
+      "runId": "ad01c52b48604acc8c45d1d8e8659eaf",
+      "scenario": "login",
+      "concurrency": 4,
+      "round": 2,
+      "timing": "off",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\paired-low\\login-004-02-2-off\\business.json"
+    },
+    {
+      "runId": "c77543c10cfa466f9ab286620810d34d",
+      "scenario": "small",
+      "concurrency": 1,
+      "round": 1,
+      "timing": "off",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\paired-low\\small-001-01-1-off\\business.json"
+    },
+    {
+      "runId": "35752b157daa4df3b21dda0b22c9dee9",
+      "scenario": "small",
+      "concurrency": 1,
+      "round": 1,
+      "timing": "on",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\paired-low\\small-001-01-2-on\\business.json"
+    },
+    {
+      "runId": "b3e2f879861a450e802d5a3c18e085e7",
+      "scenario": "small",
+      "concurrency": 1,
+      "round": 2,
+      "timing": "on",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\paired-low\\small-001-02-1-on\\business.json"
+    },
+    {
+      "runId": "c1559803c1744c7faf6e7c0d5179f5d7",
+      "scenario": "small",
+      "concurrency": 1,
+      "round": 2,
+      "timing": "off",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\paired-low\\small-001-02-2-off\\business.json"
+    },
+    {
+      "runId": "d9b3ea4fc17a44d198df94e6d7090eb1",
+      "scenario": "small",
+      "concurrency": 4,
+      "round": 1,
+      "timing": "off",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\paired-low\\small-004-01-1-off\\business.json"
+    },
+    {
+      "runId": "c5f14b6bf5f543de9f2a0f8a824bb130",
+      "scenario": "small",
+      "concurrency": 4,
+      "round": 1,
+      "timing": "on",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\paired-low\\small-004-01-2-on\\business.json"
+    },
+    {
+      "runId": "f13aad7d356343a0813890cd59a8e98a",
+      "scenario": "small",
+      "concurrency": 4,
+      "round": 2,
+      "timing": "on",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\paired-low\\small-004-02-1-on\\business.json"
+    },
+    {
+      "runId": "1d21b864bb594a8ea6f2048088a1557d",
+      "scenario": "small",
+      "concurrency": 4,
+      "round": 2,
+      "timing": "off",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\paired-low\\small-004-02-2-off\\business.json"
+    },
+    {
+      "runId": "a4f82a47b765405eb137daf53b662aef",
+      "scenario": "whole",
+      "concurrency": 1,
+      "round": 1,
+      "timing": "off",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\paired-low\\whole-001-01-1-off\\business.json"
+    },
+    {
+      "runId": "0141a5aaece247d9947ccd87a9649495",
+      "scenario": "whole",
+      "concurrency": 1,
+      "round": 1,
+      "timing": "on",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\paired-low\\whole-001-01-2-on\\business.json"
+    },
+    {
+      "runId": "144075a1183c41fc83aa0f1233141dc2",
+      "scenario": "whole",
+      "concurrency": 1,
+      "round": 2,
+      "timing": "on",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\paired-low\\whole-001-02-1-on\\business.json"
+    },
+    {
+      "runId": "4d8e33c2e5f544f19f4863026d28e6c0",
+      "scenario": "whole",
+      "concurrency": 1,
+      "round": 2,
+      "timing": "off",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\paired-low\\whole-001-02-2-off\\business.json"
+    },
+    {
+      "runId": "779b8e2230dd41c2b70cb303fa61dd9c",
+      "scenario": "whole",
+      "concurrency": 4,
+      "round": 1,
+      "timing": "off",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\paired-low\\whole-004-01-1-off\\business.json"
+    },
+    {
+      "runId": "5b7df616890a4214ade20a582f21aead",
+      "scenario": "whole",
+      "concurrency": 4,
+      "round": 1,
+      "timing": "on",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\paired-low\\whole-004-01-2-on\\business.json"
+    },
+    {
+      "runId": "3119f70560814662b1741b2ea7d0c31c",
+      "scenario": "whole",
+      "concurrency": 4,
+      "round": 2,
+      "timing": "on",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\paired-low\\whole-004-02-1-on\\business.json"
+    },
+    {
+      "runId": "226c704b865b4970a6d0eed57a8d4a0f",
+      "scenario": "whole",
+      "concurrency": 4,
+      "round": 2,
+      "timing": "off",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\paired-low\\whole-004-02-2-off\\business.json"
+    },
+    {
+      "runId": "2bd2ca9c0a824ba3988d7e8a724c47c2",
+      "scenario": "history",
+      "concurrency": 1,
+      "round": 1,
+      "timing": "off",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\paired-low-history-retry\\history-001-01-1-off\\business.json"
+    },
+    {
+      "runId": "2eba7d4b19114a48b97854aeee055f5b",
+      "scenario": "history",
+      "concurrency": 1,
+      "round": 1,
+      "timing": "on",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\paired-low-history-retry\\history-001-01-2-on\\business.json"
+    }
+  ],
+  "status": "verified",
+  "groups": [
+    {
+      "scenario": "login",
+      "concurrency": 1,
+      "status": "verified",
+      "failures": [],
+      "rounds": [
+        {
+          "round": 1,
+          "status": "verified",
+          "comparisonKey": "9520a91eac16dc6dcf8af699cb7738c7117e248b4358968b627e77241d362f6c",
+          "order": [
+            "off",
+            "on"
+          ],
+          "off": {
+            "runId": "41e65fd4fc4a44ff9d0677a3327827d5",
+            "counts": {
+              "expected": 1,
+              "sampled": 1,
+              "firstSuccess": 1,
+              "failed": 0,
+              "timeout": 0,
+              "missing": 0
+            },
+            "failures": [],
+            "synchronization": {
+              "clicked": 1,
+              "earliestMs": 11.0546875,
+              "latestMs": 11.0546875,
+              "spreadMs": 0
+            },
+            "page": {
+              "medianMs": 536.9,
+              "p95Ms": 536.9,
+              "maxMs": 536.9
+            },
+            "api": {
+              "medianMs": null,
+              "p95Ms": null,
+              "maxMs": null
+            },
+            "serverApi": {
+              "medianMs": null,
+              "p95Ms": null,
+              "maxMs": null
+            }
+          },
+          "on": {
+            "runId": "9b050939d5b043518b0d4e87f3e4ce09",
+            "counts": {
+              "expected": 1,
+              "sampled": 1,
+              "firstSuccess": 1,
+              "failed": 0,
+              "timeout": 0,
+              "missing": 0
+            },
+            "failures": [],
+            "synchronization": {
+              "clicked": 1,
+              "earliestMs": 7.58154296875,
+              "latestMs": 7.58154296875,
+              "spreadMs": 0
+            },
+            "page": {
+              "medianMs": 448.2,
+              "p95Ms": 448.2,
+              "maxMs": 448.2
+            },
+            "api": {
+              "medianMs": 199.077,
+              "p95Ms": 199.077,
+              "maxMs": 199.077
+            },
+            "serverApi": {
+              "medianMs": 192.75,
+              "p95Ms": 192.75,
+              "maxMs": 192.75
+            }
+          },
+          "failures": [],
+          "differences": {
+            "page": {
+              "medianMs": {
+                "deltaMs": -88.69999999999999,
+                "percent": -16.520767368224995
+              },
+              "p95Ms": {
+                "deltaMs": -88.69999999999999,
+                "percent": -16.520767368224995
+              },
+              "maxMs": {
+                "deltaMs": -88.69999999999999,
+                "percent": -16.520767368224995
+              }
+            }
+          },
+          "pairs": [
+            {
+              "account": "u001",
+              "inputKey": "u001/login/A1-u001-before/A1-u001-after",
+              "offMs": 536.9,
+              "onMs": 448.2,
+              "deltaMs": -88.69999999999999,
+              "percent": -16.520767368224995
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "status": "verified",
+          "comparisonKey": "9520a91eac16dc6dcf8af699cb7738c7117e248b4358968b627e77241d362f6c",
+          "order": [
+            "on",
+            "off"
+          ],
+          "off": {
+            "runId": "df3338a6d6a0423d916c34c981b3aef1",
+            "counts": {
+              "expected": 1,
+              "sampled": 1,
+              "firstSuccess": 1,
+              "failed": 0,
+              "timeout": 0,
+              "missing": 0
+            },
+            "failures": [],
+            "synchronization": {
+              "clicked": 1,
+              "earliestMs": 5.71044921875,
+              "latestMs": 5.71044921875,
+              "spreadMs": 0
+            },
+            "page": {
+              "medianMs": 395.6,
+              "p95Ms": 395.6,
+              "maxMs": 395.6
+            },
+            "api": {
+              "medianMs": null,
+              "p95Ms": null,
+              "maxMs": null
+            },
+            "serverApi": {
+              "medianMs": null,
+              "p95Ms": null,
+              "maxMs": null
+            }
+          },
+          "on": {
+            "runId": "9f8ca115bc7a478697c39626b6096267",
+            "counts": {
+              "expected": 1,
+              "sampled": 1,
+              "firstSuccess": 1,
+              "failed": 0,
+              "timeout": 0,
+              "missing": 0
+            },
+            "failures": [],
+            "synchronization": {
+              "clicked": 1,
+              "earliestMs": 12.268798828125,
+              "latestMs": 12.268798828125,
+              "spreadMs": 0
+            },
+            "page": {
+              "medianMs": 453.2,
+              "p95Ms": 453.2,
+              "maxMs": 453.2
+            },
+            "api": {
+              "medianMs": 184.983,
+              "p95Ms": 184.983,
+              "maxMs": 184.983
+            },
+            "serverApi": {
+              "medianMs": 179.76,
+              "p95Ms": 179.76,
+              "maxMs": 179.76
+            }
+          },
+          "failures": [],
+          "differences": {
+            "page": {
+              "medianMs": {
+                "deltaMs": 57.599999999999966,
+                "percent": 14.56016177957532
+              },
+              "p95Ms": {
+                "deltaMs": 57.599999999999966,
+                "percent": 14.56016177957532
+              },
+              "maxMs": {
+                "deltaMs": 57.599999999999966,
+                "percent": 14.56016177957532
+              }
+            }
+          },
+          "pairs": [
+            {
+              "account": "u001",
+              "inputKey": "u001/login/A1-u001-before/A1-u001-after",
+              "offMs": 395.6,
+              "onMs": 453.2,
+              "deltaMs": 57.599999999999966,
+              "percent": 14.56016177957532
+            }
+          ]
+        }
+      ],
+      "pageVariation": {
+        "medianMs": {
+          "offRangeMs": 141.29999999999995,
+          "onRangeMs": 5,
+          "deltaRangeMs": 146.29999999999995
+        },
+        "p95Ms": {
+          "offRangeMs": 141.29999999999995,
+          "onRangeMs": 5,
+          "deltaRangeMs": 146.29999999999995
+        },
+        "maxMs": {
+          "offRangeMs": 141.29999999999995,
+          "onRangeMs": 5,
+          "deltaRangeMs": 146.29999999999995
+        }
+      },
+      "impact": {
+        "medianMs": "effect_not_resolved_by_repeats",
+        "p95Ms": "effect_not_resolved_by_repeats",
+        "maxMs": "effect_not_resolved_by_repeats"
+      }
+    },
+    {
+      "scenario": "login",
+      "concurrency": 4,
+      "status": "verified",
+      "failures": [],
+      "rounds": [
+        {
+          "round": 1,
+          "status": "verified",
+          "comparisonKey": "9520a91eac16dc6dcf8af699cb7738c7117e248b4358968b627e77241d362f6c",
+          "order": [
+            "off",
+            "on"
+          ],
+          "off": {
+            "runId": "0373a7c0bfd446cf91f04d37438c0e33",
+            "counts": {
+              "expected": 4,
+              "sampled": 4,
+              "firstSuccess": 4,
+              "failed": 0,
+              "timeout": 0,
+              "missing": 0
+            },
+            "failures": [],
+            "synchronization": {
+              "clicked": 4,
+              "earliestMs": 9.927490234375,
+              "latestMs": 10.91455078125,
+              "spreadMs": 0.987060546875
+            },
+            "page": {
+              "medianMs": 1012.1,
+              "p95Ms": 1012.2,
+              "maxMs": 1012.2
+            },
+            "api": {
+              "medianMs": null,
+              "p95Ms": null,
+              "maxMs": null
+            },
+            "serverApi": {
+              "medianMs": null,
+              "p95Ms": null,
+              "maxMs": null
+            }
+          },
+          "on": {
+            "runId": "a1c047344b4142f88bc7242b06d6aa13",
+            "counts": {
+              "expected": 4,
+              "sampled": 4,
+              "firstSuccess": 4,
+              "failed": 0,
+              "timeout": 0,
+              "missing": 0
+            },
+            "failures": [],
+            "synchronization": {
+              "clicked": 4,
+              "earliestMs": 16.77001953125,
+              "latestMs": 18.045166015625,
+              "spreadMs": 1.275146484375
+            },
+            "page": {
+              "medianMs": 1023.4,
+              "p95Ms": 1194.2,
+              "maxMs": 1194.2
+            },
+            "api": {
+              "medianMs": 726.014,
+              "p95Ms": 726.881,
+              "maxMs": 726.881
+            },
+            "serverApi": {
+              "medianMs": 699.116,
+              "p95Ms": 701.324,
+              "maxMs": 701.324
+            }
+          },
+          "failures": [],
+          "differences": {
+            "page": {
+              "medianMs": {
+                "deltaMs": 11.299999999999955,
+                "percent": 1.1164904653690302
+              },
+              "p95Ms": {
+                "deltaMs": 182,
+                "percent": 17.98063623789765
+              },
+              "maxMs": {
+                "deltaMs": 182,
+                "percent": 17.98063623789765
+              }
+            }
+          },
+          "pairs": [
+            {
+              "account": "u001",
+              "inputKey": "u001/login/A1-u001-before/A1-u001-after",
+              "offMs": 1012.1,
+              "onMs": 1023.4,
+              "deltaMs": 11.299999999999955,
+              "percent": 1.1164904653690302
+            },
+            {
+              "account": "u002",
+              "inputKey": "u002/login/A1-u002-before/A1-u002-after",
+              "offMs": 1012.1,
+              "onMs": 1194.2,
+              "deltaMs": 182.10000000000002,
+              "percent": 17.992293251654974
+            },
+            {
+              "account": "u003",
+              "inputKey": "u003/login/A1-u003-before/A1-u003-after",
+              "offMs": 1012.1,
+              "onMs": 1023.3,
+              "deltaMs": 11.199999999999932,
+              "percent": 1.1066100187728418
+            },
+            {
+              "account": "u004",
+              "inputKey": "u004/login/A1-u004-before/A1-u004-after",
+              "offMs": 1012.2,
+              "onMs": 1023.4,
+              "deltaMs": 11.199999999999932,
+              "percent": 1.1065006915629256
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "status": "verified",
+          "comparisonKey": "9520a91eac16dc6dcf8af699cb7738c7117e248b4358968b627e77241d362f6c",
+          "order": [
+            "on",
+            "off"
+          ],
+          "off": {
+            "runId": "ad01c52b48604acc8c45d1d8e8659eaf",
+            "counts": {
+              "expected": 4,
+              "sampled": 4,
+              "firstSuccess": 4,
+              "failed": 0,
+              "timeout": 0,
+              "missing": 0
+            },
+            "failures": [],
+            "synchronization": {
+              "clicked": 4,
+              "earliestMs": 2.67724609375,
+              "latestMs": 3.131103515625,
+              "spreadMs": 0.453857421875
+            },
+            "page": {
+              "medianMs": 962.4,
+              "p95Ms": 972.7,
+              "maxMs": 972.7
+            },
+            "api": {
+              "medianMs": null,
+              "p95Ms": null,
+              "maxMs": null
+            },
+            "serverApi": {
+              "medianMs": null,
+              "p95Ms": null,
+              "maxMs": null
+            }
+          },
+          "on": {
+            "runId": "a57caa0827944146af0c6653b0fcfb7f",
+            "counts": {
+              "expected": 4,
+              "sampled": 4,
+              "firstSuccess": 4,
+              "failed": 0,
+              "timeout": 0,
+              "missing": 0
+            },
+            "failures": [],
+            "synchronization": {
+              "clicked": 4,
+              "earliestMs": 11.679443359375,
+              "latestMs": 13.51708984375,
+              "spreadMs": 1.837646484375
+            },
+            "page": {
+              "medianMs": 914.15,
+              "p95Ms": 1148.7,
+              "maxMs": 1148.7
+            },
+            "api": {
+              "medianMs": 556.481,
+              "p95Ms": 724.998,
+              "maxMs": 724.998
+            },
+            "serverApi": {
+              "medianMs": 536.342,
+              "p95Ms": 703.112,
+              "maxMs": 703.112
+            }
+          },
+          "failures": [],
+          "differences": {
+            "page": {
+              "medianMs": {
+                "deltaMs": -48.25,
+                "percent": -5.013507896924356
+              },
+              "p95Ms": {
+                "deltaMs": 176,
+                "percent": 18.09396525136219
+              },
+              "maxMs": {
+                "deltaMs": 176,
+                "percent": 18.09396525136219
+              }
+            }
+          },
+          "pairs": [
+            {
+              "account": "u001",
+              "inputKey": "u001/login/A1-u001-before/A1-u001-after",
+              "offMs": 962.4,
+              "onMs": 859.1,
+              "deltaMs": -103.29999999999995,
+              "percent": -10.733582709891932
+            },
+            {
+              "account": "u002",
+              "inputKey": "u002/login/A1-u002-before/A1-u002-after",
+              "offMs": 962.4,
+              "onMs": 909.4,
+              "deltaMs": -53,
+              "percent": -5.507065669160433
+            },
+            {
+              "account": "u003",
+              "inputKey": "u003/login/A1-u003-before/A1-u003-after",
+              "offMs": 952.5,
+              "onMs": 918.9,
+              "deltaMs": -33.60000000000002,
+              "percent": -3.5275590551181124
+            },
+            {
+              "account": "u004",
+              "inputKey": "u004/login/A1-u004-before/A1-u004-after",
+              "offMs": 972.7,
+              "onMs": 1148.7,
+              "deltaMs": 176,
+              "percent": 18.09396525136219
+            }
+          ]
+        }
+      ],
+      "pageVariation": {
+        "medianMs": {
+          "offRangeMs": 49.700000000000045,
+          "onRangeMs": 109.25,
+          "deltaRangeMs": 59.549999999999955
+        },
+        "p95Ms": {
+          "offRangeMs": 39.5,
+          "onRangeMs": 45.5,
+          "deltaRangeMs": 6
+        },
+        "maxMs": {
+          "offRangeMs": 39.5,
+          "onRangeMs": 45.5,
+          "deltaRangeMs": 6
+        }
+      },
+      "impact": {
+        "medianMs": "effect_not_resolved_by_repeats",
+        "p95Ms": "increase_exceeds_round_variation",
+        "maxMs": "increase_exceeds_round_variation"
+      }
+    },
+    {
+      "scenario": "small",
+      "concurrency": 1,
+      "status": "verified",
+      "failures": [],
+      "rounds": [
+        {
+          "round": 1,
+          "status": "verified",
+          "comparisonKey": "9520a91eac16dc6dcf8af699cb7738c7117e248b4358968b627e77241d362f6c",
+          "order": [
+            "off",
+            "on"
+          ],
+          "off": {
+            "runId": "c77543c10cfa466f9ab286620810d34d",
+            "counts": {
+              "expected": 1,
+              "sampled": 1,
+              "firstSuccess": 1,
+              "failed": 0,
+              "timeout": 0,
+              "missing": 0
+            },
+            "failures": [],
+            "synchronization": {
+              "clicked": 1,
+              "earliestMs": 5.047119140625,
+              "latestMs": 5.047119140625,
+              "spreadMs": 0
+            },
+            "page": {
+              "medianMs": 2196.5,
+              "p95Ms": 2196.5,
+              "maxMs": 2196.5
+            },
+            "api": {
+              "medianMs": null,
+              "p95Ms": null,
+              "maxMs": null
+            },
+            "serverApi": {
+              "medianMs": null,
+              "p95Ms": null,
+              "maxMs": null
+            }
+          },
+          "on": {
+            "runId": "35752b157daa4df3b21dda0b22c9dee9",
+            "counts": {
+              "expected": 1,
+              "sampled": 1,
+              "firstSuccess": 1,
+              "failed": 0,
+              "timeout": 0,
+              "missing": 0
+            },
+            "failures": [],
+            "synchronization": {
+              "clicked": 1,
+              "earliestMs": 10.3125,
+              "latestMs": 10.3125,
+              "spreadMs": 0
+            },
+            "page": {
+              "medianMs": 2199.3,
+              "p95Ms": 2199.3,
+              "maxMs": 2199.3
+            },
+            "api": {
+              "medianMs": 129.639,
+              "p95Ms": 129.639,
+              "maxMs": 129.639
+            },
+            "serverApi": {
+              "medianMs": 118.722,
+              "p95Ms": 118.722,
+              "maxMs": 118.722
+            }
+          },
+          "failures": [],
+          "differences": {
+            "page": {
+              "medianMs": {
+                "deltaMs": 2.800000000000182,
+                "percent": 0.12747552925108954
+              },
+              "p95Ms": {
+                "deltaMs": 2.800000000000182,
+                "percent": 0.12747552925108954
+              },
+              "maxMs": {
+                "deltaMs": 2.800000000000182,
+                "percent": 0.12747552925108954
+              }
+            }
+          },
+          "pairs": [
+            {
+              "account": "u001",
+              "inputKey": "u001/small/A1-u001-before/A1-u001-after",
+              "offMs": 2196.5,
+              "onMs": 2199.3,
+              "deltaMs": 2.800000000000182,
+              "percent": 0.12747552925108954
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "status": "verified",
+          "comparisonKey": "9520a91eac16dc6dcf8af699cb7738c7117e248b4358968b627e77241d362f6c",
+          "order": [
+            "on",
+            "off"
+          ],
+          "off": {
+            "runId": "c1559803c1744c7faf6e7c0d5179f5d7",
+            "counts": {
+              "expected": 1,
+              "sampled": 1,
+              "firstSuccess": 1,
+              "failed": 0,
+              "timeout": 0,
+              "missing": 0
+            },
+            "failures": [],
+            "synchronization": {
+              "clicked": 1,
+              "earliestMs": 4.2734375,
+              "latestMs": 4.2734375,
+              "spreadMs": 0
+            },
+            "page": {
+              "medianMs": 2195.7,
+              "p95Ms": 2195.7,
+              "maxMs": 2195.7
+            },
+            "api": {
+              "medianMs": null,
+              "p95Ms": null,
+              "maxMs": null
+            },
+            "serverApi": {
+              "medianMs": null,
+              "p95Ms": null,
+              "maxMs": null
+            }
+          },
+          "on": {
+            "runId": "b3e2f879861a450e802d5a3c18e085e7",
+            "counts": {
+              "expected": 1,
+              "sampled": 1,
+              "firstSuccess": 1,
+              "failed": 0,
+              "timeout": 0,
+              "missing": 0
+            },
+            "failures": [],
+            "synchronization": {
+              "clicked": 1,
+              "earliestMs": 3.602783203125,
+              "latestMs": 3.602783203125,
+              "spreadMs": 0
+            },
+            "page": {
+              "medianMs": 2209.1,
+              "p95Ms": 2209.1,
+              "maxMs": 2209.1
+            },
+            "api": {
+              "medianMs": 137.386,
+              "p95Ms": 137.386,
+              "maxMs": 137.386
+            },
+            "serverApi": {
+              "medianMs": 126.202,
+              "p95Ms": 126.202,
+              "maxMs": 126.202
+            }
+          },
+          "failures": [],
+          "differences": {
+            "page": {
+              "medianMs": {
+                "deltaMs": 13.400000000000091,
+                "percent": 0.6102837363938649
+              },
+              "p95Ms": {
+                "deltaMs": 13.400000000000091,
+                "percent": 0.6102837363938649
+              },
+              "maxMs": {
+                "deltaMs": 13.400000000000091,
+                "percent": 0.6102837363938649
+              }
+            }
+          },
+          "pairs": [
+            {
+              "account": "u001",
+              "inputKey": "u001/small/A1-u001-before/A1-u001-after",
+              "offMs": 2195.7,
+              "onMs": 2209.1,
+              "deltaMs": 13.400000000000091,
+              "percent": 0.6102837363938649
+            }
+          ]
+        }
+      ],
+      "pageVariation": {
+        "medianMs": {
+          "offRangeMs": 0.8000000000001819,
+          "onRangeMs": 9.799999999999727,
+          "deltaRangeMs": 10.599999999999909
+        },
+        "p95Ms": {
+          "offRangeMs": 0.8000000000001819,
+          "onRangeMs": 9.799999999999727,
+          "deltaRangeMs": 10.599999999999909
+        },
+        "maxMs": {
+          "offRangeMs": 0.8000000000001819,
+          "onRangeMs": 9.799999999999727,
+          "deltaRangeMs": 10.599999999999909
+        }
+      },
+      "impact": {
+        "medianMs": "effect_not_resolved_by_repeats",
+        "p95Ms": "effect_not_resolved_by_repeats",
+        "maxMs": "effect_not_resolved_by_repeats"
+      }
+    },
+    {
+      "scenario": "small",
+      "concurrency": 4,
+      "status": "verified",
+      "failures": [],
+      "rounds": [
+        {
+          "round": 1,
+          "status": "verified",
+          "comparisonKey": "9520a91eac16dc6dcf8af699cb7738c7117e248b4358968b627e77241d362f6c",
+          "order": [
+            "off",
+            "on"
+          ],
+          "off": {
+            "runId": "d9b3ea4fc17a44d198df94e6d7090eb1",
+            "counts": {
+              "expected": 4,
+              "sampled": 4,
+              "firstSuccess": 4,
+              "failed": 0,
+              "timeout": 0,
+              "missing": 0
+            },
+            "failures": [],
+            "synchronization": {
+              "clicked": 4,
+              "earliestMs": 8.379150390625,
+              "latestMs": 8.9111328125,
+              "spreadMs": 0.531982421875
+            },
+            "page": {
+              "medianMs": 2327.1000000000004,
+              "p95Ms": 2398,
+              "maxMs": 2398
+            },
+            "api": {
+              "medianMs": null,
+              "p95Ms": null,
+              "maxMs": null
+            },
+            "serverApi": {
+              "medianMs": null,
+              "p95Ms": null,
+              "maxMs": null
+            }
+          },
+          "on": {
+            "runId": "c5f14b6bf5f543de9f2a0f8a824bb130",
+            "counts": {
+              "expected": 4,
+              "sampled": 4,
+              "firstSuccess": 4,
+              "failed": 0,
+              "timeout": 0,
+              "missing": 0
+            },
+            "failures": [],
+            "synchronization": {
+              "clicked": 4,
+              "earliestMs": 16.04931640625,
+              "latestMs": 16.213134765625,
+              "spreadMs": 0.163818359375
+            },
+            "page": {
+              "medianMs": 2351.35,
+              "p95Ms": 2402.9,
+              "maxMs": 2402.9
+            },
+            "api": {
+              "medianMs": 232.44,
+              "p95Ms": 322.285,
+              "maxMs": 322.285
+            },
+            "serverApi": {
+              "medianMs": 191.5035,
+              "p95Ms": 307.569,
+              "maxMs": 307.569
+            }
+          },
+          "failures": [],
+          "differences": {
+            "page": {
+              "medianMs": {
+                "deltaMs": 24.249999999999545,
+                "percent": 1.0420695285978059
+              },
+              "p95Ms": {
+                "deltaMs": 4.900000000000091,
+                "percent": 0.2043369474562173
+              },
+              "maxMs": {
+                "deltaMs": 4.900000000000091,
+                "percent": 0.2043369474562173
+              }
+            }
+          },
+          "pairs": [
+            {
+              "account": "u001",
+              "inputKey": "u001/small/A1-u001-before/A1-u001-after",
+              "offMs": 2398,
+              "onMs": 2255.1,
+              "deltaMs": -142.9000000000001,
+              "percent": -5.959132610508761
+            },
+            {
+              "account": "u002",
+              "inputKey": "u002/small/A1-u002-before/A1-u002-after",
+              "offMs": 2366.9,
+              "onMs": 2302.6,
+              "deltaMs": -64.30000000000018,
+              "percent": -2.7166335713380447
+            },
+            {
+              "account": "u003",
+              "inputKey": "u003/small/A1-u003-before/A1-u003-after",
+              "offMs": 2247.8,
+              "onMs": 2402.9,
+              "deltaMs": 155.0999999999999,
+              "percent": 6.900080078298776
+            },
+            {
+              "account": "u004",
+              "inputKey": "u004/small/A1-u004-before/A1-u004-after",
+              "offMs": 2287.3,
+              "onMs": 2400.1,
+              "deltaMs": 112.79999999999973,
+              "percent": 4.931578717264886
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "status": "verified",
+          "comparisonKey": "9520a91eac16dc6dcf8af699cb7738c7117e248b4358968b627e77241d362f6c",
+          "order": [
+            "on",
+            "off"
+          ],
+          "off": {
+            "runId": "1d21b864bb594a8ea6f2048088a1557d",
+            "counts": {
+              "expected": 4,
+              "sampled": 4,
+              "firstSuccess": 4,
+              "failed": 0,
+              "timeout": 0,
+              "missing": 0
+            },
+            "failures": [],
+            "synchronization": {
+              "clicked": 4,
+              "earliestMs": 6.4677734375,
+              "latestMs": 7.65087890625,
+              "spreadMs": 1.18310546875
+            },
+            "page": {
+              "medianMs": 2324.3,
+              "p95Ms": 2394,
+              "maxMs": 2394
+            },
+            "api": {
+              "medianMs": null,
+              "p95Ms": null,
+              "maxMs": null
+            },
+            "serverApi": {
+              "medianMs": null,
+              "p95Ms": null,
+              "maxMs": null
+            }
+          },
+          "on": {
+            "runId": "f13aad7d356343a0813890cd59a8e98a",
+            "counts": {
+              "expected": 4,
+              "sampled": 4,
+              "firstSuccess": 4,
+              "failed": 0,
+              "timeout": 0,
+              "missing": 0
+            },
+            "failures": [],
+            "synchronization": {
+              "clicked": 4,
+              "earliestMs": 10.377197265625,
+              "latestMs": 10.73974609375,
+              "spreadMs": 0.362548828125
+            },
+            "page": {
+              "medianMs": 2372.25,
+              "p95Ms": 2424.7,
+              "maxMs": 2424.7
+            },
+            "api": {
+              "medianMs": 268.703,
+              "p95Ms": 325.343,
+              "maxMs": 325.343
+            },
+            "serverApi": {
+              "medianMs": 243.58550000000002,
+              "p95Ms": 288.815,
+              "maxMs": 288.815
+            }
+          },
+          "failures": [],
+          "differences": {
+            "page": {
+              "medianMs": {
+                "deltaMs": 47.94999999999982,
+                "percent": 2.062986705674819
+              },
+              "p95Ms": {
+                "deltaMs": 30.699999999999818,
+                "percent": 1.2823725981620642
+              },
+              "maxMs": {
+                "deltaMs": 30.699999999999818,
+                "percent": 1.2823725981620642
+              }
+            }
+          },
+          "pairs": [
+            {
+              "account": "u001",
+              "inputKey": "u001/small/A1-u001-before/A1-u001-after",
+              "offMs": 2357.4,
+              "onMs": 2419.8,
+              "deltaMs": 62.40000000000009,
+              "percent": 2.646983965385598
+            },
+            {
+              "account": "u002",
+              "inputKey": "u002/small/A1-u002-before/A1-u002-after",
+              "offMs": 2394,
+              "onMs": 2424.7,
+              "deltaMs": 30.699999999999818,
+              "percent": 1.2823725981620642
+            },
+            {
+              "account": "u003",
+              "inputKey": "u003/small/A1-u003-before/A1-u003-after",
+              "offMs": 2291.2,
+              "onMs": 2295.5,
+              "deltaMs": 4.300000000000182,
+              "percent": 0.18767458100559456
+            },
+            {
+              "account": "u004",
+              "inputKey": "u004/small/A1-u004-before/A1-u004-after",
+              "offMs": 2237.6,
+              "onMs": 2324.7,
+              "deltaMs": 87.09999999999991,
+              "percent": 3.8925634608509077
+            }
+          ]
+        }
+      ],
+      "pageVariation": {
+        "medianMs": {
+          "offRangeMs": 2.800000000000182,
+          "onRangeMs": 20.90000000000009,
+          "deltaRangeMs": 23.700000000000273
+        },
+        "p95Ms": {
+          "offRangeMs": 4,
+          "onRangeMs": 21.799999999999727,
+          "deltaRangeMs": 25.799999999999727
+        },
+        "maxMs": {
+          "offRangeMs": 4,
+          "onRangeMs": 21.799999999999727,
+          "deltaRangeMs": 25.799999999999727
+        }
+      },
+      "impact": {
+        "medianMs": "increase_exceeds_round_variation",
+        "p95Ms": "effect_not_resolved_by_repeats",
+        "maxMs": "effect_not_resolved_by_repeats"
+      }
+    },
+    {
+      "scenario": "history",
+      "concurrency": 1,
+      "status": "verified",
+      "failures": [],
+      "rounds": [
+        {
+          "round": 1,
+          "status": "verified",
+          "comparisonKey": "9520a91eac16dc6dcf8af699cb7738c7117e248b4358968b627e77241d362f6c",
+          "order": [
+            "off",
+            "on"
+          ],
+          "off": {
+            "runId": "2bd2ca9c0a824ba3988d7e8a724c47c2",
+            "counts": {
+              "expected": 1,
+              "sampled": 1,
+              "firstSuccess": 1,
+              "failed": 0,
+              "timeout": 0,
+              "missing": 0
+            },
+            "failures": [],
+            "synchronization": {
+              "clicked": 1,
+              "earliestMs": 13.999267578125,
+              "latestMs": 13.999267578125,
+              "spreadMs": 0
+            },
+            "page": {
+              "medianMs": 435.3,
+              "p95Ms": 435.3,
+              "maxMs": 435.3
+            },
+            "api": {
+              "medianMs": null,
+              "p95Ms": null,
+              "maxMs": null
+            },
+            "serverApi": {
+              "medianMs": null,
+              "p95Ms": null,
+              "maxMs": null
+            }
+          },
+          "on": {
+            "runId": "2eba7d4b19114a48b97854aeee055f5b",
+            "counts": {
+              "expected": 1,
+              "sampled": 1,
+              "firstSuccess": 1,
+              "failed": 0,
+              "timeout": 0,
+              "missing": 0
+            },
+            "failures": [],
+            "synchronization": {
+              "clicked": 1,
+              "earliestMs": 1.01171875,
+              "latestMs": 1.01171875,
+              "spreadMs": 0
+            },
+            "page": {
+              "medianMs": 436.6,
+              "p95Ms": 436.6,
+              "maxMs": 436.6
+            },
+            "api": {
+              "medianMs": 77.228,
+              "p95Ms": 77.228,
+              "maxMs": 77.228
+            },
+            "serverApi": {
+              "medianMs": 55.079,
+              "p95Ms": 55.079,
+              "maxMs": 55.079
+            }
+          },
+          "failures": [],
+          "differences": {
+            "page": {
+              "medianMs": {
+                "deltaMs": 1.3000000000000114,
+                "percent": 0.29864461291063893
+              },
+              "p95Ms": {
+                "deltaMs": 1.3000000000000114,
+                "percent": 0.29864461291063893
+              },
+              "maxMs": {
+                "deltaMs": 1.3000000000000114,
+                "percent": 0.29864461291063893
+              }
+            }
+          },
+          "pairs": [
+            {
+              "account": "u001",
+              "inputKey": "u001/history/A1-u001-before/A1-u001-after",
+              "offMs": 435.3,
+              "onMs": 436.6,
+              "deltaMs": 1.3000000000000114,
+              "percent": 0.29864461291063893
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "status": "verified",
+          "comparisonKey": "9520a91eac16dc6dcf8af699cb7738c7117e248b4358968b627e77241d362f6c",
+          "order": [
+            "on",
+            "off"
+          ],
+          "off": {
+            "runId": "7bb943fe8a074b5ab68933f625122af8",
+            "counts": {
+              "expected": 1,
+              "sampled": 1,
+              "firstSuccess": 1,
+              "failed": 0,
+              "timeout": 0,
+              "missing": 0
+            },
+            "failures": [],
+            "synchronization": {
+              "clicked": 1,
+              "earliestMs": 8.659423828125,
+              "latestMs": 8.659423828125,
+              "spreadMs": 0
+            },
+            "page": {
+              "medianMs": 440.8,
+              "p95Ms": 440.8,
+              "maxMs": 440.8
+            },
+            "api": {
+              "medianMs": null,
+              "p95Ms": null,
+              "maxMs": null
+            },
+            "serverApi": {
+              "medianMs": null,
+              "p95Ms": null,
+              "maxMs": null
+            }
+          },
+          "on": {
+            "runId": "2b7e270ea6944772a7a75b0eada90895",
+            "counts": {
+              "expected": 1,
+              "sampled": 1,
+              "firstSuccess": 1,
+              "failed": 0,
+              "timeout": 0,
+              "missing": 0
+            },
+            "failures": [],
+            "synchronization": {
+              "clicked": 1,
+              "earliestMs": 12.06689453125,
+              "latestMs": 12.06689453125,
+              "spreadMs": 0
+            },
+            "page": {
+              "medianMs": 412.4,
+              "p95Ms": 412.4,
+              "maxMs": 412.4
+            },
+            "api": {
+              "medianMs": 84.046,
+              "p95Ms": 84.046,
+              "maxMs": 84.046
+            },
+            "serverApi": {
+              "medianMs": 59.483,
+              "p95Ms": 59.483,
+              "maxMs": 59.483
+            }
+          },
+          "failures": [],
+          "differences": {
+            "page": {
+              "medianMs": {
+                "deltaMs": -28.400000000000034,
+                "percent": -6.442831215970969
+              },
+              "p95Ms": {
+                "deltaMs": -28.400000000000034,
+                "percent": -6.442831215970969
+              },
+              "maxMs": {
+                "deltaMs": -28.400000000000034,
+                "percent": -6.442831215970969
+              }
+            }
+          },
+          "pairs": [
+            {
+              "account": "u001",
+              "inputKey": "u001/history/A1-u001-before/A1-u001-after",
+              "offMs": 440.8,
+              "onMs": 412.4,
+              "deltaMs": -28.400000000000034,
+              "percent": -6.442831215970969
+            }
+          ]
+        }
+      ],
+      "pageVariation": {
+        "medianMs": {
+          "offRangeMs": 5.5,
+          "onRangeMs": 24.200000000000045,
+          "deltaRangeMs": 29.700000000000045
+        },
+        "p95Ms": {
+          "offRangeMs": 5.5,
+          "onRangeMs": 24.200000000000045,
+          "deltaRangeMs": 29.700000000000045
+        },
+        "maxMs": {
+          "offRangeMs": 5.5,
+          "onRangeMs": 24.200000000000045,
+          "deltaRangeMs": 29.700000000000045
+        }
+      },
+      "impact": {
+        "medianMs": "effect_not_resolved_by_repeats",
+        "p95Ms": "effect_not_resolved_by_repeats",
+        "maxMs": "effect_not_resolved_by_repeats"
+      }
+    },
+    {
+      "scenario": "history",
+      "concurrency": 4,
+      "status": "verified",
+      "failures": [],
+      "rounds": [
+        {
+          "round": 1,
+          "status": "verified",
+          "comparisonKey": "9520a91eac16dc6dcf8af699cb7738c7117e248b4358968b627e77241d362f6c",
+          "order": [
+            "off",
+            "on"
+          ],
+          "off": {
+            "runId": "612f0766a60045f8b203973462b74e77",
+            "counts": {
+              "expected": 4,
+              "sampled": 4,
+              "firstSuccess": 4,
+              "failed": 0,
+              "timeout": 0,
+              "missing": 0
+            },
+            "failures": [],
+            "synchronization": {
+              "clicked": 4,
+              "earliestMs": 4.72265625,
+              "latestMs": 5.402587890625,
+              "spreadMs": 0.679931640625
+            },
+            "page": {
+              "medianMs": 426.95,
+              "p95Ms": 428,
+              "maxMs": 428
+            },
+            "api": {
+              "medianMs": null,
+              "p95Ms": null,
+              "maxMs": null
+            },
+            "serverApi": {
+              "medianMs": null,
+              "p95Ms": null,
+              "maxMs": null
+            }
+          },
+          "on": {
+            "runId": "9e8f6db3da1244d0aabca3029a334255",
+            "counts": {
+              "expected": 4,
+              "sampled": 4,
+              "firstSuccess": 4,
+              "failed": 0,
+              "timeout": 0,
+              "missing": 0
+            },
+            "failures": [],
+            "synchronization": {
+              "clicked": 4,
+              "earliestMs": 3.603515625,
+              "latestMs": 4.1123046875,
+              "spreadMs": 0.5087890625
+            },
+            "page": {
+              "medianMs": 452.75,
+              "p95Ms": 455.3,
+              "maxMs": 455.3
+            },
+            "api": {
+              "medianMs": 178.355,
+              "p95Ms": 214.719,
+              "maxMs": 214.719
+            },
+            "serverApi": {
+              "medianMs": 137.976,
+              "p95Ms": 166.669,
+              "maxMs": 166.669
+            }
+          },
+          "failures": [],
+          "differences": {
+            "page": {
+              "medianMs": {
+                "deltaMs": 25.80000000000001,
+                "percent": 6.042862161845653
+              },
+              "p95Ms": {
+                "deltaMs": 27.30000000000001,
+                "percent": 6.378504672897199
+              },
+              "maxMs": {
+                "deltaMs": 27.30000000000001,
+                "percent": 6.378504672897199
+              }
+            }
+          },
+          "pairs": [
+            {
+              "account": "u001",
+              "inputKey": "u001/history/A1-u001-before/A1-u001-after",
+              "offMs": 428,
+              "onMs": 450.5,
+              "deltaMs": 22.5,
+              "percent": 5.257009345794392
+            },
+            {
+              "account": "u002",
+              "inputKey": "u002/history/A1-u002-before/A1-u002-after",
+              "offMs": 427,
+              "onMs": 450.5,
+              "deltaMs": 23.5,
+              "percent": 5.50351288056206
+            },
+            {
+              "account": "u003",
+              "inputKey": "u003/history/A1-u003-before/A1-u003-after",
+              "offMs": 426.9,
+              "onMs": 455.3,
+              "deltaMs": 28.400000000000034,
+              "percent": 6.652611852892957
+            },
+            {
+              "account": "u004",
+              "inputKey": "u004/history/A1-u004-before/A1-u004-after",
+              "offMs": 426.9,
+              "onMs": 455,
+              "deltaMs": 28.100000000000023,
+              "percent": 6.582337784024367
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "status": "verified",
+          "comparisonKey": "9520a91eac16dc6dcf8af699cb7738c7117e248b4358968b627e77241d362f6c",
+          "order": [
+            "on",
+            "off"
+          ],
+          "off": {
+            "runId": "22bd1e26b5e24d109c4d9a59020c3aa9",
+            "counts": {
+              "expected": 4,
+              "sampled": 4,
+              "firstSuccess": 4,
+              "failed": 0,
+              "timeout": 0,
+              "missing": 0
+            },
+            "failures": [],
+            "synchronization": {
+              "clicked": 4,
+              "earliestMs": 13.863037109375,
+              "latestMs": 14.043212890625,
+              "spreadMs": 0.18017578125
+            },
+            "page": {
+              "medianMs": 412.6,
+              "p95Ms": 412.8,
+              "maxMs": 412.8
+            },
+            "api": {
+              "medianMs": null,
+              "p95Ms": null,
+              "maxMs": null
+            },
+            "serverApi": {
+              "medianMs": null,
+              "p95Ms": null,
+              "maxMs": null
+            }
+          },
+          "on": {
+            "runId": "22a271b38ef74fbbba4e13429f86e7a8",
+            "counts": {
+              "expected": 4,
+              "sampled": 4,
+              "firstSuccess": 4,
+              "failed": 0,
+              "timeout": 0,
+              "missing": 0
+            },
+            "failures": [],
+            "synchronization": {
+              "clicked": 4,
+              "earliestMs": 7.348876953125,
+              "latestMs": 7.92626953125,
+              "spreadMs": 0.577392578125
+            },
+            "page": {
+              "medianMs": 443.70000000000005,
+              "p95Ms": 444.6,
+              "maxMs": 444.6
+            },
+            "api": {
+              "medianMs": 171.2705,
+              "p95Ms": 199.373,
+              "maxMs": 199.373
+            },
+            "serverApi": {
+              "medianMs": 128.397,
+              "p95Ms": 150.55,
+              "maxMs": 150.55
+            }
+          },
+          "failures": [],
+          "differences": {
+            "page": {
+              "medianMs": {
+                "deltaMs": 31.100000000000023,
+                "percent": 7.537566650508973
+              },
+              "p95Ms": {
+                "deltaMs": 31.80000000000001,
+                "percent": 7.703488372093026
+              },
+              "maxMs": {
+                "deltaMs": 31.80000000000001,
+                "percent": 7.703488372093026
+              }
+            }
+          },
+          "pairs": [
+            {
+              "account": "u001",
+              "inputKey": "u001/history/A1-u001-before/A1-u001-after",
+              "offMs": 407.8,
+              "onMs": 444.6,
+              "deltaMs": 36.80000000000001,
+              "percent": 9.024031387935265
+            },
+            {
+              "account": "u002",
+              "inputKey": "u002/history/A1-u002-before/A1-u002-after",
+              "offMs": 412.8,
+              "onMs": 443.6,
+              "deltaMs": 30.80000000000001,
+              "percent": 7.461240310077521
+            },
+            {
+              "account": "u003",
+              "inputKey": "u003/history/A1-u003-before/A1-u003-after",
+              "offMs": 412.6,
+              "onMs": 443.5,
+              "deltaMs": 30.899999999999977,
+              "percent": 7.489093553078035
+            },
+            {
+              "account": "u004",
+              "inputKey": "u004/history/A1-u004-before/A1-u004-after",
+              "offMs": 412.6,
+              "onMs": 443.8,
+              "deltaMs": 31.19999999999999,
+              "percent": 7.5618031992244275
+            }
+          ]
+        }
+      ],
+      "pageVariation": {
+        "medianMs": {
+          "offRangeMs": 14.349999999999966,
+          "onRangeMs": 9.049999999999955,
+          "deltaRangeMs": 5.300000000000011
+        },
+        "p95Ms": {
+          "offRangeMs": 15.199999999999989,
+          "onRangeMs": 10.699999999999989,
+          "deltaRangeMs": 4.5
+        },
+        "maxMs": {
+          "offRangeMs": 15.199999999999989,
+          "onRangeMs": 10.699999999999989,
+          "deltaRangeMs": 4.5
+        }
+      },
+      "impact": {
+        "medianMs": "increase_exceeds_round_variation",
+        "p95Ms": "increase_exceeds_round_variation",
+        "maxMs": "increase_exceeds_round_variation"
+      }
+    },
+    {
+      "scenario": "whole",
+      "concurrency": 1,
+      "status": "verified",
+      "failures": [],
+      "rounds": [
+        {
+          "round": 1,
+          "status": "verified",
+          "comparisonKey": "9520a91eac16dc6dcf8af699cb7738c7117e248b4358968b627e77241d362f6c",
+          "order": [
+            "off",
+            "on"
+          ],
+          "off": {
+            "runId": "a4f82a47b765405eb137daf53b662aef",
+            "counts": {
+              "expected": 1,
+              "sampled": 1,
+              "firstSuccess": 1,
+              "failed": 0,
+              "timeout": 0,
+              "missing": 0
+            },
+            "failures": [],
+            "synchronization": {
+              "clicked": 1,
+              "earliestMs": 12.525146484375,
+              "latestMs": 12.525146484375,
+              "spreadMs": 0
+            },
+            "page": {
+              "medianMs": 4632.4,
+              "p95Ms": 4632.4,
+              "maxMs": 4632.4
+            },
+            "api": {
+              "medianMs": null,
+              "p95Ms": null,
+              "maxMs": null
+            },
+            "serverApi": {
+              "medianMs": null,
+              "p95Ms": null,
+              "maxMs": null
+            }
+          },
+          "on": {
+            "runId": "0141a5aaece247d9947ccd87a9649495",
+            "counts": {
+              "expected": 1,
+              "sampled": 1,
+              "firstSuccess": 1,
+              "failed": 0,
+              "timeout": 0,
+              "missing": 0
+            },
+            "failures": [],
+            "synchronization": {
+              "clicked": 1,
+              "earliestMs": 13.6767578125,
+              "latestMs": 13.6767578125,
+              "spreadMs": 0
+            },
+            "page": {
+              "medianMs": 4575.9,
+              "p95Ms": 4575.9,
+              "maxMs": 4575.9
+            },
+            "api": {
+              "medianMs": 2532.626,
+              "p95Ms": 2532.626,
+              "maxMs": 2532.626
+            },
+            "serverApi": {
+              "medianMs": 2520.541,
+              "p95Ms": 2520.541,
+              "maxMs": 2520.541
+            }
+          },
+          "failures": [],
+          "differences": {
+            "page": {
+              "medianMs": {
+                "deltaMs": -56.5,
+                "percent": -1.2196701493826096
+              },
+              "p95Ms": {
+                "deltaMs": -56.5,
+                "percent": -1.2196701493826096
+              },
+              "maxMs": {
+                "deltaMs": -56.5,
+                "percent": -1.2196701493826096
+              }
+            }
+          },
+          "pairs": [
+            {
+              "account": "u001",
+              "inputKey": "u001/whole/A1-u001-before/A1-u001-after",
+              "offMs": 4632.4,
+              "onMs": 4575.9,
+              "deltaMs": -56.5,
+              "percent": -1.2196701493826096
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "status": "verified",
+          "comparisonKey": "9520a91eac16dc6dcf8af699cb7738c7117e248b4358968b627e77241d362f6c",
+          "order": [
+            "on",
+            "off"
+          ],
+          "off": {
+            "runId": "4d8e33c2e5f544f19f4863026d28e6c0",
+            "counts": {
+              "expected": 1,
+              "sampled": 1,
+              "firstSuccess": 1,
+              "failed": 0,
+              "timeout": 0,
+              "missing": 0
+            },
+            "failures": [],
+            "synchronization": {
+              "clicked": 1,
+              "earliestMs": 11.9755859375,
+              "latestMs": 11.9755859375,
+              "spreadMs": 0
+            },
+            "page": {
+              "medianMs": 4687.5,
+              "p95Ms": 4687.5,
+              "maxMs": 4687.5
+            },
+            "api": {
+              "medianMs": null,
+              "p95Ms": null,
+              "maxMs": null
+            },
+            "serverApi": {
+              "medianMs": null,
+              "p95Ms": null,
+              "maxMs": null
+            }
+          },
+          "on": {
+            "runId": "144075a1183c41fc83aa0f1233141dc2",
+            "counts": {
+              "expected": 1,
+              "sampled": 1,
+              "firstSuccess": 1,
+              "failed": 0,
+              "timeout": 0,
+              "missing": 0
+            },
+            "failures": [],
+            "synchronization": {
+              "clicked": 1,
+              "earliestMs": 2.623291015625,
+              "latestMs": 2.623291015625,
+              "spreadMs": 0
+            },
+            "page": {
+              "medianMs": 4648.9,
+              "p95Ms": 4648.9,
+              "maxMs": 4648.9
+            },
+            "api": {
+              "medianMs": 2611.87,
+              "p95Ms": 2611.87,
+              "maxMs": 2611.87
+            },
+            "serverApi": {
+              "medianMs": 2600.911,
+              "p95Ms": 2600.911,
+              "maxMs": 2600.911
+            }
+          },
+          "failures": [],
+          "differences": {
+            "page": {
+              "medianMs": {
+                "deltaMs": -38.600000000000364,
+                "percent": -0.8234666666666745
+              },
+              "p95Ms": {
+                "deltaMs": -38.600000000000364,
+                "percent": -0.8234666666666745
+              },
+              "maxMs": {
+                "deltaMs": -38.600000000000364,
+                "percent": -0.8234666666666745
+              }
+            }
+          },
+          "pairs": [
+            {
+              "account": "u001",
+              "inputKey": "u001/whole/A1-u001-before/A1-u001-after",
+              "offMs": 4687.5,
+              "onMs": 4648.9,
+              "deltaMs": -38.600000000000364,
+              "percent": -0.8234666666666745
+            }
+          ]
+        }
+      ],
+      "pageVariation": {
+        "medianMs": {
+          "offRangeMs": 55.100000000000364,
+          "onRangeMs": 73,
+          "deltaRangeMs": 17.899999999999636
+        },
+        "p95Ms": {
+          "offRangeMs": 55.100000000000364,
+          "onRangeMs": 73,
+          "deltaRangeMs": 17.899999999999636
+        },
+        "maxMs": {
+          "offRangeMs": 55.100000000000364,
+          "onRangeMs": 73,
+          "deltaRangeMs": 17.899999999999636
+        }
+      },
+      "impact": {
+        "medianMs": "effect_not_resolved_by_repeats",
+        "p95Ms": "effect_not_resolved_by_repeats",
+        "maxMs": "effect_not_resolved_by_repeats"
+      }
+    },
+    {
+      "scenario": "whole",
+      "concurrency": 4,
+      "status": "verified",
+      "failures": [],
+      "rounds": [
+        {
+          "round": 1,
+          "status": "verified",
+          "comparisonKey": "9520a91eac16dc6dcf8af699cb7738c7117e248b4358968b627e77241d362f6c",
+          "order": [
+            "off",
+            "on"
+          ],
+          "off": {
+            "runId": "779b8e2230dd41c2b70cb303fa61dd9c",
+            "counts": {
+              "expected": 4,
+              "sampled": 4,
+              "firstSuccess": 4,
+              "failed": 0,
+              "timeout": 0,
+              "missing": 0
+            },
+            "failures": [],
+            "synchronization": {
+              "clicked": 4,
+              "earliestMs": 9.762939453125,
+              "latestMs": 10.76416015625,
+              "spreadMs": 1.001220703125
+            },
+            "page": {
+              "medianMs": 5484.1,
+              "p95Ms": 5540.7,
+              "maxMs": 5540.7
+            },
+            "api": {
+              "medianMs": null,
+              "p95Ms": null,
+              "maxMs": null
+            },
+            "serverApi": {
+              "medianMs": null,
+              "p95Ms": null,
+              "maxMs": null
+            }
+          },
+          "on": {
+            "runId": "5b7df616890a4214ade20a582f21aead",
+            "counts": {
+              "expected": 4,
+              "sampled": 4,
+              "firstSuccess": 4,
+              "failed": 0,
+              "timeout": 0,
+              "missing": 0
+            },
+            "failures": [],
+            "synchronization": {
+              "clicked": 4,
+              "earliestMs": 7.210693359375,
+              "latestMs": 8.23681640625,
+              "spreadMs": 1.026123046875
+            },
+            "page": {
+              "medianMs": 5505.700000000001,
+              "p95Ms": 5551.2,
+              "maxMs": 5551.2
+            },
+            "api": {
+              "medianMs": 3469.3575,
+              "p95Ms": 3515.315,
+              "maxMs": 3515.315
+            },
+            "serverApi": {
+              "medianMs": 3443.2960000000003,
+              "p95Ms": 3479.918,
+              "maxMs": 3479.918
+            }
+          },
+          "failures": [],
+          "differences": {
+            "page": {
+              "medianMs": {
+                "deltaMs": 21.600000000000364,
+                "percent": 0.3938659032475768
+              },
+              "p95Ms": {
+                "deltaMs": 10.5,
+                "percent": 0.18950674102550222
+              },
+              "maxMs": {
+                "deltaMs": 10.5,
+                "percent": 0.18950674102550222
+              }
+            }
+          },
+          "pairs": [
+            {
+              "account": "u001",
+              "inputKey": "u001/whole/A1-u001-before/A1-u001-after",
+              "offMs": 5438.9,
+              "onMs": 5490.6,
+              "deltaMs": 51.70000000000073,
+              "percent": 0.950559855853219
+            },
+            {
+              "account": "u002",
+              "inputKey": "u002/whole/A1-u002-before/A1-u002-after",
+              "offMs": 5464.1,
+              "onMs": 5520.8,
+              "deltaMs": 56.69999999999982,
+              "percent": 1.0376823264581507
+            },
+            {
+              "account": "u003",
+              "inputKey": "u003/whole/A1-u003-before/A1-u003-after",
+              "offMs": 5504.1,
+              "onMs": 5461.6,
+              "deltaMs": -42.5,
+              "percent": -0.7721516687560182
+            },
+            {
+              "account": "u004",
+              "inputKey": "u004/whole/A1-u004-before/A1-u004-after",
+              "offMs": 5540.7,
+              "onMs": 5551.2,
+              "deltaMs": 10.5,
+              "percent": 0.18950674102550222
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "status": "verified",
+          "comparisonKey": "9520a91eac16dc6dcf8af699cb7738c7117e248b4358968b627e77241d362f6c",
+          "order": [
+            "on",
+            "off"
+          ],
+          "off": {
+            "runId": "226c704b865b4970a6d0eed57a8d4a0f",
+            "counts": {
+              "expected": 4,
+              "sampled": 4,
+              "firstSuccess": 4,
+              "failed": 0,
+              "timeout": 0,
+              "missing": 0
+            },
+            "failures": [],
+            "synchronization": {
+              "clicked": 4,
+              "earliestMs": 11.725830078125,
+              "latestMs": 12.690673828125,
+              "spreadMs": 0.96484375
+            },
+            "page": {
+              "medianMs": 5229.95,
+              "p95Ms": 5265.8,
+              "maxMs": 5265.8
+            },
+            "api": {
+              "medianMs": null,
+              "p95Ms": null,
+              "maxMs": null
+            },
+            "serverApi": {
+              "medianMs": null,
+              "p95Ms": null,
+              "maxMs": null
+            }
+          },
+          "on": {
+            "runId": "3119f70560814662b1741b2ea7d0c31c",
+            "counts": {
+              "expected": 4,
+              "sampled": 4,
+              "firstSuccess": 4,
+              "failed": 0,
+              "timeout": 0,
+              "missing": 0
+            },
+            "failures": [],
+            "synchronization": {
+              "clicked": 4,
+              "earliestMs": 8.8408203125,
+              "latestMs": 9.690673828125,
+              "spreadMs": 0.849853515625
+            },
+            "page": {
+              "medianMs": 5837.6,
+              "p95Ms": 5877.6,
+              "maxMs": 5877.6
+            },
+            "api": {
+              "medianMs": 3794.5865,
+              "p95Ms": 3842.026,
+              "maxMs": 3842.026
+            },
+            "serverApi": {
+              "medianMs": 3753.8305,
+              "p95Ms": 3827.562,
+              "maxMs": 3827.562
+            }
+          },
+          "failures": [],
+          "differences": {
+            "page": {
+              "medianMs": {
+                "deltaMs": 607.6500000000005,
+                "percent": 11.618657922159878
+              },
+              "p95Ms": {
+                "deltaMs": 611.8000000000002,
+                "percent": 11.618367579475107
+              },
+              "maxMs": {
+                "deltaMs": 611.8000000000002,
+                "percent": 11.618367579475107
+              }
+            }
+          },
+          "pairs": [
+            {
+              "account": "u001",
+              "inputKey": "u001/whole/A1-u001-before/A1-u001-after",
+              "offMs": 5249.2,
+              "onMs": 5783.3,
+              "deltaMs": 534.1000000000004,
+              "percent": 10.174883791815903
+            },
+            {
+              "account": "u002",
+              "inputKey": "u002/whole/A1-u002-before/A1-u002-after",
+              "offMs": 5210.7,
+              "onMs": 5818.1,
+              "deltaMs": 607.4000000000005,
+              "percent": 11.656783157733138
+            },
+            {
+              "account": "u003",
+              "inputKey": "u003/whole/A1-u003-before/A1-u003-after",
+              "offMs": 5184,
+              "onMs": 5877.6,
+              "deltaMs": 693.6000000000004,
+              "percent": 13.379629629629635
+            },
+            {
+              "account": "u004",
+              "inputKey": "u004/whole/A1-u004-before/A1-u004-after",
+              "offMs": 5265.8,
+              "onMs": 5857.1,
+              "deltaMs": 591.3000000000002,
+              "percent": 11.229063010368797
+            }
+          ]
+        }
+      ],
+      "pageVariation": {
+        "medianMs": {
+          "offRangeMs": 254.15000000000055,
+          "onRangeMs": 331.89999999999964,
+          "deltaRangeMs": 586.0500000000002
+        },
+        "p95Ms": {
+          "offRangeMs": 274.89999999999964,
+          "onRangeMs": 326.40000000000055,
+          "deltaRangeMs": 601.3000000000002
+        },
+        "maxMs": {
+          "offRangeMs": 274.89999999999964,
+          "onRangeMs": 326.40000000000055,
+          "deltaRangeMs": 601.3000000000002
+        }
+      },
+      "impact": {
+        "medianMs": "effect_not_resolved_by_repeats",
+        "p95Ms": "effect_not_resolved_by_repeats",
+        "maxMs": "effect_not_resolved_by_repeats"
+      }
+    }
+  ],
+  "baseline": []
+}

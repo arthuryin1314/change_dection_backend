@@ -1,0 +1,313 @@
+{
+  "utc": "2026-12-23T13:11:10.829273+00:00",
+  "rasterio": "1.4.4",
+  "gdal": "3.10.3",
+  "inputs": {
+    "before_classes_path": {
+      "path": "E:\\change_detection\\change_detection_backend\\.tmp\\p0-49-1797776805823\\before\\classes.tif",
+      "sha256": "61f1aa321676c042e0fb956980443e6b4ef94bb865938292de72b930520ffeb3",
+      "bytes": 15130057,
+      "sha256_seconds": 0.010508100000151899
+    },
+    "before_valid_mask_path": {
+      "path": "E:\\change_detection\\change_detection_backend\\.tmp\\p0-49-1797776805823\\before\\valid_mask.tif",
+      "sha256": "5699155d604c398f377c39e8ae8f48b7e1f06a9f1a35ecf47f04628f14fd52d5",
+      "bytes": 724570,
+      "sha256_seconds": 0.0025494999936199747
+    },
+    "after_classes_path": {
+      "path": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\imagery\\2025-on-2024-grid\\classes.tif",
+      "sha256": "c5842866f8144c4d8b1fcbf7a15e99592bd7f37d86f44b80c7c821e1bc7b8ee8",
+      "bytes": 16228773,
+      "sha256_seconds": 0.010189499997068197
+    },
+    "after_valid_mask_path": {
+      "path": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\imagery\\2025-on-2024-grid\\valid_mask.tif",
+      "sha256": "54186f7ffd6c8e5e2407d6c02fb748aaa17f0550ab8d5acc9b381a5f470829fd",
+      "bytes": 705700,
+      "sha256_seconds": 0.0017516000007162802
+    }
+  },
+  "stages": {
+    "matrix": {
+      "total": {
+        "calls": 1,
+        "seconds": 7.323223400002462
+      },
+      "lock_acquire": {
+        "calls": 2,
+        "seconds": 0.0006558000022778288
+      },
+      "source_open": {
+        "calls": 4,
+        "seconds": 0.015984899997420143
+      },
+      "source_read": {
+        "calls": 29548,
+        "seconds": 2.8391701989312423
+      },
+      "analysis_grid": {
+        "calls": 0,
+        "seconds": 0.0
+      },
+      "alignment": {
+        "calls": 0,
+        "seconds": 0.0
+      },
+      "matrix_accumulation": {
+        "calls": 14774,
+        "seconds": 4.299029200177756
+      }
+    },
+    "transition_artifacts": {
+      "total": {
+        "calls": 1,
+        "seconds": 11.763910300003772
+      },
+      "lock_acquire": {
+        "calls": 2,
+        "seconds": 0.00038130000029923394
+      },
+      "source_open": {
+        "calls": 4,
+        "seconds": 0.004377699995529838
+      },
+      "source_read": {
+        "calls": 29548,
+        "seconds": 2.895840099619818
+      },
+      "alignment": {
+        "calls": 0,
+        "seconds": 0.0
+      },
+      "visualization_png": {
+        "calls": 1,
+        "seconds": 1.1076343999957317
+      }
+    }
+  },
+  "gdal_cache_bytes": 134217728,
+  "matrix_started_epoch_ns": 1798031451710370100,
+  "matrix_finished_epoch_ns": 1798031459034245500,
+  "matrix": {
+    "matrix_m2": [
+      [
+        2111851.6024093116,
+        380328.61169878213,
+        238303.24994393825,
+        520375.6105768132,
+        962691.9225449126,
+        1137091.9436821085
+      ],
+      [
+        46239.25362811942,
+        11130833.915618666,
+        52162.392087322914,
+        359077.59104165476,
+        2626700.806515636,
+        795786.3416508016
+      ],
+      [
+        709973.2418016776,
+        929666.7812919514,
+        11114373.198656505,
+        664542.5863517957,
+        4275830.240909088,
+        1563435.7604681968
+      ],
+      [
+        669385.437379923,
+        4130686.3947384604,
+        2261479.836347157,
+        25300317.62767549,
+        6402166.219060449,
+        6137816.406438322
+      ],
+      [
+        1182470.0171054022,
+        15063459.705736458,
+        4643489.394058884,
+        5571244.906735815,
+        158771414.61886483,
+        19323901.07854313
+      ],
+      [
+        2125120.9598576603,
+        12614370.621183246,
+        3777266.8420416806,
+        9149106.855166573,
+        33868931.1004289,
+        128044066.10585357
+      ]
+    ],
+    "common_valid_area_m2": 478655959.1780932,
+    "transition_pixel_counts": [
+      0,
+      380425,
+      238360,
+      520495,
+      962943,
+      1137364,
+      46251,
+      0,
+      52175,
+      359163,
+      2627329,
+      795981,
+      710150,
+      929915,
+      0,
+      664715,
+      4276969,
+      1563854,
+      669551,
+      4131786,
+      2262039,
+      0,
+      6403877,
+      6139425,
+      1182770,
+      15067398,
+      4644647,
+      5572663,
+      0,
+      19328836,
+      2125647,
+      12617682,
+      3778202,
+      9151412,
+      33877564,
+      0
+    ],
+    "transition_area_m2": [
+      0.0,
+      380328.6116987816,
+      238303.249943939,
+      520375.61057681416,
+      962691.9225449156,
+      1137091.9436821078,
+      46239.25362811938,
+      0.0,
+      52162.39208732289,
+      359077.5910416556,
+      2626700.806515631,
+      795786.3416508033,
+      709973.241801677,
+      929666.781291951,
+      0.0,
+      664542.5863517957,
+      4275830.240909071,
+      1563435.7604681943,
+      669385.4373799216,
+      4130686.394738453,
+      2261479.8363471543,
+      0.0,
+      6402166.219060449,
+      6137816.40643831,
+      1182470.0171053987,
+      15063459.705736414,
+      4643489.394058899,
+      5571244.906735831,
+      0.0,
+      19323901.078543123,
+      2125120.959857664,
+      12614370.62118325,
+      3777266.842041673,
+      9149106.855166582,
+      33868931.10042872,
+      0.0
+    ],
+    "unchanged_pixel_count": 336559123,
+    "unchanged_area_m2": 336472857.0690783,
+    "nodata_pixel_count": 43798,
+    "nodata_area_m2": 43787.930769850085,
+    "nodata_value": 255,
+    "classification_scheme_version": "land-cover-6/v1",
+    "grid": {
+      "width": 21141,
+      "height": 22649,
+      "crs": "EPSG:4528",
+      "transform": [
+        1.0,
+        0.0,
+        40591232.5,
+        0.0,
+        -1.0,
+        3565276.5
+      ]
+    },
+    "bounds": [
+      40591232.5,
+      3542627.5,
+      40612373.5,
+      3565276.5
+    ],
+    "before_window": [
+      0,
+      0,
+      21141,
+      22649
+    ],
+    "after_window": [
+      0,
+      0,
+      21141,
+      22649
+    ],
+    "analysis": {
+      "alignment_mode": "DIRECT",
+      "reference_period": "before",
+      "resolution": [
+        1.0,
+        1.0
+      ],
+      "resampling": "none",
+      "coordinate_transform_tolerance": 0.0,
+      "alignment_tolerance_pixels": 1e-06,
+      "pixel_size_rtol": 1e-09,
+      "edge_rule": "target_pixel_center_full_cell"
+    }
+  },
+  "metadata": {
+    "artifact_version": "change-artifacts-v1",
+    "transition_geotiff": {
+      "filename": "transition.tif",
+      "media_type": "image/tiff",
+      "width": 21141,
+      "height": 22649,
+      "nodata_value": 255
+    },
+    "visualization_png": {
+      "filename": "visualization.png",
+      "media_type": "image/png",
+      "width": 1493,
+      "height": 1600,
+      "max_edge": 1600
+    },
+    "legend": {
+      "filename": "legend.json",
+      "media_type": "application/json"
+    }
+  },
+  "artifacts_finished_epoch_ns": 1798031470805265000,
+  "artifacts": {
+    "legend.json": {
+      "path": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\imagery\\direct-artifacts\\1\\legend.json",
+      "sha256": "57a43584c27b30b02bea029ceb03f0e881a8e3fd208bd78e936ecfd526d17b13",
+      "bytes": 8870,
+      "sha256_seconds": 0.0016662999987602234
+    },
+    "transition.tif": {
+      "path": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\imagery\\direct-artifacts\\1\\transition.tif",
+      "sha256": "4301cb61f3bd4b721d07d2813e0d003e8552f97cc7463d018291d50b68431afa",
+      "bytes": 27316381,
+      "sha256_seconds": 0.016233299997111317
+    },
+    "visualization.png": {
+      "path": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\imagery\\direct-artifacts\\1\\visualization.png",
+      "sha256": "4878cc0cb47091a1d12d3ebf1374c09df4b7b89fd699f44a9921948beeeee6ff",
+      "bytes": 1039926,
+      "sha256_seconds": 0.002096400006848853
+    }
+  }
+}

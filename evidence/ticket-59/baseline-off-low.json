@@ -1,0 +1,956 @@
+{
+  "plan": {
+    "baselineRuns": [
+      {
+        "scenario": "login",
+        "concurrency": 1,
+        "round": 1,
+        "dispatch": "trusted",
+        "timing": "off"
+      },
+      {
+        "scenario": "login",
+        "concurrency": 1,
+        "round": 2,
+        "dispatch": "trusted",
+        "timing": "off"
+      },
+      {
+        "scenario": "login",
+        "concurrency": 4,
+        "round": 1,
+        "dispatch": "trusted",
+        "timing": "off"
+      },
+      {
+        "scenario": "login",
+        "concurrency": 4,
+        "round": 2,
+        "dispatch": "trusted",
+        "timing": "off"
+      },
+      {
+        "scenario": "small",
+        "concurrency": 1,
+        "round": 1,
+        "dispatch": "trusted",
+        "timing": "off"
+      },
+      {
+        "scenario": "small",
+        "concurrency": 1,
+        "round": 2,
+        "dispatch": "trusted",
+        "timing": "off"
+      },
+      {
+        "scenario": "small",
+        "concurrency": 4,
+        "round": 1,
+        "dispatch": "trusted",
+        "timing": "off"
+      },
+      {
+        "scenario": "small",
+        "concurrency": 4,
+        "round": 2,
+        "dispatch": "trusted",
+        "timing": "off"
+      },
+      {
+        "scenario": "whole",
+        "concurrency": 1,
+        "round": 1,
+        "dispatch": "trusted",
+        "timing": "off"
+      },
+      {
+        "scenario": "whole",
+        "concurrency": 1,
+        "round": 2,
+        "dispatch": "trusted",
+        "timing": "off"
+      },
+      {
+        "scenario": "whole",
+        "concurrency": 4,
+        "round": 1,
+        "dispatch": "trusted",
+        "timing": "off"
+      },
+      {
+        "scenario": "whole",
+        "concurrency": 4,
+        "round": 2,
+        "dispatch": "trusted",
+        "timing": "off"
+      },
+      {
+        "scenario": "history",
+        "concurrency": 1,
+        "round": 1,
+        "dispatch": "trusted",
+        "timing": "off"
+      },
+      {
+        "scenario": "history",
+        "concurrency": 1,
+        "round": 2,
+        "dispatch": "trusted",
+        "timing": "off"
+      },
+      {
+        "scenario": "history",
+        "concurrency": 4,
+        "round": 1,
+        "dispatch": "trusted",
+        "timing": "off"
+      },
+      {
+        "scenario": "history",
+        "concurrency": 4,
+        "round": 2,
+        "dispatch": "trusted",
+        "timing": "off"
+      }
+    ]
+  },
+  "sources": [
+    {
+      "runId": "d26be6006511462dbc04afe78cbdd23f",
+      "scenario": "history",
+      "concurrency": 1,
+      "round": 1,
+      "timing": "off",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\baseline-off-low\\history-001-01-1-off\\business.json"
+    },
+    {
+      "runId": "3ee72f861fa444f8b30a138e3ac20bb9",
+      "scenario": "history",
+      "concurrency": 1,
+      "round": 2,
+      "timing": "off",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\baseline-off-low\\history-001-02-1-off\\business.json"
+    },
+    {
+      "runId": "c5ccd3c450e3465abc64f9df1757c7c8",
+      "scenario": "history",
+      "concurrency": 4,
+      "round": 1,
+      "timing": "off",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\baseline-off-low\\history-004-01-1-off\\business.json"
+    },
+    {
+      "runId": "c9ed609cc81248ae9a0f3be793380bf1",
+      "scenario": "history",
+      "concurrency": 4,
+      "round": 2,
+      "timing": "off",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\baseline-off-low\\history-004-02-1-off\\business.json"
+    },
+    {
+      "runId": "1a8ff38f32be4d42b0f29f52a8985a53",
+      "scenario": "login",
+      "concurrency": 1,
+      "round": 1,
+      "timing": "off",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\baseline-off-low\\login-001-01-1-off\\business.json"
+    },
+    {
+      "runId": "d94cec7655344740916e5a9c540db4bb",
+      "scenario": "login",
+      "concurrency": 1,
+      "round": 2,
+      "timing": "off",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\baseline-off-low\\login-001-02-1-off\\business.json"
+    },
+    {
+      "runId": "9288a55894324e89a8ff93543940a236",
+      "scenario": "login",
+      "concurrency": 4,
+      "round": 1,
+      "timing": "off",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\baseline-off-low\\login-004-01-1-off\\business.json"
+    },
+    {
+      "runId": "34a2581291e141f390bf9f28fc0b5c5f",
+      "scenario": "login",
+      "concurrency": 4,
+      "round": 2,
+      "timing": "off",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\baseline-off-low\\login-004-02-1-off\\business.json"
+    },
+    {
+      "runId": "e04037bfeddb4b59ae3b2a2076cae666",
+      "scenario": "small",
+      "concurrency": 1,
+      "round": 1,
+      "timing": "off",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\baseline-off-low\\small-001-01-1-off\\business.json"
+    },
+    {
+      "runId": "7342d222e0e64b6fa3311760771868f8",
+      "scenario": "small",
+      "concurrency": 1,
+      "round": 2,
+      "timing": "off",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\baseline-off-low\\small-001-02-1-off\\business.json"
+    },
+    {
+      "runId": "428c438d652c49ea960daede109c30e9",
+      "scenario": "small",
+      "concurrency": 4,
+      "round": 1,
+      "timing": "off",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\baseline-off-low\\small-004-01-1-off\\business.json"
+    },
+    {
+      "runId": "ed02cf6f364f4ca5a5d45b1bfb5d0919",
+      "scenario": "small",
+      "concurrency": 4,
+      "round": 2,
+      "timing": "off",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\baseline-off-low\\small-004-02-1-off\\business.json"
+    },
+    {
+      "runId": "cb8cec19a924411b885e2f5807f6c333",
+      "scenario": "whole",
+      "concurrency": 1,
+      "round": 1,
+      "timing": "off",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\baseline-off-low\\whole-001-01-1-off\\business.json"
+    },
+    {
+      "runId": "322bcf9773674a8dae39482daa1ccef7",
+      "scenario": "whole",
+      "concurrency": 1,
+      "round": 2,
+      "timing": "off",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\baseline-off-low\\whole-001-02-1-off\\business.json"
+    },
+    {
+      "runId": "347e9316527447deb63c0115d9e31685",
+      "scenario": "whole",
+      "concurrency": 4,
+      "round": 1,
+      "timing": "off",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\baseline-off-low\\whole-004-01-1-off\\business.json"
+    },
+    {
+      "runId": "da4ff4c95fdd43f0b69070f55bd369ba",
+      "scenario": "whole",
+      "concurrency": 4,
+      "round": 2,
+      "timing": "off",
+      "file": "E:\\change_detection\\change_detection_backend\\.tmp\\issue59\\timing\\baseline-off-low\\whole-004-02-1-off\\business.json"
+    }
+  ],
+  "status": "verified",
+  "groups": [],
+  "baseline": [
+    {
+      "scenario": "login",
+      "concurrency": 1,
+      "round": 1,
+      "dispatch": "trusted",
+      "timing": "off",
+      "runId": "1a8ff38f32be4d42b0f29f52a8985a53",
+      "counts": {
+        "expected": 1,
+        "sampled": 1,
+        "firstSuccess": 1,
+        "failed": 0,
+        "timeout": 0,
+        "missing": 0
+      },
+      "failures": [],
+      "synchronization": {
+        "clicked": 1,
+        "earliestMs": 10.01708984375,
+        "latestMs": 10.01708984375,
+        "spreadMs": 0
+      },
+      "page": {
+        "medianMs": 425.1,
+        "p95Ms": 425.1,
+        "maxMs": 425.1
+      },
+      "api": {
+        "medianMs": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "serverApi": {
+        "medianMs": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "status": "verified",
+      "target": {
+        "limitMs": 1000,
+        "status": "within_target",
+        "overLimit": 0
+      }
+    },
+    {
+      "scenario": "login",
+      "concurrency": 1,
+      "round": 2,
+      "dispatch": "trusted",
+      "timing": "off",
+      "runId": "d94cec7655344740916e5a9c540db4bb",
+      "counts": {
+        "expected": 1,
+        "sampled": 1,
+        "firstSuccess": 1,
+        "failed": 0,
+        "timeout": 0,
+        "missing": 0
+      },
+      "failures": [],
+      "synchronization": {
+        "clicked": 1,
+        "earliestMs": 10.739501953125,
+        "latestMs": 10.739501953125,
+        "spreadMs": 0
+      },
+      "page": {
+        "medianMs": 335.1,
+        "p95Ms": 335.1,
+        "maxMs": 335.1
+      },
+      "api": {
+        "medianMs": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "serverApi": {
+        "medianMs": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "status": "verified",
+      "target": {
+        "limitMs": 1000,
+        "status": "within_target",
+        "overLimit": 0
+      }
+    },
+    {
+      "scenario": "login",
+      "concurrency": 4,
+      "round": 1,
+      "dispatch": "trusted",
+      "timing": "off",
+      "runId": "9288a55894324e89a8ff93543940a236",
+      "counts": {
+        "expected": 4,
+        "sampled": 4,
+        "firstSuccess": 4,
+        "failed": 0,
+        "timeout": 0,
+        "missing": 0
+      },
+      "failures": [],
+      "synchronization": {
+        "clicked": 4,
+        "earliestMs": 4.374267578125,
+        "latestMs": 4.87451171875,
+        "spreadMs": 0.500244140625
+      },
+      "page": {
+        "medianMs": 867.75,
+        "p95Ms": 870.2,
+        "maxMs": 870.2
+      },
+      "api": {
+        "medianMs": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "serverApi": {
+        "medianMs": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "status": "verified",
+      "target": {
+        "limitMs": 1000,
+        "status": "within_target",
+        "overLimit": 0
+      }
+    },
+    {
+      "scenario": "login",
+      "concurrency": 4,
+      "round": 2,
+      "dispatch": "trusted",
+      "timing": "off",
+      "runId": "34a2581291e141f390bf9f28fc0b5c5f",
+      "counts": {
+        "expected": 4,
+        "sampled": 4,
+        "firstSuccess": 4,
+        "failed": 0,
+        "timeout": 0,
+        "missing": 0
+      },
+      "failures": [],
+      "synchronization": {
+        "clicked": 4,
+        "earliestMs": 4.818115234375,
+        "latestMs": 5.302978515625,
+        "spreadMs": 0.48486328125
+      },
+      "page": {
+        "medianMs": 809.5,
+        "p95Ms": 1099.4,
+        "maxMs": 1099.4
+      },
+      "api": {
+        "medianMs": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "serverApi": {
+        "medianMs": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "status": "verified",
+      "target": {
+        "limitMs": 1000,
+        "status": "outside_target",
+        "overLimit": 1
+      }
+    },
+    {
+      "scenario": "small",
+      "concurrency": 1,
+      "round": 1,
+      "dispatch": "trusted",
+      "timing": "off",
+      "runId": "e04037bfeddb4b59ae3b2a2076cae666",
+      "counts": {
+        "expected": 1,
+        "sampled": 1,
+        "firstSuccess": 1,
+        "failed": 0,
+        "timeout": 0,
+        "missing": 0
+      },
+      "failures": [],
+      "synchronization": {
+        "clicked": 1,
+        "earliestMs": 5.872802734375,
+        "latestMs": 5.872802734375,
+        "spreadMs": 0
+      },
+      "page": {
+        "medianMs": 2178.6,
+        "p95Ms": 2178.6,
+        "maxMs": 2178.6
+      },
+      "api": {
+        "medianMs": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "serverApi": {
+        "medianMs": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "status": "verified",
+      "target": {
+        "limitMs": 1000,
+        "status": "outside_target",
+        "overLimit": 1
+      }
+    },
+    {
+      "scenario": "small",
+      "concurrency": 1,
+      "round": 2,
+      "dispatch": "trusted",
+      "timing": "off",
+      "runId": "7342d222e0e64b6fa3311760771868f8",
+      "counts": {
+        "expected": 1,
+        "sampled": 1,
+        "firstSuccess": 1,
+        "failed": 0,
+        "timeout": 0,
+        "missing": 0
+      },
+      "failures": [],
+      "synchronization": {
+        "clicked": 1,
+        "earliestMs": 15.07080078125,
+        "latestMs": 15.07080078125,
+        "spreadMs": 0
+      },
+      "page": {
+        "medianMs": 2172.1,
+        "p95Ms": 2172.1,
+        "maxMs": 2172.1
+      },
+      "api": {
+        "medianMs": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "serverApi": {
+        "medianMs": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "status": "verified",
+      "target": {
+        "limitMs": 1000,
+        "status": "outside_target",
+        "overLimit": 1
+      }
+    },
+    {
+      "scenario": "small",
+      "concurrency": 4,
+      "round": 1,
+      "dispatch": "trusted",
+      "timing": "off",
+      "runId": "428c438d652c49ea960daede109c30e9",
+      "counts": {
+        "expected": 4,
+        "sampled": 4,
+        "firstSuccess": 4,
+        "failed": 0,
+        "timeout": 0,
+        "missing": 0
+      },
+      "failures": [],
+      "synchronization": {
+        "clicked": 4,
+        "earliestMs": -0.122314453125,
+        "latestMs": 1.2119140625,
+        "spreadMs": 1.334228515625
+      },
+      "page": {
+        "medianMs": 2247.5,
+        "p95Ms": 2316.4,
+        "maxMs": 2316.4
+      },
+      "api": {
+        "medianMs": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "serverApi": {
+        "medianMs": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "status": "verified",
+      "target": {
+        "limitMs": 1000,
+        "status": "outside_target",
+        "overLimit": 4
+      }
+    },
+    {
+      "scenario": "small",
+      "concurrency": 4,
+      "round": 2,
+      "dispatch": "trusted",
+      "timing": "off",
+      "runId": "ed02cf6f364f4ca5a5d45b1bfb5d0919",
+      "counts": {
+        "expected": 4,
+        "sampled": 4,
+        "firstSuccess": 4,
+        "failed": 0,
+        "timeout": 0,
+        "missing": 0
+      },
+      "failures": [],
+      "synchronization": {
+        "clicked": 4,
+        "earliestMs": 9.1962890625,
+        "latestMs": 9.40869140625,
+        "spreadMs": 0.21240234375
+      },
+      "page": {
+        "medianMs": 2255.25,
+        "p95Ms": 2332.8,
+        "maxMs": 2332.8
+      },
+      "api": {
+        "medianMs": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "serverApi": {
+        "medianMs": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "status": "verified",
+      "target": {
+        "limitMs": 1000,
+        "status": "outside_target",
+        "overLimit": 4
+      }
+    },
+    {
+      "scenario": "whole",
+      "concurrency": 1,
+      "round": 1,
+      "dispatch": "trusted",
+      "timing": "off",
+      "runId": "cb8cec19a924411b885e2f5807f6c333",
+      "counts": {
+        "expected": 1,
+        "sampled": 1,
+        "firstSuccess": 1,
+        "failed": 0,
+        "timeout": 0,
+        "missing": 0
+      },
+      "failures": [],
+      "synchronization": {
+        "clicked": 1,
+        "earliestMs": 16.119384765625,
+        "latestMs": 16.119384765625,
+        "spreadMs": 0
+      },
+      "page": {
+        "medianMs": 4358.9,
+        "p95Ms": 4358.9,
+        "maxMs": 4358.9
+      },
+      "api": {
+        "medianMs": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "serverApi": {
+        "medianMs": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "status": "verified",
+      "target": {
+        "limitMs": 1000,
+        "status": "outside_target",
+        "overLimit": 1
+      }
+    },
+    {
+      "scenario": "whole",
+      "concurrency": 1,
+      "round": 2,
+      "dispatch": "trusted",
+      "timing": "off",
+      "runId": "322bcf9773674a8dae39482daa1ccef7",
+      "counts": {
+        "expected": 1,
+        "sampled": 1,
+        "firstSuccess": 1,
+        "failed": 0,
+        "timeout": 0,
+        "missing": 0
+      },
+      "failures": [],
+      "synchronization": {
+        "clicked": 1,
+        "earliestMs": 10.385498046875,
+        "latestMs": 10.385498046875,
+        "spreadMs": 0
+      },
+      "page": {
+        "medianMs": 4350.3,
+        "p95Ms": 4350.3,
+        "maxMs": 4350.3
+      },
+      "api": {
+        "medianMs": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "serverApi": {
+        "medianMs": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "status": "verified",
+      "target": {
+        "limitMs": 1000,
+        "status": "outside_target",
+        "overLimit": 1
+      }
+    },
+    {
+      "scenario": "whole",
+      "concurrency": 4,
+      "round": 1,
+      "dispatch": "trusted",
+      "timing": "off",
+      "runId": "347e9316527447deb63c0115d9e31685",
+      "counts": {
+        "expected": 4,
+        "sampled": 4,
+        "firstSuccess": 4,
+        "failed": 0,
+        "timeout": 0,
+        "missing": 0
+      },
+      "failures": [],
+      "synchronization": {
+        "clicked": 4,
+        "earliestMs": 15.159423828125,
+        "latestMs": 16.3994140625,
+        "spreadMs": 1.239990234375
+      },
+      "page": {
+        "medianMs": 4894.95,
+        "p95Ms": 4927.5,
+        "maxMs": 4927.5
+      },
+      "api": {
+        "medianMs": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "serverApi": {
+        "medianMs": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "status": "verified",
+      "target": {
+        "limitMs": 1000,
+        "status": "outside_target",
+        "overLimit": 4
+      }
+    },
+    {
+      "scenario": "whole",
+      "concurrency": 4,
+      "round": 2,
+      "dispatch": "trusted",
+      "timing": "off",
+      "runId": "da4ff4c95fdd43f0b69070f55bd369ba",
+      "counts": {
+        "expected": 4,
+        "sampled": 4,
+        "firstSuccess": 4,
+        "failed": 0,
+        "timeout": 0,
+        "missing": 0
+      },
+      "failures": [],
+      "synchronization": {
+        "clicked": 4,
+        "earliestMs": 6.709228515625,
+        "latestMs": 7.147705078125,
+        "spreadMs": 0.4384765625
+      },
+      "page": {
+        "medianMs": 4992.450000000001,
+        "p95Ms": 5020.1,
+        "maxMs": 5020.1
+      },
+      "api": {
+        "medianMs": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "serverApi": {
+        "medianMs": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "status": "verified",
+      "target": {
+        "limitMs": 1000,
+        "status": "outside_target",
+        "overLimit": 4
+      }
+    },
+    {
+      "scenario": "history",
+      "concurrency": 1,
+      "round": 1,
+      "dispatch": "trusted",
+      "timing": "off",
+      "runId": "d26be6006511462dbc04afe78cbdd23f",
+      "counts": {
+        "expected": 1,
+        "sampled": 1,
+        "firstSuccess": 1,
+        "failed": 0,
+        "timeout": 0,
+        "missing": 0
+      },
+      "failures": [],
+      "synchronization": {
+        "clicked": 1,
+        "earliestMs": 9.897216796875,
+        "latestMs": 9.897216796875,
+        "spreadMs": 0
+      },
+      "page": {
+        "medianMs": 432.1,
+        "p95Ms": 432.1,
+        "maxMs": 432.1
+      },
+      "api": {
+        "medianMs": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "serverApi": {
+        "medianMs": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "status": "verified",
+      "target": {
+        "limitMs": 2000,
+        "status": "within_target",
+        "overLimit": 0
+      }
+    },
+    {
+      "scenario": "history",
+      "concurrency": 1,
+      "round": 2,
+      "dispatch": "trusted",
+      "timing": "off",
+      "runId": "3ee72f861fa444f8b30a138e3ac20bb9",
+      "counts": {
+        "expected": 1,
+        "sampled": 1,
+        "firstSuccess": 1,
+        "failed": 0,
+        "timeout": 0,
+        "missing": 0
+      },
+      "failures": [],
+      "synchronization": {
+        "clicked": 1,
+        "earliestMs": 7.67578125,
+        "latestMs": 7.67578125,
+        "spreadMs": 0
+      },
+      "page": {
+        "medianMs": 411,
+        "p95Ms": 411,
+        "maxMs": 411
+      },
+      "api": {
+        "medianMs": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "serverApi": {
+        "medianMs": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "status": "verified",
+      "target": {
+        "limitMs": 2000,
+        "status": "within_target",
+        "overLimit": 0
+      }
+    },
+    {
+      "scenario": "history",
+      "concurrency": 4,
+      "round": 1,
+      "dispatch": "trusted",
+      "timing": "off",
+      "runId": "c5ccd3c450e3465abc64f9df1757c7c8",
+      "counts": {
+        "expected": 4,
+        "sampled": 4,
+        "firstSuccess": 4,
+        "failed": 0,
+        "timeout": 0,
+        "missing": 0
+      },
+      "failures": [],
+      "synchronization": {
+        "clicked": 4,
+        "earliestMs": 7.640869140625,
+        "latestMs": 8.704833984375,
+        "spreadMs": 1.06396484375
+      },
+      "page": {
+        "medianMs": 425.05,
+        "p95Ms": 425.1,
+        "maxMs": 425.1
+      },
+      "api": {
+        "medianMs": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "serverApi": {
+        "medianMs": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "status": "verified",
+      "target": {
+        "limitMs": 2000,
+        "status": "within_target",
+        "overLimit": 0
+      }
+    },
+    {
+      "scenario": "history",
+      "concurrency": 4,
+      "round": 2,
+      "dispatch": "trusted",
+      "timing": "off",
+      "runId": "c9ed609cc81248ae9a0f3be793380bf1",
+      "counts": {
+        "expected": 4,
+        "sampled": 4,
+        "firstSuccess": 4,
+        "failed": 0,
+        "timeout": 0,
+        "missing": 0
+      },
+      "failures": [],
+      "synchronization": {
+        "clicked": 4,
+        "earliestMs": -0.48095703125,
+        "latestMs": 0.06201171875,
+        "spreadMs": 0.54296875
+      },
+      "page": {
+        "medianMs": 467.45,
+        "p95Ms": 467.5,
+        "maxMs": 467.5
+      },
+      "api": {
+        "medianMs": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "serverApi": {
+        "medianMs": null,
+        "p95Ms": null,
+        "maxMs": null
+      },
+      "status": "verified",
+      "target": {
+        "limitMs": 2000,
+        "status": "within_target",
+        "overLimit": 0
+      }
+    }
+  ]
+}
