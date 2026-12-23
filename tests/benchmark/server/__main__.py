@@ -1,8 +1,8 @@
-"""Serve the A1 business timing fixture in a fresh, verified PostgreSQL database."""
+"""Serve A1 and A2 browser fixtures in a fresh, verified PostgreSQL database."""
 
 from argparse import ArgumentParser
 import asyncio
-from contextlib import asynccontextmanager, closing, suppress
+from contextlib import ExitStack, asynccontextmanager, closing, suppress
 import json
 import os
 from pathlib import Path
@@ -17,6 +17,7 @@ from psycopg2 import sql
 import uvicorn
 
 from tests.benchmark.server.events import ServerEvents
+from tests.benchmark.baseline.upload.server_setup import configure_geoserver, observe_upload_storage, observe_uploads
 from tests.support.postgres import DATABASE_PREFIX, postgres_url, require_isolated_postgres, verify_postgres_connection
 
 
@@ -57,7 +58,7 @@ def _verify_and_enable_postgis(target, run_id):
     require_isolated_postgres(os.environ)
 
 
-async def _serve(directory, scratch, listener, events, count):
+async def _serve(directory, scratch, listener, events, args):
     from config.db_config import AsyncSessionLocal, async_engine
     from inference_worker.worker import InferenceWorker
     from main import app
@@ -78,23 +79,35 @@ async def _serve(directory, scratch, listener, events, count):
     @asynccontextmanager
     async def lifespan(application):
         async with original(application):
-            accounts = await seed_accounts(AsyncSessionLocal, store, count, scratch)
-            task = asyncio.create_task(work())
+            whole_images = (args.before_image, args.after_image) if args.scenario == 'whole' else None
+            accounts = await seed_accounts(AsyncSessionLocal, store, args.accounts, scratch, whole_images)
+            # Whole-image rounds measure durable acceptance. Keep the heavy inference queue unconsumed in both arms.
+            task = asyncio.create_task(work()) if args.scenario != 'whole' and args.upload_bytes is None else None
             try:
-                await prepare_history(AsyncSessionLocal, accounts[1])
+                if args.scenario == 'a1':
+                    await prepare_history(AsyncSessionLocal, accounts[1])
+                elif args.scenario == 'history':
+                    for account in accounts:
+                        await prepare_history(AsyncSessionLocal, account)
                 _write_json(directory / 'fixture.json', {
                     'runId': events.run_id, 'apiOrigin': api_origin, 'accounts': accounts,
+                    'detailedTiming': events.detailed,
                     'inferenceBoundary': 'synthetic-container',
+                    'scenario': args.scenario, 'workerActive': task is not None,
+                    **({'uploadBytes': args.upload_bytes, 'geoServer': args.geoserver_url}
+                       if args.upload_bytes is not None else {}),
                 })
                 print(f'A1 隔离后端已准备 {len(accounts)} 个账号：{api_origin}', flush=True)
                 yield
             finally:
-                task.cancel()
-                with suppress(asyncio.CancelledError):
-                    await task
+                if task is not None:
+                    task.cancel()
+                    with suppress(asyncio.CancelledError):
+                        await task
 
     app.router.lifespan_context = lifespan
-    server = uvicorn.Server(uvicorn.Config(events.wrap(app), log_level='warning', access_log=False,
+    measured_app = observe_uploads(app, scratch, events, expected_bytes=args.upload_bytes) if args.upload_bytes else app
+    server = uvicorn.Server(uvicorn.Config(events.wrap(measured_app), log_level='warning', access_log=False,
                                            lifespan='on', timeout_graceful_shutdown=10))
 
     async def stop_when_requested():
@@ -104,7 +117,12 @@ async def _serve(directory, scratch, listener, events, count):
 
     stop = asyncio.create_task(stop_when_requested())
     try:
-        with observe_service_stages(events, worker):
+        with ExitStack() as observers:
+            if events.detailed:
+                pool = async_engine.sync_engine.pool if args.scenario != 'a1' and not args.upload_bytes else None
+                observers.enter_context(observe_service_stages(events, worker, pool=pool))
+            if args.upload_bytes is not None:
+                observers.enter_context(observe_upload_storage(events))
             await server.serve(sockets=[listener])
         if not server.started:
             raise RuntimeError('A1 隔离后端未完成启动')
@@ -132,6 +150,8 @@ def _serve_run(directory, args, admin, configured):
                                   SMS_VERIFICATION_HMAC_KEY='',
                                   GEOSERVER_URL='http://127.0.0.1:0/geoserver', GEOSERVER_USER='a1-unused',
                                   GEOSERVER_PASSWORD='a1-unused', GEOSERVER_WORKSPACE='a1-unused')
+                if args.upload_bytes is not None:
+                    args.geoserver_url = configure_geoserver(args.geoserver_loopback_port, run_id)
                 for variable, subdirectory in (
                     ('CHANGE_RESULT_ARTIFACT_DIR', 'artifacts'), ('CHANGE_INPUT_SNAPSHOT_DIR', 'snapshots'),
                     ('CLASSIFICATION_RESULT_DIR', 'classifications'), ('MODEL_ASSET_DIR', 'models'),
@@ -140,7 +160,8 @@ def _serve_run(directory, args, admin, configured):
                 with (directory / 'server.jsonl').open('x', encoding='utf-8', newline='\n') as stream:
                     os.chdir(scratch)
                     try:
-                        asyncio.run(_serve(directory, scratch, listener, ServerEvents(run_id, stream), args.accounts))
+                        events = ServerEvents(run_id, stream, detailed=args.timing == 'on')
+                        asyncio.run(_serve(directory, scratch, listener, events, args))
                     finally:
                         os.chdir(ROOT)
                         (directory / 'fixture.json').unlink(missing_ok=True)
@@ -167,13 +188,20 @@ def main():
     parser.add_argument('--directory', type=Path, required=True)
     parser.add_argument('--port', type=int, default=8258)
     parser.add_argument('--accounts', type=int, default=158)
+    parser.add_argument('--timing', choices=('on', 'off'), default='on')
+    parser.add_argument('--scenario', choices=('a1', 'login', 'small', 'whole', 'history'), default='a1')
+    parser.add_argument('--before-image', type=Path)
+    parser.add_argument('--after-image', type=Path)
+    parser.add_argument('--upload-bytes', type=int)
+    parser.add_argument('--geoserver-loopback-port', type=int)
     args = parser.parse_args()
     directory = args.directory.resolve()
     scratch_root = (ROOT / '.tmp').resolve()
     if scratch_root not in directory.parents:
         parser.error('--directory 必须位于后端仓库 .tmp 下')
-    if not 2 <= args.accounts <= 158:
-        parser.error('--accounts 必须在 2 到 158 之间')
+    minimum_accounts = 2 if args.scenario == 'a1' else 1
+    if not minimum_accounts <= args.accounts <= 158:
+        parser.error(f'--accounts 必须在 {minimum_accounts} 到 158 之间')
     if not 0 <= args.port <= 65535:
         parser.error('--port 必须在 0 到 65535 之间')
     if args.command == 'stop':
@@ -181,6 +209,20 @@ def main():
             parser.error('找不到本轮 A1 state.json')
         (directory / 'stop').touch()
         return
+    if args.command == 'serve' and (args.upload_bytes is not None or args.geoserver_loopback_port is not None):
+        if (args.scenario != 'login' or args.accounts != 1 or args.timing != 'on' or
+                args.upload_bytes is None or not 0 < args.upload_bytes <= 3 * 1024 ** 3 or
+                args.geoserver_loopback_port != 18599):
+            parser.error('A2 上传须使用 --scenario login --accounts 1 --timing on，指定原图字节及隔离 GeoServer 端口 18599')
+    if args.command == 'serve' and args.scenario == 'whole':
+        if args.before_image is None or args.after_image is None:
+            parser.error('whole 场景必须指定 --before-image 和 --after-image')
+        args.before_image = args.before_image.resolve(strict=True)
+        args.after_image = args.after_image.resolve(strict=True)
+        if args.before_image == args.after_image or not all(
+            path.is_file() and path.suffix.lower() in {'.tif', '.tiff'} for path in (args.before_image, args.after_image)
+        ):
+            parser.error('whole 场景需要两幅不同的 GeoTIFF 原图')
     environment = {**dotenv_values(ROOT / '.env', interpolate=False), **os.environ}
     configured = postgres_url(environment.get('DATABASE_URL') or '', environment)
     if configured.port is None:
