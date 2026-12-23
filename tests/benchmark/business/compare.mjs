@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 
 import { estimateClock, loadPlaywright, openSession } from '../browser.mjs'
+import { calibrationCriteria } from '../calibration/criteria.mjs'
 import { memoryReserveBytes, startResourceSampler, summarizeResources } from '../measurement_resources.mjs'
 import { browserIssue, now, prepareBusiness } from './comparison_pages.mjs'
 import { comparisonAttempt, clickTiming } from './comparison_result.mjs'
@@ -194,8 +195,16 @@ try {
     driverExchanges.push({ browserSentEpochMs, browserReceivedEpochMs, ...clock })
   }
   report.driverClock = estimateClock(driverExchanges)
+  const driverClock = report.driverClock.best
+  if (driverClock === null) {
+    report.verificationFailures.push({ reason: 'driver_clock_missing' })
+    throw new Error('DriverClockMissing')
+  }
+  if (driverClock.uncertaintyMs > calibrationCriteria.maxClockUncertaintyMs) {
+    report.verificationFailures.push({ reason: 'driver_clock_uncertainty', uncertaintyMs: driverClock.uncertaintyMs })
+  }
   localTarget = now() + 3500
-  targetEpochMs = localTarget + report.driverClock.best.offsetMs
+  targetEpochMs = localTarget + driverClock.offsetMs
   let memoryStop = null
   const guard = setInterval(() => {
     if (memoryStop !== null || hasMemoryHeadroom()) return
