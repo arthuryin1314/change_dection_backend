@@ -1,7 +1,7 @@
 import { performance } from 'node:perf_hooks'
 
 import { paintedClassification, paintedEpoch, measuredClick } from './page_timing.mjs'
-import { fillLogin, loginCatalogReady, selectChangeInputs } from './pages.mjs'
+import { chooseChangeInputs, fillLogin, loginCatalogReady, selectChangeInputs } from './pages.mjs'
 
 const submitPath = '/api/change-results'
 const uuid = '[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}'
@@ -53,7 +53,7 @@ function responseFor(page, origin, method, matches, timeout) {
   })
 }
 
-export async function prepareBusiness({ page, origin, account, otherAccount, scenario }, sample) {
+export async function prepareBusiness({ page, origin, account, otherAccount, scenario, paced }, sample) {
   const loginButton = button(page, '登录')
   await page.goto(`${origin}/login`, { waitUntil: 'domcontentloaded' })
   await loginButton.click({ trial: true })
@@ -67,7 +67,8 @@ export async function prepareBusiness({ page, origin, account, otherAccount, sce
     return { locator: loginButton, settings, endpoint: async timeout => {
       const receipt = responseFor(page, origin, 'POST', settings.primary, timeout)
       const catalog = loginCatalogReady(page, origin, account, otherAccount)
-      const [response, readyEpochMs] = await Promise.all([receipt, catalog])
+      const imageReceipt = paced ? responseFor(page, origin, 'GET', path => path === '/api/images', timeout) : undefined
+      const [response, readyEpochMs] = await Promise.all([receipt, catalog, imageReceipt])
       const { data } = await response.json()
       if (data?.userInfo?.id !== account.id) throw new BusinessFailure('wrong_identity', 'login_receipt')
       return { readyEpochMs, readySignal: 'own_catalog_row_search_and_upload_actionable' }
@@ -75,10 +76,12 @@ export async function prepareBusiness({ page, origin, account, otherAccount, sce
   }
 
   // Each benchmark session really signs in, and finishes authentication before the measured start.
+  sample.preparationStep = 'authenticate'
   await loginButton.click()
   await loginCatalogReady(page, origin, account, otherAccount)
 
   if (scenario === 'history') {
+    sample.preparationStep = 'open_history'
     await page.goto(`${origin}/changeDetection/change-history?mode=classification`)
     const detail = `/api/change-results/history/${account.historyResultId}`
     const render = `/api/identification-results/${account.classificationResultId}/render`
@@ -104,7 +107,19 @@ export async function prepareBusiness({ page, origin, account, otherAccount, sce
       } }
   }
 
-  await selectChangeInputs(page, origin, account)
+  if (paced) {
+    const menu = page.locator('.layout-menu')
+    sample.preparationStep = 'open_change_menu'
+    await menu.getByText('遥感影像分析模块', { exact: true }).click()
+    await menu.getByText('变化检测', { exact: true }).click()
+    sample.preparationStep = 'open_classification'
+    await menu.getByText('地物分类对比', { exact: true }).click()
+    await page.waitForURL(`${origin}/changeDetection/change`)
+    sample.preparationStep = 'select_inputs'
+    await chooseChangeInputs(page, account)
+  } else {
+    await selectChangeInputs(page, origin, account)
+  }
   sample.required = [['POST', submitPath]]
   const settings = { matches: path => path === submitPath || path.startsWith(`${submitPath}/`),
     primary: (path, method) => path === submitPath && method === 'POST' }

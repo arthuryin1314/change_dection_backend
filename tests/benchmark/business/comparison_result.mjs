@@ -35,3 +35,10 @@ export function clickTiming(targetEpochMs, attempts) {
   return { targetEpochMs, spreadMs, missing, outsideWindow,
     verified: missing === 0 && outsideWindow === 0 && spreadMs !== null && spreadMs <= criteria.maxClickSpreadMs }
 }
+
+export function unpreparedAccounts(accounts, sessions, clocks) {
+  return accounts.filter((account, index) => {
+    const uncertainty = clocks[account]?.before.best?.uncertaintyMs
+    return sessions[index]?.target === undefined || !Number.isFinite(uncertainty) || uncertainty > criteria.maxClockUncertaintyMs
+  })
+}

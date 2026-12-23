@@ -31,13 +31,17 @@ def run_arm(args, directory, scenario, count, round_number, order, timing, compa
                 sleep(0.2)
             if not fixture.exists():
                 raise RuntimeError('隔离服务未就绪，请查看本轮服务日志')
-            return run([
+            browser_command = [
                 'node', 'tests/benchmark/business/compare.mjs', '--fixture', str(fixture),
                 '--output', str(directory / 'business.json'), '--round', str(round_number),
                 '--timing-order', str(order), '--comparison-key', comparison_key, '--python', args.sample_python,
                 '--frontend', str(args.frontend), '--port', str(args.frontend_port), '--timeout-ms', str(timeout_ms),
-                '--dispatch', dispatch,
-            ], cwd=ROOT, check=False).returncode
+                '--dispatch', dispatch, '--driver-profile', args.driver_profile,
+            ]
+            with directory.with_suffix('.browser.log').open('x', encoding='utf-8') as browser_log:
+                result = run(browser_command, cwd=ROOT, stdout=browser_log, stderr=browser_log, check=False)
+            print(f'{directory.name} driver exit {result.returncode}', flush=True)
+            return result.returncode
         finally:
             if (directory / 'state.json').exists():
                 (directory / 'stop').touch()
@@ -54,6 +58,7 @@ def main():
     parser.add_argument('--rounds', type=int, default=2)
     parser.add_argument('--timing-mode', choices=('paired', 'on', 'off'), default='paired')
     parser.add_argument('--dispatch', choices=('auto', 'trusted', 'scheduled'), default='auto')
+    parser.add_argument('--driver-profile', choices=('legacy', 'paced'), default='legacy')
     parser.add_argument('--frontend', type=Path, default=ROOT.parent / 'change_detection')
     parser.add_argument('--frontend-port', type=int, default=5259)
     parser.add_argument('--sample-python', required=True)
@@ -93,14 +98,16 @@ def main():
         )
     except (OSError, ValueError) as error:
         parser.error(str(error))
-    comparison_key = sha256(manifest).hexdigest()
-    scheduled_key = sha256(manifest + b'\0dispatch=scheduled').hexdigest()
+    adjusted = manifest + b'\0driver=paced' if args.driver_profile == 'paced' else manifest
+    comparison_key = sha256(adjusted).hexdigest()
+    scheduled_key = sha256(adjusted + b'\0dispatch=scheduled').hexdigest()
     directory.mkdir(parents=True, exist_ok=False)
     (directory / 'comparison-manifest.json').write_bytes(manifest)
     planned = []
     for scenario, count in conditions:
         dispatch = args.dispatch if args.dispatch != 'auto' else 'scheduled' if count == 158 else 'trusted'
-        planned.extend({'scenario': scenario, 'concurrency': count, 'round': round_number, 'dispatch': dispatch}
+        planned.extend({'scenario': scenario, 'concurrency': count, 'round': round_number, 'dispatch': dispatch,
+                        'driverProfile': args.driver_profile}
                        for round_number in range(1, args.rounds + 1))
     plan = {'rounds': planned} if args.timing_mode == 'paired' else {
         'baselineRuns': [{**condition, 'timing': args.timing_mode} for condition in planned],

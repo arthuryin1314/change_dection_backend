@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { link, open, readFile, unlink } from 'node:fs/promises'
+import { Agent } from 'node:http'
 import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -11,7 +12,7 @@ import { armClick } from '../calibration/click.mjs'
 import { calibrationCriteria } from '../calibration/criteria.mjs'
 import { memoryReserveBytes, startResourceSampler, summarizeResources } from '../measurement_resources.mjs'
 import { browserIssue, now, prepareBusiness } from './comparison_pages.mjs'
-import { comparisonAttempt, clickTiming } from './comparison_result.mjs'
+import { comparisonAttempt, clickTiming, unpreparedAccounts } from './comparison_result.mjs'
 import { observeClassificationDraws } from './page_timing.mjs'
 import { limit } from './pages.mjs'
 import { businessRunFailures } from './report.mjs'
@@ -21,6 +22,7 @@ const { values: options } = parseArgs({ options: {
   fixture: { type: 'string' }, output: { type: 'string' }, 'comparison-key': { type: 'string' },
   round: { type: 'string' }, 'timing-order': { type: 'string' }, port: { type: 'string', default: '5259' },
   dispatch: { type: 'string', default: 'trusted' },
+  'driver-profile': { type: 'string', default: 'legacy' },
   frontend: { type: 'string', default: resolve(import.meta.dirname, '../../../../change_detection') },
   python: { type: 'string', default: 'python' }, 'timeout-ms': { type: 'string', default: '90000' },
 } })
@@ -33,7 +35,9 @@ assert.ok(Number.isSafeInteger(round) && round >= 1 && [1, 2].includes(timingOrd
 assert.ok(Number.isSafeInteger(timeout) && timeout >= 1000)
 assert.ok(Number.isSafeInteger(port) && port > 1023 && port <= 65_535)
 assert.ok(['trusted', 'scheduled'].includes(options.dispatch))
+assert.ok(['legacy', 'paced'].includes(options['driver-profile']))
 const scheduled = options.dispatch === 'scheduled'
+const paced = options['driver-profile'] === 'paced'
 const dir = dirname(resolve(options.fixture))
 const fixture = JSON.parse(await readFile(options.fixture, 'utf8'))
 const { apiOrigin, runId, accounts, detailedTiming, scenario } = fixture
@@ -61,6 +65,7 @@ const attempts = accounts.map(account => ({ runId, account: account.alias, busin
   clickedEpochMs: null, readyEpochMs: null, clickOffsetMs: null, requests: [] }))
 const report = { runId, round, timing: detailedTiming ? 'on' : 'off', timingOrder, scenario,
   concurrency: accounts.length, comparisonKey: options['comparison-key'], capturedUtc: new Date().toISOString(), dispatch: options.dispatch,
+  driverProfile: options['driver-profile'],
   timingEvidence: { browserDetailedRequests: detailedTiming, serviceDetailedTiming: identity.detailedTiming,
     workerActive: fixture.workerActive, inferenceBoundary: fixture.inferenceBoundary },
   clocks: {}, resources: {}, preparationResources: {}, errors: [], verificationFailures: [] }
@@ -68,6 +73,7 @@ const sessions = []
 const samplers = {}
 let frontendServer
 let browser
+let proxyAgent
 let targetEpochMs = null
 let localTarget = null
 let stoppedMs = null
@@ -105,11 +111,22 @@ async function prepare(index) {
   // Block only the map dependency observed by #58, identically in both arms.
   await context.route('https://t0.tianditu.gov.cn/**', route => route.abort())
   if (scenario === 'history') await context.addInitScript(observeClassificationDraws)
-  if (detailedTiming) session.requests = await observeRequests(page, origin)
+  if (detailedTiming && !paced) session.requests = await observeRequests(page, origin)
   const otherAccount = accounts.length > 1 ? accounts[index === 0 ? 1 : 0] : undefined
-  session.business = await prepareBusiness({ page, origin, account, otherAccount, scenario }, sample)
+  session.business = await prepareBusiness({ page, origin, account, otherAccount, scenario, paced }, sample)
   const { locator } = session.business
   await locator.click({ trial: true })
+  if (paced) {
+    const cdp = await context.newCDPSession(page)
+    try {
+      const before = await cdp.send('Runtime.getHeapUsage')
+      await cdp.send('HeapProfiler.collectGarbage')
+      const after = await cdp.send('Runtime.getHeapUsage')
+      sample.preparationHeap = { beforeBytes: before.usedSize, afterBytes: after.usedSize }
+    } finally {
+      await cdp.detach()
+    }
+  }
   report.clocks[account.alias] = { before: await browserClock(page) }
   await locator.evaluate((element, allowScheduled) => {
     if (allowScheduled) element.setAttribute('data-a2-action', '')
@@ -120,6 +137,7 @@ async function prepare(index) {
       }
     }, { capture: true, once: true })
   }, scheduled)
+  if (detailedTiming && paced) session.requests = await observeRequests(page, origin)
   session.target = await locator.boundingBox()
   assert.ok(session.target)
 }
@@ -207,13 +225,14 @@ try {
   const require = createRequire(resolve(frontend, 'package.json'))
   const { preview } = await import(pathToFileURL(require.resolve('vite')).href)
   const { chromium } = await loadPlaywright(frontend)
+  if (paced) proxyAgent = new Agent({ keepAlive: true })
   frontendServer = await preview({ configFile: false, root: frontend, logLevel: 'error', preview: {
-    host: '127.0.0.1', port, strictPort: true, proxy: { '/api': apiOrigin },
+    host: '127.0.0.1', port, strictPort: true, proxy: { '/api': paced ? { target: apiOrigin, agent: proxyAgent } : apiOrigin },
   } })
   browser = await chromium.launch({ channel: 'chrome', headless: true })
   report.browser = browser.version()
 
-  const batchSize = 8
+  const batchSize = paced ? 4 : 8
   for (let start = 0; start < accounts.length; start += batchSize) {
     preparingAccount = accounts[start].alias
     requireMemoryHeadroom()
@@ -222,12 +241,22 @@ try {
       try {
         await prepare(index)
       } catch (error) {
-        attempts[index].issue = browserIssue(error, 'preparation')
+        const sample = attempts[index]
+        const issue = browserIssue(error, sample.preparationStep ?? 'preparation')
+        sample.issue = paced ? { ...issue, reason: 'missing_capture', preparationFailure: issue.reason } : issue
       }
     }))
+    if (paced && start + batchSize < accounts.length) await delay(250)
   }
   preparingAccount = null
   requireMemoryHeadroom()
+  if (paced) {
+    const unprepared = unpreparedAccounts(accounts.map(account => account.alias), sessions, report.clocks)
+    if (unprepared.length > 0) {
+      report.verificationFailures.push({ reason: 'cohort_not_prepared', accounts: unprepared })
+      throw new Error('CohortNotPrepared')
+    }
+  }
   const driverExchanges = []
   for (let i = 0; i < 5; i++) {
     const browserSentEpochMs = now()
@@ -273,6 +302,7 @@ try {
   watchingMemory = false
   await browser?.close().catch(error => remember('browser_cleanup_error', error))
   await frontendServer?.close().catch(error => remember('frontend_cleanup_error', error))
+  proxyAgent?.destroy()
   await Promise.all(Object.values(samplers).map(sampler => sampler.stop().catch(error => remember('resource_sampler_error', error))))
   const endMs = stoppedMs ?? now()
   for (const [role, sampler] of Object.entries(samplers)) {

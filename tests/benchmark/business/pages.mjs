@@ -49,6 +49,10 @@ export async function loginCatalogReady(page, origin, account, otherAccount) {
 
 export async function selectChangeInputs(page, origin, account) {
   await page.goto(`${origin}/changeDetection/change`)
+  await chooseChangeInputs(page, account)
+}
+
+export async function chooseChangeInputs(page, account) {
   await page.locator('.model-control .el-select').click()
   await page.getByRole('option').filter({ hasText: account.modelLabel }).click()
   for (const [period, name] of [['变化前', account.beforeImageName], ['变化后', account.afterImageName]]) {

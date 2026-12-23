@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { comparisonAttempt, clickTiming } from './comparison_result.mjs'
+import { comparisonAttempt, clickTiming, unpreparedAccounts } from './comparison_result.mjs'
 
 test('a closed-detail sample retains the trusted click and its page endpoint', () => {
   const sample = comparisonAttempt({ clickedEpochMs: 1000, readyEpochMs: 1342, requests: [] }, false)
@@ -35,4 +35,11 @@ test('later polling failure does not overwrite the first usable submission', () 
   assert.equal(result.outcome, 'usable')
   assert.equal(result.pageMs, 190)
   assert.deepEqual(result.requests.map(request => request.status), [202, 200, 503])
+})
+
+test('a simultaneous cohort cannot fire when an account lacks its action or acceptable clock', () => {
+  const accounts = ['u001', 'u002', 'u003']
+  const sessions = [{ target: {} }, { target: {} }]
+  const clocks = { u001: { before: { best: { uncertaintyMs: 0.8 } } }, u002: { before: { best: { uncertaintyMs: 26 } } } }
+  assert.deepEqual(unpreparedAccounts(accounts, sessions, clocks), ['u002', 'u003'])
 })

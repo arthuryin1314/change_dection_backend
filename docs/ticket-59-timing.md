@@ -45,3 +45,18 @@ node tests/benchmark/baseline/report.mjs --plan "$pairDir/plan.json" --output "$
 ```
 
 单独复跑正式基线时用新的目录，给同一个 `compare_rounds` 入口传 `--timing-mode on` 或 `--timing-mode off`。最终选择取决于对照结果和是否需要拆分服务器等待阶段。保留实测等待时间，固定延迟页开销或两组差值不从基线扣除。
+
+## 高并发补验
+
+`--driver-profile paced` 适用于同机驱动的补验。各账号仍用独立 Chrome 会话、相同视口、真实登录和原有业务终点。每批预载四个会话、批间间隔 250 毫秒。提交页通过旧页面菜单进入，预载就绪后让 Chrome 回收已无引用的 JavaScript 对象，逐人记录回收前后的堆用量。开启组从预载结束后才挂详细请求采集。Vite 到隔离 API 使用自己的 HTTP 长连接池，排队、响应与认证仍由原服务处理。达到内存保留线立即停止当前轮，所有账号的缺样仍写入报告。
+
+补验同一梯级时两轮使用同一配置，`driverProfile` 和发令方式共同参与对照。一轮只有在所有目标会话完成预载且取得有效前置对时后才发令。所有页面保留到本轮操作结束和后置对时完成，页面完成后继续记录在途请求。以 #58 原判据判定每轮，业务超时或采样失败分别记录。`.browser.log` 保留预览代理输出，`.server.log` 保留隔离后端输出。不同驱动配置用独立目录和配对键。
+
+```powershell
+& $webPython -m tests.benchmark.business.compare_rounds --directory .tmp/issue59/timing-followup/attempt-158 `
+  --driver-profile paced --dispatch scheduled --timing-mode off --rounds 1 `
+  --conditions login:158 small:158 whole:158 --sample-python $samplePython `
+  --comparison-manifest $manifest --before-image $before --after-image $after
+```
+
+158 人产生有效样本时，以同配置另外运行开启和关闭两轮交替对照。158 人受限时，从独立新库按实际余量选择 64、32、16 或 8 人档复测，接近边界时可加中间档。只用至少两轮有效结果说明当前设备的已验证规模，每轮保留计划、实测人数和无效原因。
