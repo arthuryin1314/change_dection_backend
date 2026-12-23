@@ -1,0 +1,2108 @@
+{
+  "runId": "1a9c23dd1bdb47d98f6fc9b88927e958",
+  "browser": "159.0.8154.112",
+  "capturedUtc": "2026-12-23T10:54:32.670Z",
+  "clocks": {
+    "u001": {
+      "before": {
+        "samples": [
+          {
+            "browserSentEpochMs": 1798023273555.0999,
+            "browserReceivedEpochMs": 1798023273561.2,
+            "runId": "1a9c23dd1bdb47d98f6fc9b88927e958",
+            "serverReceivedEpochMs": 1798023273559.4973,
+            "serverSentEpochMs": 1798023273559.4973,
+            "serverMonotonicNs": 34170485689900,
+            "lowerOffsetMs": -1.703,
+            "upperOffsetMs": 4.397,
+            "offsetMs": 1.347,
+            "uncertaintyMs": 3.0500000000000003
+          },
+          {
+            "browserSentEpochMs": 1798023273561.5,
+            "browserReceivedEpochMs": 1798023273564.2998,
+            "runId": "1a9c23dd1bdb47d98f6fc9b88927e958",
+            "serverReceivedEpochMs": 1798023273562.9973,
+            "serverSentEpochMs": 1798023273562.9973,
+            "serverMonotonicNs": 34170489379100,
+            "lowerOffsetMs": -1.302,
+            "upperOffsetMs": 1.497,
+            "offsetMs": 0.09750000000000003,
+            "uncertaintyMs": 1.3995000000000002
+          },
+          {
+            "browserSentEpochMs": 1798023273564.4,
+            "browserReceivedEpochMs": 1798023273566.2,
+            "runId": "1a9c23dd1bdb47d98f6fc9b88927e958",
+            "serverReceivedEpochMs": 1798023273565.4995,
+            "serverSentEpochMs": 1798023273565.4995,
+            "serverMonotonicNs": 34170491609800,
+            "lowerOffsetMs": -0.7,
+            "upperOffsetMs": 1.1,
+            "offsetMs": 0.20000000000000007,
+            "uncertaintyMs": 0.9
+          },
+          {
+            "browserSentEpochMs": 1798023273566.2998,
+            "browserReceivedEpochMs": 1798023273568.2998,
+            "runId": "1a9c23dd1bdb47d98f6fc9b88927e958",
+            "serverReceivedEpochMs": 1798023273567.5044,
+            "serverSentEpochMs": 1798023273567.5044,
+            "serverMonotonicNs": 34170493705200,
+            "lowerOffsetMs": -0.795,
+            "upperOffsetMs": 1.205,
+            "offsetMs": 0.20500000000000002,
+            "uncertaintyMs": 1
+          },
+          {
+            "browserSentEpochMs": 1798023273568.5,
+            "browserReceivedEpochMs": 1798023273570.4,
+            "runId": "1a9c23dd1bdb47d98f6fc9b88927e958",
+            "serverReceivedEpochMs": 1798023273569.505,
+            "serverSentEpochMs": 1798023273569.505,
+            "serverMonotonicNs": 34170495660700,
+            "lowerOffsetMs": -0.895,
+            "upperOffsetMs": 1.005,
+            "offsetMs": 0.05499999999999994,
+            "uncertaintyMs": 0.95
+          }
+        ],
+        "best": {
+          "browserSentEpochMs": 1798023273564.4,
+          "browserReceivedEpochMs": 1798023273566.2,
+          "runId": "1a9c23dd1bdb47d98f6fc9b88927e958",
+          "serverReceivedEpochMs": 1798023273565.4995,
+          "serverSentEpochMs": 1798023273565.4995,
+          "serverMonotonicNs": 34170491609800,
+          "lowerOffsetMs": -0.7,
+          "upperOffsetMs": 1.1,
+          "offsetMs": 0.20000000000000007,
+          "uncertaintyMs": 0.9
+        }
+      },
+      "after": {
+        "samples": [
+          {
+            "browserSentEpochMs": 1798023279259.5,
+            "browserReceivedEpochMs": 1798023279335.2,
+            "runId": "1a9c23dd1bdb47d98f6fc9b88927e958",
+            "serverReceivedEpochMs": 1798023279287.276,
+            "serverSentEpochMs": 1798023279287.276,
+            "serverMonotonicNs": 34176213709500,
+            "lowerOffsetMs": -47.924,
+            "upperOffsetMs": 27.776,
+            "offsetMs": -10.074,
+            "uncertaintyMs": 37.85
+          },
+          {
+            "browserSentEpochMs": 1798023279336.7,
+            "browserReceivedEpochMs": 1798023279376.5999,
+            "runId": "1a9c23dd1bdb47d98f6fc9b88927e958",
+            "serverReceivedEpochMs": 1798023279361.4983,
+            "serverSentEpochMs": 1798023279361.4983,
+            "serverMonotonicNs": 34176287673000,
+            "lowerOffsetMs": -15.102,
+            "upperOffsetMs": 24.798,
+            "offsetMs": 4.847999999999999,
+            "uncertaintyMs": 19.95
+          },
+          {
+            "browserSentEpochMs": 1798023279378,
+            "browserReceivedEpochMs": 1798023279444.7,
+            "runId": "1a9c23dd1bdb47d98f6fc9b88927e958",
+            "serverReceivedEpochMs": 1798023279385.0833,
+            "serverSentEpochMs": 1798023279385.0833,
+            "serverMonotonicNs": 34176311579300,
+            "lowerOffsetMs": -59.617,
+            "upperOffsetMs": 7.083,
+            "offsetMs": -26.267,
+            "uncertaintyMs": 33.35
+          },
+          {
+            "browserSentEpochMs": 1798023279445,
+            "browserReceivedEpochMs": 1798023279463.9,
+            "runId": "1a9c23dd1bdb47d98f6fc9b88927e958",
+            "serverReceivedEpochMs": 1798023279459.8135,
+            "serverSentEpochMs": 1798023279459.8135,
+            "serverMonotonicNs": 34176386127300,
+            "lowerOffsetMs": -4.086,
+            "upperOffsetMs": 14.813,
+            "offsetMs": 5.3635,
+            "uncertaintyMs": 9.4495
+          },
+          {
+            "browserSentEpochMs": 1798023279464.2,
+            "browserReceivedEpochMs": 1798023279525.9,
+            "runId": "1a9c23dd1bdb47d98f6fc9b88927e958",
+            "serverReceivedEpochMs": 1798023279508.0095,
+            "serverSentEpochMs": 1798023279508.0095,
+            "serverMonotonicNs": 34176434469600,
+            "lowerOffsetMs": -17.89,
+            "upperOffsetMs": 43.81,
+            "offsetMs": 12.96,
+            "uncertaintyMs": 30.85
+          }
+        ],
+        "best": {
+          "browserSentEpochMs": 1798023279445,
+          "browserReceivedEpochMs": 1798023279463.9,
+          "runId": "1a9c23dd1bdb47d98f6fc9b88927e958",
+          "serverReceivedEpochMs": 1798023279459.8135,
+          "serverSentEpochMs": 1798023279459.8135,
+          "serverMonotonicNs": 34176386127300,
+          "lowerOffsetMs": -4.086,
+          "upperOffsetMs": 14.813,
+          "offsetMs": 5.3635,
+          "uncertaintyMs": 9.4495
+        }
+      }
+    },
+    "u002": {
+      "before": {
+        "samples": [
+          {
+            "browserSentEpochMs": 1798023273583.4,
+            "browserReceivedEpochMs": 1798023273587.5,
+            "runId": "1a9c23dd1bdb47d98f6fc9b88927e958",
+            "serverReceivedEpochMs": 1798023273586.028,
+            "serverSentEpochMs": 1798023273586.028,
+            "serverMonotonicNs": 34170512253000,
+            "lowerOffsetMs": -1.472,
+            "upperOffsetMs": 2.628,
+            "offsetMs": 0.5780000000000001,
+            "uncertaintyMs": 2.05
+          },
+          {
+            "browserSentEpochMs": 1798023273587.8,
+            "browserReceivedEpochMs": 1798023273590.8,
+            "runId": "1a9c23dd1bdb47d98f6fc9b88927e958",
+            "serverReceivedEpochMs": 1798023273589.5347,
+            "serverSentEpochMs": 1798023273589.5347,
+            "serverMonotonicNs": 34170515993100,
+            "lowerOffsetMs": -1.265,
+            "upperOffsetMs": 1.735,
+            "offsetMs": 0.2350000000000001,
+            "uncertaintyMs": 1.5
+          },
+          {
+            "browserSentEpochMs": 1798023273591,
+            "browserReceivedEpochMs": 1798023273593.3,
+            "runId": "1a9c23dd1bdb47d98f6fc9b88927e958",
+            "serverReceivedEpochMs": 1798023273592.5361,
+            "serverSentEpochMs": 1798023273592.5361,
+            "serverMonotonicNs": 34170518621500,
+            "lowerOffsetMs": -0.764,
+            "upperOffsetMs": 1.536,
+            "offsetMs": 0.386,
+            "uncertaintyMs": 1.15
+          },
+          {
+            "browserSentEpochMs": 1798023273593.5,
+            "browserReceivedEpochMs": 1798023273595.9,
+            "runId": "1a9c23dd1bdb47d98f6fc9b88927e958",
+            "serverReceivedEpochMs": 1798023273594.5352,
+            "serverSentEpochMs": 1798023273594.5352,
+            "serverMonotonicNs": 34170521197800,
+            "lowerOffsetMs": -1.365,
+            "upperOffsetMs": 1.035,
+            "offsetMs": -0.16500000000000004,
+            "uncertaintyMs": 1.2
+          },
+          {
+            "browserSentEpochMs": 1798023273596.1,
+            "browserReceivedEpochMs": 1798023273598.8,
+            "runId": "1a9c23dd1bdb47d98f6fc9b88927e958",
+            "serverReceivedEpochMs": 1798023273597.5417,
+            "serverSentEpochMs": 1798023273597.5417,
+            "serverMonotonicNs": 34170523798600,
+            "lowerOffsetMs": -1.258,
+            "upperOffsetMs": 1.442,
+            "offsetMs": 0.09199999999999997,
+            "uncertaintyMs": 1.35
+          }
+        ],
+        "best": {
+          "browserSentEpochMs": 1798023273591,
+          "browserReceivedEpochMs": 1798023273593.3,
+          "runId": "1a9c23dd1bdb47d98f6fc9b88927e958",
+          "serverReceivedEpochMs": 1798023273592.5361,
+          "serverSentEpochMs": 1798023273592.5361,
+          "serverMonotonicNs": 34170518621500,
+          "lowerOffsetMs": -0.764,
+          "upperOffsetMs": 1.536,
+          "offsetMs": 0.386,
+          "uncertaintyMs": 1.15
+        }
+      },
+      "after": {
+        "samples": [
+          {
+            "browserSentEpochMs": 1798023281569.9,
+            "browserReceivedEpochMs": 1798023281577.7998,
+            "runId": "1a9c23dd1bdb47d98f6fc9b88927e958",
+            "serverReceivedEpochMs": 1798023281575.4768,
+            "serverSentEpochMs": 1798023281575.4768,
+            "serverMonotonicNs": 34178501983600,
+            "lowerOffsetMs": -2.323,
+            "upperOffsetMs": 5.577,
+            "offsetMs": 1.627,
+            "uncertaintyMs": 3.95
+          },
+          {
+            "browserSentEpochMs": 1798023281578.4,
+            "browserReceivedEpochMs": 1798023281591,
+            "runId": "1a9c23dd1bdb47d98f6fc9b88927e958",
+            "serverReceivedEpochMs": 1798023281586.9846,
+            "serverSentEpochMs": 1798023281586.9846,
+            "serverMonotonicNs": 34178513236200,
+            "lowerOffsetMs": -4.015,
+            "upperOffsetMs": 8.585,
+            "offsetMs": 2.2850000000000006,
+            "uncertaintyMs": 6.300000000000001
+          },
+          {
+            "browserSentEpochMs": 1798023281591.5,
+            "browserReceivedEpochMs": 1798023281599.7998,
+            "runId": "1a9c23dd1bdb47d98f6fc9b88927e958",
+            "serverReceivedEpochMs": 1798023281597.0408,
+            "serverSentEpochMs": 1798023281597.0408,
+            "serverMonotonicNs": 34178523347100,
+            "lowerOffsetMs": -2.759,
+            "upperOffsetMs": 5.541,
+            "offsetMs": 1.3910000000000002,
+            "uncertaintyMs": 4.15
+          },
+          {
+            "browserSentEpochMs": 1798023281600.2,
+            "browserReceivedEpochMs": 1798023281608.4,
+            "runId": "1a9c23dd1bdb47d98f6fc9b88927e958",
+            "serverReceivedEpochMs": 1798023281606.0835,
+            "serverSentEpochMs": 1798023281606.0835,
+            "serverMonotonicNs": 34178532167200,
+            "lowerOffsetMs": -2.316,
+            "upperOffsetMs": 5.884,
+            "offsetMs": 1.7840000000000003,
+            "uncertaintyMs": 4.1
+          },
+          {
+            "browserSentEpochMs": 1798023281611,
+            "browserReceivedEpochMs": 1798023281620.4,
+            "runId": "1a9c23dd1bdb47d98f6fc9b88927e958",
+            "serverReceivedEpochMs": 1798023281617.125,
+            "serverSentEpochMs": 1798023281617.125,
+            "serverMonotonicNs": 34178543660900,
+            "lowerOffsetMs": -3.275,
+            "upperOffsetMs": 6.125,
+            "offsetMs": 1.425,
+            "uncertaintyMs": 4.7
+          }
+        ],
+        "best": {
+          "browserSentEpochMs": 1798023281569.9,
+          "browserReceivedEpochMs": 1798023281577.7998,
+          "runId": "1a9c23dd1bdb47d98f6fc9b88927e958",
+          "serverReceivedEpochMs": 1798023281575.4768,
+          "serverSentEpochMs": 1798023281575.4768,
+          "serverMonotonicNs": 34178501983600,
+          "lowerOffsetMs": -2.323,
+          "upperOffsetMs": 5.577,
+          "offsetMs": 1.627,
+          "uncertaintyMs": 3.95
+        }
+      }
+    }
+  },
+  "loginPage": {
+    "u001": {
+      "navigationEpochMs": 1798023273105.9,
+      "readyEpochMs": 1798023273553.5999,
+      "elapsedMs": 447.699951171875
+    },
+    "u002": {
+      "navigationEpochMs": 1798023273148.5,
+      "readyEpochMs": 1798023273582.2,
+      "elapsedMs": 433.699951171875
+    }
+  },
+  "attempts": [
+    {
+      "runId": "1a9c23dd1bdb47d98f6fc9b88927e958",
+      "account": "u002",
+      "business": "login",
+      "round": 1,
+      "clickedEpochMs": 1798023273639.3,
+      "readyEpochMs": 1798023274227.3,
+      "requests": [
+        {
+          "id": "1a9c23dd1bdb47d98f6fc9b88927e958/u002/login/1/1",
+          "method": "POST",
+          "path": "/api/users/login",
+          "primary": true,
+          "observedByDriverEpochMs": 1798023273646.6523,
+          "initiatedEpochMs": 1798023273647.9758,
+          "sentEpochMs": 1798023273648.3188,
+          "headersEpochMs": 1798023273979.7878,
+          "finishedEpochMs": 1798023273984.4438,
+          "status": 200,
+          "expectedIdentity": "2",
+          "contentType": "application/json",
+          "completionClock": "chromium_network",
+          "returnedIdentity": "2",
+          "serverResponse": {
+            "status": 200,
+            "serverEpochMs": 1798023273978.8655,
+            "bytes": 313
+          }
+        },
+        {
+          "id": "1a9c23dd1bdb47d98f6fc9b88927e958/u002/login/1/2",
+          "method": "GET",
+          "path": "/api/images",
+          "primary": false,
+          "observedByDriverEpochMs": 1798023274091.5823,
+          "initiatedEpochMs": 1798023274093.6208,
+          "sentEpochMs": 1798023274093.9858,
+          "headersEpochMs": 1798023274127.328,
+          "finishedEpochMs": 1798023274140.3599,
+          "status": 200,
+          "contentType": "application/json",
+          "completionClock": "chromium_network",
+          "serverResponse": {
+            "status": 200,
+            "serverEpochMs": 1798023274126.8337,
+            "bytes": 842
+          }
+        },
+        {
+          "id": "1a9c23dd1bdb47d98f6fc9b88927e958/u002/login/1/3",
+          "method": "GET",
+          "path": "/api/users/info",
+          "primary": false,
+          "observedByDriverEpochMs": 1798023274092.2478,
+          "initiatedEpochMs": 1798023274093.758,
+          "sentEpochMs": 1798023274094.3281,
+          "headersEpochMs": 1798023274119.147,
+          "finishedEpochMs": 1798023274132.095,
+          "status": 200,
+          "contentType": "application/json",
+          "completionClock": "chromium_network",
+          "serverResponse": {
+            "status": 200,
+            "serverEpochMs": 1798023274118.3203,
+            "bytes": 149
+          }
+        }
+      ],
+      "required": [
+        [
+          "POST",
+          "/api/users/login"
+        ],
+        [
+          "GET",
+          "/api/images"
+        ]
+      ],
+      "readySignal": "own_catalog_row_search_and_upload_actionable",
+      "outcome": "usable",
+      "issue": null,
+      "requestIssues": [],
+      "clickToReadyMs": 588
+    },
+    {
+      "runId": "1a9c23dd1bdb47d98f6fc9b88927e958",
+      "account": "u001",
+      "business": "login",
+      "round": 1,
+      "clickedEpochMs": 1798023273639.2998,
+      "readyEpochMs": 1798023274227.2998,
+      "requests": [
+        {
+          "id": "1a9c23dd1bdb47d98f6fc9b88927e958/u001/login/1/1",
+          "method": "POST",
+          "path": "/api/users/login",
+          "primary": true,
+          "observedByDriverEpochMs": 1798023273646.161,
+          "initiatedEpochMs": 1798023273647.8948,
+          "sentEpochMs": 1798023273648.0999,
+          "headersEpochMs": 1798023273979.2869,
+          "finishedEpochMs": 1798023273983.8018,
+          "status": 200,
+          "expectedIdentity": "1",
+          "contentType": "application/json",
+          "completionClock": "chromium_network",
+          "returnedIdentity": "1",
+          "serverResponse": {
+            "status": 200,
+            "serverEpochMs": 1798023273978.8655,
+            "bytes": 313
+          }
+        },
+        {
+          "id": "1a9c23dd1bdb47d98f6fc9b88927e958/u001/login/1/2",
+          "method": "GET",
+          "path": "/api/images",
+          "primary": false,
+          "observedByDriverEpochMs": 1798023274092.0107,
+          "initiatedEpochMs": 1798023274093.719,
+          "sentEpochMs": 1798023274094.227,
+          "headersEpochMs": 1798023274122.058,
+          "finishedEpochMs": 1798023274135.133,
+          "status": 200,
+          "contentType": "application/json",
+          "completionClock": "chromium_network",
+          "serverResponse": {
+            "status": 200,
+            "serverEpochMs": 1798023274121.3218,
+            "bytes": 842
+          }
+        },
+        {
+          "id": "1a9c23dd1bdb47d98f6fc9b88927e958/u001/login/1/3",
+          "method": "GET",
+          "path": "/api/users/info",
+          "primary": false,
+          "observedByDriverEpochMs": 1798023274092.447,
+          "initiatedEpochMs": 1798023274093.801,
+          "sentEpochMs": 1798023274094.396,
+          "headersEpochMs": 1798023274118.868,
+          "finishedEpochMs": 1798023274131.653,
+          "status": 200,
+          "contentType": "application/json",
+          "completionClock": "chromium_network",
+          "serverResponse": {
+            "status": 200,
+            "serverEpochMs": 1798023274116.8198,
+            "bytes": 149
+          }
+        }
+      ],
+      "required": [
+        [
+          "POST",
+          "/api/users/login"
+        ],
+        [
+          "GET",
+          "/api/images"
+        ]
+      ],
+      "readySignal": "own_catalog_row_search_and_upload_actionable",
+      "outcome": "usable",
+      "issue": null,
+      "requestIssues": [],
+      "clickToReadyMs": 588
+    },
+    {
+      "runId": "1a9c23dd1bdb47d98f6fc9b88927e958",
+      "account": "u002",
+      "business": "history-classification",
+      "round": 1,
+      "clickedEpochMs": 1798023275029.9,
+      "readyEpochMs": 1798023275292.5,
+      "requests": [
+        {
+          "id": "1a9c23dd1bdb47d98f6fc9b88927e958/u002/history-classification/1/1",
+          "method": "GET",
+          "path": "/api/change-results/history/1",
+          "primary": false,
+          "observedByDriverEpochMs": 1798023275034.849,
+          "initiatedEpochMs": 1798023275036.6973,
+          "sentEpochMs": 1798023275036.9053,
+          "headersEpochMs": 1798023275059.2822,
+          "finishedEpochMs": 1798023275063.7842,
+          "status": 200,
+          "expectedIdentity": "1",
+          "contentType": "application/json",
+          "completionClock": "chromium_network",
+          "returnedIdentity": "1",
+          "serverResponse": {
+            "status": 200,
+            "serverEpochMs": 1798023275058.3604,
+            "bytes": 5131
+          }
+        },
+        {
+          "id": "1a9c23dd1bdb47d98f6fc9b88927e958/u002/history-classification/1/2",
+          "method": "GET",
+          "path": "/api/change-results/history/1/artifacts/visualization.png",
+          "primary": false,
+          "observedByDriverEpochMs": 1798023275084.7441,
+          "initiatedEpochMs": 1798023275086.899,
+          "sentEpochMs": 1798023275087.1929,
+          "headersEpochMs": 1798023275128.865,
+          "finishedEpochMs": 1798023275150.332,
+          "status": 200,
+          "contentType": "image/png",
+          "completionClock": "chromium_network",
+          "serverResponse": {
+            "status": 200,
+            "serverEpochMs": 1798023275128.3193,
+            "bytes": 231
+          }
+        },
+        {
+          "id": "1a9c23dd1bdb47d98f6fc9b88927e958/u002/history-classification/1/3",
+          "method": "GET",
+          "path": "/api/identification-results/7328892af5bf4272a7724ed1b2ac9550/render",
+          "primary": true,
+          "observedByDriverEpochMs": 1798023275085.1724,
+          "initiatedEpochMs": 1798023275087.024,
+          "sentEpochMs": 1798023275087.441,
+          "headersEpochMs": 1798023275145.686,
+          "finishedEpochMs": 1798023275166.5059,
+          "status": 200,
+          "contentType": "image/png",
+          "completionClock": "chromium_network",
+          "serverResponse": {
+            "status": 200,
+            "serverEpochMs": 1798023275144.319,
+            "bytes": 222
+          }
+        },
+        {
+          "id": "1a9c23dd1bdb47d98f6fc9b88927e958/u002/history-classification/1/4",
+          "method": "GET",
+          "path": "/api/change-results/history/1/artifacts/legend.json",
+          "primary": false,
+          "observedByDriverEpochMs": 1798023275131.1758,
+          "initiatedEpochMs": 1798023275132.279,
+          "sentEpochMs": 1798023275133.341,
+          "headersEpochMs": 1798023275146.142,
+          "finishedEpochMs": 1798023275148.313,
+          "status": 200,
+          "contentType": "application/json",
+          "completionClock": "chromium_network",
+          "serverResponse": {
+            "status": 200,
+            "serverEpochMs": 1798023275145.827,
+            "bytes": 2396
+          }
+        }
+      ],
+      "required": [
+        [
+          "GET",
+          "/api/change-results/history/1"
+        ],
+        [
+          "GET",
+          "/api/identification-results/7328892af5bf4272a7724ed1b2ac9550/render"
+        ]
+      ],
+      "classificationTabClickedEpochMs": 1798023275264.0999,
+      "map": {
+        "path": "/api/identification-results/7328892af5bf4272a7724ed1b2ac9550/render",
+        "drawnEpochMs": 1798023275272.8,
+        "canvasPixel": {
+          "x": 106,
+          "y": 267,
+          "rgba": [
+            64,
+            191,
+            0,
+            171
+          ]
+        },
+        "readyEpochMs": 1798023275292.5
+      },
+      "readySignal": "matching_classification_png_drawn_in_visible_canvas",
+      "outcome": "usable",
+      "issue": null,
+      "requestIssues": [],
+      "clickToReadyMs": 262.6
+    },
+    {
+      "runId": "1a9c23dd1bdb47d98f6fc9b88927e958",
+      "account": "u002",
+      "business": "history-timeout",
+      "round": 1,
+      "clickedEpochMs": 1798023275535,
+      "readyEpochMs": 1798023276647.7,
+      "requests": [
+        {
+          "id": "1a9c23dd1bdb47d98f6fc9b88927e958/u002/history-timeout/1/1",
+          "method": "GET",
+          "path": "/api/identification-results/7328892af5bf4272a7724ed1b2ac9550/render",
+          "primary": true,
+          "observedByDriverEpochMs": 1798023275560.344,
+          "initiatedEpochMs": 1798023275555.7878,
+          "sentEpochMs": null,
+          "headersEpochMs": 1798023276434.431,
+          "finishedEpochMs": 1798023276434.703,
+          "status": 200,
+          "upstreamStatus": 200,
+          "contentType": "image/png",
+          "completionClock": "chromium_network",
+          "serverResponse": {
+            "status": 200,
+            "serverEpochMs": 1798023275615.4365,
+            "bytes": 222
+          }
+        }
+      ],
+      "required": [
+        [
+          "GET",
+          "/api/identification-results/7328892af5bf4272a7724ed1b2ac9550/render"
+        ]
+      ],
+      "injection": "timeout",
+      "deadlineMs": 200,
+      "holdMs": 800,
+      "timedOut": true,
+      "firstDecisionEpochMs": 1798023275749.7063,
+      "classificationTabClickedEpochMs": 1798023276615.9,
+      "map": {
+        "path": "/api/identification-results/7328892af5bf4272a7724ed1b2ac9550/render",
+        "drawnEpochMs": 1798023276623.4,
+        "canvasPixel": {
+          "x": 106,
+          "y": 267,
+          "rgba": [
+            64,
+            191,
+            0,
+            171
+          ]
+        },
+        "readyEpochMs": 1798023276647.7
+      },
+      "readySignal": "matching_classification_png_drawn_in_visible_canvas",
+      "outcome": "timeout",
+      "issue": {
+        "requestId": "1a9c23dd1bdb47d98f6fc9b88927e958/u002/history-timeout/1/1",
+        "lateCompletionEpochMs": 1798023276434.703
+      },
+      "requestIssues": [],
+      "clickToReadyMs": 1112.7
+    },
+    {
+      "runId": "1a9c23dd1bdb47d98f6fc9b88927e958",
+      "account": "u001",
+      "business": "classification-submit",
+      "round": 1,
+      "clickedEpochMs": 1798023275673.4,
+      "readyEpochMs": 1798023275827.9,
+      "requests": [
+        {
+          "id": "1a9c23dd1bdb47d98f6fc9b88927e958/u001/classification-submit/1/1",
+          "method": "POST",
+          "path": "/api/change-results",
+          "primary": true,
+          "observedByDriverEpochMs": 1798023275695.5847,
+          "initiatedEpochMs": 1798023275697.2808,
+          "sentEpochMs": 1798023275697.6218,
+          "headersEpochMs": 1798023275800.6199,
+          "finishedEpochMs": 1798023275818.5876,
+          "status": 202,
+          "expectedIdentity": "0803297c-9ecc-4f9e-8ab1-2ce883697359",
+          "contentType": "application/json",
+          "completionClock": "chromium_network",
+          "returnedIdentity": "0803297c-9ecc-4f9e-8ab1-2ce883697359",
+          "resultId": 2,
+          "serverResponse": {
+            "status": 202,
+            "serverEpochMs": 1798023275799.7368,
+            "bytes": 505
+          }
+        },
+        {
+          "id": "1a9c23dd1bdb47d98f6fc9b88927e958/u001/classification-submit/1/2",
+          "method": "GET",
+          "path": "/api/change-results/0803297c-9ecc-4f9e-8ab1-2ce883697359",
+          "primary": false,
+          "observedByDriverEpochMs": 1798023277815.2847,
+          "initiatedEpochMs": 1798023277817.003,
+          "sentEpochMs": 1798023277817.4648,
+          "headersEpochMs": 1798023277836.911,
+          "finishedEpochMs": 1798023277848.6218,
+          "status": 200,
+          "expectedIdentity": "0803297c-9ecc-4f9e-8ab1-2ce883697359",
+          "contentType": "application/json",
+          "completionClock": "chromium_network",
+          "returnedIdentity": "0803297c-9ecc-4f9e-8ab1-2ce883697359",
+          "resultId": 2,
+          "serverResponse": {
+            "status": 200,
+            "serverEpochMs": 1798023277835.949,
+            "bytes": 5204
+          }
+        },
+        {
+          "id": "1a9c23dd1bdb47d98f6fc9b88927e958/u001/classification-submit/1/3",
+          "method": "GET",
+          "path": "/api/change-results/0803297c-9ecc-4f9e-8ab1-2ce883697359/artifacts/visualization.png",
+          "primary": false,
+          "observedByDriverEpochMs": 1798023278054.8853,
+          "initiatedEpochMs": 1798023278069.9292,
+          "sentEpochMs": 1798023278072.2493,
+          "headersEpochMs": 1798023278270.0723,
+          "finishedEpochMs": 1798023278436.361,
+          "status": 200,
+          "contentType": "image/png",
+          "completionClock": "chromium_network",
+          "serverResponse": {
+            "status": 200,
+            "serverEpochMs": 1798023278265.5862,
+            "bytes": 236
+          }
+        },
+        {
+          "id": "1a9c23dd1bdb47d98f6fc9b88927e958/u001/classification-submit/1/4",
+          "method": "GET",
+          "path": "/api/change-results/0803297c-9ecc-4f9e-8ab1-2ce883697359/artifacts/legend.json",
+          "primary": false,
+          "observedByDriverEpochMs": 1798023278531.5703,
+          "initiatedEpochMs": 1798023278692.143,
+          "sentEpochMs": 1798023278693.512,
+          "headersEpochMs": 1798023278894.809,
+          "finishedEpochMs": 1798023279323.282,
+          "status": 200,
+          "contentType": "application/json",
+          "completionClock": "chromium_network",
+          "serverResponse": {
+            "status": 200,
+            "serverEpochMs": 1798023278755.4214,
+            "bytes": 2396
+          }
+        }
+      ],
+      "required": [
+        [
+          "POST",
+          "/api/change-results"
+        ],
+        [
+          "GET",
+          "/api/change-results/0803297c-9ecc-4f9e-8ab1-2ce883697359"
+        ]
+      ],
+      "businessRequestId": "0803297c-9ecc-4f9e-8ab1-2ce883697359",
+      "readySignal": "matching_receipt_and_visible_analysis_progress",
+      "completedVisibleEpochMs": 1798023278748,
+      "outcome": "usable",
+      "issue": null,
+      "requestIssues": [],
+      "clickToReadyMs": 154.5,
+      "serverSubmission": {
+        "requestId": "1a9c23dd1bdb47d98f6fc9b88927e958/u001/classification-submit/1/1",
+        "submissionId": "0803297c-9ecc-4f9e-8ab1-2ce883697359",
+        "status": 202,
+        "acceptedCount": 1,
+        "publishedCount": 1,
+        "completedJobCount": 2,
+        "successfulJobIds": [
+          "49e0a2832a354e8d9e6f98fd2eae026d",
+          "d82f2680cec74322a1b9e4c4586026d6"
+        ],
+        "reasons": []
+      }
+    },
+    {
+      "runId": "1a9c23dd1bdb47d98f6fc9b88927e958",
+      "account": "u002",
+      "business": "history-missing",
+      "round": 1,
+      "clickedEpochMs": 1798023277062.6,
+      "readyEpochMs": 1798023277378.1,
+      "requests": [
+        {
+          "id": "1a9c23dd1bdb47d98f6fc9b88927e958/u002/history-missing/1/1",
+          "method": "GET",
+          "path": "/api/identification-results/7328892af5bf4272a7724ed1b2ac9550/render",
+          "primary": true,
+          "observedByDriverEpochMs": 1798023277105.3606,
+          "initiatedEpochMs": 1798023277107.163,
+          "sentEpochMs": 1798023277107.803,
+          "headersEpochMs": 1798023277159.183,
+          "finishedEpochMs": null,
+          "status": 200,
+          "contentType": "image/png",
+          "serverResponse": {
+            "status": 200,
+            "serverEpochMs": 1798023277157.8228,
+            "bytes": 222
+          }
+        }
+      ],
+      "required": [
+        [
+          "GET",
+          "/api/identification-results/7328892af5bf4272a7724ed1b2ac9550/render"
+        ]
+      ],
+      "injection": "missing-capture",
+      "classificationTabClickedEpochMs": 1798023277315.8,
+      "map": {
+        "path": "/api/identification-results/7328892af5bf4272a7724ed1b2ac9550/render",
+        "drawnEpochMs": 1798023277328.5,
+        "canvasPixel": {
+          "x": 106,
+          "y": 267,
+          "rgba": [
+            64,
+            191,
+            0,
+            171
+          ]
+        },
+        "readyEpochMs": 1798023277378.1
+      },
+      "readySignal": "matching_classification_png_drawn_in_visible_canvas",
+      "outcome": "missing_capture",
+      "issue": {
+        "requestId": "1a9c23dd1bdb47d98f6fc9b88927e958/u002/history-missing/1/1",
+        "serverCompleted": true
+      },
+      "requestIssues": [
+        {
+          "method": "GET",
+          "path": "/api/identification-results/7328892af5bf4272a7724ed1b2ac9550/render",
+          "requestId": "1a9c23dd1bdb47d98f6fc9b88927e958/u002/history-missing/1/1",
+          "status": 200,
+          "serverCompleted": true,
+          "reason": "missing_capture"
+        }
+      ],
+      "clickToReadyMs": 315.5
+    },
+    {
+      "runId": "1a9c23dd1bdb47d98f6fc9b88927e958",
+      "account": "u002",
+      "business": "history-retry",
+      "round": 1,
+      "clickedEpochMs": 1798023280049.3,
+      "readyEpochMs": null,
+      "requests": [
+        {
+          "id": "1a9c23dd1bdb47d98f6fc9b88927e958/u002/history-retry/1/1",
+          "method": "GET",
+          "path": "/api/identification-results/7328892af5bf4272a7724ed1b2ac9550/render",
+          "primary": true,
+          "observedByDriverEpochMs": 1798023280114.6445,
+          "initiatedEpochMs": 1798023280105.354,
+          "sentEpochMs": null,
+          "headersEpochMs": 1798023280311.909,
+          "finishedEpochMs": 1798023280312.682,
+          "status": 503,
+          "upstreamStatus": 200,
+          "contentType": "application/json",
+          "completionClock": "chromium_network",
+          "serverResponse": {
+            "status": 200,
+            "serverEpochMs": 1798023280304.2734,
+            "bytes": 222
+          }
+        }
+      ],
+      "required": [
+        [
+          "GET",
+          "/api/identification-results/7328892af5bf4272a7724ed1b2ac9550/render"
+        ]
+      ],
+      "injection": "failed-response",
+      "feedbackEpochMs": 1798023280340.2,
+      "feedbackSignal": "classification_retry_button_visible",
+      "outcome": "request_failed",
+      "issue": {
+        "requestId": "1a9c23dd1bdb47d98f6fc9b88927e958/u002/history-retry/1/1",
+        "status": 503,
+        "failure": null
+      },
+      "requestIssues": [
+        {
+          "method": "GET",
+          "path": "/api/identification-results/7328892af5bf4272a7724ed1b2ac9550/render",
+          "requestId": "1a9c23dd1bdb47d98f6fc9b88927e958/u002/history-retry/1/1",
+          "status": 503,
+          "serverCompleted": true,
+          "reason": "request_failed"
+        }
+      ],
+      "clickToReadyMs": null
+    },
+    {
+      "runId": "1a9c23dd1bdb47d98f6fc9b88927e958",
+      "account": "u002",
+      "business": "history-retry",
+      "round": 2,
+      "clickedEpochMs": 1798023280394.8,
+      "readyEpochMs": 1798023280508.4001,
+      "requests": [
+        {
+          "id": "1a9c23dd1bdb47d98f6fc9b88927e958/u002/history-retry/2/1",
+          "method": "GET",
+          "path": "/api/identification-results/7328892af5bf4272a7724ed1b2ac9550/render",
+          "primary": true,
+          "observedByDriverEpochMs": 1798023280406.5437,
+          "initiatedEpochMs": 1798023280408.3528,
+          "sentEpochMs": 1798023280409.494,
+          "headersEpochMs": 1798023280437.3958,
+          "finishedEpochMs": 1798023280449.2979,
+          "status": 200,
+          "contentType": "image/png",
+          "completionClock": "chromium_network",
+          "serverResponse": {
+            "status": 200,
+            "serverEpochMs": 1798023280436.6226,
+            "bytes": 222
+          }
+        }
+      ],
+      "required": [
+        [
+          "GET",
+          "/api/identification-results/7328892af5bf4272a7724ed1b2ac9550/render"
+        ]
+      ],
+      "map": {
+        "path": "/api/identification-results/7328892af5bf4272a7724ed1b2ac9550/render",
+        "drawnEpochMs": 1798023280496,
+        "canvasPixel": {
+          "x": 106,
+          "y": 268,
+          "rgba": [
+            64,
+            0,
+            0,
+            171
+          ]
+        },
+        "readyEpochMs": 1798023280508.4001
+      },
+      "readySignal": "matching_classification_png_drawn_in_visible_canvas",
+      "outcome": "usable",
+      "issue": null,
+      "requestIssues": [],
+      "clickToReadyMs": 113.6
+    },
+    {
+      "runId": "1a9c23dd1bdb47d98f6fc9b88927e958",
+      "account": "u002",
+      "business": "history-wrong-id",
+      "round": 1,
+      "clickedEpochMs": 1798023281494.5,
+      "readyEpochMs": null,
+      "requests": [
+        {
+          "id": "1a9c23dd1bdb47d98f6fc9b88927e958/u002/history-wrong-id/1/1",
+          "method": "GET",
+          "path": "/api/change-results/history/1",
+          "primary": true,
+          "observedByDriverEpochMs": 1798023281507.6836,
+          "initiatedEpochMs": 1798023281505.175,
+          "sentEpochMs": null,
+          "headersEpochMs": 1798023281534.4102,
+          "finishedEpochMs": 1798023281540.623,
+          "status": 200,
+          "expectedIdentity": "1",
+          "upstreamStatus": 200,
+          "contentType": "application/json",
+          "completionClock": "chromium_network",
+          "returnedIdentity": "1000001",
+          "serverResponse": {
+            "status": 200,
+            "serverEpochMs": 1798023281530.3022,
+            "bytes": 5131
+          }
+        }
+      ],
+      "required": [
+        [
+          "GET",
+          "/api/change-results/history/1"
+        ]
+      ],
+      "injection": "wrong-identity",
+      "injectedIdentity": "1000001",
+      "outcome": "wrong_identity",
+      "issue": {
+        "requestId": "1a9c23dd1bdb47d98f6fc9b88927e958/u002/history-wrong-id/1/1",
+        "expected": "1",
+        "returned": "1000001"
+      },
+      "requestIssues": [
+        {
+          "method": "GET",
+          "path": "/api/change-results/history/1",
+          "requestId": "1a9c23dd1bdb47d98f6fc9b88927e958/u002/history-wrong-id/1/1",
+          "status": 200,
+          "serverCompleted": true,
+          "reason": "wrong_identity"
+        }
+      ],
+      "clickToReadyMs": null
+    }
+  ],
+  "errors": [],
+  "historyBasemap": "external_tiles_blocked",
+  "resources": {
+    "driver": {
+      "complete": true,
+      "saturated": true,
+      "flags": [
+        "host_cpu"
+      ],
+      "samples": [
+        {
+          "sampleMs": 1798023272802.8374,
+          "intervalMs": 0,
+          "hostCpuPercent": 82.4,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 19144597504,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092635648,
+          "roleProcessCount": 3,
+          "roleCpuPercent": 0,
+          "roleRssBytes": 181837824,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 0,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023273008.219,
+          "intervalMs": 201.1,
+          "hostCpuPercent": 62.7,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 19097006080,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092635648,
+          "roleProcessCount": 9,
+          "roleCpuPercent": 38.9,
+          "roleRssBytes": 397504512,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 213278720,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023273208.444,
+          "intervalMs": 200.1,
+          "hostCpuPercent": 95.3,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 18948145152,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092635648,
+          "roleProcessCount": 13,
+          "roleCpuPercent": 367,
+          "roleRssBytes": 814477312,
+          "chromeCpuPercent": 312.3,
+          "chromeRssBytes": 625389568,
+          "hotProcesses": {
+            "4548": 109.3,
+            "53252": 164
+          }
+        },
+        {
+          "sampleMs": 1798023273401.7356,
+          "intervalMs": 200.2,
+          "hostCpuPercent": 67.9,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 18802229248,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092635648,
+          "roleProcessCount": 13,
+          "roleCpuPercent": 546.4,
+          "roleRssBytes": 952848384,
+          "chromeCpuPercent": 437.1,
+          "chromeRssBytes": 760205312,
+          "hotProcesses": {
+            "4548": 148.3
+          }
+        },
+        {
+          "sampleMs": 1798023273603.2844,
+          "intervalMs": 200.5,
+          "hostCpuPercent": 45.8,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 18759856128,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092635648,
+          "roleProcessCount": 13,
+          "roleCpuPercent": 327.3,
+          "roleRssBytes": 1018548224,
+          "chromeCpuPercent": 280.6,
+          "chromeRssBytes": 825257984,
+          "hotProcesses": {
+            "4548": 132.5
+          }
+        },
+        {
+          "sampleMs": 1798023273801.282,
+          "intervalMs": 200.5,
+          "hostCpuPercent": 34.8,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 18755178496,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092631552,
+          "roleProcessCount": 13,
+          "roleCpuPercent": 132.5,
+          "roleRssBytes": 1030553600,
+          "chromeCpuPercent": 109.1,
+          "chromeRssBytes": 835338240,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023274004.0615,
+          "intervalMs": 200.6,
+          "hostCpuPercent": 35.7,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 18891665408,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092619264,
+          "roleProcessCount": 13,
+          "roleCpuPercent": 70.1,
+          "roleRssBytes": 1041567744,
+          "chromeCpuPercent": 39,
+          "chromeRssBytes": 845008896,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023274200.961,
+          "intervalMs": 200.3,
+          "hostCpuPercent": 39.3,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 18856382464,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092619264,
+          "roleProcessCount": 13,
+          "roleCpuPercent": 319.8,
+          "roleRssBytes": 1076174848,
+          "chromeCpuPercent": 249.6,
+          "chromeRssBytes": 863973376,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023274404.8357,
+          "intervalMs": 200.3,
+          "hostCpuPercent": 49.8,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 18751098880,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092619264,
+          "roleProcessCount": 13,
+          "roleCpuPercent": 405.7,
+          "roleRssBytes": 1187061760,
+          "chromeCpuPercent": 319.9,
+          "chromeRssBytes": 969052160,
+          "hotProcesses": {
+            "65196": 101.4
+          }
+        },
+        {
+          "sampleMs": 1798023274604.2688,
+          "intervalMs": 200.8,
+          "hostCpuPercent": 46.1,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 18654175232,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092619264,
+          "roleProcessCount": 13,
+          "roleCpuPercent": 326.9,
+          "roleRssBytes": 1269186560,
+          "chromeCpuPercent": 280.2,
+          "chromeRssBytes": 1034633216,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023274804.6433,
+          "intervalMs": 200.4,
+          "hostCpuPercent": 27.5,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 18652626944,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092619264,
+          "roleProcessCount": 13,
+          "roleCpuPercent": 140.4,
+          "roleRssBytes": 1273872384,
+          "chromeCpuPercent": 124.8,
+          "chromeRssBytes": 1037971456,
+          "hotProcesses": {
+            "4548": 109.2
+          }
+        },
+        {
+          "sampleMs": 1798023275004.369,
+          "intervalMs": 200.3,
+          "hostCpuPercent": 21.4,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 18651537408,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092619264,
+          "roleProcessCount": 13,
+          "roleCpuPercent": 78,
+          "roleRssBytes": 1283239936,
+          "chromeCpuPercent": 62.4,
+          "chromeRssBytes": 1047015424,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023275203.9392,
+          "intervalMs": 200.3,
+          "hostCpuPercent": 25.8,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 18654334976,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092602880,
+          "roleProcessCount": 13,
+          "roleCpuPercent": 140.4,
+          "roleRssBytes": 1283510272,
+          "chromeCpuPercent": 109.2,
+          "chromeRssBytes": 1057538048,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023275407.2502,
+          "intervalMs": 200.2,
+          "hostCpuPercent": 23.4,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 18765750272,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092602880,
+          "roleProcessCount": 13,
+          "roleCpuPercent": 117.1,
+          "roleRssBytes": 1308184576,
+          "chromeCpuPercent": 62.4,
+          "chromeRssBytes": 1079615488,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023275634.6875,
+          "intervalMs": 200.4,
+          "hostCpuPercent": 61,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 18660888576,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092602880,
+          "roleProcessCount": 13,
+          "roleCpuPercent": 335.3,
+          "roleRssBytes": 1344262144,
+          "chromeCpuPercent": 241.8,
+          "chromeRssBytes": 1105870848,
+          "hotProcesses": {
+            "65196": 117
+          }
+        },
+        {
+          "sampleMs": 1798023275815.137,
+          "intervalMs": 200.4,
+          "hostCpuPercent": 92.7,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 18272657408,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092570112,
+          "roleProcessCount": 13,
+          "roleCpuPercent": 195,
+          "roleRssBytes": 1351479296,
+          "chromeCpuPercent": 163.8,
+          "chromeRssBytes": 1112383488,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023276019.992,
+          "intervalMs": 200.2,
+          "hostCpuPercent": 80.2,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 17990045696,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092537344,
+          "roleProcessCount": 13,
+          "roleCpuPercent": 124.9,
+          "roleRssBytes": 1352704000,
+          "chromeCpuPercent": 93.7,
+          "chromeRssBytes": 1113591808,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023276219.26,
+          "intervalMs": 200.5,
+          "hostCpuPercent": 85.2,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 17988734976,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092566016,
+          "roleProcessCount": 13,
+          "roleCpuPercent": 163.7,
+          "roleRssBytes": 1352695808,
+          "chromeCpuPercent": 132.5,
+          "chromeRssBytes": 1113583616,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023276418.2983,
+          "intervalMs": 200.4,
+          "hostCpuPercent": 88.6,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 17988276224,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092566016,
+          "roleProcessCount": 13,
+          "roleCpuPercent": 132.6,
+          "roleRssBytes": 1354539008,
+          "chromeCpuPercent": 93.6,
+          "chromeRssBytes": 1115074560,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023276630.2292,
+          "intervalMs": 204,
+          "hostCpuPercent": 78.9,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 17631547392,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092566016,
+          "roleProcessCount": 13,
+          "roleCpuPercent": 222.2,
+          "roleRssBytes": 1348812800,
+          "chromeCpuPercent": 122.6,
+          "chromeRssBytes": 1118441472,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023276827.1704,
+          "intervalMs": 200.5,
+          "hostCpuPercent": 85.4,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 17482174464,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092566016,
+          "roleProcessCount": 13,
+          "roleCpuPercent": 327.3,
+          "roleRssBytes": 1386119168,
+          "chromeCpuPercent": 257.1,
+          "chromeRssBytes": 1153896448,
+          "hotProcesses": {
+            "65196": 124.7
+          }
+        },
+        {
+          "sampleMs": 1798023277030.4143,
+          "intervalMs": 200.2,
+          "hostCpuPercent": 97.6,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 17380831232,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092492288,
+          "roleProcessCount": 13,
+          "roleCpuPercent": 312.1,
+          "roleRssBytes": 1400295424,
+          "chromeCpuPercent": 218.5,
+          "chromeRssBytes": 1160704000,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023277232.556,
+          "intervalMs": 200.4,
+          "hostCpuPercent": 94.9,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 17237876736,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092492288,
+          "roleProcessCount": 13,
+          "roleCpuPercent": 257.3,
+          "roleRssBytes": 1385537536,
+          "chromeCpuPercent": 187.1,
+          "chromeRssBytes": 1144328192,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023277700.0876,
+          "intervalMs": 204.7,
+          "hostCpuPercent": 99.2,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 16856580096,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092492288,
+          "roleProcessCount": 13,
+          "roleCpuPercent": 366.5,
+          "roleRssBytes": 1403334656,
+          "chromeCpuPercent": 282.5,
+          "chromeRssBytes": 1160105984,
+          "hotProcesses": {
+            "65196": 99.3
+          }
+        },
+        {
+          "sampleMs": 1798023278616.3652,
+          "intervalMs": 671.9,
+          "hostCpuPercent": 100,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 16453156864,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092492288,
+          "roleProcessCount": 13,
+          "roleCpuPercent": 146.5,
+          "roleRssBytes": 1401790464,
+          "chromeCpuPercent": 132.6,
+          "chromeRssBytes": 1168580608,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023279852.4707,
+          "intervalMs": 1658.6,
+          "hostCpuPercent": 100,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 15575076864,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092492288,
+          "roleProcessCount": 13,
+          "roleCpuPercent": 61.2,
+          "roleRssBytes": 1207734272,
+          "chromeCpuPercent": 47.1,
+          "chromeRssBytes": 969113600,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023280021.9849,
+          "intervalMs": 208.9,
+          "hostCpuPercent": 100,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 15810727936,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092492288,
+          "roleProcessCount": 12,
+          "roleCpuPercent": 97.2,
+          "roleRssBytes": 1127329792,
+          "chromeCpuPercent": 59.8,
+          "chromeRssBytes": 888709120,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023280487.9636,
+          "intervalMs": 314.4,
+          "hostCpuPercent": 100,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 15837274112,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092492288,
+          "roleProcessCount": 12,
+          "roleCpuPercent": 154.1,
+          "roleRssBytes": 1128325120,
+          "chromeCpuPercent": 129.2,
+          "chromeRssBytes": 891191296,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023280543.1956,
+          "intervalMs": 243.6,
+          "hostCpuPercent": 100,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 15935070208,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092492288,
+          "roleProcessCount": 12,
+          "roleCpuPercent": 57.7,
+          "roleRssBytes": 1128964096,
+          "chromeCpuPercent": 25.7,
+          "chromeRssBytes": 891555840,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023281245.4397,
+          "intervalMs": 618,
+          "hostCpuPercent": 100,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 15873921024,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092492288,
+          "roleProcessCount": 12,
+          "roleCpuPercent": 121.4,
+          "roleRssBytes": 1134018560,
+          "chromeCpuPercent": 80.9,
+          "chromeRssBytes": 897605632,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023281402.044,
+          "intervalMs": 206.8,
+          "hostCpuPercent": 100,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 16006033408,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092492288,
+          "roleProcessCount": 12,
+          "roleCpuPercent": 188.9,
+          "roleRssBytes": 1140191232,
+          "chromeCpuPercent": 136,
+          "chromeRssBytes": 898768896,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023281606.1855,
+          "intervalMs": 205.4,
+          "hostCpuPercent": 100,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 16016211968,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092492288,
+          "roleProcessCount": 11,
+          "roleCpuPercent": 235.8,
+          "roleRssBytes": 1068060672,
+          "chromeCpuPercent": 144.5,
+          "chromeRssBytes": 827224064,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023281780.794,
+          "intervalMs": 200.8,
+          "hostCpuPercent": 100,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 16018976768,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092492288,
+          "roleProcessCount": 10,
+          "roleCpuPercent": 171.2,
+          "roleRssBytes": 669442048,
+          "chromeCpuPercent": 101.2,
+          "chromeRssBytes": 438153216,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023281969.4712,
+          "intervalMs": 201.5,
+          "hostCpuPercent": 99,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 16307089408,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092492288,
+          "roleProcessCount": 3,
+          "roleCpuPercent": 15.5,
+          "roleRssBytes": 231452672,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 0,
+          "hotProcesses": {}
+        }
+      ]
+    },
+    "server": {
+      "complete": true,
+      "saturated": true,
+      "flags": [
+        "host_cpu"
+      ],
+      "samples": [
+        {
+          "sampleMs": 1798023272802.8079,
+          "intervalMs": 0,
+          "hostCpuPercent": 82.4,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 19144593408,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092635648,
+          "roleProcessCount": 2,
+          "roleCpuPercent": 0,
+          "roleRssBytes": 185872384,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 0,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023273007.8076,
+          "intervalMs": 201.1,
+          "hostCpuPercent": 62.7,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 19097006080,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092635648,
+          "roleProcessCount": 2,
+          "roleCpuPercent": 7.8,
+          "roleRssBytes": 185872384,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 0,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023273208.2942,
+          "intervalMs": 200.1,
+          "hostCpuPercent": 95.3,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 18948145152,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092635648,
+          "roleProcessCount": 2,
+          "roleCpuPercent": 7.8,
+          "roleRssBytes": 185872384,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 0,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023273401.6504,
+          "intervalMs": 200.2,
+          "hostCpuPercent": 67.9,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 18802229248,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092635648,
+          "roleProcessCount": 2,
+          "roleCpuPercent": 0,
+          "roleRssBytes": 185872384,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 0,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023273602.6138,
+          "intervalMs": 200.5,
+          "hostCpuPercent": 45.8,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 18759856128,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092635648,
+          "roleProcessCount": 2,
+          "roleCpuPercent": 7.8,
+          "roleRssBytes": 185962496,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 0,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023273801.4297,
+          "intervalMs": 200.5,
+          "hostCpuPercent": 34.8,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 18755178496,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092631552,
+          "roleProcessCount": 2,
+          "roleCpuPercent": 77.9,
+          "roleRssBytes": 186327040,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 0,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023274003.9756,
+          "intervalMs": 200.6,
+          "hostCpuPercent": 35.7,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 18891665408,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092619264,
+          "roleProcessCount": 2,
+          "roleCpuPercent": 85.7,
+          "roleRssBytes": 186355712,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 0,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023274200.6409,
+          "intervalMs": 200.3,
+          "hostCpuPercent": 39.5,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 18856382464,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092619264,
+          "roleProcessCount": 2,
+          "roleCpuPercent": 23.4,
+          "roleRssBytes": 186900480,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 0,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023274404.4504,
+          "intervalMs": 200.3,
+          "hostCpuPercent": 49.5,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 18751098880,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092619264,
+          "roleProcessCount": 2,
+          "roleCpuPercent": 23.4,
+          "roleRssBytes": 186900480,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 0,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023274603.879,
+          "intervalMs": 200.8,
+          "hostCpuPercent": 46.1,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 18654175232,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092619264,
+          "roleProcessCount": 2,
+          "roleCpuPercent": 23.3,
+          "roleRssBytes": 187949056,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 0,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023274804.0984,
+          "intervalMs": 200.3,
+          "hostCpuPercent": 27.5,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 18652626944,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092619264,
+          "roleProcessCount": 2,
+          "roleCpuPercent": 0,
+          "roleRssBytes": 187949056,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 0,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023275003.819,
+          "intervalMs": 200.3,
+          "hostCpuPercent": 21.4,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 18651537408,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092619264,
+          "roleProcessCount": 2,
+          "roleCpuPercent": 0,
+          "roleRssBytes": 187949056,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 0,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023275203.735,
+          "intervalMs": 200.3,
+          "hostCpuPercent": 25.8,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 18654334976,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092602880,
+          "roleProcessCount": 2,
+          "roleCpuPercent": 46.8,
+          "roleRssBytes": 194199552,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 0,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023275406.4255,
+          "intervalMs": 200.2,
+          "hostCpuPercent": 23.4,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 18765750272,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092602880,
+          "roleProcessCount": 2,
+          "roleCpuPercent": 0,
+          "roleRssBytes": 194203648,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 0,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023275628.5688,
+          "intervalMs": 200.4,
+          "hostCpuPercent": 60.4,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 18660888576,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092602880,
+          "roleProcessCount": 2,
+          "roleCpuPercent": 39,
+          "roleRssBytes": 194576384,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 0,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023275817.13,
+          "intervalMs": 200.4,
+          "hostCpuPercent": 92.8,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 18272657408,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092570112,
+          "roleProcessCount": 2,
+          "roleCpuPercent": 15.6,
+          "roleRssBytes": 194797568,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 0,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023276019.016,
+          "intervalMs": 200.2,
+          "hostCpuPercent": 80.2,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 17990045696,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092537344,
+          "roleProcessCount": 2,
+          "roleCpuPercent": 70.2,
+          "roleRssBytes": 194940928,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 0,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023276219.21,
+          "intervalMs": 200.5,
+          "hostCpuPercent": 85.2,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 17988734976,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092566016,
+          "roleProcessCount": 2,
+          "roleCpuPercent": 7.8,
+          "roleRssBytes": 194940928,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 0,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023276416.8574,
+          "intervalMs": 200.4,
+          "hostCpuPercent": 87.7,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 17988276224,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092566016,
+          "roleProcessCount": 2,
+          "roleCpuPercent": 15.6,
+          "roleRssBytes": 194940928,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 0,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023276629.0977,
+          "intervalMs": 203.9,
+          "hostCpuPercent": 80.4,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 17632792576,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092566016,
+          "roleProcessCount": 2,
+          "roleCpuPercent": 0,
+          "roleRssBytes": 194940928,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 0,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023276826.3618,
+          "intervalMs": 200.6,
+          "hostCpuPercent": 85.4,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 17482174464,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092566016,
+          "roleProcessCount": 2,
+          "roleCpuPercent": 0,
+          "roleRssBytes": 194940928,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 0,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023277025.4297,
+          "intervalMs": 200.2,
+          "hostCpuPercent": 97.5,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 17380319232,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092492288,
+          "roleProcessCount": 2,
+          "roleCpuPercent": 54.6,
+          "roleRssBytes": 195178496,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 0,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023277232.0745,
+          "intervalMs": 200.5,
+          "hostCpuPercent": 95.2,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 17237942272,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092492288,
+          "roleProcessCount": 2,
+          "roleCpuPercent": 46.8,
+          "roleRssBytes": 197210112,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 0,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023277563.5864,
+          "intervalMs": 206.6,
+          "hostCpuPercent": 99.2,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 16853585920,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092492288,
+          "roleProcessCount": 2,
+          "roleCpuPercent": 15.1,
+          "roleRssBytes": 197210112,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 0,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023278666.9614,
+          "intervalMs": 679.1,
+          "hostCpuPercent": 100,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 16501940224,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092492288,
+          "roleProcessCount": 2,
+          "roleCpuPercent": 16.1,
+          "roleRssBytes": 197292032,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 0,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023279841.6963,
+          "intervalMs": 1629.1,
+          "hostCpuPercent": 100,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 15604936704,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092492288,
+          "roleProcessCount": 2,
+          "roleCpuPercent": 4.8,
+          "roleRssBytes": 197304320,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 0,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023279992.4922,
+          "intervalMs": 200.6,
+          "hostCpuPercent": 100,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 15810174976,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092492288,
+          "roleProcessCount": 2,
+          "roleCpuPercent": 7.8,
+          "roleRssBytes": 197304320,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 0,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023280285.2407,
+          "intervalMs": 205.7,
+          "hostCpuPercent": 100,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 15702478848,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092492288,
+          "roleProcessCount": 2,
+          "roleCpuPercent": 38,
+          "roleRssBytes": 197332992,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 0,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023280510.705,
+          "intervalMs": 355.8,
+          "hostCpuPercent": 100,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 15919923200,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092492288,
+          "roleProcessCount": 2,
+          "roleCpuPercent": 8.8,
+          "roleRssBytes": 197332992,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 0,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023280997.695,
+          "intervalMs": 213.6,
+          "hostCpuPercent": 100,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 15917318144,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092492288,
+          "roleProcessCount": 2,
+          "roleCpuPercent": 7.3,
+          "roleRssBytes": 197332992,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 0,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023281353.2854,
+          "intervalMs": 571.1,
+          "hostCpuPercent": 100,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 16036196352,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092492288,
+          "roleProcessCount": 2,
+          "roleCpuPercent": 5.5,
+          "roleRssBytes": 197328896,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 0,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023281503.068,
+          "intervalMs": 205.7,
+          "hostCpuPercent": 100,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 16024408064,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092492288,
+          "roleProcessCount": 2,
+          "roleCpuPercent": 22.8,
+          "roleRssBytes": 197328896,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 0,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023281709.8452,
+          "intervalMs": 201.5,
+          "hostCpuPercent": 100,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 16021250048,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092492288,
+          "roleProcessCount": 2,
+          "roleCpuPercent": 38.8,
+          "roleRssBytes": 197345280,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 0,
+          "hotProcesses": {}
+        },
+        {
+          "sampleMs": 1798023281901.059,
+          "intervalMs": 200.3,
+          "hostCpuPercent": 100,
+          "logicalCpuCount": 16,
+          "hostAvailableBytes": 16334192640,
+          "hostTotalBytes": 50629509120,
+          "diskFreeBytes": 11092492288,
+          "roleProcessCount": 2,
+          "roleCpuPercent": 15.6,
+          "roleRssBytes": 197349376,
+          "chromeCpuPercent": 0,
+          "chromeRssBytes": 0,
+          "hotProcesses": {}
+        }
+      ]
+    }
+  },
+  "verificationFailures": [
+    {
+      "reason": "resource_saturation",
+      "role": "driver"
+    },
+    {
+      "reason": "resource_saturation",
+      "role": "server"
+    }
+  ]
+}

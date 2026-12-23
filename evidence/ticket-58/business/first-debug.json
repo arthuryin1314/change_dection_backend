@@ -1,0 +1,772 @@
+{
+  "runId": "52808a1090f6477eb05de0e3dcd34b62",
+  "browser": "159.0.8154.112",
+  "capturedUtc": "2026-12-23T10:35:30.479Z",
+  "clocks": {
+    "u002": {
+      "before": {
+        "samples": [
+          {
+            "browserSentEpochMs": 1798022130989.1,
+            "browserReceivedEpochMs": 1798022130994.8,
+            "runId": "52808a1090f6477eb05de0e3dcd34b62",
+            "serverReceivedEpochMs": 1798022130992.5962,
+            "serverSentEpochMs": 1798022130992.5962,
+            "serverMonotonicNs": 33027919368200,
+            "lowerOffsetMs": -2.204,
+            "upperOffsetMs": 3.496,
+            "offsetMs": 0.6459999999999999,
+            "uncertaintyMs": 2.85
+          },
+          {
+            "browserSentEpochMs": 1798022130995,
+            "browserReceivedEpochMs": 1798022130997,
+            "runId": "52808a1090f6477eb05de0e3dcd34b62",
+            "serverReceivedEpochMs": 1798022130995.6008,
+            "serverSentEpochMs": 1798022130995.6008,
+            "serverMonotonicNs": 33027922404600,
+            "lowerOffsetMs": -1.399,
+            "upperOffsetMs": 0.601,
+            "offsetMs": -0.399,
+            "uncertaintyMs": 1
+          },
+          {
+            "browserSentEpochMs": 1798022130997.2,
+            "browserReceivedEpochMs": 1798022130999.7,
+            "runId": "52808a1090f6477eb05de0e3dcd34b62",
+            "serverReceivedEpochMs": 1798022130998.6006,
+            "serverSentEpochMs": 1798022130998.6006,
+            "serverMonotonicNs": 33027924885700,
+            "lowerOffsetMs": -1.099,
+            "upperOffsetMs": 1.401,
+            "offsetMs": 0.15100000000000002,
+            "uncertaintyMs": 1.25
+          },
+          {
+            "browserSentEpochMs": 1798022130999.8,
+            "browserReceivedEpochMs": 1798022131002.2,
+            "runId": "52808a1090f6477eb05de0e3dcd34b62",
+            "serverReceivedEpochMs": 1798022131000.6013,
+            "serverSentEpochMs": 1798022131000.6013,
+            "serverMonotonicNs": 33027927312900,
+            "lowerOffsetMs": -1.599,
+            "upperOffsetMs": 0.801,
+            "offsetMs": -0.39899999999999997,
+            "uncertaintyMs": 1.2
+          },
+          {
+            "browserSentEpochMs": 1798022131002.3,
+            "browserReceivedEpochMs": 1798022131004.4,
+            "runId": "52808a1090f6477eb05de0e3dcd34b62",
+            "serverReceivedEpochMs": 1798022131002.6006,
+            "serverSentEpochMs": 1798022131002.6006,
+            "serverMonotonicNs": 33027929668900,
+            "lowerOffsetMs": -1.799,
+            "upperOffsetMs": 0.301,
+            "offsetMs": -0.749,
+            "uncertaintyMs": 1.05
+          }
+        ],
+        "best": {
+          "browserSentEpochMs": 1798022130995,
+          "browserReceivedEpochMs": 1798022130997,
+          "runId": "52808a1090f6477eb05de0e3dcd34b62",
+          "serverReceivedEpochMs": 1798022130995.6008,
+          "serverSentEpochMs": 1798022130995.6008,
+          "serverMonotonicNs": 33027922404600,
+          "lowerOffsetMs": -1.399,
+          "upperOffsetMs": 0.601,
+          "offsetMs": -0.399,
+          "uncertaintyMs": 1
+        }
+      },
+      "after": {
+        "samples": [
+          {
+            "browserSentEpochMs": 1798022209445.4,
+            "browserReceivedEpochMs": 1798022209449,
+            "runId": "52808a1090f6477eb05de0e3dcd34b62",
+            "serverReceivedEpochMs": 1798022209446.6777,
+            "serverSentEpochMs": 1798022209446.6777,
+            "serverMonotonicNs": 33106373558900,
+            "lowerOffsetMs": -2.322,
+            "upperOffsetMs": 1.278,
+            "offsetMs": -0.522,
+            "uncertaintyMs": 1.8
+          },
+          {
+            "browserSentEpochMs": 1798022209449.2998,
+            "browserReceivedEpochMs": 1798022209454.2998,
+            "runId": "52808a1090f6477eb05de0e3dcd34b62",
+            "serverReceivedEpochMs": 1798022209452.3186,
+            "serverSentEpochMs": 1798022209452.3186,
+            "serverMonotonicNs": 33106378722700,
+            "lowerOffsetMs": -1.981,
+            "upperOffsetMs": 3.019,
+            "offsetMs": 0.519,
+            "uncertaintyMs": 2.5
+          },
+          {
+            "browserSentEpochMs": 1798022209454.4,
+            "browserReceivedEpochMs": 1798022209459.0999,
+            "runId": "52808a1090f6477eb05de0e3dcd34b62",
+            "serverReceivedEpochMs": 1798022209457.2402,
+            "serverSentEpochMs": 1798022209457.2402,
+            "serverMonotonicNs": 33106383722900,
+            "lowerOffsetMs": -1.86,
+            "upperOffsetMs": 2.84,
+            "offsetMs": 0.4899999999999999,
+            "uncertaintyMs": 2.35
+          },
+          {
+            "browserSentEpochMs": 1798022209459.2998,
+            "browserReceivedEpochMs": 1798022209466.7,
+            "runId": "52808a1090f6477eb05de0e3dcd34b62",
+            "serverReceivedEpochMs": 1798022209462.743,
+            "serverSentEpochMs": 1798022209462.743,
+            "serverMonotonicNs": 33106389274000,
+            "lowerOffsetMs": -3.957,
+            "upperOffsetMs": 3.443,
+            "offsetMs": -0.2569999999999999,
+            "uncertaintyMs": 3.7
+          },
+          {
+            "browserSentEpochMs": 1798022209467.2,
+            "browserReceivedEpochMs": 1798022209472,
+            "runId": "52808a1090f6477eb05de0e3dcd34b62",
+            "serverReceivedEpochMs": 1798022209470.4585,
+            "serverSentEpochMs": 1798022209470.4585,
+            "serverMonotonicNs": 33106397094700,
+            "lowerOffsetMs": -1.542,
+            "upperOffsetMs": 3.259,
+            "offsetMs": 0.8584999999999999,
+            "uncertaintyMs": 2.4005
+          }
+        ],
+        "best": {
+          "browserSentEpochMs": 1798022209445.4,
+          "browserReceivedEpochMs": 1798022209449,
+          "runId": "52808a1090f6477eb05de0e3dcd34b62",
+          "serverReceivedEpochMs": 1798022209446.6777,
+          "serverSentEpochMs": 1798022209446.6777,
+          "serverMonotonicNs": 33106373558900,
+          "lowerOffsetMs": -2.322,
+          "upperOffsetMs": 1.278,
+          "offsetMs": -0.522,
+          "uncertaintyMs": 1.8
+        }
+      }
+    },
+    "u001": {
+      "before": {
+        "samples": [
+          {
+            "browserSentEpochMs": 1798022130989.7,
+            "browserReceivedEpochMs": 1798022130996.5999,
+            "runId": "52808a1090f6477eb05de0e3dcd34b62",
+            "serverReceivedEpochMs": 1798022130992.5962,
+            "serverSentEpochMs": 1798022130992.5962,
+            "serverMonotonicNs": 33027919565500,
+            "lowerOffsetMs": -4.004,
+            "upperOffsetMs": 2.896,
+            "offsetMs": -0.5539999999999998,
+            "uncertaintyMs": 3.4499999999999997
+          },
+          {
+            "browserSentEpochMs": 1798022130996.8,
+            "browserReceivedEpochMs": 1798022130999.3,
+            "runId": "52808a1090f6477eb05de0e3dcd34b62",
+            "serverReceivedEpochMs": 1798022130997.6013,
+            "serverSentEpochMs": 1798022130997.6013,
+            "serverMonotonicNs": 33027924639500,
+            "lowerOffsetMs": -1.699,
+            "upperOffsetMs": 0.801,
+            "offsetMs": -0.449,
+            "uncertaintyMs": 1.25
+          },
+          {
+            "browserSentEpochMs": 1798022130999.4,
+            "browserReceivedEpochMs": 1798022131001.7,
+            "runId": "52808a1090f6477eb05de0e3dcd34b62",
+            "serverReceivedEpochMs": 1798022131000.6013,
+            "serverSentEpochMs": 1798022131000.6013,
+            "serverMonotonicNs": 33027927178900,
+            "lowerOffsetMs": -1.099,
+            "upperOffsetMs": 1.201,
+            "offsetMs": 0.051000000000000045,
+            "uncertaintyMs": 1.15
+          },
+          {
+            "browserSentEpochMs": 1798022131001.9,
+            "browserReceivedEpochMs": 1798022131004.0999,
+            "runId": "52808a1090f6477eb05de0e3dcd34b62",
+            "serverReceivedEpochMs": 1798022131002.6006,
+            "serverSentEpochMs": 1798022131002.6006,
+            "serverMonotonicNs": 33027929526000,
+            "lowerOffsetMs": -1.499,
+            "upperOffsetMs": 0.701,
+            "offsetMs": -0.3990000000000001,
+            "uncertaintyMs": 1.1
+          },
+          {
+            "browserSentEpochMs": 1798022131004.3,
+            "browserReceivedEpochMs": 1798022131006.3,
+            "runId": "52808a1090f6477eb05de0e3dcd34b62",
+            "serverReceivedEpochMs": 1798022131004.7625,
+            "serverSentEpochMs": 1798022131004.7625,
+            "serverMonotonicNs": 33027931278800,
+            "lowerOffsetMs": -1.538,
+            "upperOffsetMs": 0.462,
+            "offsetMs": -0.538,
+            "uncertaintyMs": 1
+          }
+        ],
+        "best": {
+          "browserSentEpochMs": 1798022131004.3,
+          "browserReceivedEpochMs": 1798022131006.3,
+          "runId": "52808a1090f6477eb05de0e3dcd34b62",
+          "serverReceivedEpochMs": 1798022131004.7625,
+          "serverSentEpochMs": 1798022131004.7625,
+          "serverMonotonicNs": 33027931278800,
+          "lowerOffsetMs": -1.538,
+          "upperOffsetMs": 0.462,
+          "offsetMs": -0.538,
+          "uncertaintyMs": 1
+        }
+      },
+      "after": {
+        "samples": [
+          {
+            "browserSentEpochMs": 1798022135422.8,
+            "browserReceivedEpochMs": 1798022135427.8,
+            "runId": "52808a1090f6477eb05de0e3dcd34b62",
+            "serverReceivedEpochMs": 1798022135426.0784,
+            "serverSentEpochMs": 1798022135426.0784,
+            "serverMonotonicNs": 33032352159700,
+            "lowerOffsetMs": -1.722,
+            "upperOffsetMs": 3.278,
+            "offsetMs": 0.778,
+            "uncertaintyMs": 2.5
+          },
+          {
+            "browserSentEpochMs": 1798022135428.5,
+            "browserReceivedEpochMs": 1798022135432.8,
+            "runId": "52808a1090f6477eb05de0e3dcd34b62",
+            "serverReceivedEpochMs": 1798022135431.0793,
+            "serverSentEpochMs": 1798022135431.0793,
+            "serverMonotonicNs": 33032357187600,
+            "lowerOffsetMs": -1.721,
+            "upperOffsetMs": 2.579,
+            "offsetMs": 0.42900000000000005,
+            "uncertaintyMs": 2.1500000000000004
+          },
+          {
+            "browserSentEpochMs": 1798022135432.9001,
+            "browserReceivedEpochMs": 1798022135438,
+            "runId": "52808a1090f6477eb05de0e3dcd34b62",
+            "serverReceivedEpochMs": 1798022135435.5874,
+            "serverSentEpochMs": 1798022135435.5874,
+            "serverMonotonicNs": 33032361712200,
+            "lowerOffsetMs": -2.413,
+            "upperOffsetMs": 2.687,
+            "offsetMs": 0.137,
+            "uncertaintyMs": 2.55
+          },
+          {
+            "browserSentEpochMs": 1798022135438.4001,
+            "browserReceivedEpochMs": 1798022135454,
+            "runId": "52808a1090f6477eb05de0e3dcd34b62",
+            "serverReceivedEpochMs": 1798022135443.9453,
+            "serverSentEpochMs": 1798022135443.9453,
+            "serverMonotonicNs": 33032370228700,
+            "lowerOffsetMs": -10.055,
+            "upperOffsetMs": 5.545,
+            "offsetMs": -2.255,
+            "uncertaintyMs": 7.8
+          },
+          {
+            "browserSentEpochMs": 1798022135462.1,
+            "browserReceivedEpochMs": 1798022135470.4001,
+            "runId": "52808a1090f6477eb05de0e3dcd34b62",
+            "serverReceivedEpochMs": 1798022135468.3562,
+            "serverSentEpochMs": 1798022135468.3562,
+            "serverMonotonicNs": 33032395387600,
+            "lowerOffsetMs": -2.044,
+            "upperOffsetMs": 6.256,
+            "offsetMs": 2.106,
+            "uncertaintyMs": 4.15
+          }
+        ],
+        "best": {
+          "browserSentEpochMs": 1798022135428.5,
+          "browserReceivedEpochMs": 1798022135432.8,
+          "runId": "52808a1090f6477eb05de0e3dcd34b62",
+          "serverReceivedEpochMs": 1798022135431.0793,
+          "serverSentEpochMs": 1798022135431.0793,
+          "serverMonotonicNs": 33032357187600,
+          "lowerOffsetMs": -1.721,
+          "upperOffsetMs": 2.579,
+          "offsetMs": 0.42900000000000005,
+          "uncertaintyMs": 2.1500000000000004
+        }
+      }
+    }
+  },
+  "attempts": [
+    {
+      "runId": "52808a1090f6477eb05de0e3dcd34b62",
+      "account": "u001",
+      "business": "login",
+      "round": 1,
+      "clickedEpochMs": 1798022131298,
+      "readyEpochMs": 1798022131901,
+      "requests": [
+        {
+          "id": "52808a1090f6477eb05de0e3dcd34b62/u001/login/1/1",
+          "method": "POST",
+          "path": "/api/users/login",
+          "primary": true,
+          "observedByDriverEpochMs": 1798022131305.2202,
+          "sentEpochMs": 1798022131306.64,
+          "headersEpochMs": 1798022131652.3738,
+          "finishedEpochMs": 1798022131656.4348,
+          "status": 200,
+          "expectedIdentity": "1",
+          "returnedIdentity": "1",
+          "serverResponse": {
+            "status": 200,
+            "serverEpochMs": 1798022131651.509
+          }
+        },
+        {
+          "id": "52808a1090f6477eb05de0e3dcd34b62/u001/login/1/2",
+          "method": "GET",
+          "path": "/api/images",
+          "primary": false,
+          "observedByDriverEpochMs": 1798022131773.9841,
+          "sentEpochMs": 1798022131775.392,
+          "headersEpochMs": 1798022131818.738,
+          "finishedEpochMs": 1798022131832.236,
+          "status": 200,
+          "serverResponse": {
+            "status": 200,
+            "serverEpochMs": 1798022131817.7737
+          }
+        },
+        {
+          "id": "52808a1090f6477eb05de0e3dcd34b62/u001/login/1/3",
+          "method": "GET",
+          "path": "/api/users/info",
+          "primary": false,
+          "observedByDriverEpochMs": 1798022131774.104,
+          "sentEpochMs": 1798022131775.419,
+          "headersEpochMs": 1798022131805.285,
+          "finishedEpochMs": 1798022131818.321,
+          "status": 200,
+          "serverResponse": {
+            "status": 200,
+            "serverEpochMs": 1798022131804.7495
+          }
+        }
+      ],
+      "required": [
+        [
+          "POST",
+          "/api/users/login"
+        ],
+        [
+          "GET",
+          "/api/images"
+        ]
+      ],
+      "readySignal": "own_catalog_row_search_and_upload_actionable",
+      "outcome": "usable",
+      "issue": null,
+      "clickToReadyMs": 603
+    },
+    {
+      "runId": "52808a1090f6477eb05de0e3dcd34b62",
+      "account": "u002",
+      "business": "login",
+      "round": 1,
+      "clickedEpochMs": 1798022131296.2,
+      "readyEpochMs": 1798022131900.7,
+      "requests": [
+        {
+          "id": "52808a1090f6477eb05de0e3dcd34b62/u002/login/1/1",
+          "method": "POST",
+          "path": "/api/users/login",
+          "primary": true,
+          "observedByDriverEpochMs": 1798022131304.0488,
+          "sentEpochMs": 1798022131306.303,
+          "headersEpochMs": 1798022131651.682,
+          "finishedEpochMs": 1798022131656.121,
+          "status": 200,
+          "expectedIdentity": "2",
+          "returnedIdentity": "2",
+          "serverResponse": {
+            "status": 200,
+            "serverEpochMs": 1798022131650.507
+          }
+        },
+        {
+          "id": "52808a1090f6477eb05de0e3dcd34b62/u002/login/1/2",
+          "method": "GET",
+          "path": "/api/images",
+          "primary": false,
+          "observedByDriverEpochMs": 1798022131772.87,
+          "sentEpochMs": 1798022131775.158,
+          "headersEpochMs": 1798022131811.604,
+          "finishedEpochMs": 1798022131824.804,
+          "status": 200,
+          "serverResponse": {
+            "status": 200,
+            "serverEpochMs": 1798022131810.7478
+          }
+        },
+        {
+          "id": "52808a1090f6477eb05de0e3dcd34b62/u002/login/1/3",
+          "method": "GET",
+          "path": "/api/users/info",
+          "primary": false,
+          "observedByDriverEpochMs": 1798022131773.8066,
+          "sentEpochMs": 1798022131775.302,
+          "headersEpochMs": 1798022131796.597,
+          "finishedEpochMs": 1798022131809.385,
+          "status": 200,
+          "serverResponse": {
+            "status": 200,
+            "serverEpochMs": 1798022131795.7668
+          }
+        }
+      ],
+      "required": [
+        [
+          "POST",
+          "/api/users/login"
+        ],
+        [
+          "GET",
+          "/api/images"
+        ]
+      ],
+      "readySignal": "own_catalog_row_search_and_upload_actionable",
+      "outcome": "usable",
+      "issue": null,
+      "clickToReadyMs": 604.5
+    },
+    {
+      "runId": "52808a1090f6477eb05de0e3dcd34b62",
+      "account": "u002",
+      "business": "history-classification",
+      "round": 1,
+      "clickedEpochMs": 1798022132707.7,
+      "readyEpochMs": null,
+      "requests": [
+        {
+          "id": "52808a1090f6477eb05de0e3dcd34b62/u002/history-classification/1/1",
+          "method": "GET",
+          "path": "/api/change-results/history/1",
+          "primary": false,
+          "observedByDriverEpochMs": 1798022132713.7515,
+          "sentEpochMs": 1798022132715.051,
+          "headersEpochMs": 1798022132747.0781,
+          "finishedEpochMs": 1798022132751.521,
+          "status": 200,
+          "returnedIdentity": "1",
+          "serverResponse": {
+            "status": 200,
+            "serverEpochMs": 1798022132745.982
+          }
+        },
+        {
+          "id": "52808a1090f6477eb05de0e3dcd34b62/u002/history-classification/1/2",
+          "method": "GET",
+          "path": "/api/change-results/history/1/artifacts/visualization.png",
+          "primary": false,
+          "observedByDriverEpochMs": 1798022132776.624,
+          "sentEpochMs": 1798022132778.454,
+          "headersEpochMs": 1798022132830.7231,
+          "finishedEpochMs": 1798022132855.5012,
+          "status": 200,
+          "serverResponse": {
+            "status": 200,
+            "serverEpochMs": 1798022132830.2617
+          }
+        },
+        {
+          "id": "52808a1090f6477eb05de0e3dcd34b62/u002/history-classification/1/3",
+          "method": "GET",
+          "path": "/api/identification-results/b1cd9eca4c804b1080dc7e934fa3ff50/render",
+          "primary": true,
+          "observedByDriverEpochMs": 1798022132776.9272,
+          "sentEpochMs": 1798022132778.516,
+          "headersEpochMs": 1798022132832.842,
+          "finishedEpochMs": 1798022132856.82,
+          "status": 200,
+          "serverResponse": {
+            "status": 200,
+            "serverEpochMs": 1798022132831.56
+          }
+        },
+        {
+          "id": "52808a1090f6477eb05de0e3dcd34b62/u002/history-classification/1/4",
+          "method": "GET",
+          "path": "/api/change-results/history/1/artifacts/legend.json",
+          "primary": false,
+          "observedByDriverEpochMs": 1798022132833.1614,
+          "sentEpochMs": 1798022132834.4949,
+          "headersEpochMs": 1798022132844.815,
+          "finishedEpochMs": 1798022132846.755,
+          "status": 200,
+          "serverResponse": {
+            "status": 200,
+            "serverEpochMs": 1798022132843.3064
+          }
+        }
+      ],
+      "required": [
+        [
+          "GET",
+          "/api/change-results/history/1"
+        ],
+        [
+          "GET",
+          "/api/identification-results/b1cd9eca4c804b1080dc7e934fa3ff50/render"
+        ]
+      ],
+      "classificationTabClickedEpochMs": 1798022132953.3,
+      "driverError": {
+        "name": "TimeoutError",
+        "location": "business_browser.mjs:60:38"
+      },
+      "outcome": "not_usable",
+      "issue": {
+        "requestId": "52808a1090f6477eb05de0e3dcd34b62/u002/history-classification/1/3"
+      },
+      "clickToReadyMs": null
+    },
+    {
+      "runId": "52808a1090f6477eb05de0e3dcd34b62",
+      "account": "u001",
+      "business": "classification-submit",
+      "round": 1,
+      "clickedEpochMs": 1798022133293.2002,
+      "readyEpochMs": 1798022133386.1,
+      "requests": [
+        {
+          "id": "52808a1090f6477eb05de0e3dcd34b62/u001/classification-submit/1/1",
+          "method": "POST",
+          "path": "/api/change-results",
+          "primary": true,
+          "observedByDriverEpochMs": 1798022133301.0083,
+          "sentEpochMs": 1798022133302.406,
+          "headersEpochMs": 1798022133364.939,
+          "finishedEpochMs": 1798022133372.546,
+          "status": 202,
+          "expectedIdentity": "b28a00f6-702c-4051-81e7-d40073e6fde2",
+          "returnedIdentity": "b28a00f6-702c-4051-81e7-d40073e6fde2",
+          "resultId": 2,
+          "serverResponse": {
+            "status": 202,
+            "serverEpochMs": 1798022133363.6567
+          }
+        },
+        {
+          "id": "52808a1090f6477eb05de0e3dcd34b62/u001/classification-submit/1/2",
+          "method": "GET",
+          "path": "/api/change-results/b28a00f6-702c-4051-81e7-d40073e6fde2",
+          "primary": false,
+          "observedByDriverEpochMs": 1798022135367.4382,
+          "sentEpochMs": 1798022135368.829,
+          "headersEpochMs": 1798022135377.456,
+          "finishedEpochMs": 1798022135379.3792,
+          "status": 200,
+          "returnedIdentity": "b28a00f6-702c-4051-81e7-d40073e6fde2",
+          "resultId": 2,
+          "serverResponse": {
+            "status": 200,
+            "serverEpochMs": 1798022135376.8188
+          }
+        },
+        {
+          "id": "52808a1090f6477eb05de0e3dcd34b62/u001/classification-submit/1/3",
+          "method": "GET",
+          "path": "/api/change-results/b28a00f6-702c-4051-81e7-d40073e6fde2/artifacts/visualization.png",
+          "primary": false,
+          "observedByDriverEpochMs": 1798022135403.71,
+          "sentEpochMs": 1798022135405.721,
+          "headersEpochMs": 1798022135419.1929,
+          "finishedEpochMs": 1798022135436.377,
+          "status": 200,
+          "serverResponse": {
+            "status": 200,
+            "serverEpochMs": 1798022135418.568
+          }
+        }
+      ],
+      "required": [
+        [
+          "POST",
+          "/api/change-results"
+        ]
+      ],
+      "businessRequestId": "b28a00f6-702c-4051-81e7-d40073e6fde2",
+      "readySignal": "matching_receipt_and_visible_analysis_progress",
+      "stateQueryVerified": true,
+      "completedVisibleEpochMs": 1798022135416.4001,
+      "outcome": "usable",
+      "issue": null,
+      "clickToReadyMs": 92.9
+    },
+    {
+      "runId": "52808a1090f6477eb05de0e3dcd34b62",
+      "account": "u002",
+      "business": "history-timeout",
+      "round": 1,
+      "clickedEpochMs": 1798022148300.9,
+      "readyEpochMs": null,
+      "requests": [],
+      "required": [
+        [
+          "GET",
+          "/api/identification-results/b1cd9eca4c804b1080dc7e934fa3ff50/render"
+        ]
+      ],
+      "injection": "timeout",
+      "deadlineMs": 200,
+      "holdMs": 800,
+      "timedOut": true,
+      "firstDecisionEpochMs": 1798022148502.1716,
+      "driverError": {
+        "name": "TimeoutError",
+        "location": "business_browser.mjs:60:38"
+      },
+      "outcome": "timeout",
+      "issue": {
+        "lateCompletionEpochMs": null
+      },
+      "clickToReadyMs": null
+    },
+    {
+      "runId": "52808a1090f6477eb05de0e3dcd34b62",
+      "account": "u002",
+      "business": "history-missing",
+      "round": 1,
+      "clickedEpochMs": 1798022163853,
+      "readyEpochMs": null,
+      "requests": [],
+      "required": [
+        [
+          "GET",
+          "/api/identification-results/b1cd9eca4c804b1080dc7e934fa3ff50/render"
+        ]
+      ],
+      "injection": "missing-capture",
+      "driverError": {
+        "name": "TimeoutError",
+        "location": "business_browser.mjs:60:38"
+      },
+      "outcome": "missing_capture",
+      "issue": {
+        "requestId": null,
+        "serverCompleted": false
+      },
+      "clickToReadyMs": null
+    },
+    {
+      "runId": "52808a1090f6477eb05de0e3dcd34b62",
+      "account": "u002",
+      "business": "history-retry",
+      "round": 1,
+      "clickedEpochMs": 1798022179141.1,
+      "readyEpochMs": null,
+      "requests": [],
+      "required": [
+        [
+          "GET",
+          "/api/identification-results/b1cd9eca4c804b1080dc7e934fa3ff50/render"
+        ]
+      ],
+      "injection": "failed-response",
+      "driverError": {
+        "name": "TimeoutError",
+        "location": "business_pages.mjs:133:35"
+      },
+      "outcome": "missing_capture",
+      "issue": {
+        "requestId": null,
+        "serverCompleted": false
+      },
+      "clickToReadyMs": null
+    },
+    {
+      "runId": "52808a1090f6477eb05de0e3dcd34b62",
+      "account": "u002",
+      "business": "history-retry",
+      "round": 2,
+      "clickedEpochMs": null,
+      "readyEpochMs": null,
+      "requests": [],
+      "required": [
+        [
+          "GET",
+          "/api/identification-results/b1cd9eca4c804b1080dc7e934fa3ff50/render"
+        ]
+      ],
+      "driverError": {
+        "name": "TimeoutError",
+        "location": "business_browser.mjs:95:17"
+      },
+      "outcome": "missing_capture",
+      "issue": {
+        "requestId": null,
+        "serverCompleted": false
+      },
+      "clickToReadyMs": null
+    },
+    {
+      "runId": "52808a1090f6477eb05de0e3dcd34b62",
+      "account": "u002",
+      "business": "history-wrong-id",
+      "round": 1,
+      "clickedEpochMs": 1798022209415.5,
+      "readyEpochMs": null,
+      "requests": [
+        {
+          "id": "52808a1090f6477eb05de0e3dcd34b62/u002/history-wrong-id/1/1",
+          "method": "GET",
+          "path": "/api/change-results/history/1",
+          "primary": true,
+          "observedByDriverEpochMs": 1798022209419.7078,
+          "sentEpochMs": 1798022209419.3499,
+          "headersEpochMs": 1798022209434.284,
+          "finishedEpochMs": 1798022209436.211,
+          "status": 200,
+          "expectedIdentity": "1",
+          "upstreamStatus": 200,
+          "returnedIdentity": "1000001",
+          "serverResponse": {
+            "status": 200,
+            "serverEpochMs": 1798022209431.1228
+          }
+        }
+      ],
+      "required": [
+        [
+          "GET",
+          "/api/change-results/history/1"
+        ]
+      ],
+      "injection": "wrong-identity",
+      "outcome": "wrong_identity",
+      "issue": {
+        "requestId": "52808a1090f6477eb05de0e3dcd34b62/u002/history-wrong-id/1/1",
+        "expected": "1",
+        "returned": "1000001"
+      },
+      "clickToReadyMs": null
+    }
+  ],
+  "errors": []
+}

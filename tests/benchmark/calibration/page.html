@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>浏览器计时固定延迟对照</title>
+<link rel="icon" href="data:,">
+<button id="start">开始</button>
+  <output id="status" for="start"></output>
+<script>
+  const [, , run, session] = location.pathname.split('/')
+  const start = document.querySelector('#start')
+  const status = document.querySelector('#status')
+  const sample = { session }
+  const epochMs = () => performance.timeOrigin + performance.now()
+  const preexistingSession = localStorage.getItem('calibration-session')
+  localStorage.setItem('calibration-session', session)
+  document.cookie = `calibration-session=${session}; Path=/; SameSite=Strict`
+
+  start.addEventListener('click', async () => {
+    sample.clickMs = epochMs()
+    sample.isolated = (preexistingSession === null || preexistingSession === session)
+      && localStorage.getItem('calibration-session') === session
+      && document.cookie.split('; ').includes(`calibration-session=${session}`)
+    const resource = new URL(`/wait/${run}/${session}`, location.origin)
+    try {
+      const response = await fetch(resource, { cache: 'no-store', signal: AbortSignal.timeout(6000) })
+      sample.responseStatus = response.status
+      const body = await response.json()
+      sample.responseSession = body.session
+      sample.responseRun = body.run
+      const entry = performance.getEntriesByName(resource.href, 'resource').at(-1)
+      if (entry) {
+        sample.requestMs = performance.timeOrigin + entry.requestStart
+        sample.responseEndMs = performance.timeOrigin + entry.responseEnd
+        sample.network = {
+          fetchToSendMs: entry.requestStart - entry.startTime,
+          dnsMs: entry.domainLookupEnd - entry.domainLookupStart,
+          connectMs: entry.connectEnd - entry.connectStart,
+          firstByteMs: entry.responseStart - entry.requestStart,
+          transferMs: entry.responseEnd - entry.responseStart,
+          transferSizeBytes: entry.transferSize,
+          protocol: entry.nextHopProtocol,
+        }
+      }
+      if (!response.ok || sample.responseSession !== session || sample.responseRun !== run) {
+        sample.error = 'response_identity_or_status'
+        return
+      }
+      status.textContent = body.session
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        sample.usableMs = epochMs()
+      }))
+    } catch (error) {
+      sample.error = error.name
+    }
+  }, { once: true })
+
+  window.calibrationSample = sample
+</script>
+</html>

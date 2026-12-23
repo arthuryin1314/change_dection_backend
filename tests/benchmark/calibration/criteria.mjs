@@ -1,0 +1,17 @@
+export const calibrationCriteria = Object.freeze({
+  targetSessions: 158,
+  delayMs: 500,
+  minServiceWaitMs: 498,
+  maxServiceWaitMs: 550,
+  maxClockUncertaintyMs: 25,
+  maxServerClockDriftMs: 30,
+  earliestClickMs: -5,
+  latestClickMs: 125,
+  maxClickSpreadMs: 100,
+  maxP95OverheadMs: 100,
+  maxOverheadMs: 200,
+  sustainedCpuPercent: 95,
+  sustainedCpuMs: 1000,
+  minimumFreeMemoryBytes: 2 * 1024 ** 3,
+  minimumFreeMemoryRatio: 0.1,
+})
