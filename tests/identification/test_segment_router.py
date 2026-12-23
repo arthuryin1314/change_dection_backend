@@ -86,9 +86,9 @@ def test_segment_maps_queued_raster_read_failure_to_500(queued_result):
 
 @pytest.mark.parametrize(("error", "status", "detail"), [
     (IdentificationNotFoundError, 404, "影像不存在"),
-    (IdentificationConflictError, 409, "上次推理任务尚未完成清理，请等待 Worker 恢复后重试"),
+    (IdentificationConflictError, 409, "上次识别任务尚未完成清理，暂时不能重新识别。请稍后再试，长时间未恢复时请联系管理员。"),
     (IdentificationInvalidError, 422, "影像源文件不存在或不可访问"),
-    (IdentificationInvalidError, 422, "该模型没有可调用的地物识别生产版本"),
+    (IdentificationInvalidError, 422, "这个模型暂时没有可用于地物识别的版本。请换一个模型，或联系管理员启用可用版本。"),
 ])
 def test_segment_preserves_queue_submission_errors(error, status, detail):
     runtime = SimpleNamespace(submit=AsyncMock(side_effect=error(detail)), wait=AsyncMock())

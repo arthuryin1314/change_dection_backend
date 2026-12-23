@@ -45,11 +45,11 @@ async def _check_model_deletion(db: AsyncSession, versions: Sequence[SystemModel
     unfinished = await builds.count_unfinished_attempts(db, version_ids)
     references = await catalog.list_model_version_references(db, version_ids, viewer_id)
     if processing:
-        message = "模型仍有待构建、构建中或验证中的版本，请等待处理完成后再删除"
+        message = "系统还在准备或检查模型版本，暂时不能删除模型。请等处理完毕后再试。"
     elif unfinished:
-        message = "模型仍有未清理的运行任务，请先恢复 Worker 完成清理"
+        message = "系统还要清理相关任务的临时文件，暂时不能删除模型。请稍后再试。"
     elif references:
-        message = "模型仍被历史结果或任务引用，不能删除"
+        message = "已有任务或历史结果仍在使用这个模型，暂时不能删除。请先查看关联记录。"
     else:
         return
 
@@ -98,7 +98,7 @@ async def delete_registered_model(db: AsyncSession, model_id: int, store: ModelA
     except IntegrityError as exc:
         await db.rollback()
         if getattr(exc.orig, "sqlstate", None) == "23503":
-            raise ModelConflict("模型或版本仍被历史结果或其他记录引用，不能删除") from exc
+            raise ModelConflict("仍有记录需要这个模型，暂时不能删除。请刷新模型仓库后再试。") from exc
         raise
     except BaseException:
         await db.rollback()
@@ -234,9 +234,9 @@ async def retry_model_validation(db: AsyncSession, model_id: int, version_id: in
     if version is None:
         raise ModelNotFound("模型版本不存在")
     if version.status not in ("BUILD_FAILED", "VALIDATION_FAILED") or version.package_sha256 is None:
-        raise ModelConflict("只有构建或验证失败的不可变模型包可以重试")
+        raise ModelConflict("只有准备运行环境失败或验证失败的版本才能重新验证。请先刷新版本状态。")
     if await builds.has_unfinished_attempt(db, version_id):
-        raise ModelConflict("上次容器或工作目录尚未清理，请先恢复 Worker")
+        raise ModelConflict("上次验证的临时文件或运行环境尚未清理。请联系运维人员恢复后台服务，再重新验证。")
     version.status = "UPLOADING"
     await db.commit()
     return version.status
@@ -259,7 +259,7 @@ async def publish_production_version(db: AsyncSession, model_id: int, version_id
     model, version = await _lock_model_version(db, model_id, version_id)
     if (version.status != "AVAILABLE" or version.image_digest is None
             or version.package_sha256 is None or version.manifest is None or version.storage_key is None):
-        raise ModelConflict("只有已验证且资产完整的可用版本可以设为生产版本")
+        raise ModelConflict("该版本还没有通过验证，或所需文件不完整，暂时不能供新任务使用。请查看版本状态。")
     model.production_version_id = version.id
     await db.commit()
     return version.id

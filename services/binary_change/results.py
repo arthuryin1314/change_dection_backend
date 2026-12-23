@@ -20,7 +20,7 @@ from utils.gis.raster_vector_export import VectorFormat
 
 logger = logging.getLogger(__name__)
 _vector_export_semaphore = asyncio.Semaphore(1)
-_MISSING_RASTER = "缺少原始结果栅格，无法导出矢量"
+_MISSING_RASTER = "找不到生成矢量文件所需的变化图。请重新进行变化检测后再导出。"
 _UNAVAILABLE_RASTER = "二值变化检测结果文件缺失或损坏，请重新提交"
 
 
@@ -91,9 +91,9 @@ async def export_vector(
             return await run_in_threadpool(make_download)
     except Exception as exc:
         if not raster_path.is_file():
-            raise BinaryTaskError(409, _MISSING_RASTER) from exc
+            raise BinaryTaskError(409, _MISSING_RASTER, missing_items=[{"resource": "raster"}]) from exc
         logger.exception("二值变化矢量导出失败 task=%s", task_id)
-        raise BinaryTaskError(422, "矢量导出失败，请检查原始二值结果栅格") from exc
+        raise BinaryTaskError(422, "这次没有导出矢量文件。请稍后再试，仍失败时请联系开发人员。") from exc
 
 
 async def get_report(db: AsyncSession, user_id: int, task_id: str, unit: str) -> bytes:

@@ -79,7 +79,7 @@ async def create_zip(db: AsyncSession, row) -> GeneratedDownload:
         raise ChangeResultError(404, "这条历史记录未保存可下载的文件，仍可查看已有结果")
     if not ARTIFACT_FILES.keys() <= metadata.keys():
         missing = [filename for kind, (filename, _) in ARTIFACT_FILES.items() if kind not in metadata]
-        raise ChangeResultError(404, "这条记录缺少部分成果，无法打包。请查看已有结果。", {
+        raise ChangeResultError(404, "这条记录缺少部分结果文件，无法下载完整的 ZIP。请尝试单独下载需要的文件。", {
             "error_code": "ARTIFACT_UNAVAILABLE", "status": SUCCEEDED, "result_id": row.id,
             "missing_items": missing, "actions": ["check_result"],
         })
@@ -148,7 +148,7 @@ async def export_vector(
     if row is None:
         raise ChangeResultError(404, "变化结果不存在或无权访问")
 
-    missing_raster = "缺少原始结果栅格，无法导出矢量"
+    missing_raster = "找不到生成矢量文件所需的变化图。请先查看原对比结果中的变化图。"
     metadata = row.artifact_metadata
     grid = saved_raster_grid(row)
     await db.rollback()
@@ -179,4 +179,4 @@ async def export_vector(
         raise
     except Exception as exc:
         logger.exception("分类对比矢量导出失败 result=%s", result_id)
-        raise ChangeResultError(422, "矢量导出失败，请检查原始转移栅格") from exc
+        raise ChangeResultError(422, "这次没有导出矢量文件。请稍后再试，仍失败时请联系开发人员。") from exc

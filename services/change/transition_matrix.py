@@ -34,12 +34,24 @@ PIXEL_SIZE_RTOL = 1e-9
 WINDOW_SIZE = 256
 EDGE_RULE = "target_pixel_center_full_cell"
 NODATA_VALUE = 255
+NO_SPATIAL_OVERLAP_MESSAGE = "两张影像覆盖的地区没有重叠。请选择覆盖同一地区的两张影像。"
+NO_VALID_OVERLAP_MESSAGE = "两张影像没有可同时用于统计的区域。请核对影像和边界文件，选择重叠处都有可用数据的影像。"
+AREA_LOCATION_MESSAGE = "无法根据影像的坐标信息计算实际面积。请联系管理员检查影像的坐标系和分辨率。"
+ALIGNMENT_MESSAGE = "系统无法把两张影像的位置对齐。请联系管理员检查两张影像的坐标信息。"
+CLASSIFICATION_LOCATION_MESSAGE = "分类结果缺少可用的定位信息，无法计算变化面积。请联系管理员检查分类图。"
+ROTATED_GRID_MESSAGE = "影像网格有旋转或倾斜，系统无法计算面积。请联系管理员处理影像后再试。"
+CLASSIFICATION_BUSY_MESSAGE = "这次对比没能读到分类图，已保存的结果仍可查询。请稍后重试任务。"
 
 
 class TransitionMatrixError(ValueError):
-    def __init__(self, error_code: str, message: str):
+    def __init__(self, error_code: str, message: str, *, public_message: str | None = None):
         super().__init__(message)
         self.error_code = error_code
+        self.public_message = public_message
+
+
+class InvalidTransitionAreaError(ValueError):
+    pass
 
 
 @dataclass(frozen=True)
@@ -75,7 +87,8 @@ def _require_supported_pair_transform(before: Affine, after: Affine) -> None:
     if before.b != 0 or before.d != 0:
         raise TransitionMatrixError(
             AREA_GRID_UNSUPPORTED,
-            "共享面积能力不支持带旋转或错切的分析网格",
+            "分析网格带旋转或错切",
+            public_message=ROTATED_GRID_MESSAGE,
         )
     if before.a <= 0 or before.e >= 0 or after.a <= 0 or after.e >= 0:
         raise TransitionMatrixError(GRID_MISMATCH, "两期栅格必须为北向网格")
@@ -166,7 +179,7 @@ def _direct_intersection(before, after):
     width = last_col - first_col
     height = last_row - first_row
     if width <= 0 or height <= 0:
-        raise TransitionMatrixError(NO_COMMON_VALID_AREA, "两期影像没有共同空间范围")
+        raise TransitionMatrixError(NO_COMMON_VALID_AREA, NO_SPATIAL_OVERLAP_MESSAGE)
 
     before_col = first_col - before_origin_col
     before_row = first_row - before_origin_row
@@ -230,6 +243,7 @@ def _ground_pixel_lengths(dataset) -> tuple[float, float]:
         raise TransitionMatrixError(
             SPATIAL_METADATA_UNAVAILABLE,
             "源栅格坐标系缺少可用于地表面积换算的大地基准",
+            public_message=AREA_LOCATION_MESSAGE,
         )
     try:
         transformer = Transformer.from_crs(spatial_ref, geodetic_ref, always_xy=True)
@@ -243,10 +257,13 @@ def _ground_pixel_lengths(dataset) -> tuple[float, float]:
         raise TransitionMatrixError(
             SPATIAL_METADATA_UNAVAILABLE,
             "源栅格坐标系无法用于地表分辨率换算",
+            public_message=AREA_LOCATION_MESSAGE,
         ) from exc
     values = abs(width_m), abs(height_m)
     if not all(isfinite(value) and value > 0 for value in values):
-        raise TransitionMatrixError(AREA_GRID_UNSUPPORTED, "无法确定源栅格的有效地表分辨率")
+        raise TransitionMatrixError(
+            AREA_GRID_UNSUPPORTED, "无法确定源栅格的有效地表分辨率", public_message=AREA_LOCATION_MESSAGE,
+        )
     return values
 
 
@@ -302,7 +319,7 @@ def _aligned_grid(before, after):
     right = min(before_bounds[2], after_bounds[2])
     top = min(before_bounds[3], after_bounds[3])
     if left >= right or bottom >= top:
-        raise TransitionMatrixError(NO_COMMON_VALID_AREA, "两期影像没有共同空间范围")
+        raise TransitionMatrixError(NO_COMMON_VALID_AREA, NO_SPATIAL_OVERLAP_MESSAGE)
 
     anchor_x = reference.bounds.left
     anchor_y = reference.bounds.top
@@ -313,7 +330,7 @@ def _aligned_grid(before, after):
     width = last_col - first_col
     height = last_row - first_row
     if width <= 0 or height <= 0:
-        raise TransitionMatrixError(NO_COMMON_VALID_AREA, "两期影像没有共同有效像元中心")
+        raise TransitionMatrixError(NO_COMMON_VALID_AREA, NO_VALID_OVERLAP_MESSAGE)
     transform = Affine(
         resolution[0],
         0,
@@ -350,6 +367,7 @@ def _transform_coordinates(source_crs, target_crs, x, y):
         raise TransitionMatrixError(
             SPATIAL_METADATA_UNAVAILABLE,
             "分析网格无法转换到源栅格坐标系",
+            public_message=ALIGNMENT_MESSAGE,
         ) from exc
 
 
@@ -433,18 +451,21 @@ def _require_raster_contract(classes, valid, label: str) -> None:
         raise TransitionMatrixError(
             SPATIAL_METADATA_UNAVAILABLE,
             f"{label}类别栅格或有效掩膜缺少坐标系",
+            public_message=label + CLASSIFICATION_LOCATION_MESSAGE,
         )
     transform_values = (*classes.transform[:6], *valid.transform[:6])
     if not all(isfinite(value) for value in transform_values):
         raise TransitionMatrixError(
             SPATIAL_METADATA_UNAVAILABLE,
             f"{label}类别栅格或有效掩膜的空间变换不可用",
+            public_message=label + CLASSIFICATION_LOCATION_MESSAGE,
         )
     for transform in (classes.transform, valid.transform):
         if transform.a * transform.e - transform.b * transform.d == 0:
             raise TransitionMatrixError(
                 SPATIAL_METADATA_UNAVAILABLE,
                 f"{label}类别栅格或有效掩膜的空间变换不可逆",
+                public_message=label + CLASSIFICATION_LOCATION_MESSAGE,
             )
     if (
         classes.count != 1
@@ -458,7 +479,8 @@ def _require_raster_contract(classes, valid, label: str) -> None:
     ):
         raise TransitionMatrixError(
             RESULT_CONTRACT_BROKEN,
-            f"{label}类别栅格与有效掩膜契约不一致",
+            f"{label}类别栅格与有效掩膜的空间网格或数据类型不一致",
+            public_message=f"{label}分类图与有效区域文件不匹配，无法进行对比。请联系开发人员。",
         )
 
 
@@ -479,6 +501,7 @@ def _accumulate_window(
         raise TransitionMatrixError(
             RESULT_CONTRACT_BROKEN,
             "有效掩膜必须只包含 0/1",
+            public_message="分类结果的有效区域数据异常，无法完成对比。请联系开发人员。",
         )
     selected = (before_valid == 1) & (after_valid == 1)
     before_values = before_classes[selected]
@@ -489,6 +512,7 @@ def _accumulate_window(
         raise TransitionMatrixError(
             RESULT_CONTRACT_BROKEN,
             "类别编号必须在 0-5 之间",
+            public_message="分类结果的地物类别数据异常，无法完成对比。请联系开发人员。",
         )
 
     height, width = before_classes.shape
@@ -627,6 +651,7 @@ def compute_transition_matrix_m2(
                     raise TransitionMatrixError(
                         SPATIAL_METADATA_UNAVAILABLE,
                         "无法建立两期栅格的共同分析网格",
+                        public_message=ALIGNMENT_MESSAGE,
                     ) from exc
                 before_col = before_row = after_col = after_row = 0
             try:
@@ -636,7 +661,9 @@ def compute_transition_matrix_m2(
                     (grid.height, grid.width),
                 )
             except UnsupportedAreaGridError as exc:
-                raise TransitionMatrixError(AREA_GRID_UNSUPPORTED, str(exc)) from exc
+                raise TransitionMatrixError(
+                    AREA_GRID_UNSUPPORTED, str(exc), public_message=AREA_LOCATION_MESSAGE,
+                ) from exc
 
             axis_length = grid.width if axis == "column" else grid.height
             counts = np.zeros((CLASS_COUNT**2, axis_length), dtype=np.int64)
@@ -716,14 +743,14 @@ def compute_transition_matrix_m2(
     except TimeoutError as exc:
         raise TransitionMatrixError(
             IDENTIFICATION_RESULT_BUSY,
-            "识别结果正在使用，请稍后重试",
+            CLASSIFICATION_BUSY_MESSAGE,
         ) from exc
 
     if common_valid_pixels == 0:
-        raise TransitionMatrixError(NO_COMMON_VALID_AREA, "两期影像没有共同有效区域")
+        raise TransitionMatrixError(NO_COMMON_VALID_AREA, NO_VALID_OVERLAP_MESSAGE)
     matrix = (counts.astype(np.float64) @ pixel_areas).reshape(CLASS_COUNT, CLASS_COUNT)
     if not np.all(np.isfinite(matrix)) or np.any(matrix < 0):
-        raise ValueError("转移矩阵必须包含有限非负面积")
+        raise InvalidTransitionAreaError("转移矩阵必须包含有限非负面积")
     bounds = rasterio.transform.array_bounds(grid.height, grid.width, grid.transform)
     return TransitionMatrixResult(
         matrix_m2=matrix.tolist(),

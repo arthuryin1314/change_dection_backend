@@ -36,6 +36,16 @@ class PackageLimits:
     manifest_bytes: int = 64 * 1024
 
 
+def format_package_size(size: int) -> str:
+    for unit, scale in (("GB", 1024**3), ("MB", 1024**2)):
+        if size >= scale:
+            whole, remainder = divmod(size, scale)
+            if remainder == 0:
+                return f"{whole} {unit}"
+            return f"{size / scale:.2f} {unit}（{size} 字节）"
+    return f"{size} 字节"
+
+
 @dataclass(frozen=True)
 class PackageAsset:
     path: str
@@ -71,6 +81,11 @@ def _identity(assets) -> str:
     return hashlib.sha256(json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
 
 
+def _display_filename(path: str) -> str:
+    name = PurePosixPath(path).name
+    return repr(name if len(name) <= 120 else name[:119] + "…")
+
+
 def _manifest(content: bytes) -> ModelManifest:
     try:
         depth = 0
@@ -78,13 +93,13 @@ def _manifest(content: bytes) -> ModelManifest:
         for event in yaml.parse(content):
             events += 1
             if isinstance(event, yaml.AliasEvent) or getattr(event, "anchor", None) is not None:
-                raise InvalidModelPackage("manifest 不允许 YAML 锚点或别名")
+                raise InvalidModelPackage("请在 manifest.yml 中直接填写各项内容，去掉 YAML 锚点和别名，再重新打包上传。")
             if isinstance(event, (yaml.MappingStartEvent, yaml.SequenceStartEvent)):
                 depth += 1
             if isinstance(event, (yaml.MappingEndEvent, yaml.SequenceEndEvent)):
                 depth -= 1
             if depth > 12 or events > 5000:
-                raise InvalidModelPackage("manifest 嵌套或节点数超限")
+                raise InvalidModelPackage("manifest.yml 的层级太多或内容过多。请对照打包示例精简后重新上传。")
         # YAML duplicate fields must not silently override the contract.
         class UniqueLoader(yaml.SafeLoader):
             def construct_mapping(self, node, deep=False):
@@ -92,12 +107,12 @@ def _manifest(content: bytes) -> ModelManifest:
                 for key_node, value_node in node.value:
                     key = self.construct_object(key_node, deep=deep)
                     if not isinstance(key, str) or key in result:
-                        raise InvalidModelPackage("manifest 字段必须唯一且使用字符串键")
+                        raise InvalidModelPackage("请检查 manifest.yml，同一层的字段名不能重复，字段名要用文本填写。")
                     result[key] = self.construct_object(value_node, deep=deep)
                 return result
         return ModelManifest.model_validate(yaml.load(content, Loader=UniqueLoader))
     except (yaml.YAMLError, ValidationError, UnicodeError, RecursionError) as exc:
-        raise InvalidModelPackage("manifest 格式或推理契约无效") from exc
+        raise InvalidModelPackage("manifest.yml 的格式或模型运行说明不符合要求。请对照打包说明检查模型入口、输入和输出。") from exc
 
 
 def parse_model_package(source: BinaryIO, limits: PackageLimits = PackageLimits()) -> ModelPackage:
@@ -113,7 +128,10 @@ def _parse_package(source: BinaryIO, limits: PackageLimits, temporary: Temporary
     source.seek(0, 2)
     archive_size = source.tell()
     if archive_size > limits.archive_bytes:
-        raise ModelPackageTooLarge("压缩包大小超限")
+        raise ModelPackageTooLarge(
+            f"压缩包有 {format_package_size(archive_size)}，超过 {format_package_size(limits.archive_bytes)} 的上传上限。"
+            "请精简文件后重新打包上传。"
+        )
     # Bound the central-directory allocation before ZipFile reads it into RAM.
     source.seek(max(0, archive_size - 65557))
     tail = source.read(65557)
@@ -130,12 +148,20 @@ def _parse_package(source: BinaryIO, limits: PackageLimits, temporary: Temporary
     if (preceding[-20:-16] == b"PK\x06\x07"
             or preceding[-56:-52] == b"PK\x06\x06"
             or preceding[-76:-72] == b"PK\x06\x06"):
-        raise InvalidModelPackage("不支持 ZIP64 模型包")
+        raise InvalidModelPackage("当前不支持 ZIP64。请改用普通 ZIP 重新打包。文件太大时请联系管理员。")
     count, directory_size = struct.unpack_from("<HI", tail, offset + 10)
     if count == 65535 or directory_size == 0xffffffff:
-        raise InvalidModelPackage("不支持 ZIP64 模型包")
-    if count > limits.file_count or directory_size > limits.file_count * 1024:
-        raise ModelPackageTooLarge("ZIP 中央目录或文件数超限")
+        raise InvalidModelPackage("当前不支持 ZIP64。请改用普通 ZIP 重新打包。文件太大时请联系管理员。")
+    if count > limits.file_count:
+        raise ModelPackageTooLarge(
+            f"压缩包有 {count} 个文件和目录，最多允许 {limits.file_count} 个。请只保留运行模型所需的文件后重新打包上传。"
+        )
+    directory_limit = limits.file_count * 1024
+    if directory_size > directory_limit:
+        raise ModelPackageTooLarge(
+            f"压缩包目录信息有 {format_package_size(directory_size)}，超过 {format_package_size(directory_limit)} 的上限。"
+            "请只保留运行模型所需的文件，缩短文件名和目录名后重新打包上传。"
+        )
     source.seek(0)
     contents = {}
     hashes = {}
@@ -145,34 +171,50 @@ def _parse_package(source: BinaryIO, limits: PackageLimits, temporary: Temporary
         with ZipFile(source) as archive:
             entries = archive.infolist()
             if len(entries) > limits.file_count:
-                raise ModelPackageTooLarge("包内文件数超限")
+                raise ModelPackageTooLarge(
+                    f"压缩包有 {len(entries)} 个文件和目录，最多允许 {limits.file_count} 个。"
+                    "请只保留运行模型所需的文件后重新打包上传。"
+                )
             total = 0
             for info in entries:
                 if info.orig_filename != info.filename:
-                    raise InvalidModelPackage("ZIP 文件名包含非规范分隔符或空字符")
+                    raise InvalidModelPackage("压缩包内有不合规的文件名。请用正斜杠分隔目录，去掉异常字符后重新打包上传。")
                 name = info.filename.rstrip("/") if info.is_dir() else info.filename
                 try:
                     package_path(name)
                 except ValueError as exc:
-                    raise InvalidModelPackage("包内包含非法路径") from exc
+                    raise InvalidModelPackage("压缩包内有不合规的路径。请使用相对路径，去掉盘符、上级目录和异常字符后重新打包上传。") from exc
                 mode = info.external_attr >> 16
                 if stat.S_ISLNK(mode) or (stat.S_IFMT(mode) not in (0, stat.S_IFREG, stat.S_IFDIR)):
-                    raise InvalidModelPackage("包内不允许链接或特殊文件")
+                    raise InvalidModelPackage("压缩包内有链接或特殊文件。请将它们换成实际文件后重新打包上传。")
                 if name in seen:
-                    raise InvalidModelPackage("包内路径重复")
+                    raise InvalidModelPackage("压缩包内有多个文件或目录使用同一路径。请去掉重复项后重新打包上传。")
                 seen.add(name)
                 if info.flag_bits & 1:
-                    raise InvalidModelPackage("不支持加密 ZIP")
+                    raise InvalidModelPackage("当前不支持加密的 ZIP。请取消密码保护后重新打包上传。")
                 if any(part.lower() in {".git", "__pycache__", ".venv", "node_modules", "logs", "datasets", "training"} for part in PurePosixPath(name).parts):
-                    raise InvalidModelPackage("模型包包含训练、缓存或开发目录")
+                    raise InvalidModelPackage("压缩包内有训练、缓存或开发目录。请只保留运行模型所需的文件后重新打包上传。")
                 if info.is_dir():
                     continue
                 if PurePosixPath(name).suffix.lower() not in {".py", ".pth", ".pt", ".onnx", ".safetensors", ".bin", ".ckpt", ".json", ".yml", ".yaml", ".toml"}:
-                    raise InvalidModelPackage("包内包含不允许的文件类型")
-                if info.file_size > limits.file_bytes or info.file_size > max(info.compress_size, 1) * limits.compression_ratio:
-                    raise ModelPackageTooLarge("包内单文件大小或压缩比超限")
+                    raise InvalidModelPackage("压缩包内有不支持的文件类型。请按打包说明核对文件后重新上传。")
+                if info.file_size > limits.file_bytes:
+                    raise ModelPackageTooLarge(
+                        f"文件 {_display_filename(name)} 解压后有 {format_package_size(info.file_size)}，"
+                        f"超过单文件上限 {format_package_size(limits.file_bytes)}。"
+                        "请精简该文件后重新打包上传。"
+                    )
+                compressed_size = max(info.compress_size, 1)
+                if info.file_size > compressed_size * limits.compression_ratio:
+                    raise ModelPackageTooLarge(
+                        f"文件 {_display_filename(name)} 的压缩比超过 {limits.compression_ratio} 倍。"
+                        f"文件解压后为 {format_package_size(info.file_size)}，压缩后为 {format_package_size(info.compress_size)}。"
+                        "请降低压缩程度后重新打包上传。"
+                    )
                 if name == "manifest.yml" and info.file_size > limits.manifest_bytes:
-                    raise ModelPackageTooLarge("manifest 大小超限")
+                    raise ModelPackageTooLarge(
+                        f"manifest.yml 有 {info.file_size} 字节，超过 {limits.manifest_bytes} 字节的上限。请精简后重新打包上传。"
+                    )
                 size = 0
                 digest = hashlib.sha256()
                 target = Path(temporary.name) / str(len(contents))
@@ -180,10 +222,21 @@ def _parse_package(source: BinaryIO, limits: PackageLimits, temporary: Temporary
                     while chunk := member.read(1024 * 1024):
                         size += len(chunk)
                         total += len(chunk)
-                        if size > limits.file_bytes or total > limits.total_bytes:
-                            raise ModelPackageTooLarge("解压后文件大小超限")
+                        if size > limits.file_bytes:
+                            raise ModelPackageTooLarge(
+                                f"文件 {_display_filename(name)} 已解压 {format_package_size(size)}，"
+                                f"超过单文件上限 {format_package_size(limits.file_bytes)}。"
+                                "请精简该文件后重新打包上传。"
+                            )
+                        if total > limits.total_bytes:
+                            raise ModelPackageTooLarge(
+                                f"解压文件 {_display_filename(name)} 时，已解压的内容共 {format_package_size(total)}，"
+                                f"超过压缩包解压总量上限 {format_package_size(limits.total_bytes)}。请精简文件后重新打包上传。"
+                            )
                         if name == "manifest.yml" and size > limits.manifest_bytes:
-                            raise ModelPackageTooLarge("manifest 大小超限")
+                            raise ModelPackageTooLarge(
+                                f"manifest.yml 已解压 {size} 字节，超过 {limits.manifest_bytes} 字节的上限。请精简后重新打包上传。"
+                            )
                         digest.update(chunk)
                         output.write(chunk)
                 contents[name] = target
@@ -213,13 +266,13 @@ def _parse_package(source: BinaryIO, limits: PackageLimits, temporary: Temporary
         elif suffix == ".py" and path not in manifest.weights + manifest.configs:
             kind = "code"
         else:
-            raise InvalidModelPackage("包内包含不允许的文件类型或未声明资产")
+            raise InvalidModelPackage("压缩包内有不支持的文件，或有文件未在 manifest.yml 中列出。请按打包说明核对文件清单。")
         assets.append(PackageAsset(path, hashes[path], source_file, sizes[path], kind))
     indexed_assets = {asset.path: asset for asset in assets}
     if any(indexed_assets[path].kind != "weight" or indexed_assets[path].size == 0 for path in manifest.weights):
-        raise InvalidModelPackage("weights 必须引用非空权重文件，不能引用包元数据")
+        raise InvalidModelPackage("请检查 manifest.yml 的 weights，填写实际使用且内容不为空的权重文件路径。")
     if any(indexed_assets[path].kind != "config" for path in manifest.configs):
-        raise InvalidModelPackage("configs 必须引用配置文件，不能引用包元数据")
+        raise InvalidModelPackage("请在 manifest.yml 的 configs 中填写模型配置文件路径，去掉 manifest.yml 或 environment.yml。")
     return ModelPackage(
         manifest, tuple(assets), _identity(assets),
         _identity([asset for asset in assets if asset.kind in {"code", "config", "manifest", "dependency"}]),

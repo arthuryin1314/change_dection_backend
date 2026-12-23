@@ -35,13 +35,13 @@ async def close_account(db: AsyncSession, user_id: int) -> dict[str, int]:
         if not await get_user_by_id(db, user_id, lock=True):
             raise AccountNotFoundError("用户不存在")
         if await has_unfinished_binary_tasks(db, user_id):
-            raise AccountClosureBlockedError("二值变化检测任务仍在处理或等待清理，请稍后再注销")
+            raise AccountClosureBlockedError("二值变化检测任务还没有完全结束，暂时不能注销账号。请等任务结束后再试。")
         if await has_unfinished_classification(db, user_id):
-            raise AccountClosureBlockedError("单期地物识别任务仍在处理或等待清理，请稍后再注销")
+            raise AccountClosureBlockedError("单期地物识别任务还没有完全结束，暂时不能注销账号。请等任务结束后再试。")
         if await has_processing_comparison(db, user_id):
-            raise AccountClosureBlockedError("地物分类对比任务仍在处理，请稍后再注销")
+            raise AccountClosureBlockedError("地物分类对比任务还没有结束，暂时不能注销账号。请等任务结束后再试。")
         if not await try_area_guard(db, user_id, scanning=False):
-            raise AccountClosureBlockedError("单期地物识别正在补算面积，请稍后再注销")
+            raise AccountClosureBlockedError("地物识别的面积正在统计，暂时不能注销账号。请等统计结束后再试。")
 
         images = await crud_images.lock_images_for_owner(db, user_id)
         assets = lifecycle.collect_deletion_assets(images)
@@ -69,7 +69,7 @@ async def close_account(db: AsyncSession, user_id: int) -> dict[str, int]:
         # The flushed deletes wait for in-flight changes to the original resource rows.
         if (await asyncio.to_thread(recovery.has_unresolved_account_operations, user_id)
                 or await asyncio.to_thread(upload_sessions.has_unresolved_account_uploads, user_id)):
-            raise AccountClosureBlockedError("资源变更的提交结果待核实，请稍后再注销")
+            raise AccountClosureBlockedError("系统还在确认之前的影像或历史记录操作是否成功，暂时不能注销账号。请稍后再试。")
         commit_started = True
         await db.commit()
     except (AccountNotFoundError, AccountClosureBlockedError):

@@ -28,7 +28,6 @@ async def resolve_binary_production(db: AsyncSession, model_id: int) -> dict:
     model, version = await lock_model_and_get_version(db, model_id)
     if model is None:
         raise BinaryTaskError(404, "模型不存在")
-    unavailable = "该模型没有可调用的二值变化检测生产版本"
     if (
         model.model_type != "change-detection"
         or version is None
@@ -38,7 +37,7 @@ async def resolve_binary_production(db: AsyncSession, model_id: int) -> dict:
         or version.storage_key is None
         or version.manifest is None
     ):
-        raise BinaryTaskError(422, unavailable)
+        raise BinaryTaskError(422, "这个模型暂时不能用于二值变化检测。请换一个模型，或联系管理员。")
     manifest = ModelManifest.model_validate(version.manifest)
     return {
         "id": model.id,

@@ -591,7 +591,7 @@ def test_comparison_retry_keeps_the_original_version_after_a_production_switch(c
     retried = env.client.post(f"{RESULTS}/{request['request_id']}/retry", json={"request_id": retry_id})
     if change_image:
         assert retried.status_code == 409, retried.text
-        assert retried.json()["message"] == "原任务的影像内容已变化，请重新提交"
+        assert retried.json()["message"] == "原任务使用的影像已更新。请核对更新后的影像，再开始新的检测。"
         assert not asyncio.run(worker.run_once())
         return
     assert retried.status_code == 202, retried.text

@@ -238,7 +238,7 @@ async def _claim(
 
 def _request_conflict(request_id: str) -> ChangeResultError:
     return ChangeResultError(
-        409, "request_id 已用于另一组变化分析输入",
+        409, "这次提交对应另一组影像或模型，当前选择未提交。请核对当前选择，再开始新的检测。",
         {"request_id": request_id, "error_code": REQUEST_ID_CONFLICT},
     )
 
@@ -268,7 +268,7 @@ async def _lock_and_replay_submission(
     if bound is None:
         if await crud_results.has_merged_request(db, request_id, user_id):
             raise ChangeResultError(
-                409, "原请求的变化分析结果已删除，请使用新的 request_id 提交",
+                409, "原检测记录已删除。如需再次检测，请重新选择影像和模型，开始新的检测。",
                 {"request_id": request_id, "error_code": REQUEST_ID_CONFLICT},
             )
         # Release the account before preparing inputs if history deletion won the race.
@@ -329,7 +329,7 @@ async def retry_change_result(
     if new_request_id == original_request_id:
         raise ChangeResultError(
             409,
-            "重试必须使用新的 request_id",
+            "这次重试未提交成功。请核对当前影像和模型后重新检测，仍失败时请联系开发人员。",
             {"request_id": original_request_id, "error_code": REQUEST_ID_CONFLICT},
         )
     try:
@@ -348,12 +348,12 @@ async def retry_change_result(
         submitted = dict(row.submitted_inputs)
         if "before" not in submitted or "after" not in submitted or "model" not in submitted:
             raise ChangeResultError(
-                409, "原任务没有可重试的冻结输入描述",
+                409, "原任务没有保存完整的影像和模型信息，无法直接重试。请重新选择影像和模型，开始新的检测。",
                 {"request_id": original_request_id, "error_code": CHANGE_RESULT_NOT_RETRYABLE},
             )
         version_id = submitted["model"].get("version_id")
         if version_id is None:
-            raise ChangeResultError(409, "原任务所用模型版本已不可用，请重新提交")
+            raise ChangeResultError(409, "原任务使用的模型版本已不可用。请选择可用的模型后重新检测。")
         retry_payload = CreateChangeResultRequest(
             request_id=payload.request_id, before_image_id=submitted["before_image_id"],
             after_image_id=submitted["after_image_id"], model_id=submitted["model_id"],
@@ -371,7 +371,7 @@ async def retry_change_result(
         )
         if any(restaged[period]["identity_sha256"] != submitted[period]["identity_sha256"]
                for period in ("before", "after")):
-            raise ChangeResultError(409, "原任务的影像内容已变化，请重新提交")
+            raise ChangeResultError(409, "原任务使用的影像已更新。请核对更新后的影像，再开始新的检测。")
         submitted = {**submitted, "before": restaged["before"], "after": restaged["after"]}
         return await _claim(
             db, request_id=new_request_id, request_fingerprint=_request_fingerprint(retry_payload),

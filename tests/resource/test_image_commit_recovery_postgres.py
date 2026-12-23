@@ -686,7 +686,7 @@ def test_superseded_upload_cannot_reapply_an_older_tiff(
         await recovery.recover_cleanup_operations(sessions)
         await recovery.recover_cleanup_operations(sessions)
         async with sessions() as db:
-            with pytest.raises(WorkflowConflictError, match="上传会话结果已不存在"):
+            with pytest.raises(WorkflowConflictError, match="找不到上次上传生成的影像记录"):
                 await complete_first_upload(db)
 
         recovered = upload_sessions.load_session(upload_id)

@@ -412,7 +412,7 @@ def test_binary_vector_requires_owner_and_completed_saved_raster(inference_env):
     for url in (vector_url + "?format=gpkg", vector_url + "?format=shp"):
         response = env.client.get(url)
         assert response.status_code == 409
-        assert response.json()["message"] == "缺少原始结果栅格，无法导出矢量"
+        assert response.json()["message"] == "找不到生成矢量文件所需的变化图。请重新进行变化检测后再导出。"
     for suffix in ("", "/preview", "/raster", "/report.pdf"):
         response = env.client.get(f"{TASKS}/{task_id}/result{suffix}")
         assert response.status_code == 409

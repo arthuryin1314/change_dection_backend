@@ -69,6 +69,20 @@ def test_bounds_archive_and_expanded_resources(field, value):
         parse_model_package(BytesIO(package_bytes()), replace(PackageLimits(), **{field: value}))
 
 
+def test_size_rejection_identifies_file_and_limit_without_revealing_package_path():
+    limits = replace(PackageLimits(), file_bytes=4096)
+    archive = package_bytes(extra={"private/subfolder/alignment.py": b"x" * 8192})
+
+    with pytest.raises(ModelPackageTooLarge) as rejected:
+        parse_model_package(BytesIO(archive), limits)
+
+    message = str(rejected.value)
+    assert "alignment.py" in message
+    assert "8192 字节" in message
+    assert "4096 字节" in message
+    assert "private/subfolder" not in message
+
+
 @pytest.mark.parametrize("archive_comment", [b"", b"x" * 65535], ids=["without-comment", "max-comment"])
 def test_rejects_zip64_directory_override_before_unbounded_directory_read(archive_comment):
     # ZIP64 can override ordinary EOCD lengths without using sentinel values.

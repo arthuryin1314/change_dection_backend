@@ -44,8 +44,8 @@ class QueuedInferenceRuntime:
                 or version.status != "AVAILABLE" or version.image_digest is None
                 or version.package_sha256 is None or version.manifest is None):
             message = (
-                "该模型没有可调用的地物识别生产版本"
-                if version_id is None else "原任务的地物识别版本已不可用"
+                "这个模型暂时没有可用于地物识别的版本。请换一个模型，或联系管理员启用可用版本。"
+                if version_id is None else "原任务使用的模型版本已不可用。请选择可用的模型后重新检测。"
             )
             raise IdentificationInvalidError(message)
         return model, version
@@ -81,7 +81,7 @@ class QueuedInferenceRuntime:
             job = crud_jobs.add_job(db, version.id, str(source.path), result_id=row.id)
             return row, job, "CREATED"
         elif job.cleanup_pending:
-            raise IdentificationConflictError("上次推理任务尚未完成清理，请等待 Worker 恢复后重试")
+            raise IdentificationConflictError("上次识别任务尚未完成清理，暂时不能重新识别。请稍后再试，长时间未恢复时请联系管理员。")
         elif job.can_retry or (
             job.status == "SUCCEEDED" and (
                 row.status != "SUCCEEDED" or not await asyncio.to_thread(

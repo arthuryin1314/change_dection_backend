@@ -126,8 +126,12 @@ def test_binary_history_keeps_completed_task_even_when_its_raster_is_missing(bin
     assert report.status_code == 409
     assert report.json()["data"]["missing_items"] == [{"resource": "raster"}]
     assert report.json()["data"]["status"] == "SUCCEEDED"
-    for suffix in ("/preview", "/raster", "/vector?format=gpkg"):
+    for suffix in ("/preview", "/raster"):
         assert client.get(f"{RESULT_URL}{suffix}").status_code == 409
+    vector = client.get(f"{RESULT_URL}/vector?format=gpkg")
+    assert vector.status_code == 409
+    assert vector.json()["data"]["error_code"] == "ARTIFACT_UNAVAILABLE"
+    assert vector.json()["message"] == "找不到生成矢量文件所需的变化图。请重新进行变化检测后再导出。"
 
 
 def test_binary_current_and_history_result_endpoints_check_owner_before_files(binary_result):

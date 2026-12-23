@@ -41,6 +41,19 @@ def test_model_upload_reports_invalid_fields_before_reading_package(client, fiel
     assert response.json()["data"] == {"error_code": error_code, "field": field}
 
 
+def test_model_upload_request_limit_explains_how_to_resize_package(client):
+    response = client.post(
+        "/api/models/upload",
+        headers={"content-length": "537919489"},
+        files={"file": ("model.zip", b"")},
+    )
+
+    assert response.status_code == 413
+    assert response.json()["data"]["error_code"] == "UPLOAD_TOO_LARGE"
+    assert "513 MB" in response.json()["message"]
+    assert "ZIP 缩小到 512 MB 以内" in response.json()["message"]
+
+
 @pytest.mark.parametrize("missing", [
     ["environment.yml"], ["adapter.py", "config.json", "weights/model.pth"],
 ])

@@ -229,7 +229,7 @@ def test_retry_legacy_submitted_inputs_requires_new_submission():
         )
 
     assert response.status_code == 409
-    assert response.json()["detail"] == "原任务所用模型版本已不可用，请重新提交"
+    assert response.json()["detail"] == "原任务使用的模型版本已不可用。请选择可用的模型后重新检测。"
     claim.assert_not_awaited()
 
 
@@ -322,12 +322,13 @@ def test_post_replay_of_failed_request_returns_202_with_retry_details():
     assert response.json()["data"]["error_data"]["retryable"] is True
 
 
-def test_query_confirmed_internal_failure_preserves_task_and_hides_diagnostics(monkeypatch):
+@pytest.mark.parametrize("reason_code", ["INVALID_CHANGE_AREA", "unknown /private/image"])
+def test_query_confirmed_internal_failure_preserves_task_and_hides_diagnostics(monkeypatch, reason_code):
     client, _ = _client()
     failed = _row(
         status="FAILED", phase="FAILED", error_http_status=500, error_code="CHANGE_RESULT_FAILED",
         error_message="Traceback in /private/worker",
-        error_data={"retryable": True, "trace_id": "trace-123", "reason": "raw /private/image"},
+        error_data={"retryable": True, "trace_id": "trace-123", "reason_code": reason_code},
     )
     monkeypatch.setattr(crud_results, "get_request_submission", AsyncMock(return_value=(None, failed)))
 
@@ -341,6 +342,10 @@ def test_query_confirmed_internal_failure_preserves_task_and_hides_diagnostics(m
     assert body["data"]["result_id"] == 41
     assert body["data"]["trace_id"] == "trace-123"
     assert body["data"]["actions"] == ["retry"]
+    if reason_code == "INVALID_CHANGE_AREA":
+        assert body["data"]["reason_code"] == "INVALID_CHANGE_AREA"
+    else:
+        assert "reason_code" not in body["data"]
     assert "/private/" not in response.text
 
 

@@ -19,6 +19,7 @@ from schemas.image.upload_id import UploadId, disk_upload_id
 from services.image import storage
 from services.image.boundary_files import BOUNDARY_FILENAMES
 from services.image.errors import (
+    UPLOAD_NOT_FOUND_MESSAGE,
     UploadBusyError, WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError, WorkflowRecordCorruptError,
 )
 from services.resource import cleanup
@@ -58,7 +59,7 @@ def load_session(upload_id: UploadId) -> dict:
     try:
         meta = json.loads(meta_file.read_text(encoding="utf-8"))
     except FileNotFoundError as exc:
-        raise WorkflowNotFoundError("上传会话不存在") from exc
+        raise WorkflowNotFoundError(UPLOAD_NOT_FOUND_MESSAGE) from exc
     except OSError as exc:
         raise RuntimeError("无法读取上传会话") from exc
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -105,7 +106,7 @@ def begin_upload_session(
 ) -> dict:
     TMP_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     if total_chunks != (file_size + chunk_size - 1) // chunk_size:
-        raise WorkflowInputError("影像分片数量和文件大小不符，请重新选择文件上传", field="totalChunks")
+        raise WorkflowInputError("系统收到的文件大小与上传信息不符。请重新选择原影像上传。", field="totalChunks")
 
     expected = {
         "user_id": user_id,
@@ -142,9 +143,9 @@ async def save_upload_chunk(
 ) -> dict:
     meta = load_session(upload_id)
     if meta.get("user_id") != user_id:
-        raise WorkflowNotFoundError("上传会话不存在")
+        raise WorkflowNotFoundError(UPLOAD_NOT_FOUND_MESSAGE)
     if chunk_index < 0 or chunk_index >= meta["total_chunks"]:
-        raise WorkflowInputError("影像分片编号不正确，请继续上传原文件", field="chunk_index")
+        raise WorkflowInputError("部分影像数据未能上传。请用原文件继续上传。", field="chunk_index")
 
     expected_size = min(
         meta["chunk_size"],
@@ -175,7 +176,7 @@ async def save_upload_chunk(
 def lock_upload_session(upload_id: UploadId):
     directory = session_dir(upload_id)
     if not directory.is_dir():
-        raise WorkflowNotFoundError("上传会话不存在")
+        raise WorkflowNotFoundError(UPLOAD_NOT_FOUND_MESSAGE)
     lock_path = directory / COMPLETE_LOCK_FILE
     owner = uuid4().hex.encode("ascii")
     try:
@@ -183,7 +184,7 @@ def lock_upload_session(upload_id: UploadId):
     except FileExistsError as exc:
         raise UploadBusyError(upload_id) from exc
     except FileNotFoundError as exc:
-        raise WorkflowNotFoundError("上传会话不存在") from exc
+        raise WorkflowNotFoundError(UPLOAD_NOT_FOUND_MESSAGE) from exc
     try:
         with os.fdopen(descriptor, "wb") as lock:
             lock.write(owner)
@@ -249,7 +250,10 @@ async def reconcile_upload_result(
     if status not in {*_UNRESOLVED_COMMIT_STATUSES, "completed"}:
         return None
     if meta.get("operation") != operation:
-        raise WorkflowConflictError("上传会话已用于其他操作")
+        raise WorkflowConflictError(
+            "这次上传已用于其他操作。请先核对影像列表，需要另行保存时再选择文件上传。",
+            actions=["check_upload"],
+        )
     image_id = meta.get("result_image_id")
     if image_id is None:
         raise WorkflowConflictError(
@@ -299,7 +303,7 @@ async def reconcile_upload_result(
             # The durable row has resolved the commit. Remaining assets can be retried independently.
             meta["ownership_verified"] = True
             save_session(upload_id, meta)
-            raise WorkflowConflictError("上传会话正在回收未生效的资产")
+            raise WorkflowConflictError("系统正在清理上一次未保存的临时文件。请稍后再上传。")
         for field in ("boundary_dir", "layer_name", *REPLACED_ASSET_FIELDS):
             meta.pop(field, None)
         if superseded:
@@ -323,7 +327,10 @@ async def reconcile_upload_result(
         meta.pop("asset_identities", None)
     save_session(upload_id, meta)
     if not image and meta["status"] == "completed":
-        raise WorkflowConflictError("上传会话结果已不存在")
+        raise WorkflowConflictError(
+            "找不到上次上传生成的影像记录。请刷新影像列表，确认没有该记录后再上传。",
+            actions=["check_upload"],
+        )
     return image
 
 

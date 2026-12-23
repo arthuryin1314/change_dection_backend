@@ -189,7 +189,7 @@ def test_get_image_rejects_a_replaced_historical_content_version():
         )
 
     assert response.status_code == 409
-    assert response.json()["message"] == "历史影像版本已不可用"
+    assert response.json()["message"] == "找不到检测时使用的原图版本，无法预览当时的影像。请返回历史记录查看已有结果。"
 
 
 def test_get_image_returns_404_when_the_record_is_missing():
@@ -470,6 +470,30 @@ def test_invalid_capture_date_does_not_preempt_upload_recovery(
         assert upload_sessions.load_session(upload_id)["status"] == "completed"
 
 
+@pytest.mark.parametrize("operation,message_start", [
+    ("edit:1", "这次上传已用于其他操作"),
+    ("create", "找不到上次上传生成的影像记录"),
+])
+def test_upload_conflicts_offer_a_check_without_marking_saved_result_unconfirmed(
+    tmp_path, monkeypatch, operation, message_start,
+):
+    monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", tmp_path)
+    upload_id = upload_sessions.begin_upload_session(
+        7, file_name="river.tif", file_size=4, chunk_size=4, total_chunks=1, file_hash="0" * 32,
+    )["upload_id"]
+    meta = upload_sessions.load_session(upload_id)
+    meta.update(status="completed", operation=operation, result_image_id=1)
+    upload_sessions.save_session(upload_id, meta)
+    monkeypatch.setattr(crud_images, "get_image_by_id", AsyncMock(return_value=None))
+    data, files = _image_upload_form(upload_id, "2026-08-29")
+
+    response = _make_client().post("/api/images", data=data, files=files)
+
+    assert response.status_code == 409
+    assert response.json()["message"].startswith(message_start)
+    assert response.json()["data"] == {"error_code": "CONFLICT", "actions": ["check_upload"]}
+
+
 @pytest.mark.parametrize("method,path,data,authenticated,expected_status,expected_details", [
     ("POST", "/api/images", {}, False, 401, {"error_code": "AUTH_REQUIRED"}),
     ("PUT", "/api/images/1", {"resolution": "abc"}, False, 401, {"error_code": "AUTH_REQUIRED"}),
@@ -561,6 +585,23 @@ def test_edit_image_rejects_an_incomplete_boundary_group():
     assert response.status_code == 422
     assert response.json()["data"]["field"] == "boundaryFiles"
     assert response.json()["data"]["missing_items"] == [".dbf", ".prj"]
+
+
+def test_edit_legacy_image_without_region_requires_code_for_new_boundary_files(monkeypatch):
+    image = _image()
+    image.region_code = None
+    monkeypatch.setattr(crud_images, "get_image_by_id", AsyncMock(return_value=image))
+    client = _make_client()
+
+    response = client.put("/api/images/1", data={"regionCode": ""}, files=[
+        ("boundaryFiles", ("river.shp", b"shp")),
+        ("boundaryFiles", ("river.dbf", b"dbf")),
+        ("boundaryFiles", ("river.prj", b"prj")),
+    ])
+
+    assert response.status_code == 422
+    assert response.json()["message"] == "请填写区域代码后再保存边界文件。"
+    assert response.json()["data"] == {"error_code": "INVALID_FIELD", "field": "regionCode"}
 
 
 def test_create_rejects_a_tif_whose_backend_md5_does_not_match():

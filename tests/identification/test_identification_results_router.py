@@ -227,7 +227,7 @@ def test_identification_vector_download_requires_own_saved_raster(tmp_path):
         with patch.object(crud_results, "get_succeeded_history_by_id", new=AsyncMock(return_value=old)):
             response = client.get(url)
         assert response.status_code == 409
-        assert response.json()["detail"] == "缺少原始结果栅格，无法导出矢量"
+        assert response.json()["detail"] == "找不到生成矢量文件所需的分类图或有效区域文件。请重新进行地物识别后再导出。"
 
 
 def _sources(tmp_path):
@@ -1207,7 +1207,7 @@ def test_history_projection_failure_keeps_other_detail_readable(tmp_path, crs, b
     assert data["status"] == SUCCEEDED
     assert data["class_area_m2"] == row.class_area_m2
     assert data["render_grid"] is None
-    assert data["render_error"] == "分类图坐标系或范围无法转换为地图坐标，请检查空间网格信息"
+    assert data["render_error"] == "系统无法确定分类图在地图上的位置。请联系管理员检查影像的坐标系和范围。"
     assert not db.committed
 
 

@@ -75,7 +75,7 @@ async def _get_area_result(db: AsyncSession, result_id: str, user_id: int, ident
     if row is None:
         raise IdentificationNotFoundError("识别结果不存在")
     if row.identity_sha256 != identity_sha256:
-        raise IdentificationConflictError("识别结果身份已更新，请重新查询")
+        raise IdentificationConflictError("识别结果已更新，请重新打开这条记录查看最新结果。")
     if row.status != SUCCEEDED:
         raise IdentificationConflictError("识别结果尚不可用")
     return row
@@ -103,7 +103,7 @@ async def _calculate_areas(
         areas = await run_in_threadpool(summarize_classification_area_m2, classes_path, valid_mask_path)
     except TimeoutError as exc:
         logger.warning("面积统计等待超时 result=%s", result_id, exc_info=True)
-        raise IdentificationBusyError("分类图正在被其他操作使用", status=SUCCEEDED) from exc
+        raise IdentificationBusyError("分类图已保存，暂时无法读取分类图来统计面积", status=SUCCEEDED) from exc
     except Exception as exc:
         area_completed_at = datetime.now(timezone.utc)
         changed = await crud_results.mark_area_failed(
@@ -116,7 +116,7 @@ async def _calculate_areas(
             area_completed_at=area_completed_at,
         )
         if not changed:
-            raise IdentificationConflictError("识别结果已更新，请重新查询") from exc
+            raise IdentificationConflictError("识别结果已更新，请重新打开这条记录查看最新结果。") from exc
         await db.commit()
         raise IdentificationInternalError("分类图已保存，面积统计失败", status=SUCCEEDED, area_status=FAILED) from exc
 
@@ -131,7 +131,7 @@ async def _calculate_areas(
         area_completed_at=area_completed_at,
     )
     if not changed:
-        raise IdentificationConflictError("识别结果已更新，请重新查询")
+        raise IdentificationConflictError("识别结果已更新，请重新打开这条记录查看最新结果。")
     await db.commit()
     return _serialize_area(result_id, identity_sha256, SUCCEEDED, areas, area_completed_at), False
 
@@ -172,11 +172,11 @@ async def render_result(
                                                   error_code="ARTIFACT_UNAVAILABLE", actions=["check_status"])
             image = await asyncio.to_thread(render_under_lock)
     except TimeoutError as exc:
-        raise IdentificationBusyError("分类图正在被其他操作使用", status=SUCCEEDED) from exc
+        raise IdentificationBusyError("分类图已保存，暂时无法在地图上显示", status=SUCCEEDED) from exc
     except RenderBoundsError as exc:
         raise IdentificationInvalidError("当前地图范围无法展示分类图，请调整查看范围", field="bbox") from exc
     except ProjectionError as exc:
-        raise IdentificationInvalidError("当前地图坐标系无法展示分类图，请切换地图坐标系", field="srs") from exc
+        raise IdentificationInvalidError("这张分类图无法在当前地图上显示。请联系管理员检查坐标系。", field="srs") from exc
     return image
 
 
@@ -186,7 +186,7 @@ async def export_vector(
     row = await crud_results.get_succeeded_history_by_id(db, result_id, user_id)
     if row is None:
         raise IdentificationNotFoundError("识别结果不存在或无权访问")
-    missing_raster = "缺少原始结果栅格，无法导出矢量"
+    missing_raster = "找不到生成矢量文件所需的分类图或有效区域文件。请重新进行地物识别后再导出。"
     if row.classes_path is None or row.valid_mask_path is None:
         raise IdentificationConflictError(missing_raster)
     classes_path, valid_mask_path = Path(row.classes_path), Path(row.valid_mask_path)
@@ -207,7 +207,7 @@ async def export_vector(
     except MissingIdentificationRasterError as exc:
         raise IdentificationConflictError(missing_raster) from exc
     except TimeoutError as exc:
-        raise IdentificationBusyError("分类图正在被其他操作使用", status=SUCCEEDED) from exc
+        raise IdentificationBusyError("分类图已保存，暂时无法读取分类图来导出矢量文件", status=SUCCEEDED) from exc
     except (InvalidIdentificationRasterError, RasterioError, ProjectionError) as exc:
         raise IdentificationInvalidError("分类结果文件无法读取，请查看原识别结果", status=SUCCEEDED,
                                          error_code="ARTIFACT_UNAVAILABLE", actions=["check_result"]) from exc

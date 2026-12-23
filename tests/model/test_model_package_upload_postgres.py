@@ -71,7 +71,7 @@ def test_delete_rejects_unfinished_cleanup_and_referenced_versions_without_losin
         cursor.execute("INSERT INTO model_build_attempts (version_id, stage, container_name) VALUES (%s, 'FAILED', 'cleanup-pending')", (item["version_id"],))
     response = client.delete(f'/api/models/{item["model_id"]}')
     assert response.status_code == 409
-    assert "未清理" in response.json()["message"]
+    assert "还要清理相关任务的临时文件" in response.json()["message"]
     assert response.json()["data"]["versions"] == [{
         "version_id": item["version_id"], "version": "1.0.0", "accounts": [],
         "system_records": [{"record_type": "build_cleanup_pending", "count": 1}],
@@ -84,7 +84,7 @@ def test_delete_rejects_unfinished_cleanup_and_referenced_versions_without_losin
         cursor.execute("INSERT INTO runtime_history VALUES (%s)", (item["version_id"],))
     response = client.delete(f'/api/models/{item["model_id"]}')
     assert response.status_code == 409
-    assert "引用" in response.json()["detail"]
+    assert "仍有记录需要这个模型" in response.json()["detail"]
     assert len(list(store.root.iterdir())) == 1
     with connection.cursor() as cursor:
         cursor.execute("SELECT count(*) FROM model_build_attempts")

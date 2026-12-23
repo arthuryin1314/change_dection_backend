@@ -3,6 +3,7 @@ import hashlib
 import os
 from datetime import datetime, timezone
 from io import BytesIO
+from contextlib import contextmanager
 import json
 from pathlib import Path
 from shutil import copyfile
@@ -96,6 +97,26 @@ def test_missing_saved_area_is_explained_not_500(report_case):
     assert response.status_code == 409
     assert response.headers['content-type'].startswith('application/json')
     assert 'before' in response.text and 'area' in response.text
+
+
+def test_report_explains_a_busy_classification_and_preserves_manual_retry(report_case, monkeypatch):
+    client, _, records, _ = report_case
+
+    @contextmanager
+    def busy(_directory):
+        raise TimeoutError(records['before'].classes_path)
+        yield
+
+    monkeypatch.setattr(change_report, 'classification_result_lock', busy)
+    response = client.get('/api/change-results/history/150/report.pdf')
+
+    assert response.status_code == 409
+    assert response.json()['message'] == '暂时无法读取分类图，报告还没生成。请稍后重试。'
+    assert response.json()['data'] == {
+        'error_code': 'RESOURCE_BUSY', 'status': 'SUCCEEDED', 'missing_items': [],
+        'retryable': True, 'auto_retry': False, 'actions': ['retry'],
+    }
+    assert records['before'].classes_path not in response.text
 
 
 @pytest.mark.parametrize("period", ["before", "after"])

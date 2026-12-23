@@ -17,7 +17,9 @@ from models.images import BoundaryFile, Image
 from schemas.image.upload_id import UploadId, parse_upload_id
 from services.image import storage, upload_sessions
 from services.image.boundary_files import BOUNDARY_FILENAMES
-from services.image.errors import UploadBusyError, WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError
+from services.image.errors import (
+    UPLOAD_NOT_FOUND_MESSAGE, UploadBusyError, WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError,
+)
 from services.resource import cleanup, recovery
 from utils.content_hash import ContentHash
 from utils.gis.geoserver import build_wms_url, publish_geotiff_layer
@@ -188,7 +190,7 @@ async def create_image(
 ):
     boundary_group = _validate_boundary_files(boundary_files, required=True)
     if upload_sessions.load_session(upload_id).get("user_id") != user_id:
-        raise WorkflowNotFoundError("上传会话不存在")
+        raise WorkflowNotFoundError(UPLOAD_NOT_FOUND_MESSAGE)
     if not await try_asset_record_lock(db, upload_id):
         raise UploadBusyError(upload_id)
     with upload_sessions.lock_upload_session(upload_id):
@@ -314,7 +316,7 @@ async def edit_image(
             meta = upload_sessions.load_session(upload_id)
             meta["upload_id"] = upload_id
             if meta.get("user_id") != user_id:
-                raise WorkflowNotFoundError("上传会话不存在")
+                raise WorkflowNotFoundError(UPLOAD_NOT_FOUND_MESSAGE)
             if completed := await upload_sessions.reconcile_upload_result(db, user_id, upload_id, meta, f"edit:{image_id}"):
                 return completed
 
@@ -340,6 +342,9 @@ async def edit_image(
             }
             final_name = image_name or image.image_name
             final_region = region_code or image.region_code
+            if (boundary_group or upload_id) and not final_region:
+                operation = "保存边界文件" if boundary_group else "替换影像文件"
+                raise WorkflowInputError(f"请填写区域代码后再{operation}。", field="regionCode")
             if upload_id and meta:
                 chunk_paths = upload_sessions.require_uploaded_chunks(upload_id, meta["total_chunks"])
                 tif_path, bbox, content_hash = _merge_tif(meta, chunk_paths)
@@ -483,5 +488,5 @@ async def get_image(db, user_id: int, image_id: int, expected_sha256: str | None
     if not image:
         raise WorkflowNotFoundError("影像不存在")
     if expected_sha256 is not None and image.content_sha256 != expected_sha256:
-        raise WorkflowConflictError("历史影像版本已不可用")
+        raise WorkflowConflictError("找不到检测时使用的原图版本，无法预览当时的影像。请返回历史记录查看已有结果。")
     return image

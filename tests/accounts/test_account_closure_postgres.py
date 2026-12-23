@@ -67,7 +67,8 @@ def test_processing_identification_prevents_closure_and_keeps_the_session(closur
     busy = client.delete("/api/users/deleteUser", headers=headers)
     assert busy.status_code == 409
     assert busy.json() == {
-        "code": 409, "message": "单期地物识别任务仍在处理或等待清理，请稍后再注销", "data": {"error_code": "CONFLICT"},
+        "code": 409, "message": "单期地物识别任务还没有完全结束，暂时不能注销账号。请等任务结束后再试。",
+        "data": {"error_code": "CONFLICT"},
     }
     profile = client.get("/api/users/info", headers=headers)
     assert profile.status_code == 200
@@ -298,7 +299,7 @@ def test_identification_worker_cleanup_blocks_until_completed(closure_env):
     asyncio.run(record_failed_job())
     busy = client.delete("/api/users/deleteUser", headers=headers)
     assert busy.status_code == 409
-    assert "等待清理" in busy.json()["message"]
+    assert "单期地物识别任务还没有完全结束" in busy.json()["message"]
     assert client.get("/api/users/info", headers=headers).status_code == 200
 
     asyncio.run(finish_cleanup())
@@ -325,7 +326,7 @@ def test_unresolved_upload_blocks_closure_until_recovery_checks_the_original_ass
     upload_id = asyncio.run(record_commit_without_confirmation())
     busy = client.delete("/api/users/deleteUser", headers=headers)
     assert busy.status_code == 409
-    assert "提交结果待核实" in busy.json()["message"]
+    assert "系统还在确认之前的影像或历史记录操作是否成功" in busy.json()["message"]
     assert client.get("/api/users/info", headers=headers).status_code == 200
 
     asyncio.run(recovery.recover_cleanup_operations(sessions))
@@ -440,7 +441,7 @@ def test_ordinary_cleanup_and_cleanup_created_by_closure_do_not_block_it(closure
         ordinary_id = cleanup.prepare_cleanup("image_delete", user_id, [], [], [], ["retired-layer"], [])
         unresolved = client.delete("/api/users/deleteUser", headers=headers)
         assert unresolved.status_code == 409
-        assert "提交结果待核实" in unresolved.json()["message"]
+        assert "系统还在确认之前的影像或历史记录操作是否成功" in unresolved.json()["message"]
         operation = cleanup.load_operation(ordinary_id)
         operation["status"] = "cleanup_pending"
         cleanup.save_operation(operation)

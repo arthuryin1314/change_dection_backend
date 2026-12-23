@@ -6,7 +6,7 @@ from crud.change import results as crud_results
 from crud.inference import jobs as crud_jobs
 from models.change_results import ChangeRequest, ChangeResult
 from schemas.change.contracts import ChangePeriodProgress
-from schemas.change.errors import IDENTIFICATION_EXECUTION_FAILED
+from schemas.change.errors import IDENTIFICATION_EXECUTION_FAILED, INVALID_CHANGE_AREA
 from schemas.change.status import FAILED, PROCESSING, SUCCEEDED
 from services.change.errors import ChangeResultError
 from services.inference.errors import FAILURE_MESSAGES, inference_failure_message
@@ -247,6 +247,8 @@ async def snapshot_failure_periods(db: AsyncSession, row: ChangeResult, errors: 
 def _serialize_failure(errors: dict | None, periods: dict) -> dict:
     stored = errors or {}
     data = {key: stored[key] for key in ("retryable", "trace_id", "merged_into", "error_code") if key in stored}
+    if stored.get("reason_code") == INVALID_CHANGE_AREA:
+        data["reason_code"] = INVALID_CHANGE_AREA
     if data.get("retryable") is True:
         data.update(actions=["retry"], auto_retry=False)
     legacy = stored.get("periods", {})

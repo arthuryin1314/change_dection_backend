@@ -257,12 +257,12 @@ async def get_history(db: AsyncSession, result_id: str, user_id: int, is_admin: 
             if not all(math.isfinite(value) for value in bounds) or left >= right or bottom >= top:
                 raise ValueError("展示范围无效")
         except (CRSError, CPLE_BaseError, ValueError, TypeError):
-            data["render_error"] = "分类图坐标系或范围无法转换为地图坐标，请检查空间网格信息"
+            data["render_error"] = "系统无法确定分类图在地图上的位置。请联系管理员检查影像的坐标系和范围。"
         else:
             try:
                 readable = await asyncio.to_thread(is_stored_classification_reusable, row)
             except TimeoutError:
-                data["render_error"] = "分类图暂时繁忙，请稍后重试"
+                data["render_error"] = "分类图暂时打不开，请稍后刷新这条记录。"
             else:
                 if readable:
                     data["render_grid"] = {"crs": "EPSG:3857", "bounds": list(bounds)}
@@ -344,7 +344,7 @@ async def resolve_result(
             db, user_id=user_id, image_id=image_id, model_id=model_id,
         )
     except TimeoutError as exc:
-        raise IdentificationBusyError("分类图正在被其他操作使用") from exc
+        raise IdentificationBusyError("暂时无法读取分类图来核对已有识别结果") from exc
     data: dict[str, object] = {"status": resolution.status}
     if resolution.status == FAILED:
         data["failure_detail"] = identification_failure_detail(resolution.reason)
@@ -364,7 +364,7 @@ async def get_result(db: AsyncSession, result_id: str, user_id: int, is_admin: b
         try:
             reusable = await asyncio.to_thread(is_stored_classification_reusable, row)
         except TimeoutError as exc:
-            raise IdentificationBusyError("分类图已保存，正在被其他操作使用", status=SUCCEEDED) from exc
+            raise IdentificationBusyError("分类图已保存，暂时无法读取以查看识别结果", status=SUCCEEDED) from exc
         if not reusable:
             await crud_results.invalidate_succeeded_result(db, result_id, user_id)
             await db.commit()

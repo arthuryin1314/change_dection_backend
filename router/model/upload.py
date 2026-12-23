@@ -3,12 +3,17 @@ from fastapi import HTTPException, Request
 from fastapi.routing import APIRoute
 
 from schemas.model.contracts import ModelUploadFormError
-from services.model.packages import InvalidModelPackage, ModelPackageTooLarge, PackageLimits
+from services.model.packages import InvalidModelPackage, ModelPackageTooLarge, PackageLimits, format_package_size
 from services.model.registry import ModelConflict, ModelNotFound, ModelTypeMismatch
 from utils.web.response import error_response
 
 
-UPLOAD_BODY_LIMIT = PackageLimits().archive_bytes + 1024 * 1024
+MODEL_ARCHIVE_LIMIT = PackageLimits().archive_bytes
+UPLOAD_BODY_LIMIT = MODEL_ARCHIVE_LIMIT + 1024 * 1024
+UPLOAD_BODY_TOO_LARGE = (
+    f"本次上传的数据超过 {format_package_size(UPLOAD_BODY_LIMIT)}。请将 ZIP 缩小到 "
+    f"{format_package_size(MODEL_ARCHIVE_LIMIT)} 以内后重新上传。"
+)
 
 
 class ModelRoute(APIRoute):
@@ -25,7 +30,7 @@ class ModelRoute(APIRoute):
             except ModelConflict as exc:
                 raise HTTPException(409, str(exc)) from exc
             except ModelPackageTooLarge as exc:
-                return error_response(413, f"{exc}，请调整后重新打包上传", {
+                return error_response(413, str(exc), {
                     "error_code": "UPLOAD_TOO_LARGE", "field": "file",
                 })
             except ModelUploadFormError as exc:
@@ -56,7 +61,7 @@ def _bound_upload(request: Request) -> Request:
         if size < 0:
             raise HTTPException(400, "无效 Content-Length")
         if size > UPLOAD_BODY_LIMIT:
-            raise HTTPException(413, "上传请求大小超限")
+            raise HTTPException(413, UPLOAD_BODY_TOO_LARGE)
     received = 0
 
     async def receive():
@@ -65,7 +70,7 @@ def _bound_upload(request: Request) -> Request:
         if message["type"] == "http.request":
             received += len(message["body"])
             if received > UPLOAD_BODY_LIMIT:
-                raise HTTPException(413, "上传请求大小超限")
+                raise HTTPException(413, UPLOAD_BODY_TOO_LARGE)
         return message
 
     return Request(request.scope, receive=receive)

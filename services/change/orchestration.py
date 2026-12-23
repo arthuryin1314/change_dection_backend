@@ -23,11 +23,14 @@ from schemas.change.errors import (
     IDENTIFICATION_EXECUTION_FAILED,
     IDENTIFICATION_RESULT_BUSY,
     INPUT_VERSION_UNAVAILABLE,
+    INVALID_CHANGE_AREA,
 )
 from services.change.artifacts import remove_change_artifacts, write_change_artifacts
 from services.change.storage import artifact_root, snapshot_root
 from schemas.change.versions import CALCULATION_VERSION, GRID_POLICY_VERSION
 from services.change.transition_matrix import (
+    CLASSIFICATION_BUSY_MESSAGE,
+    InvalidTransitionAreaError,
     TransitionMatrixError,
     compute_transition_matrix_m2,
 )
@@ -507,30 +510,35 @@ async def run_change_orchestration(result_id: int, user_id: int, owner: str) -> 
             user_id,
             owner,
             error_code=IDENTIFICATION_RESULT_BUSY,
-            message="分类图正在被其他操作使用，已保存的结果仍可查询。请稍后手动重试。",
+            message=CLASSIFICATION_BUSY_MESSAGE,
             error_data={"retryable": True},
             http_status=409,
         )
     except TransitionMatrixError as exc:
+        if exc.public_message is not None:
+            logger.warning("变化面积统计无法完成 result_id=%s code=%s", result_id, exc.error_code, exc_info=exc)
         await _mark_failure(
             result_id,
             user_id,
             owner,
             error_code=exc.error_code,
-            message=str(exc),
+            message=exc.public_message or str(exc),
             error_data={"retryable": exc.error_code == IDENTIFICATION_RESULT_BUSY},
             http_status=409 if exc.error_code == IDENTIFICATION_RESULT_BUSY else 422,
         )
-    except Exception:
+    except Exception as exc:
         trace_id = uuid4().hex
         logger.exception("变化分析后台编排失败 trace_id=%s result_id=%s", trace_id, result_id)
+        error_data = {"retryable": True, "trace_id": trace_id}
+        if isinstance(exc, InvalidTransitionAreaError):
+            error_data["reason_code"] = INVALID_CHANGE_AREA
         await _mark_failure(
             result_id,
             user_id,
             owner,
             error_code=CHANGE_RESULT_FAILED,
             message=INTERNAL_ERROR_MESSAGE,
-            error_data={"retryable": True, "trace_id": trace_id},
+            error_data=error_data,
             http_status=500,
         )
     finally:

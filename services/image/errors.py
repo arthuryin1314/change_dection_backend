@@ -1,3 +1,6 @@
+UPLOAD_NOT_FOUND_MESSAGE = "找不到上次的上传记录，请重新选择原文件上传。"
+
+
 class WorkflowError(Exception):
     def __init__(self, message: str, **data):
         super().__init__(message)

@@ -162,7 +162,7 @@ async def build_change_report(db, result_id, user_id, unit):
                     )
             except TimeoutError as exc:
                 raise ReportError(
-                    409, "分类图正在被其他操作使用，请稍后重新打开报告。系统不会自动重试这一步。",
+                    409, "暂时无法读取分类图，报告还没生成。请稍后重试。",
                     error_code="RESOURCE_BUSY", status=SUCCEEDED, retryable=True, auto_retry=False, actions=["retry"],
                 ) from exc
             except (OSError, RasterioError, ValueError):
