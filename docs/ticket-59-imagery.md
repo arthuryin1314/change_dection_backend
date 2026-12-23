@@ -1,0 +1,97 @@
+# #59 影像、分类对比与报告基线复跑
+
+验收结论见 [#59 验收记录](ticket-59-acceptance.md)。以下入口使用后端仓库根目录，证据写入独立的 `.tmp/issue59/imagery`。正式计时在详细计时开关对照结束后串行执行。重新采集时使用新的输出名和业务验收目录，并保留首次失败记录。
+
+## 固定只读输入
+
+研究区 `2024_cut.tif` 和 `2025_cut.tif` 尺寸分别为 21,141 × 22,649 和 26,426 × 28,311，字节数为 1,445,073,721 和 2,261,866,770。两图的 EPSG:4528 栅格分别使用约 1 米、0.8 米像元。保留原图旁置 `.ovr`，分类 `classes.tif` 搭配同目录的 `valid_mask.tif`。旧证据的文件 SHA、来源模型和原图身份可按 [Spec 17 影像清单](../evidence/spec-17/system-acceptance/fullsize.json) 和 [真实网格不匹配记录](issue-9-real-grid-mismatch-evidence.md) 追溯。2025 分类的只读验收副本来自本机旧网格基准，按本轮清单中的摘要定位。
+
+现存 2023 数据是洱海 Landsat 8，EPSG:32647。单独登记 B4 和 QA 文件。清单中的 QA `valid_pixels` 是该 QA 栅格的 GDAL 有效数据区计数。QA 位值涉及的云、阴影和质量标记要按 Landsat 规则另行解码。三期共享测试另有可复跑的构造输入。
+
+```powershell
+$py = 'E:/anaconda3/envs/change-detection-web/python.exe'
+$out = '.tmp/issue59/imagery'
+$originals = 'E:/change_detection/数据/研究区影像.zip/研究区影像'
+$landsat = 'E:/change_detection/数据/局科研数据/test/erhai20230601/LC08_L2SP_131042_20230601_20230607_02_T1'
+$classification = '.tmp/p0-49-1797776805823'
+$binary = '.tmp/ticket74-crs/history-result.tif'
+New-Item -ItemType Directory -Force $out | Out-Null
+& $py -X utf8 -m tests.benchmark.imagery inventory `
+  --raster "2023-erhai-band4=${landsat}_SR_B4.TIF" `
+  --raster "2023-erhai-qa=${landsat}_QA_PIXEL.TIF" `
+  --raster "2024-original=$originals/2024_cut.tif" --raster "2025-original=$originals/2025_cut.tif" `
+  --raster "2024-classification=$classification/before/classes.tif" `
+  --raster "2025-classification=$classification/after/classes.tif" `
+  --binary-mask "2024-valid=$classification/before/valid_mask.tif" `
+  --binary-mask "2025-valid=$classification/after/valid_mask.tif" `
+  --raster "lcd-net-binary=$binary" --output "$out/input-inventory.json"
+```
+
+记录 `--binary-mask` 的 0／1 像素数及离群值。读取原图时使用 Rasterio/GDAL 的有效数据区。原图清单中的摘要和 GDAL 掩膜读取时长用于确认输入和读取条件，不用于推定上传网络速度。
+
+## 读取、对齐、矩阵和转移图
+
+先将 2025 分类和其有效掩膜以冻结版最近邻像元中心规则对齐到 2024 分类网格，使用该派生副本测同网格直接读取。原始类别和掩膜摘要、写出摘要、分析网格和准备耗时单独记录。异网格使用未经预处理的两期真实分类成果。`pair` 输出源图摘要、矩阵面积、变化像素数、分析网格、文件锁、栅格打开和读取、矩阵累计、转移图绘制以及独立产物摘要。计时中 `alignment` 包含其内部的读取，两项时间有重叠。`source_read` 是 Rasterio `read` 调用的墙钟时间，包含读取、解压和缓存影响。输出包含 GDAL 缓存配置，系统文件缓存保留当场状态。准备副本、摘要和产物校验单独发生在阶段计时外。
+
+```powershell
+& $py -X utf8 -m tests.benchmark.imagery prepare-direct --reference "$classification/before" `
+  --source "$classification/after" --aligned "$out/2025-on-2024-grid" --output "$out/direct-input.json"
+& $py -X utf8 -m tests.benchmark.imagery pair --before "$classification/before" --after "$out/2025-on-2024-grid" `
+  --artifacts "$out/direct-artifacts" --output "$out/direct-pair.json"
+& $py -X utf8 -m tests.benchmark.imagery pair --before "$classification/before" --after "$classification/after" `
+  --artifacts "$out/warped-artifacts" --output "$out/warped-pair.json"
+& $py -X utf8 -m tests.benchmark.imagery exports --pair-evidence "$out/warped-pair.json" `
+  --artifacts "$out/warped-artifacts" --downloads "$out/warped-downloads" --zip --vector `
+  --output "$out/warped-exports.json"
+```
+
+`exports` 核对输入制图成果摘要，记录现有全图 ZIP 打包及 GeoPackage 生成耗时，再核对 ZIP 成员和 CRC、矢量要素数及文件摘要。它计量本地服务计算。HTTP 首字节和下载完成另行登记。需要区分矢量与打包资源时，可分别指定 `--zip` 或 `--vector` 并使用不同输出目录。GeoPackage 所需空间和时间随图斑数量变化。
+
+## 真实浏览器的两类 PDF 和两个账号的干扰
+
+使用已构建的冻结前端 `dist/`、Chrome、Playwright 和 PostgreSQL 隔离验证入口。服务启动时给两个普通用户分别登记只读原图路径及各自的分类成果副本，导入此前测过的制图成果并给第一个账号登记 LCD-Net 1.1.0 的已核验二值结果。制图阶段通过旧前端提交新任务，老版本复用这两期已有分类。新 PDF 请求由旧后端实际渲染，原图、概览图、分类和二值文件均参加读取。两类 PDF 的旧任务身份是隔离记录，已有栅格的来源以输入摘要及旧证据为准。
+
+```powershell
+$frontend = (Resolve-Path '../change_detection').Path
+$run = (Resolve-Path $out).Path
+$config = [ordered]@{
+  frontend = $frontend
+  port = 5259
+  output = "$run/browser-whole-01"
+  pair_evidence = "$run/warped-pair.json"
+  originals = @("$originals/2024_cut.tif", "$originals/2025_cut.tif")
+  classification_dirs = @((Resolve-Path "$classification/before").Path, (Resolve-Path "$classification/after").Path)
+  maps = $true
+  downloads = $false
+  binary = @{
+    path = (Resolve-Path $binary).Path
+    sha256 = 'b18ab4ac7aa0092259f3a4e5f0a229fe618ad5aa5c12966a174265baef45e785'
+    model = 'LCD-Net'
+    version = '1.1.0'
+    valid_pixels = 478778711
+    changed_pixels = 4762970
+  }
+}
+$env:A2_IMAGERY_CONFIG = "$run/browser-config.json"
+$config | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 $env:A2_IMAGERY_CONFIG
+& $py -X utf8 scripts/verify_torch_free_backend.py --level postgres tests/benchmark/imagery_browser.py -q -s
+```
+
+有 `psutil` 的监测解释器可在配置中用 `resource_python` 指定。若本轮还测浏览器导出，设 `downloads = $true`，脚本记录当前与历史 ZIP、历史 GeoPackage 的交互和 HTTP 首字节，下载后核对 ZIP 成员和 CRC 以及矢量格式。
+
+以 `.tmp/issue59/imagery/browser-whole-01/browser.json` 为浏览器原始记录，`server.jsonl` 为已对齐的请求 ID 和锁记录。两个文件保留报告等待、关闭、重新打开、预览与导出终点。浏览器下载的文件由 `pypdf` 读取正文核实。`coactivity.json` 摘出后端报告实际完成的排版调用，以及查询或渲染请求是否落入重操作的服务端时间窗。乙在报告期间从实际历史页面查看本人列表，并在该浏览器中查询当前用户的任务状态。另测甲制图期间乙读取自己的已发布图，以及甲在单独会话读取制图实际使用的同一份已发布分类。已有图的开始时间是点击历史记录，点击分类标签另记。若收到错误、超时、错号或未形成重叠，保留原首轮、HTTP 状态和截图。页面底图外部请求使用隔离配置，不计地图发布性能。
+
+## 2023、2024、2025 构造共享业务样例
+
+```powershell
+$env:A2_IMAGERY_SHARED_OUTPUT = (Join-Path (Resolve-Path $out).Path 'constructed-three-periods.json')
+& $py -X utf8 scripts/verify_torch_free_backend.py --level postgres tests/benchmark/imagery_shared_period.py -q -s
+```
+
+三期小图与模型推理边界均为构造数据，使用真实鉴权、变更提交、Worker 作业队列、成果计算和状态查询。相同账号、模型版本和 2024 原始文件先后用于 2023→2024、2024→2025 两次新提交。用已返回的两期资源、识别结果 ID 和 `CREATED`／`REUSED` 状态验证共享。账号和数据随隔离库及临时目录清理。原图身份、阶段响应和关联结果保留在 JSON 中。
+
+## 工具验证
+
+2026-12-23 的 5 项定点测试覆盖只读清单、空间维度、0/1 掩膜、同网格及异网格矩阵、转移编码、ZIP 成员与矢量文件、保留类别和掩膜的最近邻预对齐。构造三期另执行一次隔离 PostgreSQL 真 HTTP 测试。两次请求分别新建和复用同一个 2024 分类成果，模型与版本 ID 一致。证据为 `.tmp/issue59/imagery/constructed-three-periods.json`。
+
+Chrome 小图烟测第二轮通过，首次生成分类 PDF、等待后关闭重开以及二值 PDF 都真实排版、预览、下载且文档可读。关闭重开触发两次分类 PDF 排版。历史 ZIP 的三个成员和 CRC、GeoPackage 的多边形图层均核验通过。乙的两次请求均未落入小图 PDF 的重阶段时间窗。大图并行结论须查正式记录。烟测证据为 `.tmp/issue59/imagery/browser-smoke-02/`。
