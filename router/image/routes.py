@@ -1,4 +1,3 @@
-import logging
 from pathlib import Path
 from typing import NoReturn, Optional
 
@@ -23,26 +22,31 @@ from schemas.image.contracts import (
     UploadSessionRequest,
     UploadSessionResponse,
 )
-from schemas.image.upload_id import parse_upload_id
+from schemas.image.upload_id import UploadIdError, parse_upload_id
 from services.image import lifecycle, upload_sessions
-from services.image.errors import WorkflowConflictError, WorkflowNotFoundError
+from services.image.errors import WorkflowConflictError, WorkflowError, WorkflowNotFoundError
+from utils.date_parser import CaptureDateError
 from utils.security.get_user_by_token import get_current_user
 from utils.web.response import success_response
 
 
 router = APIRouter(prefix="/api/images", tags=["images"])
-logger = logging.getLogger(__name__)
 
 
-def _raise_http_error(exc: Exception) -> NoReturn:
+def _raise_http_error(exc: WorkflowError | UploadIdError | CaptureDateError) -> NoReturn:
     if isinstance(exc, WorkflowNotFoundError):
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-    if isinstance(exc, WorkflowConflictError):
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
-    if isinstance(exc, ValueError):
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    logger.exception("影像工作流执行失败")
-    raise HTTPException(status_code=500, detail="影像处理失败，请稍后重试") from exc
+        status_code = 404
+    elif isinstance(exc, WorkflowConflictError):
+        status_code = 409
+    else:
+        status_code = 422
+    if isinstance(exc, UploadIdError):
+        data = {"field": "uploadId"}
+    elif isinstance(exc, CaptureDateError):
+        data = {"field": "captureDate"}
+    else:
+        data = exc.data
+    raise HTTPException(status_code, detail={"message": str(exc), "data": data}) from exc
 
 
 def _session_data(session: dict) -> dict:
@@ -96,7 +100,7 @@ async def begin_upload(
             total_chunks=payload.total_chunks,
             file_hash=payload.file_hash,
         )
-    except Exception as exc:
+    except WorkflowError as exc:
         _raise_http_error(exc)
     return success_response(message="上传会话已就绪", data=_session_data(session))
 
@@ -119,7 +123,7 @@ async def upload_chunk_part(
             chunk_index,
             chunk.file,
         )
-    except Exception as exc:
+    except (WorkflowError, UploadIdError) as exc:
         _raise_http_error(exc)
     return success_response(message="分片上传成功", data=_session_data(session))
 
@@ -143,7 +147,7 @@ async def create_image(
             form.region_code,
             [(item.filename or "", item.file) for item in form.boundary_files],
         )
-    except Exception as exc:
+    except (WorkflowError, UploadIdError, CaptureDateError) as exc:
         _raise_http_error(exc)
     return success_response(message="影像创建成功", data=_image_data(image))
 
@@ -156,17 +160,7 @@ async def query_images(
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
-    try:
-        items, total = await crud_images.query_images(
-            db,
-            current_user.id,
-            page,
-            page_size,
-            keyword,
-        )
-    except Exception as exc:
-        logger.exception("获取影像目录失败")
-        raise HTTPException(status_code=500, detail="获取影像目录失败，请稍后重试") from exc
+    items, total = await crud_images.query_images(db, current_user.id, page, page_size, keyword)
     data = ImagePageData(
         items=[_serialize_image(image) for image in items],
         total=total,
@@ -202,7 +196,7 @@ async def edit_image(
             if form.boundary_files
             else None,
         )
-    except Exception as exc:
+    except (WorkflowError, UploadIdError, CaptureDateError) as exc:
         _raise_http_error(exc)
     return success_response(message="影像编辑成功", data=_image_data(image))
 
@@ -229,7 +223,7 @@ async def delete_image(
 ):
     try:
         deleted = await lifecycle.delete_image(db, current_user.id, image_id)
-    except Exception as exc:
+    except WorkflowError as exc:
         _raise_http_error(exc)
     if not deleted:
         raise HTTPException(status_code=404, detail="影像不存在")

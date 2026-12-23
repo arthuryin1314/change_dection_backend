@@ -110,7 +110,10 @@ def test_migration_releases_finished_legacy_identifications_and_keeps_other_vers
     deleted = env.client.delete(deletable_path)
     assert deleted.status_code == 200, deleted.text
     original = env.client.get(completed_path).json()["data"]
-    assert (original["task_status"], original["failure"], original["failure_detail"]) == ("TIMEOUT", failure, detail)
+    message = "识别用时过长，请稍后重试"
+    assert (original["task_status"], original["failure"], original["failure_detail"]) == (
+        "TIMEOUT", {"code": "TIMEOUT", "message": message}, message,
+    )
     assert env.client.get(f"/api/identification-results/history/{completed}").status_code == 404
     env.user.id = other
     assert env.client.get(completed_path).status_code == 404

@@ -184,7 +184,7 @@ def test_reset_requires_a_current_grant_for_the_same_number_and_enforces_new_pas
     for invalid in ("Ab123", "ab" + "1" * 19, "NoNumbers", "12345678"):
         failed = client.put(RESET, json={**payload, "password": invalid})
         assert failed.status_code == 422
-        assert failed.json()["data"] is None
+        assert failed.json()["data"] == {"error_code": "INVALID_FIELD", "field": "password"}
     assert client.put(RESET, json={**payload, "password": "ABC12!"}).status_code == 200
 
 
@@ -463,7 +463,8 @@ def test_failed_grant_issuance_leaves_no_authorization_and_cannot_reuse_consumed
 
     failed = client.post(f"{RESET}/verify", json=code_input)
     assert failed.status_code == 500
-    assert failed.json()["data"] == {"error_code": "reapply"}
+    assert failed.json()["data"]["error_code"] == "reapply"
+    assert failed.json()["data"]["trace_id"] in caplog.text
     observed = failed.text + caplog.text + capsys.readouterr().out
     for secret in (PASSWORD, CODE, code_input["request_id"]):
         assert secret not in observed
@@ -492,7 +493,8 @@ def test_failed_password_save_leaves_old_session_and_grant_valid(account_databas
 
     failed = client.put(RESET, json=payload)
     assert failed.status_code == 500
-    assert failed.json()["data"] is None
+    assert failed.json()["data"]["error_code"] == "INTERNAL_ERROR"
+    assert failed.json()["data"]["trace_id"] in caplog.text
     assert client.get("/api/users/info", headers=authorization(old)).status_code == 200
     assert login(client, VERIFIED_PHONE)["userInfo"] == old["userInfo"]
     assert client.post("/api/users/login", json={"telNum": VERIFIED_PHONE, "password": NEW_PASSWORD}).status_code == 400

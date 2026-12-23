@@ -5,6 +5,7 @@ import logging
 import shutil
 from contextlib import suppress
 from datetime import datetime, timezone
+from uuid import uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -30,6 +31,7 @@ from services.change.transition_matrix import (
     TransitionMatrixError,
     compute_transition_matrix_m2,
 )
+from utils.web.errors import INTERNAL_ERROR_MESSAGE
 
 
 logger = logging.getLogger(__name__)
@@ -489,13 +491,14 @@ async def run_change_orchestration(result_id: int, user_id: int, owner: str) -> 
             http_status=422,
         )
     except (FileNotFoundError, InputVersionError, change_crud.ClassificationSourceUnavailable) as exc:
+        logger.warning("变化分析的数据版本不可用 result_id=%s", result_id, exc_info=exc)
         await _mark_failure(
             result_id,
             user_id,
             owner,
             error_code=INPUT_VERSION_UNAVAILABLE,
             message="任务提交时的输入版本已不可用",
-            error_data={"reason": str(exc), "retryable": False},
+            error_data={"retryable": False},
             http_status=409,
         )
     except TimeoutError:
@@ -504,7 +507,7 @@ async def run_change_orchestration(result_id: int, user_id: int, owner: str) -> 
             user_id,
             owner,
             error_code=IDENTIFICATION_RESULT_BUSY,
-            message="识别结果正在使用，请稍后重试",
+            message="分类图正在被其他操作使用，已保存的结果仍可查询。请稍后手动重试。",
             error_data={"retryable": True},
             http_status=409,
         )
@@ -519,14 +522,15 @@ async def run_change_orchestration(result_id: int, user_id: int, owner: str) -> 
             http_status=409 if exc.error_code == IDENTIFICATION_RESULT_BUSY else 422,
         )
     except Exception:
-        logger.exception("变化分析后台编排失败: result_id=%s", result_id)
+        trace_id = uuid4().hex
+        logger.exception("变化分析后台编排失败 trace_id=%s result_id=%s", trace_id, result_id)
         await _mark_failure(
             result_id,
             user_id,
             owner,
             error_code=CHANGE_RESULT_FAILED,
-            message="变化分析执行失败",
-            error_data={"retryable": True},
+            message=INTERNAL_ERROR_MESSAGE,
+            error_data={"retryable": True, "trace_id": trace_id},
             http_status=500,
         )
     finally:

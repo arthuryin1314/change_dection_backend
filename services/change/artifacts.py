@@ -20,6 +20,7 @@ from schemas.model.classification import (
     CLASS_NAMES,
 )
 from services.change.errors import ChangeResultError
+from schemas.change.status import SUCCEEDED
 from services.change.storage import resolve_artifact_file
 from utils.gis.classification_render import CLASS_COLORS
 from utils.gis.classification_result_lock import classification_result_lock
@@ -82,11 +83,12 @@ _TRANSITION_COLORS = {
 def resolve_saved_artifact(result_id: int, metadata, kind: str) -> Path:
     filename, _ = ARTIFACT_FILES[kind]
     item = metadata.get(kind) if isinstance(metadata, dict) else None
-    if not isinstance(item, dict) or item.get("filename") != filename:
-        raise ChangeResultError(404, "变化结果 artifact 不存在")
-    path = resolve_artifact_file(result_id, filename)
+    path = resolve_artifact_file(result_id, filename) if isinstance(item, dict) and item.get("filename") == filename else None
     if path is None:
-        raise ChangeResultError(404, "变化结果 artifact 文件不存在")
+        raise ChangeResultError(404, "找不到所选成果，请返回任务结果查看可用文件", {
+            "error_code": "ARTIFACT_UNAVAILABLE", "status": SUCCEEDED, "result_id": result_id,
+            "missing_items": [filename], "actions": ["check_result"],
+        })
     return path
 
 

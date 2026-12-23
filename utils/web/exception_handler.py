@@ -1,6 +1,6 @@
-from fastapi import HTTPException
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from starlette.exceptions import HTTPException
 from utils.web.errors import InferenceUnavailableError
 from utils.web.response import api_response
 

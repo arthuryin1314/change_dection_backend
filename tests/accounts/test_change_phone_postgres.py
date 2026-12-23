@@ -183,7 +183,8 @@ def test_change_phone_write_failure_rolls_back_and_requires_a_new_code(account_d
     path = "/api/users/changePhone"
     failed = client.put(path, headers=headers, json=payload)
     assert failed.status_code == 500
-    assert failed.json()["data"] == {"error_code": "reapply"}
+    assert failed.json()["data"]["error_code"] == "reapply"
+    assert failed.json()["data"]["trace_id"]
     assert binding(sessions, user_id) == before
     assert asyncio.run(_sms_status(sessions, payload["request_id"])) == "consumed"
     assert login(client, old_phone)["userInfo"] == {**original["userInfo"], "phone_verified": True}

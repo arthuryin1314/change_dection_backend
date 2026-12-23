@@ -2,6 +2,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.db_config import get_db
@@ -62,7 +64,10 @@ async def upload_model(request: Request, db: Database, store: Annotated[ModelAss
     # Manually parse after admin dependency resolution; unauthorized callers do
     # not make the multipart parser consume or spool their model assets.
     async with request.form(max_files=1, max_fields=4, max_part_size=64 * 1024) as form:
-        upload = ModelUploadForm.parse(form)
+        try:
+            upload = ModelUploadForm.parse(form)
+        except ValidationError as exc:
+            raise RequestValidationError(exc.errors()) from exc
         version = await registry.receive_uploaded_model(
             db, upload.file.file, store, model_id=upload.model_id, metadata=upload.metadata,
         )

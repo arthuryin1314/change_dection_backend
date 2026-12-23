@@ -17,7 +17,9 @@ from schemas.model.manifest import ModelManifest, package_path
 
 
 class InvalidModelPackage(ValueError):
-    pass
+    def __init__(self, message: str, *, missing_items: list[str] | None = None):
+        super().__init__(message)
+        self.missing_items = missing_items
 
 
 class ModelPackageTooLarge(InvalidModelPackage):
@@ -117,7 +119,7 @@ def _parse_package(source: BinaryIO, limits: PackageLimits, temporary: Temporary
     tail = source.read(65557)
     offset = tail.rfind(b"PK\x05\x06")
     if offset < 0 or len(tail) - offset < 22:
-        raise InvalidModelPackage("ZIP 中央目录不存在")
+        raise InvalidModelPackage("无法读取 ZIP 模型包，请重新打包后上传")
     # ZipFile accepts ZIP64's adjacent locator even when ordinary EOCD fields
     # are not sentinels. Check at its absolute position: a maximum-length ZIP
     # comment can push the locator outside the tail buffer read above.
@@ -189,12 +191,14 @@ def _parse_package(source: BinaryIO, limits: PackageLimits, temporary: Temporary
                 sizes[name] = size
     except (BadZipFile, NotImplementedError, RuntimeError, EOFError, zlib.error) as exc:
         raise InvalidModelPackage("无效或不支持的 ZIP 模型包") from exc
-    if "manifest.yml" not in contents or "environment.yml" not in contents:
-        raise InvalidModelPackage("模型包必须包含 manifest.yml 和 environment.yml")
+    missing = sorted({"manifest.yml", "environment.yml"} - contents.keys())
+    if missing:
+        raise InvalidModelPackage("模型包缺少文件，请补齐后重新打包上传", missing_items=missing)
     manifest = _manifest(contents["manifest.yml"].read_bytes())
     entry = manifest.entrypoint.split(":")[0].replace(".", "/") + ".py"
-    if entry not in contents:
-        raise InvalidModelPackage("统一入口源码不存在")
+    missing = sorted({entry, *manifest.weights, *manifest.configs} - contents.keys())
+    if missing:
+        raise InvalidModelPackage("模型包缺少文件，请补齐后重新打包上传", missing_items=missing)
     assets = []
     for path, source_file in contents.items():
         suffix = PurePosixPath(path).suffix.lower()
@@ -211,8 +215,6 @@ def _parse_package(source: BinaryIO, limits: PackageLimits, temporary: Temporary
         else:
             raise InvalidModelPackage("包内包含不允许的文件类型或未声明资产")
         assets.append(PackageAsset(path, hashes[path], source_file, sizes[path], kind))
-    if not set(manifest.weights + manifest.configs).issubset(contents):
-        raise InvalidModelPackage("manifest 引用的权重或配置文件不存在")
     indexed_assets = {asset.path: asset for asset in assets}
     if any(indexed_assets[path].kind != "weight" or indexed_assets[path].size == 0 for path in manifest.weights):
         raise InvalidModelPackage("weights 必须引用非空权重文件，不能引用包元数据")

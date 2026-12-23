@@ -114,19 +114,21 @@ def test_save_upload_chunk_rejects_an_out_of_range_index(tmp_path, monkeypatch):
         file_hash="e8dc4081b13434b45189a720b77b6818",
     )
 
-    with pytest.raises(upload_sessions.WorkflowInputError, match="chunkIndex"):
+    with pytest.raises(upload_sessions.WorkflowInputError) as index_error:
         asyncio.run(
             upload_sessions.save_upload_chunk(
                 7, session["upload_id"], 2, BytesIO(b"abcd")
             )
         )
 
-    with pytest.raises(upload_sessions.WorkflowInputError, match="分片大小"):
+    assert index_error.value.data["field"] == "chunk_index"
+    with pytest.raises(upload_sessions.WorkflowInputError) as size_error:
         asyncio.run(
             upload_sessions.save_upload_chunk(
                 7, session["upload_id"], 0, BytesIO(b"abc")
             )
         )
+    assert size_error.value.data["field"] == "chunk"
 
 
 def test_cleanup_expired_tmp_uploads_removes_stale_sessions(tmp_path, monkeypatch):

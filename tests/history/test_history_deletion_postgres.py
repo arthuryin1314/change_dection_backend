@@ -266,7 +266,8 @@ def test_deferred_commit_failure_preserves_rows_references_and_files(deletion_en
     response = client.post(f"{IDENTIFICATION_HISTORY}/delete-confirm", headers=_auth(owner.id), json=confirmation)
 
     assert response.status_code == 500
-    assert response.json()["data"] is None
+    assert response.json()["data"]["error_code"] == "INTERNAL_ERROR"
+    assert response.json()["data"]["trace_id"]
     assert {path: path.read_bytes() for path in files} == files
     assert not list(cleanup.OPERATION_DIR.glob("*.json"))
     asyncio.run(_recover_history_cleanup())
@@ -303,7 +304,8 @@ def test_identification_cleanup_checks_lost_commit_receipt_before_removing_files
         if driver_error:
             response = client.post(f"{IDENTIFICATION_HISTORY}/delete-confirm", headers=_auth(owner.id), json=confirmation)
             assert response.status_code == 500
-            assert response.json()["data"] is None
+            assert response.json()["data"]["error_code"] == "INTERNAL_ERROR"
+            assert response.json()["data"]["trace_id"]
         else:
             with pytest.raises(OSError, match="模拟删除事务提交回执丢失"):
                 client.post(f"{IDENTIFICATION_HISTORY}/delete-confirm", headers=_auth(owner.id), json=confirmation)

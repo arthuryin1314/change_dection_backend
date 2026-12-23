@@ -9,6 +9,10 @@ from rasterio.io import MemoryFile
 from rasterio.warp import transform_bounds
 
 
+class MissingRasterCrsError(ValueError):
+    pass
+
+
 @contextmanager
 def virtual_tif_from_chunks(chunk_paths: Sequence[Path]) -> Iterator[str]:
     """Expose the ordered files as one read-only GDAL raster without merging them on disk."""
@@ -31,7 +35,7 @@ def get_tif_bbox_wgs84(tif_path: Path | str) -> list[float]:
         bounds = dataset.bounds
         crs = dataset.crs
         if crs is None:
-            raise RuntimeError(f"TIF 文件缺少坐标系信息: {tif_path}")
+            raise MissingRasterCrsError(f"TIF 文件缺少坐标系信息: {tif_path}")
         if crs.to_epsg() != 4326:
             bounds = transform_bounds(crs, CRS.from_epsg(4326), *bounds)
         return [round(coordinate, 6) for coordinate in bounds]

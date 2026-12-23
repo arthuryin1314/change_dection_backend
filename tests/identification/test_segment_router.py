@@ -80,7 +80,8 @@ def test_segment_maps_queued_raster_read_failure_to_500(queued_result):
     queued_result.wait.return_value.classes_path.unlink()
     response = _make_client(queued_result).post("/api/segment", json=_payload())
     assert response.status_code == 500
-    assert response.json()["detail"] == "地物识别失败，请稍后重试"
+    assert response.json()["message"] == "服务器出现问题，请联系开发人员"
+    assert response.json()["data"]["error_code"] == "INTERNAL_ERROR"
 
 
 @pytest.mark.parametrize(("error", "status", "detail"), [

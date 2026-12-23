@@ -32,11 +32,12 @@ router = APIRouter(prefix="/api/change-results", tags=["change-results"])
 
 
 def _http_error(exc: ChangeResultError) -> HTTPException:
-    return HTTPException(status_code=exc.status, detail=str(exc))
+    detail = {"message": str(exc), "data": exc.data} if exc.data is not None else str(exc)
+    return HTTPException(status_code=exc.status, detail=detail)
 
 
 def _error_response(exc: ChangeResultError):
-    if exc.data is None:
+    if exc.data is None or exc.status >= 500:
         raise _http_error(exc) from exc
     return api_response(exc.status, str(exc), exc.data)
 
@@ -80,7 +81,7 @@ async def get_change_history_report(
     try:
         content = await report.build_change_report(db, result_id, current_user.id, unit)
     except report.ReportError as exc:
-        return api_response(exc.status, exc.message, {"missing_items": exc.missing_items})
+        return api_response(exc.status, exc.message, exc.data)
     return Response(content=content, media_type="application/pdf", headers={"Cache-Control": "no-store"})
 
 

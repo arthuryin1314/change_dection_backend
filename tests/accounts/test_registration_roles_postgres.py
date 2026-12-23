@@ -36,7 +36,7 @@ def test_legacy_registration_without_sms_cannot_create_an_account(registration_e
     for fields in ({}, {"request_id": uuid4().hex}, {"code": CODE}):
         registration = client.post("/api/users/register", json={**payload, **fields})
         assert registration.status_code == 422
-        assert registration.json()["data"] is None
+        assert registration.json()["data"]["field"] == ("code" if "request_id" in fields else "request_id")
     login = client.post("/api/users/login", json={"telNum": phone, "password": PASSWORD})
     assert login.status_code == 400
 
@@ -95,7 +95,7 @@ def test_registration_validates_name_phone_and_role_before_using_the_code(regist
     for invalid in ({"name": " "}, {"name": "字" * 51}, {"telNum": "1390000008１"}, {"is_admin": "true"}):
         denied = client.post("/api/users/register", json={**payload, **invalid})
         assert denied.status_code == 422
-        assert denied.json()["data"] is None
+        assert denied.json()["data"]["field"] == next(iter(invalid))
     assert [action for action, _ in client.app.state.pnvs.calls] == ["SendSmsVerifyCode"]
     assert client.post("/api/users/register", json=payload).status_code == 200
 
@@ -182,9 +182,7 @@ def test_registration_conflicts_preserve_existing_owners(registration_env):
 
 
 def test_consumption_survives_a_deferred_registration_rollback(account_database, monkeypatch, capsys, caplog):
-    from utils.web import exception
-
-    monkeypatch.setattr(exception, "DEBUG_MODE", True)
+    monkeypatch.setenv("DEBUG", "true")
     client, _, _, sessions = account_database
     phone = "13900000081"
     original = login(client, "13900000071")
@@ -204,8 +202,9 @@ def test_consumption_survives_a_deferred_registration_rollback(account_database,
 
     rejected = client.post("/api/users/register", json=payload)
     assert rejected.status_code == 500
-    assert rejected.json()["data"] == {"error_code": "reapply"}
-    assert "重新获取" in rejected.json()["message"]
+    assert rejected.json()["data"]["error_code"] == "reapply"
+    assert rejected.json()["data"]["trace_id"]
+    assert rejected.json()["message"] == "服务器出现问题，请联系开发人员"
     assert client.post("/api/users/login", json={"telNum": phone, "password": PASSWORD}).status_code == 400
     assert client.get("/api/users/info", headers=authorization(original)).json()["data"] == original["userInfo"]
     logs = capsys.readouterr().out + caplog.text
@@ -317,9 +316,7 @@ def test_new_password_is_verified_past_bcrypt_byte_limit(registration_env):
 
 
 def test_password_validation_does_not_log_submitted_values(registration_env, monkeypatch, capsys):
-    from utils.web import exception
-
-    monkeypatch.setattr(exception, "DEBUG_MODE", True)
+    monkeypatch.setenv("DEBUG", "true")
     client, _, _ = registration_env
     session = login(client, "13900000071")
     result = client.put("/api/users/updatePassword", headers=authorization(session), json={
@@ -509,6 +506,9 @@ def test_profile_save_only_accepts_username_and_preserves_model_management_permi
     ):
         denied = client.put(path, json={"username": "越权提交的用户名", **extra}, headers=headers)
         assert denied.status_code == 422, denied.text
+    conflict = client.put(path, json={"username": "既有普通用户"}, headers=headers)
+    assert conflict.status_code == 409
+    assert conflict.json()["data"] == {"error_code": "DATA_CONFLICT", "field": "username"}
     unchanged = client.get("/api/users/info", headers=headers)
     assert unchanged.status_code == 200, unchanged.text
     assert unchanged.json()["data"] == session["userInfo"]

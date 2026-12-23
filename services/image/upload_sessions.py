@@ -19,7 +19,7 @@ from schemas.image.upload_id import UploadId, disk_upload_id
 from services.image import storage
 from services.image.boundary_files import BOUNDARY_FILENAMES
 from services.image.errors import (
-    WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError, WorkflowRecordCorruptError,
+    UploadBusyError, WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError, WorkflowRecordCorruptError,
 )
 from services.resource import cleanup
 
@@ -82,7 +82,7 @@ def require_uploaded_chunks(upload_id: UploadId, total_chunks: int) -> list[Path
     chunks_dir = session_dir(upload_id) / CHUNKS_DIR_NAME
     required = list(range(total_chunks))
     if _list_uploaded_chunks(chunks_dir) != required:
-        raise WorkflowInputError("上传分片不完整")
+        raise WorkflowInputError("影像还没传完，请继续上传原文件", field="imageFile", upload_id=upload_id)
     return [_chunk_path(chunks_dir, index) for index in required]
 
 
@@ -105,7 +105,7 @@ def begin_upload_session(
 ) -> dict:
     TMP_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     if total_chunks != (file_size + chunk_size - 1) // chunk_size:
-        raise WorkflowInputError("totalChunks 与文件大小不一致")
+        raise WorkflowInputError("影像分片数量和文件大小不符，请重新选择文件上传", field="totalChunks")
 
     expected = {
         "user_id": user_id,
@@ -144,7 +144,7 @@ async def save_upload_chunk(
     if meta.get("user_id") != user_id:
         raise WorkflowNotFoundError("上传会话不存在")
     if chunk_index < 0 or chunk_index >= meta["total_chunks"]:
-        raise WorkflowInputError("chunkIndex 超出范围")
+        raise WorkflowInputError("影像分片编号不正确，请继续上传原文件", field="chunk_index")
 
     expected_size = min(
         meta["chunk_size"],
@@ -161,7 +161,7 @@ async def save_upload_chunk(
                 destination.write(data)
                 written += len(data)
         if written != expected_size:
-            raise WorkflowInputError("分片大小不正确")
+            raise WorkflowInputError("收到的影像内容不完整，请选择原文件继续上传", field="chunk")
         temp_path.replace(part_path)
         # A chunk finishing in another process must not overwrite a completion journal.
         os.utime(session_dir(upload_id) / SESSION_META_FILE, None)
@@ -181,7 +181,7 @@ def lock_upload_session(upload_id: UploadId):
     try:
         descriptor = os.open(str(lock_path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
     except FileExistsError as exc:
-        raise WorkflowConflictError("上传会话正在处理") from exc
+        raise UploadBusyError(upload_id) from exc
     except FileNotFoundError as exc:
         raise WorkflowNotFoundError("上传会话不存在") from exc
     try:
@@ -252,7 +252,11 @@ async def reconcile_upload_result(
         raise WorkflowConflictError("上传会话已用于其他操作")
     image_id = meta.get("result_image_id")
     if image_id is None:
-        raise WorkflowConflictError("上传会话的提交结果待核实")
+        raise WorkflowConflictError(
+            "正在确认影像是否已保存，请保留页面，稍后用原文件再试。",
+            error_code="UPLOAD_RESULT_UNCONFIRMED", status="UNCONFIRMED", upload_id=upload_id,
+            retryable=True, auto_retry=False, actions=["check_upload"],
+        )
     image = await crud_images.get_image_by_id(db, image_id, user_id)
     expected_tif = meta.get("tif_path")
     old_tif = meta.get("old_tif_path")

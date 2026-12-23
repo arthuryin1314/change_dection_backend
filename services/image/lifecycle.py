@@ -9,17 +9,19 @@ from pathlib import Path
 from typing import BinaryIO, cast
 from uuid import uuid4
 
+from rasterio.errors import RasterioIOError
+
 from crud.image import records as crud_images
 from crud.resource.cleanup import try_asset_record_lock
 from models.images import BoundaryFile, Image
 from schemas.image.upload_id import UploadId, parse_upload_id
 from services.image import storage, upload_sessions
 from services.image.boundary_files import BOUNDARY_FILENAMES
-from services.image.errors import WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError
+from services.image.errors import UploadBusyError, WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError
 from services.resource import cleanup, recovery
 from utils.content_hash import ContentHash
 from utils.gis.geoserver import build_wms_url, publish_geotiff_layer
-from utils.gis.raster import get_tif_bbox_wgs84, virtual_tif_from_chunks
+from utils.gis.raster import MissingRasterCrsError, get_tif_bbox_wgs84, virtual_tif_from_chunks
 
 
 logger = logging.getLogger(__name__)
@@ -46,15 +48,15 @@ def collect_deletion_assets(images: Sequence[Image]) -> ImageDeletionAssets:
     return ImageDeletionAssets(image_paths, boundary_paths, layer_names)
 
 
-def _safe_name(value: str) -> str:
+def _safe_name(value: str, field: str) -> str:
     name = re.sub(r'[^0-9A-Za-z._\-\u4e00-\u9fff]+', "_", Path(value).name).strip(" ._")
     if not name:
-        raise WorkflowInputError("文件名非法")
+        raise WorkflowInputError("请使用含有文字或数字的名称", field=field)
     return name[:128]
 
 
 def _safe_prefix(region_code: str, image_name: str) -> str:
-    return f"{_safe_name(region_code)}_{_safe_name(image_name)}"
+    return f"{_safe_name(region_code, 'regionCode')}_{_safe_name(image_name, 'imageName')}"
 
 
 def _boundary_paths(boundary: BoundaryFile | None) -> dict[str, str | None]:
@@ -83,16 +85,18 @@ def _validate_boundary_files(
 ) -> dict[str, BinaryIO]:
     if not files:
         if required:
-            raise WorkflowInputError("boundaryFiles 必须包含 shp/dbf/prj")
+            raise WorkflowInputError("请选择完整的边界文件", field="boundaryFiles",
+                                     missing_items=[f".{suffix}" for suffix in BOUNDARY_FILENAMES])
         return {}
     grouped: dict[str, BinaryIO] = {}
     for filename, stream in files:
         suffix = Path(filename).suffix.lower().removeprefix(".")
         if suffix not in BOUNDARY_FILENAMES or suffix in grouped:
-            raise WorkflowInputError("boundaryFiles 必须包含唯一的 shp/dbf/prj")
+            raise WorkflowInputError("边界文件需各选一份 .shp、.dbf 和 .prj", field="boundaryFiles")
         grouped[suffix] = stream
     if grouped.keys() != BOUNDARY_FILENAMES.keys():
-        raise WorkflowInputError("boundaryFiles 必须包含完整 shp/dbf/prj")
+        raise WorkflowInputError("边界文件不完整，请补齐后提交", field="boundaryFiles",
+                                 missing_items=[f".{suffix}" for suffix in BOUNDARY_FILENAMES if suffix not in grouped])
     return grouped
 
 
@@ -130,12 +134,25 @@ def _stream_tif_chunks(meta: dict, chunk_paths: list[Path], output: BinaryIO | N
                 content_digest.update(data)
                 size += len(data)
     if size != meta["file_size"] or digest.hexdigest() != meta["file_hash"]:
-        raise WorkflowInputError("上传文件 MD5 或大小校验失败")
+        raise WorkflowInputError("收到的影像和所选文件不一致，请重新选择并上传影像", field="imageFile")
     return content_digest.hexdigest()
 
 
+def _upload_bbox(tif_source: Path | str) -> list[float]:
+    try:
+        return get_tif_bbox_wgs84(tif_source)
+    except MissingRasterCrsError as exc:
+        raise WorkflowInputError("影像缺少坐标系，请补齐坐标系后重新导出 GeoTIFF 上传", field="imageFile") from exc
+    except RasterioIOError as exc:
+        if isinstance(tif_source, Path):
+            # Check that the staged file itself is readable before blaming its format.
+            with tif_source.open("rb") as source:
+                source.read(1)
+        raise WorkflowInputError("影像文件无法打开，请重新导出 GeoTIFF 后上传", field="imageFile") from exc
+
+
 def _merge_tif(meta: dict, chunk_paths: list[Path]) -> tuple[Path, list[float], ContentHash]:
-    final_path = storage.IMAGE_DIR / f"{uuid4().hex}_{_safe_name(meta['file_name'])}"
+    final_path = storage.IMAGE_DIR / f"{uuid4().hex}_{_safe_name(meta['file_name'], 'imageFile')}"
     temp_path = final_path.with_suffix(final_path.suffix + ".tmp")
     final_path.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -145,7 +162,7 @@ def _merge_tif(meta: dict, chunk_paths: list[Path]) -> tuple[Path, list[float], 
         stat = final_path.stat()
         return (
             final_path,
-            get_tif_bbox_wgs84(final_path),
+            _upload_bbox(final_path),
             ContentHash(content_sha256, stat.st_size, stat.st_mtime_ns),
         )
     except Exception:
@@ -173,7 +190,7 @@ async def create_image(
     if upload_sessions.load_session(upload_id).get("user_id") != user_id:
         raise WorkflowNotFoundError("上传会话不存在")
     if not await try_asset_record_lock(db, upload_id):
-        raise WorkflowConflictError("上传会话正在处理")
+        raise UploadBusyError(upload_id)
     with upload_sessions.lock_upload_session(upload_id):
         meta = upload_sessions.load_session(upload_id)
         meta["upload_id"] = upload_id
@@ -191,10 +208,10 @@ async def create_image(
                 capture_date = parse_date()
             except ValueError:
                 # Keep upload errors ahead of the date error without writing any assets.
-                _safe_name(meta["file_name"])
+                _safe_name(meta["file_name"], "imageFile")
                 _stream_tif_chunks(meta, chunk_paths)
                 with virtual_tif_from_chunks(chunk_paths) as tif_source:
-                    get_tif_bbox_wgs84(tif_source)
+                    _upload_bbox(tif_source)
                 _safe_prefix(region_code, image_name)
                 raise
             tif_path, bbox, content_hash = _merge_tif(meta, chunk_paths)
@@ -288,7 +305,7 @@ async def edit_image(
     boundary_group = _validate_boundary_files(boundary_files, required=False)
     upload_id = parse_upload_id(raw_upload_id) if raw_upload_id else None
     if upload_id and not await try_asset_record_lock(db, upload_id):
-        raise WorkflowConflictError("上传会话正在处理")
+        raise UploadBusyError(upload_id)
     context = upload_sessions.lock_upload_session(upload_id) if upload_id else nullcontext()
 
     with context:

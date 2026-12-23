@@ -11,6 +11,7 @@ from schemas.change.status import FAILED, PROCESSING, SUCCEEDED
 from services.change.errors import ChangeResultError
 from services.inference.errors import FAILURE_MESSAGES, inference_failure_message
 from schemas.model.classification import ordered_class_definitions
+from utils.web.errors import INTERNAL_ERROR_MESSAGE
 
 
 def format_timestamp(value):
@@ -20,13 +21,15 @@ def format_timestamp(value):
 def _normalize_snapshot(snapshot):
     if not isinstance(snapshot, dict):
         return snapshot
+    normalized = dict(snapshot)
+    if snapshot.get("area_failure_detail") is not None:
+        normalized["area_failure_detail"] = INTERNAL_ERROR_MESSAGE
     source = snapshot.get("source")
     if not isinstance(source, dict):
-        return snapshot
+        return normalized
     image = source.get("image")
     if not isinstance(image, dict):
-        return snapshot
-    normalized = dict(snapshot)
+        return normalized
     normalized_source = dict(source)
     normalized_image = dict(image)
     fields = ("capture_date", "satellite", "resolution", "raster_resolution", "crs", "width", "height")
@@ -136,7 +139,7 @@ def serialize_result(row, request_id: str, periods: dict | None = None) -> dict:
         data.update(
             {
                 "error_code": row.error_code,
-                "error_message": row.error_message,
+                "error_message": INTERNAL_ERROR_MESSAGE if (row.error_http_status or 0) >= 500 else row.error_message,
                 "error_data": _serialize_failure(row.error_data, data["periods"]),
             }
         )
@@ -242,15 +245,19 @@ async def snapshot_failure_periods(db: AsyncSession, row: ChangeResult, errors: 
 
 
 def _serialize_failure(errors: dict | None, periods: dict) -> dict:
-    data = dict(errors or {})
-    data.pop("period_progress", None)
-    legacy = data.get("periods", {})
+    stored = errors or {}
+    data = {key: stored[key] for key in ("retryable", "trace_id", "merged_into", "error_code") if key in stored}
+    if data.get("retryable") is True:
+        data.update(actions=["retry"], auto_retry=False)
+    legacy = stored.get("periods", {})
     failures = {}
     for period, progress in periods.items():
-        failure = {**progress, **legacy.get(period, {})}
+        failure = dict(progress)
         if "failure" in progress:
             detail = progress["failure"]
             failure.update(status=progress["task_status"], reason=f"{detail['code']}: {detail['message']}")
+        elif period in legacy:
+            failure.update(status=FAILED, reason="识别执行失败，请查看任务详情")
         failures[period] = failure
     data["periods"] = failures
     return data
@@ -267,6 +274,8 @@ async def serialize_request(
     periods = {}
     for period in ("before", "after"):
         data = dict(progress[period]) if period in progress else _period_status(row, period)
+        if "failure" in data:
+            data["failure"] = _public_failure(data["failure"]["code"])
         if binding is not None:
             data["source"] = getattr(binding, f"{period}_source")
         if row.status == SUCCEEDED and data["status"] == SUCCEEDED and data.get("source") is not None:
@@ -283,9 +292,9 @@ async def get_request_response(db: AsyncSession, request_id: str, user_id: int) 
         return 202, "变化分析处理中", data
     if row.status == FAILED:
         failure = data["error_data"]
-        failure.update(request_id=request_id, status=row.status, phase=row.phase, error_code=row.error_code)
+        failure.update(request_id=request_id, result_id=row.id, status=row.status, phase=row.phase, error_code=row.error_code)
         assert row.error_http_status is not None and row.error_message is not None
-        return row.error_http_status, row.error_message, failure
+        return row.error_http_status, data["error_message"], failure
     return 200, "变化分析完成", data
 
 
@@ -340,5 +349,8 @@ async def get_artifact_metadata(db: AsyncSession, request_id: str, user_id: int)
     if row is None:
         raise ChangeResultError(404, "变化结果不存在")
     if row.status != SUCCEEDED:
-        raise ChangeResultError(409, "变化结果尚未完成", {"status": row.status})
+        raise ChangeResultError(409, "制图成果尚不可用，请查看任务进度", {
+            "error_code": "RESULT_NOT_READY", "status": row.status, "request_id": request_id,
+            "actions": ["check_status"],
+        })
     return serialize_artifacts(row)

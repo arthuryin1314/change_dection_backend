@@ -67,7 +67,7 @@ def test_processing_identification_prevents_closure_and_keeps_the_session(closur
     busy = client.delete("/api/users/deleteUser", headers=headers)
     assert busy.status_code == 409
     assert busy.json() == {
-        "code": 409, "message": "单期地物识别任务仍在处理或等待清理，请稍后再注销", "data": None,
+        "code": 409, "message": "单期地物识别任务仍在处理或等待清理，请稍后再注销", "data": {"error_code": "CONFLICT"},
     }
     profile = client.get("/api/users/info", headers=headers)
     assert profile.status_code == 200
@@ -84,7 +84,9 @@ def test_processing_identification_prevents_closure_and_keeps_the_session(closur
     assert closed.json() == {"code": 200, "message": "注销成功", "data": {"id": user_id, "deleted_images": 1}}
     rejected = client.get("/api/users/info", headers=headers)
     assert rejected.status_code == 401
-    assert rejected.json() == {"code": 401, "message": "token过期或无效", "data": None}
+    assert rejected.json() == {
+        "code": 401, "message": "请重新登录后继续操作", "data": {"error_code": "AUTH_REQUIRED"},
+    }
 
 
 def test_closure_cleans_all_owned_results_after_source_image_is_gone(closure_env, tmp_path):

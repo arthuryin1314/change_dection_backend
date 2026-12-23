@@ -46,9 +46,10 @@ def _override_user():
 def _make_client() -> TestClient:
     app = FastAPI()
     app.include_router(images.router)
+    register_exception_handlers(app)
     app.dependency_overrides[get_db] = _override_db
     app.dependency_overrides[get_current_user] = _override_user
-    return TestClient(app)
+    return TestClient(app, raise_server_exceptions=False)
 
 
 def _image(image_id: int = 1, image_name: str = "河流影像") -> SimpleNamespace:
@@ -188,7 +189,7 @@ def test_get_image_rejects_a_replaced_historical_content_version():
         )
 
     assert response.status_code == 409
-    assert response.json()["detail"] == "历史影像版本已不可用"
+    assert response.json()["message"] == "历史影像版本已不可用"
 
 
 def test_get_image_returns_404_when_the_record_is_missing():
@@ -202,7 +203,7 @@ def test_get_image_returns_404_when_the_record_is_missing():
         response = client.get("/api/images/999")
 
     assert response.status_code == 404
-    assert response.json()["detail"] == "影像不存在"
+    assert response.json()["message"] == "影像不存在"
 
 
 def test_delete_image_keeps_contract_through_lifecycle_owner():
@@ -357,15 +358,15 @@ def test_create_image_accepts_the_multipart_contract_and_reads_each_chunk_once(t
     }
 
 
-@pytest.mark.parametrize("capture_date,chunks_present,md5_matches,tif_readable,expected_status,expected_detail", [
-    ("无效日期", False, True, True, 422, "上传分片不完整"),
-    ("无效日期", True, True, True, 422, "capture_date 格式不正确，支持 YYYY-MM-DD 或 JS Date 字符串"),
-    ("   ", True, True, True, 422, "capture_date 不能为空"),
-    ("无效日期", True, False, False, 422, "上传文件 MD5 或大小校验失败"),
-    ("无效日期", True, True, False, 500, "影像处理失败，请稍后重试"),
+@pytest.mark.parametrize("capture_date,chunks_present,md5_matches,tif_readable,expected_status,expected_field", [
+    ("无效日期", False, True, True, 422, "imageFile"),
+    ("无效日期", True, True, True, 422, "captureDate"),
+    ("   ", True, True, True, 422, "captureDate"),
+    ("无效日期", True, False, False, 422, "imageFile"),
+    ("无效日期", True, True, False, 422, "imageFile"),
 ])
 def test_create_invalid_capture_date_does_not_write_assets(
-    tmp_path, monkeypatch, capture_date, chunks_present, md5_matches, tif_readable, expected_status, expected_detail,
+    tmp_path, monkeypatch, capture_date, chunks_present, md5_matches, tif_readable, expected_status, expected_field,
 ):
     images_dir = tmp_path / "images"
     shapes_dir = tmp_path / "shapefiles"
@@ -401,9 +402,39 @@ def test_create_invalid_capture_date_does_not_write_assets(
     response = _make_client().post("/api/images", data=data, files=files)
 
     assert response.status_code == expected_status
-    assert response.json()["detail"] == expected_detail
+    assert response.json()["data"]["field"] == expected_field
     assert upload_sessions.load_session(upload_id)["status"] == "uploading"
     assert asset_writes == []
+
+
+@pytest.mark.parametrize("defect,expected_message", [
+    ("invalid_tiff", "影像文件无法打开，请重新导出 GeoTIFF 后上传"),
+    ("missing_crs", "影像缺少坐标系，请补齐坐标系后重新导出 GeoTIFF 上传"),
+])
+def test_upload_rejects_invalid_geotiff_at_the_image_field(tmp_path, monkeypatch, defect, expected_message):
+    images_dir = tmp_path / "images"
+    monkeypatch.setattr(storage, "IMAGE_DIR", images_dir)
+    monkeypatch.setattr(storage, "SHAPEFILE_DIR", tmp_path / "boundaries")
+    monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", tmp_path / "tmp")
+    if defect == "missing_crs":
+        content = write_raster(tmp_path / "no-crs.tif", np.zeros((1, 2, 2), dtype=np.uint8), crs=None).read_bytes()
+    else:
+        content = b"this is not a TIFF"
+    session = upload_sessions.begin_upload_session(
+        7, file_name="river.tif", file_size=len(content), chunk_size=len(content), total_chunks=1,
+        file_hash=hashlib.md5(content).hexdigest(),
+    )
+    upload_id = session["upload_id"]
+    asyncio.run(upload_sessions.save_upload_chunk(7, upload_id, 0, BytesIO(content)))
+    data, files = _image_upload_form(upload_id, "2026-08-29")
+
+    response = _make_client().post("/api/images", data=data, files=files)
+
+    assert response.status_code == 422
+    assert response.json()["message"] == expected_message
+    assert response.json()["data"]["field"] == "imageFile"
+    assert not list(images_dir.glob("*.tif"))
+    assert upload_sessions.load_session(upload_id)["status"] == "uploading"
 
 
 @pytest.mark.parametrize("method,path,operation,status,result_image_id,expected_status", [
@@ -429,20 +460,24 @@ def test_invalid_capture_date_does_not_preempt_upload_recovery(
 
     assert response.status_code == expected_status
     if result_image_id is None:
-        assert response.json()["detail"] == "上传会话的提交结果待核实"
+        assert response.json()["data"] == {
+            "error_code": "UPLOAD_RESULT_UNCONFIRMED", "status": "UNCONFIRMED",
+            "upload_id": upload_id, "retryable": True, "auto_retry": False, "actions": ["check_upload"],
+        }
         assert upload_sessions.load_session(upload_id)["status"] == "completing"
     else:
         assert response.json()["data"]["id"] == result_image_id
         assert upload_sessions.load_session(upload_id)["status"] == "completed"
 
 
-@pytest.mark.parametrize("method,path,data,authenticated,expected_field", [
-    ("POST", "/api/images", {}, False, "Authorization"),
-    ("PUT", "/api/images/1", {"resolution": "abc"}, False, "Authorization"),
-    ("PUT", "/api/images/abc", {"resolution": "abc"}, True, "image_id"),
+@pytest.mark.parametrize("method,path,data,authenticated,expected_status,expected_details", [
+    ("POST", "/api/images", {}, False, 401, {"error_code": "AUTH_REQUIRED"}),
+    ("PUT", "/api/images/1", {"resolution": "abc"}, False, 401, {"error_code": "AUTH_REQUIRED"}),
+    ("PUT", "/api/images/abc", {"resolution": "abc"}, True, 422,
+     {"error_code": "INVALID_FIELD", "field": "image_id"}),
 ])
 def test_image_form_errors_preserve_authentication_and_path_priority(
-    method, path, data, authenticated, expected_field,
+    method, path, data, authenticated, expected_status, expected_details,
 ):
     app = FastAPI()
     app.include_router(images.router)
@@ -453,8 +488,8 @@ def test_image_form_errors_preserve_authentication_and_path_priority(
 
     response = TestClient(app).request(method, path, data=data)
 
-    assert response.status_code == 422
-    assert response.json()["message"].partition(":")[0] == expected_field
+    assert response.status_code == expected_status
+    assert response.json()["data"] == expected_details
 
 
 def test_edit_image_accepts_metadata_without_a_new_tif():
@@ -476,8 +511,8 @@ def test_edit_image_accepts_metadata_without_a_new_tif():
 
 @pytest.mark.parametrize("image_exists,upload_id,expected_status,expected_detail", [
     (False, "../outside", 404, "影像不存在"),
-    (True, "../outside", 422, "uploadId 格式非法"),
-    (True, "   ", 422, "uploadId 格式非法"),
+    (True, "../outside", 422, "上传编号无效，请重新选择影像文件"),
+    (True, "   ", 422, "上传编号无效，请重新选择影像文件"),
     (True, "", 200, None),
 ])
 def test_edit_upload_id_preserves_missing_image_priority_and_optional_value(
@@ -489,7 +524,7 @@ def test_edit_upload_id_preserves_missing_image_priority_and_optional_value(
 
     assert response.status_code == expected_status
     if expected_detail:
-        assert response.json()["detail"] == expected_detail
+        assert response.json()["message"] == expected_detail
 
 
 def test_chunk_requires_the_file_before_validating_the_upload_id():
@@ -500,8 +535,8 @@ def test_chunk_requires_the_file_before_validating_the_upload_id():
     invalid = client.put(path, files={"chunk": ("0.part", b"abcd")})
 
     assert missing.status_code == invalid.status_code == 422
-    assert missing.json()["detail"][0]["loc"] == ["body", "chunk"]
-    assert invalid.json()["detail"] == "uploadId 格式非法"
+    assert missing.json()["data"]["field"] == "chunk"
+    assert invalid.json()["data"]["field"] == "uploadId"
 
 
 def test_edit_image_rejects_an_incomplete_boundary_group():
@@ -524,7 +559,8 @@ def test_edit_image_rejects_an_incomplete_boundary_group():
         )
 
     assert response.status_code == 422
-    assert "完整 shp/dbf/prj" in response.json()["detail"]
+    assert response.json()["data"]["field"] == "boundaryFiles"
+    assert response.json()["data"]["missing_items"] == [".dbf", ".prj"]
 
 
 def test_create_rejects_a_tif_whose_backend_md5_does_not_match():
@@ -564,7 +600,7 @@ def test_create_rejects_a_tif_whose_backend_md5_does_not_match():
             ])
 
         assert response.status_code == 422
-        assert "MD5" in response.json()["detail"]
+        assert response.json()["data"]["field"] == "imageFile"
 
 
 def test_merge_tif_calculates_sha256_while_joining_chunks():
@@ -646,7 +682,7 @@ def test_unknown_workflow_errors_do_not_leak_internal_details():
         ])
 
     assert response.status_code == 500
-    assert response.json()["detail"] == "影像处理失败，请稍后重试"
+    assert response.json()["message"] == "服务器出现问题，请联系开发人员"
     assert "secret" not in response.text
 
 

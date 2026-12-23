@@ -301,8 +301,8 @@ def test_comparison_reports_after_ready_while_before_prepares_and_then_infers(co
 
 
 @pytest.mark.parametrize(("code", "status", "message"), [
-    ("NONZERO_EXIT", "FAILED", "推理容器非零退出"),
-    ("TIMEOUT", "TIMEOUT", "推理容器超过运行时限"),
+    ("NONZERO_EXIT", "FAILED", "模型没能完成识别，请稍后重试"),
+    ("TIMEOUT", "TIMEOUT", "识别用时过长，请稍后重试"),
 ])
 def test_comparison_retry_preserves_both_original_periods(comparison_env, code, status, message):
     env = comparison_env

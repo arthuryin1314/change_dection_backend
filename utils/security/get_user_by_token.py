@@ -11,13 +11,13 @@ from utils.security.jwt_utils import verify_access_token
 
 async def get_current_user(
         db: AsyncSession = Depends(get_db),
-        authorization: str = Header(..., alias='Authorization',description='示例: Bearer token')
+        authorization: str | None = Header(default=None, alias='Authorization', description='示例: Bearer token')
 ):
-    if not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token format")
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, headers={"WWW-Authenticate": "Bearer"})
     token = authorization.split(' ', 1)[1].strip()
     if not token:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token format")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, headers={"WWW-Authenticate": "Bearer"})
 
     payload = verify_access_token(token)
     query = select(User).where(User.id == payload["user_id"])

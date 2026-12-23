@@ -1,57 +1,79 @@
-import os
-import traceback
-from fastapi import HTTPException, Request
+import logging
+import re
+from uuid import uuid4
+
+from fastapi import Request
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from starlette import status
+from starlette.exceptions import HTTPException
 
+from utils.web.errors import INTERNAL_ERROR_MESSAGE
 from utils.web.response import error_response
 
-# 开发模式：返回详细错误信息
-# 生产模式：返回简化错误信息
-DEBUG_MODE = os.environ.get("DEBUG", "false").lower() == "true"
+logger = logging.getLogger(__name__)
+_CHINESE = re.compile(r"[\u3400-\u9fff]")
+_VALIDATION_MESSAGES = {
+    "missing": "请填写必填项",
+    "json_invalid": "提交内容格式不正确，请检查后重试",
+    "int_parsing": "请填写整数",
+    "int_type": "请填写整数",
+    "float_parsing": "请填写有效数字",
+    "float_type": "请填写有效数字",
+    "finite_number": "请填写有限的数字",
+    "string_type": "请填写文本",
+    "string_pattern_mismatch": "填写格式不正确，请按要求修改",
+    "date_from_datetime_parsing": "请填写有效日期",
+    "date_parsing": "请填写有效日期",
+    "uuid_parsing": "编号格式不正确，请检查后重试",
+    "literal_error": "请选择支持的选项",
+    "enum": "请选择支持的选项",
+    "list_type": "请填写列表",
+    "bool_type": "请选择是或否",
+    "bool_parsing": "请选择是或否",
+    "extra_forbidden": "此项不能在这里修改",
+}
+_VALIDATION_LIMITS = {
+    "string_too_short": ("min_length", "请至少填写 {} 个字符"),
+    "string_too_long": ("max_length", "请填写不超过 {} 个字符"),
+    "too_short": ("min_length", "请至少选择 {} 项"),
+    "too_long": ("max_length", "请选择不超过 {} 项"),
+    "greater_than": ("gt", "请填写大于 {} 的数字"),
+    "greater_than_equal": ("ge", "请填写大于或等于 {} 的数字"),
+    "less_than": ("lt", "请填写小于 {} 的数字"),
+    "less_than_equal": ("le", "请填写小于或等于 {} 的数字"),
+}
+_HTTP_ERRORS = {
+    400: ("INVALID_REQUEST", "提交内容格式不正确，请检查后重试"),
+    401: ("AUTH_REQUIRED", "请重新登录后继续操作"),
+    403: ("PERMISSION_DENIED", "当前账号无权执行此操作"),
+    404: ("NOT_FOUND", "找不到所需内容，请核对后重试"),
+    405: ("METHOD_NOT_ALLOWED", "当前入口不支持此操作，请返回原页面重试"),
+    409: ("CONFLICT", "当前状态无法执行此操作，请刷新后再试"),
+    413: ("UPLOAD_TOO_LARGE", "上传文件太大，请检查大小后重新选择"),
+    422: ("INVALID_FIELD", "请检查提交内容后重试"),
+    429: ("RATE_LIMITED", "操作过于频繁，请稍后重试"),
+}
 
 
-def _normalize_validation_msg(raw_msg: str) -> str:
-    msg = (raw_msg or "").strip()
-    for prefix in ("Value error,", "value error,", "Assertion error,"):
-        if msg.startswith(prefix):
-            msg = msg[len(prefix):].strip()
-            break
-    return msg or "请求参数校验失败"
-
-
-def _stringify_detail(detail) -> str:
-    if isinstance(detail, str):
-        return detail
-    if isinstance(detail, dict):
-        return str(detail.get("message") or detail)
-    if isinstance(detail, list):
-        return str(detail[0]) if detail else "请求参数校验失败"
-    return str(detail)
-
-
-def _format_validation_message(exc: RequestValidationError) -> str:
-    errors = exc.errors() or []
+def validation_issue(errors) -> tuple[str, str | None]:
     if not errors:
-        return "请求参数校验失败"
-
+        return "请检查提交内容后重试", None
     first = errors[0]
     ctx = first.get("ctx") or {}
-    if isinstance(ctx, dict) and ctx.get("error_message"):
-        return str(ctx["error_message"])
-
-    loc = list(first.get("loc") or [])
-    raw_msg = first.get("msg") or "请求参数校验失败"
-    msg = _normalize_validation_msg(raw_msg)
-
-    # `("body",)` usually means model-level validation; return message directly.
-    visible_loc = [str(part) for part in loc if str(part) != "body"]
-    if not visible_loc:
-        return msg
-
-    field = visible_loc[-1]
-    return f"{field}: {msg}"
+    loc = first.get("loc", ())
+    if loc and loc[0] in {"body", "query", "path", "header", "cookie"}:
+        loc = loc[1:]
+    error_type = first["type"]
+    field = ".".join(map(str, loc)) if loc and error_type != "json_invalid" else None
+    if error_type in _VALIDATION_LIMITS:
+        limit, message = _VALIDATION_LIMITS[error_type]
+        return message.format(ctx[limit]), field
+    if error_type in {"value_error", "assertion_error"}:
+        message = str(ctx.get("error_message") or ctx.get("error") or "")
+        if _CHINESE.search(message):
+            return message, field
+    return _VALIDATION_MESSAGES.get(error_type, "填写格式不正确，请按要求修改"), field
 
 
 def _get_orig_sqlstate(orig) -> str | None:
@@ -71,6 +93,10 @@ def _get_orig_constraint_name(orig) -> str | None:
     constraint_name = getattr(orig, "constraint_name", None)
     if constraint_name:
         return str(constraint_name)
+    # SQLAlchemy's asyncpg adapter copies SQLSTATE but wraps the actual violation.
+    cause_constraint = getattr(orig.__cause__, "constraint_name", None) if isinstance(orig, BaseException) else None
+    if cause_constraint:
+        return str(cause_constraint)
 
     # psycopg2 style
     diag = getattr(orig, "diag", None)
@@ -82,14 +108,42 @@ def _get_orig_constraint_name(orig) -> str | None:
 
 
 async def request_validation_exception_handler(request: Request, exc: RequestValidationError):
-    message = _format_validation_message(exc)
-    if DEBUG_MODE:
-        print(f"[ValidationError] path={request.url.path} message={message}")
-    return error_response(status.HTTP_422_UNPROCESSABLE_ENTITY, message)
+    message, field = validation_issue(exc.errors())
+    data = {"error_code": "INVALID_FIELD"}
+    if field is not None:
+        data["field"] = field
+    return error_response(422, message, data)
 
 
 async def http_exception_handler(request: Request, exc: HTTPException):
-    return error_response(exc.status_code, _stringify_detail(exc.detail))
+    if exc.status_code >= 500:
+        data = exc.detail.get("data") if isinstance(exc.detail, dict) else None
+        return internal_error_response(request, exc, code=exc.status_code, data=data)
+    error_code, message = _HTTP_ERRORS.get(exc.status_code, ("REQUEST_REJECTED", "当前无法执行此操作"))
+    data = {"error_code": error_code}
+    if exc.status_code != 401:
+        if isinstance(exc.detail, dict):
+            data.update(exc.detail.get("data", {}))
+            detail = exc.detail.get("message")
+        else:
+            detail = exc.detail
+        if isinstance(detail, str) and _CHINESE.search(detail):
+            message = detail
+    return error_response(exc.status_code, message, data, headers=exc.headers)
+
+
+def internal_error_response(
+    request: Request, exc: Exception, *, code: int = 500, data: dict | None = None, operation: dict | None = None,
+):
+    trace_id = uuid4().hex
+    logger.error(
+        "服务器异常 trace_id=%s method=%s path=%s operation=%s",
+        trace_id, request.method, request.url.path, {**request.path_params, **(operation or {})},
+        exc_info=exc,
+    )
+    return error_response(code, INTERNAL_ERROR_MESSAGE, {
+        "error_code": "INTERNAL_ERROR", **(data or {}), "trace_id": trace_id,
+    })
 
 
 async def integrity_error_handler(request: Request, exc: IntegrityError):
@@ -122,27 +176,17 @@ async def integrity_error_handler(request: Request, exc: IntegrityError):
         elif "foreign key" in lower_msg:
             detail = "关联数据不存在"
 
-    if DEBUG_MODE:
-        print(
-            f"[IntegrityError] path={request.url} sqlstate={sqlstate} "
-            f"constraint={constraint_name or '-'} detail={error_msg}"
-        )
-    return error_response(status_code, detail)
+    data = {"error_code": "DATA_CONFLICT"}
+    if "username" in constraint_name:
+        data["field"] = "username"
+    elif "phone" in constraint_name:
+        data["field"] = "telNum"
+    return error_response(status_code, detail, data)
 
 
 async def sqlalchemy_error_handler(request: Request, exc: SQLAlchemyError):
-    if DEBUG_MODE:
-        print(
-            f"[SQLAlchemyError] path={request.url} type={type(exc).__name__} detail={str(exc)}\n"
-            f"{traceback.format_exc()}"
-        )
-    return error_response(status.HTTP_500_INTERNAL_SERVER_ERROR, "数据库操作失败，请稍后重试")
+    return internal_error_response(request, exc)
 
 
 async def general_exception_handler(request: Request, exc: Exception):
-    if DEBUG_MODE:
-        print(
-            f"[UnhandledException] path={request.url} type={type(exc).__name__} detail={str(exc)}\n"
-            f"{traceback.format_exc()}"
-        )
-    return error_response(status.HTTP_500_INTERNAL_SERVER_ERROR, "服务器内部错误")
+    return internal_error_response(request, exc)

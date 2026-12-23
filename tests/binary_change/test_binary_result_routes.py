@@ -93,7 +93,9 @@ def test_binary_report_names_missing_original_and_other_outputs_remain_available
 
     report = client.get(f"{RESULT_URL}/report.pdf")
     assert report.status_code == 409
-    assert report.json()["data"] == {"missing_items": [{"period": period, "resource": "original"}]}
+    assert report.json()["data"]["missing_items"] == [{"period": period, "resource": "original"}]
+    assert report.json()["data"]["error_code"] == "REPORT_ITEMS_MISSING"
+    assert report.json()["data"]["status"] == "SUCCEEDED"
     assert str(original) not in report.text
     for suffix in ("", "/preview", "/raster", "/vector?format=gpkg"):
         response = client.get(f"{RESULT_URL}{suffix}")
@@ -122,7 +124,8 @@ def test_binary_history_keeps_completed_task_even_when_its_raster_is_missing(bin
     assert detail.json()["message"] == "二值变化检测结果文件缺失或损坏，请重新提交"
     report = client.get(f"{RESULT_URL}/report.pdf")
     assert report.status_code == 409
-    assert report.json()["data"] == {"missing_items": [{"resource": "raster"}]}
+    assert report.json()["data"]["missing_items"] == [{"resource": "raster"}]
+    assert report.json()["data"]["status"] == "SUCCEEDED"
     for suffix in ("/preview", "/raster", "/vector?format=gpkg"):
         assert client.get(f"{RESULT_URL}{suffix}").status_code == 409
 
@@ -133,4 +136,4 @@ def test_binary_current_and_history_result_endpoints_check_owner_before_files(bi
     for suffix in ("", "/preview", "/raster", "/vector?format=gpkg", "/report.pdf"):
         response = client.get(f"{RESULT_URL}{suffix}")
         assert response.status_code == 404
-        assert response.json()["data"] is None
+        assert response.json()["data"] == {"error_code": "NOT_FOUND"}

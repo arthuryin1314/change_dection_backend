@@ -2,6 +2,10 @@ import re
 from datetime import date, datetime
 
 
+class CaptureDateError(ValueError):
+    pass
+
+
 def parse_capture_date(value: str) -> date:
     """Parse capture_date from common frontend formats to a date object.
 
@@ -12,7 +16,7 @@ def parse_capture_date(value: str) -> date:
     """
     raw = (value or "").strip()
     if not raw:
-        raise ValueError("capture_date 不能为空")
+        raise CaptureDateError("请选择拍摄日期")
 
     # 1) Strict date format: YYYY-MM-DD
     try:
@@ -42,4 +46,4 @@ def parse_capture_date(value: str) -> date:
         except ValueError:
             continue
 
-    raise ValueError("capture_date 格式不正确，支持 YYYY-MM-DD 或 JS Date 字符串")
+    raise CaptureDateError("拍摄日期无效，请按年-月-日填写，例如 2026-03-01")

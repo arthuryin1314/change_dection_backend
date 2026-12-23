@@ -33,4 +33,5 @@ def test_unified_history_validates_mode_before_pagination(monkeypatch):
     )
 
     assert response.status_code == 422
-    assert response.json()["message"] == "mode: Input should be 'classification' or 'binary'"
+    assert response.json()["data"] == {"error_code": "INVALID_FIELD", "field": "mode"}
+    assert response.json()["message"] == "请选择支持的选项"

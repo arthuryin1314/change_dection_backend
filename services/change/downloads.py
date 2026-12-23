@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
 from crud.change import results as crud_results
+from schemas.change.status import SUCCEEDED
 from services.change.artifacts import (
     ARTIFACT_FILES,
     open_transition_raster,
@@ -57,7 +58,10 @@ def _validated_artifact_path(
         else:
             read_artifact_legend(path)
     except (OSError, RasterioError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
-        raise ChangeResultError(404, "变化结果 artifact 文件损坏或不可读取") from exc
+        raise ChangeResultError(404, "已保存的成果文件无法打开，请查看原任务结果", {
+            "error_code": "ARTIFACT_UNAVAILABLE", "status": SUCCEEDED, "result_id": result_id,
+            "missing_items": [ARTIFACT_FILES[kind][0]], "actions": ["check_result"],
+        }) from exc
     return path
 
 
@@ -66,15 +70,19 @@ def artifact_path(row, artifact_name: str) -> tuple[Path, str]:
         if filename == artifact_name:
             grid = saved_raster_grid(row) if kind == "transition_geotiff" else None
             return _validated_artifact_path(row.id, row.artifact_metadata, kind, grid), media_type
-    raise ChangeResultError(404, "变化结果 artifact 不存在")
+    raise ChangeResultError(404, "找不到所选成果，请返回任务结果查看可用文件")
 
 
 async def create_zip(db: AsyncSession, row) -> GeneratedDownload:
     metadata = row.artifact_metadata
     if not isinstance(metadata, dict) or metadata.get("artifact_version") is None:
-        raise ChangeResultError(404, "该变化结果没有可下载的 artifact（legacy 结果）")
+        raise ChangeResultError(404, "这条历史记录未保存可下载的文件，仍可查看已有结果")
     if not ARTIFACT_FILES.keys() <= metadata.keys():
-        raise ChangeResultError(404, "变化结果 artifact 不完整，无法下载")
+        missing = [filename for kind, (filename, _) in ARTIFACT_FILES.items() if kind not in metadata]
+        raise ChangeResultError(404, "这条记录缺少部分成果，无法打包。请查看已有结果。", {
+            "error_code": "ARTIFACT_UNAVAILABLE", "status": SUCCEEDED, "result_id": row.id,
+            "missing_items": missing, "actions": ["check_result"],
+        })
     result_id = row.id
     grid = saved_raster_grid(row)
     await db.rollback()
@@ -89,8 +97,9 @@ async def create_zip(db: AsyncSession, row) -> GeneratedDownload:
                 await run_in_threadpool(abandoned.cleanup)
         raise
     except OSError as exc:
-        logger.exception("分类对比 ZIP 打包失败 result=%s", result_id)
-        raise ChangeResultError(500, "变化结果 ZIP 打包失败") from exc
+        raise ChangeResultError(500, "变化结果 ZIP 打包失败", {
+            "status": SUCCEEDED, "result_id": result_id, "actions": ["check_result"],
+        }) from exc
 
 
 def _write_zip(result_id: int, metadata: dict, grid: RasterGrid | None) -> GeneratedDownload:

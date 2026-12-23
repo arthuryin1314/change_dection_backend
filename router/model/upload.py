@@ -5,6 +5,7 @@ from fastapi.routing import APIRoute
 from schemas.model.contracts import ModelUploadFormError
 from services.model.packages import InvalidModelPackage, ModelPackageTooLarge, PackageLimits
 from services.model.registry import ModelConflict, ModelNotFound, ModelTypeMismatch
+from utils.web.response import error_response
 
 
 UPLOAD_BODY_LIMIT = PackageLimits().archive_bytes + 1024 * 1024
@@ -24,9 +25,23 @@ class ModelRoute(APIRoute):
             except ModelConflict as exc:
                 raise HTTPException(409, str(exc)) from exc
             except ModelPackageTooLarge as exc:
-                raise HTTPException(413, str(exc)) from exc
-            except (ModelUploadFormError, InvalidModelPackage, ModelTypeMismatch) as exc:
-                raise HTTPException(422, str(exc)) from exc
+                return error_response(413, f"{exc}，请调整后重新打包上传", {
+                    "error_code": "UPLOAD_TOO_LARGE", "field": "file",
+                })
+            except ModelUploadFormError as exc:
+                data = {"error_code": "INVALID_FIELD"}
+                if exc.field is not None:
+                    data["field"] = exc.field
+                return error_response(422, str(exc), data)
+            except InvalidModelPackage as exc:
+                data = {"error_code": "MODEL_PACKAGE_INVALID", "field": "file"}
+                if exc.missing_items is not None:
+                    data.update(error_code="MODEL_PACKAGE_MISSING_ITEMS", missing_items=exc.missing_items)
+                return error_response(422, str(exc), data)
+            except ModelTypeMismatch as exc:
+                return error_response(422, f"{exc}，请选择相同类型的模型包", {
+                    "error_code": "MODEL_TYPE_MISMATCH", "field": "file",
+                })
 
         return handle_model
 

@@ -322,6 +322,28 @@ def test_post_replay_of_failed_request_returns_202_with_retry_details():
     assert response.json()["data"]["error_data"]["retryable"] is True
 
 
+def test_query_confirmed_internal_failure_preserves_task_and_hides_diagnostics(monkeypatch):
+    client, _ = _client()
+    failed = _row(
+        status="FAILED", phase="FAILED", error_http_status=500, error_code="CHANGE_RESULT_FAILED",
+        error_message="Traceback in /private/worker",
+        error_data={"retryable": True, "trace_id": "trace-123", "reason": "raw /private/image"},
+    )
+    monkeypatch.setattr(crud_results, "get_request_submission", AsyncMock(return_value=(None, failed)))
+
+    response = client.get(f"/api/change-results/{REQUEST_ID}")
+
+    assert response.status_code == 500
+    body = response.json()
+    assert body["message"] == "服务器出现问题，请联系开发人员"
+    assert body["data"]["status"] == "FAILED"
+    assert body["data"]["request_id"] == REQUEST_ID
+    assert body["data"]["result_id"] == 41
+    assert body["data"]["trace_id"] == "trace-123"
+    assert body["data"]["actions"] == ["retry"]
+    assert "/private/" not in response.text
+
+
 def test_post_replay_upgrades_matching_legacy_request_fingerprint():
     client, database = _client()
     binding = _binding(
@@ -617,6 +639,23 @@ def test_history_detail_returns_optional_grid_without_expiring_task(model_id):
     assert response.json()["data"]["analysis"]["resolution"] is None
     assert db.commits == 0
     expire.assert_not_awaited()
+
+
+def test_history_hides_old_area_diagnostic_without_losing_saved_comparison(monkeypatch):
+    client, _ = _client()
+    row = _succeeded()
+    row.before_snapshot.update(area_status="FAILED", area_failure_detail="Traceback in /private/area")
+    monkeypatch.setattr(crud_results, "get_succeeded_history_by_id", AsyncMock(return_value=row))
+    monkeypatch.setattr(crud_results, "get_history_model_availability", AsyncMock(return_value={row.id: True}))
+
+    response = client.get("/api/change-results/history/41")
+
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["status"] == "SUCCEEDED"
+    assert data["before"]["area_status"] == "FAILED"
+    assert data["before"]["area_failure_detail"] == "服务器出现问题，请联系开发人员"
+    assert "/private/" not in response.text
 
 
 def test_preparation_key_ignores_snapshot_metadata_and_keeps_json_scalars_stable():

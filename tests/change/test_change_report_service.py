@@ -339,7 +339,7 @@ def test_known_area_matrix_vectors_and_report_units_share_the_same_saved_result(
         assert f"共同有效区域面积：{area}" in text
     invalid = client.get(f"{url}/report.pdf?unit=acre")
     assert invalid.status_code == 422
-    assert invalid.json() == {"code": 422, "message": "面积单位无效", "data": {"missing_items": []}}
+    assert invalid.json()["data"] == {"error_code": "INVALID_FIELD", "field": "unit", "missing_items": []}
     assert row.matrix_m2 == persisted_matrix
     assert (directory / "transition.tif").read_bytes() == raster.content
 
@@ -354,6 +354,8 @@ def test_report_requires_visualization_and_legend_independently_of_download_rast
     else:
         assert response.status_code == 409
         assert response.json()["data"]["missing_items"] == [{"resource": "transition_artifact"}]
+        assert response.json()["data"]["error_code"] == "REPORT_ITEMS_MISSING"
+        assert response.json()["data"]["status"] == "SUCCEEDED"
 
 
 def test_report_checks_history_owner_before_opening_files(report_case):

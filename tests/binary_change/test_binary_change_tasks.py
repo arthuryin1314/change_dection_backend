@@ -397,7 +397,10 @@ def test_binary_vector_requires_owner_and_completed_saved_raster(inference_env):
     pending = submit(env, {**pair(env), "model_id": register_binary(env)["model_id"]})
     pending_url = f"{TASKS}/{pending['task_id']}/result/vector?format=gpkg"
     response = env.client.get(pending_url)
-    assert response.status_code == 404 and "任务暂无成功结果" in response.json()["message"]
+    assert response.status_code == 404
+    assert response.json()["data"] == {
+        "error_code": "RESULT_NOT_READY", "status": "QUEUED", "actions": ["check_status"],
+    }
 
     task_id = seed_saved_binary_result(env, np.ones((2, 2), dtype=np.uint8), "EPSG:6933",
                                        from_origin(100000, 3100000, 100, 100))
@@ -836,7 +839,7 @@ def test_binary_alignment_diagnostic_survives_worker_cleanup_without_reaching_ta
     with monkeypatch.context() as patch:
         patch.setattr(subprocess, "run", docker)
         assert asyncio.run(consumer(env, runtime).run_once())
-    public_failure = {"code": code, "message": "两期影像对齐校验失败，请联系管理员"}
+    public_failure = {"code": code, "message": "两期影像无法正确对齐，请联系开发人员"}
     expected = {"source": "after", "checks": ["crs", "shape"]} if checks == ["crs", "shape"] else None
     with env.connection.cursor() as cursor:
         cursor.execute("SELECT id, failure FROM inference_jobs WHERE binary_result_id=%s", (task_id,))
@@ -876,9 +879,9 @@ def test_binary_status_explains_unavailable_deployment_while_protecting_old_mess
         cursor.execute("UPDATE inference_jobs SET failure=%s WHERE binary_result_id=%s",
                        (Json({"code": code, "message": "旧版内部镜像及批准项标识"}), task_id))
     message = {
-        "ENVIRONMENT_NOT_APPROVED": "当前服务未配置该模型所需运行环境，请联系管理员",
-        "IMAGE_MISSING": "当前服务缺少该模型所需运行镜像，请联系管理员",
-        "IMAGE_CHANGED": "当前服务的模型运行镜像与已验证版本不一致，请联系管理员",
+        "ENVIRONMENT_NOT_APPROVED": "当前服务器无法运行所选模型，请联系开发人员",
+        "IMAGE_MISSING": "所选模型暂时无法运行，请联系开发人员",
+        "IMAGE_CHANGED": "所选模型的运行环境已变化，请联系开发人员",
     }[code]
     assert failure == status(env, task_id)["failure"] == {"code": code, "message": message}
 

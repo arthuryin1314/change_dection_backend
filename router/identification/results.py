@@ -103,7 +103,7 @@ async def calculate_identification_result_areas(
     current_user=Depends(get_current_user),
 ):
     try:
-        data, reused = await raster.calculate_areas(db, result_id, current_user.id, current_user.is_admin, identity_sha256)
+        data, reused = await raster.calculate_areas(db, result_id, current_user.id, identity_sha256)
     except IdentificationError as exc:
         raise_http_error(exc)
     return api_response(200, "面积汇总已存在" if reused else "面积统计完成", data)
@@ -136,7 +136,7 @@ async def render_identification_result(
     try:
         selected = render_class_selection(classes)
     except ValueError as exc:
-        raise HTTPException(422, str(exc)) from exc
+        raise HTTPException(422, {"message": "请选择可用的地物类别", "data": {"field": "classes"}}) from exc
     try:
         image = await raster.render_result(
             db, result_id, current_user.id, bbox=bbox, width=width, height=height, srs=srs, classes=selected,

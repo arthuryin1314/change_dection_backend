@@ -92,7 +92,7 @@ def test_password_reset_commits_before_an_authenticated_phone_change(account_dat
 
     rejected = changing.result()
     assert rejected.status_code == 401
-    assert rejected.json()["message"] == "token过期或无效"
+    assert rejected.json()["data"] == {"error_code": "AUTH_REQUIRED"}
     assert asyncio.run(read_account()) == after_reset
     assert client.get(PROFILE, headers=headers).status_code == 401
     assert client.post(LOGIN, json={"telNum": VERIFIED_PHONE, "password": PASSWORD}).status_code == 400

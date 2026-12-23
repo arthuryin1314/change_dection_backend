@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 from zipfile import ZipFile
 
 import fiona
@@ -68,7 +68,7 @@ def available_area_guard(monkeypatch):
     monkeypatch.setattr(crud_results, "try_area_guard", AsyncMock(return_value=True))
 
 
-def _make_client(db=None, current_user=None):
+def _make_client(db=None, current_user=None, *, app_handlers=False):
     database = db or FakeDatabase()
     user = current_user if current_user is not None else SimpleNamespace(id=7, is_admin=True)
 
@@ -77,9 +77,45 @@ def _make_client(db=None, current_user=None):
 
     app = FastAPI()
     app.include_router(identification_results.router)
+    if app_handlers:
+        register_exception_handlers(app)
     app.dependency_overrides[get_db] = override_db
     app.dependency_overrides[get_current_user] = lambda: user
     return TestClient(app), database
+
+
+def test_vector_export_internal_failure_keeps_saved_result_and_trace(tmp_path, monkeypatch, caplog):
+    client, _ = _make_client(app_handlers=True)
+    row = _stored_result(tmp_path)
+    monkeypatch.setattr(crud_results, "get_succeeded_history_by_id", AsyncMock(return_value=row))
+    monkeypatch.setattr(raster, "export_identification_vector", Mock(
+        side_effect=OSError("private export directory unavailable"),
+    ))
+
+    response = client.get("/api/identification-results/result-1/vector?format=gpkg")
+
+    assert response.status_code == 500
+    assert response.json()["data"]["status"] == SUCCEEDED
+    assert response.json()["data"]["trace_id"] in caplog.text
+    assert "private export directory" not in response.text
+
+
+def test_saved_identification_failure_uses_plain_language_and_keeps_failure_code(tmp_path, monkeypatch):
+    client, _ = _make_client(app_handlers=True)
+    row = _stored_result(tmp_path)
+    row.status = "FAILED"
+    row.failure_detail = "TIMEOUT: legacy internal /private/container"
+    job = SimpleNamespace(status="TIMEOUT", failure={"code": "TIMEOUT", "message": row.failure_detail})
+    monkeypatch.setattr(crud_results, "get_result_by_id", AsyncMock(return_value=row))
+    monkeypatch.setattr(results.crud_jobs, "get_classification_job", AsyncMock(return_value=job))
+
+    response = client.get("/api/identification-results/result-1")
+
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["failure"] == {"code": "TIMEOUT", "message": "识别用时过长，请稍后重试"}
+    assert data["failure_detail"] == "识别用时过长，请稍后重试"
+    assert "/private/" not in response.text
 
 
 class ExpiringCurrentUser:
@@ -576,10 +612,10 @@ def test_area_requests_serialize_large_raster_scans(tmp_path):
             try:
                 await asyncio.gather(
                     identification_results.calculate_identification_result_areas(
-                        "before", "c" * 64, FakeDatabase(), SimpleNamespace(id=7, is_admin=True)
+                        "before", "c" * 64, FakeDatabase(), SimpleNamespace(id=7)
                     ),
                     identification_results.calculate_identification_result_areas(
-                        "after", "c" * 64, FakeDatabase(), SimpleNamespace(id=7, is_admin=True)
+                        "after", "c" * 64, FakeDatabase(), SimpleNamespace(id=7)
                     ),
                 )
             finally:
@@ -666,6 +702,27 @@ def test_get_reports_invalidated_result_without_missing_grid_fields(tmp_path):
     assert db.committed
 
 
+def test_get_keeps_saved_classification_available_when_the_file_is_busy(tmp_path, monkeypatch):
+    client, db = _make_client(app_handlers=True)
+    row = _stored_result(tmp_path)
+    invalidate = AsyncMock()
+    monkeypatch.setattr(crud_results, "get_result_by_id", AsyncMock(return_value=row))
+    monkeypatch.setattr(crud_results, "invalidate_succeeded_result", invalidate)
+    with monkeypatch.context() as busy:
+        busy.setattr(results, "is_stored_classification_reusable", Mock(side_effect=TimeoutError("internal lock")))
+        response = client.get("/api/identification-results/result-1")
+
+    assert response.status_code == 409
+    assert "已保存" in response.json()["message"]
+    assert response.json()["data"] == {
+        "error_code": "RESOURCE_BUSY", "status": "SUCCEEDED", "retryable": True,
+        "auto_retry": False, "actions": ["retry"],
+    }
+    invalidate.assert_not_awaited()
+    assert not db.committed
+    assert client.get("/api/identification-results/result-1").json()["data"]["status"] == "SUCCEEDED"
+
+
 def test_render_preserves_query_validation_order_before_result_lookup():
     client, _ = _make_client()
     register_exception_handlers(client.app)
@@ -678,9 +735,9 @@ def test_render_preserves_query_validation_order_before_result_lookup():
         missing_result = client.get(url, params={**requested, "width": 2, "height": 1, "classes": [1]})
 
     assert invalid_size.status_code == 422
-    assert invalid_size.json()["message"].startswith("width: ")
+    assert invalid_size.json()["data"]["field"] == "width"
     assert invalid_class.status_code == 422
-    assert invalid_class.json()["message"] == "classes 中的类别 ID 必须在 0-5 之间"
+    assert invalid_class.json()["data"]["field"] == "classes"
     assert missing_result.status_code == 404
     assert missing_result.json()["message"] == "识别结果不存在"
 
@@ -801,14 +858,19 @@ def test_first_render_waits_for_area_scan_then_history_and_reuse_render(tmp_path
 
 @pytest.mark.parametrize("busy_step", ["is_stored_classification_reusable", "render_classification_png"])
 def test_render_maps_busy_file_lock_to_retryable_409(tmp_path, busy_step):
-    client, _ = _make_client()
+    client, _ = _make_client(app_handlers=True)
     row = _stored_result(tmp_path)
     with patch.object(crud_results, "get_result_by_id", new=AsyncMock(return_value=row)), patch.object(
         raster, busy_step, side_effect=TimeoutError("等待识别结果文件锁超时"),
     ):
         response = client.get("/api/identification-results/result-1/render", params={"bbox": "110,29.99,110.02,30", "width": 2, "height": 1})
     assert response.status_code == 409
-    assert response.json()["detail"] == "等待识别结果文件锁超时"
+    assert response.json()["data"] == {
+        "error_code": "RESOURCE_BUSY", "status": "SUCCEEDED", "retryable": True,
+        "auto_retry": False, "actions": ["retry"],
+    }
+    assert "分类图" in response.json()["message"]
+    assert "再试" in response.json()["message"]
 
 
 def test_resolve_unavailable_result_does_not_invalidate_or_write(tmp_path):
@@ -847,7 +909,7 @@ def test_resolve_unavailable_result_does_not_invalidate_or_write(tmp_path):
 
 
 def test_area_failure_is_persisted_without_invalidating_classification(tmp_path):
-    client, db = _make_client()
+    client, db = _make_client(app_handlers=True)
     row = _stored_result(tmp_path)
     row.area_status = "NOT_COMPUTED"
     row.class_area_m2 = None
@@ -875,8 +937,9 @@ def test_area_failure_is_persisted_without_invalidating_classification(tmp_path)
             params={"identity_sha256": "c" * 64},
         )
 
-    assert response.status_code == 422
-    assert response.json()["detail"] == "有效掩膜损坏"
+    assert response.status_code == 500
+    assert response.json()["data"]["area_status"] == "FAILED"
+    assert response.json()["data"]["status"] == "SUCCEEDED"
     assert db.rolled_back is True
     assert db.committed is True
     assert save_failure.await_args.kwargs["lease_owner"] == "worker"
@@ -886,8 +949,8 @@ def test_area_failure_is_persisted_without_invalidating_classification(tmp_path)
 
 
 @pytest.mark.parametrize("is_admin", [False, True])
-def test_area_file_error_and_saved_history_expose_diagnostics_only_to_admin(tmp_path, is_admin):
-    client, _ = _make_client(current_user=SimpleNamespace(id=7, is_admin=is_admin))
+def test_area_file_error_and_saved_history_keep_diagnostics_in_logs(tmp_path, is_admin, caplog):
+    client, _ = _make_client(current_user=SimpleNamespace(id=7, is_admin=is_admin), app_handlers=True)
     row = _stored_result(tmp_path)
     row.area_status, row.class_area_m2 = "NOT_COMPUTED", None
     Path(row.classes_path).unlink()
@@ -904,23 +967,22 @@ def test_area_file_error_and_saved_history_expose_diagnostics_only_to_admin(tmp_
         failed = client.post("/api/identification-results/result-1/areas", params={"identity_sha256": "c" * 64})
         history = client.get("/api/identification-results/history/result-1")
 
-    assert failed.status_code == 422
+    assert failed.status_code == 500
     assert history.status_code == 200
     assert row.area_status == "FAILED"
     assert "classes.tif" in row.area_failure_detail
-    details = (failed.json()["detail"], history.json()["data"]["area_failure_detail"])
-    for detail in details:
-        if is_admin:
-            assert "classes.tif" in detail
-        else:
-            assert detail == "面积统计失败，请联系管理员"
-            assert str(tmp_path) not in detail
+    assert failed.json()["message"] == "服务器出现问题，请联系开发人员"
+    assert failed.json()["data"]["trace_id"] in caplog.text
+    assert "classes.tif" in caplog.text
+    assert history.json()["data"]["area_failure_detail"] == "服务器出现问题，请联系开发人员"
+    assert "classes.tif" not in failed.text
+    assert "classes.tif" not in history.text
     assert history.json()["data"]["status"] == "SUCCEEDED"
 
 
 @pytest.mark.parametrize("is_admin", [False, True])
-def test_area_timeout_exposes_only_public_retry_reason_to_regular_user(tmp_path, is_admin):
-    client, _ = _make_client(current_user=SimpleNamespace(id=7, is_admin=is_admin))
+def test_area_timeout_exposes_only_public_retry_reason(tmp_path, is_admin):
+    client, _ = _make_client(current_user=SimpleNamespace(id=7, is_admin=is_admin), app_handlers=True)
     row = _stored_result(tmp_path)
     row.area_status, row.class_area_m2 = "NOT_COMPUTED", None
     diagnostic = f"等待结果锁超时: {row.classes_path}"
@@ -929,7 +991,9 @@ def test_area_timeout_exposes_only_public_retry_reason_to_regular_user(tmp_path,
     ):
         response = client.post("/api/identification-results/result-1/areas", params={"identity_sha256": "c" * 64})
     assert response.status_code == 409
-    assert response.json()["detail"] == (diagnostic if is_admin else "面积统计暂时繁忙，请稍后重试")
+    assert response.json()["data"]["error_code"] == "RESOURCE_BUSY"
+    assert response.json()["data"]["auto_retry"] is False
+    assert "classes.tif" not in response.text
 
 
 def test_area_request_rejects_stale_identity_before_scanning(tmp_path):
@@ -1005,7 +1069,7 @@ def test_resolve_recomputes_changed_source_hash_without_persisting_cache(tmp_pat
     ("status", "failure_detail", "expected"),
     (
         (PROCESSING, None, {"status": PROCESSING}),
-        ("FAILED", "模型推理失败", {"status": "FAILED", "failure_detail": "模型推理失败"}),
+        ("FAILED", "模型推理失败", {"status": "FAILED", "failure_detail": "服务器出现问题，请联系开发人员"}),
     ),
 )
 def test_resolve_exposes_matching_unready_status_without_writing(
@@ -1079,7 +1143,7 @@ def test_change_resolver_distinguishes_previous_source_version(tmp_path):
 
 
 def test_resolve_maps_busy_result_lock_to_retryable_409():
-    client, _ = _make_client()
+    client, _ = _make_client(app_handlers=True)
     with patch.object(
         results,
         "resolve_identification_for_change",
@@ -1091,7 +1155,7 @@ def test_resolve_maps_busy_result_lock_to_retryable_409():
         )
 
     assert response.status_code == 409
-    assert response.json()["detail"] == "等待识别结果文件锁超时"
+    assert response.json()["data"]["error_code"] == "RESOURCE_BUSY"
 
 
 @pytest.mark.parametrize("crs,transform", [

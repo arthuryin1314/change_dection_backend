@@ -26,6 +26,7 @@ from config.db_config import get_db
 from crud.change import results as crud_results
 from router.change import routes as change_results
 from utils.security.get_user_by_token import get_current_user
+from utils.web.exception_handler import register_exception_handlers
 
 
 pytestmark = pytest.mark.http
@@ -78,6 +79,7 @@ def download_case(tmp_path, monkeypatch):
     monkeypatch.setattr(tempfile, "tempdir", str(temporary))
     app = FastAPI()
     app.include_router(change_results.router)
+    register_exception_handlers(app)
     async def database():
         yield SimpleNamespace(rollback=AsyncMock())
     app.dependency_overrides[get_db] = database
@@ -170,7 +172,8 @@ def test_zip_write_failure_removes_partial_archive_without_touching_sources(down
     with TestClient(app, raise_server_exceptions=False) as client:
         response = client.get(url)
     assert response.status_code == 500
-    assert response.json() == {"detail": "变化结果 ZIP 打包失败"}
+    assert response.json()["message"] == "服务器出现问题，请联系开发人员"
+    assert response.json()["data"]["status"] == "SUCCEEDED"
     assert list(directory.parent.iterdir()) == [directory]
     assert _artifact_contents(directory) == originals
 

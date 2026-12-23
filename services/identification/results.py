@@ -21,14 +21,16 @@ from models.classification_results import ClassificationResult
 from models.system_models import SystemModel, SystemModelVersion
 from schemas.identification.status import FAILED, PROCESSING, SUCCEEDED
 from services.identification.errors import (
-    IdentificationConflictError,
+    IdentificationBusyError,
     IdentificationInvalidError,
     IdentificationNotFoundError,
 )
 from services.identification.identity import ResultIdentity
+from services.inference.errors import identification_failure_detail, inference_failure_message
 from schemas.model.classification import inference_parameters, ordered_class_definitions
 from utils.content_hash import ContentHash, resolve_content_sha256
 from utils.gis.classification_storage import is_stored_classification_reusable
+from utils.web.errors import INTERNAL_ERROR_MESSAGE
 
 
 @dataclass(frozen=True)
@@ -160,11 +162,11 @@ def _serialize_result_for_user(
         "grid_policy_version": row.grid_policy_version,
         "started_at": _iso(row.started_at),
         "completed_at": _iso(row.completed_at),
-        "failure_detail": "识别结果文件缺失或损坏" if invalidated else row.failure_detail,
+        "failure_detail": "识别结果文件缺失或损坏" if invalidated else identification_failure_detail(row.failure_detail),
         "area_status": row.area_status,
         "class_area_m2": row.class_area_m2,
         "area_completed_at": _iso(row.area_completed_at),
-        "area_failure_detail": row.area_failure_detail,
+        "area_failure_detail": INTERNAL_ERROR_MESSAGE if row.area_failure_detail is not None else None,
     }
     if status == SUCCEEDED:
         data["grid"] = {
@@ -177,8 +179,6 @@ def _serialize_result_for_user(
         }
     if not is_admin:
         data.pop("weight_content_sha256")
-        if data["area_failure_detail"] is not None:
-            data["area_failure_detail"] = "面积统计失败，请联系管理员"
         data["inference_parameters"] = {
             key: value for key, value in row.inference_parameters.items() if key != "package_sha256"
         }
@@ -344,10 +344,10 @@ async def resolve_result(
             db, user_id=user_id, image_id=image_id, model_id=model_id,
         )
     except TimeoutError as exc:
-        raise IdentificationConflictError(str(exc)) from exc
+        raise IdentificationBusyError("分类图正在被其他操作使用") from exc
     data: dict[str, object] = {"status": resolution.status}
     if resolution.status == FAILED:
-        data["failure_detail"] = resolution.reason
+        data["failure_detail"] = identification_failure_detail(resolution.reason)
     if resolution.status == SUCCEEDED:
         assert resolution.row is not None
         model, version = await _load_registry_source(db, resolution.row)
@@ -360,13 +360,22 @@ async def get_result(db: AsyncSession, result_id: str, user_id: int, is_admin: b
     if row is None:
         raise IdentificationNotFoundError("识别结果不存在")
     invalidated = False
-    if row.status == SUCCEEDED and not await asyncio.to_thread(is_stored_classification_reusable, row):
-        await crud_results.invalidate_succeeded_result(db, result_id, user_id)
-        await db.commit()
-        invalidated = True
+    if row.status == SUCCEEDED:
+        try:
+            reusable = await asyncio.to_thread(is_stored_classification_reusable, row)
+        except TimeoutError as exc:
+            raise IdentificationBusyError("分类图已保存，正在被其他操作使用", status=SUCCEEDED) from exc
+        if not reusable:
+            await crud_results.invalidate_succeeded_result(db, result_id, user_id)
+            await db.commit()
+            invalidated = True
     model, version = await _load_registry_source(db, row)
     data = _serialize_result_for_user(row, is_admin, model, version, invalidated=invalidated)
     job = await crud_jobs.get_classification_job(db, result_id)
     if job is not None:
-        data.update(task_status=job.status, failure=job.failure)
+        failure = None
+        if job.failure is not None:
+            code = job.failure["code"]
+            failure = {"code": code, "message": inference_failure_message(code, binary=False)}
+        data.update(task_status=job.status, failure=failure)
     return data

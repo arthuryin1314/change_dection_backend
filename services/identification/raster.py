@@ -4,19 +4,25 @@ from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from pyproj.exceptions import CRSError as ProjectionError
+from rasterio.errors import RasterioError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
 from crud.identification import results as crud_results
-from schemas.identification.status import SUCCEEDED
+from schemas.identification.status import FAILED, SUCCEEDED
 from services.identification.errors import (
+    IdentificationBusyError,
     IdentificationConflictError,
+    IdentificationInternalError,
     IdentificationInvalidError,
     IdentificationNotFoundError,
 )
-from services.identification.vector_export import MissingIdentificationRasterError, export_identification_vector
+from services.identification.vector_export import (
+    InvalidIdentificationRasterError, MissingIdentificationRasterError, export_identification_vector,
+)
 from utils.gis.classification_area import summarize_classification_area_m2, validate_class_area_m2
-from utils.gis.classification_render import render_classification_png
+from utils.gis.classification_render import RenderBoundsError, render_classification_png
 from utils.gis.classification_result_lock import classification_result_lock
 from utils.gis.classification_storage import is_stored_classification_reusable
 from utils.gis.raster_vector_export import VectorFormat
@@ -47,7 +53,7 @@ def _serialize_area(
 
 
 async def calculate_areas(
-    db: AsyncSession, result_id: str, user_id: int, is_admin: bool, identity_sha256: str,
+    db: AsyncSession, result_id: str, user_id: int, identity_sha256: str,
 ) -> tuple[dict, bool]:
     row = await _get_area_result(db, result_id, user_id, identity_sha256)
     if row.area_status == SUCCEEDED:
@@ -59,7 +65,7 @@ async def calculate_areas(
         try:
             if not await crud_results.try_area_guard(db, user_id, scanning=True):
                 raise IdentificationConflictError("账号正在注销，暂时无法统计面积")
-            return await _calculate_areas(db, result_id, user_id, is_admin, identity_sha256)
+            return await _calculate_areas(db, result_id, user_id, identity_sha256)
         finally:
             await db.rollback()
 
@@ -76,7 +82,7 @@ async def _get_area_result(db: AsyncSession, result_id: str, user_id: int, ident
 
 
 async def _calculate_areas(
-    db: AsyncSession, result_id: str, user_id: int, is_admin: bool, identity_sha256: str,
+    db: AsyncSession, result_id: str, user_id: int, identity_sha256: str,
 ) -> tuple[dict, bool]:
     row = await _get_area_result(db, result_id, user_id, identity_sha256)
     if row.area_status == SUCCEEDED:
@@ -97,10 +103,8 @@ async def _calculate_areas(
         areas = await run_in_threadpool(summarize_classification_area_m2, classes_path, valid_mask_path)
     except TimeoutError as exc:
         logger.warning("面积统计等待超时 result=%s", result_id, exc_info=True)
-        detail = str(exc) if is_admin else "面积统计暂时繁忙，请稍后重试"
-        raise IdentificationConflictError(detail) from exc
+        raise IdentificationBusyError("分类图正在被其他操作使用", status=SUCCEEDED) from exc
     except Exception as exc:
-        logger.exception("面积统计失败 result=%s", result_id)
         area_completed_at = datetime.now(timezone.utc)
         changed = await crud_results.mark_area_failed(
             db,
@@ -114,8 +118,7 @@ async def _calculate_areas(
         if not changed:
             raise IdentificationConflictError("识别结果已更新，请重新查询") from exc
         await db.commit()
-        detail = str(exc) if is_admin else "面积统计失败，请联系管理员"
-        raise IdentificationInvalidError(detail) from exc
+        raise IdentificationInternalError("分类图已保存，面积统计失败", status=SUCCEEDED, area_status=FAILED) from exc
 
     area_completed_at = datetime.now(timezone.utc)
     changed = await crud_results.mark_area_succeeded(
@@ -148,7 +151,7 @@ async def render_result(
     if row is None:
         raise IdentificationNotFoundError("识别结果不存在")
     if row.status != SUCCEEDED:
-        raise IdentificationConflictError("识别结果尚不可用")
+        raise IdentificationConflictError("分类图还未就绪，请查看识别进度", status=row.status, actions=["check_status"])
     try:
         def render_under_lock():
             with classification_result_lock(Path(row.classes_path).parent):
@@ -165,12 +168,15 @@ async def render_result(
         async with _classification_raster_semaphore:
             # Validation takes the same file lock as area scans; queue it too.
             if not await asyncio.to_thread(is_stored_classification_reusable, row):
-                raise IdentificationConflictError("识别结果尚不可用")
+                raise IdentificationConflictError("已保存的分类图无法打开，请查看原识别结果", status=SUCCEEDED,
+                                                  error_code="ARTIFACT_UNAVAILABLE", actions=["check_status"])
             image = await asyncio.to_thread(render_under_lock)
     except TimeoutError as exc:
-        raise IdentificationConflictError(str(exc)) from exc
-    except ValueError as exc:
-        raise IdentificationInvalidError(str(exc)) from exc
+        raise IdentificationBusyError("分类图正在被其他操作使用", status=SUCCEEDED) from exc
+    except RenderBoundsError as exc:
+        raise IdentificationInvalidError("当前地图范围无法展示分类图，请调整查看范围", field="bbox") from exc
+    except ProjectionError as exc:
+        raise IdentificationInvalidError("当前地图坐标系无法展示分类图，请切换地图坐标系", field="srs") from exc
     return image
 
 
@@ -201,7 +207,9 @@ async def export_vector(
     except MissingIdentificationRasterError as exc:
         raise IdentificationConflictError(missing_raster) from exc
     except TimeoutError as exc:
-        raise IdentificationConflictError("矢量导出暂时繁忙，请稍后重试") from exc
+        raise IdentificationBusyError("分类图正在被其他操作使用", status=SUCCEEDED) from exc
+    except (InvalidIdentificationRasterError, RasterioError, ProjectionError) as exc:
+        raise IdentificationInvalidError("分类结果文件无法读取，请查看原识别结果", status=SUCCEEDED,
+                                         error_code="ARTIFACT_UNAVAILABLE", actions=["check_result"]) from exc
     except Exception as exc:
-        logger.exception("识别矢量导出失败 result=%s", result_id)
-        raise IdentificationInvalidError("矢量导出失败，请检查识别结果栅格") from exc
+        raise IdentificationInternalError("识别矢量导出失败", status=SUCCEEDED) from exc

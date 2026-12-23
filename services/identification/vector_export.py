@@ -13,6 +13,10 @@ class MissingIdentificationRasterError(ValueError):
     pass
 
 
+class InvalidIdentificationRasterError(ValueError):
+    pass
+
+
 def export_identification_vector(
     classes_path: Path, valid_mask_path: Path, directory: Path, file_format: VectorFormat,
 ) -> Path:
@@ -21,14 +25,14 @@ def export_identification_vector(
             raise MissingIdentificationRasterError
         with rasterio.open(classes_path) as classes, rasterio.open(valid_mask_path) as valid:
             if classes.crs is None:
-                raise ValueError("识别结果缺少坐标系")
+                raise InvalidIdentificationRasterError("识别结果缺少坐标系")
             grid = RasterGrid(classes.width, classes.height, classes.crs, classes.transform)
             if (
                 classes.dtypes != ("uint8",) or valid.dtypes != ("uint8",)
                 or classes.shape != valid.shape or not classes.transform.almost_equals(valid.transform)
                 or not crs_matches_grid(valid.crs, grid)
             ):
-                raise ValueError("分类栅格与有效掩膜不匹配")
+                raise InvalidIdentificationRasterError("分类栅格与有效掩膜不匹配")
             crs = CRS.from_wkt(classes.crs.to_wkt())
             polygons = raster_polygons(rasterio.band(classes, 1), rasterio.band(valid, 1), classes.transform, crs)
             return write_vector_file(

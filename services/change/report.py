@@ -21,11 +21,13 @@ from utils.gis.classification_storage import saved_raster_grid
 
 
 class ReportError(Exception):
-    def __init__(self, status, message, missing_items=None):
+    def __init__(self, http_status, message, missing_items=None, **data):
         super().__init__(message)
-        self.status = status
+        self.status = http_status
         self.message = message
-        self.missing_items = missing_items or []
+        self.data = {"missing_items": missing_items or [], **data}
+        if missing_items:
+            self.data.update(error_code="REPORT_ITEMS_MISSING", status=SUCCEEDED, actions=["check_result"])
 
 
 def _valid_area(values):
@@ -105,12 +107,12 @@ async def _resolve_report_period(db, name, row, user_id):
 async def build_change_report(db, result_id, user_id, unit):
     row = await change_crud.get_succeeded_history_by_id(db, result_id, user_id)
     if row is None:
-        raise ReportError(404, "历史记录不存在或无权访问")
+        raise ReportError(404, "历史记录不存在或无权访问", error_code="NOT_FOUND")
     if row.status != SUCCEEDED or row.matrix_m2 is None or row.calculated_at is None:
-        raise ReportError(409, "历史结果数据不完整")
+        raise ReportError(409, "历史结果数据不完整", error_code="RESULT_INCOMPLETE", status="INCOMPLETE")
     # Preserve the order of history lookup errors and invalid report units.
     if unit not in REPORT_UNITS:
-        raise ReportError(422, "面积单位无效")
+        raise ReportError(422, "面积单位无效", error_code="INVALID_FIELD", field="unit")
     periods = {}
     missing = []
     for name in ("before", "after"):
@@ -159,7 +161,10 @@ async def build_change_report(db, result_id, user_id, unit):
                         classification.classes_path, classification.valid_mask_path, grid=saved_raster_grid(classification),
                     )
             except TimeoutError as exc:
-                raise ReportError(409, "分类图暂时繁忙，请稍后重试") from exc
+                raise ReportError(
+                    409, "分类图正在被其他操作使用，请稍后重新打开报告。系统不会自动重试这一步。",
+                    error_code="RESOURCE_BUSY", status=SUCCEEDED, retryable=True, auto_retry=False, actions=["retry"],
+                ) from exc
             except (OSError, RasterioError, ValueError):
                 missing.append({"period": name, "resource": "mask"})
                 continue

@@ -23,7 +23,8 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
 def _http_error(exc: BinaryTaskError) -> HTTPException:
-    return HTTPException(exc.status, str(exc))
+    detail = {"message": str(exc), "data": exc.data} if exc.data else str(exc)
+    return HTTPException(exc.status, detail)
 
 
 @router.post("")
@@ -117,7 +118,7 @@ async def get_report(
     try:
         pdf = await results.get_report(db, current_user.id, task_id, unit)
     except BinaryTaskError as exc:
-        if exc.missing_items is not None:
-            return api_response(exc.status, str(exc), {"missing_items": exc.missing_items})
+        if "missing_items" in exc.data:
+            return api_response(exc.status, str(exc), {**exc.data, "error_code": "REPORT_ITEMS_MISSING"})
         raise _http_error(exc) from exc
     return Response(content=pdf, media_type="application/pdf", headers={"Cache-Control": "no-store"})

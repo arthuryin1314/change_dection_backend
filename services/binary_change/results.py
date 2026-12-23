@@ -29,7 +29,8 @@ async def _get_saved_result(
 ):
     row, job = await get_task(db, user_id, task_id)
     if job.status != "SUCCEEDED":
-        raise BinaryTaskError(404, "二值变化检测任务暂无成功结果")
+        raise BinaryTaskError(404, "暂无可查看的变化检测成果，请查看任务进度", status=job.status,
+                              error_code="RESULT_NOT_READY", actions=["check_status"])
     artifact = await get_reusable_artifact(row)
     path = binary_artifact_path(binary_storage_root(), row.id)
     if artifact is None:
@@ -62,7 +63,7 @@ async def get_preview(db: AsyncSession, user_id: int, task_id: str) -> bytes:
     try:
         return await asyncio.to_thread(render_binary_preview, path)
     except (OSError, RasterioError) as exc:
-        raise BinaryTaskError(409, _UNAVAILABLE_RASTER) from exc
+        raise BinaryTaskError(409, _UNAVAILABLE_RASTER, missing_items=[{"resource": "raster"}]) from exc
 
 
 async def get_raster_path(db: AsyncSession, user_id: int, task_id: str) -> Path:

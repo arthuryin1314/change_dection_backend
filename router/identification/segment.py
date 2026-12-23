@@ -1,8 +1,7 @@
 import base64
-import logging
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.db_config import get_db
@@ -13,18 +12,15 @@ from services.identification.errors import IdentificationError
 from services.inference.queue import QueuedInferenceRuntime, get_inference_runtime
 from utils.security.get_user_by_token import get_current_user
 from utils.web.errors import InferenceUnavailableError
+from utils.web.exception import internal_error_response
 from utils.web.response import success_response
 
 
 router = APIRouter(prefix="/api", tags=["segment"])
-logger = logging.getLogger(__name__)
-
-SEGMENT_FAILURE_DETAIL = "地物识别失败，请稍后重试"
-
-
 @router.post("/segment", summary="地物识别")
 async def segment_image(
     payload: SegmentRequest,
+    request: Request,
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user=Depends(get_current_user),
     runtime: QueuedInferenceRuntime = Depends(get_inference_runtime),
@@ -39,11 +35,7 @@ async def segment_image(
         raise_http_error(exc)
     except InferenceUnavailableError:
         raise
-    except Exception:
-        logger.exception(
-            "地物识别失败: image_id=%s model_id=%s user_id=%s",
-            payload.image_id,
-            payload.model_id,
-            user_id,
-        )
-        raise HTTPException(status_code=500, detail=SEGMENT_FAILURE_DETAIL)
+    except Exception as exc:
+        return internal_error_response(request, exc, operation={
+            "image_id": payload.image_id, "model_id": payload.model_id, "user_id": user_id,
+        })

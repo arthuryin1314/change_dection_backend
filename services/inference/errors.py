@@ -2,31 +2,49 @@
 
 from rs_runner import PAIRED_INPUT_FAILURES
 from rs_runner.alignment import ALIGNMENT_VALIDATION_FAILED
+from utils.web.errors import INTERNAL_ERROR_MESSAGE
 
 
 FAILURE_MESSAGES = {
-    "TIMEOUT": "推理容器超过运行时限", "OOM": "推理容器超过内存限制",
-    "NONZERO_EXIT": "推理容器非零退出", "OUTPUT_MISSING": "推理未产生完整分类掩膜",
-    "CLASS_OUT_OF_RANGE": "输出类别超出声明范围", "SPATIAL_METADATA_MISMATCH": "输出空间元数据与输入不一致",
-    "OUTPUT_INVALID": "推理输出不符合掩膜契约", "INPUT_CHANGED": "提交后的影像内容已改变",
-    "WORKER_INTERRUPTED": "推理 Worker 已中断，清理后可重新提交", "CLEANUP_FAILED": "推理容器或输出待清理，请联系管理员",
-    "IMAGE_MISSING": "已验证的推理镜像不可用，请联系管理员", "ASSET_CHANGED": "模型资产校验失败，请联系管理员",
-    "RESOURCE_POLICY": "模型资源声明超过部署上限", "ENVIRONMENT_NOT_APPROVED": "模型运行环境未获部署批准",
-    "ENGINE_ERROR": "容器引擎不可用", "ENGINE_TIMEOUT": "容器引擎响应超时", "WORKER_ERROR": "推理 Worker 执行失败",
-    "OWNERSHIP_LOST": "推理任务所有权已失效",
+    "TIMEOUT": "识别用时过长，请稍后重试",
+    "OOM": "识别所需内存不足，请尝试较小的影像，或联系开发人员",
+    "NONZERO_EXIT": "模型没能完成识别，请稍后重试",
+    "OUTPUT_MISSING": "模型没有生成完整结果，请联系开发人员",
+    "CLASS_OUT_OF_RANGE": "模型生成的分类结果无效，请联系开发人员",
+    "SPATIAL_METADATA_MISMATCH": "结果与原影像的位置或范围不一致，请联系开发人员",
+    "OUTPUT_INVALID": "模型生成的结果无法使用，请联系开发人员",
+    "INPUT_CHANGED": "提交后原影像已更新，请重新选择影像再提交",
+    "WORKER_INTERRUPTED": "识别中途停止，请稍后重试",
+    "CLEANUP_FAILED": "上次处理的临时文件尚未清理，请联系开发人员",
+    "IMAGE_MISSING": "所选模型暂时无法运行，请联系开发人员",
+    "ASSET_CHANGED": "所选模型的文件发生变化，请联系开发人员",
+    "RESOURCE_POLICY": "当前服务器无法满足所选模型的运行要求，请更换模型",
+    "ENVIRONMENT_NOT_APPROVED": "当前服务器无法运行所选模型，请联系开发人员",
+    "ENGINE_ERROR": INTERNAL_ERROR_MESSAGE,
+    "ENGINE_TIMEOUT": INTERNAL_ERROR_MESSAGE,
+    "WORKER_ERROR": INTERNAL_ERROR_MESSAGE,
+    "OWNERSHIP_LOST": "识别中途停止，请查看原任务状态",
 }
 
 _BINARY_FAILURE_MESSAGES = {
     **FAILURE_MESSAGES,
     **{code: message for _, code, message in PAIRED_INPUT_FAILURES.values()},
-    "OUTPUT_MISSING": "推理未产生完整的二值变化栅格",
-    "ENVIRONMENT_NOT_APPROVED": "当前服务未配置该模型所需运行环境，请联系管理员",
-    "IMAGE_MISSING": "当前服务缺少该模型所需运行镜像，请联系管理员",
-    "IMAGE_CHANGED": "当前服务的模型运行镜像与已验证版本不一致，请联系管理员",
-    ALIGNMENT_VALIDATION_FAILED: "两期影像对齐校验失败，请联系管理员",
+    "TIMEOUT": "变化检测用时过长，请稍后重试",
+    "OOM": "变化检测所需内存不足，请尝试较小的影像，或联系开发人员",
+    "NONZERO_EXIT": "模型没能完成变化检测，请稍后重试",
+    "WORKER_INTERRUPTED": "变化检测中途停止，请稍后重试",
+    "OWNERSHIP_LOST": "变化检测中途停止，请查看原任务状态",
+    "IMAGE_CHANGED": "所选模型的运行环境已变化，请联系开发人员",
+    ALIGNMENT_VALIDATION_FAILED: "两期影像无法正确对齐，请联系开发人员",
 }
 
 
 def inference_failure_message(code: str, *, binary: bool) -> str:
     messages = _BINARY_FAILURE_MESSAGES if binary else FAILURE_MESSAGES
-    return messages.get(code, "推理运行失败，请联系管理员")
+    return messages.get(code, INTERNAL_ERROR_MESSAGE)
+
+
+def identification_failure_detail(detail: str | None) -> str | None:
+    if detail is None or detail in {"识别结果文件缺失或损坏", "处理进程中断，可重新提交"}:
+        return detail
+    return inference_failure_message(detail.partition(": ")[0], binary=False)
