@@ -139,6 +139,19 @@ async function measure(session, index) {
     if (sample.timedOut && sample.issue === undefined) sample.issue = { reason: 'timeout', stage: 'ready_after_deadline' }
   } catch (error) {
     sample.issue = browserIssue(error, 'click')
+  } finally {
+    if (sample.issue !== undefined && !page.isClosed()) {
+      try {
+        sample.lastVisibleFeedback = await page.evaluate(() => {
+          const regions = document.querySelectorAll('.analysis-progress .analysis-message[role=status], .el-message__content, .detail-error')
+          const region = [...regions].find(item => item.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
+          return region?.textContent?.trim().slice(0, 160) ?? null
+        })
+      } catch {
+        // This browser may have closed while the original outcome was being recorded.
+        sample.lastVisibleFeedback = null
+      }
+    }
   }
 }
 
