@@ -3,15 +3,17 @@ import { summarizeResources } from '../../measurement_resources.mjs'
 
 const milliseconds = value => Math.round(value * 1000) / 1000
 
-export function describeFingerprintCpu({ clickedEpochMs, startEpochMs, initializedEpochMs, expectedMd5, submittedMd5,
+export function describeFingerprintCpu({ mode, clickedEpochMs, startEpochMs, initializedEpochMs, expectedMd5, submittedMd5,
   roles, snapshots, samples }) {
   const processes = new Map([[roles.driver, 'node_driver'], [roles.preview, 'vite_proxy'], [roles.server, 'fastapi_server']])
   for (const { processes: chrome } of snapshots) {
     for (const { id, type } of chrome) processes.set(id, `chrome_${type.toLowerCase().replaceAll(' ', '_')}`)
   }
-  const validWindow = Number.isFinite(startEpochMs) && Number.isFinite(initializedEpochMs) && initializedEpochMs >= startEpochMs
+  const hasFingerprint = mode === 'business'
+  const hasInitialize = hasFingerprint && Number.isFinite(initializedEpochMs)
+  const validWindow = hasInitialize && Number.isFinite(startEpochMs) && initializedEpochMs >= startEpochMs
   const before = snapshots.find(row => row.stage === 'before_click')
-  const boundary = snapshots.find(row => row.stage === 'upload_initialize' || row.stage === 'direct_receipt')
+  const boundary = snapshots.find(row => row.stage === (hasFingerprint ? 'upload_initialize' : 'direct_receipt'))
   const pageCounterMs = key => {
     const start = before?.[key]
     const end = boundary?.[key]
@@ -40,20 +42,30 @@ export function describeFingerprintCpu({ clickedEpochMs, startEpochMs, initializ
   }
   const inside = validWindow ? samples.filter(sample =>
     sample.sampleMs - sample.intervalMs >= startEpochMs && sample.sampleMs <= initializedEpochMs) : []
-  const after = validWindow ? samples.filter(sample => sample.sampleMs - sample.intervalMs >= initializedEpochMs) : []
+  const after = hasInitialize ? samples.filter(sample => sample.sampleMs - sample.intervalMs >= initializedEpochMs) : []
+  const insideResources = summarizeResources(inside)
+  const afterResources = summarizeResources(after)
+  const md5Matches = hasFingerprint && typeof expectedMd5 === 'string' && typeof submittedMd5 === 'string'
+    ? submittedMd5 === expectedMd5 : null
+  let fingerprintStage = 'not_applicable'
+  if (hasFingerprint) {
+    if (!insideResources.complete || processCpu.length === 0 || md5Matches === null) fingerprintStage = 'missing'
+    else fingerprintStage = md5Matches ? 'measured' : 'unverified'
+  }
   return {
-    clickToInitializeMs: Number.isFinite(clickedEpochMs) && Number.isFinite(initializedEpochMs) && initializedEpochMs >= clickedEpochMs
+    fingerprintStage,
+    clickToInitializeMs: hasInitialize && Number.isFinite(clickedEpochMs) && initializedEpochMs >= clickedEpochMs
       ? milliseconds(initializedEpochMs - clickedEpochMs) : null,
     durationMs: validWindow ? milliseconds(initializedEpochMs - startEpochMs) : null,
-    md5Matches: typeof expectedMd5 === 'string' && submittedMd5 === expectedMd5,
+    md5Matches,
     pageScriptDurationMs: pageCounterMs('scriptDurationSeconds'),
     pageTaskDurationMs: pageCounterMs('taskDurationSeconds'),
     nodeDriverCpuMs: Number.isFinite(nodeCpuMicros) && nodeCpuMicros >= 0 ? milliseconds(nodeCpuMicros / 1000) : null,
-    processCpu,
-    insideStage: byPid(inside),
-    insideStageFlags: summarizeResources(inside).flags,
-    afterStageFlags: summarizeResources(after).flags,
-    fullRun: byPid(samples),
+    processCpu: processCpu.length > 0 ? processCpu : null,
+    insideStage: insideResources.complete ? byPid(inside) : null,
+    insideStageFlags: insideResources.complete ? insideResources.flags : null,
+    afterStageFlags: afterResources.complete ? afterResources.flags : null,
+    fullRun: summarizeResources(samples).complete ? byPid(samples) : null,
   }
 }
 
@@ -76,25 +88,30 @@ export async function watchBrowserCpu(browserCdp, page, sample) {
   }
 }
 
-export async function watchUploadProgress(confirm) {
-  await confirm.evaluate(button => {
-    const progress = [...button.closest('[role=dialog]').querySelectorAll('.el-form-item')]
-      .find(item => item.querySelector('.el-form-item__label')?.textContent.trim() === '上传进度')
-    if (!progress) throw new Error('A2_UPLOAD_PROGRESS_UNAVAILABLE')
-    const phases = new Map([
-      ['hashingVisibleEpochMs', '计算文件指纹中'], ['uploadingVisibleEpochMs', '分片上传中'], ['mergingVisibleEpochMs', '合并文件中'],
-    ])
-    const checkpoints = {}
-    const observer = new MutationObserver(() => {
-      for (const [field, text] of phases) {
-        if (progress.textContent.includes(text) && checkpoints[field] === undefined) {
-          checkpoints[field] = performance.timeOrigin + performance.now()
+export async function watchUploadProgress(confirm, failures) {
+  try {
+    await confirm.evaluate(button => {
+      const progress = [...button.closest('[role=dialog]').querySelectorAll('.el-form-item')]
+        .find(item => item.querySelector('.el-form-item__label')?.textContent.trim() === '上传进度')
+      if (!progress) throw new Error('A2_UPLOAD_PROGRESS_UNAVAILABLE')
+      const phases = new Map([
+        ['hashingVisibleEpochMs', '计算文件指纹中'], ['uploadingVisibleEpochMs', '分片上传中'], ['mergingVisibleEpochMs', '合并文件中'],
+      ])
+      const checkpoints = {}
+      const observer = new MutationObserver(() => {
+        for (const [field, text] of phases) {
+          if (progress.textContent.includes(text) && checkpoints[field] === undefined) {
+            checkpoints[field] = performance.timeOrigin + performance.now()
+          }
         }
-      }
+      })
+      observer.observe(progress, { subtree: true, childList: true, characterData: true })
+      window.a2UploadProgress = { checkpoints, observer }
     })
-    observer.observe(progress, { subtree: true, childList: true, characterData: true })
-    window.a2UploadProgress = { checkpoints, observer }
-  })
+  } catch (error) {
+    failures.push({ stage: 'upload_progress_install', failure: error.name })
+    return null
+  }
   return () => confirm.page().evaluate(() => {
     const { observer, checkpoints } = window.a2UploadProgress
     observer.disconnect()

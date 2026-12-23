@@ -208,7 +208,8 @@ async function businessUpload(context, page, captureCpu) {
   const sample = result.business
   const confirm = await prepareNewImage(page)
   let initializeCpu
-  const stopProgress = await watchUploadProgress(confirm)
+  sample.progress = null
+  const stopProgress = await watchUploadProgress(confirm, sample.cpuCaptureErrors)
   const stopCapture = observeUploadRequests(page, sample.requests, request => {
     if (initializeCpu !== undefined) return
     initializeCpu = captureCpu('upload_initialize')
@@ -230,8 +231,10 @@ async function businessUpload(context, page, captureCpu) {
     measuredClick(confirm, page).then(clicked => { sample.clickedEpochMs = clicked }),
   ]).finally(async () => {
     stopCapture()
-    try { sample.progress = await stopProgress() } catch (error) {
-      sample.cpuCaptureErrors.push({ stage: 'upload_progress', failure: error.name })
+    if (stopProgress !== null) {
+      try { sample.progress = await stopProgress() } catch (error) {
+        sample.cpuCaptureErrors.push({ stage: 'upload_progress', failure: error.name })
+      }
     }
     await initializeCpu
     await captureCpu('upload_receipt')
@@ -368,6 +371,7 @@ try {
     business: result.business, direct: result.direct, events })
   const initialize = result.business.requests.find(row => row.method === 'POST' && row.path === `${measuredBusiness}/uploads`)
   result.cpuAttribution = Object.fromEntries(order.map(mode => [mode, describeFingerprintCpu({
+    mode,
     clickedEpochMs: result[mode].clickedEpochMs,
     startEpochMs: result[mode].progress?.hashingVisibleEpochMs,
     initializedEpochMs: mode === 'business' ? initialize?.sentEpochMs : null,
