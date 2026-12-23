@@ -1,6 +1,6 @@
 """Bind copied A2 rasters to independently owned records in a disposable DB."""
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from hashlib import sha256
 from pathlib import Path
 from shutil import copyfile
@@ -11,6 +11,25 @@ import rasterio
 
 from utils.content_hash import resolve_stable_content_sha256
 from utils.gis.classification_storage import RasterGrid, crs_matches_grid
+
+
+def original_record(image, digest):
+    mask_path = Path(image.img_path + '.msk')
+    return {'id': image.id, 'name': image.image_name, 'capture_date': image.capture_date.isoformat(),
+            'path': image.img_path, 'sha256': digest,
+            'mask_sha256': resolve_stable_content_sha256(mask_path)[0] if mask_path.is_file() else None}
+
+
+async def load_originals(sessions, account):
+    from crud.image.records import get_image_by_id
+
+    async with sessions() as db:
+        originals = []
+        for period in ('before', 'after'):
+            image = await get_image_by_id(db, account[f'{period}ImageId'], account['id'])
+            digest, _ = resolve_stable_content_sha256(Path(image.img_path))
+            originals.append(original_record(image, digest))
+    return originals
 
 
 async def seed_history_assets(sessions, account, config, artifact_root, classification_root):
@@ -63,10 +82,7 @@ async def seed_history_assets(sessions, account, config, artifact_root, classifi
                          'height': row.raster_height, 'raster_resolution': row.resolution},
                         'model': row.source_snapshot['model']}
             periods[period] = ResolvedPeriod.from_row(row, snapshot)
-            mask_path = Path(image.img_path + '.msk')
-            originals.append({'id': image.id, 'name': image.image_name, 'capture_date': image.capture_date.isoformat(),
-                              'path': image.img_path, 'sha256': row.image_content_sha256,
-                              'mask_sha256': resolve_stable_content_sha256(mask_path)[0] if mask_path.is_file() else None})
+            originals.append(original_record(image, row.image_content_sha256))
             # Preparing the next image runs a transaction rollback during source hashing.
             await db.commit()
         matrix_data = config['pair']['matrix'].copy()
@@ -138,3 +154,19 @@ async def seed_binary_asset(sessions, account, config, originals):
         db.add(job)
         await db.commit()
     account['binaryTaskId'] = task_id
+    account.setdefault('historyTitle', account['beforeImageName'])
+
+
+async def seed_progress_inputs(sessions, account, scratch):
+    from models.images import Image
+    from tests.benchmark.server.fixtures import _write_image
+
+    async with sessions() as db:
+        for index, period in enumerate(('before', 'after')):
+            name = f'A2-{account["alias"]}-progress-{period}'
+            path = scratch / 'progress-inputs' / f'{name}.tif'
+            bounds = _write_image(path, 92, index)
+            db.add(Image(user_id=account['id'], image_name=name, capture_date=date(2024 + index, 3, 1),
+                         image_type='RGB', resolution=0.8, satellite='A2 progress fixture', img_path=str(path), bbox=bounds))
+            account[f'{period}ProgressImageName'] = name
+        await db.commit()

@@ -79,7 +79,27 @@ $config | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 $env:A2_IMAGERY_C
 
 有 `psutil` 的监测解释器可在配置中用 `resource_python` 指定。若本轮还测浏览器导出，设 `downloads = $true`，脚本记录当前与历史 ZIP、历史 GeoPackage 的交互和 HTTP 首字节，下载后核对 ZIP 成员和 CRC 以及矢量格式。
 
-以 `.tmp/issue59/imagery/browser-whole-01/browser.json` 为浏览器原始记录，`server.jsonl` 为已对齐的请求 ID 和锁记录。两个文件保留报告等待、关闭、重新打开、预览与导出终点。浏览器下载的文件由 `pypdf` 读取正文核实。`coactivity.json` 摘出后端报告实际完成的排版调用，以及查询或渲染请求是否落入重操作的服务端时间窗。乙在报告期间从实际历史页面查看本人列表，并在该浏览器中查询当前用户的任务状态。另测甲制图期间乙读取自己的已发布图，以及甲在单独会话读取制图实际使用的同一份已发布分类。已有图的开始时间是点击历史记录，点击分类标签另记。若收到错误、超时、错号或未形成重叠，保留原首轮、HTTP 状态和截图。页面底图外部请求使用隔离配置，不计地图发布性能。
+以 `.tmp/issue59/imagery/browser-whole-01/browser.json` 为浏览器原始记录，`server.jsonl` 为已对齐的请求 ID 和锁记录。两个文件保留报告等待、关闭、重新打开、预览与导出终点。`download-verification.json` 对所有预期 PDF、ZIP 和矢量逐份记录通过、校验失败或缺件。`coactivity.json` 摘出后端已完成的排版调用，以及每条查询或渲染请求是否落入重操作的服务端时间窗。没有重叠的项目明确标为未验证。
+
+乙使用两个会话连续操作。在一个会话真实提交两幅独立的小图，保留后端实际排队，让页面持续自动轮询并记录返回编号、任务阶段及可见状态。在另一个会话反复进入历史列表、点击本人结果并等待矩阵显示，前一轮完成后间隔 750 毫秒。空闲对照和甲等待并关闭重开报告时分别运行。手工查询同一任务的 HTTP 探针单列。另测甲制图期间乙读取自己的已发布图，以及甲在单独会话读取制图实际使用的同一份已发布分类。已有图的开始时间是点击历史记录，点击分类标签另记。若收到错误、超时、错号或未形成重叠，保留原首轮、HTTP 状态和截图。页面底图外部请求使用隔离配置，不计地图发布性能。
+
+### 分类和二值 PDF 各 10 人同时生成
+
+在双账号流程核实后，沿用原图和库隔离配置，分别为两个报告类型建立一批 10 个普通账号。每人有本人的记录、成果路径和浏览器会话。同组使用 A1 的预点击时钟与发令判据。报告完整可预览、可下载后保存文件实物，每位账号的浏览器请求和后端排版还须匹配本人结果编号。发令不同步、浏览器驱动资源不足、缺样、文件损坏或结果错配均有独立记录。后端实际执行重叠数用于解释排队。
+
+```powershell
+$config['resource_python'] = 'E:/anaconda3/python.exe'
+foreach ($kind in @('classification', 'binary')) {
+  $config['report_group'] = $kind
+  $config['output'] = "$run/browser-pdf-ten-$kind-01"
+  $env:A2_IMAGERY_CONFIG = "$run/browser-pdf-ten-$kind.json"
+  $config | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 $env:A2_IMAGERY_CONFIG
+  & $py -X utf8 scripts/verify_torch_free_backend.py --level postgres tests/benchmark/imagery_browser.py -q -s
+  Write-Host "$kind 轮退出码 $LASTEXITCODE"
+}
+```
+
+两类组的隔离库及缓存互相独立。每个二值成果用真实整幅栅格副本，启动前按二值文件的十倍大小准备可用磁盘。配置的 `resource_python` 需能导入 `psutil` 并读取宿主进程资源。
 
 ## 2023、2024、2025 构造共享业务样例
 
@@ -94,4 +114,4 @@ $env:A2_IMAGERY_SHARED_OUTPUT = (Join-Path (Resolve-Path $out).Path 'constructed
 
 2026-12-23 的 5 项定点测试覆盖只读清单、空间维度、0/1 掩膜、同网格及异网格矩阵、转移编码、ZIP 成员与矢量文件、保留类别和掩膜的最近邻预对齐。构造三期另执行一次隔离 PostgreSQL 真 HTTP 测试。两次请求分别新建和复用同一个 2024 分类成果，模型与版本 ID 一致。证据为 `.tmp/issue59/imagery/constructed-three-periods.json`。
 
-Chrome 小图烟测第二轮通过，首次生成分类 PDF、等待后关闭重开以及二值 PDF 都真实排版、预览、下载且文档可读。关闭重开触发两次分类 PDF 排版。历史 ZIP 的三个成员和 CRC、GeoPackage 的多边形图层均核验通过。乙的两次请求均未落入小图 PDF 的重阶段时间窗。大图并行结论须查正式记录。烟测证据为 `.tmp/issue59/imagery/browser-smoke-02/`。
+持续查询及 10 人模式加入前，Chrome 小图烟测第二轮通过，首次生成分类 PDF、等待后关闭重开以及二值 PDF 都真实排版、预览、下载且文档可读。关闭重开触发两次分类 PDF 排版。历史 ZIP 的三个成员和 CRC、GeoPackage 的多边形图层均核验通过。乙的两次请求均未落入小图 PDF 的重阶段时间窗。大图并行结论须查正式记录。烟测证据为 `.tmp/issue59/imagery/browser-smoke-02/`。新增的定点测试覆盖下载混合成功与失败逐份保留、浏览器重叠和手工接口探针分开、10 人组按账号和结果路径核对排版时间窗。
