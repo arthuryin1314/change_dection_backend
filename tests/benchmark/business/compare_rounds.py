@@ -37,6 +37,7 @@ def run_arm(args, directory, scenario, count, round_number, order, timing, compa
                 '--timing-order', str(order), '--comparison-key', comparison_key, '--python', args.sample_python,
                 '--frontend', str(args.frontend), '--port', str(args.frontend_port), '--timeout-ms', str(timeout_ms),
                 '--dispatch', dispatch, '--driver-profile', args.driver_profile,
+                '--browser-instances', str(args.browser_instances),
             ]
             with directory.with_suffix('.browser.log').open('x', encoding='utf-8') as browser_log:
                 result = run(browser_command, cwd=ROOT, stdout=browser_log, stderr=browser_log, check=False)
@@ -59,6 +60,7 @@ def main():
     parser.add_argument('--timing-mode', choices=('paired', 'on', 'off'), default='paired')
     parser.add_argument('--dispatch', choices=('auto', 'trusted', 'scheduled'), default='auto')
     parser.add_argument('--driver-profile', choices=('legacy', 'paced'), default='legacy')
+    parser.add_argument('--browser-instances', type=int, choices=range(1, 5), default=1)
     parser.add_argument('--frontend', type=Path, default=ROOT.parent / 'change_detection')
     parser.add_argument('--frontend-port', type=int, default=5259)
     parser.add_argument('--sample-python', required=True)
@@ -82,6 +84,9 @@ def main():
         conditions.append((scenario, int(count)))
     if len(conditions) != len(set(conditions)):
         parser.error('业务和并发人数条件不能重复')
+    if args.browser_instances > 1 and (args.driver_profile != 'paced' or
+                                      any(count < args.browser_instances for _, count in conditions)):
+        parser.error('多 Chrome 实例诊断需要 paced，且每个条件的人数不能少于实例数')
     needs_whole = any(scenario == 'whole' for scenario, _ in conditions)
     if needs_whole:
         if args.before_image is None or args.after_image is None:
@@ -99,6 +104,8 @@ def main():
     except (OSError, ValueError) as error:
         parser.error(str(error))
     adjusted = manifest + b'\0driver=paced' if args.driver_profile == 'paced' else manifest
+    if args.browser_instances > 1:
+        adjusted += f'\0browser-instances={args.browser_instances}'.encode('ascii')
     comparison_key = sha256(adjusted).hexdigest()
     scheduled_key = sha256(adjusted + b'\0dispatch=scheduled').hexdigest()
     directory.mkdir(parents=True, exist_ok=False)
@@ -107,7 +114,7 @@ def main():
     for scenario, count in conditions:
         dispatch = args.dispatch if args.dispatch != 'auto' else 'scheduled' if count == 158 else 'trusted'
         planned.extend({'scenario': scenario, 'concurrency': count, 'round': round_number, 'dispatch': dispatch,
-                        'driverProfile': args.driver_profile}
+                        'driverProfile': args.driver_profile, 'browserInstances': args.browser_instances}
                        for round_number in range(1, args.rounds + 1))
     plan = {'rounds': planned} if args.timing_mode == 'paired' else {
         'baselineRuns': [{**condition, 'timing': args.timing_mode} for condition in planned],

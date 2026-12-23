@@ -38,8 +38,9 @@ test('later polling failure does not overwrite the first usable submission', () 
 })
 
 test('a simultaneous cohort cannot fire when an account lacks its action or acceptable clock', () => {
-  const accounts = ['u001', 'u002', 'u003']
-  const sessions = [{ target: {} }, { target: {} }]
-  const clocks = { u001: { before: { best: { uncertaintyMs: 0.8 } } }, u002: { before: { best: { uncertaintyMs: 26 } } } }
-  assert.deepEqual(unpreparedAccounts(accounts, sessions, clocks), ['u002', 'u003'])
+  const accounts = ['u001', 'u002', 'u003', 'u004']
+  const sessions = [{ target: {} }, { target: {} }, { target: null }]
+  const clocks = { u001: { before: { best: { uncertaintyMs: 0.8 } } }, u002: { before: { best: { uncertaintyMs: 26 } } },
+    u003: { before: { best: { uncertaintyMs: 0.7 } } } }
+  assert.deepEqual(unpreparedAccounts(accounts, sessions, clocks), ['u002', 'u003', 'u004'])
 })

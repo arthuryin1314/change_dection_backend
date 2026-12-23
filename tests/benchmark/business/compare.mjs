@@ -23,6 +23,7 @@ const { values: options } = parseArgs({ options: {
   round: { type: 'string' }, 'timing-order': { type: 'string' }, port: { type: 'string', default: '5259' },
   dispatch: { type: 'string', default: 'trusted' },
   'driver-profile': { type: 'string', default: 'legacy' },
+  'browser-instances': { type: 'string', default: '1' },
   frontend: { type: 'string', default: resolve(import.meta.dirname, '../../../../change_detection') },
   python: { type: 'string', default: 'python' }, 'timeout-ms': { type: 'string', default: '90000' },
 } })
@@ -38,6 +39,8 @@ assert.ok(['trusted', 'scheduled'].includes(options.dispatch))
 assert.ok(['legacy', 'paced'].includes(options['driver-profile']))
 const scheduled = options.dispatch === 'scheduled'
 const paced = options['driver-profile'] === 'paced'
+const browserCount = Number(options['browser-instances'])
+assert.ok(Number.isSafeInteger(browserCount) && browserCount >= 1 && (paced ? browserCount <= 4 : browserCount === 1))
 const dir = dirname(resolve(options.fixture))
 const fixture = JSON.parse(await readFile(options.fixture, 'utf8'))
 const { apiOrigin, runId, accounts, detailedTiming, scenario } = fixture
@@ -45,6 +48,7 @@ assert.match(runId, /^[a-f0-9]{32}$/)
 assert.match(apiOrigin, /^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}$/)
 assert.ok(typeof detailedTiming === 'boolean' && ['login', 'small', 'whole', 'history'].includes(scenario))
 assert.ok(accounts.length >= 1 && accounts.length <= 158)
+assert.ok(browserCount <= accounts.length)
 assert.equal(new Set(accounts.map(account => account.id)).size, accounts.length)
 for (const [index, account] of accounts.entries()) {
   assert.equal(account.alias, `u${String(index + 1).padStart(3, '0')}`)
@@ -66,13 +70,14 @@ const attempts = accounts.map(account => ({ runId, account: account.alias, busin
 const report = { runId, round, timing: detailedTiming ? 'on' : 'off', timingOrder, scenario,
   concurrency: accounts.length, comparisonKey: options['comparison-key'], capturedUtc: new Date().toISOString(), dispatch: options.dispatch,
   driverProfile: options['driver-profile'],
+  browserInstances: browserCount, driverPid: process.pid,
   timingEvidence: { browserDetailedRequests: detailedTiming, serviceDetailedTiming: identity.detailedTiming,
     workerActive: fixture.workerActive, inferenceBoundary: fixture.inferenceBoundary },
   clocks: {}, resources: {}, preparationResources: {}, errors: [], verificationFailures: [] }
 const sessions = []
 const samplers = {}
+const browsers = []
 let frontendServer
-let browser
 let proxyAgent
 let targetEpochMs = null
 let localTarget = null
@@ -104,7 +109,7 @@ async function browserClock(page) {
 async function prepare(index) {
   const account = accounts[index]
   const sample = attempts[index]
-  const session = await openSession(browser)
+  const session = await openSession(browsers[index % browserCount])
   sessions[index] = session
   const { page, context } = session
   page.setDefaultTimeout(30_000)
@@ -138,8 +143,9 @@ async function prepare(index) {
     }, { capture: true, once: true })
   }, scheduled)
   if (detailedTiming && paced) session.requests = await observeRequests(page, origin)
-  session.target = await locator.boundingBox()
-  assert.ok(session.target)
+  const target = await locator.boundingBox()
+  assert.ok(target)
+  session.target = target
 }
 
 async function measure(session, index) {
@@ -203,13 +209,13 @@ function remember(stage, error) {
 }
 
 function watchDriverMemory(sample) {
-  if (!watchingMemory || memoryStop !== null || browser === undefined ||
+  if (!watchingMemory || memoryStop !== null || browsers.length === 0 ||
       sample.hostAvailableBytes >= memoryReserveBytes(sample.hostTotalBytes)) return
   const condition = localTarget === null
     ? { reason: 'driver_preparation_memory_reserve', firstMissingAccount: preparingAccount }
     : { reason: 'driver_measurement_memory_reserve' }
   report.verificationFailures.push({ ...condition, sampleEpochMs: sample.sampleMs, availableBytes: sample.hostAvailableBytes })
-  memoryStop = browser.close().catch(error => remember('browser_cleanup_error', error))
+  memoryStop = Promise.all(browsers.map(browser => browser.close().catch(error => remember('browser_cleanup_error', error))))
 }
 
 function requireMemoryHeadroom() {
@@ -229,8 +235,13 @@ try {
   frontendServer = await preview({ configFile: false, root: frontend, logLevel: 'error', preview: {
     host: '127.0.0.1', port, strictPort: true, proxy: { '/api': paced ? { target: apiOrigin, agent: proxyAgent } : apiOrigin },
   } })
-  browser = await chromium.launch({ channel: 'chrome', headless: true })
-  report.browser = browser.version()
+  for (let instance = 0; instance < browserCount; instance++) {
+    const browser = await chromium.launch({ channel: 'chrome', headless: true })
+    browsers.push(browser)
+    requireMemoryHeadroom()
+  }
+  report.browser = browsers[0].version()
+  assert.ok(browsers.every(browser => browser.version() === report.browser))
 
   const batchSize = paced ? 4 : 8
   for (let start = 0; start < accounts.length; start += batchSize) {
@@ -256,6 +267,17 @@ try {
       report.verificationFailures.push({ reason: 'cohort_not_prepared', accounts: unprepared })
       throw new Error('CohortNotPrepared')
     }
+  }
+  if (browserCount > 1) {
+    report.browserProcessTypes = await Promise.all(browsers.map(async browser => {
+      const cdp = await browser.newBrowserCDPSession()
+      try {
+        const { processInfo } = await cdp.send('SystemInfo.getProcessInfo')
+        return processInfo.map(({ id, type }) => ({ id, type }))
+      } finally {
+        await cdp.detach()
+      }
+    }))
   }
   const driverExchanges = []
   for (let i = 0; i < 5; i++) {
@@ -300,7 +322,7 @@ try {
   remember('runner_error', error)
 } finally {
   watchingMemory = false
-  await browser?.close().catch(error => remember('browser_cleanup_error', error))
+  await Promise.all(browsers.map(browser => browser.close().catch(error => remember('browser_cleanup_error', error))))
   await frontendServer?.close().catch(error => remember('frontend_cleanup_error', error))
   proxyAgent?.destroy()
   await Promise.all(Object.values(samplers).map(sampler => sampler.stop().catch(error => remember('resource_sampler_error', error))))

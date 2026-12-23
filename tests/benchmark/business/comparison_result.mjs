@@ -39,6 +39,6 @@ export function clickTiming(targetEpochMs, attempts) {
 export function unpreparedAccounts(accounts, sessions, clocks) {
   return accounts.filter((account, index) => {
     const uncertainty = clocks[account]?.before.best?.uncertaintyMs
-    return sessions[index]?.target === undefined || !Number.isFinite(uncertainty) || uncertainty > criteria.maxClockUncertaintyMs
+    return sessions[index]?.target == null || !Number.isFinite(uncertainty) || uncertainty > criteria.maxClockUncertaintyMs
   })
 }
