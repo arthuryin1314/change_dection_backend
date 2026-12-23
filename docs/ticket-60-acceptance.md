@@ -1,3 +1,64 @@
+# 前端仓库 #60 让错误说明原因和下一步
+
+本节对应前端仓库的跨端工单 A3。后端仓库同号工单的推理 Worker、GPU 队列与地物识别验收保留在本文后半部分，原有[隔离环境启动步骤](#启动隔离环境和真实影像)仍可查阅。
+
+2026-12-23 在本机完成 [A3](https://github.com/arthuryin1314/change_detection/issues/60) 的跨入口验收。两仓使用 `feature/60-unified-error-handling`。前端从 `b526793` 更新至 `29060d790087566279f20655dffc6aea5309b675`，后端从 `1a944e0a` 更新至 `2a676b6b09b65a5f70bf081f0047885ceb25cdca`。验收文档与截图另行提交。
+
+## 业务和接口约定
+
+- 账号、影像、模型、识别和变化检测各自判断资料是否有效、操作是否已受理、结果是否保留。接口沿用 HTTP 状态和 `{code, message, data}`。在已知时提供 `error_code`、`field`、`missing_items`、`status`、`request_id`、`retryable`、`auto_retry`、`actions`。例如分类图占用时返回 409、`RESOURCE_BUSY`、`SUCCEEDED` 和 `auto_retry=false`，表示制作已成功，当前读取需要手动重试。
+- 通用异常处理记录诊断、请求方法、路径和操作关联。内部错误响应给出 `trace_id`，保留业务已知状态。需要重新获取验证码的账号接口兼容既有 `reapply`。员工只看到中文原因和下一步。
+- 前端请求层区分普通请求、上传、地图、预览和下载，处理取消、会话过期和文件校验。由页面处理的请求关闭全局报错。业务页面决定提示位置、保留的输入、查询和重试动作。仅在确认任务失败后给出失败操作。文件按预期格式检查，PDF、PNG 和 ZIP 还检查结束标记。该检查用于拦截明显错误和截断，不能替代完整文件解析。
+
+## 浏览器验收
+
+Chrome 访问 Vite 生产构建预览，连接真实 FastAPI 和一次性 PostgreSQL/PostGIS 数据库。使用两个样例账号、合成影像和测试推理服务。下表标注了特意在浏览器或隔离库注入的故障。次数按每次员工操作计算，状态区内的进度和下一步合计为一处。链接指向[脱敏截图](../evidence/ticket-60/)。
+
+| 操作与响应 | 实见次数与内容 | 后续结果 |
+| --- | --- | --- |
+| 修改资料，用户名重复，409，`DATA_CONFLICT` | 1 处，[用户名已存在，请换一个用户名](../evidence/ticket-60/duplicate.png) | 原输入保留，能继续编辑 |
+| 用户名输入 51 个字，422，`field=username` | 1 处，[请填写不超过 50 个字符](../evidence/ticket-60/longname.png) | 字段保留原文 |
+| 隔离库触发器拒绝一次保存，500，`INTERNAL_ERROR` | 1 处，[服务器出现问题，请联系开发人员。你填写的内容仍在本页](../evidence/ticket-60/internal.png) | 改为可用名称后保存返回 200，弹窗关闭 |
+| 上传缺少环境文件的 ZIP，422，`MODEL_PACKAGE_MISSING_ITEMS` | 1 处，[指出缺少 environment.yml，并说明重新打包步骤](../evidence/ticket-60/model.png) | 名称与选择仍可见，错误紧贴文件且不遮挡说明 |
+| 浏览器中断影像分块请求，合计尝试 3 次 | 1 处，[上传中断，保留资料和文件，恢复后点“确认”](../evidence/ticket-60/upload.png) | 上传中状态结束，按钮恢复，恢复网络后同一表单可继续提交 |
+| 上一行恢复后提交的样例 TIFF 内容损坏，422，`field=imageFile` | 1 处，[影像文件无法打开，请重新导出 GeoTIFF 后上传](../evidence/ticket-60/invalidtif.png) | 错误定位到遥感影像，其他字段和边界文件保留 |
+| 另一进程持有分类图读取所需的锁，打开变化前分类图，409 | 1 处，[变化前分类图正在使用中，结果已保留。请稍后手动重试](../evidence/ticket-60/busy.png) | 释放锁后点“重试变化前分类”，返回 200 PNG，提示消失 |
+| 分类对比 POST 实际返回 202，浏览器丢弃回执并断开首次核对请求 | 1 处，[正在确认是否提交成功，保留原编号](../evidence/ticket-60/receipt.png)，0 次额外弹窗 | 点“继续查询”找回矩阵，合计 1 次提交、2 次原编号查询 |
+| 分类对比收到 202 后连续中断 4 次查询 | 1 处，[暂时无法获取最新进度，任务已提交](../evidence/ticket-60/query.png)，原位置更新，0 次额外弹窗 | 恢复后点“继续查询”找回矩阵，合计 1 次提交、5 次原编号查询 |
+| 已受理后注入 500，含原编号、`FAILED` 和 `retryable=true` | 1 处，[失败原因和重试说明](../evidence/ticket-60/failure.png)，两期卡片不重复报错 | “重试任务”可见。该次只验失败展示，未对模拟失败发起真实重试 |
+| 注入打包失败 500，`status=SUCCEEDED` | 1 处，[结果已保存，本次文件未下载](../evidence/ticket-60/packaging.png) | 恢复接口后下载 ZIP 成功 |
+| 另一会话退出，原页再下载，401 | 1 次，[登录已过期，请重新登录](../evidence/ticket-60/expiry.png) | 返回登录页 |
+| 主动关闭正在读取的报告预览，再中断延迟请求 | 0 次错误 | 对话框关闭，无断网提示 |
+
+关闭调试后核对过资料保存失败的响应与服务日志。两端的 `trace_id` 均为 `3a4cf68181a04163a6d8a8c097ca31b8`，对应 `PUT /api/users/updateInfo`。技术异常保留在服务日志，仓库不收录原始请求、凭据或异常堆栈。
+
+### 报告预览和打包下载
+
+在历史结果页分别拦截 PDF 预览与 ZIP 下载。下表每格均只出现一次行内提示。十次操作合计零次下载，失败预览未创建 PDF 内嵌页面。
+
+| 注入的原始响应 | PDF 预览 | ZIP 下载 |
+| --- | --- | --- |
+| 502 英文网关 HTML | [稍后重新打开](../evidence/ticket-60/pdfgateway.png) | [稍后重新下载](../evidence/ticket-60/zipgateway.png) |
+| 200，零字节 | [没有收到文件](../evidence/ticket-60/pdfempty.png) | [没有收到文件](../evidence/ticket-60/zipempty.png) |
+| 200，二进制类型内实际为业务错误 JSON | [所需文件缺失，请重新生成](../evidence/ticket-60/pdfjson.png) | [所需文件缺失，请重新生成](../evidence/ticket-60/zipjson.png) |
+| 200，二进制类型内实际为英文 HTML | [稍后重新打开](../evidence/ticket-60/pdfhtml.png) | [稍后重新下载](../evidence/ticket-60/ziphtml.png) |
+| 200，仅有格式签名 | [文件无法打开](../evidence/ticket-60/pdfshort.png) | [文件无法打开](../evidence/ticket-60/zipshort.png) |
+
+恢复实际接口后，PDF 可以预览和下载，读取到 5 页。结果 ZIP 的 CRC 校验通过，内含的 GeoTIFF、PNG 和图例与单独下载的三个文件逐字节相同。两张栅格均可读取为 64 × 64，图例含分类和转移项。GeoPackage 可读取 16 条要素，Shapefile ZIP 校验通过并含 shp、shx、dbf、prj、cpg 五件。
+
+## 自动检查与边界
+
+| 检查 | 最终结果 |
+| --- | --- |
+| 前端 `npm run check` | 460 项通过，0 项失败或跳过。类型检查、Oxlint、ESLint 和生产构建通过。Vite 提示部分产物超过 500 kB。 |
+| 后端 `python scripts/verify_torch_free_backend.py` | 1,075 项通过，0 项失败，53 项按环境跳过。隔离建库、无 Torch Web 启停、迁移和清理通过。49 项需要启用真实 GPU 或容器，4 项需要另行提供正式模型 ZIP。 |
+
+前端回归包含 `tests/auth/authExpiry.test.mjs`、`tests/change/changeSession.test.mjs` 和各业务页面测试，覆盖查询超时、旧响应、主动取消及文件校验。后端回归包含 `tests/utils/test_web_errors.py`、`tests/image/test_images_router.py`、`tests/model/test_upload_validation.py` 和业务接口及数据库测试。浏览器验收服务均已停止，五个运行目录通过 `python -m tests.benchmark.server check` 的隔离库和资产清理核验。
+
+本次没有修改数据库结构、补交协议或下载授权。未做真实 GPU 推理、外部地图服务故障注入、公司多机验收或性能测试。新增等待和存活信号由 #72、#73 补验，任务恢复由 #83、#84、#85 补验，授权下载由 #90 承接，#110 复查。
+
+---
+
 # #60 推理 Worker、GPU 队列与地物识别验收
 
 地物识别现在按逻辑模型解析当前生产版本，Web 只写入任务队列，独立推理 Worker 执行已批准镜像。目录和结果状态沿用现有接口；结果为 `PROCESSING/SUCCEEDED/FAILED`，`task_status` 进一步区分 `QUEUED/RUNNING/SUCCEEDED/FAILED/TIMEOUT`，`failure` 提供结构化错误码及公开原因。
