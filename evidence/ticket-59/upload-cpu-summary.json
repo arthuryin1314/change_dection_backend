@@ -1,0 +1,805 @@
+[
+  {
+    "run": "upload-cpu-2024-01",
+    "runId": "75f5f7cb38474f88b4e6dda89e3297cb",
+    "order": [
+      "business",
+      "direct"
+    ],
+    "input": "2024_cut.tif",
+    "bytes": 1445073721,
+    "status": "unverified",
+    "warnings": [
+      {
+        "mode": "business",
+        "reason": "resource_samples_missing_or_driver_saturation"
+      }
+    ],
+    "md5Matches": true,
+    "hashingWindowMs": 8264.587,
+    "clickToInitializeMs": 8271.387,
+    "scriptDurationMs": 2.817,
+    "pageTaskDurationMs": 8002.523,
+    "processCpu": [
+      {
+        "pid": 64348,
+        "role": "chrome_browser",
+        "cpuMs": 771.656
+      },
+      {
+        "pid": 72700,
+        "role": "chrome_renderer",
+        "cpuMs": 0.042
+      },
+      {
+        "pid": 37256,
+        "role": "chrome_renderer",
+        "cpuMs": 9040.912
+      },
+      {
+        "pid": 51932,
+        "role": "chrome_renderer",
+        "cpuMs": 0.549
+      },
+      {
+        "pid": 52540,
+        "role": "chrome_gpu",
+        "cpuMs": 1269.454
+      },
+      {
+        "pid": 38356,
+        "role": "chrome_network.mojom.networkservice",
+        "cpuMs": 6.322
+      },
+      {
+        "pid": 63700,
+        "role": "chrome_storage.mojom.storageservice",
+        "cpuMs": 0.27
+      }
+    ],
+    "nodePlaywrightMs": 125,
+    "hotProcessesDuringHashing": [
+      {
+        "pid": 37256,
+        "role": "chrome_renderer",
+        "sampledHotMs": 6212.9000000000015,
+        "peakPercent": 156
+      }
+    ],
+    "hashingFlags": [
+      "process_cpu"
+    ],
+    "afterHashingFlags": [],
+    "firstChunkMs": 8287.185302734375,
+    "businessReceiveMs": 12017.50830078125,
+    "directReceiveMs": 1386.08740234375,
+    "receiveRatioPercent": 11.533900103515148,
+    "mapAfterReceiveMs": 5312.49169921875,
+    "identificationAfterReceiveMs": 5273.739501953125,
+    "businessIdentityMatches": true,
+    "directIdentityMatches": true,
+    "directPreClockCaptured": true,
+    "directReceipt": {
+      "status": 200,
+      "bytes": 1445073721
+    },
+    "directFailure": null,
+    "directFailureStage": null,
+    "businessFingerprintStage": null,
+    "directFingerprintStage": null,
+    "requestFailures": [
+      {
+        "id": null,
+        "path": "/api/images/uploads/610669bfe1174029b4397875c3dab26c/chunks/82",
+        "method": "PUT",
+        "status": null,
+        "sentEpochMs": null,
+        "finishedEpochMs": null,
+        "failure": "net::ERR_CONNECTION_TIMED_OUT"
+      },
+      {
+        "id": null,
+        "path": "/api/images/uploads/610669bfe1174029b4397875c3dab26c/chunks/137",
+        "method": "PUT",
+        "status": null,
+        "sentEpochMs": null,
+        "finishedEpochMs": null,
+        "failure": "net::ERR_CONNECTION_TIMED_OUT"
+      }
+    ],
+    "roles": {
+      "business": {
+        "driver": [
+          "process_cpu"
+        ],
+        "server": [
+          "process_cpu"
+        ],
+        "frontendProxy": []
+      },
+      "direct": {
+        "driver": [],
+        "server": [],
+        "frontendProxy": []
+      }
+    }
+  },
+  {
+    "run": "upload-cpu-2024-02",
+    "runId": "92f1ed442fd6457daef76823de7abb8c",
+    "order": [
+      "direct",
+      "business"
+    ],
+    "input": "2024_cut.tif",
+    "bytes": 1445073721,
+    "status": "unverified",
+    "warnings": [
+      {
+        "mode": "direct",
+        "reason": "clock_uncertainty_or_drift"
+      },
+      {
+        "mode": "business",
+        "reason": "resource_samples_missing_or_driver_saturation"
+      }
+    ],
+    "md5Matches": true,
+    "hashingWindowMs": 8281.079,
+    "clickToInitializeMs": 8287.779,
+    "scriptDurationMs": 2.802,
+    "pageTaskDurationMs": 8019.726,
+    "processCpu": [
+      {
+        "pid": 52584,
+        "role": "chrome_browser",
+        "cpuMs": 784.958
+      },
+      {
+        "pid": 54848,
+        "role": "chrome_renderer",
+        "cpuMs": 0.05
+      },
+      {
+        "pid": 37868,
+        "role": "chrome_renderer",
+        "cpuMs": 9031.697
+      },
+      {
+        "pid": 66872,
+        "role": "chrome_renderer",
+        "cpuMs": 0.444
+      },
+      {
+        "pid": 74480,
+        "role": "chrome_gpu",
+        "cpuMs": 1203.782
+      },
+      {
+        "pid": 76544,
+        "role": "chrome_network.mojom.networkservice",
+        "cpuMs": 5.954
+      },
+      {
+        "pid": 45700,
+        "role": "chrome_storage.mojom.storageservice",
+        "cpuMs": 0.328
+      }
+    ],
+    "nodePlaywrightMs": 31,
+    "hotProcessesDuringHashing": [
+      {
+        "pid": 37868,
+        "role": "chrome_renderer",
+        "sampledHotMs": 6211.599999999999,
+        "peakPercent": 155.9
+      }
+    ],
+    "hashingFlags": [
+      "process_cpu"
+    ],
+    "afterHashingFlags": [],
+    "firstChunkMs": 8302.716064453125,
+    "businessReceiveMs": 12785.633544921875,
+    "directReceiveMs": null,
+    "receiveRatioPercent": null,
+    "mapAfterReceiveMs": 5259.866455078125,
+    "identificationAfterReceiveMs": 5222.2646484375,
+    "businessIdentityMatches": true,
+    "directIdentityMatches": false,
+    "directPreClockCaptured": false,
+    "directReceipt": null,
+    "directFailure": "page.evaluate: TypeError: Failed to fetch",
+    "directFailureStage": null,
+    "businessFingerprintStage": null,
+    "directFingerprintStage": null,
+    "requestFailures": [
+      {
+        "id": null,
+        "path": "/api/images/uploads/86b917c32ea1434ab730e49892413604/chunks/84",
+        "method": "PUT",
+        "status": null,
+        "sentEpochMs": null,
+        "finishedEpochMs": null,
+        "failure": "net::ERR_CONNECTION_TIMED_OUT"
+      },
+      {
+        "id": null,
+        "path": "/api/images/uploads/86b917c32ea1434ab730e49892413604/chunks/120",
+        "method": "PUT",
+        "status": null,
+        "sentEpochMs": null,
+        "finishedEpochMs": null,
+        "failure": "net::ERR_CONNECTION_TIMED_OUT"
+      },
+      {
+        "id": null,
+        "path": "/api/images/uploads/86b917c32ea1434ab730e49892413604/chunks/137",
+        "method": "PUT",
+        "status": null,
+        "sentEpochMs": null,
+        "finishedEpochMs": null,
+        "failure": "net::ERR_CONNECTION_TIMED_OUT"
+      }
+    ],
+    "roles": {
+      "direct": {
+        "driver": [],
+        "server": [],
+        "frontendProxy": []
+      },
+      "business": {
+        "driver": [
+          "process_cpu"
+        ],
+        "server": [
+          "process_cpu"
+        ],
+        "frontendProxy": []
+      }
+    }
+  },
+  {
+    "run": "upload-cpu-2025-01",
+    "runId": "cc6270d245f74826bfa50ebc436fedf2",
+    "order": [
+      "business",
+      "direct"
+    ],
+    "input": "2025_cut.tif",
+    "bytes": 2261866770,
+    "status": "unverified",
+    "warnings": [
+      {
+        "mode": "business",
+        "reason": "resource_samples_missing_or_driver_saturation"
+      },
+      {
+        "mode": "direct",
+        "reason": "resource_samples_missing_or_driver_saturation"
+      }
+    ],
+    "md5Matches": true,
+    "hashingWindowMs": 12934.198,
+    "clickToInitializeMs": 12940.898,
+    "scriptDurationMs": 2.863,
+    "pageTaskDurationMs": 12503.966,
+    "processCpu": [
+      {
+        "pid": 37952,
+        "role": "chrome_browser",
+        "cpuMs": 1195.959
+      },
+      {
+        "pid": 76596,
+        "role": "chrome_renderer",
+        "cpuMs": 0.169
+      },
+      {
+        "pid": 66552,
+        "role": "chrome_renderer",
+        "cpuMs": 14023.704
+      },
+      {
+        "pid": 50112,
+        "role": "chrome_renderer",
+        "cpuMs": 0.726
+      },
+      {
+        "pid": 45252,
+        "role": "chrome_gpu",
+        "cpuMs": 1815.757
+      },
+      {
+        "pid": 40440,
+        "role": "chrome_network.mojom.networkservice",
+        "cpuMs": 7.813
+      },
+      {
+        "pid": 45132,
+        "role": "chrome_storage.mojom.storageservice",
+        "cpuMs": 0.249
+      }
+    ],
+    "nodePlaywrightMs": 219,
+    "hotProcessesDuringHashing": [
+      {
+        "pid": 66552,
+        "role": "chrome_renderer",
+        "sampledHotMs": 9016.399999999998,
+        "peakPercent": 187.1
+      }
+    ],
+    "hashingFlags": [
+      "process_cpu"
+    ],
+    "afterHashingFlags": [],
+    "firstChunkMs": 12957.885009765625,
+    "businessReceiveMs": 19415.676025390625,
+    "directReceiveMs": 2207.282958984375,
+    "receiveRatioPercent": 11.368560930342195,
+    "mapAfterReceiveMs": 6991.524169921875,
+    "identificationAfterReceiveMs": 6972.749755859375,
+    "businessIdentityMatches": true,
+    "directIdentityMatches": true,
+    "directPreClockCaptured": true,
+    "directReceipt": {
+      "status": 200,
+      "bytes": 2261866770
+    },
+    "directFailure": null,
+    "directFailureStage": null,
+    "businessFingerprintStage": null,
+    "directFingerprintStage": null,
+    "requestFailures": [
+      {
+        "id": null,
+        "path": "/api/images/uploads/3775b4577a9844a5a5d7e2bb7611a657/chunks/38",
+        "method": "PUT",
+        "status": null,
+        "sentEpochMs": null,
+        "finishedEpochMs": null,
+        "failure": "net::ERR_CONNECTION_TIMED_OUT"
+      },
+      {
+        "id": null,
+        "path": "/api/images/uploads/3775b4577a9844a5a5d7e2bb7611a657/chunks/133",
+        "method": "PUT",
+        "status": null,
+        "sentEpochMs": null,
+        "finishedEpochMs": null,
+        "failure": "net::ERR_CONNECTION_TIMED_OUT"
+      },
+      {
+        "id": null,
+        "path": "/api/images/uploads/3775b4577a9844a5a5d7e2bb7611a657/chunks/159",
+        "method": "PUT",
+        "status": null,
+        "sentEpochMs": null,
+        "finishedEpochMs": null,
+        "failure": "net::ERR_NO_BUFFER_SPACE"
+      },
+      {
+        "id": null,
+        "path": "/api/images/uploads/3775b4577a9844a5a5d7e2bb7611a657/chunks/193",
+        "method": "PUT",
+        "status": null,
+        "sentEpochMs": null,
+        "finishedEpochMs": null,
+        "failure": "net::ERR_CONNECTION_TIMED_OUT"
+      },
+      {
+        "id": null,
+        "path": "/api/images/uploads/3775b4577a9844a5a5d7e2bb7611a657/chunks/215",
+        "method": "PUT",
+        "status": null,
+        "sentEpochMs": null,
+        "finishedEpochMs": null,
+        "failure": "net::ERR_CONNECTION_TIMED_OUT"
+      }
+    ],
+    "roles": {
+      "business": {
+        "driver": [
+          "process_cpu"
+        ],
+        "server": [
+          "process_cpu"
+        ],
+        "frontendProxy": []
+      },
+      "direct": {
+        "driver": [
+          "process_cpu"
+        ],
+        "server": [],
+        "frontendProxy": []
+      }
+    }
+  },
+  {
+    "run": "upload-cpu-2025-02",
+    "runId": "884039712bb5414c813aed1ecf01f2b1",
+    "order": [
+      "direct",
+      "business"
+    ],
+    "input": "2025_cut.tif",
+    "bytes": 2261866770,
+    "status": "unverified",
+    "warnings": [
+      {
+        "mode": "business",
+        "reason": "resource_samples_missing_or_driver_saturation"
+      }
+    ],
+    "md5Matches": true,
+    "hashingWindowMs": 12944.743,
+    "clickToInitializeMs": 12951.543,
+    "scriptDurationMs": 2.813,
+    "pageTaskDurationMs": 12493.427,
+    "processCpu": [
+      {
+        "pid": 74568,
+        "role": "chrome_browser",
+        "cpuMs": 1213.838
+      },
+      {
+        "pid": 68304,
+        "role": "chrome_renderer",
+        "cpuMs": 0.064
+      },
+      {
+        "pid": 33824,
+        "role": "chrome_renderer",
+        "cpuMs": 14067.976
+      },
+      {
+        "pid": 63492,
+        "role": "chrome_renderer",
+        "cpuMs": 0.726
+      },
+      {
+        "pid": 52680,
+        "role": "chrome_gpu",
+        "cpuMs": 1777.322
+      },
+      {
+        "pid": 53828,
+        "role": "chrome_network.mojom.networkservice",
+        "cpuMs": 6.771
+      },
+      {
+        "pid": 63300,
+        "role": "chrome_storage.mojom.storageservice",
+        "cpuMs": 0.246
+      }
+    ],
+    "nodePlaywrightMs": 124,
+    "hotProcessesDuringHashing": [
+      {
+        "pid": 33824,
+        "role": "chrome_renderer",
+        "sampledHotMs": 10820.399999999998,
+        "peakPercent": 179.3
+      }
+    ],
+    "hashingFlags": [
+      "process_cpu"
+    ],
+    "afterHashingFlags": [],
+    "firstChunkMs": 12962.666015625,
+    "businessReceiveMs": 21722.405029296875,
+    "directReceiveMs": 2404.04443359375,
+    "receiveRatioPercent": 11.067119089030104,
+    "mapAfterReceiveMs": 8219.9951171875,
+    "identificationAfterReceiveMs": 8290.23583984375,
+    "businessIdentityMatches": true,
+    "directIdentityMatches": true,
+    "directPreClockCaptured": true,
+    "directReceipt": {
+      "status": 200,
+      "bytes": 2261866770
+    },
+    "directFailure": null,
+    "directFailureStage": null,
+    "businessFingerprintStage": null,
+    "directFingerprintStage": null,
+    "requestFailures": [
+      {
+        "id": null,
+        "path": "/api/images/uploads/77482a5659f241c3aa670cc2dba3b0d9/chunks/61",
+        "method": "PUT",
+        "status": null,
+        "sentEpochMs": null,
+        "finishedEpochMs": null,
+        "failure": "net::ERR_CONNECTION_TIMED_OUT"
+      },
+      {
+        "id": null,
+        "path": "/api/images/uploads/77482a5659f241c3aa670cc2dba3b0d9/chunks/64",
+        "method": "PUT",
+        "status": null,
+        "sentEpochMs": null,
+        "finishedEpochMs": null,
+        "failure": "net::ERR_CONNECTION_TIMED_OUT"
+      },
+      {
+        "id": null,
+        "path": "/api/images/uploads/77482a5659f241c3aa670cc2dba3b0d9/chunks/69",
+        "method": "PUT",
+        "status": null,
+        "sentEpochMs": null,
+        "finishedEpochMs": null,
+        "failure": "net::ERR_CONNECTION_TIMED_OUT"
+      },
+      {
+        "id": null,
+        "path": "/api/images/uploads/77482a5659f241c3aa670cc2dba3b0d9/chunks/72",
+        "method": "PUT",
+        "status": null,
+        "sentEpochMs": null,
+        "finishedEpochMs": null,
+        "failure": "net::ERR_CONNECTION_TIMED_OUT"
+      },
+      {
+        "id": null,
+        "path": "/api/images/uploads/77482a5659f241c3aa670cc2dba3b0d9/chunks/81",
+        "method": "PUT",
+        "status": null,
+        "sentEpochMs": null,
+        "finishedEpochMs": null,
+        "failure": "net::ERR_CONNECTION_TIMED_OUT"
+      },
+      {
+        "id": null,
+        "path": "/api/images/uploads/77482a5659f241c3aa670cc2dba3b0d9/chunks/105",
+        "method": "PUT",
+        "status": null,
+        "sentEpochMs": null,
+        "finishedEpochMs": null,
+        "failure": "net::ERR_CONNECTION_TIMED_OUT"
+      },
+      {
+        "id": null,
+        "path": "/api/images/uploads/77482a5659f241c3aa670cc2dba3b0d9/chunks/128",
+        "method": "PUT",
+        "status": null,
+        "sentEpochMs": null,
+        "finishedEpochMs": null,
+        "failure": "net::ERR_CONNECTION_TIMED_OUT"
+      },
+      {
+        "id": null,
+        "path": "/api/images/uploads/77482a5659f241c3aa670cc2dba3b0d9/chunks/134",
+        "method": "PUT",
+        "status": null,
+        "sentEpochMs": null,
+        "finishedEpochMs": null,
+        "failure": "net::ERR_CONNECTION_TIMED_OUT"
+      },
+      {
+        "id": null,
+        "path": "/api/images/uploads/77482a5659f241c3aa670cc2dba3b0d9/chunks/177",
+        "method": "PUT",
+        "status": null,
+        "sentEpochMs": null,
+        "finishedEpochMs": null,
+        "failure": "net::ERR_CONNECTION_TIMED_OUT"
+      },
+      {
+        "id": null,
+        "path": "/api/images/uploads/77482a5659f241c3aa670cc2dba3b0d9/chunks/181",
+        "method": "PUT",
+        "status": null,
+        "sentEpochMs": null,
+        "finishedEpochMs": null,
+        "failure": "net::ERR_CONNECTION_TIMED_OUT"
+      },
+      {
+        "id": null,
+        "path": "/api/images/uploads/77482a5659f241c3aa670cc2dba3b0d9/chunks/184",
+        "method": "PUT",
+        "status": null,
+        "sentEpochMs": null,
+        "finishedEpochMs": null,
+        "failure": "net::ERR_CONNECTION_TIMED_OUT"
+      },
+      {
+        "id": null,
+        "path": "/api/images/uploads/77482a5659f241c3aa670cc2dba3b0d9/chunks/205",
+        "method": "PUT",
+        "status": null,
+        "sentEpochMs": null,
+        "finishedEpochMs": null,
+        "failure": "net::ERR_CONNECTION_TIMED_OUT"
+      },
+      {
+        "id": null,
+        "path": "/api/images/uploads/77482a5659f241c3aa670cc2dba3b0d9/chunks/214",
+        "method": "PUT",
+        "status": null,
+        "sentEpochMs": null,
+        "finishedEpochMs": null,
+        "failure": "net::ERR_CONNECTION_TIMED_OUT"
+      },
+      {
+        "id": null,
+        "path": "/api/images/uploads/77482a5659f241c3aa670cc2dba3b0d9/chunks/214",
+        "method": "PUT",
+        "status": null,
+        "sentEpochMs": null,
+        "finishedEpochMs": null,
+        "failure": "net::ERR_CONNECTION_TIMED_OUT"
+      }
+    ],
+    "roles": {
+      "direct": {
+        "driver": [],
+        "server": [],
+        "frontendProxy": []
+      },
+      "business": {
+        "driver": [
+          "process_cpu"
+        ],
+        "server": [
+          "process_cpu"
+        ],
+        "frontendProxy": []
+      }
+    }
+  },
+  {
+    "run": "upload-cpu-2024-03",
+    "runId": "bf8924f175f648cf86041a5e069ec84e",
+    "order": [
+      "direct",
+      "business"
+    ],
+    "input": "2024_cut.tif",
+    "bytes": 1445073721,
+    "status": "unverified",
+    "warnings": [
+      {
+        "mode": "business",
+        "reason": "resource_samples_missing_or_driver_saturation"
+      }
+    ],
+    "md5Matches": true,
+    "hashingWindowMs": 8978.197,
+    "clickToInitializeMs": 8985.997,
+    "scriptDurationMs": 3.42,
+    "pageTaskDurationMs": 8716.853,
+    "processCpu": [
+      {
+        "pid": 76272,
+        "role": "chrome_browser",
+        "cpuMs": 929.039
+      },
+      {
+        "pid": 39960,
+        "role": "chrome_renderer",
+        "cpuMs": 0.079
+      },
+      {
+        "pid": 50400,
+        "role": "chrome_renderer",
+        "cpuMs": 9867.618
+      },
+      {
+        "pid": 64980,
+        "role": "chrome_renderer",
+        "cpuMs": 0.633
+      },
+      {
+        "pid": 57124,
+        "role": "chrome_gpu",
+        "cpuMs": 2630.738
+      },
+      {
+        "pid": 56460,
+        "role": "chrome_network.mojom.networkservice",
+        "cpuMs": 6.635
+      },
+      {
+        "pid": 58556,
+        "role": "chrome_storage.mojom.storageservice",
+        "cpuMs": 0.215
+      }
+    ],
+    "nodePlaywrightMs": 109,
+    "hotProcessesDuringHashing": [
+      {
+        "pid": 50400,
+        "role": "chrome_renderer",
+        "sampledHotMs": 7214,
+        "peakPercent": 186.9
+      }
+    ],
+    "hashingFlags": [
+      "process_cpu"
+    ],
+    "afterHashingFlags": [],
+    "firstChunkMs": 9000.10400390625,
+    "businessReceiveMs": 15065.62939453125,
+    "directReceiveMs": 2085.182373046875,
+    "receiveRatioPercent": 13.840658882819632,
+    "mapAfterReceiveMs": 6250.270751953125,
+    "identificationAfterReceiveMs": 6212.858642578125,
+    "businessIdentityMatches": true,
+    "directIdentityMatches": true,
+    "directPreClockCaptured": true,
+    "directReceipt": {
+      "status": 200,
+      "bytes": 1445073721
+    },
+    "directFailure": null,
+    "directFailureStage": null,
+    "businessFingerprintStage": "measured",
+    "directFingerprintStage": "not_applicable",
+    "requestFailures": [
+      {
+        "id": null,
+        "path": "/api/images/uploads/7ec1062beb7e4b74b00a2a9fbfc97bde/chunks/90",
+        "method": "PUT",
+        "status": null,
+        "sentEpochMs": null,
+        "finishedEpochMs": null,
+        "failure": "net::ERR_CONNECTION_TIMED_OUT"
+      },
+      {
+        "id": null,
+        "path": "/api/images/uploads/7ec1062beb7e4b74b00a2a9fbfc97bde/chunks/111",
+        "method": "PUT",
+        "status": null,
+        "sentEpochMs": null,
+        "finishedEpochMs": null,
+        "failure": "net::ERR_CONNECTION_TIMED_OUT"
+      },
+      {
+        "id": null,
+        "path": "/api/images/uploads/7ec1062beb7e4b74b00a2a9fbfc97bde/chunks/126",
+        "method": "PUT",
+        "status": null,
+        "sentEpochMs": null,
+        "finishedEpochMs": null,
+        "failure": "net::ERR_CONNECTION_TIMED_OUT"
+      },
+      {
+        "id": null,
+        "path": "/api/images/uploads/7ec1062beb7e4b74b00a2a9fbfc97bde/chunks/133",
+        "method": "PUT",
+        "status": null,
+        "sentEpochMs": null,
+        "finishedEpochMs": null,
+        "failure": "net::ERR_CONNECTION_TIMED_OUT"
+      },
+      {
+        "id": null,
+        "path": "/api/images/uploads/7ec1062beb7e4b74b00a2a9fbfc97bde/chunks/137",
+        "method": "PUT",
+        "status": null,
+        "sentEpochMs": null,
+        "finishedEpochMs": null,
+        "failure": "net::ERR_CONNECTION_TIMED_OUT"
+      }
+    ],
+    "roles": {
+      "direct": {
+        "driver": [],
+        "server": [],
+        "frontendProxy": []
+      },
+      "business": {
+        "driver": [
+          "process_cpu"
+        ],
+        "server": [
+          "process_cpu"
+        ],
+        "frontendProxy": []
+      }
+    }
+  }
+]
