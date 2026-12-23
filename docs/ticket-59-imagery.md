@@ -101,17 +101,26 @@ foreach ($kind in @('classification', 'binary')) {
 
 两类组的隔离库及缓存互相独立。每个二值成果用真实整幅栅格副本，启动前按二值文件的十倍大小准备可用磁盘。配置的 `resource_python` 需能导入 `psutil` 并读取宿主进程资源。
 
-## 2023、2024、2025 构造共享业务样例
+## 真实 2024、2025 与构造 2023 的共享业务样例
 
 ```powershell
-$env:A2_IMAGERY_SHARED_OUTPUT = (Join-Path (Resolve-Path $out).Path 'constructed-three-periods.json')
+$env:A2_IMAGERY_SHARED_INVENTORY = (Join-Path (Resolve-Path $out).Path 'input-inventory.json')
+$env:A2_IMAGERY_SHARED_OUTPUT = (Join-Path (Resolve-Path $out).Path 'shared-real-2024-2025-parallel-rerun.json')
 & $py -X utf8 scripts/verify_torch_free_backend.py --level postgres tests/benchmark/imagery_shared_period.py -q -s
 ```
 
-三期小图与模型推理边界均为构造数据，使用真实鉴权、变更提交、Worker 作业队列、成果计算和状态查询。相同账号、模型版本和 2024 原始文件先后用于 2023→2024、2024→2025 两次新提交。用已返回的两期资源、识别结果 ID 和 `CREATED`／`REUSED` 状态验证共享。账号和数据随隔离库及临时目录清理。原图身份、阶段响应和关联结果保留在 JSON 中。
+2024 和 2025 使用清单核验过的完整研究区原图。2023 由 2024 中部的 1,024 × 1,024 窗口构造，保留网格及有效掩膜，改变有效首波段像元，单列来源窗口、像素数与哈希。先通过真实单期识别入口完成 2023，让它的排队顺序与 2024 的等待条件相互独立。之后用同一员工和模型版本提交 2023→2024；2024 作业实际进入 `INFERENCING` 后再提交 2024→2025。两项业务的对应期分别显示 `CREATED/RUNNING` 和 `WAITING/RUNNING` 后放行，继续通过真实 Worker、矩阵制图和 HTTP 状态查询完成两项结果。
+
+2024、2025 的容器输出取自清单中的归档分类和掩膜，构造 2023 沿用 A1 的合成分类输出。隔离库核对共享结果 ID、模型版本 ID、作业 ID 和终态，另查 2024 进入容器边界的次数。运行时等待条件由工具控制，此轮用于验证共享行为。评估模型精度与实际 GPU 耗时需要单独的推理验收。
+
+冻结版的变更任务公开写操作缺少取消或停止入口。页面会清理查询计时器，后台编排停止函数用于服务退出。停止第一项后第二项继续等待或执行，交由 D10 (#91) 和 D11 (#94) 接入后补验。证据记录公开写路由和是否实际发起停止。未来出现停止路由时标记待补验。
+
+早先的全构造小图顺序复用可在 `d38eac62` 用原步骤复跑。设置 `A2_IMAGERY_SHARED_OUTPUT` 为新的 JSON 路径，并调用该提交的 `tests/benchmark/imagery_shared_period.py`。该轮先完成 2023→2024，再提交 2024→2025，验证已有中间成果的 `CREATED` → `REUSED`。
 
 ## 工具验证
 
-2026-12-23 的 5 项定点测试覆盖只读清单、空间维度、0/1 掩膜、同网格及异网格矩阵、转移编码、ZIP 成员与矢量文件、保留类别和掩膜的最近邻预对齐。构造三期另执行一次隔离 PostgreSQL 真 HTTP 测试。两次请求分别新建和复用同一个 2024 分类成果，模型与版本 ID 一致。证据为 `.tmp/issue59/imagery/constructed-three-periods.json`。
+2026-12-23 的 5 项定点测试覆盖只读清单、空间维度、0/1 掩膜、同网格及异网格矩阵、转移编码、ZIP 成员与矢量文件、保留类别和掩膜的最近邻预对齐。早先全构造小图顺序复用的证据为 `.tmp/issue59/imagery/constructed-three-periods.json`。
+
+补验的真实整图并行轮通过隔离 PostgreSQL 验证。A 的 2024 后期为 `CREATED/RUNNING`，B 的 2024 前期为 `WAITING/RUNNING`。两项最终返回同一个 2024 成果，隔离库中只有一条相应作业，推理容器边界调用一次。临时库和工作目录已清理。证据为 `.tmp/issue59/imagery/shared-real-2024-2025-parallel-03.json`。另外两项轻量测试核对构造窗口的像元、网格和掩膜，并验证冻结版缺少停止路由时和未来出现候选路由时应给出不同记录。
 
 持续查询及 10 人模式加入前，Chrome 小图烟测第二轮通过，首次生成分类 PDF、等待后关闭重开以及二值 PDF 都真实排版、预览、下载且文档可读。关闭重开触发两次分类 PDF 排版。历史 ZIP 的三个成员和 CRC、GeoPackage 的多边形图层均核验通过。乙的两次请求均未落入小图 PDF 的重阶段时间窗。大图并行结论须查正式记录。烟测证据为 `.tmp/issue59/imagery/browser-smoke-02/`。新增的定点测试覆盖下载混合成功与失败逐份保留、浏览器重叠和手工接口探针分开、10 人组按账号和结果路径核对排版时间窗。
