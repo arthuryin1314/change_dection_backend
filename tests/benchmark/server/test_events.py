@@ -75,3 +75,24 @@ def test_concurrent_request_contexts_remain_separate_when_one_handler_fails(tmp_
         'u001': 200, 'u002': 500,
     }
     assert all(row['event'] != 'context_leaked' for row in rows)
+
+
+def test_disabled_details_leave_only_the_isolation_clock(tmp_path):
+    run_id = '0123456789abcdef0123456789abcdef'
+    output = tmp_path / 'server.jsonl'
+    app = FastAPI()
+
+    @app.get('/images')
+    def images():
+        events.emit('account_lookup_finished')
+        return {'images': []}
+
+    with output.open('x', encoding='utf-8') as stream:
+        events = ServerEvents(run_id, stream, detailed=False)
+        with TestClient(events.wrap(app)) as client:
+            key = f'{run_id}/u001/login/1/2'
+            clock = client.get('/api/__a1/clock').json()
+            assert (clock['runId'], clock['detailedTiming']) == (run_id, False)
+            assert client.get('/images', headers={'x-baseline-request': key}).json() == {'images': []}
+
+    assert output.read_text(encoding='utf-8') == ''

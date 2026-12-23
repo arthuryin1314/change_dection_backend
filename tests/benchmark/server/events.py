@@ -16,9 +16,10 @@ request_context: ContextVar[dict | None] = ContextVar('a1_server_event_context',
 
 
 class ServerEvents:
-    def __init__(self, run_id, stream):
+    def __init__(self, run_id, stream, *, detailed=True):
         self.run_id = run_id
         self.stream = stream
+        self.detailed = detailed
         self.lock = Lock()
 
     def write(self, event, **fields):
@@ -43,15 +44,19 @@ class ServerEvents:
             if scope['type'] != 'http':
                 await app(scope, receive, send)
                 return
-            received = time_ns() / 1_000_000
             if scope['method'] == 'GET' and scope['path'] == '/api/__a1/clock':
+                received = time_ns() / 1_000_000
                 response = JSONResponse({
                     'runId': self.run_id,
+                    'detailedTiming': self.detailed,
                     'serverReceivedEpochMs': received,
                     'serverSentEpochMs': time_ns() / 1_000_000,
                     'serverMonotonicNs': perf_counter_ns(),
                 }, headers={'Cache-Control': 'no-store'})
                 await response(scope, receive, send)
+                return
+            if not self.detailed:
+                await app(scope, receive, send)
                 return
             request_id = dict(scope['headers']).get(REQUEST_HEADER.encode('ascii'), b'').decode('latin-1')
             match = _key.fullmatch(request_id) if len(request_id) <= 180 else None

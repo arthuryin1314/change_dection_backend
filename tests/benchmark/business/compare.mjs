@@ -1,0 +1,277 @@
+import assert from 'node:assert/strict'
+import { link, open, readFile, unlink } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { dirname, resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { pathToFileURL } from 'node:url'
+import { parseArgs } from 'node:util'
+
+import { estimateClock, loadPlaywright, openSession } from '../browser.mjs'
+import { memoryReserveBytes, startResourceSampler, summarizeResources } from '../measurement_resources.mjs'
+import { browserIssue, now, prepareBusiness } from './comparison_pages.mjs'
+import { comparisonAttempt, clickTiming } from './comparison_result.mjs'
+import { observeClassificationDraws } from './page_timing.mjs'
+import { businessRunFailures } from './report.mjs'
+import { observeRequests } from './requests.mjs'
+
+const { values: options } = parseArgs({ options: {
+  fixture: { type: 'string' }, output: { type: 'string' }, 'comparison-key': { type: 'string' },
+  round: { type: 'string' }, 'timing-order': { type: 'string' }, port: { type: 'string', default: '5259' },
+  frontend: { type: 'string', default: resolve(import.meta.dirname, '../../../../change_detection') },
+  python: { type: 'string', default: 'python' }, 'timeout-ms': { type: 'string', default: '90000' },
+} })
+assert.ok(options.fixture && options.output && options['comparison-key'])
+const round = Number(options.round)
+const timingOrder = Number(options['timing-order'])
+const timeout = Number(options['timeout-ms'])
+const port = Number(options.port)
+assert.ok(Number.isSafeInteger(round) && round >= 1 && [1, 2].includes(timingOrder))
+assert.ok(Number.isSafeInteger(timeout) && timeout >= 1000)
+assert.ok(Number.isSafeInteger(port) && port > 1023 && port <= 65_535)
+const dir = dirname(resolve(options.fixture))
+const fixture = JSON.parse(await readFile(options.fixture, 'utf8'))
+const { apiOrigin, runId, accounts, detailedTiming, scenario } = fixture
+assert.match(runId, /^[a-f0-9]{32}$/)
+assert.match(apiOrigin, /^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}$/)
+assert.ok(typeof detailedTiming === 'boolean' && ['login', 'small', 'whole', 'history'].includes(scenario))
+assert.ok(accounts.length >= 1 && accounts.length <= 158)
+assert.equal(new Set(accounts.map(account => account.id)).size, accounts.length)
+for (const [index, account] of accounts.entries()) {
+  assert.equal(account.alias, `u${String(index + 1).padStart(3, '0')}`)
+  assert.ok(/^\d{11}$/.test(account.phone) && typeof account.password === 'string' && Number.isSafeInteger(account.id))
+}
+const isolation = await fetch(`${apiOrigin}/api/__a1/clock`, { redirect: 'error', signal: AbortSignal.timeout(5000) })
+const identity = await isolation.json()
+assert.ok(isolation.ok && identity.runId === runId && identity.detailedTiming === detailedTiming)
+const state = JSON.parse(await readFile(resolve(dir, 'state.json'), 'utf8'))
+assert.ok(state.runId === runId && Number.isSafeInteger(state.pid) && state.pid > 0)
+await (await open(resolve(dir, 'comparison-started'), 'wx')).close()
+const pending = `${options.output}.writing`
+const output = await open(pending, 'wx')
+
+const origin = `http://127.0.0.1:${port}`
+const attempts = accounts.map(account => ({ runId, account: account.alias, business: scenario, round,
+  inputKey: [account.alias, scenario, account.beforeImageName, account.afterImageName].join('/'),
+  clickedEpochMs: null, readyEpochMs: null, clickOffsetMs: null, requests: [] }))
+const report = { runId, round, timing: detailedTiming ? 'on' : 'off', timingOrder, scenario,
+  concurrency: accounts.length, comparisonKey: options['comparison-key'], capturedUtc: new Date().toISOString(),
+  timingEvidence: { browserDetailedRequests: detailedTiming, serviceDetailedTiming: identity.detailedTiming,
+    workerActive: fixture.workerActive, inferenceBoundary: fixture.inferenceBoundary },
+  clocks: {}, resources: {}, preparationResources: {}, errors: [], verificationFailures: [] }
+const sessions = []
+const samplers = {}
+let frontendServer
+let browser
+let targetEpochMs = null
+let localTarget = null
+let stoppedMs = null
+const preparingMs = now()
+
+async function browserClock(page) {
+  const samples = await page.evaluate(async expected => {
+    const now = () => performance.timeOrigin + performance.now()
+    const rows = []
+    for (let i = 0; i < 5; i++) {
+      const browserSentEpochMs = now()
+      const response = await fetch('/api/__a1/clock', { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(5000) })
+      const browserReceivedEpochMs = now()
+      const data = await response.json()
+      if (!response.ok || data.runId !== expected.runId || data.detailedTiming !== expected.detailedTiming) {
+        throw new Error('IsolatedRunNotConfirmed')
+      }
+      rows.push({ browserSentEpochMs, browserReceivedEpochMs, ...data })
+    }
+    return rows
+  }, { runId, detailedTiming })
+  return estimateClock(samples)
+}
+
+async function prepare(index) {
+  const account = accounts[index]
+  const sample = attempts[index]
+  const session = await openSession(browser)
+  sessions[index] = session
+  const { page, context } = session
+  page.setDefaultTimeout(30_000)
+  // Block only the map dependency observed by #58, identically in both arms.
+  await context.route('https://t0.tianditu.gov.cn/**', route => route.abort())
+  if (scenario === 'history') await context.addInitScript(observeClassificationDraws)
+  if (detailedTiming) session.requests = await observeRequests(page, origin)
+  const otherAccount = accounts.length > 1 ? accounts[index === 0 ? 1 : 0] : undefined
+  session.business = await prepareBusiness({ page, origin, account, otherAccount, scenario }, sample)
+  const { locator } = session.business
+  await locator.click({ trial: true })
+  report.clocks[account.alias] = { before: await browserClock(page) }
+  await locator.evaluate(element => {
+    window.a2TrustedClick = null
+    element.addEventListener('click', event => {
+      if (event.isTrusted) window.a2TrustedClick = performance.timeOrigin + event.timeStamp
+    }, { capture: true, once: true })
+  })
+  session.target = await locator.boundingBox()
+  assert.ok(session.target)
+}
+
+async function measure(session, index) {
+  const sample = attempts[index]
+  if (session?.target === undefined) return
+  const { page, business, requests, target } = session
+  page.setDefaultTimeout(timeout + 4000)
+  requests?.start(sample, business.settings)
+  const endpoint = business.endpoint(timeout + 4000).then(evidence => Object.assign(sample, evidence), error => {
+    sample.issue = browserIssue(error, 'endpoint')
+  })
+  try {
+    await delay(Math.max(0, localTarget - now()))
+    await page.mouse.click(target.x + target.width / 2, target.y + target.height / 2)
+    sample.clickedEpochMs = await page.evaluate(() => window.a2TrustedClick)
+    const clock = report.clocks[sample.account]?.before.best
+    if (Number.isFinite(sample.clickedEpochMs) && clock !== null && clock !== undefined) {
+      sample.clickOffsetMs = sample.clickedEpochMs + clock.offsetMs - targetEpochMs
+    }
+    if (sample.clickedEpochMs === null) {
+      sample.issue = { reason: 'missing_capture', stage: 'trusted_click' }
+      return
+    }
+    await endpoint
+    sample.timedOut = sample.issue?.reason === 'timeout' || sample.readyEpochMs > sample.clickedEpochMs + timeout
+    if (sample.timedOut && sample.issue === undefined) sample.issue = { reason: 'timeout', stage: 'ready_after_deadline' }
+  } catch (error) {
+    sample.issue = browserIssue(error, 'click')
+  }
+}
+
+function remember(stage, error) {
+  report.errors.push({ reason: stage, errorType: error.name })
+}
+
+function hasMemoryHeadroom() {
+  const latest = samplers.driver.samples.at(-1)
+  return latest.hostAvailableBytes >= memoryReserveBytes(latest.hostTotalBytes)
+}
+
+function requireMemoryHeadroom(firstMissingAccount = null) {
+  if (!hasMemoryHeadroom()) {
+    report.verificationFailures.push({ reason: 'driver_preparation_memory_reserve', firstMissingAccount })
+    throw new Error('HostMemoryReserveReached')
+  }
+}
+
+try {
+  samplers.driver = startResourceSampler(options.python, process.pid, state.pid)
+  samplers.server = startResourceSampler(options.python, state.pid, process.pid)
+  await Promise.all(Object.values(samplers).map(sampler => sampler.ready))
+  const frontend = resolve(options.frontend)
+  const require = createRequire(resolve(frontend, 'package.json'))
+  const { preview } = await import(pathToFileURL(require.resolve('vite')).href)
+  const { chromium } = await loadPlaywright(frontend)
+  frontendServer = await preview({ configFile: false, root: frontend, logLevel: 'error', preview: {
+    host: '127.0.0.1', port, strictPort: true, proxy: { '/api': apiOrigin },
+  } })
+  browser = await chromium.launch({ channel: 'chrome', headless: true })
+  report.browser = browser.version()
+
+  const batchSize = 8
+  for (let start = 0; start < accounts.length; start += batchSize) {
+    requireMemoryHeadroom(accounts[start].alias)
+    await Promise.all(attempts.slice(start, start + batchSize).map(async (_, offset) => {
+      const index = start + offset
+      try {
+        await prepare(index)
+      } catch (error) {
+        attempts[index].issue = browserIssue(error, 'preparation')
+      }
+    }))
+  }
+  requireMemoryHeadroom()
+  const driverExchanges = []
+  for (let i = 0; i < 5; i++) {
+    const browserSentEpochMs = now()
+    const response = await fetch(`${apiOrigin}/api/__a1/clock`, { signal: AbortSignal.timeout(5000) })
+    const browserReceivedEpochMs = now()
+    const clock = await response.json()
+    assert.ok(response.ok && clock.runId === runId)
+    driverExchanges.push({ browserSentEpochMs, browserReceivedEpochMs, ...clock })
+  }
+  report.driverClock = estimateClock(driverExchanges)
+  localTarget = now() + 3500
+  targetEpochMs = localTarget + report.driverClock.best.offsetMs
+  let memoryStop = null
+  const guard = setInterval(() => {
+    if (memoryStop !== null || hasMemoryHeadroom()) return
+    report.verificationFailures.push({ reason: 'driver_measurement_memory_reserve' })
+    memoryStop = browser.close().catch(error => remember('browser_cleanup_error', error))
+  }, 200)
+  try {
+    await Promise.all(attempts.map((_, index) => measure(sessions[index], index)))
+  } finally {
+    clearInterval(guard)
+  }
+  stoppedMs = now()
+  if (memoryStop !== null) {
+    await memoryStop
+    throw new Error('HostMemoryReserveReached')
+  }
+  // Discard no initial outcome while allowing sampling, request callbacks, and clocks to settle.
+  await delay(400)
+  for (let start = 0; start < sessions.length; start += batchSize) {
+    await Promise.all(sessions.slice(start, start + batchSize).map(async (session, offset) => {
+      if (session?.target === undefined) return
+      try {
+        report.clocks[accounts[start + offset].alias].after = await browserClock(session.page)
+      } catch (error) {
+        remember('post_clock_unavailable', error)
+      }
+    }))
+  }
+} catch (error) {
+  remember('runner_error', error)
+} finally {
+  await browser?.close().catch(error => remember('browser_cleanup_error', error))
+  await frontendServer?.close().catch(error => remember('frontend_cleanup_error', error))
+  await Promise.all(Object.values(samplers).map(sampler => sampler.stop().catch(error => remember('resource_sampler_error', error))))
+  const endMs = stoppedMs ?? now()
+  for (const [role, sampler] of Object.entries(samplers)) {
+    report.preparationResources[role] = summarizeResources(sampler.samples.filter(row =>
+      row.sampleMs >= preparingMs && (localTarget === null || row.sampleMs < localTarget - 400)))
+    if (role === 'driver' && (!report.preparationResources[role].complete || report.preparationResources[role].saturated)) {
+      report.verificationFailures.push({ reason: 'driver_preparation_resources', flags: report.preparationResources[role].flags })
+    }
+    report.resources[role] = summarizeResources(sampler.samples.filter(row =>
+      row.sampleMs >= (localTarget ?? preparingMs) - 400 && row.sampleMs <= endMs + 400))
+  }
+  report.clickTiming = clickTiming(targetEpochMs, attempts)
+  if (!report.clickTiming.verified) report.verificationFailures.push({ reason: 'dispatch_unsynchronized' })
+  // Backend saturation is an observed workload outcome. A saturated driver can invalidate its measurements.
+  report.verificationFailures.push(...businessRunFailures(report, accounts.map(account => account.alias))
+    .filter(failure => failure.reason !== 'resource_saturation' || failure.role !== 'server'))
+  const serverRequests = new Map()
+  try {
+    const log = await readFile(resolve(dir, 'server.jsonl'), 'utf8')
+    const rows = log.slice(0, log.lastIndexOf('\n') + 1).trim().split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line))
+    report.timingEvidence.serverDetailedEvents = rows.length
+    if (detailedTiming !== (rows.length > 0)) report.verificationFailures.push({ reason: 'server_timing_evidence_missing' })
+    const received = new Map()
+    for (const row of rows) {
+      if (row.event === 'request_received') received.set(row.requestId, row.serverMonotonicNs / 1e6)
+      if (row.event === 'response_sent') serverRequests.set(row.requestId, {
+        receivedMonotonicMs: received.get(row.requestId), sentMonotonicMs: row.serverMonotonicNs / 1e6,
+        httpStatus: row.httpStatus,
+      })
+    }
+  } catch (error) {
+    remember('server_event_export_unavailable', error)
+  }
+  report.attempts = attempts.map(sample => comparisonAttempt(sample, detailedTiming, serverRequests))
+  try {
+    await output.writeFile(`${JSON.stringify(report, null, 2)}\n`)
+  } finally {
+    await output.close()
+  }
+  await link(pending, options.output)
+  await unlink(pending)
+}
+
+const successes = report.attempts.filter(sample => sample.outcome === 'usable').length
+console.log(`${scenario} ${accounts.length} ${round}/${timingOrder} ${report.timing} ${successes}/${accounts.length}`)
+if (report.errors.length > 0 || report.verificationFailures.length > 0 || successes !== accounts.length) process.exitCode = 1

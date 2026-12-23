@@ -11,6 +11,7 @@ from uuid import uuid4
 import numpy as np
 import rasterio
 from rasterio.transform import from_origin
+from rasterio.warp import transform_bounds
 
 from tests.support.model_package_fixtures import package_bytes, valid_manifest
 
@@ -78,7 +79,7 @@ def _write_image(path: Path, index: int, period: int) -> list[float]:
         return list(raster.bounds)
 
 
-async def seed_accounts(sessions, store, count, scratch):
+async def seed_accounts(sessions, store, count, scratch, whole_images=None):
     from models.images import Image
     from models.users import User
     from services.image.storage import IMAGE_DIR
@@ -87,6 +88,14 @@ async def seed_accounts(sessions, store, count, scratch):
     # One disposable secret for the fixture, with independent database identities and browser sessions.
     password = 'A1-' + token_hex(12)
     password_hash = get_password_hash(password)
+    whole_metadata = []
+    for source in whole_images or ():
+        with rasterio.open(source) as raster:
+            if raster.crs is None or not raster.crs.is_projected:
+                raise ValueError('A2 整图样本须具有投影坐标系以记录米制分辨率')
+            bbox = list(transform_bounds(raster.crs, 'EPSG:4326', *raster.bounds))
+            resolution_m = raster.res[0] * raster.crs.linear_units_factor[1]
+            whole_metadata.append((bbox, resolution_m))
     async with sessions() as db:
         model_id = await _seed_model(db, store)
         users = [User(username=f'A1-u{index:03d}', phone=f'13958{index:06d}',
@@ -102,9 +111,19 @@ async def seed_accounts(sessions, store, count, scratch):
             for stage, period in enumerate(('before', 'after')):
                 name = f'A1-{alias}-{period}'
                 path = scratch / IMAGE_DIR / str(user.id) / f'{name}.tif'
-                bbox = _write_image(path, index, stage)
+                if whole_images is None:
+                    bbox = _write_image(path, index, stage)
+                else:
+                    source = whole_images[stage]
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.hardlink_to(source)
+                    overview = source.with_suffix(source.suffix + '.ovr')
+                    if overview.is_file():
+                        path.with_suffix(path.suffix + '.ovr').hardlink_to(overview)
+                    bbox, resolution_m = whole_metadata[stage]
                 image = Image(user_id=user.id, image_name=name, capture_date=date(2024 + stage, 3, 1),
-                              image_type='RGB', resolution=0.8, satellite='A1 synthetic', img_path=str(path), bbox=bbox)
+                              image_type='RGB', resolution=0.8 if whole_images is None else resolution_m,
+                              satellite='A1 synthetic' if whole_images is None else 'A2 原图', img_path=str(path), bbox=bbox)
                 db.add(image)
                 images.append(image)
                 account[f'{period}ImageName'] = name

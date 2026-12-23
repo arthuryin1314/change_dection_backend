@@ -9,11 +9,12 @@ from tests.benchmark.server.events import request_context
 
 
 @contextmanager
-def observe_service_stages(events, worker):
+def observe_service_stages(events, worker, *, pool=None):
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from crud.change import results as change_records
     from models.inference_jobs import InferenceJob
+    from services.image import inputs as image_inputs
     from services.accounts import credentials
     from services.change import orchestration, submissions
     from services.inference.queue import QueuedInferenceRuntime
@@ -28,6 +29,7 @@ def observe_service_stages(events, worker):
     mark_succeeded = change_records.mark_succeeded
     mark_failed = change_records.mark_failed
     run_job = worker.execution._run
+    resolve_content = image_inputs.resolve_stable_content_sha256
 
     @contextmanager
     def span(name, **fields):
@@ -169,6 +171,12 @@ def observe_service_stages(events, worker):
 
         return login
 
+    def note_original_read(path):
+        with span('original_read', imageName=path.stem):
+            digest, identity = resolve_content(path)
+        events.emit('original_read_bytes', imageName=path.stem, bytes=identity.size, sha256=digest)
+        return digest, identity
+
     with ExitStack() as stack:
         for obj, name, replacement in (
             (AsyncSession, 'commit', commit_with_events),
@@ -198,4 +206,8 @@ def observe_service_stages(events, worker):
             (worker.execution, '_mark_inference_started', 'internal_inference_state'),
         ):
             stack.enter_context(patch.object(obj, name, measured(getattr(obj, name), label)))
+        if pool is not None:
+            stack.enter_context(patch.object(image_inputs, 'resolve_stable_content_sha256', note_original_read))
+            # Includes waiting, opening an overflow connection if needed, and pool recovery.
+            stack.enter_context(patch.object(pool, '_do_get', measured(pool._do_get, 'pool_acquire')))
         yield

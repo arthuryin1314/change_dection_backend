@@ -17,8 +17,7 @@ async function limit(promise, milliseconds) {
 
 export async function login(session, otherAccount) {
   const { page, origin, account, attempt } = session
-  await page.getByPlaceholder('请输入手机号', { exact: true }).fill(account.phone)
-  await page.getByPlaceholder('请输入密码', { exact: true }).fill(account.password)
+  await fillLogin(page, account)
   return attempt('login', 1, {
     matches: path => ['/api/users/login', '/api/users/info', '/api/images'].includes(path),
     primary: path => path === '/api/users/login', expectedIdentity: account.id,
@@ -27,18 +26,28 @@ export async function login(session, otherAccount) {
     sample.clickedEpochMs = await measuredClick(button(page, '登录'), page)
     const receipt = await limit(primary, 15_000)
     assert.equal(receipt?.returnedIdentity, String(account.id), 'login returned a different isolated account')
-    await page.waitForURL(`${origin}/database`)
-    await page.getByRole('cell', { name: account.ownerImageName, exact: true }).waitFor()
-    assert.equal(await page.getByRole('cell', { name: otherAccount.ownerImageName, exact: true }).count(), 0)
-    await page.getByPlaceholder('搜索影像名称', { exact: true }).click({ trial: true })
-    await button(page, '上传影像').click({ trial: true })
-    sample.readyEpochMs = await paintedEpoch(page)
+    sample.readyEpochMs = await loginCatalogReady(page, origin, account, otherAccount)
     sample.readySignal = 'own_catalog_row_search_and_upload_actionable'
   })
 }
 
-export async function classificationSubmission(session) {
-  const { page, origin, account, attempt } = session
+export async function fillLogin(page, account) {
+  await page.getByPlaceholder('请输入手机号', { exact: true }).fill(account.phone)
+  await page.getByPlaceholder('请输入密码', { exact: true }).fill(account.password)
+}
+
+export async function loginCatalogReady(page, origin, account, otherAccount) {
+  await page.waitForURL(`${origin}/database`)
+  await page.getByRole('cell', { name: account.ownerImageName, exact: true }).waitFor()
+  if (otherAccount !== undefined) {
+    assert.equal(await page.getByRole('cell', { name: otherAccount.ownerImageName, exact: true }).count(), 0)
+  }
+  await page.getByPlaceholder('搜索影像名称', { exact: true }).click({ trial: true })
+  await button(page, '上传影像').click({ trial: true })
+  return paintedEpoch(page)
+}
+
+export async function selectChangeInputs(page, origin, account) {
   await page.goto(`${origin}/changeDetection/change`)
   await page.locator('.model-control .el-select').click()
   await page.getByRole('option').filter({ hasText: account.modelLabel }).click()
@@ -46,6 +55,11 @@ export async function classificationSubmission(session) {
     const panel = page.locator('.period-panel').filter({ has: page.getByText(period, { exact: true }) })
     await panel.getByRole('cell', { name, exact: true }).click()
   }
+}
+
+export async function classificationSubmission(session) {
+  const { page, origin, account, attempt } = session
+  await selectChangeInputs(page, origin, account)
   await attempt('classification-submit', 1, {
     matches: path => path === submitPath || path.startsWith(`${submitPath}/`),
     primary: (path, method) => path === submitPath && method === 'POST',
