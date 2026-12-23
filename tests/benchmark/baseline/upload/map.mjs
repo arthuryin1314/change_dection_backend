@@ -45,6 +45,7 @@ export async function paintedImage(page, origin, layer, imageBounds) {
         const latitude = meters => degrees(2 * Math.atan(Math.exp(meters / radius)) - Math.PI / 2)
         const [west, south, east, north] = [longitude(bounds[0]), latitude(bounds[1]), longitude(bounds[2]), latitude(bounds[3])]
         if (east <= imageBounds[0] || north <= imageBounds[1] || west >= imageBounds[2] || south >= imageBounds[3]) continue
+        if (east - west > 4 * (imageBounds[2] - imageBounds[0]) || north - south > 4 * (imageBounds[3] - imageBounds[1])) continue
         const context = canvas.getContext('2d')
         for (const x of [0.25, 0.5, 0.75]) {
           for (const y of [0.25, 0.5, 0.75]) {

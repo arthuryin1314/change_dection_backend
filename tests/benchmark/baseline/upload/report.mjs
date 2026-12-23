@@ -1,4 +1,5 @@
 export const directPath = '/api/__a2/direct'
+export const businessChunkConcurrency = 3
 const chunkPattern = /^\/api\/images\/uploads\/([a-f0-9]{32})\/chunks\/(\d+)$/
 
 function elapsed(start, end) {
@@ -23,8 +24,10 @@ export function summarizeTransfers({ bytes, sha256, chunkCount, business, direct
     received.every(row => row.index >= 0 && row.index < chunkCount)
   const chunkTimes = received.map(row => fromServer(receiptEvents.get(row.id), business))
   const finalChunk = fullyReceived && chunkTimes.every(Number.isFinite) ? Math.max(...chunkTimes) : null
-  const sentTimes = chunks.map(row => row.sentEpochMs).filter(Number.isFinite)
-  const firstChunk = sentTimes.length === chunks.length && sentTimes.length > 0 ? Math.min(...sentTimes) : null
+  const initial = chunks.slice(0, Math.min(businessChunkConcurrency, chunkCount))
+  const sentTimes = initial.map(row => row.sentEpochMs)
+  const firstChunk = initial.length === Math.min(businessChunkConcurrency, chunkCount) &&
+    sentTimes.length > 0 && sentTimes.every(Number.isFinite) ? Math.min(...sentTimes) : null
   const create = business.requests.find(row => row.method === 'POST' && row.path === '/api/images')
   const metadata = fromServer(receiptEvents.get(create?.id), business)
   const allDataReceived = Number.isFinite(finalChunk) && Number.isFinite(metadata) && metadata >= finalChunk ? metadata : null

@@ -1,19 +1,19 @@
 import assert from 'node:assert/strict'
+import { fork } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { once } from 'node:events'
 import { createReadStream } from 'node:fs'
 import { readFile, stat, writeFile } from 'node:fs/promises'
-import { createRequire } from 'node:module'
 import { basename, dirname, resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { estimateClock, loadPlaywright, openSession } from '../../browser.mjs'
 import { measuredClick, paintedEpoch } from '../../business/page_timing.mjs'
 import { fillLogin, loginCatalogReady } from '../../business/pages.mjs'
-import { observeRequests } from '../../business/requests.mjs'
 import { calibrationCriteria } from '../../calibration/criteria.mjs'
 import { startResourceSampler, summarizeResources } from '../../measurement_resources.mjs'
 import { observeWmsDraws, paintedImage } from './map.mjs'
-import { directPath, summarizeTransfers } from './report.mjs'
+import { businessChunkConcurrency, directPath, summarizeTransfers } from './report.mjs'
 
 const { values } = parseArgs({ options: {
   fixture: { type: 'string' }, output: { type: 'string' }, tif: { type: 'string' }, sha256: { type: 'string' },
@@ -53,8 +53,6 @@ assert.ok(confirmed.ok && (await confirmed.json()).runId === fixture.runId, 'A1 
 
 const frontend = resolve(values.frontend)
 const origin = `http://127.0.0.1:${values.port}`
-const require = createRequire(resolve(frontend, 'package.json'))
-const { preview } = await import(pathToFileURL(require.resolve('vite')).href)
 const { chromium } = await loadPlaywright(frontend)
 const imageName = `A2-${basename(image)}`
 const order = values['direct-first'] ? ['direct', 'business'] : ['business', 'direct']
@@ -64,11 +62,12 @@ const result = { runId: fixture.runId, input: { image: basename(image), bytes, s
   imageName, captureDate: values.date, resolution: Number(values.resolution) }, order,
   cache: 'one_sequential_source_verification_pass_before_each_transfer', storage: 'same_isolated_upload_volume',
   basemap: 'external_tiles_blocked', network: 'same_browser_and_vite_proxy_over_loopback',
-  concurrentUsers: 1, businessChunkConcurrency: 3,
+  concurrentUsers: 1, businessChunkConcurrency,
   business: { requests: [] }, direct: { requests: [] }, warnings: [], resources: {} }
 const button = (page, label) => page.getByRole('button', { name: label, exact: true })
 const measuredBusiness = '/api/images'
 const receiptTimeout = 900_000
+const traceHeader = 'x-baseline-request'
 let server
 let browser
 
@@ -97,6 +96,47 @@ async function clock(page) {
 
 function isResponse(response, path, method) {
   return response.request().method() === method && new URL(response.url()).pathname === path
+}
+
+function isUploadRequest(method, path) {
+  return (method === 'POST' && (path === measuredBusiness || path === `${measuredBusiness}/uploads`)) ||
+    (method === 'PUT' && path.startsWith(`${measuredBusiness}/uploads/`))
+}
+
+function observeUploadRequests(page, samples) {
+  const requests = new Map()
+  const start = request => {
+    const path = new URL(request.url()).pathname
+    const method = request.method()
+    if (!isUploadRequest(method, path)) return
+    const row = { id: null, path, method, status: null, sentEpochMs: null, finishedEpochMs: null, failure: null }
+    requests.set(request, row)
+    samples.push(row)
+  }
+  const receive = response => {
+    const row = requests.get(response.request())
+    if (!row) return
+    row.id = response.headers()[traceHeader] ?? null
+    row.status = response.status()
+  }
+  const finish = request => {
+    const row = requests.get(request)
+    if (!row) return
+    const timing = request.timing()
+    if (timing.startTime > 0 && timing.requestStart >= 0) row.sentEpochMs = timing.startTime + timing.requestStart
+    if (timing.startTime > 0 && timing.responseEnd >= 0) row.finishedEpochMs = timing.startTime + timing.responseEnd
+    row.failure = request.failure()?.errorText ?? null
+  }
+  page.on('request', start)
+  page.on('response', receive)
+  page.on('requestfinished', finish)
+  page.on('requestfailed', finish)
+  return () => {
+    page.off('request', start)
+    page.off('response', receive)
+    page.off('requestfinished', finish)
+    page.off('requestfailed', finish)
+  }
 }
 
 async function prepareNewImage(page) {
@@ -162,20 +202,16 @@ async function previewImage(page, row) {
 async function businessUpload(context, page) {
   const sample = result.business
   const confirm = await prepareNewImage(page)
-  const capture = await observeRequests(page, origin)
-  capture.start({ runId: fixture.runId, account: account.alias, business: 'upload', round: 1, requests: sample.requests }, {
-    matches: path => path === measuredBusiness || path.startsWith(`${measuredBusiness}/uploads`),
-    primary: (path, method) => path === measuredBusiness && method === 'POST',
-  })
+  const stopCapture = observeUploadRequests(page, sample.requests)
   const notice = page.locator('.el-message--error, .el-message--warning').first()
   const [outcome] = await Promise.all([
     Promise.race([
       page.waitForResponse(item => isResponse(item, measuredBusiness, 'POST'), { timeout: receiptTimeout })
-        .then(receipt => ({ receipt })),
+        .then(async receipt => { await receipt.finished(); return { receipt } }),
       notice.waitFor({ timeout: receiptTimeout }).then(() => notice.innerText()).then(feedback => ({ feedback })),
     ]),
     measuredClick(confirm, page).then(clicked => { sample.clickedEpochMs = clicked }),
-  ]).finally(() => capture.stop())
+  ]).finally(stopCapture)
   if (!outcome.receipt) {
     sample.feedback = outcome.feedback
     sample.failure = 'upload_failed_before_image_receipt'
@@ -231,8 +267,9 @@ async function directUpload(page) {
 
 async function collect(mode) {
   const sample = result[mode]
-  const samplers = { driver: startResourceSampler(values.python, process.pid, state.pid),
-    server: startResourceSampler(values.python, state.pid, process.pid) }
+  const samplers = { driver: startResourceSampler(values.python, process.pid, server.pid),
+    server: startResourceSampler(values.python, state.pid, process.pid),
+    frontendProxy: startResourceSampler(values.python, server.pid, process.pid) }
   let context
   try {
     await Promise.all(Object.values(samplers).map(sampler => sampler.ready))
@@ -240,8 +277,6 @@ async function collect(mode) {
     context = session.context
     const { page } = session
     page.setDefaultTimeout(15_000)
-    // The old page resolves WMS URLs to a same-origin /geoserver path. Vite forwards that path to the isolated instance.
-    await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort())
     await context.addInitScript(observeWmsDraws)
     await page.goto(`${origin}/login`)
     await fillLogin(page, account)
@@ -269,9 +304,12 @@ async function collect(mode) {
 
 try {
   await writeFile(resolve(directory, 'upload-started'), `${new Date().toISOString()}\n`, { flag: 'wx' })
-  server = await preview({ configFile: false, root: frontend, logLevel: 'error', preview: { host: '127.0.0.1',
-    port: Number(values.port), strictPort: true, proxy: { '/api': fixture.apiOrigin, '/geoserver': geoOrigin } } })
-  browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--no-proxy-server'] })
+  server = fork(fileURLToPath(new URL('./preview.mjs', import.meta.url)),
+    [frontend, values.port, fixture.apiOrigin, geoOrigin, fixture.runId, account.alias], { windowsHide: true })
+  const [startup] = await Promise.race([once(server, 'message'), once(server, 'exit')])
+  assert.equal(startup, 'ready', 'Isolated Vite preview did not start')
+  browser = await chromium.launch({ channel: 'chrome', headless: true,
+    args: ['--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost'] })
   result.browser = browser.version()
   for (const mode of order) {
     assert.equal(await sha256(image), values.sha256, 'Source TIFF no longer matches its expected SHA-256')
@@ -297,16 +335,22 @@ try {
     }
   }
   for (const [mode, resources] of Object.entries(result.resources)) {
-    if (!resources.driver.complete || resources.driver.saturated || !resources.server.complete) {
+    if (!resources.driver.complete || resources.driver.saturated || !resources.server.complete || !resources.frontendProxy.complete) {
       result.warnings.push({ mode, reason: 'resource_samples_missing_or_driver_saturation' })
     }
   }
 } catch (error) {
   result.error = { name: error.name, detail: error.message.split('\n')[0] }
 } finally {
-  await Promise.allSettled([browser?.close(), server?.close()])
+  await browser?.close()
+  if (server?.connected) {
+    const stopped = once(server, 'exit')
+    server.disconnect()
+    await stopped
+  }
   result.status = result.error || result.warnings.length > 0 || result.transfers?.businessToDirectPercent == null ||
-    !Number.isFinite(result.transfers.business.mapAfterReceiveMs) || !Number.isFinite(result.transfers.business.identificationAfterReceiveMs)
+    !Number.isFinite(result.transfers.business.firstChunkSentOffsetMs) || !Number.isFinite(result.transfers.business.mapAfterReceiveMs) ||
+    !Number.isFinite(result.transfers.business.identificationAfterReceiveMs)
     ? 'unverified' : 'measured'
   await writeFile(values.output, `${JSON.stringify(result, null, 2)}\n`, { flag: 'wx' })
   if (result.status === 'unverified') process.exitCode = 1

@@ -26,3 +26,15 @@ test('distinguishes finished TIFF chunks, metadata arrival and the upload receip
   assert.equal(report.direct.transferMs, 24)
   assert.equal(report.businessToDirectPercent, 24 / 42 * 100)
 })
+
+test('uses the first three dispatched chunks even when a later send timestamp is missing', () => {
+  const prefix = `/api/images/uploads/${'a'.repeat(32)}/chunks`
+  const requests = [106, 105, 110, null].map((sentEpochMs, index) =>
+    ({ id: `chunk-${index}`, method: 'PUT', path: `${prefix}/${index}`, status: 200, sentEpochMs }))
+  const events = requests.map((request, index) =>
+    ({ requestId: request.id, event: 'upload_body_received', serverEpochMs: 120 + index }))
+  const { business } = summarizeTransfers({ bytes: 4, sha256: 'b'.repeat(64), chunkCount: 4,
+    business: { clickedEpochMs: 100, clockOffsetMs: 1, requests }, direct: {}, events })
+  assert.equal(business.firstChunkSentOffsetMs, 5)
+  assert.equal(business.firstChunkToFinalChunkMs, 17)
+})
