@@ -6,7 +6,7 @@ const submitPath = '/api/change-results'
 const historyPage = '/changeDetection/change-history?mode=classification'
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 
-async function limit(promise, milliseconds) {
+export async function limit(promise, milliseconds) {
   let timer
   try {
     return await Promise.race([promise, new Promise(resolve => { timer = setTimeout(() => resolve(null), milliseconds) })])

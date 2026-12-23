@@ -12,6 +12,7 @@ import { memoryReserveBytes, startResourceSampler, summarizeResources } from '..
 import { browserIssue, now, prepareBusiness } from './comparison_pages.mjs'
 import { comparisonAttempt, clickTiming } from './comparison_result.mjs'
 import { observeClassificationDraws } from './page_timing.mjs'
+import { limit } from './pages.mjs'
 import { businessRunFailures } from './report.mjs'
 import { observeRequests } from './requests.mjs'
 
@@ -120,7 +121,7 @@ async function measure(session, index) {
   page.setDefaultTimeout(timeout + 4000)
   requests?.start(sample, business.settings)
   const endpoint = business.endpoint(timeout + 4000).then(evidence => Object.assign(sample, evidence), error => {
-    sample.issue = browserIssue(error, 'endpoint')
+    if (!sample.timedOut) sample.issue = browserIssue(error, 'endpoint')
   })
   try {
     await delay(Math.max(0, localTarget - now()))
@@ -134,19 +135,20 @@ async function measure(session, index) {
       sample.issue = { reason: 'missing_capture', stage: 'trusted_click' }
       return
     }
-    await endpoint
-    sample.timedOut = sample.issue?.reason === 'timeout' || sample.readyEpochMs > sample.clickedEpochMs + timeout
-    if (sample.timedOut && sample.issue === undefined) sample.issue = { reason: 'timeout', stage: 'ready_after_deadline' }
+    const deadline = sample.clickedEpochMs + timeout
+    const completed = await limit(endpoint, Math.max(0, deadline - now()))
+    sample.timedOut = completed === null || sample.issue?.reason === 'timeout' || sample.readyEpochMs > deadline
+    if (sample.timedOut && sample.issue === undefined) sample.issue = { reason: 'timeout', stage: 'endpoint_deadline' }
   } catch (error) {
     sample.issue = browserIssue(error, 'click')
   } finally {
     if (sample.issue !== undefined && !page.isClosed()) {
       try {
-        sample.lastVisibleFeedback = await page.evaluate(() => {
+        sample.lastVisibleFeedback = await limit(page.evaluate(() => {
           const regions = document.querySelectorAll('.analysis-progress .analysis-message[role=status], .el-message__content, .detail-error')
           const region = [...regions].find(item => item.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
           return region?.textContent?.trim().slice(0, 160) ?? null
-        })
+        }), 500)
       } catch {
         // This browser may have closed while the original outcome was being recorded.
         sample.lastVisibleFeedback = null
