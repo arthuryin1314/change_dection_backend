@@ -11,6 +11,7 @@ import { measuredClick, observeClassificationDraws, paintedClassification, paint
 import { fillLogin, loginCatalogReady, selectChangeInputs } from './business/pages.mjs'
 import { clickTiming } from './business/comparison_result.mjs'
 import { calibrationCriteria } from './calibration/criteria.mjs'
+import { expectedHistoryId, historyDetailUrl } from './imagery_ui.mjs'
 import { memoryReserveBytes, startResourceSampler, summarizeResources } from './measurement_resources.mjs'
 
 process.stdin.setEncoding('utf8')
@@ -168,8 +169,7 @@ async function downloadFile(page, trigger, target, prefix, sample, { timeout = 2
 }
 
 async function openHistory(session, mode) {
-  await session.page.goto(`${origin}${history}?mode=${mode}`)
-  await historyRow(session).click()
+  await session.page.goto(historyDetailUrl(origin, session.account, mode))
 }
 
 function progressStatus(page) {
@@ -225,6 +225,7 @@ function readWhileActive(reader, progress, condition) {
       visit.visibleHistory = (await card.innerText()).trim()
       visit.historyReadyEpochMs = await paintedEpoch(reader.page)
       visit.detailClickedEpochMs = await measuredClick(card, reader.page)
+      await reader.page.waitForURL(url => url.searchParams.get('resultId') === expectedHistoryId(reader.account, 'classification'))
       const matrix = reader.page.getByRole('table').first()
       await matrix.waitFor()
       visit.detailReadyEpochMs = await paintedEpoch(reader.page)
@@ -315,6 +316,8 @@ async function pdfGroup(browser, mode) {
       await openHistory(session, mode)
       const buttonLocator = button(session.page, '预览 PDF 报告')
       await buttonLocator.click({ trial: true })
+      // The history detail starts map or binary preview reads. Finish this preparation before arming a new report.
+      await session.page.waitForLoadState('networkidle', { timeout: 60_000 })
       await buttonLocator.evaluate(element => {
         window.a2PdfTrustedClick = null
         element.addEventListener('click', event => {
@@ -386,6 +389,7 @@ async function existingMap(session, sample) {
   const route = `/api/identification-results/${account.classificationResultId}/render`
   await page.goto(`${origin}${history}?mode=classification`)
   sample.clickedEpochMs = await measuredClick(historyRow(session), page)
+  await page.waitForURL(url => url.searchParams.get('resultId') === expectedHistoryId(account, 'classification'))
   sample.classificationTabClickedEpochMs = await measuredClick(button(page, '变化前分类'), page)
   page.setDefaultTimeout(65_000)
   try {
@@ -436,14 +440,21 @@ async function transitionMap(session, reader, sameOwner, sample) {
     : Promise.resolve([])
   if (!generatingVisible) sample.overlapMissing = 'generation_phase_not_observed'
   await matrix.waitFor({ timeout: changeTimeout })
-  const unit = page.getByRole('combobox', { name: '显示单位' })
+  const unit = page.locator('.area-unit-control .el-select__wrapper')
   await unit.click({ trial: true })
   sample.matrixReadyEpochMs = await paintedEpoch(page)
+  await unit.click()
+  await page.getByRole('option', { name: '平方公里', exact: true }).click()
+  await page.locator('.matrix-result .summary-card').getByText('平方公里', { exact: true }).waitFor()
+  sample.unitSwitchReadyEpochMs = await paintedEpoch(page)
   const visualResponse = await visualization
   assert.equal(new URL(visualResponse.url()).pathname, `${changePath}/${sample.requestId}/artifacts/visualization.png`)
   assert.equal(visualResponse.status(), 200)
   await visualResponse.finished()
-  sample.transitionPngEpochMs = now()
+  const resourceTiming = visualResponse.request().timing()
+  if (resourceTiming.startTime > 0 && resourceTiming.responseEnd >= 0) {
+    sample.transitionPngEpochMs = resourceTiming.startTime + resourceTiming.responseEnd
+  }
   await page.locator('.visualization-panel .map-frame').scrollIntoViewIfNeeded()
   const legendResponse = await legend
   assert.equal(new URL(legendResponse.url()).pathname, `${changePath}/${sample.requestId}/artifacts/legend.json`)
@@ -469,9 +480,7 @@ async function transitionMap(session, reader, sameOwner, sample) {
   sample.concurrentMaps = (await overlap).map(probe => ({ business: probe.business, failure: probe.failure ?? null }))
 }
 
-async function individualScenarios(browser) {
-  const [writer, reader] = await Promise.all(fixture.accounts.map(account => login(browser, account)))
-  assert.notEqual(writer.account.id, reader.account.id)
+async function individualReports(browser, writer, reader) {
   const progress = await login(browser, { ...reader.account, beforeImageName: reader.account.beforeProgressImageName,
     afterImageName: reader.account.afterProgressImageName }, 3)
   const initial = await attempt(progress, 'task-progress-preparation', sample => startProgress(progress, sample))
@@ -498,8 +507,15 @@ async function individualScenarios(browser) {
     await openHistory(writer, 'binary')
     await pdf(writer, sample, `/api/binary-change-tasks/${writer.account.binaryTaskId}/result/report.pdf`)
   })
+  await progress.context.close()
+}
+
+async function individualScenarios(browser) {
+  const [writer, reader] = await Promise.all(fixture.accounts.map(account => login(browser, account)))
+  assert.notEqual(writer.account.id, reader.account.id)
+  if (fixture.maps) await attempt(reader, 'existing-map-idle', sample => existingMap(reader, sample))
+  if (fixture.reports) await individualReports(browser, writer, reader)
   if (fixture.maps) {
-    await attempt(reader, 'existing-map-idle', sample => existingMap(reader, sample))
     const sameOwner = await login(browser, fixture.accounts[0], 2)
     const transition = await attempt(writer, 'transition-map-new', sample => transitionMap(writer, reader, sameOwner, sample))
     if (fixture.downloads && transition.matrixReadyEpochMs !== undefined) {

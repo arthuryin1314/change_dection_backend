@@ -37,19 +37,21 @@ def test_overlap_keeps_each_browser_query_separate_from_http_probes(tmp_path):
     path.write_text('\n'.join(json.dumps(dict(zip(('requestId', 'business', 'event', 'serverMonotonicNs', 'path'), row)))
                               for row in (
         ('pdf', reports, 'classification_pdf_original_read_started', 10, '/report.pdf'),
-        ('hist1', 'history-during-pdf', 'request_received', 12, '/api/change-results/history'),
+        ('hist1', 'history-during-pdf', 'request_received', 12, '/api/change-results/history/unified'),
+        ('detail1', 'history-during-pdf', 'request_received', 12, '/api/change-results/history/1'),
         ('probe', 'task-progress-http-probe', 'request_received', 13, task),
         ('task1', 'task-progress-during-pdf', 'request_received', 14, task),
         ('pdf', reports, 'classification_pdf_layout_finished', 18, '/report.pdf'),
-        ('hist2', 'history-during-pdf', 'request_received', 19, '/api/change-results/history/1'),
+        ('detail2', 'history-during-pdf', 'request_received', 19, '/api/change-results/history/1'),
         ('task2', 'task-progress-during-pdf', 'request_received', 22, task),
     )), encoding='utf-8')
 
     evidence = coactivity(path)['overlap']
 
     assert [(row['requestId'], row['during_heavy_stage']) for row in evidence['history-during-pdf']] == [
-        ('hist1', True), ('hist2', False),
+        ('detail1', True), ('detail2', False),
     ]
+    assert [(row['requestId'], row['during_heavy_stage']) for row in evidence['history-list-during-pdf']] == [('hist1', True)]
     assert [(row['requestId'], row['during_heavy_stage']) for row in evidence['task-progress-during-pdf']] == [
         ('task1', True), ('task2', False),
     ]

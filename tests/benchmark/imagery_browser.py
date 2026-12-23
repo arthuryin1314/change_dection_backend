@@ -119,14 +119,16 @@ def coactivity(stream_path, group=None):
         layouts = [row for row in rows if row.get('business') == name and row['event'] in
                    ('classification_pdf_layout_finished', 'binary_pdf_layout_finished')]
         result['pdf_generation'][name] = layouts
-    for probe, heavy, started, finished, path in (
-        ('history-during-pdf', 'classification-pdf-close-reopen', 'classification_pdf_original_read_started',
-         'classification_pdf_layout_finished', r'^/api/change-results/history(?:/\d+)?$'),
-        ('task-progress-during-pdf', 'classification-pdf-close-reopen', 'classification_pdf_original_read_started',
+    for label, probe, heavy, started, finished, path in (
+        ('history-during-pdf', 'history-during-pdf', 'classification-pdf-close-reopen', 'classification_pdf_original_read_started',
+         'classification_pdf_layout_finished', r'^/api/change-results/history/\d+$'),
+        ('history-list-during-pdf', 'history-during-pdf', 'classification-pdf-close-reopen', 'classification_pdf_original_read_started',
+         'classification_pdf_layout_finished', r'^/api/change-results/history(?:/unified)?$'),
+        ('task-progress-during-pdf', 'task-progress-during-pdf', 'classification-pdf-close-reopen', 'classification_pdf_original_read_started',
          'classification_pdf_layout_finished', r'^/api/change-results/[a-f0-9-]{36}$'),
-        ('existing-map-during-transition', 'transition-map-new', 'business_artifact_publish_started',
+        ('existing-map-during-transition', 'existing-map-during-transition', 'transition-map-new', 'business_artifact_publish_started',
          'business_artifact_publish_finished', r'^/api/identification-results/[a-f0-9]{32}/render$'),
-        ('same-file-map-during-transition', 'transition-map-new', 'business_artifact_publish_started',
+        ('same-file-map-during-transition', 'same-file-map-during-transition', 'transition-map-new', 'business_artifact_publish_started',
          'business_artifact_publish_finished', r'^/api/identification-results/[a-f0-9]{32}/render$'),
     ):
         windows = []
@@ -138,11 +140,11 @@ def coactivity(stream_path, group=None):
                 windows.append((start, finish))
         selected = [row for row in rows if row.get('business') == probe and row['event'] == 'request_received'
                     and re.fullmatch(path, row['path'])]
-        result['overlap'][probe] = [row | {'during_heavy_stage': any(
+        result['overlap'][label] = [row | {'during_heavy_stage': any(
             start <= row['serverMonotonicNs'] <= finish for start, finish in windows
         )} for row in selected]
-        count = sum(row['during_heavy_stage'] for row in result['overlap'][probe])
-        result['overlap_coverage'][probe] = {'requests': len(selected), 'during_heavy_stage': count,
+        count = sum(row['during_heavy_stage'] for row in result['overlap'][label])
+        result['overlap_coverage'][label] = {'requests': len(selected), 'during_heavy_stage': count,
                                               'status': 'observed' if count else 'unverified'}
     if group is not None:
         business, expected = group
@@ -215,7 +217,7 @@ def test_collect_imagery_browser(monkeypatch, tmp_path):
     fixture = {'runId': uuid4().hex, 'port': config['port'], 'frontend': config['frontend'],
                'maps': config.get('maps', True), 'serverPid': os.getpid(),
                'resourcePython': config.get('resource_python'), 'downloads': config.get('downloads', False),
-               'reportGroup': report_group}
+               'reportGroup': report_group, 'reports': config.get('reports', True)}
     store = get_model_asset_store()
     worker = InferenceWorker(AsyncSessionLocal, store, SyntheticContainer(), tmp_path / 'jobs', classifications)
     original = app.router.lifespan_context
@@ -231,9 +233,9 @@ def test_collect_imagery_browser(monkeypatch, tmp_path):
                     await seed_binary_asset(AsyncSessionLocal, account, config, originals)
                 else:
                     originals = await seed_history_assets(AsyncSessionLocal, account, config, artifacts, classifications)
-                    if report_group is None and account is accounts[0] and 'binary' in config:
+                    if report_group is None and fixture['reports'] and account is accounts[0] and 'binary' in config:
                         await seed_binary_asset(AsyncSessionLocal, account, config, originals)
-            if report_group is None:
+            if report_group is None and fixture['reports']:
                 await seed_progress_inputs(AsyncSessionLocal, accounts[1], tmp_path)
             fixture['accounts'] = accounts
         finally:
@@ -256,9 +258,11 @@ def test_collect_imagery_browser(monkeypatch, tmp_path):
         with observe_imagery(events, worker, async_engine.sync_engine.pool), loopback_server(events.wrap(app)) as api_origin:
             result = subprocess.run([config.get('node', 'node'), str(ROOT / 'tests/benchmark/imagery_browser.mjs'), str(output)],
                                     input=json.dumps(fixture | {'apiOrigin': api_origin}), encoding='utf-8', check=False)
-    pdfs = {'classification-pdf-new': '变化检测结果报告', 'classification-pdf-close-reopen': '变化检测结果报告'}
-    if 'binary' in config:
-        pdfs['binary-pdf-new'] = '黑白变化图'
+    pdfs = {}
+    if fixture['reports']:
+        pdfs = {'classification-pdf-new': '变化检测结果报告', 'classification-pdf-close-reopen': '变化检测结果报告'}
+        if 'binary' in config:
+            pdfs['binary-pdf-new'] = '黑白变化图'
     expected = {f'{name}.pdf': marker for name, marker in pdfs.items()}
     group = None
     if report_group:
