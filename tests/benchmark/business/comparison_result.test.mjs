@@ -17,3 +17,22 @@ test('dispatch verification distinguishes a missed click from excess skew', () =
     targetEpochMs: 123, spreadMs: 105, missing: 1, outsideWindow: 0, verified: false,
   })
 })
+
+test('later polling failure does not overwrite the first usable submission', () => {
+  const identity = 'a1234567-1234-4234-9234-123456789abc'
+  const post = '/api/change-results'
+  const status = `${post}/${identity}`
+  const required = [['POST', post], ['GET', status]]
+  const requests = [
+    { id: 'post', method: 'POST', path: post, status: 202, primary: true, expectedIdentity: identity,
+      returnedIdentity: identity, sentEpochMs: 21, finishedEpochMs: 100 },
+    { id: 'first', method: 'GET', path: status, status: 200, finishedEpochMs: 190,
+      expectedIdentity: identity, returnedIdentity: identity },
+    { id: 'later', method: 'GET', path: status, status: 503, finishedEpochMs: 300 },
+  ]
+  const result = comparisonAttempt({ business: 'small', businessRequestId: identity, required, requests,
+    clickedEpochMs: 20, readyEpochMs: 210 }, true, new Map([['post', {}], ['first', {}], ['later', {}]]))
+  assert.equal(result.outcome, 'usable')
+  assert.equal(result.pageMs, 190)
+  assert.deepEqual(result.requests.map(request => request.status), [202, 200, 503])
+})

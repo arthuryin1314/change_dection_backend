@@ -9,7 +9,7 @@ export const memoryReserveBytes = total => Math.max(
   criteria.minimumFreeMemoryBytes, criteria.minimumFreeMemoryRatio * total,
 )
 
-export function startResourceSampler(python, pid, exclude) {
+export function startResourceSampler(python, pid, exclude, onSample) {
   const args = [
     fileURLToPath(new URL('./measurement_resources.py', import.meta.url)), String(pid),
     '--hot-cpu-percent', String(criteria.sustainedCpuPercent),
@@ -24,7 +24,9 @@ export function startResourceSampler(python, pid, exclude) {
     lines.once('line', resolve)
   })
   lines.on('line', line => {
-    samples.push(JSON.parse(line))
+    const sample = JSON.parse(line)
+    samples.push(sample)
+    onSample?.(sample)
   })
   return {
     samples,

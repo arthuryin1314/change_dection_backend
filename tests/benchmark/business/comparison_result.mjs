@@ -12,7 +12,15 @@ export function comparisonAttempt(attempt, detailed, serverRequests = new Map())
   if (attempt.timedOut) verdict = { outcome: 'timeout', issue: attempt.issue }
   else if (attempt.issue !== undefined) verdict = { outcome: attempt.issue.reason, issue: attempt.issue }
   else if (pageElapsedMs === null) verdict = { outcome: 'missing_capture', issue: { reason: 'page_endpoint_missing' } }
-  else if (detailed) ({ outcome: verdict.outcome, issue: verdict.issue } = summarizeAttempt(attempt, serverRequests))
+  else if (detailed) {
+    let requests = attempt.requests
+    if (attempt.businessRequestId !== undefined) {
+      const statusPath = `/api/change-results/${attempt.businessRequestId}`
+      const decidingQuery = requests.find(request => request.method === 'GET' && request.path === statusPath)
+      requests = requests.filter(request => request.method !== 'GET' || request.path !== statusPath || request === decidingQuery)
+    }
+    verdict = summarizeAttempt({ ...attempt, requests }, serverRequests)
+  }
   const { outcome, issue } = verdict
   return { ...attempt, outcome, issue, pageMs: outcome === 'usable' ? pageElapsedMs : null,
     apiMs: elapsed(primary?.sentEpochMs, primary?.finishedEpochMs),

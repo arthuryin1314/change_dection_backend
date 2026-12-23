@@ -8,11 +8,13 @@ from subprocess import Popen, run
 import sys
 from time import monotonic, sleep
 
+from tests.benchmark.business.comparison_manifest import load_comparison_manifest
+
 
 ROOT = Path(__file__).resolve().parents[3]
 
 
-def run_arm(args, directory, scenario, count, round_number, order, timing, comparison_key):
+def run_arm(args, directory, scenario, count, round_number, order, timing, comparison_key, dispatch):
     server = [sys.executable, '-m', 'tests.benchmark.server', '--directory', str(directory)]
     serve = [*server, '--port', '0', '--accounts', str(count), '--scenario', scenario, '--timing', timing]
     if scenario == 'whole':
@@ -34,6 +36,7 @@ def run_arm(args, directory, scenario, count, round_number, order, timing, compa
                 '--output', str(directory / 'business.json'), '--round', str(round_number),
                 '--timing-order', str(order), '--comparison-key', comparison_key, '--python', args.sample_python,
                 '--frontend', str(args.frontend), '--port', str(args.frontend_port), '--timeout-ms', str(timeout_ms),
+                '--dispatch', dispatch,
             ], cwd=ROOT, check=False).returncode
         finally:
             if (directory / 'state.json').exists():
@@ -50,6 +53,7 @@ def main():
     parser.add_argument('--conditions', nargs='+', required=True, metavar='SCENARIO:CONCURRENCY')
     parser.add_argument('--rounds', type=int, default=2)
     parser.add_argument('--timing-mode', choices=('paired', 'on', 'off'), default='paired')
+    parser.add_argument('--dispatch', choices=('auto', 'trusted', 'scheduled'), default='auto')
     parser.add_argument('--frontend', type=Path, default=ROOT.parent / 'change_detection')
     parser.add_argument('--frontend-port', type=int, default=5259)
     parser.add_argument('--sample-python', required=True)
@@ -73,26 +77,39 @@ def main():
         conditions.append((scenario, int(count)))
     if len(conditions) != len(set(conditions)):
         parser.error('业务和并发人数条件不能重复')
-    if any(scenario == 'whole' for scenario, _ in conditions):
+    needs_whole = any(scenario == 'whole' for scenario, _ in conditions)
+    if needs_whole:
         if args.before_image is None or args.after_image is None:
             parser.error('whole 场景必须指定两幅完整原图')
         args.before_image = args.before_image.resolve(strict=True)
         args.after_image = args.after_image.resolve(strict=True)
 
-    manifest = args.comparison_manifest.read_bytes()
-    json.loads(manifest.decode('utf-8-sig'))
+    try:
+        manifest = load_comparison_manifest(
+            args.comparison_manifest, args.frontend / 'dist/index.html',
+            timeout_ms=args.timeout_ms if any(scenario != 'whole' for scenario, _ in conditions) else None,
+            whole_timeout_ms=args.whole_timeout_ms,
+            whole_images=(args.before_image, args.after_image) if needs_whole else None,
+        )
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
     comparison_key = sha256(manifest).hexdigest()
+    scheduled_key = sha256(manifest + b'\0dispatch=scheduled').hexdigest()
     directory.mkdir(parents=True, exist_ok=False)
     (directory / 'comparison-manifest.json').write_bytes(manifest)
-    planned = [{'scenario': scenario, 'concurrency': count, 'round': round_number}
-               for scenario, count in conditions for round_number in range(1, args.rounds + 1)]
+    planned = []
+    for scenario, count in conditions:
+        dispatch = args.dispatch if args.dispatch != 'auto' else 'scheduled' if count == 158 else 'trusted'
+        planned.extend({'scenario': scenario, 'concurrency': count, 'round': round_number, 'dispatch': dispatch}
+                       for round_number in range(1, args.rounds + 1))
     plan = {'rounds': planned} if args.timing_mode == 'paired' else {
         'baselineRuns': [{**condition, 'timing': args.timing_mode} for condition in planned],
     }
     (directory / 'plan.json').write_text(json.dumps(plan, indent=2) + '\n', encoding='utf-8')
     statuses = []
     for condition in planned:
-        scenario, count, round_number = (condition[key] for key in ('scenario', 'concurrency', 'round'))
+        scenario, count, round_number, dispatch = (condition[key] for key in ('scenario', 'concurrency', 'round', 'dispatch'))
+        key = scheduled_key if dispatch == 'scheduled' else comparison_key
         if args.timing_mode == 'paired':
             arms = ('off', 'on') if round_number % 2 else ('on', 'off')
         else:
@@ -100,7 +117,7 @@ def main():
         for order, timing in enumerate(arms, 1):
             arm = directory / f'{scenario}-{count:03d}-{round_number:02d}-{order}-{timing}'
             try:
-                code = run_arm(args, arm, scenario, count, round_number, order, timing, comparison_key)
+                code = run_arm(args, arm, scenario, count, round_number, order, timing, key, dispatch)
             except RuntimeError as error:
                 print(error, file=sys.stderr, flush=True)
                 code = 1
