@@ -35,7 +35,7 @@ def unbound_submission_error(binding: ChangeRequest) -> ChangeResultError:
     if binding.unaccepted_inputs_sha256 is not None:
         return temporarily_rejected_submission(binding.request_id)
     return ChangeResultError(
-        409, "原影像或模型版本已发生变化或不可用。请核对最新资料，再开始新的检测。",
+        409, "这次变化分析的影像或模型未通过核对，提交未受理。请核对资料后开始新的检测。",
         {"request_id": binding.request_id, "error_code": INPUT_VERSION_UNAVAILABLE,
          "submission_status": "not_accepted", "can_resubmit": False},
     )

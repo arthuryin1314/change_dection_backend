@@ -12,7 +12,7 @@ from crud.image import records
 from models.images import Image
 from services.image.errors import (
     IMAGE_FILE_UNAVAILABLE_MESSAGE, IMAGE_NOT_FOUND_MESSAGE,
-    WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError,
+    WorkflowConflictError, WorkflowInputError, WorkflowInputFileMissingError, WorkflowNotFoundError,
 )
 from utils.content_hash import ContentChangedError, FileIdentity, resolve_stable_content_sha256
 
@@ -57,7 +57,7 @@ def _optional_identity(path: Path | None) -> FileIdentity | None:
 
 def _prepare_input(image_id: int, version: _ImageVersion, include_mask: bool) -> PreparedInput:
     if not version.path:
-        raise WorkflowInputError(IMAGE_FILE_UNAVAILABLE_MESSAGE)
+        raise WorkflowInputFileMissingError(IMAGE_FILE_UNAVAILABLE_MESSAGE)
     try:
         path = Path(version.path).resolve(strict=True)
         mask_path = path.with_name(path.name + ".msk") if include_mask else None
@@ -75,6 +75,8 @@ def _prepare_input(image_id: int, version: _ImageVersion, include_mask: bool) ->
             raise ContentChangedError()
     except ContentChangedError as exc:
         raise WorkflowConflictError(_CHANGED) from exc
+    except FileNotFoundError as exc:
+        raise WorkflowInputFileMissingError(IMAGE_FILE_UNAVAILABLE_MESSAGE) from exc
     except OSError as exc:
         raise WorkflowInputError(IMAGE_FILE_UNAVAILABLE_MESSAGE) from exc
     return PreparedInput(image_id, path, sha256, mask_sha256, version, raster_identity, mask_path, mask_identity)

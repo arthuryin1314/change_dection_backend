@@ -13,6 +13,10 @@ class WorkflowInputError(WorkflowError, ValueError):
     pass
 
 
+class WorkflowInputFileMissingError(WorkflowInputError):
+    pass
+
+
 class WorkflowNotFoundError(WorkflowError, LookupError):
     pass
 

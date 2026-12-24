@@ -115,8 +115,25 @@ def test_comparison_reuses_production_classification_and_saves_spatial_swap_and_
     assert asyncio.run(worker.run_once())
 
     request = {"request_id": str(uuid4()), "model_id": model_id, **images}
-    rejected = env.client.post(RESULTS, json={**request, "after_image_id": images["before_image_id"]})
-    assert rejected.status_code == 422 and "不同的影像记录" in rejected.text
+    for invalid, status, reason in (
+        ({"after_image_id": images["before_image_id"]}, 422, "不同的影像记录"),
+        ({"model_id": model_id + 1}, 404, "未找到所选模型"),
+    ):
+        rejected_id = str(uuid4())
+        rejected = env.client.post(RESULTS, json={**request, **invalid, "request_id": rejected_id})
+        assert rejected.status_code == status and reason in rejected.text
+        checked = env.client.get(f"{RESULTS}/{rejected_id}")
+        assert checked.status_code == 409
+        assert checked.json()["data"]["submission_status"] == "not_accepted"
+        assert checked.json()["data"]["can_resubmit"] is False
+        conflict = env.client.post(RESULTS, json={**request, "request_id": rejected_id})
+        assert conflict.status_code == 409 and conflict.json()["data"]["error_code"] == "REQUEST_ID_CONFLICT"
+
+    invalid_id = str(uuid4())
+    invalid_schema = env.client.post(RESULTS, json={**request, "request_id": invalid_id, "model_id": 0})
+    assert invalid_schema.status_code == 422
+    assert env.client.get(f"{RESULTS}/{invalid_id}").status_code == 404
+
     created = env.client.post(RESULTS, json=request)
     assert created.status_code == 202, created.text
     initial_periods = created.json()["data"]["periods"]
@@ -731,7 +748,7 @@ def test_comparison_rollback_does_not_bind_request_to_old_production_version(com
     assert all(saved[period]["source"]["model"]["version_id"] == version_id for period in ("before", "after"))
 
 
-@pytest.mark.parametrize("change", [None, "image", "version"])
+@pytest.mark.parametrize("change", [None, "image", "version", "missing", "cleanup"])
 def test_comparison_can_resubmit_original_inputs_after_the_in_flight_candidate_expires(comparison_env, monkeypatch, change):
     from sqlalchemy import text
 
@@ -788,6 +805,10 @@ def test_comparison_can_resubmit_original_inputs_after_the_in_flight_candidate_e
             pixels = image.read(1)
             pixels[0, 0] += 1
             image.write(pixels, 1)
+    elif change == "missing":
+        with env.connection.cursor() as cursor:
+            cursor.execute("UPDATE images SET img_path=%s WHERE id=%s",
+                           (str(env.root / "missing.tif"), payload["before_image_id"]))
     elif change == "version":
         upload = env.client.post("/api/models/upload", data={"model_id": payload["model_id"]}, files={
             "file": ("new-version.zip", gpu_package("success", version="2.0.0"), "application/zip"),
@@ -799,16 +820,28 @@ def test_comparison_can_resubmit_original_inputs_after_the_in_flight_candidate_e
                            (GPU_IMAGE, version_id))
             cursor.execute("UPDATE system_models SET production_version_id=%s WHERE id=%s",
                            (version_id, payload["model_id"]))
+    elif change == "cleanup":
+        with env.connection.cursor() as cursor:
+            cursor.execute("UPDATE inference_jobs SET status='FAILED' WHERE image_path=%s", (str(env.source),))
+            assert cursor.rowcount == 1
+        blocked = env.client.post(RESULTS, json=request)
+        assert blocked.status_code == 409 and "临时文件尚未清理" in blocked.text, blocked.text
+        assert blocked.json()["data"]["can_resubmit"] is False
+        checked = env.client.get(f"{RESULTS}/{second_id}")
+        assert checked.status_code == 409 and checked.json()["data"]["can_resubmit"] is True
+        with env.connection.cursor() as cursor:
+            cursor.execute("UPDATE inference_jobs SET finished_at=NOW(), version_id=NULL WHERE image_path=%s",
+                           (str(env.source),))
 
     resent = env.client.post(RESULTS, json=request)
-    if change is None:
+    if change in (None, "cleanup"):
         assert resent.status_code == 202, resent.text
         assert resent.json()["data"]["result_id"] != first.json()["data"]["result_id"]
         replay = env.client.get(f"{RESULTS}/{second_id}")
         assert replay.json()["data"]["result_id"] == resent.json()["data"]["result_id"]
         assert len(scheduled) == 2
     else:
-        assert resent.status_code == 409, resent.text
+        assert resent.status_code == (422 if change == "missing" else 409), resent.text
         assert resent.json()["data"]["error_code"] == "INPUT_VERSION_UNAVAILABLE"
         assert resent.json()["data"]["can_resubmit"] is False
         checked = env.client.get(f"{RESULTS}/{second_id}")

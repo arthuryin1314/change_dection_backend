@@ -53,6 +53,7 @@ def available_submission_account(monkeypatch):
     monkeypatch.setattr(crud_results, "has_merged_request", AsyncMock(return_value=False))
     monkeypatch.setattr(crud_results, "get_bound_submission", AsyncMock(return_value=None))
     monkeypatch.setattr(crud_results, "get_request_binding", AsyncMock(return_value=None))
+    monkeypatch.setattr(crud_results, "try_insert_request_binding", AsyncMock())
     monkeypatch.setattr(results.crud_jobs, "get_classification_progress", AsyncMock(return_value={}))
 
 
