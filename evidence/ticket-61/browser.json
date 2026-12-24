@@ -1,0 +1,564 @@
+{
+  "环境": "本机 Chrome、Vite 生产构建、FastAPI、PostgreSQL/PostGIS、GeoServer。外部短信服务商使用测试替身。",
+  "说明": "各场景取最后一次通过记录，跨隔离库使用独立合成账号。api 为方法、路径、HTTP 状态，含只读鉴权断言。tiles 为地图图片响应数。",
+  "记录": [
+    {
+      "操作": "51 个字符改为单字后注册，自动登录并打开资料",
+      "scenario": "register",
+      "api": [
+        [
+          "POST",
+          "/api/users/register/sms",
+          200
+        ],
+        [
+          "POST",
+          "/api/users/register",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/info",
+          200
+        ],
+        [
+          "GET",
+          "/api/images",
+          200
+        ]
+      ],
+      "tiles": 0
+    },
+    {
+      "操作": "超长旧密码改用已验证手机号重设，确认值改正后登录",
+      "scenario": "reset",
+      "api": [
+        [
+          "POST",
+          "/api/users/resetPassword/sms",
+          200
+        ],
+        [
+          "POST",
+          "/api/users/resetPassword/verify",
+          200
+        ],
+        [
+          "PUT",
+          "/api/users/resetPassword",
+          200
+        ],
+        [
+          "POST",
+          "/api/users/login",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/info",
+          200
+        ],
+        [
+          "GET",
+          "/api/images",
+          200
+        ]
+      ],
+      "tiles": 0
+    },
+    {
+      "操作": "重设用原密码被拒，沿用同一次短信授权改正并登录",
+      "scenario": "same",
+      "api": [
+        [
+          "POST",
+          "/api/users/resetPassword/sms",
+          200
+        ],
+        [
+          "POST",
+          "/api/users/resetPassword/verify",
+          200
+        ],
+        [
+          "PUT",
+          "/api/users/resetPassword",
+          400
+        ],
+        [
+          "PUT",
+          "/api/users/resetPassword",
+          200
+        ],
+        [
+          "POST",
+          "/api/users/login",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/info",
+          200
+        ],
+        [
+          "GET",
+          "/api/images",
+          200
+        ]
+      ],
+      "tiles": 0
+    },
+    {
+      "操作": "超长、重名、改正、重开资料",
+      "scenario": "profile",
+      "api": [
+        [
+          "POST",
+          "/api/users/login",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/info",
+          200
+        ],
+        [
+          "GET",
+          "/api/images",
+          200
+        ],
+        [
+          "PUT",
+          "/api/users/updateInfo",
+          409
+        ],
+        [
+          "PUT",
+          "/api/users/updateInfo",
+          200
+        ]
+      ],
+      "tiles": 0
+    },
+    {
+      "操作": "换绑取消后重开，修改过短密码并换绑，新号码登录",
+      "scenario": "phone",
+      "api": [
+        [
+          "POST",
+          "/api/users/login",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/info",
+          200
+        ],
+        [
+          "GET",
+          "/api/images",
+          200
+        ],
+        [
+          "POST",
+          "/api/users/changePhone/sms",
+          200
+        ],
+        [
+          "PUT",
+          "/api/users/changePhone",
+          200
+        ],
+        [
+          "POST",
+          "/api/users/login",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/info",
+          200
+        ],
+        [
+          "GET",
+          "/api/images",
+          200
+        ]
+      ],
+      "tiles": 0
+    },
+    {
+      "操作": "改密取消后重开，改正错误原密码，用新密码登录",
+      "scenario": "password",
+      "api": [
+        [
+          "POST",
+          "/api/users/login",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/info",
+          200
+        ],
+        [
+          "GET",
+          "/api/images",
+          200
+        ],
+        [
+          "PUT",
+          "/api/users/updatePassword",
+          400
+        ],
+        [
+          "PUT",
+          "/api/users/updatePassword",
+          200
+        ],
+        [
+          "POST",
+          "/api/users/login",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/info",
+          200
+        ],
+        [
+          "GET",
+          "/api/images",
+          200
+        ]
+      ],
+      "tiles": 0
+    },
+    {
+      "操作": "普通员工查看目录、直接访问统计页、越权请求及管理页跳转",
+      "scenario": "employee",
+      "api": [
+        [
+          "POST",
+          "/api/users/login",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/info",
+          200
+        ],
+        [
+          "GET",
+          "/api/images",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/info",
+          200
+        ],
+        [
+          "GET",
+          "/api/models/list",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/manage",
+          403
+        ],
+        [
+          "POST",
+          "/api/users/3/promote",
+          403
+        ],
+        [
+          "PUT",
+          "/api/models/1",
+          403
+        ],
+        [
+          "GET",
+          "/api/users/info",
+          200
+        ]
+      ],
+      "tiles": 0
+    },
+    {
+      "操作": "管理员查看影像目录、直接访问统计页、进入模型仓库",
+      "scenario": "admin",
+      "api": [
+        [
+          "POST",
+          "/api/users/login",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/info",
+          200
+        ],
+        [
+          "GET",
+          "/api/images",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/info",
+          200
+        ],
+        [
+          "GET",
+          "/api/models/list",
+          200
+        ]
+      ],
+      "tiles": 0
+    },
+    {
+      "操作": "取消后重开并确认升级，列表刷新",
+      "scenario": "admin-users",
+      "api": [
+        [
+          "POST",
+          "/api/users/login",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/info",
+          200
+        ],
+        [
+          "GET",
+          "/api/images",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/info",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/manage",
+          200
+        ],
+        [
+          "POST",
+          "/api/users/3/promote",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/manage",
+          200
+        ]
+      ],
+      "tiles": 0
+    },
+    {
+      "操作": "管理员搜索、改正模型名和标签后保存，重开核对",
+      "scenario": "admin-edit",
+      "api": [
+        [
+          "POST",
+          "/api/users/login",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/info",
+          200
+        ],
+        [
+          "GET",
+          "/api/images",
+          200
+        ],
+        [
+          "GET",
+          "/api/models/list",
+          200
+        ],
+        [
+          "GET",
+          "/api/models/list",
+          200
+        ],
+        [
+          "PUT",
+          "/api/models/1",
+          200
+        ],
+        [
+          "GET",
+          "/api/models/list",
+          200
+        ]
+      ],
+      "tiles": 0
+    },
+    {
+      "操作": "模型保存时浏览器后退，延迟交付真实响应，再进目录核对",
+      "scenario": "admin-back",
+      "api": [
+        [
+          "POST",
+          "/api/users/login",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/info",
+          200
+        ],
+        [
+          "GET",
+          "/api/images",
+          200
+        ],
+        [
+          "GET",
+          "/api/models/list",
+          200
+        ],
+        [
+          "PUT",
+          "/api/models/1",
+          200
+        ],
+        [
+          "GET",
+          "/api/models/list",
+          200
+        ]
+      ],
+      "tiles": 0
+    },
+    {
+      "操作": "管理员目录响应延迟至换普通账号后到达",
+      "scenario": "admin-stale",
+      "api": [
+        [
+          "POST",
+          "/api/users/login",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/info",
+          200
+        ],
+        [
+          "GET",
+          "/api/images",
+          200
+        ],
+        [
+          "POST",
+          "/api/users/logout",
+          200
+        ],
+        [
+          "POST",
+          "/api/users/login",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/info",
+          200
+        ],
+        [
+          "GET",
+          "/api/images",
+          200
+        ],
+        [
+          "GET",
+          "/api/models/list",
+          200
+        ],
+        [
+          "GET",
+          "/api/models/list",
+          200
+        ]
+      ],
+      "tiles": 0
+    },
+    {
+      "操作": "无可用图层时关闭预览，新建和编辑模型输入完整长度后取消",
+      "scenario": "admin-fields",
+      "api": [
+        [
+          "POST",
+          "/api/users/login",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/info",
+          200
+        ],
+        [
+          "GET",
+          "/api/images",
+          200
+        ],
+        [
+          "GET",
+          "/api/models/list",
+          200
+        ]
+      ],
+      "tiles": 0
+    },
+    {
+      "操作": "影像搜索、预览重开、卷帘、交换、右端换图、重置、返回",
+      "scenario": "images",
+      "api": [
+        [
+          "POST",
+          "/api/users/login",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/info",
+          200
+        ],
+        [
+          "GET",
+          "/api/images",
+          200
+        ],
+        [
+          "GET",
+          "/api/images",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/info",
+          200
+        ],
+        [
+          "GET",
+          "/api/images",
+          200
+        ],
+        [
+          "GET",
+          "/api/images",
+          200
+        ]
+      ],
+      "tiles": 165
+    }
+  ]
+}
