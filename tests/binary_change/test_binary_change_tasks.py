@@ -1,9 +1,10 @@
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from hashlib import sha256
 from io import BytesIO
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -68,7 +69,7 @@ def _confirm_deletion(env, preview):
     return response.json()["data"]
 
 
-def concurrent_submissions(env, request):
+def concurrent_submissions(env, request, expected_status=202):
     start = Barrier(2)
 
     def post():
@@ -80,7 +81,7 @@ def concurrent_submissions(env, request):
         futures = [pool.submit(post), pool.submit(post)]
         responses = [future.result(timeout=10) for future in futures]
     for response in responses:
-        assert response.status_code == 202, response.text
+        assert response.status_code == expected_status, response.text
     return [response.json()["data"] for response in responses]
 
 
@@ -297,10 +298,6 @@ def test_switch_production_while_v1_is_running_does_not_change_its_weights(infer
     assert "影像的坐标信息无法用于计算变化面积" in PdfReader(BytesIO(report.content)).pages[0].extract_text()
     history = env.client.get(f"{TASKS}/history").json()["data"]
     assert {item["task_id"] for item in history["items"]} == {first["task_id"], second["task_id"]}
-    with env.connection.cursor() as cursor:
-        cursor.execute("UPDATE binary_change_results SET artifact=(artifact::jsonb - 'changed_pixels')::json WHERE id=%s",
-                       (first["task_id"],))
-    assert result(env, first["task_id"])["changed_pixels"] == 61
     switch_owner(env)
     assert env.client.get(saved["preview_url"]).status_code == 404
 
@@ -412,11 +409,12 @@ def test_binary_vector_requires_owner_and_completed_saved_raster(inference_env):
     for url in (vector_url + "?format=gpkg", vector_url + "?format=shp"):
         response = env.client.get(url)
         assert response.status_code == 409
-        assert response.json()["message"] == "找不到生成矢量文件所需的变化图。请重新进行变化检测后再导出。"
-    for suffix in ("", "/preview", "/raster", "/report.pdf"):
+        assert response.json()["data"]["raster_status"] == "missing"
+    assert result(env, task_id)["raster_status"] == "missing"
+    for suffix in ("/preview", "/raster", "/report.pdf"):
         response = env.client.get(f"{TASKS}/{task_id}/result{suffix}")
         assert response.status_code == 409
-        assert response.json()["message"] == "二值检测结果文件缺失或损坏。如需重新检测，请核对影像和模型后再提交"
+        assert response.json()["data"]["raster_status"] == "missing"
     switch_owner(env)
     for file_format in ("gpkg", "shp"):
         response = env.client.get(vector_url, params={"format": file_format})
@@ -439,6 +437,56 @@ def test_saved_binary_result_areas_exclude_nodata_holes(inference_env, changed_l
     assert saved["changed_area_m2"] == pytest.approx(changed_label * 80_000, abs=0.1)
     assert saved["change_ratio"] == pytest.approx(changed_label * 0.08, abs=1e-7)
     assert saved["changed_pixels"] == changed_label * 8
+
+    # A later request uses the verified statistics even when the original raster is gone.
+    (inference_env.binary_root / task_id / "binary.tif").unlink()
+    missing = result(inference_env, task_id)
+    assert missing["raster_status"] == "missing"
+    for field in ("changed_pixels", "changed_area_m2", "valid_area_m2", "change_ratio"):
+        assert missing[field] == saved[field]
+
+
+def test_binary_status_and_history_leave_unread_legacy_statistics_unknown(inference_env):
+    env = inference_env
+    task_id = seed_saved_binary_result(env, np.ones((2, 2), dtype=np.uint8), "EPSG:6933",
+                                       from_origin(100000, 3100000, 100, 100))
+    with env.connection.cursor() as cursor:
+        cursor.execute("UPDATE binary_change_results SET artifact=(artifact::jsonb || '{\"changed_pixels\": 4}')::json "
+                       "WHERE id=%s", (task_id,))
+    saved_status = status(env, task_id)
+    assert saved_status["status"] == "SUCCEEDED"
+    assert env.client.get(f"{TASKS}/history").json()["data"]["items"] == [saved_status]
+    (env.binary_root / task_id / "binary.tif").unlink()
+
+    missing = result(env, task_id)
+    assert missing["raster_status"] == "missing"
+    assert missing["changed_pixels"] == 4
+    assert (missing["changed_area_m2"], missing["valid_area_m2"], missing["change_ratio"]) == (None, None, None)
+    assert status(env, task_id) == saved_status
+
+
+@pytest.mark.parametrize(("threshold", "changed_label"), [(0.25, 1), (0.75, 0)])
+def test_worker_saves_binary_areas_before_anyone_reads_the_raster(inference_env, threshold, changed_label):
+    env = inference_env
+    with rasterio.open(env.source, "r+") as source:
+        source.crs = "EPSG:6933"
+        source.transform = from_origin(100000, 3100000, 100, 100)
+    model = register_binary(env, threshold=threshold)
+    task_id = submit(env, {**pair(env), "model_id": model["model_id"]})["task_id"]
+    runtime = BinaryContainers()
+    worker = consumer(env, runtime)
+    assert asyncio.run(worker.run_once())
+    (env.binary_root / task_id / "binary.tif").unlink()
+
+    saved = result(env, task_id)
+    assert saved["status"] == "SUCCEEDED"
+    assert saved["raster_status"] == "missing"
+    assert saved["source"]["model"]["threshold"] == threshold
+    # 63 cells less the two masked cells, each measuring 100 by 100 m.
+    assert saved["valid_area_m2"] == pytest.approx(610_000, abs=0.1)
+    assert saved["changed_area_m2"] == pytest.approx(changed_label * 610_000, abs=0.1)
+    assert saved["changed_pixels"] == changed_label * 61
+    assert saved["change_ratio"] == changed_label
 
 
 @pytest.mark.parametrize(("crs", "transform", "changed", "valid", "ratio"), [
@@ -506,7 +554,7 @@ def test_saved_binary_report_contains_originals_and_saved_mask_in_order(inferenc
 
 
 @pytest.mark.parametrize("damage", ["missing", "truncated", "wrong-grid", "sidecar"])
-def test_concurrent_retry_of_incomplete_result_only_runs_one_replacement(inference_env, damage):
+def test_concurrent_submissions_keep_original_task_when_saved_raster_is_unusable(inference_env, damage):
     env = inference_env
     request = {**pair(env), "model_id": register_binary(env)["model_id"]}
     runtime = BinaryContainers()
@@ -531,25 +579,77 @@ def test_concurrent_retry_of_incomplete_result_only_runs_one_replacement(inferen
             with rasterio.open(raster, "r+") as replacement:
                 replacement.write_mask(np.full((7, 9), 255, dtype=np.uint8))
         assert raster.with_suffix(".tif.msk").is_file()
-    assert env.client.get(f"{TASKS}/{task_id}/result").status_code == 409
+    saved = result(env, task_id)
+    assert saved["raster_status"] == ("missing" if damage == "missing" else "corrupt")
+    for field in ("changed_pixels", "changed_area_m2", "valid_area_m2", "change_ratio"):
+        assert saved[field] == before[field]
     old_history_id = f"binary:{task_id}"
     preview = _deletion_preview(env, old_history_id)
     assert preview["deletable_ids"] == [old_history_id]
-    first_retry, second_retry = concurrent_submissions(env, request)
-    assert first_retry["task_id"] == second_retry["task_id"]
-    assert first_retry["task_id"] != task_id
-    assert env.client.get(f"{TASKS}/{task_id}").status_code == 404
-    assert not raster.parent.exists()
-    assert env.client.get(f"{TASKS}/history").json()["data"]["total"] == 0
-    assert asyncio.run(worker.run_once())
+    first_retry, second_retry = concurrent_submissions(env, request, expected_status=200)
+    assert first_retry == second_retry == status(env, task_id)
+    assert first_retry["task_id"] == task_id
+    assert first_retry["source"] == before["source"]
+    assert first_retry["finished_at"] == before["finished_at"]
+    assert raster.parent.is_dir()
+    history = env.client.get(f"{TASKS}/history").json()["data"]
+    assert history["items"] == [first_retry]
+    assert history["total"] == 1
     assert not asyncio.run(worker.run_once())
-    assert len(runtime.observed) == 2
-    assert _confirm_deletion(env, preview) == {
-        "deleted_ids": [],
-        "skipped": [{"result_id": old_history_id, "reason": "NOT_AVAILABLE", "references": []}],
-    }
-    assert result(env, first_retry["task_id"])["artifact"]["valid_pixels"] == 61
-    assert env.client.get(f"{TASKS}/history").json()["data"]["total"] == 1
+    assert len(runtime.observed) == 1
+
+
+@contextmanager
+def _unavailable_binary_storage(raster, fault):
+    if fault == "storage":
+        root = raster.parents[1]
+        offline = root.with_name("offline")
+        root.rename(offline)
+        try:
+            yield
+        finally:
+            offline.rename(root)
+    else:
+        import msvcrt
+
+        with raster.open("r+b") as stream:
+            msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+            try:
+                yield
+            finally:
+                msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
+
+
+@pytest.mark.parametrize("fault", ["storage", pytest.param("lock", marks=pytest.mark.skipif(
+    os.name != "nt", reason="需要 Windows 强制文件范围锁",
+))])
+def test_binary_result_recovers_after_temporary_storage_fault_without_requeue(inference_env, fault):
+    env = inference_env
+    request = {**pair(env), "model_id": register_binary(env)["model_id"]}
+    task_id = submit(env, request)["task_id"]
+    runtime = BinaryContainers()
+    worker = consumer(env, runtime)
+    assert asyncio.run(worker.run_once())
+    saved = result(env, task_id)
+    raster = env.binary_root / task_id / "binary.tif"
+
+    with _unavailable_binary_storage(raster, fault):
+        first, second = concurrent_submissions(env, request, expected_status=200)
+        assert first == second == status(env, task_id)
+        assert first["task_id"] == task_id
+        assert env.client.get(f"{TASKS}/history").json()["data"]["items"] == [first]
+        unavailable = result(env, task_id)
+        assert unavailable["raster_status"] == "temporarily_unreadable"
+        assert unavailable["changed_pixels"] == saved["changed_pixels"] == 61
+        assert unavailable["preview_url"] is None
+        preview = env.client.get(saved["preview_url"])
+        assert preview.status_code == 409
+        assert preview.json()["data"]["raster_status"] == "temporarily_unreadable"
+        assert not asyncio.run(worker.run_once())
+
+    assert result(env, task_id) == saved
+    assert env.client.get(saved["raster_url"]).status_code == 200
+    assert len(runtime.observed) == 1
 
 
 def test_binary_history_cleanup_can_resume_and_retry_after_same_input_replacement(inference_env, monkeypatch):

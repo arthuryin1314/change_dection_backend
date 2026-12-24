@@ -35,7 +35,7 @@ async def create_task(payload: CreateBinaryChangeTask, db: Database, current_use
         raise _http_error(exc) from exc
     data = jsonable_encoder(tasks.serialize_task(row, job))
     if job.status == "SUCCEEDED":
-        return api_response(200, "已使用之前保存的二值检测结果，无需重新检测", data)
+        return api_response(200, "已找到之前完成的二值检测任务", data)
     if job.has_failed:
         return api_response(200, "上次二值检测任务尚未清理完毕，请稍候", data)
     return api_response(202, "二值变化检测任务处理中", data)
@@ -67,11 +67,12 @@ async def get_result(task_id: BinaryTaskId, db: Database, current_user: CurrentU
     except BinaryTaskError as exc:
         raise _http_error(exc) from exc
     result_url = f"{router.prefix}/{data['task_id']}/result"
+    raster_available = data["raster_status"] == "available"
     return api_response(200, "查询成功", jsonable_encoder({
         **data,
-        "preview_url": f"{result_url}/preview",
-        "raster_url": f"{result_url}/raster",
-        "report_url": f"{result_url}/report.pdf",
+        "preview_url": f"{result_url}/preview" if raster_available else None,
+        "raster_url": f"{result_url}/raster" if raster_available else None,
+        "report_url": f"{result_url}/report.pdf" if raster_available else None,
     }))
 
 

@@ -7,6 +7,13 @@ from sqlalchemy.orm import Mapped, mapped_column
 from models.Base import Base
 
 
+class BinaryAreaSummary(TypedDict):
+    changed_pixels: int
+    changed_area_m2: float | None
+    valid_area_m2: float | None
+    change_ratio: float | None
+
+
 class BinaryArtifactMetadata(TypedDict):
     width: int
     height: int
@@ -16,6 +23,7 @@ class BinaryArtifactMetadata(TypedDict):
     valid_pixels: int
     changed_pixels: NotRequired[int]
     sha256: str
+    areas: NotRequired[BinaryAreaSummary]
 
 
 class BinaryChangeResult(Base):

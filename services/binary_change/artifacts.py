@@ -8,8 +8,9 @@ from math import isfinite
 from pathlib import Path
 import re
 import shutil
+from stat import S_ISDIR, S_ISREG
 from tempfile import TemporaryDirectory
-from typing import TYPE_CHECKING, TypedDict
+from typing import Literal, NamedTuple
 
 from affine import Affine
 import numpy as np
@@ -20,26 +21,25 @@ from rasterio.enums import MaskFlags
 from rasterio.errors import RasterioError
 from rasterio.windows import Window
 
+from models.binary_change_results import BinaryAreaSummary, BinaryArtifactMetadata
 from rs_runner.alignment import ALIGNMENT_FAILURES, NoCommonValidPixelsError
 from services.change.storage import artifact_root
 from utils.gis.classification_storage import RasterGrid, crs_matches_grid
-from utils.content_hash import resolve_content_sha256
+from utils.content_hash import FileIdentity, resolve_content_sha256, resolve_stable_content_sha256
 from utils.gis.pixel_area import UnsupportedAreaGridError, pixel_area_at_cells_m2, pixel_area_axis_m2
-
-
-if TYPE_CHECKING:
-    from models.binary_change_results import BinaryArtifactMetadata
 
 
 class BinaryArtifactError(ValueError):
     """The binary output cannot be saved as one verifiable GeoTIFF."""
 
 
-class BinaryAreaSummary(TypedDict):
-    changed_pixels: int
-    changed_area_m2: float | None
-    valid_area_m2: float | None
-    change_ratio: float | None
+BinaryRasterStatus = Literal["available", "temporarily_unreadable", "pending_verification", "missing", "corrupt"]
+
+
+class BinaryRasterInspection(NamedTuple):
+    status: BinaryRasterStatus
+    path: Path | None = None
+    calculated_areas: BinaryAreaSummary | None = None
 
 
 def binary_storage_root() -> Path:
@@ -58,8 +58,6 @@ def binary_cleanup_directory(result_id: str) -> Path:
 
 
 def _check_raster(path: Path, metadata: BinaryArtifactMetadata) -> None:
-    if not path.is_file() or path.is_symlink():
-        raise BinaryArtifactError("二值结果文件缺失或不可读")
     grid = RasterGrid(metadata["width"], metadata["height"], metadata["crs"], Affine(*metadata["transform"]))
     if not 0 < metadata["valid_pixels"] <= grid.width * grid.height or metadata["nodata"] != 255:
         raise BinaryArtifactError("二值结果的有效像素元数据不符合契约")
@@ -90,22 +88,47 @@ def persist_binary_artifact(
             "width": width, "height": height, "crs": report["crs"], "transform": report["transform"],
             "nodata": 255, "valid_pixels": report["valid_pixels"], "sha256": resolve_content_sha256(temporary).sha256,
         }
-        if "histogram" in report:
-            metadata["changed_pixels"] = report["histogram"].get("1", 0)
         _check_raster(temporary, metadata)
+        metadata["areas"] = summarize_binary_areas(temporary, metadata["sha256"])
         temporary.replace(target)
     return metadata
 
 
-def is_binary_artifact_reusable(root: Path, result_id: str | int, metadata: BinaryArtifactMetadata) -> bool:
-    path = binary_artifact_path(root, result_id)
+def inspect_binary_artifact(
+    path: Path, metadata: BinaryArtifactMetadata | None, *, read_areas: bool = False,
+) -> BinaryRasterInspection:
     try:
+        if not S_ISREG(path.lstat().st_mode):
+            return BinaryRasterInspection("corrupt")
+    except FileNotFoundError:
+        # A missing or inaccessible storage root cannot confirm that an individual result is gone.
+        try:
+            root_accessible = S_ISDIR(path.parent.parent.stat().st_mode)
+        except OSError:
+            root_accessible = False
+        return BinaryRasterInspection("missing" if root_accessible else "temporarily_unreadable")
+    except OSError:
+        return BinaryRasterInspection("temporarily_unreadable")
+
+    if metadata is None or not BinaryArtifactMetadata.__required_keys__ <= metadata.keys():
+        return BinaryRasterInspection("pending_verification")
+    try:
+        # Native file access detects sharing violations and I/O errors before any GDAL checks.
+        # A stable digest pins these bytes to the published labels and validity footprint.
+        digest, identity = resolve_stable_content_sha256(path)
+        if digest != metadata["sha256"]:
+            return BinaryRasterInspection("corrupt")
         _check_raster(path, metadata)
-        # The runtime decoded every cell before publication. Matching the full
-        # file proves the same labels and exact NoData footprint are still there.
-        return resolve_content_sha256(path).sha256 == metadata["sha256"]
-    except (KeyError, OSError, RasterioError, TypeError, ValueError):
-        return False
+        areas = summarize_binary_areas(path, digest) if read_areas else None
+        if FileIdentity.from_stat(path.stat()) != identity:
+            return BinaryRasterInspection("temporarily_unreadable")
+    except OSError:
+        return BinaryRasterInspection("temporarily_unreadable")
+    except BinaryArtifactError:
+        return BinaryRasterInspection("corrupt")
+    except (KeyError, RasterioError, TypeError, ValueError):
+        return BinaryRasterInspection("pending_verification")
+    return BinaryRasterInspection("available", path, areas)
 
 
 def _binary_area_axis(raster, crs):
@@ -124,7 +147,8 @@ def _binary_area_axis(raster, crs):
 def summarize_binary_areas(path: Path, sha256: str) -> BinaryAreaSummary:
     """Summarize the saved raster; its verified hash keys the read-only cache."""
     changed_pixels = 0
-    changed_area = valid_area = 0.0
+    changed_area = 0.0
+    valid_area: float | None = 0.0
     with rasterio.open(path) as raster:
         crs = raster.crs.to_wkt()
         area_axis = _binary_area_axis(raster, crs)
@@ -155,7 +179,7 @@ def summarize_binary_areas(path: Path, sha256: str) -> BinaryAreaSummary:
             try:
                 weights = pixel_area_at_cells_m2(crs, raster.transform, rows + row_off, cols)
             except (ProjError, UnsupportedAreaGridError):
-                changed_area = valid_area = None
+                valid_area = None
             else:
                 changed_area += float(weights[changed[rows, cols]].sum())
                 valid_area += float(weights.sum())

@@ -59,7 +59,7 @@ def binary_result(tmp_path, monkeypatch):
     app = FastAPI()
     app.include_router(router)
     register_exception_handlers(app)
-    app.dependency_overrides[get_db] = lambda: SimpleNamespace(rollback=AsyncMock())
+    app.dependency_overrides[get_db] = lambda: SimpleNamespace(rollback=AsyncMock(), execute=AsyncMock(), commit=AsyncMock())
     app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=7)
     return TestClient(app, raise_server_exceptions=False), row, job, raster
 
@@ -109,10 +109,21 @@ def test_legacy_binary_report_without_mask_hash_works_when_no_sidecar_exists(bin
     assert client.get(f"{RESULT_URL}/report.pdf").status_code == 200
 
 
-def test_binary_history_keeps_completed_task_even_when_its_raster_is_missing(binary_result, monkeypatch):
+@pytest.mark.parametrize("raster_status", ["missing", "corrupt", "temporarily_unreadable", "pending_verification"])
+def test_binary_history_returns_completed_task_and_unknown_stats_when_raster_is_unavailable(
+    binary_result, monkeypatch, raster_status,
+):
     client, row, job, raster = binary_result
     monkeypatch.setattr(task_crud, "list_succeeded", AsyncMock(return_value=([(row, job)], 1)))
-    raster.unlink()
+    if raster_status == "missing":
+        raster.unlink()
+    elif raster_status == "corrupt":
+        raster.write_bytes(b"damaged result")
+    elif raster_status == "temporarily_unreadable":
+        root = raster.parents[1]
+        root.rename(root.with_name("unavailable"))
+    else:
+        row.artifact = None
 
     history = client.get("/api/binary-change-tasks/history")
     assert history.status_code == 200
@@ -120,18 +131,27 @@ def test_binary_history_keeps_completed_task_even_when_its_raster_is_missing(bin
     status = client.get(RESULT_URL.removesuffix("/result"))
     assert status.json()["data"]["status"] == "SUCCEEDED"
     detail = client.get(RESULT_URL)
-    assert detail.status_code == 409
-    assert detail.json()["message"] == "二值检测结果文件缺失或损坏。如需重新检测，请核对影像和模型后再提交"
+    assert detail.status_code == 200, detail.text
+    saved = detail.json()["data"]
+    assert saved["raster_status"] == raster_status
+    assert saved["raster_message"]
+    assert saved["task_id"] == TASK_ID
+    assert saved["source"]["model"]["threshold"] == 0.5
+    for field in ("changed_pixels", "changed_area_m2", "valid_area_m2", "change_ratio",
+                  "preview_url", "raster_url", "report_url"):
+        assert saved[field] is None
     report = client.get(f"{RESULT_URL}/report.pdf")
     assert report.status_code == 409
     assert report.json()["data"]["missing_items"] == [{"resource": "raster"}]
     assert report.json()["data"]["status"] == "SUCCEEDED"
-    for suffix in ("/preview", "/raster"):
-        assert client.get(f"{RESULT_URL}{suffix}").status_code == 409
-    vector = client.get(f"{RESULT_URL}/vector?format=gpkg")
-    assert vector.status_code == 409
-    assert vector.json()["data"]["error_code"] == "ARTIFACT_UNAVAILABLE"
-    assert vector.json()["message"] == "找不到生成矢量文件所需的变化图。请重新进行变化检测后再导出。"
+    assert report.json()["data"]["error_code"] == "REPORT_ITEMS_MISSING"
+    assert report.json()["data"]["raster_status"] == raster_status
+    for suffix in ("/preview", "/raster", "/vector?format=gpkg"):
+        response = client.get(f"{RESULT_URL}{suffix}")
+        assert response.status_code == 409
+        assert response.json()["data"]["error_code"] == "ARTIFACT_UNAVAILABLE"
+        assert response.json()["data"]["raster_status"] == raster_status
+        assert response.json()["message"] == saved["raster_message"]
 
 
 def test_binary_current_and_history_result_endpoints_check_owner_before_files(binary_result):

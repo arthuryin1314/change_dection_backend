@@ -2,7 +2,8 @@ from pathlib import Path
 
 from rasterio.errors import RasterioError
 
-from services.binary_change.artifacts import BinaryAreaSummary, render_binary_preview
+from models.binary_change_results import BinaryAreaSummary
+from services.binary_change.artifacts import render_binary_preview
 from utils.report.images import read_report_rgb
 from utils.report.pdf import build_binary_pdf
 from utils.content_hash import resolve_content_sha256

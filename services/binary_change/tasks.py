@@ -1,26 +1,19 @@
 """Submit a durable binary change task pinned to an immutable model version."""
-import asyncio
 from hashlib import sha256
 import json
-import logging
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.accounts.users import get_user_by_id
 from crud.model.catalog import lock_model_and_get_version
 from crud.binary_change import tasks as task_crud
-from models.binary_change_results import BinaryArtifactMetadata, BinaryChangeResult
+from models.binary_change_results import BinaryChangeResult
 from models.inference_jobs import InferenceJob
 from schemas.model.manifest import ModelManifest
-from services.binary_change.artifacts import binary_storage_root, is_binary_artifact_reusable
 from services.binary_change.errors import BinaryTaskError
 from services.image.errors import WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError
 from services.image.inputs import lock_inputs, prepare_inputs
 from services.inference.errors import inference_failure_message
-from services.resource import cleanup, recovery
-
-
-logger = logging.getLogger(__name__)
 
 
 async def resolve_binary_production(db: AsyncSession, model_id: int) -> dict:
@@ -50,15 +43,6 @@ async def resolve_binary_production(db: AsyncSession, model_id: int) -> dict:
         "code_config_sha256": version.code_config_sha256,
         "image_digest": version.image_digest,
     }
-
-
-async def get_reusable_artifact(row: BinaryChangeResult) -> BinaryArtifactMetadata | None:
-    artifact = row.artifact
-    if artifact is not None and await asyncio.to_thread(
-        is_binary_artifact_reusable, binary_storage_root(), row.id, artifact,
-    ):
-        return artifact
-    return None
 
 
 async def get_task(db: AsyncSession, user_id: int, task_id: str) -> tuple[BinaryChangeResult, InferenceJob]:
@@ -130,22 +114,11 @@ async def submit_binary_task(
         model["version_id"], model["threshold"],
     ], separators=(",", ":")).encode()).hexdigest()
     task = await task_crud.lock_task_by_identity(db, user_id, identity)
-    cleanup_operation = None
     if task is not None:
         row, job = task
-        if job.status == "SUCCEEDED" and await get_reusable_artifact(row) is None:
-            # A preview and any delayed cleanup still refer to the old result ID.
-            cleanup_operation = await cleanup.prepare_history_cleanup(db, user_id, binary_result_ids=(row.id,))
-            await task_crud.delete_task(db, row)
-            task = None
-        elif job.can_retry:
+        if job.can_retry:
             task_crud.requeue_task(row, job, inputs, model["version_id"])
-    if task is None:
+    else:
         task = task_crud.add_task(db, user_id, identity, inputs, model)
     await db.commit()
-    if cleanup_operation is not None:
-        try:
-            await recovery.recover_operation(db, cleanup_operation)
-        except Exception:
-            logger.exception("旧二值成果清理待恢复 operation_id=%s", cleanup_operation)
     return task

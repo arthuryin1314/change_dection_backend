@@ -70,7 +70,7 @@ def observe_imagery(events, worker, pool):
             (binary_report, 'read_report_rgb', 'binary_pdf_original_read'),
             (binary_report, 'resolve_content_sha256', 'binary_pdf_digest'),
             (binary_report, 'build_binary_pdf', 'binary_pdf_layout'),
-            (binary_results, 'summarize_binary_areas', 'binary_pdf_area'),
+            (binary_results, '_inspect_raster', 'binary_pdf_raster_check'),
             (downloads, '_write_zip', 'zip_build'),
             (downloads, 'export_classification_change_vector', 'classification_vector'),
             (raster, 'render_classification_png', 'classification_render'),
@@ -83,7 +83,7 @@ def observe_imagery(events, worker, pool):
 
 def report_group_evidence(rows, business, expected):
     mode = business.split('-', 1)[0]
-    start_name = 'classification_pdf_original_read_started' if mode == 'classification' else 'binary_pdf_area_started'
+    start_name = 'classification_pdf_original_read_started' if mode == 'classification' else 'binary_pdf_raster_check_started'
     end_name = f'{mode}_pdf_layout_finished'
     windows = {}
     for account, path in expected.items():

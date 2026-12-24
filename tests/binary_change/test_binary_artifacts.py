@@ -14,7 +14,7 @@ from services.binary_change.artifacts import (
     BinaryArtifactError,
     binary_artifact_path,
     binary_storage_root,
-    is_binary_artifact_reusable,
+    inspect_binary_artifact,
     persist_binary_artifact,
 )
 from tests.support.model_package_fixtures import change_manifest
@@ -62,7 +62,7 @@ def test_saved_runner_output_is_reusable_after_worker_output_is_removed(tmp_path
     metadata = json.loads(json.dumps(persist_binary_artifact(output, root, 73, report=report)))
     output.unlink()
 
-    assert is_binary_artifact_reusable(root, 73, metadata)
+    assert inspect_binary_artifact(binary_artifact_path(root, 73), metadata).status == "available"
     assert metadata["valid_pixels"] == 7
     with rasterio.open(binary_artifact_path(root, 73)) as saved:
         assert (saved.width, saved.height, saved.crs.to_epsg(), saved.transform, saved.nodata) == (
@@ -104,7 +104,7 @@ def test_reuse_rejects_damaged_raster(tmp_path, runner_artifact, damage):
             dataset.write_mask(np.full((2, 6), 255, dtype=np.uint8))
         assert saved.with_suffix(".tif.msk").is_file()
 
-    assert not is_binary_artifact_reusable(root, 73, metadata)
+    assert inspect_binary_artifact(saved, metadata).status == ("missing" if damage == "missing" else "corrupt")
 
 
 def test_failed_publication_preserves_the_last_verified_file(tmp_path, runner_artifact):
@@ -117,7 +117,7 @@ def test_failed_publication_preserves_the_last_verified_file(tmp_path, runner_ar
     with pytest.raises(BinaryArtifactError, match="网格"):
         persist_binary_artifact(output, root, 73, report=report)
 
-    assert is_binary_artifact_reusable(root, 73, metadata)
+    assert inspect_binary_artifact(binary_artifact_path(root, 73), metadata).status == "available"
     assert list(binary_artifact_path(root, 73).parent.iterdir()) == [binary_artifact_path(root, 73)]
 
 
@@ -127,7 +127,7 @@ def test_reuse_rejects_missing_validity_metadata(tmp_path, runner_artifact):
     metadata = json.loads(json.dumps(persist_binary_artifact(output, root, 73, report=report)))
     del metadata["valid_pixels"]
 
-    assert not is_binary_artifact_reusable(root, 73, metadata)
+    assert inspect_binary_artifact(binary_artifact_path(root, 73), metadata).status == "pending_verification"
 
 
 def test_no_common_pixels_cannot_be_published(tmp_path):

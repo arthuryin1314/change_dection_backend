@@ -1,10 +1,10 @@
 from uuid import uuid4
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.inference.jobs import add_job
-from models.binary_change_results import BinaryArtifactMetadata, BinaryChangeResult
+from models.binary_change_results import BinaryAreaSummary, BinaryArtifactMetadata, BinaryChangeResult
 from models.inference_jobs import InferenceJob
 
 
@@ -35,6 +35,16 @@ def save_inference_artifact(row: BinaryChangeResult, artifact: BinaryArtifactMet
     row.artifact = artifact
 
 
+async def backfill_result_areas(
+    db: AsyncSession, task_id: str, artifact: BinaryArtifactMetadata, areas: BinaryAreaSummary,
+) -> None:
+    await db.execute(update(BinaryChangeResult).where(
+        BinaryChangeResult.id == task_id,
+        BinaryChangeResult.artifact["sha256"].as_string() == artifact["sha256"],
+        BinaryChangeResult.artifact["areas"].as_string().is_(None),
+    ).values(artifact={**artifact, "areas": areas}).execution_options(synchronize_session=False))
+
+
 async def lock_task_by_identity(
     db: AsyncSession, user_id: int, identity: str,
 ) -> tuple[BinaryChangeResult, InferenceJob] | None:
@@ -54,11 +64,6 @@ def add_task(
     db.add(row)
     job = add_job(db, model["version_id"], inputs[0]["path"], binary_result_id=row.id)
     return row, job
-
-
-async def delete_task(db: AsyncSession, row: BinaryChangeResult) -> None:
-    await db.delete(row)
-    await db.flush()
 
 
 def requeue_task(row: BinaryChangeResult, job: InferenceJob, inputs: list[dict], version_id: int) -> None:
