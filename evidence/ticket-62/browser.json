@@ -1,0 +1,703 @@
+{
+  "runId": "f47f3819a5214b77931d3de38e209fd9",
+  "notes": [
+    {
+      "scenario": "二值检测样例",
+      "task_id": "a2ce8c52572c4c549eebd5595a668f91",
+      "source": {
+        "before": {
+          "id": 1,
+          "name": "A1-u001-before",
+          "capture_date": "2024-03-01"
+        },
+        "after": {
+          "id": 2,
+          "name": "A1-u001-after",
+          "capture_date": "2025-03-01"
+        },
+        "model": {
+          "id": 2,
+          "name": "二值检测样例",
+          "version_id": 2,
+          "version": "1.0.0",
+          "threshold": 0.25
+        }
+      },
+      "status": "SUCCEEDED",
+      "started_at": "2026-12-24T09:35:31.242992+00:00",
+      "finished_at": "2026-12-24T09:35:31.299149+00:00",
+      "changed_pixels": 3968,
+      "valid_area_m2": 4157.702141821384,
+      "changed_area_m2": 4157.702141821384,
+      "change_ratio": 1,
+      "sha256": "c373fc55747951e40a0e0c6c91a838fb6a915ba6c4c48b5d91723f6b4492425f",
+      "downloaded": [
+        "submission",
+        "history"
+      ],
+      "runs": 1
+    },
+    {
+      "scenario": "locked-after-open",
+      "pdf": "PDF 报告预览\n检测结果已保存。暂时无法读取二值检测结果文件，请稍后重新检查。请关闭预览后点“重新检查”。\n重试\n关闭",
+      "vector": "暂时无法读取二值检测结果文件，请稍后重新检查",
+      "rasterDisabled": true
+    },
+    {
+      "scenario": "locked",
+      "id": "a2ce8c52572c4c549eebd5595a668f91",
+      "status": "temporarily_unreadable",
+      "reason": "暂时无法读取二值检测结果文件，请稍后重新检查",
+      "history": 1,
+      "submissions": [
+        "a2ce8c52572c4c549eebd5595a668f91",
+        "a2ce8c52572c4c549eebd5595a668f91"
+      ],
+      "runs": 1,
+      "jobs": [
+        {
+          "id": "a2ce8c52572c4c549eebd5595a668f91",
+          "job": "b948be85d8ba4b1b889444c9375742d4",
+          "status": "SUCCEEDED",
+          "sha256": "c373fc55747951e40a0e0c6c91a838fb6a915ba6c4c48b5d91723f6b4492425f"
+        }
+      ],
+      "statistics": {
+        "task_id": "a2ce8c52572c4c549eebd5595a668f91",
+        "source": {
+          "before": {
+            "id": 1,
+            "name": "A1-u001-before",
+            "capture_date": "2024-03-01"
+          },
+          "after": {
+            "id": 2,
+            "name": "A1-u001-after",
+            "capture_date": "2025-03-01"
+          },
+          "model": {
+            "id": 2,
+            "name": "二值检测样例",
+            "version_id": 2,
+            "version": "1.0.0",
+            "threshold": 0.25
+          }
+        },
+        "status": "SUCCEEDED",
+        "started_at": "2026-12-24T09:35:31.242992+00:00",
+        "finished_at": "2026-12-24T09:35:31.299149+00:00",
+        "changed_pixels": 3968,
+        "valid_area_m2": 4157.702141821384,
+        "changed_area_m2": 4157.702141821384,
+        "change_ratio": 1
+      },
+      "blocked": [
+        "preview",
+        "raster",
+        "vector",
+        "report.pdf"
+      ]
+    },
+    {
+      "scenario": "unlock",
+      "restored": true,
+      "runs": 1
+    },
+    {
+      "scenario": "storage",
+      "id": "a2ce8c52572c4c549eebd5595a668f91",
+      "status": "temporarily_unreadable",
+      "reason": "暂时无法读取二值检测结果文件，请稍后重新检查",
+      "history": 1,
+      "submissions": [
+        "a2ce8c52572c4c549eebd5595a668f91",
+        "a2ce8c52572c4c549eebd5595a668f91"
+      ],
+      "runs": 1,
+      "jobs": [
+        {
+          "id": "a2ce8c52572c4c549eebd5595a668f91",
+          "job": "b948be85d8ba4b1b889444c9375742d4",
+          "status": "SUCCEEDED",
+          "sha256": "c373fc55747951e40a0e0c6c91a838fb6a915ba6c4c48b5d91723f6b4492425f"
+        }
+      ],
+      "statistics": {
+        "task_id": "a2ce8c52572c4c549eebd5595a668f91",
+        "source": {
+          "before": {
+            "id": 1,
+            "name": "A1-u001-before",
+            "capture_date": "2024-03-01"
+          },
+          "after": {
+            "id": 2,
+            "name": "A1-u001-after",
+            "capture_date": "2025-03-01"
+          },
+          "model": {
+            "id": 2,
+            "name": "二值检测样例",
+            "version_id": 2,
+            "version": "1.0.0",
+            "threshold": 0.25
+          }
+        },
+        "status": "SUCCEEDED",
+        "started_at": "2026-12-24T09:35:31.242992+00:00",
+        "finished_at": "2026-12-24T09:35:31.299149+00:00",
+        "changed_pixels": 3968,
+        "valid_area_m2": 4157.702141821384,
+        "changed_area_m2": 4157.702141821384,
+        "change_ratio": 1
+      },
+      "blocked": [
+        "preview",
+        "raster",
+        "vector",
+        "report.pdf"
+      ]
+    },
+    {
+      "scenario": "storage-returned",
+      "restored": true,
+      "runs": 1
+    },
+    {
+      "scenario": "missing",
+      "id": "a2ce8c52572c4c549eebd5595a668f91",
+      "status": "missing",
+      "reason": "二值检测结果文件已确认丢失",
+      "history": 1,
+      "submissions": [
+        "a2ce8c52572c4c549eebd5595a668f91",
+        "a2ce8c52572c4c549eebd5595a668f91"
+      ],
+      "runs": 1,
+      "jobs": [
+        {
+          "id": "a2ce8c52572c4c549eebd5595a668f91",
+          "job": "b948be85d8ba4b1b889444c9375742d4",
+          "status": "SUCCEEDED",
+          "sha256": "c373fc55747951e40a0e0c6c91a838fb6a915ba6c4c48b5d91723f6b4492425f"
+        }
+      ],
+      "statistics": {
+        "task_id": "a2ce8c52572c4c549eebd5595a668f91",
+        "source": {
+          "before": {
+            "id": 1,
+            "name": "A1-u001-before",
+            "capture_date": "2024-03-01"
+          },
+          "after": {
+            "id": 2,
+            "name": "A1-u001-after",
+            "capture_date": "2025-03-01"
+          },
+          "model": {
+            "id": 2,
+            "name": "二值检测样例",
+            "version_id": 2,
+            "version": "1.0.0",
+            "threshold": 0.25
+          }
+        },
+        "status": "SUCCEEDED",
+        "started_at": "2026-12-24T09:35:31.242992+00:00",
+        "finished_at": "2026-12-24T09:35:31.299149+00:00",
+        "changed_pixels": 3968,
+        "valid_area_m2": 4157.702141821384,
+        "changed_area_m2": 4157.702141821384,
+        "change_ratio": 1
+      },
+      "blocked": [
+        "preview",
+        "raster",
+        "vector",
+        "report.pdf"
+      ]
+    },
+    {
+      "scenario": "missing-returned",
+      "restored": true,
+      "runs": 1
+    },
+    {
+      "scenario": "corrupt",
+      "id": "a2ce8c52572c4c549eebd5595a668f91",
+      "status": "corrupt",
+      "reason": "二值检测结果文件已损坏",
+      "history": 1,
+      "submissions": [
+        "a2ce8c52572c4c549eebd5595a668f91",
+        "a2ce8c52572c4c549eebd5595a668f91"
+      ],
+      "runs": 1,
+      "jobs": [
+        {
+          "id": "a2ce8c52572c4c549eebd5595a668f91",
+          "job": "b948be85d8ba4b1b889444c9375742d4",
+          "status": "SUCCEEDED",
+          "sha256": "c373fc55747951e40a0e0c6c91a838fb6a915ba6c4c48b5d91723f6b4492425f"
+        }
+      ],
+      "statistics": {
+        "task_id": "a2ce8c52572c4c549eebd5595a668f91",
+        "source": {
+          "before": {
+            "id": 1,
+            "name": "A1-u001-before",
+            "capture_date": "2024-03-01"
+          },
+          "after": {
+            "id": 2,
+            "name": "A1-u001-after",
+            "capture_date": "2025-03-01"
+          },
+          "model": {
+            "id": 2,
+            "name": "二值检测样例",
+            "version_id": 2,
+            "version": "1.0.0",
+            "threshold": 0.25
+          }
+        },
+        "status": "SUCCEEDED",
+        "started_at": "2026-12-24T09:35:31.242992+00:00",
+        "finished_at": "2026-12-24T09:35:31.299149+00:00",
+        "changed_pixels": 3968,
+        "valid_area_m2": 4157.702141821384,
+        "changed_area_m2": 4157.702141821384,
+        "change_ratio": 1
+      },
+      "blocked": [
+        "preview",
+        "raster",
+        "vector",
+        "report.pdf"
+      ]
+    },
+    {
+      "scenario": "intact-returned",
+      "restored": true,
+      "runs": 1
+    },
+    {
+      "scenario": "pending",
+      "id": "a2ce8c52572c4c549eebd5595a668f91",
+      "reason": "二值检测结果文件待核对，请重新检查",
+      "area": null,
+      "ratio": null
+    },
+    {
+      "scenario": "backfill",
+      "id": "a2ce8c52572c4c549eebd5595a668f91",
+      "untouchedOnStatus": true,
+      "backfilled": {
+        "width": 64,
+        "height": 64,
+        "crs": "EPSG:4326",
+        "transform": [
+          0.00001,
+          0,
+          120.9,
+          0,
+          -0.00001,
+          32
+        ],
+        "nodata": 255,
+        "valid_pixels": 3968,
+        "sha256": "c373fc55747951e40a0e0c6c91a838fb6a915ba6c4c48b5d91723f6b4492425f",
+        "areas": {
+          "changed_pixels": 3968,
+          "changed_area_m2": 4157.702141821384,
+          "valid_area_m2": 4157.702141821384,
+          "change_ratio": 1
+        }
+      }
+    },
+    {
+      "scenario": "other-account",
+      "status": 404
+    },
+    {
+      "scenario": "零变化样例",
+      "task_id": "d2a0ddc8e25e4ea0a93c8e649d09a376",
+      "source": {
+        "before": {
+          "id": 1,
+          "name": "A1-u001-before",
+          "capture_date": "2024-03-01"
+        },
+        "after": {
+          "id": 2,
+          "name": "A1-u001-after",
+          "capture_date": "2025-03-01"
+        },
+        "model": {
+          "id": 3,
+          "name": "零变化样例",
+          "version_id": 3,
+          "version": "1.0.0",
+          "threshold": 0.75
+        }
+      },
+      "status": "SUCCEEDED",
+      "started_at": "2026-12-24T09:35:52.399031+00:00",
+      "finished_at": "2026-12-24T09:35:52.430569+00:00",
+      "changed_pixels": 0,
+      "valid_area_m2": 4157.702141821384,
+      "changed_area_m2": 0,
+      "change_ratio": 0,
+      "sha256": "edbf9b1222cd8432d89c54e808b60711dda0a8c8cc7226e6c17c594d52053858",
+      "downloaded": [
+        "submission",
+        "history"
+      ],
+      "runs": 2
+    },
+    {
+      "scenario": "final",
+      "jobs": [
+        {
+          "id": "a2ce8c52572c4c549eebd5595a668f91",
+          "job": "b948be85d8ba4b1b889444c9375742d4",
+          "status": "SUCCEEDED",
+          "sha256": "c373fc55747951e40a0e0c6c91a838fb6a915ba6c4c48b5d91723f6b4492425f"
+        },
+        {
+          "id": "d2a0ddc8e25e4ea0a93c8e649d09a376",
+          "job": "aa5131f10a704590aac9198509cd7ca1",
+          "status": "SUCCEEDED",
+          "sha256": "edbf9b1222cd8432d89c54e808b60711dda0a8c8cc7226e6c17c594d52053858"
+        }
+      ],
+      "runs": 2,
+      "errors": []
+    }
+  ],
+  "api": [
+    [
+      "POST",
+      "/api/binary-change-tasks",
+      202
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result/preview",
+      200
+    ],
+    [
+      "GET",
+      "/changeDetection/change-history",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result/preview",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result/raster",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result/raster",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result/report.pdf",
+      409
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result/vector",
+      409
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result/raster",
+      409
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result",
+      200
+    ],
+    [
+      "POST",
+      "/api/binary-change-tasks",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result",
+      200
+    ],
+    [
+      "POST",
+      "/api/binary-change-tasks",
+      200
+    ],
+    [
+      "GET",
+      "/changeDetection/change-history",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result/preview",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result/raster",
+      200
+    ],
+    [
+      "POST",
+      "/api/binary-change-tasks",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result",
+      200
+    ],
+    [
+      "POST",
+      "/api/binary-change-tasks",
+      200
+    ],
+    [
+      "GET",
+      "/changeDetection/change-history",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result/preview",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result/raster",
+      200
+    ],
+    [
+      "POST",
+      "/api/binary-change-tasks",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result",
+      200
+    ],
+    [
+      "POST",
+      "/api/binary-change-tasks",
+      200
+    ],
+    [
+      "GET",
+      "/changeDetection/change-history",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result/preview",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result/raster",
+      200
+    ],
+    [
+      "POST",
+      "/api/binary-change-tasks",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result",
+      200
+    ],
+    [
+      "POST",
+      "/api/binary-change-tasks",
+      200
+    ],
+    [
+      "GET",
+      "/changeDetection/change-history",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result/preview",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result/raster",
+      200
+    ],
+    [
+      "GET",
+      "/changeDetection/change-history",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result/preview",
+      200
+    ],
+    [
+      "GET",
+      "/changeDetection/change-history",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/a2ce8c52572c4c549eebd5595a668f91/result",
+      404
+    ],
+    [
+      "POST",
+      "/api/binary-change-tasks",
+      202
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/d2a0ddc8e25e4ea0a93c8e649d09a376",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/d2a0ddc8e25e4ea0a93c8e649d09a376/result",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/d2a0ddc8e25e4ea0a93c8e649d09a376/result/preview",
+      200
+    ],
+    [
+      "GET",
+      "/changeDetection/change-history",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/d2a0ddc8e25e4ea0a93c8e649d09a376/result",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/d2a0ddc8e25e4ea0a93c8e649d09a376/result/preview",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/d2a0ddc8e25e4ea0a93c8e649d09a376/result/raster",
+      200
+    ],
+    [
+      "GET",
+      "/api/binary-change-tasks/d2a0ddc8e25e4ea0a93c8e649d09a376/result/raster",
+      200
+    ]
+  ],
+  "errors": []
+}
