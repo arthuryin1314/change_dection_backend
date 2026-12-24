@@ -1,0 +1,66 @@
+{
+  "base": "67d4d09c",
+  "migration": "021_change_request_deletion.sql",
+  "original": [
+    [
+      "48c28b26-4ff1-4489-a902-4b4e8d2a1ad0",
+      1,
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ],
+    [
+      "4ad0303b-3c2d-4c60-b32b-995aa7592e33",
+      1,
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ]
+  ],
+  "upgradedTwice": [
+    [
+      "48c28b26-4ff1-4489-a902-4b4e8d2a1ad0",
+      1,
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ],
+    [
+      "4ad0303b-3c2d-4c60-b32b-995aa7592e33",
+      1,
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ]
+  ],
+  "markers": [
+    [
+      "48c28b26-4ff1-4489-a902-4b4e8d2a1ad0",
+      null,
+      "deleted"
+    ],
+    [
+      "4ad0303b-3c2d-4c60-b32b-995aa7592e33",
+      null,
+      "deleted"
+    ]
+  ],
+  "restoreBeforeUpgrade": [
+    [
+      "48c28b26-4ff1-4489-a902-4b4e8d2a1ad0",
+      1,
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ],
+    [
+      "4ad0303b-3c2d-4c60-b32b-995aa7592e33",
+      1,
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ]
+  ],
+  "restoreAfterDeletion": [
+    [
+      "48c28b26-4ff1-4489-a902-4b4e8d2a1ad0",
+      null,
+      "deleted"
+    ],
+    [
+      "4ad0303b-3c2d-4c60-b32b-995aa7592e33",
+      null,
+      "deleted"
+    ]
+  ],
+  "accountDeletionClearsMarkers": true,
+  "cleaned": 4
+}

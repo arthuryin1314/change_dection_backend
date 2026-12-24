@@ -1,0 +1,620 @@
+{
+  "runId": "b130e98abedd47b5a27b165382e721e8",
+  "events": [
+    {
+      "label": "两个页面同时发送相同的首次提交",
+      "data": {
+        "first": [
+          202,
+          1
+        ],
+        "second": [
+          202,
+          1
+        ]
+      }
+    },
+    {
+      "label": "服务端受理后中断首次响应",
+      "data": {
+        "http": 202,
+        "request": "45ac1079-5441-4865-b91f-cc185b659e5e",
+        "result": 1
+      }
+    },
+    {
+      "label": "原编号查回明确失败",
+      "data": {
+        "initial": {
+          "request_id": "45ac1079-5441-4865-b91f-cc185b659e5e",
+          "before_image_id": 1,
+          "after_image_id": 2,
+          "model_id": 1
+        },
+        "db": {
+          "tasks": 1,
+          "history": 0,
+          "failed": 1,
+          "jobs": 2,
+          "bindings": [
+            [
+              "45ac1079-5441-4865-b91f-cc185b659e5e",
+              1,
+              null
+            ]
+          ]
+        },
+        "view": "1\n检查输入\n2\n准备任务\n3\n两期分类\n4\n计算转移矩阵\n5\n生成结果文件\n失败\n\n地物识别失败，无法继续对比，请查看两期分类进度中的失败信息\n\n变化前\n本次需要生成分类结果\n分类结果已就绪\n变化后\n本次需要生成分类结果\n分类失败\n系统无法正常运行模型，请联系开发人员\n\n点“重试任务”可按原来的选择再次检测，原任务记录会保留。"
+      }
+    },
+    {
+      "label": "其他账号查询不可见",
+      "data": {
+        "http": 404,
+        "code": "NOT_FOUND"
+      }
+    },
+    {
+      "label": "同号交换两期",
+      "data": {
+        "http": 409,
+        "request": "45ac1079-5441-4865-b91f-cc185b659e5e",
+        "code": "REQUEST_ID_CONFLICT"
+      }
+    },
+    {
+      "label": "重试受理",
+      "data": {
+        "retry": {
+          "request_id": "ef7307d9-50a6-4c89-bc9d-467bb6dc86d6"
+        },
+        "http": 202,
+        "result": 2
+      }
+    },
+    {
+      "label": "并发提交同一合并编号",
+      "data": [
+        {
+          "http": 202,
+          "request": "9bbaed5b-6040-4ee3-843a-87687083ddec",
+          "result": 2,
+          "status": "PROCESSING"
+        },
+        {
+          "http": 202,
+          "request": "9bbaed5b-6040-4ee3-843a-87687083ddec",
+          "result": 2,
+          "status": "PROCESSING"
+        }
+      ]
+    },
+    {
+      "label": "删除前原始、重试及合并编号",
+      "data": {
+        "before": [
+          {
+            "id": "45ac1079-5441-4865-b91f-cc185b659e5e",
+            "query": {
+              "http": 422,
+              "request": "45ac1079-5441-4865-b91f-cc185b659e5e",
+              "result": 1,
+              "status": "FAILED",
+              "code": "IDENTIFICATION_EXECUTION_FAILED"
+            },
+            "post": {
+              "http": 202,
+              "request": "45ac1079-5441-4865-b91f-cc185b659e5e",
+              "result": 1,
+              "status": "FAILED",
+              "code": "IDENTIFICATION_EXECUTION_FAILED"
+            }
+          },
+          {
+            "id": "ef7307d9-50a6-4c89-bc9d-467bb6dc86d6",
+            "query": {
+              "http": 200,
+              "request": "ef7307d9-50a6-4c89-bc9d-467bb6dc86d6",
+              "result": 2,
+              "status": "SUCCEEDED"
+            },
+            "post": {
+              "http": 202,
+              "request": "ef7307d9-50a6-4c89-bc9d-467bb6dc86d6",
+              "result": 2,
+              "status": "SUCCEEDED"
+            }
+          },
+          {
+            "id": "9bbaed5b-6040-4ee3-843a-87687083ddec",
+            "query": {
+              "http": 200,
+              "request": "9bbaed5b-6040-4ee3-843a-87687083ddec",
+              "result": 2,
+              "status": "SUCCEEDED"
+            },
+            "post": {
+              "http": 202,
+              "request": "9bbaed5b-6040-4ee3-843a-87687083ddec",
+              "result": 2,
+              "status": "SUCCEEDED"
+            }
+          }
+        ],
+        "db": {
+          "tasks": 2,
+          "history": 1,
+          "failed": 1,
+          "jobs": 2,
+          "bindings": [
+            [
+              "45ac1079-5441-4865-b91f-cc185b659e5e",
+              1,
+              null
+            ],
+            [
+              "ef7307d9-50a6-4c89-bc9d-467bb6dc86d6",
+              2,
+              "45ac1079-5441-4865-b91f-cc185b659e5e"
+            ],
+            [
+              "9bbaed5b-6040-4ee3-843a-87687083ddec",
+              2,
+              null
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "label": "历史页确认删除",
+      "data": {
+        "deleted_ids": [
+          2
+        ],
+        "skipped": []
+      }
+    },
+    {
+      "label": "删除后核对及重放",
+      "data": {
+        "after": [
+          {
+            "id": "45ac1079-5441-4865-b91f-cc185b659e5e",
+            "query": {
+              "http": 410,
+              "request": "45ac1079-5441-4865-b91f-cc185b659e5e",
+              "code": "CHANGE_RESULT_DELETED"
+            },
+            "post": {
+              "http": 410,
+              "request": "45ac1079-5441-4865-b91f-cc185b659e5e",
+              "code": "CHANGE_RESULT_DELETED"
+            }
+          },
+          {
+            "id": "ef7307d9-50a6-4c89-bc9d-467bb6dc86d6",
+            "query": {
+              "http": 410,
+              "request": "ef7307d9-50a6-4c89-bc9d-467bb6dc86d6",
+              "code": "CHANGE_RESULT_DELETED"
+            },
+            "post": {
+              "http": 410,
+              "request": "ef7307d9-50a6-4c89-bc9d-467bb6dc86d6",
+              "code": "CHANGE_RESULT_DELETED"
+            }
+          },
+          {
+            "id": "9bbaed5b-6040-4ee3-843a-87687083ddec",
+            "query": {
+              "http": 410,
+              "request": "9bbaed5b-6040-4ee3-843a-87687083ddec",
+              "code": "CHANGE_RESULT_DELETED"
+            },
+            "post": {
+              "http": 410,
+              "request": "9bbaed5b-6040-4ee3-843a-87687083ddec",
+              "code": "CHANGE_RESULT_DELETED"
+            }
+          }
+        ],
+        "deleted": {
+          "tasks": 0,
+          "history": 0,
+          "failed": 0,
+          "jobs": 2,
+          "bindings": [
+            [
+              "45ac1079-5441-4865-b91f-cc185b659e5e",
+              null,
+              null
+            ],
+            [
+              "ef7307d9-50a6-4c89-bc9d-467bb6dc86d6",
+              null,
+              null
+            ],
+            [
+              "9bbaed5b-6040-4ee3-843a-87687083ddec",
+              null,
+              null
+            ]
+          ]
+        },
+        "view": "这次检测的结果已删除。所选影像和模型仍保留在本页，可点“重新检测”发起新任务。"
+      }
+    },
+    {
+      "label": "其他账号查询不可见",
+      "data": {
+        "http": 404,
+        "code": "NOT_FOUND"
+      }
+    },
+    {
+      "label": "六次旧号核对重放后，另等两个轮询周期",
+      "data": {
+        "quiet": {
+          "tasks": 0,
+          "history": 0,
+          "failed": 0,
+          "jobs": 2,
+          "bindings": [
+            [
+              "45ac1079-5441-4865-b91f-cc185b659e5e",
+              null,
+              null
+            ],
+            [
+              "ef7307d9-50a6-4c89-bc9d-467bb6dc86d6",
+              null,
+              null
+            ],
+            [
+              "9bbaed5b-6040-4ee3-843a-87687083ddec",
+              null,
+              null
+            ]
+          ]
+        },
+        "observedMs": 4500,
+        "additionalPageRequests": 0
+      }
+    },
+    {
+      "label": "版本下线后新提交明确未受理",
+      "data": {
+        "http": 422,
+        "data": {
+          "error_code": "INPUT_VERSION_UNAVAILABLE",
+          "request_id": "8b21587b-5c30-43f5-b7d2-00005b41f0ad",
+          "submission_status": "not_accepted",
+          "can_resubmit": false
+        }
+      }
+    },
+    {
+      "label": "拒绝答复按编号查回，换输入冲突",
+      "data": {
+        "checkDisabled": {
+          "http": 409,
+          "request": "8b21587b-5c30-43f5-b7d2-00005b41f0ad",
+          "code": "INPUT_VERSION_UNAVAILABLE",
+          "submission": "not_accepted",
+          "can_resubmit": false
+        },
+        "switched": {
+          "http": 409,
+          "request": "8b21587b-5c30-43f5-b7d2-00005b41f0ad",
+          "code": "REQUEST_ID_CONFLICT"
+        }
+      }
+    },
+    {
+      "label": "员工主动重新检测",
+      "data": {
+        "req": {
+          "request_id": "7d5a5f86-b45f-4ec3-9e9b-dae2266a65fa",
+          "before_image_id": 1,
+          "after_image_id": 2,
+          "model_id": 1
+        },
+        "db": {
+          "tasks": 1,
+          "history": 1,
+          "failed": 0,
+          "jobs": 2,
+          "bindings": [
+            [
+              "45ac1079-5441-4865-b91f-cc185b659e5e",
+              null,
+              null
+            ],
+            [
+              "ef7307d9-50a6-4c89-bc9d-467bb6dc86d6",
+              null,
+              null
+            ],
+            [
+              "9bbaed5b-6040-4ee3-843a-87687083ddec",
+              null,
+              null
+            ],
+            [
+              "8b21587b-5c30-43f5-b7d2-00005b41f0ad",
+              null,
+              null
+            ],
+            [
+              "7d5a5f86-b45f-4ec3-9e9b-dae2266a65fa",
+              4,
+              null
+            ]
+          ]
+        },
+        "status": {
+          "http": 200,
+          "request": "7d5a5f86-b45f-4ec3-9e9b-dae2266a65fa",
+          "result": 4,
+          "status": "SUCCEEDED"
+        }
+      }
+    },
+    {
+      "label": "隔离库模拟一次写入竞争后原号自动补交",
+      "data": {
+        "reason": {
+          "request_id": "8069f76c-ff6c-4ed4-bf69-0608a83489bb",
+          "error_code": "CHANGE_SUBMISSION_TEMPORARILY_REJECTED",
+          "submission_status": "not_accepted",
+          "can_resubmit": true
+        },
+        "requests": [
+          {
+            "request_id": "8069f76c-ff6c-4ed4-bf69-0608a83489bb",
+            "before_image_id": 1,
+            "after_image_id": 2,
+            "model_id": 1
+          },
+          {
+            "request_id": "8069f76c-ff6c-4ed4-bf69-0608a83489bb",
+            "before_image_id": 1,
+            "after_image_id": 2,
+            "model_id": 1
+          },
+          {
+            "request_id": "a2e15680-d864-4425-ae68-0012df3b20f4",
+            "before_image_id": 1,
+            "after_image_id": 2,
+            "model_id": 1
+          }
+        ],
+        "db": {
+          "tasks": 2,
+          "history": 1,
+          "failed": 1,
+          "jobs": 2,
+          "bindings": [
+            [
+              "45ac1079-5441-4865-b91f-cc185b659e5e",
+              null,
+              null
+            ],
+            [
+              "ef7307d9-50a6-4c89-bc9d-467bb6dc86d6",
+              null,
+              null
+            ],
+            [
+              "9bbaed5b-6040-4ee3-843a-87687083ddec",
+              null,
+              null
+            ],
+            [
+              "8b21587b-5c30-43f5-b7d2-00005b41f0ad",
+              null,
+              null
+            ],
+            [
+              "7d5a5f86-b45f-4ec3-9e9b-dae2266a65fa",
+              4,
+              null
+            ],
+            [
+              "8069f76c-ff6c-4ed4-bf69-0608a83489bb",
+              4,
+              null
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "label": "原提交迟到。首次核对404，页面自动查回原号",
+      "data": {
+        "delayed": {
+          "request_id": "a2e15680-d864-4425-ae68-0012df3b20f4",
+          "before_image_id": 1,
+          "after_image_id": 2,
+          "model_id": 1
+        },
+        "early": 404,
+        "late": {
+          "http": 202,
+          "request": "a2e15680-d864-4425-ae68-0012df3b20f4",
+          "result": 7,
+          "status": "PROCESSING"
+        },
+        "result": 4,
+        "clientPosts": 1,
+        "db": {
+          "tasks": 3,
+          "history": 1,
+          "failed": 2,
+          "jobs": 2,
+          "bindings": [
+            [
+              "45ac1079-5441-4865-b91f-cc185b659e5e",
+              null,
+              null
+            ],
+            [
+              "ef7307d9-50a6-4c89-bc9d-467bb6dc86d6",
+              null,
+              null
+            ],
+            [
+              "9bbaed5b-6040-4ee3-843a-87687083ddec",
+              null,
+              null
+            ],
+            [
+              "8b21587b-5c30-43f5-b7d2-00005b41f0ad",
+              null,
+              null
+            ],
+            [
+              "7d5a5f86-b45f-4ec3-9e9b-dae2266a65fa",
+              4,
+              null
+            ],
+            [
+              "8069f76c-ff6c-4ed4-bf69-0608a83489bb",
+              4,
+              null
+            ],
+            [
+              "a2e15680-d864-4425-ae68-0012df3b20f4",
+              4,
+              null
+            ]
+          ]
+        }
+      }
+    }
+  ],
+  "network": [
+    [
+      "submit",
+      "GET",
+      "/api/change-results/45ac1079-5441-4865-b91f-cc185b659e5e",
+      202
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/change-results/45ac1079-5441-4865-b91f-cc185b659e5e",
+      422
+    ],
+    [
+      "submit",
+      "POST",
+      "/api/change-results/45ac1079-5441-4865-b91f-cc185b659e5e/retry",
+      202
+    ],
+    [
+      "history",
+      "GET",
+      "/api/change-results/history/unified",
+      200
+    ],
+    [
+      "history",
+      "POST",
+      "/api/change-results/history/delete-preview",
+      200
+    ],
+    [
+      "history",
+      "POST",
+      "/api/change-results/history/delete-confirm",
+      200
+    ],
+    [
+      "history",
+      "GET",
+      "/api/change-results/history/unified",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/change-results/ef7307d9-50a6-4c89-bc9d-467bb6dc86d6",
+      410
+    ],
+    [
+      "submit",
+      "POST",
+      "/api/change-results",
+      422
+    ],
+    [
+      "submit",
+      "POST",
+      "/api/change-results",
+      202
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/change-results/7d5a5f86-b45f-4ec3-9e9b-dae2266a65fa",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/change-results/7d5a5f86-b45f-4ec3-9e9b-dae2266a65fa/artifacts/visualization.png",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/change-results/7d5a5f86-b45f-4ec3-9e9b-dae2266a65fa/artifacts/legend.json",
+      200
+    ],
+    [
+      "submit",
+      "POST",
+      "/api/change-results",
+      409
+    ],
+    [
+      "submit",
+      "POST",
+      "/api/change-results",
+      202
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/change-results/8069f76c-ff6c-4ed4-bf69-0608a83489bb",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/change-results/8069f76c-ff6c-4ed4-bf69-0608a83489bb/artifacts/visualization.png",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/change-results/8069f76c-ff6c-4ed4-bf69-0608a83489bb/artifacts/legend.json",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/change-results/a2e15680-d864-4425-ae68-0012df3b20f4",
+      404
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/change-results/a2e15680-d864-4425-ae68-0012df3b20f4",
+      200
+    ]
+  ],
+  "errors": []
+}
