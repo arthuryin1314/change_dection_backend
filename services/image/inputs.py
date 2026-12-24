@@ -10,11 +10,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.image import records
 from models.images import Image
-from services.image.errors import WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError
+from services.image.errors import (
+    IMAGE_FILE_UNAVAILABLE_MESSAGE, IMAGE_NOT_FOUND_MESSAGE,
+    WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError,
+)
 from utils.content_hash import ContentChangedError, FileIdentity, resolve_stable_content_sha256
 
 
-_CHANGED = "影像或边界已更新，请重新提交"
+_CHANGED = "影像或边界已更新，请核对最新资料后重新提交任务"
 
 
 @dataclass(frozen=True)
@@ -54,7 +57,7 @@ def _optional_identity(path: Path | None) -> FileIdentity | None:
 
 def _prepare_input(image_id: int, version: _ImageVersion, include_mask: bool) -> PreparedInput:
     if not version.path:
-        raise WorkflowInputError("影像源文件不存在或不可访问")
+        raise WorkflowInputError(IMAGE_FILE_UNAVAILABLE_MESSAGE)
     try:
         path = Path(version.path).resolve(strict=True)
         mask_path = path.with_name(path.name + ".msk") if include_mask else None
@@ -73,7 +76,7 @@ def _prepare_input(image_id: int, version: _ImageVersion, include_mask: bool) ->
     except ContentChangedError as exc:
         raise WorkflowConflictError(_CHANGED) from exc
     except OSError as exc:
-        raise WorkflowInputError("影像源文件不存在或不可访问") from exc
+        raise WorkflowInputError(IMAGE_FILE_UNAVAILABLE_MESSAGE) from exc
     return PreparedInput(image_id, path, sha256, mask_sha256, version, raster_identity, mask_path, mask_identity)
 
 
@@ -85,7 +88,7 @@ async def prepare_inputs(
     for image_id in image_ids:
         image = await records.get_image_by_id(db, image_id, user_id)
         if image is None:
-            raise WorkflowNotFoundError("影像不存在")
+            raise WorkflowNotFoundError(IMAGE_NOT_FOUND_MESSAGE)
         versions.append((image_id, _ImageVersion.from_image(image)))
     await db.rollback()
     return tuple([
@@ -102,7 +105,7 @@ async def lock_inputs(
     for image_id in sorted({source.image_id for source in prepared}):
         image = await records.get_image_by_id(db, image_id, user_id, lock=True)
         if image is None:
-            raise WorkflowNotFoundError("影像不存在")
+            raise WorkflowNotFoundError(IMAGE_NOT_FOUND_MESSAGE)
         images[image_id] = image
     for source in prepared:
         version = _ImageVersion.from_image(images[source.image_id])

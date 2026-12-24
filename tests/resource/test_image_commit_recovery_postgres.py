@@ -191,7 +191,7 @@ def test_delete_rejects_an_outside_path_in_any_boundary_record(account_database,
             db.add(BoundaryFile(image_id=image_id, shp_path=str(outside)))
 
         async with sessions() as db:
-            with pytest.raises(WorkflowInputError, match="影像资产路径不在 uploads 目录内"):
+            with pytest.raises(WorkflowInputError, match="影像文件的存放位置异常"):
                 await lifecycle.delete_image(db, user_id, image_id)
 
         async with sessions() as db:
@@ -686,7 +686,7 @@ def test_superseded_upload_cannot_reapply_an_older_tiff(
         await recovery.recover_cleanup_operations(sessions)
         await recovery.recover_cleanup_operations(sessions)
         async with sessions() as db:
-            with pytest.raises(WorkflowConflictError, match="找不到上次上传生成的影像记录"):
+            with pytest.raises(WorkflowConflictError, match="未找到上次上传生成的影像记录"):
                 await complete_first_upload(db)
 
         recovered = upload_sessions.load_session(upload_id)

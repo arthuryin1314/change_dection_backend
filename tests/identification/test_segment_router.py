@@ -18,6 +18,7 @@ from router.identification import segment
 from services.identification.errors import IdentificationConflictError, IdentificationInvalidError, IdentificationNotFoundError
 from utils.gis.classification_storage import RasterGrid, write_classification_result
 from utils.security.get_user_by_token import get_current_user
+from utils.web.exception_handler import register_exception_handlers
 
 
 pytestmark = pytest.mark.http
@@ -80,7 +81,7 @@ def test_segment_maps_queued_raster_read_failure_to_500(queued_result):
     queued_result.wait.return_value.classes_path.unlink()
     response = _make_client(queued_result).post("/api/segment", json=_payload())
     assert response.status_code == 500
-    assert response.json()["message"] == "服务器出现问题，请联系开发人员"
+    assert response.json()["message"] == "系统出现故障，请联系开发人员"
     assert response.json()["data"]["error_code"] == "INTERNAL_ERROR"
 
 
@@ -100,6 +101,7 @@ def test_segment_preserves_queue_submission_errors(error, status, detail):
 
 def test_segment_endpoint_rejects_invalid_classes():
     client = _make_client()
+    register_exception_handlers(client.app)
 
     response = client.post(
         "/api/segment",
@@ -115,7 +117,11 @@ def test_segment_endpoint_rejects_invalid_classes():
     )
 
     assert response.status_code == 422
-    assert "classes 中的类别 ID 必须在 0-5 之间" in response.text
+    assert response.json() == {
+        "code": 422,
+        "message": "地物类别编号 -1、6 超出范围，请选择编号为 0～5 的类别",
+        "data": {"error_code": "INVALID_FIELD", "field": "classes"},
+    }
 
 def test_segment_endpoint_requires_model_id():
     response = _make_client().post(

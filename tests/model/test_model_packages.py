@@ -44,6 +44,17 @@ def test_rejects_symlinks_duplicate_files_and_missing_manifest():
             parse_model_package(stream)
 
 
+def test_package_validation_names_unsupported_directories_as_plain_text():
+    archive = package_bytes(extra={"__pycache__/adapter.py": b"ignored"})
+
+    with pytest.raises(InvalidModelPackage) as rejected:
+        parse_model_package(BytesIO(archive))
+
+    assert str(rejected.value) == (
+        "请移除 ZIP 中的 .git、__pycache__、.venv、node_modules、logs、datasets 或 training 目录后重新打包上传。"
+    )
+
+
 @pytest.mark.parametrize("field,value", [
     ("inputs", 2), ("inputs", True), ("entrypoint", "../outside:Adapter"),
     ("weights", ["../outside.pth"]), ("configs", ["C:/config.json"]),
@@ -54,6 +65,14 @@ def test_rejects_symlinks_duplicate_files_and_missing_manifest():
 def test_rejects_invalid_inference_contract(field, value):
     with pytest.raises(InvalidModelPackage):
         parse_model_package(BytesIO(package_bytes(valid_manifest(**{field: value}))))
+
+
+@pytest.mark.parametrize("value", ["1", 3])
+def test_manifest_reports_the_expected_input_count_without_echoing_the_rejected_value(value):
+    with pytest.raises(InvalidModelPackage) as rejected:
+        parse_model_package(BytesIO(package_bytes(valid_manifest(inputs=value))))
+
+    assert str(rejected.value) == "manifest.yml 中的 inputs 必须是整数 1 或 2，请勿加引号。"
 
 
 def test_allows_explicit_channel_mapping_and_two_input_models():

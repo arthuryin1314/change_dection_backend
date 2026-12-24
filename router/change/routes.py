@@ -29,6 +29,7 @@ from utils.web.response import api_response
 
 
 router = APIRouter(prefix="/api/change-results", tags=["change-results"])
+_SUBMISSION_ACCEPTED_MESSAGE = "变化分析任务已受理"
 
 
 def _http_error(exc: ChangeResultError) -> HTTPException:
@@ -154,7 +155,7 @@ async def create_change_result(
         raise_http_error(exc)
     except ChangeResultError as exc:
         return _error_response(exc)
-    return api_response(202, "变化分析任务已接收", data)
+    return api_response(202, _SUBMISSION_ACCEPTED_MESSAGE, data)
 
 
 @router.post("/{request_id}/retry")
@@ -171,7 +172,7 @@ async def retry_change_result(
         raise_http_error(exc)
     except ChangeResultError as exc:
         return _error_response(exc)
-    return api_response(202, "变化分析任务已接收", data)
+    return api_response(202, _SUBMISSION_ACCEPTED_MESSAGE, data)
 
 
 @router.get("/{request_id}")

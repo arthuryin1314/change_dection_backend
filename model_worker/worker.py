@@ -37,7 +37,7 @@ class BuildWorker:
                 await run_blocking(materialize_assets, self.store, version, workspace)
                 digest, logs = await run_blocking(self.runtime.prepare, manifest, version.dependency_sha256, pinned)
                 if pinned is not None and digest != pinned:
-                    raise RuntimeFailure("IMAGE_CHANGED", "同一版本重试禁止更换运行环境镜像")
+                    raise RuntimeFailure("IMAGE_CHANGED", "同一版本重新验证时，平台使用的运行镜像与上次不一致，验证已停止。请联系开发人员。")
                 await builds.begin_validation(db, version, attempt, digest, logs)
                 if self.gpu_pool is None:
                     result, logs = await run_blocking(self.runtime.validate, manifest, digest, workspace, name)
@@ -62,7 +62,7 @@ class BuildWorker:
             except (Exception, asyncio.CancelledError) as error:
                 cancelled = isinstance(error, asyncio.CancelledError)
                 if cancelled:
-                    error = RuntimeFailure("WORKER_INTERRUPTED", "Worker 已停止，验证未发布")
+                    error = RuntimeFailure("WORKER_INTERRUPTED", "验证服务已停止，本次验证结果未发布。请联系开发人员，恢复后可用原包重新验证。")
                 unpublished = await builds.reload_unpublished_build(db, attempt_id)
                 if unpublished is None:
                     if cancelled:

@@ -102,7 +102,7 @@ async def begin_upload(
         )
     except WorkflowError as exc:
         _raise_http_error(exc)
-    return success_response(message="上传会话已就绪", data=_session_data(session))
+    return success_response(message="已准备好，可以开始或继续上传影像", data=_session_data(session))
 
 
 @router.put(
@@ -125,7 +125,7 @@ async def upload_chunk_part(
         )
     except (WorkflowError, UploadIdError) as exc:
         _raise_http_error(exc)
-    return success_response(message="分片上传成功", data=_session_data(session))
+    return success_response(message="这部分影像数据已上传", data=_session_data(session))
 
 
 @router.post("", response_model=ImageRecordResponse, summary="创建影像")
@@ -169,7 +169,7 @@ async def query_images(
         total_pages=(total + page_size - 1) // page_size,
     )
     return success_response(
-        message="获取成功",
+        message="已获取影像列表",
         data=data.model_dump(mode="json", by_alias=True),
     )
 
@@ -212,7 +212,7 @@ async def get_image(
         image = await lifecycle.get_image(db, current_user.id, image_id, expected_sha256)
     except (WorkflowNotFoundError, WorkflowConflictError) as exc:
         _raise_http_error(exc)
-    return success_response(message="获取成功", data=_image_data(image))
+    return success_response(message="已获取影像资料", data=_image_data(image))
 
 
 @router.delete("/delete/{image_id}", summary="删除影像")
@@ -226,5 +226,5 @@ async def delete_image(
     except WorkflowError as exc:
         _raise_http_error(exc)
     if not deleted:
-        raise HTTPException(status_code=404, detail="影像不存在")
+        raise HTTPException(status_code=404, detail="未找到要删除的影像，请刷新影像列表核对")
     return success_response(message="影像删除成功", data={"id": image_id})

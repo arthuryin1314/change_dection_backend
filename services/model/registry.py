@@ -10,9 +10,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.model import builds, catalog
 from models.system_models import SystemModel, SystemModelVersion
-from schemas.model.contracts import MLModelUpdateRequest
+from schemas.model.contracts import MLModelUpdateRequest, describe_model_input
 from services.model.packages import ModelPackage, parse_model_package
 from services.model.storage import ModelAssetStore
+
+
+MODEL_NOT_FOUND_MESSAGE = "未找到该模型，请刷新模型仓库后核对"
+VERSION_NOT_FOUND_MESSAGE = "未找到该版本，请点“刷新状态”核对版本列表"
+_DUPLICATE_VERSION_MESSAGE = "版本号已存在，请将 manifest.yml 的 version 改为新版本号后重新打包上传"
 
 
 class ModelNotFound(LookupError):
@@ -35,7 +40,7 @@ class ModelDeletionBlocked(Exception):
 
 async def update_model_metadata(db: AsyncSession, model_id: int, metadata: MLModelUpdateRequest) -> None:
     if not await catalog.update_model_metadata(db, model_id, metadata):
-        raise ModelNotFound("模型不存在")
+        raise ModelNotFound(MODEL_NOT_FOUND_MESSAGE)
     await db.commit()
 
 
@@ -88,7 +93,7 @@ async def delete_registered_model(db: AsyncSession, model_id: int, store: ModelA
     try:
         model = await catalog.lock_system_model(db, model_id)
         if model is None:
-            raise ModelNotFound("模型不存在或已删除")
+            raise ModelNotFound("未找到该模型，可能已删除。请先刷新模型仓库核对，避免重复删除")
         versions = await catalog.list_model_versions(db, model_id, lock=True)
         await _check_model_deletion(db, versions, viewer_id)
         version_ids = [version.id for version in versions]
@@ -144,16 +149,16 @@ async def receive_model_version(
         else:
             model = await catalog.lock_system_model(db, model_id)
             if model is None:
-                raise ModelNotFound("模型不存在")
+                raise ModelNotFound("未找到要追加版本的模型，请刷新模型仓库后重新选择")
             if model.model_type != package.manifest.model_type:
-                raise ModelTypeMismatch("模型包类型与已有模型不一致")
+                raise ModelTypeMismatch("manifest.yml 中的 model_type 与所选模型不一致，请上传相同类型的模型包")
         if await catalog.has_model_version(db, model.id, package.manifest.version):
-            raise ModelConflict("该模型版本号已存在，请使用新版本号")
+            raise ModelConflict(_DUPLICATE_VERSION_MESSAGE)
         manifest = package.manifest
         version = SystemModelVersion(
             model_id=model.id, version=manifest.version, status="UPLOADING",
             framework=f"{manifest.framework.name} {manifest.framework.version}",
-            input_description=f"{'单幅' if manifest.inputs == 1 else '成对'} GeoTIFF；{len(manifest.input_bands)} 波段",
+            input_description=describe_model_input(len(manifest.input_bands), paired=manifest.inputs == 2),
             input_bands=manifest.input_bands, resource_requirements=manifest.resources.model_dump(),
             code_config_sha256=package.code_config_sha256, weight_sha256=package.weight_sha256,
             package_sha256=package.package_sha256, manifest_sha256=package.manifest_sha256,
@@ -193,7 +198,7 @@ async def receive_model_version(
             if storage_key is not None and not commit_started:
                 await asyncio.to_thread(store.remove, storage_key)
         if isinstance(exc, IntegrityError) and getattr(exc.orig, "sqlstate", None) == "23505":
-            raise ModelConflict("该模型版本号已存在，请使用新版本号") from exc
+            raise ModelConflict(_DUPLICATE_VERSION_MESSAGE) from exc
         raise
 
 
@@ -232,11 +237,11 @@ async def complete_model_validation(
 async def retry_model_validation(db: AsyncSession, model_id: int, version_id: int) -> str:
     version = await catalog.get_model_version(db, model_id, version_id, lock=True)
     if version is None:
-        raise ModelNotFound("模型版本不存在")
+        raise ModelNotFound(VERSION_NOT_FOUND_MESSAGE)
     if version.status not in ("BUILD_FAILED", "VALIDATION_FAILED") or version.package_sha256 is None:
-        raise ModelConflict("只有准备运行环境失败或验证失败的版本才能重新验证。请先刷新版本状态。")
+        raise ModelConflict("只有运行环境准备失败或验证失败的版本才能重新验证。请先点“刷新状态”核对。")
     if await builds.has_unfinished_attempt(db, version_id):
-        raise ModelConflict("上次验证的临时文件或运行环境尚未清理。请联系运维人员恢复后台服务，再重新验证。")
+        raise ModelConflict("上次验证的临时文件或运行环境尚未清理，无法重新验证。请联系开发人员。")
     version.status = "UPLOADING"
     await db.commit()
     return version.status
@@ -248,10 +253,10 @@ async def _lock_model_version(
     # Submission uses the same model-first order, so it resolves an entire version switch.
     model = await catalog.lock_system_model(db, model_id)
     if model is None:
-        raise ModelNotFound("模型不存在")
+        raise ModelNotFound(MODEL_NOT_FOUND_MESSAGE)
     version = await catalog.get_model_version(db, model_id, version_id, lock=True)
     if version is None:
-        raise ModelNotFound("模型版本不存在")
+        raise ModelNotFound(VERSION_NOT_FOUND_MESSAGE)
     return model, version
 
 

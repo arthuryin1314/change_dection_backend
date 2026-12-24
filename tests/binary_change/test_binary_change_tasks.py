@@ -294,7 +294,7 @@ def test_switch_production_while_v1_is_running_does_not_change_its_weights(infer
             assert raster.read(1)[0, 0] == pixel
     report = env.client.get(saved["report_url"])
     assert report.status_code == 200, report.text
-    assert "坐标信息无法用于面积计算" in PdfReader(BytesIO(report.content)).pages[0].extract_text()
+    assert "影像的坐标信息无法用于计算变化面积" in PdfReader(BytesIO(report.content)).pages[0].extract_text()
     history = env.client.get(f"{TASKS}/history").json()["data"]
     assert {item["task_id"] for item in history["items"]} == {first["task_id"], second["task_id"]}
     with env.connection.cursor() as cursor:
@@ -416,11 +416,12 @@ def test_binary_vector_requires_owner_and_completed_saved_raster(inference_env):
     for suffix in ("", "/preview", "/raster", "/report.pdf"):
         response = env.client.get(f"{TASKS}/{task_id}/result{suffix}")
         assert response.status_code == 409
-        assert response.json()["message"] == "二值变化检测结果文件缺失或损坏，请重新提交"
+        assert response.json()["message"] == "二值检测结果文件缺失或损坏。如需重新检测，请核对影像和模型后再提交"
     switch_owner(env)
     for file_format in ("gpkg", "shp"):
         response = env.client.get(vector_url, params={"format": file_format})
-        assert response.status_code == 404 and "任务不存在" in response.json()["message"]
+        assert response.status_code == 404
+        assert response.json()["message"] == "暂未找到这次二值检测任务，请稍后到“变化历史”核对，先不要重复提交"
 
 
 @pytest.mark.parametrize("changed_label", [1, 0])
@@ -794,7 +795,7 @@ def test_no_common_valid_pixels_reports_reselection_without_success_history(infe
     failed = status(env, task_id)
     assert failed["status"] == "FAILED"
     assert failed["failure"]["code"] == "NO_COMMON_VALID_PIXELS"
-    assert "重新选择" in failed["failure"]["message"]
+    assert failed["failure"]["message"] == "两张影像有重叠，但重叠处没有共同有效像素。请选择重叠处都有有效数据的影像"
     assert env.client.get(f"{TASKS}/history").json()["data"]["total"] == 0
     assert env.client.delete(f'/api/models/{model["model_id"]}').status_code == 200
     assert status(env, task_id)["failure"] == failed["failure"]
@@ -839,7 +840,7 @@ def test_binary_alignment_diagnostic_survives_worker_cleanup_without_reaching_ta
     with monkeypatch.context() as patch:
         patch.setattr(subprocess, "run", docker)
         assert asyncio.run(consumer(env, runtime).run_once())
-    public_failure = {"code": code, "message": "两期影像无法正确对齐，请联系开发人员"}
+    public_failure = {"code": code, "message": "所选模型未能正确对齐两期影像，请换用其他可用的二值检测模型"}
     expected = {"source": "after", "checks": ["crs", "shape"]} if checks == ["crs", "shape"] else None
     with env.connection.cursor() as cursor:
         cursor.execute("SELECT id, failure FROM inference_jobs WHERE binary_result_id=%s", (task_id,))
@@ -879,9 +880,9 @@ def test_binary_status_explains_unavailable_deployment_while_protecting_old_mess
         cursor.execute("UPDATE inference_jobs SET failure=%s WHERE binary_result_id=%s",
                        (Json({"code": code, "message": "旧版内部镜像及批准项标识"}), task_id))
     message = {
-        "ENVIRONMENT_NOT_APPROVED": "当前服务器无法运行所选模型，请联系开发人员",
-        "IMAGE_MISSING": "所选模型暂时无法运行，请联系开发人员",
-        "IMAGE_CHANGED": "所选模型的运行环境已变化，请联系开发人员",
+        "ENVIRONMENT_NOT_APPROVED": "平台没有匹配的可用运行环境，所选模型无法运行。请联系开发人员",
+        "IMAGE_MISSING": "所选模型的运行环境不可用，请联系开发人员",
+        "IMAGE_CHANGED": "所选模型的运行环境已变化，暂时无法检测。请联系开发人员",
     }[code]
     assert failure == status(env, task_id)["failure"] == {"code": code, "message": message}
 

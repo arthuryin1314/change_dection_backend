@@ -11,7 +11,7 @@ from schemas.change.status import FAILED, PROCESSING, SUCCEEDED
 from services.change.errors import ChangeResultError
 from services.inference.errors import FAILURE_MESSAGES, inference_failure_message
 from schemas.model.classification import ordered_class_definitions
-from utils.web.errors import INTERNAL_ERROR_MESSAGE
+from utils.web.errors import CLASSIFICATION_AREA_ERROR_MESSAGE, INTERNAL_ERROR_MESSAGE
 
 
 def format_timestamp(value):
@@ -23,7 +23,7 @@ def _normalize_snapshot(snapshot):
         return snapshot
     normalized = dict(snapshot)
     if snapshot.get("area_failure_detail") is not None:
-        normalized["area_failure_detail"] = INTERNAL_ERROR_MESSAGE
+        normalized["area_failure_detail"] = CLASSIFICATION_AREA_ERROR_MESSAGE
     source = snapshot.get("source")
     if not isinstance(source, dict):
         return normalized
@@ -190,7 +190,7 @@ async def get_current_submission(
         await expire_result(db, row, now=now)
         binding, row = await crud_results.get_request_submission(db, request_id, user_id, refresh=True)
     if row is None:
-        raise ChangeResultError(404, "变化分析结果不存在")
+        raise ChangeResultError(404, "暂未找到这次变化分析的结果，请核对任务状态，先不要重复提交")
     await db.commit()
     return binding, row
 
@@ -259,7 +259,7 @@ def _serialize_failure(errors: dict | None, periods: dict) -> dict:
             detail = progress["failure"]
             failure.update(status=progress["task_status"], reason=f"{detail['code']}: {detail['message']}")
         elif period in legacy:
-            failure.update(status=FAILED, reason="识别执行失败，请查看任务详情")
+            failure.update(status=FAILED, reason="其中一期地物识别失败，无法继续对比，请查看任务详情")
         failures[period] = failure
     data["periods"] = failures
     return data
@@ -323,7 +323,7 @@ async def get_history(db: AsyncSession, result_id: int, user_id: int) -> dict:
     if _history_result_status(row) == "INCOMPLETE":
         raise ChangeResultError(
             409,
-            "变化历史结果数据不完整",
+            "这条变化历史的数据不完整，请联系开发人员",
             {"result_id": result_id, "status": "INCOMPLETE"},
         )
     data = serialize_result(row, row.request_id)
@@ -342,14 +342,14 @@ async def get_downloadable_history(db: AsyncSession, result_id: int, user_id: in
 async def get_downloadable_result(db: AsyncSession, request_id: str, user_id: int) -> ChangeResult:
     row = await crud_results.get_by_request(db, request_id, user_id)
     if row is None or row.status != SUCCEEDED:
-        raise ChangeResultError(404, "变化结果不存在或尚未完成")
+        raise ChangeResultError(404, "暂未找到已完成的变化结果，请先查看检测进度或到“变化历史”核对")
     return row
 
 
 async def get_artifact_metadata(db: AsyncSession, request_id: str, user_id: int) -> dict | None:
     row = await crud_results.get_by_request(db, request_id, user_id)
     if row is None:
-        raise ChangeResultError(404, "变化结果不存在")
+        raise ChangeResultError(404, "未找到这次变化结果，请到“变化历史”核对")
     if row.status != SUCCEEDED:
         raise ChangeResultError(409, "制图成果尚不可用，请查看任务进度", {
             "error_code": "RESULT_NOT_READY", "status": row.status, "request_id": request_id,

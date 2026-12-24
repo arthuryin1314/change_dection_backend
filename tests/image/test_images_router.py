@@ -203,7 +203,7 @@ def test_get_image_returns_404_when_the_record_is_missing():
         response = client.get("/api/images/999")
 
     assert response.status_code == 404
-    assert response.json()["message"] == "影像不存在"
+    assert response.json()["message"] == "未找到所选影像，请刷新影像列表后重新选择"
 
 
 def test_delete_image_keeps_contract_through_lifecycle_owner():
@@ -471,8 +471,8 @@ def test_invalid_capture_date_does_not_preempt_upload_recovery(
 
 
 @pytest.mark.parametrize("operation,message_start", [
-    ("edit:1", "这次上传已用于其他操作"),
-    ("create", "找不到上次上传生成的影像记录"),
+    ("edit:1", "此次上传已用于其他操作"),
+    ("create", "未找到上次上传生成的影像记录"),
 ])
 def test_upload_conflicts_offer_a_check_without_marking_saved_result_unconfirmed(
     tmp_path, monkeypatch, operation, message_start,
@@ -534,9 +534,9 @@ def test_edit_image_accepts_metadata_without_a_new_tif():
 
 
 @pytest.mark.parametrize("image_exists,upload_id,expected_status,expected_detail", [
-    (False, "../outside", 404, "影像不存在"),
-    (True, "../outside", 422, "上传编号无效，请重新选择影像文件"),
-    (True, "   ", 422, "上传编号无效，请重新选择影像文件"),
+    (False, "../outside", 404, "未找到要编辑的影像，请刷新影像列表核对"),
+    (True, "../outside", 422, "无法识别这次上传，请重新选择影像文件"),
+    (True, "   ", 422, "无法识别这次上传，请重新选择影像文件"),
     (True, "", 200, None),
 ])
 def test_edit_upload_id_preserves_missing_image_priority_and_optional_value(
@@ -723,7 +723,7 @@ def test_unknown_workflow_errors_do_not_leak_internal_details():
         ])
 
     assert response.status_code == 500
-    assert response.json()["message"] == "服务器出现问题，请联系开发人员"
+    assert response.json()["message"] == "系统出现故障，请联系开发人员"
     assert "secret" not in response.text
 
 

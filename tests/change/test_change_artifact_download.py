@@ -172,7 +172,11 @@ def test_zip_write_failure_removes_partial_archive_without_touching_sources(down
     with TestClient(app, raise_server_exceptions=False) as client:
         response = client.get(url)
     assert response.status_code == 500
-    assert response.json()["message"] == "服务器出现问题，请联系开发人员"
+    assert response.json()["message"] == "系统无法将变化结果打包为 ZIP，请联系开发人员"
+    assert response.json()["data"]["error_code"] == "INTERNAL_ERROR"
+    assert response.json()["data"]["reason_code"] == "CHANGE_ZIP_INTERNAL_ERROR"
+    assert response.json()["data"]["trace_id"]
+    assert str(directory.parent) not in response.text
     assert response.json()["data"]["status"] == "SUCCEEDED"
     assert list(directory.parent.iterdir()) == [directory]
     assert _artifact_contents(directory) == originals

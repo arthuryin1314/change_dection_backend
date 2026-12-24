@@ -20,6 +20,9 @@ from utils.gis.classification_result_lock import classification_result_lock
 from utils.gis.classification_storage import saved_raster_grid
 
 
+_MISSING_REPORT_ITEMS = "报告所需资料不全，请关闭预览核对原检测结果"
+
+
 class ReportError(Exception):
     def __init__(self, http_status, message, missing_items=None, **data):
         super().__init__(message)
@@ -70,14 +73,14 @@ def _load_transition_artifact(row):
         return None
     snapshot = getattr(row, "transition_snapshot", None)
     if not isinstance(snapshot, dict):
-        raise ReportError(409, "报告所需资源缺失", [{"resource": "transition_artifact"}])
+        raise ReportError(409, _MISSING_REPORT_ITEMS, [{"resource": "transition_artifact"}])
     try:
         image_path = resolve_saved_artifact(row.id, metadata, "visualization_png")
         legend_path = resolve_saved_artifact(row.id, metadata, "legend")
         legend = read_artifact_legend(legend_path)
         image = _read_artifact_image(image_path)
     except (ChangeResultError, OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
-        raise ReportError(409, "报告所需资源缺失", [{"resource": "transition_artifact"}]) from exc
+        raise ReportError(409, _MISSING_REPORT_ITEMS, [{"resource": "transition_artifact"}]) from exc
     return image, legend, snapshot
 
 
@@ -109,10 +112,10 @@ async def build_change_report(db, result_id, user_id, unit):
     if row is None:
         raise ReportError(404, "历史记录不存在或无权访问", error_code="NOT_FOUND")
     if row.status != SUCCEEDED or row.matrix_m2 is None or row.calculated_at is None:
-        raise ReportError(409, "历史结果数据不完整", error_code="RESULT_INCOMPLETE", status="INCOMPLETE")
+        raise ReportError(409, "历史结果数据不完整，无法生成报告。请联系开发人员", error_code="RESULT_INCOMPLETE", status="INCOMPLETE")
     # Preserve the order of history lookup errors and invalid report units.
     if unit not in REPORT_UNITS:
-        raise ReportError(422, "面积单位无效", error_code="INVALID_FIELD", field="unit")
+        raise ReportError(422, "请选择平方米、公顷或平方千米作为面积单位", error_code="INVALID_FIELD", field="unit")
     periods = {}
     missing = []
     for name in ("before", "after"):
@@ -123,8 +126,8 @@ async def build_change_report(db, result_id, user_id, unit):
             periods[name] = period
     if missing:
         if all(item["resource"] == "area" for item in missing):
-            raise ReportError(409, "单期面积未保存或不完整", missing)
-        raise ReportError(409, "报告所需资源缺失", missing)
+            raise ReportError(409, "单期面积统计未保存或不完整，无法生成报告。请核对两期的面积统计", missing)
+        raise ReportError(409, _MISSING_REPORT_ITEMS, missing)
 
     def render():
         transition_artifact = _load_transition_artifact(row)
@@ -141,7 +144,7 @@ async def build_change_report(db, result_id, user_id, unit):
             "transition_png": None,
             "transition_legend": None,
             "transition_snapshot": None,
-            "legacy_transition_note": "未保存多值转移结果；以下仅显示历史矩阵。",
+            "legacy_transition_note": "这条历史记录未保存地物类别变化图，以下仅显示已保存的变化面积矩阵。",
         }
         if transition_artifact is not None:
             report["transition_png"], report["transition_legend"], report["transition_snapshot"] = transition_artifact
@@ -162,7 +165,7 @@ async def build_change_report(db, result_id, user_id, unit):
                     )
             except TimeoutError as exc:
                 raise ReportError(
-                    409, "暂时无法读取分类图，报告还没生成。请稍后重试。",
+                    409, "分类图暂时打不开，报告尚未生成。请稍后点“重试”。",
                     error_code="RESOURCE_BUSY", status=SUCCEEDED, retryable=True, auto_retry=False, actions=["retry"],
                 ) from exc
             except (OSError, RasterioError, ValueError):
@@ -180,7 +183,7 @@ async def build_change_report(db, result_id, user_id, unit):
                 "size": f"{classification.raster_width} × {classification.raster_height}",
             }
         if missing:
-            raise ReportError(409, "报告所需资源缺失", missing)
+            raise ReportError(409, _MISSING_REPORT_ITEMS, missing)
         report["before_area"] = periods["before"][3]
         report["after_area"] = periods["after"][3]
         report["model"] = ((periods["before"][0].get("source") or {}).get("model") or {}).get("name")

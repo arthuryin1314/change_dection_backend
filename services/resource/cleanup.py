@@ -134,10 +134,10 @@ def prepare_cleanup(
     )
 
 
-async def _new_locked_operation_id(db: AsyncSession, asset_name: str) -> str:
+async def _new_locked_operation_id(db: AsyncSession, message: str) -> str:
     operation_id = uuid4().hex
     if not await try_asset_record_lock(db, operation_id):
-        raise WorkflowConflictError(f"{asset_name}资产正在处理")
+        raise WorkflowConflictError(message)
     return operation_id
 
 
@@ -152,7 +152,7 @@ async def prepare_locked_cleanup(
     expected_boundary_paths: list[str],
 ) -> str:
     """Protect the cleanup record until the caller's transaction ends."""
-    operation_id = await _new_locked_operation_id(db, "影像")
+    operation_id = await _new_locked_operation_id(db, "系统正在处理这张影像的文件，请稍后再试")
     return await asyncio.to_thread(
         prepare_cleanup,
         kind, user_id, image_ids, image_paths, boundary_paths, layer_names,
@@ -166,7 +166,7 @@ async def prepare_account_cleanup(
     identification_result_ids: tuple[str, ...], comparison_result_ids: tuple[int, ...],
     binary_result_ids: tuple[str, ...],
 ) -> str:
-    operation_id = await _new_locked_operation_id(db, "账号")
+    operation_id = await _new_locked_operation_id(db, "系统正在处理这个账号的相关文件，请稍后再注销")
     return await asyncio.to_thread(
         _prepare_operation, "user_image_delete", user_id, operation_id=operation_id,
         image_paths=image_paths, boundary_paths=boundary_paths, layer_names=layer_names,
@@ -179,7 +179,7 @@ async def prepare_history_cleanup(
     db: AsyncSession, user_id: int, *, identification_result_ids: tuple[str, ...] = (),
     comparison_result_ids: tuple[int, ...] = (), binary_result_ids: tuple[str, ...] = (),
 ) -> str:
-    operation_id = await _new_locked_operation_id(db, "历史")
+    operation_id = await _new_locked_operation_id(db, "系统正在处理这些历史记录的文件，请稍后再删除")
     return await asyncio.to_thread(
         _prepare_operation, "history_delete", user_id, operation_id=operation_id,
         identification_result_ids=identification_result_ids,
@@ -249,7 +249,7 @@ def cleanup_failed_file_write(
 
 def validate_permanent_asset_paths(paths: list[str]) -> None:
     if any(not _is_permanent_asset_path(Path(path)) for path in paths):
-        raise WorkflowInputError("影像资产路径不在 uploads 目录内")
+        raise WorkflowInputError("影像文件的存放位置异常，系统无法处理该文件。请联系开发人员")
 
 
 def _result_directories(operation: dict):

@@ -27,7 +27,7 @@ async def resolve_binary_production(db: AsyncSession, model_id: int) -> dict:
     # Switch, offline and deletion all lock the logical model first.
     model, version = await lock_model_and_get_version(db, model_id)
     if model is None:
-        raise BinaryTaskError(404, "模型不存在")
+        raise BinaryTaskError(404, "未找到所选模型，请重新选择检测模型")
     if (
         model.model_type != "change-detection"
         or version is None
@@ -37,7 +37,7 @@ async def resolve_binary_production(db: AsyncSession, model_id: int) -> dict:
         or version.storage_key is None
         or version.manifest is None
     ):
-        raise BinaryTaskError(422, "这个模型暂时不能用于二值变化检测。请换一个模型，或联系管理员。")
+        raise BinaryTaskError(422, "这个模型不能用于二值变化检测，请换一个可用的检测模型。")
     manifest = ModelManifest.model_validate(version.manifest)
     return {
         "id": model.id,
@@ -64,7 +64,7 @@ async def get_reusable_artifact(row: BinaryChangeResult) -> BinaryArtifactMetada
 async def get_task(db: AsyncSession, user_id: int, task_id: str) -> tuple[BinaryChangeResult, InferenceJob]:
     task = await task_crud.get_for_owner(db, user_id, task_id)
     if task is None:
-        raise BinaryTaskError(404, "二值变化检测任务不存在")
+        raise BinaryTaskError(404, "暂未找到这次二值检测任务，请稍后到“变化历史”核对，先不要重复提交")
     return task
 
 
@@ -104,7 +104,7 @@ async def submit_binary_task(
     try:
         prepared = await prepare_inputs(db, user_id, (before_image_id, after_image_id), include_mask=True)
         if await get_user_by_id(db, user_id, lock=True) is None:
-            raise BinaryTaskError(404, "用户不存在")
+            raise BinaryTaskError(404, "未找到当前账号，请重新登录")
         images = await lock_inputs(db, user_id, prepared)
     except WorkflowNotFoundError as exc:
         raise BinaryTaskError(404, str(exc)) from exc

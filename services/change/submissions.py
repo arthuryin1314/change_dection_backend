@@ -163,7 +163,7 @@ async def claim_submission(
         if row is not None:
             break
     else:
-        raise ChangeResultError(409, "变化分析状态已更新，请重新提交")
+        raise ChangeResultError(409, "变化分析状态已更新，本次提交未完成，请核对后重新提交")
 
     binding = await crud_results.try_insert_request_binding(
         db,
@@ -263,7 +263,7 @@ async def _lock_and_replay_submission(
     if before_preparation and not await crud_results.has_request_record(db, request_id, user_id):
         return None
     if await get_user_by_id(db, user_id, lock=True) is None:
-        raise ChangeResultError(404, "用户不存在")
+        raise ChangeResultError(404, "未找到当前账号，无法提交检测任务，请重新登录")
     bound = await crud_results.get_bound_submission(db, request_id, user_id, lock=True)
     if bound is None:
         if await crud_results.has_merged_request(db, request_id, user_id):
@@ -329,7 +329,7 @@ async def retry_change_result(
     if new_request_id == original_request_id:
         raise ChangeResultError(
             409,
-            "这次重试未提交成功。请核对当前影像和模型后重新检测，仍失败时请联系开发人员。",
+            "系统未能提交这次重试，请联系开发人员。",
             {"request_id": original_request_id, "error_code": REQUEST_ID_CONFLICT},
         )
     try:
@@ -342,7 +342,7 @@ async def retry_change_result(
         _, row = await get_current_submission(db, original_request_id, user_id)
         if row.status != FAILED:
             raise ChangeResultError(
-                409, "只有失败的变化分析可以重试",
+                409, "只有失败的变化分析任务才能重试，请先查看原任务的状态",
                 {"request_id": original_request_id, "error_code": CHANGE_RESULT_NOT_RETRYABLE},
             )
         submitted = dict(row.submitted_inputs)

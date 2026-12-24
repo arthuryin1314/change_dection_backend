@@ -58,7 +58,7 @@ def _validated_artifact_path(
         else:
             read_artifact_legend(path)
     except (OSError, RasterioError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
-        raise ChangeResultError(404, "已保存的成果文件无法打开，请查看原任务结果", {
+        raise ChangeResultError(404, "系统无法读取已保存的成果文件，请联系开发人员", {
             "error_code": "ARTIFACT_UNAVAILABLE", "status": SUCCEEDED, "result_id": result_id,
             "missing_items": [ARTIFACT_FILES[kind][0]], "actions": ["check_result"],
         }) from exc
@@ -99,6 +99,7 @@ async def create_zip(db: AsyncSession, row) -> GeneratedDownload:
     except OSError as exc:
         raise ChangeResultError(500, "变化结果 ZIP 打包失败", {
             "status": SUCCEEDED, "result_id": result_id, "actions": ["check_result"],
+            "reason_code": "CHANGE_ZIP_INTERNAL_ERROR",
         }) from exc
 
 
@@ -148,7 +149,7 @@ async def export_vector(
     if row is None:
         raise ChangeResultError(404, "变化结果不存在或无权访问")
 
-    missing_raster = "找不到生成矢量文件所需的变化图。请先查看原对比结果中的变化图。"
+    missing_raster = "找不到导出矢量所需的变化图。请在原对比结果中核对是否保存了变化图。"
     metadata = row.artifact_metadata
     grid = saved_raster_grid(row)
     await db.rollback()
@@ -179,4 +180,4 @@ async def export_vector(
         raise
     except Exception as exc:
         logger.exception("分类对比矢量导出失败 result=%s", result_id)
-        raise ChangeResultError(422, "这次没有导出矢量文件。请稍后再试，仍失败时请联系开发人员。") from exc
+        raise ChangeResultError(422, "矢量文件导出失败，请稍后再点“导出矢量”。如果仍无法导出，请联系开发人员。") from exc

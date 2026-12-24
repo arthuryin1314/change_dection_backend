@@ -114,7 +114,7 @@ def test_aligned_rgba_preserves_valid_rgb_when_nodata_shadows_alpha(tmp_path):
 
 
 @pytest.mark.parametrize(("case", "failure", "message", "diagnostic"), [
-    ("disjoint", NoSpatialOverlapError, "覆盖外框没有重叠", None),
+    ("disjoint", NoSpatialOverlapError, "两张影像没有重叠区域", None),
     ("empty", NoCommonValidPixelsError, "没有共同有效像素", None),
     ("shifted", AlignmentValidationError, "仿射变换", ("before", ("transform",))),
     ("wrong_shape", AlignmentValidationError, "行列数", ("after", ("shape",))),

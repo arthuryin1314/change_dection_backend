@@ -470,7 +470,7 @@ async def run_change_orchestration(result_id: int, user_id: int, owner: str) -> 
             user_id,
             owner,
             error_code=CHANGE_RESULT_INTERRUPTED,
-            message="服务关闭，变化分析可重新提交",
+            message="系统服务停止，变化分析已中断。服务恢复后可重试原任务",
             error_data={"retryable": True},
             http_status=409,
         )
@@ -481,7 +481,7 @@ async def run_change_orchestration(result_id: int, user_id: int, owner: str) -> 
             user_id,
             owner,
             error_code=IDENTIFICATION_EXECUTION_FAILED,
-            message="识别执行失败",
+            message="地物识别失败，无法继续对比，请查看两期分类进度中的失败信息",
             error_data={
                 "periods": {
                     exc.period: {
@@ -500,7 +500,7 @@ async def run_change_orchestration(result_id: int, user_id: int, owner: str) -> 
             user_id,
             owner,
             error_code=INPUT_VERSION_UNAVAILABLE,
-            message="任务提交时的输入版本已不可用",
+            message="提交任务时使用的数据版本已不可用。请重新选择影像和可用模型，开始新的检测",
             error_data={"retryable": False},
             http_status=409,
         )

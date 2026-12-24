@@ -71,7 +71,7 @@ async def upload_model(request: Request, db: Database, store: Annotated[ModelAss
         version = await registry.receive_uploaded_model(
             db, upload.file.file, store, model_id=upload.model_id, metadata=upload.metadata,
         )
-    return success_response(message="模型包已接收，等待构建", data={
+    return success_response(message="模型包已收到，正在排队。系统会自动准备运行环境并验证模型", data={
         "model_id": version.model_id, "version_id": version.id,
         "version": version.version, "status": version.status,
     })
@@ -81,7 +81,7 @@ async def upload_model(request: Request, db: Database, store: Annotated[ModelAss
 async def list_versions(model_id: int, db: Database, current_user: CurrentUser):
     model = await catalog.get_system_model(db, model_id)
     if model is None:
-        raise HTTPException(404, "模型不存在")
+        raise HTTPException(404, registry.MODEL_NOT_FOUND_MESSAGE)
     versions = await catalog.list_model_versions(db, model_id)
     data = ModelVersionsResponse(
         production_version_id=model.production_version_id,
@@ -94,7 +94,7 @@ async def list_versions(model_id: int, db: Database, current_user: CurrentUser):
 async def build_diagnostics(model_id: int, version_id: int, db: Database):
     version = await catalog.get_model_version(db, model_id, version_id)
     if version is None:
-        raise HTTPException(404, "模型版本不存在")
+        raise HTTPException(404, registry.VERSION_NOT_FOUND_MESSAGE)
     attempts = await builds.list_build_attempts(db, version_id)
     data = ModelBuildDiagnostics(
         version_id=version.id, version=version.version, status=version.status, image_digest=version.image_digest,
@@ -107,7 +107,7 @@ async def build_diagnostics(model_id: int, version_id: int, db: Database):
 @router.post("/{model_id}/versions/{version_id}/retry", dependencies=[Depends(require_model_admin)])
 async def retry_validation(model_id: int, version_id: int, db: Database):
     status = await registry.retry_model_validation(db, model_id, version_id)
-    return success_response(message="已排队，将使用原始资产重新构建和验证", data={"status": status})
+    return success_response(message="已排队，系统会用原模型包重新准备运行环境并验证模型，无需再次上传", data={"status": status})
 
 
 @router.delete("/{model_id}", summary="删除模型及全部版本")
@@ -120,7 +120,10 @@ async def delete_model(
     except registry.ModelDeletionBlocked as exc:
         return api_response(409, str(exc), {"error_code": "MODEL_DELETE_REFERENCED", "versions": exc.versions})
     return success_response(
-        message="模型已删除，部分文件清理失败，请联系管理员查看服务端日志" if cleanup_pending else "模型及全部版本已删除",
+        message=(
+            "模型已从模型库删除，无需重复删除。部分文件未能清理，请联系开发人员。"
+            if cleanup_pending else "模型及全部版本已删除"
+        ),
         data={"cleanup_pending": cleanup_pending},
     )
 
@@ -128,13 +131,13 @@ async def delete_model(
 @router.post("/{model_id}/versions/{version_id}/production", summary="切换生产版本", dependencies=[Depends(require_model_admin)])
 async def switch_production_version(model_id: int, version_id: int, db: Database):
     production_version_id = await registry.publish_production_version(db, model_id, version_id)
-    return success_response(message="生产版本已切换，历史结果保持原版本", data={"production_version_id": production_version_id})
+    return success_response(message="生产版本已切换。新任务使用此版本，已提交的任务和历史结果不受影响", data={"production_version_id": production_version_id})
 
 
 @router.post("/{model_id}/versions/{version_id}/offline", summary="下线模型版本", dependencies=[Depends(require_model_admin)])
 async def offline_model_version(model_id: int, version_id: int, db: Database):
     production_version_id = await registry.retire_model_version(db, model_id, version_id)
     return success_response(
-        message="版本已下线，已提交任务和历史引用的资产继续保留",
+        message="版本已下线，不再接收新任务。已提交的任务和历史结果所需的文件仍保留",
         data={"production_version_id": production_version_id},
     )

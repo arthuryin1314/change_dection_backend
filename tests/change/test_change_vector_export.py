@@ -169,5 +169,5 @@ def test_change_vector_rejects_another_user_and_explains_missing_raster(vector_c
         legacy = client.get(URL, params=params)
     for response in (missing, legacy):
         assert response.status_code == 409
-        assert response.json() == {"detail": "找不到生成矢量文件所需的变化图。请先查看原对比结果中的变化图。"}
+        assert response.json() == {"detail": "找不到导出矢量所需的变化图。请在原对比结果中核对是否保存了变化图。"}
     assert not list(temporary.iterdir())

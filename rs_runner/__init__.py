@@ -30,13 +30,20 @@ class RunnerInputError(ValueError):
     """Inputs do not satisfy the declared raster contract."""
 
 
+def input_count_error_message(expected: int) -> str:
+    return (
+        f"平台传入的影像数量与模型要求的 {expected} 幅不符。"
+        "请核对 manifest.yml 中的 inputs，若无误，请联系开发人员。"
+    )
+
+
 class SameGridRequiredError(RunnerInputError):
     """A paired package without alignment requires matching input grids."""
 
 
 PAIRED_INPUT_FAILURES = {
     **ALIGNMENT_FAILURES,
-    SameGridRequiredError: (6, "SAME_GRID_REQUIRED", "该模型需要网格一致的两期影像，请重新选择影像"),
+    SameGridRequiredError: (6, "SAME_GRID_REQUIRED", "该模型要求两期影像的网格一致，请选择坐标系、像元大小、行列数和位置都一致的影像"),
 }
 
 
@@ -155,7 +162,7 @@ def run(
     It must run in the inference container, never in a Web request.
     """
     if len(input_paths) != manifest.inputs:
-        raise RunnerInputError(f"需要 {manifest.inputs} 幅输入影像")
+        raise RunnerInputError(input_count_error_message(manifest.inputs))
     sources = [Path(path).resolve() for path in input_paths]
     output = Path(output_path).absolute()
     if any(output.resolve() == path or (output.exists() and os.path.samefile(output, path))

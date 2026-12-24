@@ -12,6 +12,7 @@ from crud.identification.results import result_ids_for_owner as identification_r
 from crud.identification.results import has_unfinished_classification, try_area_guard
 from crud.image import records as crud_images
 from services.image import lifecycle, upload_sessions
+from services.image.errors import WorkflowConflictError
 from services.resource import cleanup, recovery
 
 
@@ -55,10 +56,13 @@ async def close_account(db: AsyncSession, user_id: int) -> dict[str, int]:
     except (AccountNotFoundError, AccountClosureBlockedError):
         await db.rollback()
         raise
+    except WorkflowConflictError as exc:
+        await db.rollback()
+        raise AccountClosureBlockedError(str(exc)) from exc
     except Exception as exc:
         await db.rollback()
         logger.exception("无法准备注销账号 user_id=%s", user_id)
-        raise AccountClosureFailedError("注销失败，请稍后重试") from exc
+        raise AccountClosureFailedError from exc
 
     commit_started = False
     try:
@@ -83,7 +87,7 @@ async def close_account(db: AsyncSession, user_id: int) -> dict[str, int]:
         if not commit_started:
             cleanup.cancel_cleanup(operation_id)
         logger.exception("无法确认账号注销 user_id=%s", user_id)
-        raise AccountClosureFailedError("注销失败，请稍后重试") from exc
+        raise AccountClosureFailedError from exc
 
     try:
         await recovery.recover_operation(db, operation_id)

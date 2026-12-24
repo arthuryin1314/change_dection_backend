@@ -19,7 +19,7 @@ class IdentificationInvalidError(IdentificationError):
 class IdentificationBusyError(IdentificationConflictError):
     def __init__(self, message: str, **data):
         super().__init__(
-            f"{message}，请稍后再试。系统不会自动重试这一步。",
+            message,
             error_code="RESOURCE_BUSY", retryable=True, auto_retry=False, actions=["retry"], **data,
         )
 

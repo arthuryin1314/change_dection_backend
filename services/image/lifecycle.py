@@ -18,7 +18,8 @@ from schemas.image.upload_id import UploadId, parse_upload_id
 from services.image import storage, upload_sessions
 from services.image.boundary_files import BOUNDARY_FILENAMES
 from services.image.errors import (
-    UPLOAD_NOT_FOUND_MESSAGE, UploadBusyError, WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError,
+    IMAGE_NOT_FOUND_MESSAGE, UPLOAD_NOT_FOUND_MESSAGE,
+    UploadBusyError, WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError,
 )
 from services.resource import cleanup, recovery
 from utils.content_hash import ContentHash
@@ -53,7 +54,7 @@ def collect_deletion_assets(images: Sequence[Image]) -> ImageDeletionAssets:
 def _safe_name(value: str, field: str) -> str:
     name = re.sub(r'[^0-9A-Za-z._\-\u4e00-\u9fff]+', "_", Path(value).name).strip(" ._")
     if not name:
-        raise WorkflowInputError("请使用含有文字或数字的名称", field=field)
+        raise WorkflowInputError("名称中请至少填写一个汉字、英文字母或数字", field=field)
     return name[:128]
 
 
@@ -87,7 +88,7 @@ def _validate_boundary_files(
 ) -> dict[str, BinaryIO]:
     if not files:
         if required:
-            raise WorkflowInputError("请选择完整的边界文件", field="boundaryFiles",
+            raise WorkflowInputError("请选择 .shp、.prj 和 .dbf 边界文件各 1 个", field="boundaryFiles",
                                      missing_items=[f".{suffix}" for suffix in BOUNDARY_FILENAMES])
         return {}
     grouped: dict[str, BinaryIO] = {}
@@ -97,7 +98,7 @@ def _validate_boundary_files(
             raise WorkflowInputError("边界文件需各选一份 .shp、.dbf 和 .prj", field="boundaryFiles")
         grouped[suffix] = stream
     if grouped.keys() != BOUNDARY_FILENAMES.keys():
-        raise WorkflowInputError("边界文件不完整，请补齐后提交", field="boundaryFiles",
+        raise WorkflowInputError("边界文件不完整，请补齐 .shp、.prj 和 .dbf 文件后再提交", field="boundaryFiles",
                                  missing_items=[f".{suffix}" for suffix in BOUNDARY_FILENAMES if suffix not in grouped])
     return grouped
 
@@ -296,7 +297,7 @@ async def edit_image(
 ):
     image = await crud_images.get_image_by_id(db, image_id, user_id, lock=True)
     if not image:
-        raise WorkflowNotFoundError("影像不存在")
+        raise WorkflowNotFoundError("未找到要编辑的影像，请刷新影像列表核对")
     boundary = _select_boundary(image)
     old_boundaries = _boundary_paths(boundary)
     cleanup.validate_permanent_asset_paths([
@@ -485,8 +486,9 @@ def image_layer_info(image) -> dict:
 
 async def get_image(db, user_id: int, image_id: int, expected_sha256: str | None):
     image = await crud_images.get_image_by_id(db, image_id, user_id)
+    original_unavailable = "找不到检测时使用的原图版本，无法预览当时的影像。请返回历史记录查看已有结果。"
     if not image:
-        raise WorkflowNotFoundError("影像不存在")
+        raise WorkflowNotFoundError(IMAGE_NOT_FOUND_MESSAGE if expected_sha256 is None else original_unavailable)
     if expected_sha256 is not None and image.content_sha256 != expected_sha256:
-        raise WorkflowConflictError("找不到检测时使用的原图版本，无法预览当时的影像。请返回历史记录查看已有结果。")
+        raise WorkflowConflictError(original_unavailable)
     return image

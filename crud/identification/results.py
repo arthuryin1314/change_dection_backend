@@ -240,7 +240,7 @@ async def expire_processing_results_without_job(db: AsyncSession, *, now: dateti
         .values(
             status=FAILED,
             completed_at=now,
-            failure_detail="处理进程中断，可重新提交",
+            failure_detail="PROCESSING_INTERRUPTED",
             lease_expires_at=None,
         )
     )

@@ -35,9 +35,9 @@ async def create_task(payload: CreateBinaryChangeTask, db: Database, current_use
         raise _http_error(exc) from exc
     data = jsonable_encoder(tasks.serialize_task(row, job))
     if job.status == "SUCCEEDED":
-        return api_response(200, "已复用二值变化检测结果", data)
+        return api_response(200, "已使用之前保存的二值检测结果，无需重新检测", data)
     if job.has_failed:
-        return api_response(200, "二值变化检测任务等待清理", data)
+        return api_response(200, "上次二值检测任务尚未清理完毕，请稍候", data)
     return api_response(202, "二值变化检测任务处理中", data)
 
 

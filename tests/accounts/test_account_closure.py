@@ -75,9 +75,10 @@ def test_closing_account_retains_cleanup_record_when_commit_fails(monkeypatch):
     monkeypatch.setattr(account_closure.cleanup, "cancel_cleanup", cancel_cleanup)
     db = _db(commit=RuntimeError("commit failed"))
 
-    with pytest.raises(account_closure.AccountClosureFailedError, match="注销失败"):
+    with pytest.raises(account_closure.AccountClosureFailedError) as failed:
         asyncio.run(account_closure.close_account(db, 7))
 
+    assert str(failed.value.__cause__) == "commit failed"
     db.commit.assert_awaited_once()
     db.rollback.assert_awaited_once()
     finish_cleanup.assert_not_awaited()

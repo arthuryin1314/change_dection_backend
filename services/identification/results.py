@@ -26,11 +26,12 @@ from services.identification.errors import (
     IdentificationNotFoundError,
 )
 from services.identification.identity import ResultIdentity
+from services.image.errors import IMAGE_FILE_UNAVAILABLE_MESSAGE, IMAGE_NOT_FOUND_MESSAGE
 from services.inference.errors import identification_failure_detail, inference_failure_message
 from schemas.model.classification import inference_parameters, ordered_class_definitions
 from utils.content_hash import ContentHash, resolve_content_sha256
 from utils.gis.classification_storage import is_stored_classification_reusable
-from utils.web.errors import INTERNAL_ERROR_MESSAGE
+from utils.web.errors import CLASSIFICATION_AREA_ERROR_MESSAGE
 
 
 @dataclass(frozen=True)
@@ -50,7 +51,7 @@ class IdentificationResolution:
 
 def _validate_sources(image, model) -> None:
     if not image.img_path or not os.path.isfile(image.img_path):
-        raise IdentificationInvalidError("影像源文件不存在或不可访问")
+        raise IdentificationInvalidError(IMAGE_FILE_UNAVAILABLE_MESSAGE)
     suffix = Path(model.weight_file_path).suffix.lower()
     if (
         model.model_type != "semantic_segmentation"
@@ -58,7 +59,7 @@ def _validate_sources(image, model) -> None:
         or suffix not in {".pth", ".pt"}
         or not os.path.isfile(model.weight_file_path)
     ):
-        raise IdentificationInvalidError("模型不兼容")
+        raise IdentificationInvalidError("这个模型无法用于地物识别，请换一个可用模型")
 
 
 async def _calculate_content_hashes(
@@ -162,11 +163,11 @@ def _serialize_result_for_user(
         "grid_policy_version": row.grid_policy_version,
         "started_at": _iso(row.started_at),
         "completed_at": _iso(row.completed_at),
-        "failure_detail": "识别结果文件缺失或损坏" if invalidated else identification_failure_detail(row.failure_detail),
+        "failure_detail": "已保存的识别结果文件缺失或损坏，请联系开发人员" if invalidated else identification_failure_detail(row.failure_detail),
         "area_status": row.area_status,
         "class_area_m2": row.class_area_m2,
         "area_completed_at": _iso(row.area_completed_at),
-        "area_failure_detail": INTERNAL_ERROR_MESSAGE if row.area_failure_detail is not None else None,
+        "area_failure_detail": CLASSIFICATION_AREA_ERROR_MESSAGE if row.area_failure_detail is not None else None,
     }
     if status == SUCCEEDED:
         data["grid"] = {
@@ -257,7 +258,7 @@ async def get_history(db: AsyncSession, result_id: str, user_id: int, is_admin: 
             if not all(math.isfinite(value) for value in bounds) or left >= right or bottom >= top:
                 raise ValueError("展示范围无效")
         except (CRSError, CPLE_BaseError, ValueError, TypeError):
-            data["render_error"] = "系统无法确定分类图在地图上的位置。请联系管理员检查影像的坐标系和范围。"
+            data["render_error"] = "系统无法根据已保存的定位信息显示分类图，请联系开发人员。"
         else:
             try:
                 readable = await asyncio.to_thread(is_stored_classification_reusable, row)
@@ -280,10 +281,10 @@ async def resolve_identification_for_change(
 ) -> IdentificationResolution:
     image = await crud_images.get_image_by_id(db, image_id, user_id)
     if image is None:
-        raise IdentificationNotFoundError("影像不存在")
+        raise IdentificationNotFoundError(IMAGE_NOT_FOUND_MESSAGE)
     model = await crud_ml_models.get_ml_model_by_id(db, model_id, user_id)
     if model is None:
-        raise IdentificationNotFoundError("模型不存在")
+        raise IdentificationNotFoundError("未找到所选模型，请重新选择模型")
     _validate_sources(image, model)
 
     image_source = ContentHashSource(
@@ -344,7 +345,7 @@ async def resolve_result(
             db, user_id=user_id, image_id=image_id, model_id=model_id,
         )
     except TimeoutError as exc:
-        raise IdentificationBusyError("暂时无法读取分类图来核对已有识别结果") from exc
+        raise IdentificationBusyError("暂时无法读取分类图来核对已有结果，请稍后重新查询，不要重复提交") from exc
     data: dict[str, object] = {"status": resolution.status}
     if resolution.status == FAILED:
         data["failure_detail"] = identification_failure_detail(resolution.reason)
@@ -358,13 +359,13 @@ async def resolve_result(
 async def get_result(db: AsyncSession, result_id: str, user_id: int, is_admin: bool) -> dict:
     row = await crud_results.get_result_by_id(db, result_id, user_id)
     if row is None:
-        raise IdentificationNotFoundError("识别结果不存在")
+        raise IdentificationNotFoundError("未找到这条识别结果，请到“识别历史”核对")
     invalidated = False
     if row.status == SUCCEEDED:
         try:
             reusable = await asyncio.to_thread(is_stored_classification_reusable, row)
         except TimeoutError as exc:
-            raise IdentificationBusyError("分类图已保存，暂时无法读取以查看识别结果", status=SUCCEEDED) from exc
+            raise IdentificationBusyError("分类图已保存，暂时打不开。请稍后重新查看结果，无需重新识别", status=SUCCEEDED) from exc
         if not reusable:
             await crud_results.invalidate_succeeded_result(db, result_id, user_id)
             await db.commit()

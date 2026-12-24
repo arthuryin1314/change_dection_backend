@@ -22,7 +22,7 @@ class QueuedInferenceRuntime:
         try:
             prepared = await prepare_inputs(db, user_id, (image_id,))
             if await get_user_by_id(db, user_id, lock=True) is None:
-                raise IdentificationNotFoundError("用户不存在")
+                raise IdentificationNotFoundError("未找到当前账号，无法提交识别任务，请重新登录")
             (image,) = await lock_inputs(db, user_id, prepared)
         except WorkflowNotFoundError as exc:
             raise IdentificationNotFoundError(str(exc)) from exc
@@ -39,12 +39,12 @@ class QueuedInferenceRuntime:
     async def resolve_model(self, db, model_id, *, version_id=None):
         model, version = await lock_model_and_get_version(db, model_id, version_id=version_id)
         if model is None:
-            raise IdentificationNotFoundError("模型不存在")
+            raise IdentificationNotFoundError("未找到所选模型，请重新选择模型")
         if (model.model_type != "land-cover" or version is None or version.model_id != model.id
                 or version.status != "AVAILABLE" or version.image_digest is None
                 or version.package_sha256 is None or version.manifest is None):
             message = (
-                "这个模型暂时没有可用于地物识别的版本。请换一个模型，或联系管理员启用可用版本。"
+                "这个模型暂时没有可用于地物识别的版本，请选择其他可用模型。"
                 if version_id is None else "原任务使用的模型版本已不可用。请选择可用的模型后重新检测。"
             )
             raise IdentificationInvalidError(message)
@@ -75,13 +75,13 @@ class QueuedInferenceRuntime:
             grid_policy_version=identity.grid_policy_version, now=now,
         )
         if row is None:
-            raise IdentificationConflictError("识别结果已更新，请重新提交")
+            raise IdentificationConflictError("识别结果已更新，请核对最新结果后再提交识别任务")
         job = await crud_jobs.get_classification_job(db, row.id)
         if job is None:
             job = crud_jobs.add_job(db, version.id, str(source.path), result_id=row.id)
             return row, job, "CREATED"
         elif job.cleanup_pending:
-            raise IdentificationConflictError("上次识别任务尚未完成清理，暂时不能重新识别。请稍后再试，长时间未恢复时请联系管理员。")
+            raise IdentificationConflictError("上次识别的临时文件尚未清理完，请稍后再识别。若一直无法识别，请联系开发人员。")
         elif job.can_retry or (
             job.status == "SUCCEEDED" and (
                 row.status != "SUCCEEDED" or not await asyncio.to_thread(
@@ -99,7 +99,7 @@ class QueuedInferenceRuntime:
         while deadline is None or monotonic() < deadline:
             row = await crud_results.get_inference_result(db, result_id, refresh=True)
             if row is None:
-                raise IdentificationNotFoundError("识别结果不存在")
+                raise IdentificationNotFoundError("未找到原识别结果，请到“识别历史”核对")
             if row.status == "SUCCEEDED":
                 return row
             if row.status == "FAILED":

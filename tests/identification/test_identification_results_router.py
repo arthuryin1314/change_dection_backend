@@ -95,6 +95,8 @@ def test_vector_export_internal_failure_keeps_saved_result_and_trace(tmp_path, m
     response = client.get("/api/identification-results/result-1/vector?format=gpkg")
 
     assert response.status_code == 500
+    assert response.json()["message"] == "系统暂时无法导出识别结果的矢量文件，请联系开发人员"
+    assert response.json()["data"]["reason_code"] == "IDENTIFICATION_VECTOR_EXPORT_INTERNAL_ERROR"
     assert response.json()["data"]["status"] == SUCCEEDED
     assert response.json()["data"]["trace_id"] in caplog.text
     assert "private export directory" not in response.text
@@ -113,9 +115,26 @@ def test_saved_identification_failure_uses_plain_language_and_keeps_failure_code
 
     assert response.status_code == 200
     data = response.json()["data"]
-    assert data["failure"] == {"code": "TIMEOUT", "message": "识别用时过长，请稍后重试"}
-    assert data["failure_detail"] == "识别用时过长，请稍后重试"
+    assert data["failure"] == {"code": "TIMEOUT", "message": "地物识别超时，请稍后重新识别"}
+    assert data["failure_detail"] == "地物识别超时，请稍后重新识别"
     assert "/private/" not in response.text
+
+
+@pytest.mark.parametrize("stored_detail", ["PROCESSING_INTERRUPTED", "处理进程中断，可重新提交"])
+def test_interrupted_classification_keeps_the_same_next_step_for_legacy_and_current_records(
+    tmp_path, monkeypatch, stored_detail,
+):
+    client, _ = _make_client(app_handlers=True)
+    row = _stored_result(tmp_path)
+    row.status = "FAILED"
+    row.failure_detail = stored_detail
+    monkeypatch.setattr(crud_results, "get_result_by_id", AsyncMock(return_value=row))
+    monkeypatch.setattr(results.crud_jobs, "get_classification_job", AsyncMock(return_value=None))
+
+    response = client.get("/api/identification-results/result-1")
+
+    assert response.status_code == 200
+    assert response.json()["data"]["failure_detail"] == "地物识别已中断，可以重新提交识别任务"
 
 
 class ExpiringCurrentUser:
@@ -340,7 +359,10 @@ def test_resolve_returns_complete_identity_match_without_writing_database(tmp_pa
 
 
 @pytest.mark.parametrize(
-    ("other_source", "detail"), [("image", "影像不存在"), ("model", "模型不存在")]
+    ("other_source", "detail"), [
+        ("image", "未找到所选影像，请刷新影像列表后重新选择"),
+        ("model", "未找到所选模型，请重新选择模型"),
+    ],
 )
 def test_resolve_hides_sources_owned_by_another_user(tmp_path, other_source, detail):
     client, db = _make_client(current_user=SimpleNamespace(id=8, is_admin=True))
@@ -428,7 +450,7 @@ def test_history_with_removed_model_keeps_saved_result_and_cannot_rerun(tmp_path
     assert detail["class_area_m2"] == [1, 2, 3, 4, 5, 6]
     assert detail["render_status"] == "AVAILABLE"
     assert retry.status_code == 404
-    assert retry.json()["message"] == "模型不存在"
+    assert retry.json()["message"] == "未找到所选模型，请重新选择模型"
     assert db.committed is False
 
 
@@ -697,7 +719,7 @@ def test_get_reports_invalidated_result_without_missing_grid_fields(tmp_path):
     assert response.status_code == 200
     data = response.json()["data"]
     assert data["status"] == "FAILED"
-    assert data["failure_detail"] == "识别结果文件缺失或损坏"
+    assert data["failure_detail"] == "已保存的识别结果文件缺失或损坏，请联系开发人员"
     assert "grid" not in data
     assert db.committed
 
@@ -739,7 +761,7 @@ def test_render_preserves_query_validation_order_before_result_lookup():
     assert invalid_class.status_code == 422
     assert invalid_class.json()["data"]["field"] == "classes"
     assert missing_result.status_code == 404
-    assert missing_result.json()["message"] == "识别结果不存在"
+    assert missing_result.json()["message"] == "未找到这条识别结果，请到“识别历史”核对"
 
 
 def test_render_defaults_to_1_through_5_but_explicit_zero_renders_background(tmp_path):
@@ -870,7 +892,7 @@ def test_render_maps_busy_file_lock_to_retryable_409(tmp_path, busy_step):
         "auto_retry": False, "actions": ["retry"],
     }
     assert "分类图" in response.json()["message"]
-    assert "再试" in response.json()["message"]
+    assert response.json()["message"] == "分类图已保存，暂时无法在地图上显示。请稍后重新加载分类图，无需重新识别"
 
 
 def test_resolve_unavailable_result_does_not_invalidate_or_write(tmp_path):
@@ -971,10 +993,12 @@ def test_area_file_error_and_saved_history_keep_diagnostics_in_logs(tmp_path, is
     assert history.status_code == 200
     assert row.area_status == "FAILED"
     assert "classes.tif" in row.area_failure_detail
-    assert failed.json()["message"] == "服务器出现问题，请联系开发人员"
+    assert failed.json()["message"] == "分类图已保存，面积统计失败。无需重新识别，请联系开发人员"
+    assert failed.json()["data"]["error_code"] == "INTERNAL_ERROR"
+    assert failed.json()["data"]["reason_code"] == "CLASSIFICATION_AREA_INTERNAL_ERROR"
     assert failed.json()["data"]["trace_id"] in caplog.text
     assert "classes.tif" in caplog.text
-    assert history.json()["data"]["area_failure_detail"] == "服务器出现问题，请联系开发人员"
+    assert history.json()["data"]["area_failure_detail"] == "分类图已保存，面积统计失败。无需重新识别，请联系开发人员"
     assert "classes.tif" not in failed.text
     assert "classes.tif" not in history.text
     assert history.json()["data"]["status"] == "SUCCEEDED"
@@ -1069,7 +1093,7 @@ def test_resolve_recomputes_changed_source_hash_without_persisting_cache(tmp_pat
     ("status", "failure_detail", "expected"),
     (
         (PROCESSING, None, {"status": PROCESSING}),
-        ("FAILED", "模型推理失败", {"status": "FAILED", "failure_detail": "服务器出现问题，请联系开发人员"}),
+        ("FAILED", "模型推理失败", {"status": "FAILED", "failure_detail": "系统无法正常运行模型，请联系开发人员"}),
     ),
 )
 def test_resolve_exposes_matching_unready_status_without_writing(
@@ -1207,7 +1231,7 @@ def test_history_projection_failure_keeps_other_detail_readable(tmp_path, crs, b
     assert data["status"] == SUCCEEDED
     assert data["class_area_m2"] == row.class_area_m2
     assert data["render_grid"] is None
-    assert data["render_error"] == "系统无法确定分类图在地图上的位置。请联系管理员检查影像的坐标系和范围。"
+    assert data["render_error"] == "系统无法根据已保存的定位信息显示分类图，请联系开发人员。"
     assert not db.committed
 
 

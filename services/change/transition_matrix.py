@@ -36,11 +36,11 @@ EDGE_RULE = "target_pixel_center_full_cell"
 NODATA_VALUE = 255
 NO_SPATIAL_OVERLAP_MESSAGE = "两张影像覆盖的地区没有重叠。请选择覆盖同一地区的两张影像。"
 NO_VALID_OVERLAP_MESSAGE = "两张影像没有可同时用于统计的区域。请核对影像和边界文件，选择重叠处都有可用数据的影像。"
-AREA_LOCATION_MESSAGE = "无法根据影像的坐标信息计算实际面积。请联系管理员检查影像的坐标系和分辨率。"
-ALIGNMENT_MESSAGE = "系统无法把两张影像的位置对齐。请联系管理员检查两张影像的坐标信息。"
-CLASSIFICATION_LOCATION_MESSAGE = "分类结果缺少可用的定位信息，无法计算变化面积。请联系管理员检查分类图。"
-ROTATED_GRID_MESSAGE = "影像网格有旋转或倾斜，系统无法计算面积。请联系管理员处理影像后再试。"
-CLASSIFICATION_BUSY_MESSAGE = "这次对比没能读到分类图，已保存的结果仍可查询。请稍后重试任务。"
+AREA_LOCATION_MESSAGE = "无法根据影像的坐标信息计算面积。请核对坐标系和分辨率，或换用坐标信息完整的影像。"
+ALIGNMENT_MESSAGE = "两张影像无法对齐。请核对坐标系和地理范围，或换用能对齐的影像。"
+CLASSIFICATION_LOCATION_MESSAGE = "的分类图缺少可用的定位信息，无法计算变化面积。请联系开发人员。"
+ROTATED_GRID_MESSAGE = "影像网格有旋转或倾斜，无法计算面积。请校正网格后重新上传，或换用无旋转、无倾斜的影像。"
+CLASSIFICATION_BUSY_MESSAGE = "这次对比暂时无法读取分类图，已保存的结果仍可查看。请稍后点“重试任务”。"
 
 
 class TransitionMatrixError(ValueError):
@@ -480,7 +480,7 @@ def _require_raster_contract(classes, valid, label: str) -> None:
         raise TransitionMatrixError(
             RESULT_CONTRACT_BROKEN,
             f"{label}类别栅格与有效掩膜的空间网格或数据类型不一致",
-            public_message=f"{label}分类图与有效区域文件不匹配，无法进行对比。请联系开发人员。",
+            public_message=f"{label}的分类图与有效区域文件不匹配，无法进行对比。请联系开发人员。",
         )
 
 
@@ -613,8 +613,8 @@ def compute_transition_matrix_m2(
         ) as before_valid, rasterio.open(after_classes_path) as after_classes, rasterio.open(
             after_valid_mask_path
         ) as after_valid:
-            _require_raster_contract(before_classes, before_valid, "前期")
-            _require_raster_contract(after_classes, after_valid, "后期")
+            _require_raster_contract(before_classes, before_valid, "变化前")
+            _require_raster_contract(after_classes, after_valid, "变化后")
             direct = _directly_compatible(before_classes, after_classes)
             if direct:
                 try:

@@ -76,7 +76,7 @@ def test_same_grid_binary_runner_rejects_disjoint_validity_before_loading_model(
             pytest.fail("共同有效区域为空时不应加载模型")
 
     with parse_model_package(BytesIO(gpu_package(paired=True))) as package:
-        with pytest.raises(NoCommonValidPixelsError, match="请重新选择影像"):
+        with pytest.raises(NoCommonValidPixelsError, match="请选择重叠处都有有效数据的影像"):
             run(package.manifest, [before, after], output, UnneededWeights())
     assert not output.exists()
 

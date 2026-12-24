@@ -4,6 +4,7 @@ from pathlib import PurePosixPath
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
+from pydantic_core import PydanticCustomError
 
 from schemas.model.classification import CLASS_NAMES
 
@@ -16,7 +17,10 @@ def package_path(value: str) -> str:
     if (not value or "\\" in value or ":" in value or path.is_absolute()
             or any(part in ("", ".", "..") for part in value.split("/"))
             or any(ord(character) < 32 for character in value)):
-        raise ValueError("包内路径必须是安全的相对路径")
+        raise PydanticCustomError(
+            "manifest_contract",
+            "manifest.yml 中请使用相对于 ZIP 根目录的路径，用 / 分隔。路径不能含盘符、反斜杠、冒号、控制字符、空路径段或 .、.. 目录。",
+        )
     return value
 
 
@@ -48,7 +52,10 @@ class Framework(ContractModel):
     @model_validator(mode="after")
     def validate_display_length(self):
         if len(self.name) + len(self.version) + 1 > 100:
-            raise ValueError("framework 名称与版本组合不能超过 100 字符")
+            raise PydanticCustomError(
+                "manifest_contract",
+                "manifest.yml 中的 framework.name 和 framework.version 加上一个分隔空格，合计不能超过 100 个字符。",
+            )
         return self
 
 
@@ -85,39 +92,67 @@ class ModelManifest(ContractModel):
     @field_validator("inputs", mode="before")
     @classmethod
     def integer_inputs(cls, value):
-        if type(value) is not int:
-            raise ValueError("inputs 必须为整数 1 或 2")
+        if type(value) is not int or value not in (1, 2):
+            raise PydanticCustomError("manifest_contract", "manifest.yml 中的 inputs 必须是整数 1 或 2，请勿加引号。")
         return value
 
     @model_validator(mode="after")
     def validate_contract(self):
         if not re.fullmatch(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*:[A-Za-z_]\w*", self.entrypoint, re.ASCII):
-            raise ValueError("entrypoint 必须是 module:ClassName")
+            raise PydanticCustomError(
+                "manifest_contract",
+                "manifest.yml 中的 entrypoint 须写成 module:ClassName，例如 adapter:ModelAdapter。模块名不要带 .py。",
+            )
         if self.inputs != (1 if self.model_type == "land-cover" else 2):
-            raise ValueError("模型类型与 inputs 不匹配")
+            raise PydanticCustomError(
+                "manifest_contract", "manifest.yml 中的 inputs 与 model_type 不符。land-cover 填 1，change-detection 填 2。",
+            )
         if self.overlap >= self.tile_size or self.tile_size % self.size_divisor:
-            raise ValueError("overlap 必须小于 tile_size，tile_size 必须可被 size_divisor 整除")
+            raise PydanticCustomError(
+                "manifest_contract", "manifest.yml 中的 overlap 必须小于 tile_size，且 tile_size 必须能被 size_divisor 整除。",
+            )
         if len(set(self.input_bands)) != len(self.input_bands):
-            raise ValueError("input_bands 不能重复")
+            raise PydanticCustomError(
+                "manifest_contract", "manifest.yml 中的 input_bands 有重复的波段编号，请去掉重复项后重新打包上传。",
+            )
         ids = [item.id for item in self.classes]
         if ids != list(range(len(ids))) or sorted(self.class_mapping) != ids:
-            raise ValueError("classes 必须连续编号，class_mapping 必须是类别编号的双射")
+            raise PydanticCustomError(
+                "manifest_contract",
+                "manifest.yml 中 classes 的 id 须从 0 起按顺序连续编号。class_mapping 按输出通道顺序填写，每个类别编号恰好出现一次。",
+            )
         if self.model_type == "land-cover":
             if self.alignment is not None:
-                raise ValueError("仅双时相变化检测可以声明 alignment")
+                raise PydanticCustomError(
+                    "manifest_contract", "请删除 manifest.yml 中的 alignment，只有双时相变化检测模型可声明此字段。",
+                )
             if self.output.contract != "land-cover-6/v1" or [item.name for item in self.classes] != list(CLASS_NAMES):
-                raise ValueError("地物识别必须声明 land-cover-6/v1 的规范六类类别表")
+                raise PydanticCustomError(
+                    "manifest_contract",
+                    "地物识别模型的 output.contract 须为 land-cover-6/v1，classes 按编号 0～5 依次填写"
+                    "“其他／背景”“水系”“林地”“道路”“种植土地”“房屋建筑”。",
+                )
             if self.threshold is not None:
-                raise ValueError("地物识别使用融合后 argmax，不声明 threshold")
+                raise PydanticCustomError(
+                    "manifest_contract", "请删除 manifest.yml 中的 threshold。地物识别对融合后的概率取 argmax 确定类别。",
+                )
         elif (self.output.contract != "change-detection-2/v1"
               or [item.name for item in self.classes] != ["未变化", "变化"]
               or self.threshold is None):
-            raise ValueError("变化检测必须声明 change-detection-2/v1 二类表及显式 threshold")
+            raise PydanticCustomError(
+                "manifest_contract",
+                "二值检测的 output.contract 须为 change-detection-2/v1，classes 依次为 0“未变化”、1“变化”，"
+                "并显式设置 threshold（范围为 0～1，含两端）。",
+            )
         if self.resources.gpu_count > 0 and (self.cuda is None or not self.cuda.strip()):
-            raise ValueError("GPU 模型必须声明 CUDA 约束")
+            raise PydanticCustomError(
+                "manifest_contract", "manifest.yml 中 resources.gpu_count 大于 0 时，必须在 cuda 中填写非空的 CUDA 版本要求。",
+            )
         paths = self.weights + self.configs
         for value in paths:
             package_path(value)
         if len(set(paths)) != len(paths):
-            raise ValueError("weights/configs 文件不能重复")
+            raise PydanticCustomError(
+                "manifest_contract", "manifest.yml 中的 weights 和 configs 存在重复路径。请去重，确保每个文件只列一次。",
+            )
         return self

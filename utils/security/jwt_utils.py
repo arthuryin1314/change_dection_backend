@@ -130,4 +130,4 @@ def verify_history_deletion_token(token: str, user_id: int, history: str) -> lis
             raise ValueError("Token belongs to another account or history")
         return payload["result_ids"]
     except (ValueError, KeyError, binascii.Error) as exc:
-        raise HTTPException(status_code=422, detail="删除预览已失效，请重新预览") from exc
+        raise HTTPException(status_code=422, detail="删除预览已失效，请关闭窗口后再点“查看可删除的记录”") from exc

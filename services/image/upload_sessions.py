@@ -225,7 +225,7 @@ def _new_asset_paths(meta: dict) -> list[str]:
         resolved = directory.resolve()
         root = storage.SHAPEFILE_DIR.resolve()
         if resolved == root or not resolved.is_relative_to(root):
-            raise WorkflowConflictError("上传会话的边界目录超出允许的清理范围")
+            raise WorkflowConflictError("系统无法清理这次上传的临时边界文件，请联系开发人员")
         paths.extend(str(directory / name) for name in BOUNDARY_FILENAMES.values())
     return paths
 
@@ -251,13 +251,13 @@ async def reconcile_upload_result(
         return None
     if meta.get("operation") != operation:
         raise WorkflowConflictError(
-            "这次上传已用于其他操作。请先核对影像列表，需要另行保存时再选择文件上传。",
+            "此次上传已用于其他操作。请先核对影像列表，如需另存一份，再重新选择文件上传。",
             actions=["check_upload"],
         )
     image_id = meta.get("result_image_id")
     if image_id is None:
         raise WorkflowConflictError(
-            "正在确认影像是否已保存，请保留页面，稍后用原文件再试。",
+            "正在核对上次保存的结果，请保留当前页面。确认前请勿重复上传。",
             error_code="UPLOAD_RESULT_UNCONFIRMED", status="UNCONFIRMED", upload_id=upload_id,
             retryable=True, auto_retry=False, actions=["check_upload"],
         )
@@ -328,7 +328,7 @@ async def reconcile_upload_result(
     save_session(upload_id, meta)
     if not image and meta["status"] == "completed":
         raise WorkflowConflictError(
-            "找不到上次上传生成的影像记录。请刷新影像列表，确认没有该记录后再上传。",
+            "未找到上次上传生成的影像记录。确认未保存后再上传。",
             actions=["check_upload"],
         )
     return image

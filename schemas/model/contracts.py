@@ -1,10 +1,11 @@
 from dataclasses import dataclass
 from datetime import datetime
 import json
+import re
 from typing import Annotated, Literal
 
 from fastapi import Query
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 from starlette.datastructures import FormData, UploadFile
 
 
@@ -15,6 +16,7 @@ Tag = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_
 ModelListPage = Annotated[int, Query(ge=1)]
 ModelListPageSize = Annotated[int, Query(ge=1, le=100)]
 ModelListKeyword = Annotated[str, Query(max_length=255)]
+_INVALID_TAG_FORMAT = "标签格式不正确，请用逗号分隔多个标签"
 
 
 class ModelResourceSummary(BaseModel):
@@ -23,6 +25,10 @@ class ModelResourceSummary(BaseModel):
     cpu_cores: float | None = Field(default=None, gt=0)
     memory_mb: int | None = Field(default=None, gt=0)
     gpu_count: int | None = Field(default=None, ge=0)
+
+
+def describe_model_input(bands: int, *, paired: bool) -> str:
+    return f"两幅 GeoTIFF，每幅使用 {bands} 个波段" if paired else f"单幅 GeoTIFF，使用 {bands} 个波段"
 
 
 class ModelVersionSummary(BaseModel):
@@ -35,6 +41,15 @@ class ModelVersionSummary(BaseModel):
     input_description: str
     input_bands: list[int]
     resource_requirements: ModelResourceSummary
+
+    @field_validator("input_description")
+    @classmethod
+    def translate_saved_description(cls, value: str) -> str:
+        previous = re.fullmatch(r"(单幅|成对) GeoTIFF；(\d+) 波段", value)
+        if previous is None:
+            return value
+        images, bands = previous.groups()
+        return describe_model_input(int(bands), paired=images == "成对")
 
 
 class MLModelListItem(BaseModel):
@@ -84,7 +99,7 @@ class ModelUploadForm:
             raise ModelUploadFormError("上传表单含有不支持的资料，请刷新页面后重试")
         for field in form:
             if len(form.getlist(field)) > 1:
-                raise ModelUploadFormError("此项重复提交，请检查后重试", field)
+                raise ModelUploadFormError("同一项资料提交了多次，请每项只填写或选择一次", field)
         upload = form.get("file")
         if not isinstance(upload, UploadFile) or upload.filename is None or not upload.filename.lower().endswith(".zip"):
             raise ModelUploadFormError("请选择 ZIP 模型包", "file")
@@ -106,11 +121,11 @@ class ModelUploadForm:
 
         raw_tags = form.get("tags", "[]")
         if not isinstance(raw_tags, str):
-            raise ModelUploadFormError("标签格式不正确，请重新填写标签", "tags")
+            raise ModelUploadFormError(_INVALID_TAG_FORMAT, "tags")
         try:
             tags = json.loads(raw_tags)
         except json.JSONDecodeError as exc:
-            raise ModelUploadFormError("标签格式不正确，请重新填写标签", "tags") from exc
+            raise ModelUploadFormError(_INVALID_TAG_FORMAT, "tags") from exc
         metadata = MLModelUpdateRequest.model_validate({
             "model_name": form.get("model_name"), "description": form.get("description"), "tags": tags,
         })

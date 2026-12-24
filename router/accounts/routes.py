@@ -48,7 +48,7 @@ from utils.web.response import api_response, success_response
 router = APIRouter(prefix='/api/users', tags=['users'])
 
 _SMS_ERRORS = {
-    SmsFailure.WAIT: (429, '请等待倒计时结束后重试'),
+    SmsFailure.WAIT: (429, '请等倒计时结束后再获取验证码'),
     SmsFailure.INCORRECT_CODE: (400, '短信验证码不正确'),
     SmsFailure.REAPPLY: (400, '请重新获取短信验证码'),
     SmsFailure.UNAVAILABLE: (503, '短信验证暂时不可用，请稍后重试'),
@@ -56,14 +56,14 @@ _SMS_ERRORS = {
 
 _ACCOUNT_HTTP_ERRORS = {
     AccountFailure.ACCOUNT_NOT_FOUND: (404, '用户不存在'),
-    AccountFailure.SESSION_CHANGED: (401, 'token过期或无效'),
-    AccountFailure.LOGIN_ACCOUNT_NOT_FOUND: (400, '用户不存在'),
+    AccountFailure.SESSION_CHANGED: (401, '请重新登录后继续操作'),
+    AccountFailure.LOGIN_ACCOUNT_NOT_FOUND: (400, '该手机号尚未注册，请核对手机号或先注册'),
     AccountFailure.LOGIN_PASSWORD_INCORRECT: (400, '密码错误'),
-    AccountFailure.OLD_PASSWORD_INCORRECT: (400, '旧密码错误'),
+    AccountFailure.OLD_PASSWORD_INCORRECT: (400, '原密码不正确'),
     AccountFailure.INVALID_PHONE: (422, '请输入正确的 11 位手机号'),
-    AccountFailure.PHONE_REGISTERED: (409, '手机号已被注册'),
+    AccountFailure.PHONE_REGISTERED: (409, '该手机号已注册，请直接登录或换用其他手机号'),
     AccountFailure.CURRENT_PASSWORD_INCORRECT: (400, '当前密码错误'),
-    AccountFailure.PHONE_OCCUPIED: (409, '手机号已被占用'),
+    AccountFailure.PHONE_OCCUPIED: (409, '新手机号已被占用，请换一个手机号'),
 }
 
 _ACCOUNT_ERROR_FIELDS = {
@@ -78,21 +78,22 @@ _ACCOUNT_ERROR_FIELDS = {
 
 _REAPPLY = {'error_code': SmsFailure.REAPPLY.value}
 _ACCOUNT_RESPONSE_ERRORS = {
-    AccountFailure.REGISTRATION_CONFLICT: (409, '用户名或手机号已被注册，请重新获取短信验证码', _REAPPLY),
-    AccountFailure.REGISTRATION_FAILED: (500, '注册失败，请重新获取短信验证码', _REAPPLY),
-    AccountFailure.PHONE_CHANGE_CONFLICT: (409, '手机号已被占用，请重新获取短信验证码', _REAPPLY),
-    AccountFailure.PHONE_CHANGE_FAILED: (500, '换号失败，请重新获取短信验证码', _REAPPLY),
-    AccountFailure.RESET_AUTHORIZATION_FAILED: (500, '验证失败，请重新获取短信验证码', _REAPPLY),
-    AccountFailure.PASSWORD_RESET_FAILED: (500, '密码保存失败，请稍后重试', None),
+    AccountFailure.REGISTRATION_CONFLICT: '用户名或手机号已被注册，请更换后再获取短信验证码',
+    AccountFailure.PHONE_CHANGE_CONFLICT: '新手机号已被占用，请换一个手机号并重新获取短信验证码',
+}
+_ACCOUNT_INTERNAL_ERRORS = {
+    AccountFailure.REGISTRATION_FAILED: {**_REAPPLY, 'reason_code': 'REGISTER_INTERNAL_ERROR'},
+    AccountFailure.PHONE_CHANGE_FAILED: {**_REAPPLY, 'reason_code': 'PHONE_CHANGE_INTERNAL_ERROR'},
+    AccountFailure.RESET_AUTHORIZATION_FAILED: {**_REAPPLY, 'reason_code': 'PASSWORD_RESET_VERIFICATION_INTERNAL_ERROR'},
+    AccountFailure.PASSWORD_RESET_FAILED: {'reason_code': 'PASSWORD_RESET_INTERNAL_ERROR'},
 }
 
 
 def _account_error_response(request: Request, exc: AccountError) -> JSONResponse:
+    if exc.reason in _ACCOUNT_INTERNAL_ERRORS:
+        return internal_error_response(request, exc, data=_ACCOUNT_INTERNAL_ERRORS[exc.reason])
     if exc.reason in _ACCOUNT_RESPONSE_ERRORS:
-        code, message, data = _ACCOUNT_RESPONSE_ERRORS[exc.reason]
-        if code == 500:
-            return internal_error_response(request, exc, data=data)
-        return api_response(code, message, data)
+        return api_response(409, _ACCOUNT_RESPONSE_ERRORS[exc.reason], _REAPPLY)
     code, message = _ACCOUNT_HTTP_ERRORS[exc.reason]
     field = _ACCOUNT_ERROR_FIELDS.get(exc.reason)
     detail = {"message": message, "data": {"field": field}} if field is not None else message
@@ -139,7 +140,7 @@ def _user_profile(user: User) -> dict[str, int | str | bool]:
 
 async def _require_user_admin(user: Annotated[User, Depends(get_current_user)]) -> None:
     if not user.is_admin:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail='仅管理员可以管理用户')
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail='当前账号无管理员权限，无法查看用户列表或授权其他用户')
 
 
 @router.get('/manage', summary='查询账号列表', dependencies=[Depends(_require_user_admin)])
@@ -157,9 +158,9 @@ async def promote_user_to_admin(
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     if not await promote_user(db, user_id):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='用户不存在')
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='未找到要授权的账号，请重新加载用户列表核对')
     await db.commit()
-    return success_response(message='用户已升级为管理员')
+    return success_response(message='已为该用户开通管理员权限，可管理模型并给其他用户开通同样的权限')
 
 
 @router.post('/register/sms', summary='发送注册短信验证码')
@@ -191,7 +192,7 @@ async def send_password_reset_sms(
         return _sms_error_response(exc)
     except AccountError as exc:
         return _account_error_response(request, exc)
-    return _sms_receipt_response(receipt, '短信请求已受理')
+    return _sms_receipt_response(receipt, '已收到发送验证码的请求，请留意短信')
 
 
 @router.post('/resetPassword/verify', summary='核验找回密码短信验证码')
@@ -279,7 +280,7 @@ async def update_user_info(
 ):
     new_user = await crud_update_user_info(db, user_info, current_user.id)
     if not new_user:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="用户不存在")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="未找到要修改的账号，无法保存资料")
     await db.commit()
     return success_response(message='更新用户信息成功', data=_user_profile(new_user))
 
@@ -329,7 +330,7 @@ async def update_password(
         await credentials.change_password(db, pass_form, current_user)
     except AccountError as exc:
         return _account_error_response(request, exc)
-    return success_response(message='更新密码成功,请重新登录')
+    return success_response(message='密码修改成功，请用新密码重新登录')
 
 
 @router.post('/logout', summary='退出登录')
@@ -343,15 +344,20 @@ async def logout(current_user=Depends(get_current_user), db: AsyncSession = Depe
 
 @router.delete('/deleteUser', summary='注销用户')
 async def delete_user(
+    request: Request,
     current_user=Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    user_id = current_user.id
     try:
-        data = await close_account(db, current_user.id)
+        data = await close_account(db, user_id)
     except AccountNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except AccountClosureBlockedError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except AccountClosureFailedError as exc:
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc)) from exc
+        return internal_error_response(
+            request, exc, data={'reason_code': 'ACCOUNT_CLOSURE_INTERNAL_ERROR'},
+            operation={'user_id': user_id},
+        )
     return success_response(message='注销成功', data=data)

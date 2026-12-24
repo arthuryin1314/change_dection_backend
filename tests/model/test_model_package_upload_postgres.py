@@ -119,12 +119,14 @@ def test_admin_receives_immutable_versions_and_users_see_only_safe_summaries(upl
     assert first["status"] == "UPLOADING"
     duplicate = upload(client, valid_manifest(batch_size=2), model_id=first["model_id"])
     assert duplicate.status_code == 409
+    assert duplicate.json()["detail"] == "版本号已存在，请将 manifest.yml 的 version 改为新版本号后重新打包上传"
     assert len(list(store.root.iterdir())) == 1
     second = upload(client, valid_manifest(version="2.0.0", batch_size=2), model_id=first["model_id"]).json()["data"]
     assert second["version_id"] != first["version_id"]
     user.is_admin = False
     versions = client.get(f'/api/models/{first["model_id"]}/versions').json()["data"]["items"]
     assert [item["version"] for item in versions] == ["2.0.0", "1.0.0"]
+    assert all(item["input_description"] == "单幅 GeoTIFF，使用 3 个波段" for item in versions)
     assert not {"sha256", "storage_key", "manifest", "asset_index"}.intersection(versions[0])
     catalog_item = client.get("/api/models/list").json()["data"]["items"][0]
     assert catalog_item["production_version_id"] is None

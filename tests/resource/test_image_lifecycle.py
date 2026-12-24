@@ -34,7 +34,7 @@ def test_conflicting_asset_lock_leaves_no_cleanup_record(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     db = SimpleNamespace(scalar=AsyncMock(return_value=False))
 
-    with pytest.raises(WorkflowConflictError, match="影像资产正在处理"):
+    with pytest.raises(WorkflowConflictError, match="系统正在处理这张影像的文件，请稍后再试"):
         asyncio.run(cleanup.prepare_locked_cleanup(db, "image_delete", 7, [1], [], [], [], []))
 
     assert not (tmp_path / "uploads" / "operations").exists()

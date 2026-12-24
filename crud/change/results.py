@@ -329,7 +329,7 @@ async def _rebind_requests(db: AsyncSession, owned, result_id: int, winner_id: i
             heartbeat_at=now,
             error_http_status=409,
             error_code="CHANGE_RESULT_MERGED",
-            error_message="变化分析请求已合并",
+            error_message="这次变化分析已并入已有任务，无需重复提交",
             error_data={"merged_into": winner_id},
         ).returning(ChangeResult.id)
     )
@@ -424,7 +424,7 @@ async def expire_result(
             completed_at=now,
             error_http_status=409,
             error_code=CHANGE_RESULT_INTERRUPTED,
-            error_message="变化分析执行已中断",
+            error_message="变化分析已中断，可重试原任务",
             error_data={
                 "error_code": CHANGE_RESULT_INTERRUPTED,
                 "retryable": True,

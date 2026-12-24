@@ -8,7 +8,7 @@ import pytest
 
 from config.db_config import get_db
 from router.model.routes import router
-from tests.support.model_package_fixtures import package_bytes
+from tests.support.model_package_fixtures import package_bytes, valid_manifest
 from utils.security.get_user_by_token import get_current_user
 from utils.web.exception_handler import register_exception_handlers
 
@@ -54,6 +54,16 @@ def test_model_upload_request_limit_explains_how_to_resize_package(client):
     assert "ZIP 缩小到 512 MB 以内" in response.json()["message"]
 
 
+@pytest.mark.parametrize("length", ["-1", "invalid"])
+def test_model_upload_uses_the_same_public_message_for_invalid_content_lengths(client, length):
+    response = client.post(
+        "/api/models/upload", headers={"content-length": length}, files={"file": ("model.zip", b"")},
+    )
+
+    assert response.status_code == 400
+    assert response.json()["message"] == "无法识别上传数据的大小，模型包未接收。请重新上传，若仍失败，请联系开发人员"
+
+
 @pytest.mark.parametrize("missing", [
     ["environment.yml"], ["adapter.py", "config.json", "weights/model.pth"],
 ])
@@ -73,3 +83,16 @@ def test_model_upload_reports_the_actual_missing_files(client, missing):
         "error_code": "MODEL_PACKAGE_MISSING_ITEMS", "field": "file", "missing_items": missing,
     }
     assert "补齐" in response.json()["message"]
+
+
+def test_model_upload_explains_invalid_manifest_path_without_exposing_its_value(client):
+    package = package_bytes(valid_manifest(weights=["C:/secret/weights.pth"]))
+
+    response = client.post("/api/models/upload", data={"model_id": "2"}, files={"file": ("model.zip", package)})
+
+    assert response.status_code == 422
+    assert response.json()["data"] == {"error_code": "MODEL_PACKAGE_INVALID", "field": "file"}
+    assert response.json()["message"] == (
+        "manifest.yml 中请使用相对于 ZIP 根目录的路径，用 / 分隔。路径不能含盘符、反斜杠、冒号、控制字符、空路径段或 .、.. 目录。"
+    )
+    assert "secret" not in response.text

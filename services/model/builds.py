@@ -25,7 +25,7 @@ async def recover_builds(db: AsyncSession, cleanup: Callable[[str], None]) -> No
         version = await builds.get_attempt_version(db, attempt)
         if version.status in ("BUILDING", "VALIDATING"):
             version.status = "BUILD_FAILED" if version.status == "BUILDING" else "VALIDATION_FAILED"
-        attempt.failure = {"code": "WORKER_INTERRUPTED", "message": "Worker 已中断；容器清理后可使用原资产重试"}
+        attempt.failure = {"code": "WORKER_INTERRUPTED", "message": "上次构建已中断。临时环境清理完成后，可点“重新验证”使用原模型包，无需重新上传。"}
         attempt.stage = "FAILED"
         attempt.finished_at = datetime.now(timezone.utc)
     await db.commit()

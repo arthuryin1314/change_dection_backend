@@ -16,6 +16,7 @@ from services.inference.execution import InferenceExecution
 from utils.content_hash import resolve_content_sha256
 from utils.gis.classification_area import summarize_classification_area_m2
 from utils.gis.classification_storage import AtomicClassificationWriter, RasterGrid
+from utils.web.errors import CLASSIFICATION_AREA_ERROR_MESSAGE
 
 
 logger = logging.getLogger(__name__)
@@ -102,7 +103,7 @@ class InferenceWorker:
             areas = await run_blocking(summarize_classification_area_m2, stored.classes_path, stored.valid_mask_path)
         except Exception:
             logger.exception("分类面积统计失败 result=%s", result_id)
-            return stored, metadata, None, "面积统计失败，请联系管理员"
+            return stored, metadata, None, CLASSIFICATION_AREA_ERROR_MESSAGE
         return stored, metadata, areas, None
 
     def _publish(self, workspace, result_id):

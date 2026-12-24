@@ -31,4 +31,4 @@ async def segment_image(
     except RenderBoundsError as exc:
         raise IdentificationInvalidError(str(exc)) from exc
     except ProjectionError as exc:
-        raise IdentificationInvalidError(f"srs 不被支持: {payload.srs}") from exc
+        raise IdentificationInvalidError(f"地图不支持坐标系 {payload.srs}，请改用其他坐标系") from exc

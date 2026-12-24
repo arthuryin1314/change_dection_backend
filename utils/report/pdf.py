@@ -154,7 +154,7 @@ def _transition_stats_table(snapshot, legend, paragraph, unit):
                 continue
             rows.append([paragraph(f"编码 {code}"), paragraph(count), paragraph(format_area_m2(area, unit))])
     if len(rows) == 1:
-        rows.append([paragraph("无已记录有向转移"), paragraph("0"), paragraph("0")])
+        rows.append([paragraph("未记录各类地物之间的变化明细"), paragraph("0"), paragraph("0")])
     for label, key in (("未变化", "unchanged"), ("无效／NoData", "nodata")):
         value = snapshot.get(f"{key}_area_m2") if isinstance(snapshot, dict) else None
         count = snapshot.get(f"{key}_pixel_count") if isinstance(snapshot, dict) else None
@@ -199,14 +199,18 @@ def build_pdf(report):
         story.append(p(report.get("legacy_transition_note")))
     else:
         story += [
-            p("主图使用本次变化检测持久化 artifact；图例和统计均沿用同一份结果快照。"),
+            p("主图、图例和统计数据都来自同一份已保存的检测结果。"),
             _fit_image(report["transition_png"], 174 * mm, 105 * mm),
             Spacer(1, 8),
             _legend_table(report["transition_legend"], p),
             Spacer(1, 8),
             _transition_stats_table(report["transition_snapshot"], report["transition_legend"], p, report["unit"]),
         ]
-    story += [PageBreak(),p("面积与转移矩阵",heading),p(f"面积单位：{LABELS[report['unit']]}；单期面积统计整幅有效区域，矩阵统计共同有效区域。")]
+    story += [
+        PageBreak(),
+        p("面积与转移矩阵", heading),
+        p(f"面积单位为{LABELS[report['unit']]}。单期面积统计整幅影像的有效区域，矩阵只统计两期共同有效的区域。"),
+    ]
     rows = [[p("类别"),p("前期"),p("后期")]]
     for i,item in enumerate(report["classes"]):
         rows.append([p(item["name"]),p(format_area_m2(report["before_area"][i],report["unit"])),p(format_area_m2(report["after_area"][i],report["unit"]))])
@@ -248,7 +252,7 @@ def build_binary_pdf(task_id, model, periods, change_png, areas, *, unit="ha"):
         Spacer(1, 8),
     ]
     if areas["change_ratio"] is None:
-        story.append(p("坐标信息无法用于面积计算"))
+        story.append(p("影像的坐标信息无法用于计算变化面积"))
     else:
         ratio = _format_report_number(Decimal(str(areas["change_ratio"])) * 100, 2)
         values = [

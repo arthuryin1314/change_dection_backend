@@ -164,7 +164,7 @@ def test_registration_conflicts_preserve_existing_owners(registration_env):
     original = login(client, occupied)
     blocked = client.post("/api/users/register/sms", json={"telNum": occupied})
     assert blocked.status_code == 409
-    assert "手机号已被注册" in blocked.json()["message"]
+    assert blocked.json()["message"] == "该手机号已注册，请直接登录或换用其他手机号"
     assert not client.app.state.pnvs.calls
 
     payload = {
@@ -204,7 +204,10 @@ def test_consumption_survives_a_deferred_registration_rollback(account_database,
     assert rejected.status_code == 500
     assert rejected.json()["data"]["error_code"] == "reapply"
     assert rejected.json()["data"]["trace_id"]
-    assert rejected.json()["message"] == "服务器出现问题，请联系开发人员"
+    assert rejected.json()["data"]["reason_code"] == "REGISTER_INTERNAL_ERROR"
+    assert rejected.json()["message"] == (
+        "系统故障，暂时无法确认注册结果。请先用注册手机号和密码尝试登录，并联系开发人员核实"
+    )
     assert client.post("/api/users/login", json={"telNum": phone, "password": PASSWORD}).status_code == 400
     assert client.get("/api/users/info", headers=authorization(original)).json()["data"] == original["userInfo"]
     logs = capsys.readouterr().out + caplog.text

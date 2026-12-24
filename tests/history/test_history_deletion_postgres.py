@@ -381,6 +381,7 @@ def test_startup_retries_occupied_history_files_without_removing_new_or_foreign_
     def preview(history, *result_ids):
         response = env.client.post(f"{history}/delete-preview", json={"result_ids": list(result_ids)})
         assert response.status_code == 200, response.text
+        assert response.json()["message"] == "已列出可删除的记录，尚未删除任何记录"
         return response.json()["data"]
 
     owned_ids = [old_comparison.id, f"binary:{binary_id}"]
@@ -397,6 +398,7 @@ def test_startup_retries_occupied_history_files_without_removing_new_or_foreign_
         for history, plan in ((COMPARISON_HISTORY, comparison_plan), (IDENTIFICATION_HISTORY, identification_plan)):
             response = env.client.post(f"{history}/delete-confirm", json={"confirmation_token": plan["confirmation_token"]})
             assert response.status_code == 200, response.text
+            assert response.json()["message"] == "删除请求已处理，请核对删除结果"
             assert response.json()["data"] == {"deleted_ids": plan["deletable_ids"], "skipped": []}
 
     assert len(list(cleanup.OPERATION_DIR.glob("*.json"))) == 2

@@ -203,7 +203,7 @@ def test_postgres_startup_recovery_only_expires_legacy_processing_without_a_job(
 
     expired = env.client.get(f"{RESULTS}/{legacy_id}").json()["data"]
     assert expired["status"] == "FAILED"
-    assert expired["failure_detail"] == "处理进程中断，可重新提交"
+    assert expired["failure_detail"] == "地物识别已中断，可以重新提交识别任务"
     queued = env.client.get(f"{RESULTS}/{queued_id}").json()["data"]
     assert (queued["status"], queued["task_status"]) == ("PROCESSING", "QUEUED")
 
@@ -225,7 +225,7 @@ def test_postgres_account_closure_can_win_during_identification_input_hash(infer
         rejected = submission.result(timeout=10)
 
     assert rejected.status_code == 422, rejected.text
-    assert rejected.json()["message"] == "影像源文件不存在或不可访问"
+    assert rejected.json()["message"] == "系统无法读取已保存的影像源文件，请联系开发人员"
     assert not asyncio.run(worker(env, Containers()).run_once())
 
 

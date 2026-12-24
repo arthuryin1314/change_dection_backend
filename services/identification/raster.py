@@ -73,11 +73,11 @@ async def calculate_areas(
 async def _get_area_result(db: AsyncSession, result_id: str, user_id: int, identity_sha256: str):
     row = await crud_results.get_result_by_id(db, result_id, user_id)
     if row is None:
-        raise IdentificationNotFoundError("识别结果不存在")
+        raise IdentificationNotFoundError("未找到这条识别结果，请到“识别历史”核对")
     if row.identity_sha256 != identity_sha256:
         raise IdentificationConflictError("识别结果已更新，请重新打开这条记录查看最新结果。")
     if row.status != SUCCEEDED:
-        raise IdentificationConflictError("识别结果尚不可用")
+        raise IdentificationConflictError("识别结果尚未就绪，暂时无法统计面积，请先查看识别进度")
     return row
 
 
@@ -93,7 +93,7 @@ async def _calculate_areas(
         or row.valid_mask_path is None
         or row.completed_at is None
     ):
-        raise IdentificationConflictError("识别结果文件尚不可用")
+        raise IdentificationConflictError("暂时无法读取统计面积所需的识别结果文件，请稍后重试面积统计")
 
     classes_path = row.classes_path
     valid_mask_path = row.valid_mask_path
@@ -103,7 +103,7 @@ async def _calculate_areas(
         areas = await run_in_threadpool(summarize_classification_area_m2, classes_path, valid_mask_path)
     except TimeoutError as exc:
         logger.warning("面积统计等待超时 result=%s", result_id, exc_info=True)
-        raise IdentificationBusyError("分类图已保存，暂时无法读取分类图来统计面积", status=SUCCEEDED) from exc
+        raise IdentificationBusyError("分类图已保存，暂时无法统计面积。请稍后点“重试面积统计”，无需重新检测", status=SUCCEEDED) from exc
     except Exception as exc:
         area_completed_at = datetime.now(timezone.utc)
         changed = await crud_results.mark_area_failed(
@@ -118,7 +118,10 @@ async def _calculate_areas(
         if not changed:
             raise IdentificationConflictError("识别结果已更新，请重新打开这条记录查看最新结果。") from exc
         await db.commit()
-        raise IdentificationInternalError("分类图已保存，面积统计失败", status=SUCCEEDED, area_status=FAILED) from exc
+        raise IdentificationInternalError(
+            "分类图已保存，面积统计失败", status=SUCCEEDED, area_status=FAILED,
+            reason_code="CLASSIFICATION_AREA_INTERNAL_ERROR",
+        ) from exc
 
     area_completed_at = datetime.now(timezone.utc)
     changed = await crud_results.mark_area_succeeded(
@@ -149,7 +152,7 @@ async def render_result(
 ) -> bytes:
     row = await crud_results.get_result_by_id(db, result_id, user_id)
     if row is None:
-        raise IdentificationNotFoundError("识别结果不存在")
+        raise IdentificationNotFoundError("未找到这条识别结果，请到“识别历史”核对")
     if row.status != SUCCEEDED:
         raise IdentificationConflictError("分类图还未就绪，请查看识别进度", status=row.status, actions=["check_status"])
     try:
@@ -168,15 +171,15 @@ async def render_result(
         async with _classification_raster_semaphore:
             # Validation takes the same file lock as area scans; queue it too.
             if not await asyncio.to_thread(is_stored_classification_reusable, row):
-                raise IdentificationConflictError("已保存的分类图无法打开，请查看原识别结果", status=SUCCEEDED,
+                raise IdentificationConflictError("系统无法读取已保存的分类图，请联系开发人员", status=SUCCEEDED,
                                                   error_code="ARTIFACT_UNAVAILABLE", actions=["check_status"])
             image = await asyncio.to_thread(render_under_lock)
     except TimeoutError as exc:
-        raise IdentificationBusyError("分类图已保存，暂时无法在地图上显示", status=SUCCEEDED) from exc
+        raise IdentificationBusyError("分类图已保存，暂时无法在地图上显示。请稍后重新加载分类图，无需重新识别", status=SUCCEEDED) from exc
     except RenderBoundsError as exc:
         raise IdentificationInvalidError("当前地图范围无法展示分类图，请调整查看范围", field="bbox") from exc
     except ProjectionError as exc:
-        raise IdentificationInvalidError("这张分类图无法在当前地图上显示。请联系管理员检查坐标系。", field="srs") from exc
+        raise IdentificationInvalidError("分类图的坐标系与当前地图不兼容，无法显示。请联系开发人员。", field="srs") from exc
     return image
 
 
@@ -207,9 +210,11 @@ async def export_vector(
     except MissingIdentificationRasterError as exc:
         raise IdentificationConflictError(missing_raster) from exc
     except TimeoutError as exc:
-        raise IdentificationBusyError("分类图已保存，暂时无法读取分类图来导出矢量文件", status=SUCCEEDED) from exc
+        raise IdentificationBusyError("分类图已保存，暂时无法读取。请稍后重新导出矢量文件，无需重新识别", status=SUCCEEDED) from exc
     except (InvalidIdentificationRasterError, RasterioError, ProjectionError) as exc:
-        raise IdentificationInvalidError("分类结果文件无法读取，请查看原识别结果", status=SUCCEEDED,
+        raise IdentificationInvalidError("系统无法读取分类结果文件，暂时无法导出矢量文件。请联系开发人员", status=SUCCEEDED,
                                          error_code="ARTIFACT_UNAVAILABLE", actions=["check_result"]) from exc
     except Exception as exc:
-        raise IdentificationInternalError("识别矢量导出失败", status=SUCCEEDED) from exc
+        raise IdentificationInternalError(
+            "识别矢量导出失败", status=SUCCEEDED, reason_code="IDENTIFICATION_VECTOR_EXPORT_INTERNAL_ERROR",
+        ) from exc

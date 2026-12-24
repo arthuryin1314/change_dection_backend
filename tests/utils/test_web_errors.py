@@ -49,7 +49,7 @@ def test_internal_errors_log_diagnostics_with_the_public_reference(error, caplog
 
     assert response.status_code == 500
     body = response.json()
-    assert body['message'] == '服务器出现问题，请联系开发人员'
+    assert body['message'] == '系统出现故障，请联系开发人员'
     assert body['data']['error_code'] == 'INTERNAL_ERROR'
     assert body['data']['trace_id'] in caplog.text
     assert 'operation-42' in caplog.text
@@ -97,6 +97,6 @@ def test_asyncpg_username_conflict_points_to_the_profile_field():
 
     assert response.status_code == 409
     assert response.json() == {
-        'code': 409, 'message': '用户名已存在',
+        'code': 409, 'message': '用户名已存在，请换一个用户名',
         'data': {'error_code': 'DATA_CONFLICT', 'field': 'username'},
     }

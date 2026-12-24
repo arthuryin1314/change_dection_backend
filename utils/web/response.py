@@ -14,7 +14,7 @@ def api_response(
     )
 
 
-def success_response(message: str = "success", data: Any = None) -> JSONResponse:
+def success_response(message: str = "查询成功", data: Any = None) -> JSONResponse:
     """Return a unified success payload for API responses."""
     return api_response(200, message, data)
 

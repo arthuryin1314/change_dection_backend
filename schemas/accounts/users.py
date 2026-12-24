@@ -8,7 +8,7 @@ _MOBILE_RE = re.compile(r"^1[3-9]\d{9}$")
 
 def _validate_password_mixed(value: str) -> str:
     if not (re.search(r"[A-Za-z]", value) and re.search(r"[0-9]", value)):
-        raise ValueError("密码必须同时包含字母和数字")
+        raise ValueError("密码须包含英文字母和数字")
     return value
 
 
@@ -16,18 +16,18 @@ NewPassword = Annotated[str, Field(min_length=6, max_length=20), AfterValidator(
 ExistingPassword = Annotated[str, Field(min_length=1, max_length=128)]
 
 
-def _strip_required(value, field_name: str) -> str:
+def _strip_required(value, message: str) -> str:
     if not isinstance(value, str):
-        raise ValueError(f"{field_name}不能为空")
+        raise ValueError(message)
     result = value.strip()
     if not result:
-        raise ValueError(f"{field_name}不能为空")
+        raise ValueError(message)
     return result
 
 
-def _required_no_strip(value, field_name: str) -> str:
+def _required_no_strip(value, message: str) -> str:
     if not isinstance(value, str) or value == "":
-        raise ValueError(f"{field_name}不能为空")
+        raise ValueError(message)
     return value
 
 
@@ -37,7 +37,7 @@ class SmsPhoneRequest(BaseModel):
     @field_validator("telNum", mode="before")
     @classmethod
     def validate_tel_num(cls, value) -> str:
-        return _strip_required(value, "电话号码")
+        return _strip_required(value, "请输入手机号")
 
 
 class UserRequest(SmsPhoneRequest):
@@ -50,7 +50,7 @@ class UserRequest(SmsPhoneRequest):
     @field_validator("name", mode="before")
     @classmethod
     def validate_name(cls, value) -> str:
-        return _strip_required(value, "用户名")
+        return _strip_required(value, "用户名不能为空")
 
 
 class UserLoginRequest(BaseModel):
@@ -60,15 +60,15 @@ class UserLoginRequest(BaseModel):
     @field_validator("telNum", mode="before")
     @classmethod
     def validate_tel_num(cls, value) -> str:
-        value = _strip_required(value, "电话号码")
+        value = _strip_required(value, "请输入手机号")
         if not _MOBILE_RE.fullmatch(value):
-            raise ValueError("手机号格式不正确")
+            raise ValueError("手机号格式不正确，请输入有效的 11 位手机号")
         return value
 
     @field_validator("password", mode="before")
     @classmethod
     def validate_password(cls, value) -> str:
-        return _required_no_strip(value, "密码")
+        return _required_no_strip(value, "密码不能为空")
 
 
 class UserUpdateRequest(BaseModel):
@@ -79,7 +79,7 @@ class UserUpdateRequest(BaseModel):
     @field_validator("username", mode="before")
     @classmethod
     def validate_name(cls, value) -> str:
-        return _strip_required(value, "用户名")
+        return _strip_required(value, "用户名不能为空")
 
 
 class ChangePhoneRequest(SmsPhoneRequest):
@@ -92,7 +92,7 @@ class ChangePhoneRequest(SmsPhoneRequest):
     @field_validator("oldPassword", mode="before")
     @classmethod
     def validate_old_password(cls, value) -> str:
-        return _required_no_strip(value, "当前密码")
+        return _required_no_strip(value, "当前密码不能为空")
 
 
 class PasswordResetVerifyRequest(SmsPhoneRequest):
@@ -112,7 +112,7 @@ class UserUpdatePassword(BaseModel):
     @field_validator("oldPassword", mode="before")
     @classmethod
     def validate_old_password(cls, value) -> str:
-        return _required_no_strip(value, "旧密码")
+        return _required_no_strip(value, "请输入原密码")
 
     @model_validator(mode="after")
     def check_new_password(self):

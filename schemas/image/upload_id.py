@@ -13,7 +13,7 @@ class UploadIdError(ValueError):
 def parse_upload_id(value: str) -> UploadId:
     normalized = value.strip().lower()
     if not _UPLOAD_ID_RE.fullmatch(normalized):
-        raise UploadIdError("上传编号无效，请重新选择影像文件")
+        raise UploadIdError("无法识别这次上传，请重新选择影像文件")
     return UploadId(normalized)
 
 

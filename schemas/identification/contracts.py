@@ -31,7 +31,8 @@ class SegmentRequest(BaseModel):
             return value
         invalid = [class_id for class_id in value if class_id < 0 or class_id > 5]
         if invalid:
-            raise ValueError(f"classes 中的类别 ID 必须在 0-5 之间，非法值：{invalid}")
+            labels = "、".join(map(str, invalid))
+            raise ValueError(f"地物类别编号 {labels} 超出范围，请选择编号为 0～5 的类别")
         return list(dict.fromkeys(value))
 
     @field_validator("bbox")
@@ -39,15 +40,15 @@ class SegmentRequest(BaseModel):
     def validate_bbox(cls, value: str) -> str:
         parts = [part.strip() for part in value.split(",")]
         if len(parts) != 4:
-            raise ValueError("bbox 必须为 minx,miny,maxx,maxy")
+            raise ValueError("请按最小横坐标、最小纵坐标、最大横坐标、最大纵坐标的顺序填写地图范围，用英文逗号分隔")
 
         try:
             minx, miny, maxx, maxy = [float(part) for part in parts]
         except ValueError as exc:
-            raise ValueError("bbox 必须包含 4 个数字") from exc
+            raise ValueError("地图范围须填写 4 个数字，依次为最小横坐标、最小纵坐标、最大横坐标和最大纵坐标") from exc
 
         if minx >= maxx or miny >= maxy:
-            raise ValueError("bbox 范围非法")
+            raise ValueError("地图范围有误，横坐标和纵坐标的最小值都必须小于各自的最大值")
 
         return ",".join(parts)
 
@@ -56,7 +57,7 @@ class SegmentRequest(BaseModel):
     def validate_srs(cls, value: str) -> str:
         normalized = value.strip().upper()
         if not _SRS_RE.fullmatch(normalized):
-            raise ValueError("srs 必须为 EPSG 编码，例如 EPSG:4326")
+            raise ValueError("请使用 EPSG 编码指定地图坐标系，例如 EPSG:4326")
         return normalized
 
 IdentificationResultId = Annotated[str, Path()]
@@ -76,5 +77,5 @@ def render_class_selection(classes: list[int] | None) -> list[int]:
     if classes is None:
         return [1, 2, 3, 4, 5]
     if any(class_id < 0 or class_id > 5 for class_id in classes):
-        raise ValueError("classes 中的类别 ID 必须在 0-5 之间")
+        raise ValueError("请选择编号为 0～5 的地物类别")
     return list(dict.fromkeys(classes))

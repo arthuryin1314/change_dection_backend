@@ -18,7 +18,7 @@ import rasterio
 from rasterio.transform import from_origin
 
 from model_worker.config import WorkerConfig
-from rs_runner import INFERENCE_STARTED_MARKER, PAIRED_INPUT_FAILURES
+from rs_runner import INFERENCE_STARTED_MARKER, PAIRED_INPUT_FAILURES, input_count_error_message
 from rs_runner.alignment import (
     ALIGNMENT_CHECKS, ALIGNMENT_VALIDATION_FAILED, after_validity_on_first_grid, band_validity,
 )
@@ -61,7 +61,7 @@ def materialize_assets(store, version, workspace):
                 digest.update(chunk)
                 size += len(chunk)
         if digest.hexdigest() != asset["sha256"] or size != asset["size"]:
-            raise RuntimeFailure("ASSET_CHANGED", "模型资产已改变，需要重新上传新版本")
+            raise RuntimeFailure("ASSET_CHANGED", "平台保存的模型文件大小或校验值与上传时不符，无法继续验证。请联系开发人员。")
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -96,9 +96,9 @@ def _command(arguments, *, timeout=30, check=True):
     try:
         result = subprocess.run(arguments, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
     except subprocess.TimeoutExpired as error:
-        raise RuntimeFailure("ENGINE_TIMEOUT", "容器引擎命令超时") from error
+        raise RuntimeFailure("ENGINE_TIMEOUT", "平台的容器服务响应超时，本次操作未完成。请联系开发人员。") from error
     if check and result.returncode:
-        raise RuntimeFailure("ENGINE_ERROR", "容器引擎命令失败", (result.stdout + result.stderr)[-32768:])
+        raise RuntimeFailure("ENGINE_ERROR", "平台的容器服务执行命令失败，无法继续验证。请联系开发人员。", (result.stdout + result.stderr)[-32768:])
     return result
 
 
@@ -114,26 +114,30 @@ class DockerRuntime:
         # cannot rebuild or install a missing environment.
         image = _command(["docker", "image", "inspect", image_digest], check=False)
         if image.returncode:
-            raise RuntimeFailure("IMAGE_MISSING", "已验证的推理镜像不可用，请先恢复部署环境")
+            raise RuntimeFailure("IMAGE_MISSING", "平台上已验证的运行环境暂时不可用，模型无法运行。请联系开发人员。")
         return self.prepare(manifest, dependency_sha256, image_digest)
 
     def prepare(self, manifest, dependency_sha256, pinned_digest):
         profiles = self.config.matching_profiles(manifest, dependency_sha256, pinned_digest)
         if len(profiles) != 1:
-            raise RuntimeFailure("ENVIRONMENT_NOT_APPROVED", "依赖哈希、框架、CUDA 或已绑定镜像未匹配唯一受控运行环境")
+            raise RuntimeFailure("ENVIRONMENT_NOT_APPROVED", "依赖校验值、框架、CUDA 或绑定的镜像未匹配到唯一环境。请核对 environment.yml 及 manifest.yml 的 framework、cuda，若无误，请联系开发人员。")
         profile = profiles[0]
         logs = f"Approved offline environment: {profile.id}\n"
         reference = pinned_digest if pinned_digest is not None else profile.image_digest
         image = None if reference is None else _command(["docker", "image", "inspect", reference], check=False)
         if image is None or image.returncode or self.rebuild:
             if profile.build_context is None:
-                raise RuntimeFailure("IMAGE_MISSING", "受控镜像尚未准备，且未配置离线构建目录", image.stderr)
+                raise RuntimeFailure(
+                    "IMAGE_MISSING",
+                    "平台缺少可用镜像，也未配置离线构建目录，无法准备运行环境。请联系开发人员。",
+                    image.stderr,
+                )
             # Only operator-owned, preapproved Dockerfiles are accepted. Model
             # package Dockerfiles/environment commands never enter this build.
             dockerfile = (profile.build_context / "Dockerfile").read_text(encoding="utf-8")
             bases = re.findall(r"^FROM\s+(\S+)", dockerfile, re.MULTILINE | re.IGNORECASE)
             if not bases or any(not re.fullmatch(r"[^\s]+@sha256:[a-f0-9]{64}", base) for base in bases):
-                raise RuntimeFailure("BUILD_POLICY", "离线构建的所有基础镜像必须固定摘要")
+                raise RuntimeFailure("BUILD_POLICY", "平台离线构建所用的基础镜像未固定摘要，无法构建运行环境。请联系开发人员。")
             for base in bases:
                 _command(["docker", "image", "inspect", base])
             tag = "rs-approved-build:" + hashlib.sha256((profile.id + dependency_sha256).encode()).hexdigest()[:24]
@@ -143,7 +147,7 @@ class DockerRuntime:
             image = _command(["docker", "image", "inspect", tag])
         actual = json.loads(image.stdout)[0]["Id"]
         if reference is not None and actual != reference:
-            raise RuntimeFailure("IMAGE_CHANGED", "构建结果与受控环境镜像摘要不一致", logs)
+            raise RuntimeFailure("IMAGE_CHANGED", "平台构建的镜像摘要与登记值不符，无法使用该运行环境。请联系开发人员。", logs)
         self.prepared_profiles[actual] = profile
         return actual, logs + "Runtime image verified by immutable ID; model assets excluded."
 
@@ -152,7 +156,7 @@ class DockerRuntime:
         if existing.returncode:
             if "No such" in existing.stderr:
                 return
-            raise RuntimeFailure("CLEANUP_FAILED", "无法确认验证容器是否存在", existing.stderr)
+            raise RuntimeFailure("CLEANUP_FAILED", "系统无法确认验证容器是否存在，未能完成清理。请联系开发人员。", existing.stderr)
         _command(["docker", "rm", "--force", name])
 
     def validate(self, manifest, image_digest, workspace, name, *, source_path=None, source_paths=None,
@@ -161,7 +165,7 @@ class DockerRuntime:
         resources = manifest.resources
         if (resources.cpu_cores > config.max_cpu_cores or resources.memory_mb > config.max_memory_mb
                 or resources.gpu_count > config.max_gpu_count):
-            raise RuntimeFailure("RESOURCE_POLICY", "模型资源声明超过 Worker 的部署上限")
+            raise RuntimeFailure("RESOURCE_POLICY", "模型申请的资源超出平台上限。请核对 manifest.yml 中 resources 的 cpu_cores、memory_mb 和 gpu_count。")
         profile = self.prepared_profiles[image_digest]
         input_dir, output_dir, runtime = workspace / "input", workspace / "output", workspace / "runtime"
         for directory in (input_dir, output_dir, runtime):
@@ -174,13 +178,13 @@ class DockerRuntime:
             shutil.copyfile(ROOT / relative, target)
         if source_path is not None:
             if source_paths is not None:
-                raise ValueError("source_path 和 source_paths 只能指定一项")
+                raise ValueError("平台同时传入了 source_path 和 source_paths，验证时只能指定其中一项。请联系开发人员。")
             source_paths = (source_path,)
         if source_paths is None:
             inputs = self._inputs(manifest, input_dir)
         else:
             if len(source_paths) != manifest.inputs:
-                raise ValueError(f"需要 {manifest.inputs} 幅输入影像")
+                raise ValueError(input_count_error_message(manifest.inputs))
             inputs = []
             for index, supplied in enumerate(source_paths):
                 target = input_dir / f"{index}.tif"
@@ -238,14 +242,18 @@ class DockerRuntime:
                 if not state["Running"]:
                     break
                 if time.monotonic() >= deadline:
-                    raise RuntimeFailure("TIMEOUT", "验证容器超过运行时限")
+                    raise RuntimeFailure("TIMEOUT", "模型验证超时。请检查 load()、predict() 的耗时，启用对齐时还需检查 align_pair()。")
                 time.sleep(0.2)
             if state["OOMKilled"]:
-                raise RuntimeFailure("OOM", "验证容器超过内存限制")
+                raise RuntimeFailure("OOM", "验证时内存不足。请检查模型内存占用和 manifest.yml 中的 resources.memory_mb、batch_size、tile_size。")
             if state["ExitCode"] != 0:
                 if manifest.inputs == 2 and state["ExitCode"] in PAIRED_INPUT_EXIT_ERRORS:
                     raise RuntimeFailure(*PAIRED_INPUT_EXIT_ERRORS[state["ExitCode"]])
-                raise RuntimeFailure("NONZERO_EXIT", f'验证容器非零退出：{state["ExitCode"]}')
+                raise RuntimeFailure(
+                    "NONZERO_EXIT",
+                    f'模型验证异常退出（退出码 {state["ExitCode"]}）。'
+                    '请结合“查看排查信息”中的错误详情定位原因。',
+                )
             report = self._check_output(manifest, inputs, output_dir / "mask.tif", limit=output_limit,
                                         business=source_paths is not None)
             report["gpu_count"] = len(devices)
@@ -294,9 +302,9 @@ class DockerRuntime:
     @staticmethod
     def _check_output(manifest, inputs, path, *, limit=16 * 1024 * 1024, business=False):
         if not path.is_file() or path.is_symlink():
-            raise RuntimeFailure("OUTPUT_MISSING", "验证未产生掩膜 GeoTIFF")
+            raise RuntimeFailure("OUTPUT_MISSING", "验证未生成可用的 mask.tif（GeoTIFF）。请核对 predict() 的返回值和本次验证详情。")
         if path.stat().st_size > limit:
-            raise RuntimeFailure("OUTPUT_INVALID", "验证输出大小超限")
+            raise RuntimeFailure("OUTPUT_INVALID", "验证生成的 mask.tif 超过 16 MiB 上限，请核对输出尺寸、波段数和数据类型。")
         try:
             with ExitStack() as stack:
                 sources = [stack.enter_context(rasterio.open(item)) for item in inputs]
@@ -306,9 +314,13 @@ class DockerRuntime:
                 if ((output.driver, output.width, output.height, output.transform, output.count, output.dtypes, output.nodata) != (
                         "GTiff", first.width, first.height, first.transform, 1, ("uint8",), 255)
                         or not crs_matches_grid(output.crs, grid)):
+                    message = (
+                        "请核对 mask.tif。它须为单波段 uint8 GeoTIFF，nodata 为 255，"
+                        "CRS、transform 和宽高须与第一幅输入影像一致。"
+                    )
                     if business:
-                        raise RuntimeFailure("SPATIAL_METADATA_MISMATCH", "输出类型、CRS、transform、尺寸或 nodata 不符合契约")
-                    raise ValueError("输出类型、CRS、transform、尺寸或 nodata 不符合契约")
+                        raise RuntimeFailure("SPATIAL_METADATA_MISMATCH", message)
+                    raise ValueError(message)
                 histogram, valid_pixels = {}, 0
                 after_valid = None
                 if manifest.alignment is not None:
@@ -321,11 +333,11 @@ class DockerRuntime:
                     data = output.read(1, window=window)
                     if np.any((data != 255) & (data >= len(manifest.classes))):
                         if business:
-                            raise RuntimeFailure("CLASS_OUT_OF_RANGE", "输出类别超出声明范围")
-                        raise ValueError("输出类别范围或有效掩膜不符合契约")
+                            raise RuntimeFailure("CLASS_OUT_OF_RANGE", "输出类别编号超出 classes 的范围，请核对 predict() 的通道顺序和 manifest.yml 中的 class_mapping。255 仅表示无效像元。")
+                        raise ValueError("输出类别编号或有效区域不符。请核对 classes 和 class_mapping，有效像元须使用已声明的类别编号，无效像元填 255。")
                     if not np.array_equal(data != 255, valid) or (
                             after_valid is not None and not np.array_equal(output.read_masks(1, window=window) > 0, valid)):
-                        raise ValueError("输出有效掩膜不符合契约")
+                        raise ValueError("输出有效区域不符。请核对 input_bands 对应的掩膜，只保留各输入影像所选波段都有效的像元，其余填 255。")
                     classes, counts = np.unique(data, return_counts=True)
                     for class_id, count in zip(classes, counts):
                         key = str(class_id)
@@ -354,7 +366,7 @@ class DockerRuntime:
                     and int(free.strip()) >= profile.minimum_free_mb):
                 eligible.append((int(free.strip()), uuid.strip()))
         if len(eligible) < count:
-            raise RuntimeFailure("GPU_UNAVAILABLE", "没有满足架构、驱动及空闲显存约束的 GPU")
+            raise RuntimeFailure("GPU_UNAVAILABLE", "符合架构、驱动和空闲显存要求的 GPU 数量不足。请稍后点“重新验证”，若仍不足，请联系开发人员。")
         return [uuid for _, uuid in sorted(eligible, reverse=True)[:count]]
 
     def gpu_candidates(self, manifest, image_digest):

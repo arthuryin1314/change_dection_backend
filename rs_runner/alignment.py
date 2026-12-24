@@ -36,8 +36,8 @@ ALIGNMENT_CHECKS = frozenset({
 
 
 ALIGNMENT_FAILURES = {
-    NoSpatialOverlapError: (3, "NO_SPATIAL_OVERLAP", "两期影像的覆盖外框没有重叠，请重新选择影像"),
-    NoCommonValidPixelsError: (4, "NO_COMMON_VALID_PIXELS", "两期影像的覆盖外框相交，但没有共同有效像素，请重新选择影像"),
+    NoSpatialOverlapError: (3, "NO_SPATIAL_OVERLAP", "两张影像没有重叠区域，请选择覆盖同一地区的两张影像"),
+    NoCommonValidPixelsError: (4, "NO_COMMON_VALID_PIXELS", "两张影像有重叠，但重叠处没有共同有效像素。请选择重叠处都有有效数据的影像"),
     AlignmentValidationError: (5, ALIGNMENT_VALIDATION_FAILED, "模型包对齐结果校验失败，请检查模型包"),
 }
 

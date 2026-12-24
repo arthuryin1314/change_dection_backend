@@ -111,7 +111,7 @@ def test_report_explains_a_busy_classification_and_preserves_manual_retry(report
     response = client.get('/api/change-results/history/150/report.pdf')
 
     assert response.status_code == 409
-    assert response.json()['message'] == '暂时无法读取分类图，报告还没生成。请稍后重试。'
+    assert response.json()['message'] == '分类图暂时打不开，报告尚未生成。请稍后点“重试”。'
     assert response.json()['data'] == {
         'error_code': 'RESOURCE_BUSY', 'status': 'SUCCEEDED', 'missing_items': [],
         'retryable': True, 'auto_retry': False, 'actions': ['retry'],
@@ -265,7 +265,7 @@ def test_legacy_report_marks_missing_multi_value_transition_artifact(report_case
     assert response.status_code == 200
     assert captured["transition_snapshot"] is None
     assert captured["transition_legend"] is None
-    assert "未保存多值转移结果" in captured["legacy_transition_note"]
+    assert captured["legacy_transition_note"] == "这条历史记录未保存地物类别变化图，以下仅显示已保存的变化面积矩阵。"
 
 
 @pytest.fixture

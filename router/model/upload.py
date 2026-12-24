@@ -11,9 +11,10 @@ from utils.web.response import error_response
 MODEL_ARCHIVE_LIMIT = PackageLimits().archive_bytes
 UPLOAD_BODY_LIMIT = MODEL_ARCHIVE_LIMIT + 1024 * 1024
 UPLOAD_BODY_TOO_LARGE = (
-    f"本次上传的数据超过 {format_package_size(UPLOAD_BODY_LIMIT)}。请将 ZIP 缩小到 "
+    f"上传总量超过 {format_package_size(UPLOAD_BODY_LIMIT)}，请将 ZIP 缩小到 "
     f"{format_package_size(MODEL_ARCHIVE_LIMIT)} 以内后重新上传。"
 )
+_INVALID_UPLOAD_LENGTH = "无法识别上传数据的大小，模型包未接收。请重新上传，若仍失败，请联系开发人员"
 
 
 class ModelRoute(APIRoute):
@@ -44,7 +45,7 @@ class ModelRoute(APIRoute):
                     data.update(error_code="MODEL_PACKAGE_MISSING_ITEMS", missing_items=exc.missing_items)
                 return error_response(422, str(exc), data)
             except ModelTypeMismatch as exc:
-                return error_response(422, f"{exc}，请选择相同类型的模型包", {
+                return error_response(422, str(exc), {
                     "error_code": "MODEL_TYPE_MISMATCH", "field": "file",
                 })
 
@@ -57,9 +58,9 @@ def _bound_upload(request: Request) -> Request:
         try:
             size = int(length)
         except ValueError as exc:
-            raise HTTPException(400, "无效 Content-Length") from exc
+            raise HTTPException(400, _INVALID_UPLOAD_LENGTH) from exc
         if size < 0:
-            raise HTTPException(400, "无效 Content-Length")
+            raise HTTPException(400, _INVALID_UPLOAD_LENGTH)
         if size > UPLOAD_BODY_LIMIT:
             raise HTTPException(413, UPLOAD_BODY_TOO_LARGE)
     received = 0

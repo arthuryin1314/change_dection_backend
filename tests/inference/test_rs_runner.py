@@ -314,7 +314,7 @@ def test_input_alias_and_missing_bands_are_rejected(tmp_path):
     assert source.read_bytes() == original
     with pytest.raises(RunnerInputError, match="波段"):
         run(small_manifest(input_bands=[4]), [source], tmp_path / "output.tif", ConstantAdapter())
-    with pytest.raises(RunnerInputError, match="需要 1"):
+    with pytest.raises(RunnerInputError, match="模型要求的 1 幅不符"):
         run(small_manifest(), [], tmp_path / "output.tif", ConstantAdapter())
 
 

@@ -121,7 +121,7 @@ def test_binary_history_keeps_completed_task_even_when_its_raster_is_missing(bin
     assert status.json()["data"]["status"] == "SUCCEEDED"
     detail = client.get(RESULT_URL)
     assert detail.status_code == 409
-    assert detail.json()["message"] == "二值变化检测结果文件缺失或损坏，请重新提交"
+    assert detail.json()["message"] == "二值检测结果文件缺失或损坏。如需重新检测，请核对影像和模型后再提交"
     report = client.get(f"{RESULT_URL}/report.pdf")
     assert report.status_code == 409
     assert report.json()["data"]["missing_items"] == [{"resource": "raster"}]

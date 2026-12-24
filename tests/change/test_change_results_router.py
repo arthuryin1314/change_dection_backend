@@ -336,7 +336,7 @@ def test_query_confirmed_internal_failure_preserves_task_and_hides_diagnostics(m
 
     assert response.status_code == 500
     body = response.json()
-    assert body["message"] == "服务器出现问题，请联系开发人员"
+    assert body["message"] == "系统出现故障，请联系开发人员"
     assert body["data"]["status"] == "FAILED"
     assert body["data"]["request_id"] == REQUEST_ID
     assert body["data"]["result_id"] == 41
@@ -659,7 +659,7 @@ def test_history_hides_old_area_diagnostic_without_losing_saved_comparison(monke
     data = response.json()["data"]
     assert data["status"] == "SUCCEEDED"
     assert data["before"]["area_status"] == "FAILED"
-    assert data["before"]["area_failure_detail"] == "服务器出现问题，请联系开发人员"
+    assert data["before"]["area_failure_detail"] == "分类图已保存，面积统计失败。无需重新识别，请联系开发人员"
     assert "/private/" not in response.text
 
 
@@ -710,8 +710,8 @@ def test_report_route_defaults_to_hectares():
     ("availability", "status", "message"),
     [
         ("missing", 404, "历史记录不存在或无权访问"),
-        ("incomplete", 409, "历史结果数据不完整"),
-        ("available", 422, "面积单位无效"),
+        ("incomplete", 409, "历史结果数据不完整，无法生成报告。请联系开发人员"),
+        ("available", 422, "请选择平方米、公顷或平方千米作为面积单位"),
     ],
 )
 def test_report_validates_the_unit_after_the_history_record(availability, status, message):

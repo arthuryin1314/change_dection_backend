@@ -86,5 +86,9 @@ def test_task_submission_and_account_closure_serialize(inference_env, monkeypatc
     else:
         assert first_response.status_code == 200, first_response.text
         assert second_response.status_code == 404, second_response.text
-        assert second_response.json()["message"] == "用户不存在"
+        assert second_response.json()["message"] == {
+            IDENTIFICATION: "未找到当前账号，无法提交识别任务，请重新登录",
+            COMPARISON: "未找到当前账号，无法提交检测任务，请重新登录",
+            binary_change.TASKS: "未找到当前账号，请重新登录",
+        }[endpoint]
         assert not asyncio.run(worker(env, Containers()).run_once())

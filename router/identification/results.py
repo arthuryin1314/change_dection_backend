@@ -31,10 +31,10 @@ router = APIRouter(prefix="/api/identification-results", tags=["identification-r
 
 
 _RESOLUTION_MESSAGES = {
-    "MISSING": "未找到匹配的识别结果",
-    PROCESSING: "识别结果处理中",
-    FAILED: "识别结果失败",
-    "UNAVAILABLE": "识别结果文件不可用",
+    "MISSING": "暂未找到匹配的识别结果，请核对所选影像和模型",
+    PROCESSING: "正在处理识别结果",
+    FAILED: "地物识别失败，请查看任务的失败原因",
+    "UNAVAILABLE": "暂时无法读取识别结果文件，请联系开发人员",
     SUCCEEDED: "查询成功",
 }
 
@@ -50,7 +50,9 @@ async def create_identification_result(
         row, job = await runtime.submit(db, payload.image_id, payload.model_id, current_user.id)
     except IdentificationError as exc:
         raise_http_error(exc)
-    return api_response(200 if row.status == SUCCEEDED else 202, "识别成功" if row.status == SUCCEEDED else "识别任务已排队", {
+    reused = row.status == SUCCEEDED
+    message = "已有匹配的识别结果，无需重新识别" if reused else "识别任务已排队，轮到后会自动开始"
+    return api_response(200 if reused else 202, message, {
         "result_id": row.id, "status": row.status, "task_status": job.status,
     })
 
@@ -106,7 +108,7 @@ async def calculate_identification_result_areas(
         data, reused = await raster.calculate_areas(db, result_id, current_user.id, identity_sha256)
     except IdentificationError as exc:
         raise_http_error(exc)
-    return api_response(200, "面积汇总已存在" if reused else "面积统计完成", data)
+    return api_response(200, "已使用之前保存的面积统计" if reused else "面积统计完成", data)
 
 
 @router.get("/{result_id}")

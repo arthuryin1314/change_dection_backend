@@ -8,14 +8,14 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from starlette import status
 from starlette.exceptions import HTTPException
 
-from utils.web.errors import INTERNAL_ERROR_MESSAGE
+from utils.web.errors import INTERNAL_ERROR_MESSAGE, PUBLIC_INTERNAL_ERRORS
 from utils.web.response import error_response
 
 logger = logging.getLogger(__name__)
 _CHINESE = re.compile(r"[\u3400-\u9fff]")
 _VALIDATION_MESSAGES = {
     "missing": "请填写必填项",
-    "json_invalid": "提交内容格式不正确，请检查后重试",
+    "json_invalid": "提交内容格式不正确，请按页面要求修改后再提交",
     "int_parsing": "请填写整数",
     "int_type": "请填写整数",
     "float_parsing": "请填写有效数字",
@@ -28,7 +28,7 @@ _VALIDATION_MESSAGES = {
     "uuid_parsing": "编号格式不正确，请检查后重试",
     "literal_error": "请选择支持的选项",
     "enum": "请选择支持的选项",
-    "list_type": "请填写列表",
+    "list_type": "请按列表格式逐项填写",
     "bool_type": "请选择是或否",
     "bool_parsing": "请选择是或否",
     "extra_forbidden": "此项不能在这里修改",
@@ -44,21 +44,21 @@ _VALIDATION_LIMITS = {
     "less_than_equal": ("le", "请填写小于或等于 {} 的数字"),
 }
 _HTTP_ERRORS = {
-    400: ("INVALID_REQUEST", "提交内容格式不正确，请检查后重试"),
+    400: ("INVALID_REQUEST", "提交内容格式不正确，请按页面要求修改后再提交"),
     401: ("AUTH_REQUIRED", "请重新登录后继续操作"),
     403: ("PERMISSION_DENIED", "当前账号无权执行此操作"),
     404: ("NOT_FOUND", "找不到所需内容，请核对后重试"),
     405: ("METHOD_NOT_ALLOWED", "当前入口不支持此操作，请返回原页面重试"),
-    409: ("CONFLICT", "当前状态无法执行此操作，请刷新后再试"),
-    413: ("UPLOAD_TOO_LARGE", "上传文件太大，请检查大小后重新选择"),
-    422: ("INVALID_FIELD", "请检查提交内容后重试"),
+    409: ("CONFLICT", "当前状态下无法执行此操作，请刷新页面核对最新状态"),
+    413: ("UPLOAD_TOO_LARGE", "上传文件超过大小限制，请缩小文件或重新选择"),
+    422: ("INVALID_FIELD", "提交内容未通过检查，请核对必填项和填写格式"),
     429: ("RATE_LIMITED", "操作过于频繁，请稍后重试"),
 }
 
 
 def validation_issue(errors) -> tuple[str, str | None]:
     if not errors:
-        return "请检查提交内容后重试", None
+        return _HTTP_ERRORS[422][1], None
     first = errors[0]
     ctx = first.get("ctx") or {}
     loc = first.get("loc", ())
@@ -141,9 +141,9 @@ def internal_error_response(
         trace_id, request.method, request.url.path, {**request.path_params, **(operation or {})},
         exc_info=exc,
     )
-    return error_response(code, INTERNAL_ERROR_MESSAGE, {
-        "error_code": "INTERNAL_ERROR", **(data or {}), "trace_id": trace_id,
-    })
+    public_data = {"error_code": "INTERNAL_ERROR", **(data or {}), "trace_id": trace_id}
+    message = PUBLIC_INTERNAL_ERRORS.get(public_data.get("reason_code"), INTERNAL_ERROR_MESSAGE)
+    return error_response(code, message, public_data)
 
 
 async def integrity_error_handler(request: Request, exc: IntegrityError):
@@ -152,29 +152,29 @@ async def integrity_error_handler(request: Request, exc: IntegrityError):
     sqlstate = _get_orig_sqlstate(orig)
     constraint_name = (_get_orig_constraint_name(orig) or "").lower()
 
-    detail = "数据约束冲突，请检查输入"
+    detail = "填写的内容不符合保存要求，请核对后再提交"
     status_code = status.HTTP_400_BAD_REQUEST
 
     # PostgreSQL unique_violation
     if sqlstate == "23505":
         status_code = status.HTTP_409_CONFLICT
         if "username" in constraint_name:
-            detail = "用户名已存在"
+            detail = "用户名已存在，请换一个用户名"
         elif "phone" in constraint_name:
-            detail = "手机号已存在"
+            detail = "手机号已被占用，请换一个手机号"
         else:
-            detail = "用户名或手机号已被注册"
+            detail = "用户名或手机号已被注册，请更换被占用的那一项"
     # PostgreSQL foreign_key_violation
     elif sqlstate == "23503":
-        detail = "关联数据不存在"
+        detail = "未找到保存所需的关联记录，请刷新页面后重新选择"
     else:
         # Fallback for non-PostgreSQL drivers/messages.
         lower_msg = error_msg.lower()
         if "duplicate entry" in lower_msg or "unique" in lower_msg:
             status_code = status.HTTP_409_CONFLICT
-            detail = "用户名或手机号已被注册"
+            detail = "用户名或手机号已被注册，请更换被占用的那一项"
         elif "foreign key" in lower_msg:
-            detail = "关联数据不存在"
+            detail = "未找到保存所需的关联记录，请刷新页面后重新选择"
 
     data = {"error_code": "DATA_CONFLICT"}
     if "username" in constraint_name:
