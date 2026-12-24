@@ -180,7 +180,8 @@ def test_reset_requires_a_current_grant_for_the_same_number_and_enforces_new_pas
 
     same = client.put(RESET, json={**payload, "password": PASSWORD})
     assert same.status_code == 400
-    assert same.json()["data"] is None
+    assert same.json()["message"] == "新密码不能与旧密码相同"
+    assert same.json()["data"] == {"error_code": "INVALID_REQUEST", "field": "password"}
     for invalid in ("Ab123", "ab" + "1" * 19, "NoNumbers", "12345678"):
         failed = client.put(RESET, json={**payload, "password": invalid})
         assert failed.status_code == 422

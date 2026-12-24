@@ -318,6 +318,30 @@ def test_new_password_is_verified_past_bcrypt_byte_limit(registration_env):
     assert incorrect.status_code == 400
 
 
+@pytest.mark.parametrize("password, expected", [
+    ("abcde", 422), (" abc! ", 200), (" abcdefghijklmnopq! ", 200), ("abcdefghijklmnopqrstu", 422),
+], ids=["too-short", "min", "max", "too-long"])
+def test_existing_password_login_uses_the_new_length_range(account_database, password, expected):
+    from utils.security.passwords import get_password_hash
+
+    client, _, _, sessions = account_database
+    phone = "13900000071"
+    execute_isolated_sql(sessions, "UPDATE user_info SET password = :password WHERE phone = :phone",
+                         password=get_password_hash(password), phone=phone)
+    response = client.post("/api/users/login", json={"telNum": phone, "password": password})
+    assert response.status_code == expected
+    if expected == 422:
+        assert response.json()["data"] == {"error_code": "INVALID_FIELD", "field": "password"}
+        assert password not in response.text
+
+
+def test_login_rejects_a_phone_number_with_non_ascii_digits(registration_env):
+    client, _, _ = registration_env
+    response = client.post("/api/users/login", json={"telNum": "1390000007１", "password": PASSWORD})
+    assert response.status_code == 422
+    assert response.json()["data"] == {"error_code": "INVALID_FIELD", "field": "telNum"}
+
+
 def test_password_validation_does_not_log_submitted_values(registration_env, monkeypatch, capsys):
     monkeypatch.setenv("DEBUG", "true")
     client, _, _ = registration_env

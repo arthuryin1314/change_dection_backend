@@ -3,7 +3,7 @@ from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
 
-_MOBILE_RE = re.compile(r"^1[3-9]\d{9}$")
+_MOBILE_RE = re.compile(r"1[3-9][0-9]{9}")
 
 
 def _validate_password_mixed(value: str) -> str:
@@ -12,8 +12,8 @@ def _validate_password_mixed(value: str) -> str:
     return value
 
 
-NewPassword = Annotated[str, Field(min_length=6, max_length=20), AfterValidator(_validate_password_mixed)]
-ExistingPassword = Annotated[str, Field(min_length=1, max_length=128)]
+ExistingPassword = Annotated[str, Field(min_length=6, max_length=20)]
+NewPassword = Annotated[ExistingPassword, AfterValidator(_validate_password_mixed)]
 
 
 def _strip_required(value, message: str) -> str:

@@ -231,7 +231,10 @@ async def reset_password(
     except AccountError as exc:
         return _account_error_response(request, exc)
     if not changed:
-        return api_response(400, '新密码不能与旧密码相同', None)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={'message': '新密码不能与旧密码相同', 'data': {'field': 'password'}},
+        )
     return success_response(message='密码重置成功，请重新登录')
 
 

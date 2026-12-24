@@ -156,7 +156,7 @@ def test_collect_baseline(monkeypatch, scratch):
     monkeypatch.setenv("JWT_ALGORITHM", "HS256")
     monkeypatch.setenv("JWT_ACCESS_TOKEN_EXPIRE_HOURS", "1")
     monkeypatch.setenv("SQL_ECHO", "false")
-    password = secrets.token_urlsafe(24)
+    password = "A1-" + secrets.token_urlsafe(12)
 
     from config.db_config import AsyncSessionLocal, async_engine
     from main import app

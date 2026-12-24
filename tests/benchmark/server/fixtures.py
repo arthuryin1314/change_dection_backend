@@ -86,7 +86,7 @@ async def seed_accounts(sessions, store, count, scratch, whole_images=None):
     from utils.security.passwords import get_password_hash
 
     # One disposable secret for the fixture, with independent database identities and browser sessions.
-    password = 'A1-' + token_hex(12)
+    password = 'A1-' + token_hex(8)
     password_hash = get_password_hash(password)
     whole_metadata = []
     for source in whole_images or ():

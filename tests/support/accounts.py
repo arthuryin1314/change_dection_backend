@@ -24,7 +24,7 @@ from tests.support.sms import CODE, FakePnvs, configure_fake_pnvs
 
 
 PASSWORD = "RoleTest123!"
-LEGACY_PASSWORD = " Legacy-account-Password123! "
+LEGACY_PASSWORD = " Legacy-Password12! "
 NEW_PASSWORD = "NewPassword123!"
 VERIFIED_PHONE = "13900000071"
 UNREGISTERED_PHONE = "13900000081"
