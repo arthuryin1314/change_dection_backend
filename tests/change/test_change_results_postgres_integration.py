@@ -165,7 +165,28 @@ def test_migrations_004_and_005_backfill_legacy_rows_and_are_idempotent():
             )
             assert cursor.fetchone() == ("SUCCEEDED", "1", "2")
             cursor.execute("SELECT request_fingerprint FROM change_requests")
-            assert cursor.fetchone()[0].startswith("legacy:")
+            legacy_fingerprint, = cursor.fetchone()
+            assert legacy_fingerprint.startswith("legacy:")
+
+            cursor.execute(Path("migrations/020_change_request_period_progress.sql").read_text(encoding="utf-8"))
+            deletion_migration = Path("migrations/021_change_request_deletion.sql").read_text(encoding="utf-8")
+            cursor.execute(deletion_migration)
+            cursor.execute("SELECT request_fingerprint, change_result_id, unaccepted_inputs_sha256 FROM change_requests")
+            assert cursor.fetchone() == (legacy_fingerprint, 1, None)
+
+            cursor.execute("""
+                UPDATE change_results SET status = 'FAILED', phase = 'MERGED', error_data = '{"merged_into": 42}'
+            """)
+            cursor.execute(deletion_migration)
+            cursor.execute(orchestration_migration)
+            cursor.execute("SELECT request_fingerprint, change_result_id, unaccepted_inputs_sha256 FROM change_requests")
+            assert cursor.fetchall() == [("deleted", None, None)]
+            cursor.execute("DELETE FROM change_results")
+            cursor.execute("SELECT count(*) FROM change_requests")
+            assert cursor.fetchone()[0] == 1
+            cursor.execute("DELETE FROM user_info WHERE id = 1")
+            cursor.execute("SELECT count(*) FROM change_requests")
+            assert cursor.fetchone()[0] == 0
     finally:
         connection.rollback()
         with connection.cursor() as cursor:

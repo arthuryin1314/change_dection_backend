@@ -1,12 +1,12 @@
 from collections.abc import Sequence
 from datetime import datetime, timedelta
 
-from sqlalchemy import exists, select, text, update
+from sqlalchemy import delete, exists, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.dialects.postgresql import insert
 
-from models.change_results import ChangeRequest, ChangeResult
+from models.change_results import ChangeRequest, ChangeResult, DELETED_REQUEST_FINGERPRINT
 from models.classification_results import ClassificationResult
 from models.system_models import SystemModel, SystemModelVersion
 from crud.history.succeeded import get_for_user, list_for_user
@@ -139,10 +139,10 @@ async def has_merged_request(db: AsyncSession, request_id: str, user_id: int) ->
 
 async def get_bound_submission(
     db: AsyncSession, request_id: str, user_id: int, *, lock: bool = False, refresh: bool = False,
-) -> tuple[ChangeRequest, ChangeResult] | None:
+) -> tuple[ChangeRequest, ChangeResult | None] | None:
     statement = (
         select(ChangeRequest, ChangeResult)
-        .join(ChangeResult, ChangeResult.id == ChangeRequest.change_result_id)
+        .join(ChangeResult, ChangeResult.id == ChangeRequest.change_result_id, isouter=not lock)
         .where(ChangeRequest.request_id == request_id, ChangeRequest.user_id == user_id)
     )
     if lock:
@@ -156,8 +156,73 @@ async def get_bound_submission(
     return binding, row
 
 
+async def mark_submissions_deleted(db: AsyncSession, user_id: int, result_ids: Sequence[int]) -> None:
+    # Legacy results created before request bindings were available still have a primary number.
+    await db.execute(insert(ChangeRequest).from_select(
+        ["user_id", "request_id", "request_fingerprint", "change_result_id"],
+        select(ChangeResult.user_id, ChangeResult.request_id, text("'legacy:deleted'"), ChangeResult.id).where(
+            ChangeResult.user_id == user_id, ChangeResult.id.in_(result_ids),
+        ),
+    ).on_conflict_do_nothing(index_elements=["user_id", "request_id"]))
+    retired_requests = select(ChangeRequest.request_id).where(
+        ChangeRequest.user_id == user_id, ChangeRequest.change_result_id.in_(result_ids),
+    )
+    await db.execute(update(ChangeRequest).where(
+        ChangeRequest.user_id == user_id,
+        ChangeRequest.change_result_id.in_(result_ids) | (
+            ChangeRequest.change_result_id.is_(None) & ChangeRequest.retry_of_request_id.in_(retired_requests)
+        ),
+    ).values(change_result_id=None, request_fingerprint=DELETED_REQUEST_FINGERPRINT, retry_of_request_id=None,
+             before_source=None, after_source=None, unaccepted_inputs_sha256=None))
+
+
+async def related_failed_attempts(db: AsyncSession, user_id: int, result_ids: Sequence[int]) -> Sequence[int]:
+    # Only walk through failed results so an independent live or successful result keeps its own history.
+    return (await db.scalars(text("""
+        WITH RECURSIVE links (attempt_id, parent_id) AS (
+            SELECT child.change_result_id, parent.change_result_id
+            FROM change_requests child
+            JOIN change_requests parent ON parent.user_id = child.user_id
+                AND parent.request_id = child.retry_of_request_id
+            WHERE child.user_id = :user_id
+                AND child.change_result_id IS NOT NULL AND parent.change_result_id IS NOT NULL
+            UNION
+            SELECT id, (error_data->>'merged_into')::bigint FROM change_results
+            WHERE user_id = :user_id AND phase = 'MERGED'
+        ), attempts (id) AS (
+            SELECT unnest(CAST(:result_ids AS bigint[]))
+            UNION
+            SELECT related.id FROM attempts
+            JOIN links ON attempts.id IN (links.attempt_id, links.parent_id)
+            JOIN change_results related
+                ON related.id = CASE WHEN attempts.id = links.attempt_id THEN links.parent_id ELSE links.attempt_id END
+                AND related.user_id = :user_id AND related.status = 'FAILED'
+        )
+        SELECT id FROM attempts WHERE id <> ALL(CAST(:result_ids AS bigint[])) ORDER BY id
+    """), {"user_id": user_id, "result_ids": list(result_ids)})).all()
+
+
+async def delete_failed_attempts(db: AsyncSession, user_id: int, result_ids: Sequence[int]) -> None:
+    await db.execute(delete(ChangeResult).where(
+        ChangeResult.id.in_(result_ids), ChangeResult.user_id == user_id, ChangeResult.status == FAILED,
+    ))
+
+
 def set_request_fingerprint(binding, fingerprint: str) -> None:
     binding.request_fingerprint = fingerprint
+
+
+def bind_resubmitted_request(binding: ChangeRequest, result_id: int, period_sources: tuple[str | None, str | None]) -> None:
+    binding.change_result_id = result_id
+    binding.unaccepted_inputs_sha256 = None
+    binding.before_source, binding.after_source = period_sources
+
+
+async def disable_resubmission(db: AsyncSession, user_id: int, request_id: str) -> None:
+    await db.execute(update(ChangeRequest).where(
+        ChangeRequest.user_id == user_id, ChangeRequest.request_id == request_id,
+        ChangeRequest.change_result_id.is_(None), ChangeRequest.unaccepted_inputs_sha256.is_not(None),
+    ).values(unaccepted_inputs_sha256=None))
 
 
 async def try_insert_processing_result(
@@ -224,10 +289,11 @@ async def try_insert_request_binding(
     user_id: int,
     request_id: str,
     request_fingerprint: str,
-    change_result_id: int,
+    change_result_id: int | None,
     retry_of_request_id: str | None,
     before_source: str | None,
     after_source: str | None,
+    unaccepted_inputs_sha256: str | None = None,
 ) -> ChangeRequest | None:
     binding_statement = (
         insert(ChangeRequest)
@@ -239,6 +305,7 @@ async def try_insert_request_binding(
             retry_of_request_id=retry_of_request_id,
             before_source=before_source,
             after_source=after_source,
+            unaccepted_inputs_sha256=unaccepted_inputs_sha256,
         )
         .on_conflict_do_nothing(index_elements=["user_id", "request_id"])
         .returning(ChangeRequest)

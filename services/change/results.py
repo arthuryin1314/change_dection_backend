@@ -8,7 +8,7 @@ from models.change_results import ChangeRequest, ChangeResult
 from schemas.change.contracts import ChangePeriodProgress
 from schemas.change.errors import IDENTIFICATION_EXECUTION_FAILED, INVALID_CHANGE_AREA
 from schemas.change.status import FAILED, PROCESSING, SUCCEEDED
-from services.change.errors import ChangeResultError
+from services.change.errors import ChangeResultError, deleted_submission, unbound_submission_error
 from services.inference.errors import FAILURE_MESSAGES, inference_failure_message
 from schemas.model.classification import ordered_class_definitions
 from utils.web.errors import CLASSIFICATION_AREA_ERROR_MESSAGE, INTERNAL_ERROR_MESSAGE
@@ -189,6 +189,10 @@ async def get_current_submission(
     if row is not None and row.status == PROCESSING and row.heartbeat_at <= now - crud_results.STALE_AFTER:
         await expire_result(db, row, now=now)
         binding, row = await crud_results.get_request_submission(db, request_id, user_id, refresh=True)
+    if row is None and binding is not None:
+        raise unbound_submission_error(binding)
+    if row is not None and row.phase == "MERGED":
+        raise deleted_submission(request_id)
     if row is None:
         raise ChangeResultError(404, "暂未找到这次变化分析的结果，请核对任务状态，先不要重复提交")
     await db.commit()

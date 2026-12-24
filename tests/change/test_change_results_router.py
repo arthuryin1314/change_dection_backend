@@ -1,4 +1,5 @@
 import os
+from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from types import SimpleNamespace
@@ -38,6 +39,10 @@ class FakeDatabase:
 
     async def rollback(self):
         self.rollbacks += 1
+
+    @asynccontextmanager
+    async def begin_nested(self):
+        yield
 
 
 @pytest.fixture(autouse=True)
@@ -100,7 +105,8 @@ def _legacy_submitted():
 
 
 def _binding(**values):
-    return SimpleNamespace(before_source=None, after_source=None, **values)
+    fields = {"before_source": None, "after_source": None, "retry_of_request_id": None}
+    return SimpleNamespace(**(fields | values))
 
 
 def _row(**overrides):
@@ -229,7 +235,8 @@ def test_retry_legacy_submitted_inputs_requires_new_submission():
         )
 
     assert response.status_code == 409
-    assert response.json()["detail"] == "原任务使用的模型版本已不可用。请选择可用的模型后重新检测。"
+    assert response.json()["message"] == "原任务使用的模型版本已不可用。请选择可用的模型后重新检测。"
+    assert response.json()["data"]["can_resubmit"] is False
     claim.assert_not_awaited()
 
 
@@ -244,7 +251,8 @@ def test_retry_requires_two_distinct_frozen_image_records():
         response = client.post(f"/api/change-results/{REQUEST_ID}/retry", json={"request_id": RETRY_ID})
 
     assert response.status_code == 422
-    assert response.json()["detail"] == "请选择两条不同的影像记录"
+    assert response.json()["message"] == "请选择两条不同的影像记录"
+    assert response.json()["data"]["can_resubmit"] is False
 
 
 def test_post_replay_of_completed_request_still_returns_202():
@@ -273,7 +281,7 @@ def test_post_replay_of_completed_request_still_returns_202():
 @pytest.mark.parametrize(("method", "expected_status"), [("GET", 200), ("POST", 202)])
 def test_lookup_and_replay_use_the_sources_from_the_bound_result(monkeypatch, method, expected_status):
     client, _ = _client()
-    binding = SimpleNamespace(
+    binding = _binding(
         request_fingerprint=submissions._request_fingerprint(CreateChangeResultRequest(**_payload())),
         before_source="WAITING", after_source="REUSED",
     )
@@ -375,7 +383,7 @@ def test_post_replay_upgrades_matching_legacy_request_fingerprint():
 
 def test_post_rejects_legacy_request_id_for_different_selection():
     client, database = _client()
-    binding = SimpleNamespace(
+    binding = _binding(
         change_result_id=41,
         request_fingerprint="legacy:0123456789abcdef0123456789abcdef",
     )
@@ -400,7 +408,7 @@ def test_post_rejects_legacy_request_id_for_different_selection():
 
 def test_post_rejects_same_request_id_for_different_selection():
     client, _ = _client()
-    binding = SimpleNamespace(
+    binding = _binding(
         change_result_id=41,
         request_fingerprint="f" * 64,
     )

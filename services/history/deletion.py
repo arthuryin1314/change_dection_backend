@@ -6,6 +6,8 @@ from typing import cast
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from crud.accounts.users import get_user_by_id
+from crud.change import results as comparison_crud
 from crud.identification.results import lock_classification_staging
 from crud.history import deletion as history_crud
 from models.binary_change_results import BinaryChangeResult
@@ -81,19 +83,27 @@ async def confirm_history_deletion(
     result_ids = verify_history_deletion_token(token, user_id, history)
     if history == "identification":
         await lock_classification_staging(db, user_id)
+    elif any(isinstance(result_id, int) for result_id in result_ids):
+        await get_user_by_id(db, user_id, lock=True)
     candidates, skipped = await _select_candidates(db, user_id, history, result_ids, lock=True)
     if not candidates:
         return {"deleted_ids": [], "skipped": skipped}
 
+    comparison_ids = tuple(cast(int, result_id) for result_id, row in candidates if isinstance(row, ChangeResult))
+    failed_attempt_ids = await comparison_crud.related_failed_attempts(db, user_id, comparison_ids) if comparison_ids else ()
     operation_id = await cleanup.prepare_history_cleanup(
         db, user_id,
         identification_result_ids=tuple(cast(str, result_id) for result_id, row in candidates
                                         if isinstance(row, ClassificationResult)),
-        comparison_result_ids=tuple(cast(int, result_id) for result_id, row in candidates if isinstance(row, ChangeResult)),
+        comparison_result_ids=(*comparison_ids, *failed_attempt_ids),
         binary_result_ids=tuple(row.id for _, row in candidates if isinstance(row, BinaryChangeResult)),
     )
     deleted_ids = [result_id for result_id, _ in candidates]
     try:
+        if comparison_ids:
+            await comparison_crud.mark_submissions_deleted(db, user_id, (*comparison_ids, *failed_attempt_ids))
+        if failed_attempt_ids:
+            await comparison_crud.delete_failed_attempts(db, user_id, failed_attempt_ids)
         await history_crud.delete_results(db, (row for _, row in candidates))
     except Exception:
         await db.rollback()

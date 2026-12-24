@@ -20,6 +20,9 @@ from sqlalchemy.orm import Mapped, mapped_column
 from models.Base import Base
 
 
+DELETED_REQUEST_FINGERPRINT = "deleted"
+
+
 class ChangeResult(Base):
     __tablename__ = "change_results"
     __table_args__ = (
@@ -131,11 +134,13 @@ class ChangeRequest(Base):
     )
     request_id: Mapped[str] = mapped_column(String(36), nullable=False)
     request_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
-    change_result_id: Mapped[int] = mapped_column(
+    # Unbound rows retain a submission number after deletion or a definite admission rejection.
+    change_result_id: Mapped[int | None] = mapped_column(
         BigInteger,
         ForeignKey("change_results.id", ondelete="CASCADE"),
-        nullable=False,
     )
+    # Only a temporary rejection still eligible for resubmission keeps the original input identity.
+    unaccepted_inputs_sha256: Mapped[str | None] = mapped_column(String(64))
     retry_of_request_id: Mapped[str | None] = mapped_column(String(36))
     before_source: Mapped[str | None] = mapped_column(String(16))
     after_source: Mapped[str | None] = mapped_column(String(16))

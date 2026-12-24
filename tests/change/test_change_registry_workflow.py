@@ -211,13 +211,16 @@ def test_comparison_reuses_production_classification_and_saves_spatial_swap_and_
     assert _result(env, request["request_id"])["status"] == "SUCCEEDED"
 
 
-def test_postgres_concurrent_submission_claims_once_at_application_boundary(comparison_env, monkeypatch):
+@pytest.mark.parametrize("same_number", [True, False], ids=["same-number", "merged-numbers"])
+def test_postgres_concurrent_submission_claims_once_at_application_boundary(comparison_env, monkeypatch, same_number):
     from services.change import submissions
 
     env = comparison_env
     scheduled = []
     monkeypatch.setattr(submissions, "schedule_change_orchestration", lambda *args: scheduled.append(args))
     request_ids = [str(uuid4()), str(uuid4())]
+    if same_number:
+        request_ids[1] = request_ids[0]
     payload = {"model_id": register(env)["model_id"], **pair(env)}
     start = Barrier(2, timeout=10)
 
@@ -230,9 +233,8 @@ def test_postgres_concurrent_submission_claims_once_at_application_boundary(comp
     assert [first.status_code, second.status_code] == [202, 202], (first.text, second.text)
     assert len(scheduled) == 1
     submitted = [response.json()["data"]["periods"] for response in (first, second)]
-    assert {tuple(item[period]["source"] for period in ("before", "after")) for item in submitted} == {
-        ("CREATED", "CREATED"), ("WAITING", "WAITING"),
-    }
+    expected_sources = {("CREATED", "CREATED")} if same_number else {("CREATED", "CREATED"), ("WAITING", "WAITING")}
+    assert {tuple(item[period]["source"] for period in ("before", "after")) for item in submitted} == expected_sources
     result_ids = []
     for request_id, accepted in zip(request_ids, submitted):
         result = env.client.get(f"{RESULTS}/{request_id}")
@@ -241,7 +243,17 @@ def test_postgres_concurrent_submission_claims_once_at_application_boundary(comp
         assert data["periods"] == accepted
         assert all(item["task_status"] == "QUEUED" for item in accepted.values())
         result_ids.append(data["result_id"])
+        replayed = env.client.post(RESULTS, json={**payload, "request_id": request_id})
+        assert replayed.status_code == 202 and replayed.json()["data"]["result_id"] == data["result_id"]
     assert result_ids[0] == result_ids[1] == scheduled[0][0]
+    assert len(scheduled) == 1
+    conflict = env.client.post(RESULTS, json={
+        **payload, "request_id": request_ids[0],
+        "before_image_id": payload["after_image_id"], "after_image_id": payload["before_image_id"],
+    })
+    assert conflict.status_code == 409 and conflict.json()["data"]["error_code"] == "REQUEST_ID_CONFLICT"
+    switch_owner(env)
+    assert env.client.get(f"{RESULTS}/{request_ids[0]}").status_code == 404
 
 
 def test_comparison_reports_after_ready_while_before_prepares_and_then_infers(comparison_env):
@@ -446,7 +458,8 @@ def test_history_deletion_removes_only_the_confirmed_records_files_and_job(compa
     assert env.client.get(f"{TASKS}/{chosen_binary}/result").status_code == 404
     assert env.client.get(kept_raster_url).content == retained_raster.content
     assert env.client.get(f"{comparison_history}/{saved['result_id']}").status_code == 404
-    assert env.client.get(f"{RESULTS}/{request['request_id']}").status_code == 404
+    checked = env.client.get(f"{RESULTS}/{request['request_id']}")
+    assert checked.status_code == 410 and checked.json()["data"]["error_code"] == "CHANGE_RESULT_DELETED"
     assert (shared_artifacts / "transition.tif").read_bytes() == shared_transition
     assert {path: path.read_bytes() for path in expected} == expected
     for result_id in result_ids.values():
@@ -667,7 +680,9 @@ def test_failed_comparison_replay_does_not_requeue_and_retry_respects_closure(co
             resume.set()
         rejected = retry.result(timeout=10)
 
-    assert rejected.status_code == 422, rejected.text
+    assert rejected.status_code == 404, rejected.text
+    assert rejected.json()["message"] == "未找到当前账号，无法提交检测任务，请重新登录"
+    assert rejected.json()["data"]["can_resubmit"] is False
     assert env.client.get(f"{RESULTS}/{retry_id}").status_code == 404
     assert not asyncio.run(worker.run_once())
 
@@ -716,7 +731,8 @@ def test_comparison_rollback_does_not_bind_request_to_old_production_version(com
     assert all(saved[period]["source"]["model"]["version_id"] == version_id for period in ("before", "after"))
 
 
-def test_comparison_can_start_after_the_in_flight_candidate_expires(comparison_env, monkeypatch):
+@pytest.mark.parametrize("change", [None, "image", "version"])
+def test_comparison_can_resubmit_original_inputs_after_the_in_flight_candidate_expires(comparison_env, monkeypatch, change):
     from sqlalchemy import text
 
     from crud.change import results as crud_results
@@ -750,13 +766,57 @@ def test_comparison_can_start_after_the_in_flight_candidate_expires(comparison_e
         }
         return await get_processing_result(*args)
 
-    monkeypatch.setattr(crud_results, "expire_result", expire_with_lock_timeout)
-    monkeypatch.setattr(crud_results, "get_processing_result", expire_before_lookup)
-    second = env.client.post(RESULTS, json={**payload, "request_id": second_id})
+    request = {**payload, "request_id": second_id}
+    with monkeypatch.context() as racing:
+        racing.setattr(crud_results, "expire_result", expire_with_lock_timeout)
+        racing.setattr(crud_results, "get_processing_result", expire_before_lookup)
+        second = env.client.post(RESULTS, json=request)
+    checked = env.client.get(f"{RESULTS}/{second_id}")
+    for response in (second, checked):
+        assert response.status_code == 409
+        assert response.json()["data"] == {
+            "request_id": second_id, "error_code": "CHANGE_SUBMISSION_TEMPORARILY_REJECTED",
+            "submission_status": "not_accepted", "can_resubmit": True,
+        }
+    assert len(scheduled) == 1
+    with env.connection.cursor() as cursor:
+        cursor.execute("SELECT (SELECT count(*) FROM change_results), (SELECT count(*) FROM inference_jobs)")
+        assert cursor.fetchone() == (1, 2)
 
-    assert second.status_code == 202, second.text
-    assert second.json()["data"]["result_id"] != first.json()["data"]["result_id"]
-    assert len(scheduled) == 2
+    if change == "image":
+        with rasterio.open(env.source, "r+") as image:
+            pixels = image.read(1)
+            pixels[0, 0] += 1
+            image.write(pixels, 1)
+    elif change == "version":
+        upload = env.client.post("/api/models/upload", data={"model_id": payload["model_id"]}, files={
+            "file": ("new-version.zip", gpu_package("success", version="2.0.0"), "application/zip"),
+        })
+        assert upload.status_code == 200, upload.text
+        version_id = upload.json()["data"]["version_id"]
+        with env.connection.cursor() as cursor:
+            cursor.execute("UPDATE system_model_versions SET status='AVAILABLE', image_digest=%s WHERE id=%s",
+                           (GPU_IMAGE, version_id))
+            cursor.execute("UPDATE system_models SET production_version_id=%s WHERE id=%s",
+                           (version_id, payload["model_id"]))
+
+    resent = env.client.post(RESULTS, json=request)
+    if change is None:
+        assert resent.status_code == 202, resent.text
+        assert resent.json()["data"]["result_id"] != first.json()["data"]["result_id"]
+        replay = env.client.get(f"{RESULTS}/{second_id}")
+        assert replay.json()["data"]["result_id"] == resent.json()["data"]["result_id"]
+        assert len(scheduled) == 2
+    else:
+        assert resent.status_code == 409, resent.text
+        assert resent.json()["data"]["error_code"] == "INPUT_VERSION_UNAVAILABLE"
+        assert resent.json()["data"]["can_resubmit"] is False
+        checked = env.client.get(f"{RESULTS}/{second_id}")
+        assert checked.status_code == 409 and checked.json()["data"]["can_resubmit"] is False
+        assert len(scheduled) == 1
+        with env.connection.cursor() as cursor:
+            cursor.execute("SELECT (SELECT count(*) FROM change_results), (SELECT count(*) FROM inference_jobs)")
+            assert cursor.fetchone() == (1, 2)
 
 
 def _complete_comparison(env):
@@ -883,7 +943,23 @@ def test_comparison_replay_of_deleted_merge_binding_requires_new_request_id(comp
     })
     assert deleted.status_code == 200, deleted.text
 
-    replayed = env.client.post(RESULTS, json=replay_payload)
-    assert replayed.status_code == 409, replayed.text
-    assert "已删除" in replayed.json()["message"]
-    assert replayed.json()["data"]["error_code"] == "REQUEST_ID_CONFLICT"
+    with env.connection.cursor() as cursor:
+        cursor.execute("UPDATE images SET img_path = 'replaced.tif' WHERE id=%s", (payload["before_image_id"],))
+        cursor.execute("UPDATE system_models SET production_version_id=NULL WHERE id=%s", (payload["model_id"],))
+        cursor.execute("SELECT (SELECT count(*) FROM change_results), (SELECT count(*) FROM inference_jobs)")
+        before = cursor.fetchone()
+
+    for old in (payload, replay_payload):
+        replayed = env.client.post(RESULTS, json=old)
+        assert replayed.status_code == 410, replayed.text
+        assert replayed.json()["data"]["error_code"] == "CHANGE_RESULT_DELETED"
+    with env.connection.cursor() as cursor:
+        cursor.execute("SELECT (SELECT count(*) FROM change_results), (SELECT count(*) FROM inference_jobs)")
+        assert cursor.fetchone() == before
+        cursor.execute("UPDATE images SET img_path=%s WHERE id=%s", (str(env.source), payload["before_image_id"]))
+        cursor.execute("""UPDATE system_models SET production_version_id=(
+            SELECT id FROM system_model_versions WHERE model_id=%s
+        ) WHERE id=%s""", (payload["model_id"], payload["model_id"]))
+    new = env.client.post(RESULTS, json={**payload, "request_id": str(uuid4())})
+    assert new.status_code == 202, new.text
+    assert new.json()["data"]["result_id"] != saved_id

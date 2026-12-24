@@ -11,7 +11,7 @@ import pytest
 from asyncpg import ConnectionDoesNotExistError
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, delete, text
+from sqlalchemy import create_engine, delete, select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import Session
@@ -20,7 +20,7 @@ from sqlalchemy.pool import NullPool
 from config.db_config import async_engine
 from crud.change import results as change_crud
 from services.change.submissions import claim_submission
-from models.change_results import ChangeResult
+from models.change_results import ChangeRequest, ChangeResult
 from models.classification_results import ClassificationResult
 from models.users import User
 from router.identification import results as identification_results
@@ -117,6 +117,95 @@ def _preview_confirmation(client, owner_id, *result_ids):
     assert response.status_code == 200
     assert response.json()["data"]["deletable_ids"] == list(result_ids)
     return {"confirmation_token": response.json()["data"]["confirmation_token"]}
+
+
+def test_deleted_comparison_number_can_be_checked_and_cannot_be_replayed(deletion_env):
+    db, client, _ = deletion_env
+    owner, other = _create_users(db, 2)
+    result = _comparison(owner.id, None)
+    db.add(result)
+    db.commit()
+    headers = _auth(owner.id)
+    preview = client.post(f"{COMPARISON_HISTORY}/delete-preview", headers=headers, json={"result_ids": [result.id]})
+    assert preview.status_code == 200
+    deleted = client.post(f"{COMPARISON_HISTORY}/delete-confirm", headers=headers, json={
+        "confirmation_token": preview.json()["data"]["confirmation_token"],
+    })
+    assert deleted.json()["data"]["deleted_ids"] == [result.id]
+
+    path = f"/api/change-results/{result.request_id}"
+    checked = client.get(path, headers=headers)
+    replayed = client.post("/api/change-results", headers=headers, json={
+        "request_id": result.request_id, "before_image_id": 41, "after_image_id": 42, "model_id": 11,
+    })
+    for response in (checked, replayed):
+        assert response.status_code == 410
+        assert response.json()["data"] == {"request_id": result.request_id, "error_code": "CHANGE_RESULT_DELETED"}
+    foreign = client.get(path, headers=_auth(other.id))
+    assert foreign.status_code == 404
+    assert checked.headers["Cache-Control"] == foreign.headers["Cache-Control"] == "no-store"
+
+
+def test_deleting_successful_retry_retires_failed_attempts_and_all_merged_numbers(deletion_env):
+    db, client, _ = deletion_env
+    owner, = _create_users(db, 1)
+    original = _comparison(owner.id, None, status="FAILED")
+    failed_retry = _comparison(owner.id, None, status="FAILED")
+    completed_retry = _comparison(owner.id, None)
+    merged = _comparison(owner.id, None, status="FAILED")
+    independent = _comparison(owner.id, None)
+    db.add_all([original, failed_retry, completed_retry, merged, independent])
+    db.flush()
+    merged.phase = "MERGED"
+    merged.error_data = {"merged_into": completed_retry.id}
+    for request, result, parent in (
+        (original, original, None), (failed_retry, failed_retry, original),
+        (completed_retry, completed_retry, failed_retry), (merged, completed_retry, None),
+        (independent, independent, None),
+    ):
+        db.add(ChangeRequest(
+            user_id=owner.id, request_id=request.request_id, request_fingerprint="a" * 64,
+            change_result_id=result.id, retry_of_request_id=parent.request_id if parent is not None else None,
+        ))
+    unaccepted_retry_ids = [str(uuid4()), str(uuid4())]
+    for request_id, digest in zip(unaccepted_retry_ids, ("b" * 64, None)):
+        db.add(ChangeRequest(
+            user_id=owner.id, request_id=request_id, request_fingerprint="a" * 64,
+            retry_of_request_id=failed_retry.request_id, unaccepted_inputs_sha256=digest,
+        ))
+    db.commit()
+
+    headers = _auth(owner.id)
+    preview = client.post(f"{COMPARISON_HISTORY}/delete-preview", headers=headers,
+                          json={"result_ids": [completed_retry.id]})
+    deleted = client.post(f"{COMPARISON_HISTORY}/delete-confirm", headers=headers, json={
+        "confirmation_token": preview.json()["data"]["confirmation_token"],
+    })
+    assert deleted.json()["data"]["deleted_ids"] == [completed_retry.id]
+
+    for request in (original, failed_retry, completed_retry, merged):
+        path = f"/api/change-results/{request.request_id}"
+        replay = client.post("/api/change-results", headers=headers, json={
+            "request_id": request.request_id, "before_image_id": 41, "after_image_id": 42, "model_id": 11,
+        })
+        assert replay.status_code == 410
+        assert client.get(path, headers=headers).json()["data"]["error_code"] == "CHANGE_RESULT_DELETED"
+    for request_id in unaccepted_retry_ids:
+        checked = client.get(f"/api/change-results/{request_id}", headers=headers)
+        assert checked.status_code == 410
+        assert checked.json()["data"]["error_code"] == "CHANGE_RESULT_DELETED"
+
+    retry = client.post(f"/api/change-results/{failed_retry.request_id}/retry", headers=headers,
+                        json={"request_id": completed_retry.request_id})
+    assert retry.status_code == 410
+    assert retry.json()["data"]["request_id"] == completed_retry.request_id
+    new_number = str(uuid4())
+    retry = client.post(f"/api/change-results/{original.request_id}/retry", headers=headers,
+                        json={"request_id": new_number})
+    assert retry.status_code == 410
+    assert retry.json()["data"]["request_id"] == new_number
+
+    assert db.scalars(select(ChangeResult.id).where(ChangeResult.user_id == owner.id)).all() == [independent.id]
 
 
 async def _recover_history_cleanup():

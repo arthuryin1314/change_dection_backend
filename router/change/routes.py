@@ -32,15 +32,15 @@ router = APIRouter(prefix="/api/change-results", tags=["change-results"])
 _SUBMISSION_ACCEPTED_MESSAGE = "变化分析任务已受理"
 
 
-def _http_error(exc: ChangeResultError) -> HTTPException:
+def _http_error(exc: ChangeResultError, *, headers: dict[str, str] | None = None) -> HTTPException:
     detail = {"message": str(exc), "data": exc.data} if exc.data is not None else str(exc)
-    return HTTPException(status_code=exc.status, detail=detail)
+    return HTTPException(status_code=exc.status, detail=detail, headers=headers)
 
 
-def _error_response(exc: ChangeResultError):
+def _error_response(exc: ChangeResultError, *, headers: dict[str, str] | None = None):
     if exc.data is None or exc.status >= 500:
-        raise _http_error(exc) from exc
-    return api_response(exc.status, str(exc), exc.data)
+        raise _http_error(exc, headers=headers) from exc
+    return api_response(exc.status, str(exc), exc.data, headers=headers)
 
 
 class _GeneratedDownloadResponse(FileResponse):
@@ -181,11 +181,12 @@ async def get_change_result(
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
+    headers = {"Cache-Control": "no-store"}
     try:
         status, message, data = await results.get_request_response(db, str(request_id), current_user.id)
     except ChangeResultError as exc:
-        raise _http_error(exc) from exc
-    return api_response(status, message, data)
+        return _error_response(exc, headers=headers)
+    return api_response(status, message, data, headers=headers)
 
 
 @router.get("/{request_id}/artifacts/{artifact_name}")
