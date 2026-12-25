@@ -1,0 +1,345 @@
+[
+  {
+    "at": "2026-12-25T05:48:30.314549+00:00",
+    "event": "process-started",
+    "role": "web",
+    "pid": 40160
+  },
+  {
+    "at": "2026-12-25T05:48:31.908988+00:00",
+    "event": "scan-enter",
+    "pid": 40160,
+    "startup": true
+  },
+  {
+    "at": "2026-12-25T05:48:31.915518+00:00",
+    "event": "scan-leave",
+    "pid": 40160,
+    "startup": true
+  },
+  {
+    "at": "2026-12-25T05:48:32.153956+00:00",
+    "event": "web-lifespan-startup",
+    "pid": 40160
+  },
+  {
+    "at": "2026-12-25T05:48:32.169473+00:00",
+    "event": "process-started",
+    "role": "worker",
+    "pid": 27572
+  },
+  {
+    "at": "2026-12-25T05:48:34.139144+00:00",
+    "event": "orchestration-enter",
+    "resultId": 1,
+    "pid": 40160
+  },
+  {
+    "at": "2026-12-25T05:48:35.722090+00:00",
+    "event": "orchestration-enter",
+    "resultId": 2,
+    "pid": 40160
+  },
+  {
+    "at": "2026-12-25T05:49:02.093414+00:00",
+    "event": "scan-enter",
+    "pid": 40160,
+    "startup": false
+  },
+  {
+    "at": "2026-12-25T05:49:02.102419+00:00",
+    "event": "scan-leave",
+    "pid": 40160,
+    "startup": false
+  },
+  {
+    "at": "2026-12-25T05:49:32.113749+00:00",
+    "event": "scan-enter",
+    "pid": 40160,
+    "startup": false
+  },
+  {
+    "at": "2026-12-25T05:49:32.119753+00:00",
+    "event": "scan-leave",
+    "pid": 40160,
+    "startup": false
+  },
+  {
+    "at": "2026-12-25T05:50:02.105349+00:00",
+    "event": "scan-enter",
+    "pid": 40160,
+    "startup": false
+  },
+  {
+    "at": "2026-12-25T05:50:02.117090+00:00",
+    "event": "scan-leave",
+    "pid": 40160,
+    "startup": false
+  },
+  {
+    "at": "2026-12-25T05:50:32.118221+00:00",
+    "event": "scan-enter",
+    "pid": 40160,
+    "startup": false
+  },
+  {
+    "at": "2026-12-25T05:50:32.123237+00:00",
+    "event": "scan-leave",
+    "pid": 40160,
+    "startup": false
+  },
+  {
+    "at": "2026-12-25T05:51:03.492524+00:00",
+    "event": "scan-and-browser-queries-released",
+    "requests": [
+      "00218897-52c4-4739-bb97-ed526deffb2e",
+      "302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      "00218897-52c4-4739-bb97-ed526deffb2e"
+    ]
+  },
+  {
+    "at": "2026-12-25T05:51:03.493044+00:00",
+    "event": "scan-enter",
+    "pid": 40160,
+    "startup": false
+  },
+  {
+    "at": "2026-12-25T05:51:03.503930+00:00",
+    "event": "scan-leave",
+    "pid": 40160,
+    "startup": false
+  },
+  {
+    "at": "2026-12-25T05:51:07.360429+00:00",
+    "event": "application-verification-pending",
+    "resultId": 1,
+    "reasonType": "RecoveryPending"
+  },
+  {
+    "at": "2026-12-25T05:51:33.519671+00:00",
+    "event": "scan-enter",
+    "pid": 40160,
+    "startup": false
+  },
+  {
+    "at": "2026-12-25T05:51:33.523682+00:00",
+    "event": "scan-leave",
+    "pid": 40160,
+    "startup": false
+  },
+  {
+    "at": "2026-12-25T05:51:46.407480+00:00",
+    "event": "orchestration-leave",
+    "resultId": 1,
+    "pid": 40160
+  },
+  {
+    "at": "2026-12-25T05:51:46.407480+00:00",
+    "event": "orchestration-leave",
+    "resultId": 2,
+    "pid": 40160
+  },
+  {
+    "at": "2026-12-25T05:51:46.408479+00:00",
+    "event": "web-lifespan-shutdown",
+    "pid": 40160
+  },
+  {
+    "at": "2026-12-25T05:51:46.813185+00:00",
+    "event": "process-exited",
+    "role": "web",
+    "code": 0
+  },
+  {
+    "at": "2026-12-25T05:51:47.140874+00:00",
+    "event": "process-started",
+    "role": "web",
+    "pid": 6732
+  },
+  {
+    "at": "2026-12-25T05:51:48.743801+00:00",
+    "event": "scan-enter",
+    "pid": 6732,
+    "startup": true
+  },
+  {
+    "at": "2026-12-25T05:51:48.757165+00:00",
+    "event": "application-resume",
+    "resultId": 1,
+    "phase": "ENSURING_BEFORE"
+  },
+  {
+    "at": "2026-12-25T05:51:48.757165+00:00",
+    "event": "orchestration-enter",
+    "resultId": 1,
+    "pid": 6732
+  },
+  {
+    "at": "2026-12-25T05:51:48.762179+00:00",
+    "event": "application-resume",
+    "resultId": 2,
+    "phase": "ENSURING_BEFORE"
+  },
+  {
+    "at": "2026-12-25T05:51:48.763183+00:00",
+    "event": "scan-leave",
+    "pid": 6732,
+    "startup": true
+  },
+  {
+    "at": "2026-12-25T05:51:48.763183+00:00",
+    "event": "web-lifespan-startup",
+    "pid": 6732
+  },
+  {
+    "at": "2026-12-25T05:51:48.763183+00:00",
+    "event": "orchestration-enter",
+    "resultId": 2,
+    "pid": 6732
+  },
+  {
+    "at": "2026-12-25T05:51:52.943009+00:00",
+    "event": "orchestration-leave",
+    "resultId": 1,
+    "pid": 6732
+  },
+  {
+    "at": "2026-12-25T05:51:52.943009+00:00",
+    "event": "orchestration-leave",
+    "resultId": 2,
+    "pid": 6732
+  },
+  {
+    "at": "2026-12-25T05:51:57.183972+00:00",
+    "event": "exit-after-commit-before-schedule",
+    "resultId": 3
+  },
+  {
+    "at": "2026-12-25T05:51:57.260363+00:00",
+    "event": "process-exited",
+    "role": "web",
+    "code": 73
+  },
+  {
+    "at": "2026-12-25T05:51:58.024313+00:00",
+    "event": "process-started",
+    "role": "web",
+    "pid": 7192
+  },
+  {
+    "at": "2026-12-25T05:51:59.516942+00:00",
+    "event": "scan-enter",
+    "pid": 7192,
+    "startup": true
+  },
+  {
+    "at": "2026-12-25T05:51:59.528447+00:00",
+    "event": "application-resume",
+    "resultId": 3,
+    "phase": "PREPARING"
+  },
+  {
+    "at": "2026-12-25T05:51:59.529447+00:00",
+    "event": "scan-leave",
+    "pid": 7192,
+    "startup": true
+  },
+  {
+    "at": "2026-12-25T05:51:59.529447+00:00",
+    "event": "web-lifespan-startup",
+    "pid": 7192
+  },
+  {
+    "at": "2026-12-25T05:51:59.529447+00:00",
+    "event": "orchestration-enter",
+    "resultId": 3,
+    "pid": 7192
+  },
+  {
+    "at": "2026-12-25T05:52:03.998280+00:00",
+    "event": "orchestration-leave",
+    "resultId": 3,
+    "pid": 7192
+  },
+  {
+    "at": "2026-12-25T05:52:04.012287+00:00",
+    "event": "web-lifespan-shutdown",
+    "pid": 7192
+  },
+  {
+    "at": "2026-12-25T05:52:04.340564+00:00",
+    "event": "process-exited",
+    "role": "web",
+    "code": 0
+  },
+  {
+    "at": "2026-12-25T05:52:04.563721+00:00",
+    "event": "process-started",
+    "role": "web",
+    "pid": 17616
+  },
+  {
+    "at": "2026-12-25T05:52:05.962048+00:00",
+    "event": "scan-enter",
+    "pid": 17616,
+    "startup": true
+  },
+  {
+    "at": "2026-12-25T05:52:05.974150+00:00",
+    "event": "application-resume",
+    "resultId": 3,
+    "phase": "ENSURING_BEFORE"
+  },
+  {
+    "at": "2026-12-25T05:52:05.974150+00:00",
+    "event": "scan-leave",
+    "pid": 17616,
+    "startup": true
+  },
+  {
+    "at": "2026-12-25T05:52:05.974150+00:00",
+    "event": "web-lifespan-startup",
+    "pid": 17616
+  },
+  {
+    "at": "2026-12-25T05:52:05.974150+00:00",
+    "event": "orchestration-enter",
+    "resultId": 3,
+    "pid": 17616
+  },
+  {
+    "at": "2026-12-25T05:52:07.076556+00:00",
+    "event": "orchestration-leave",
+    "resultId": 3,
+    "pid": 17616
+  },
+  {
+    "at": "2026-12-25T05:52:09.233005+00:00",
+    "event": "orchestration-enter",
+    "resultId": 4,
+    "pid": 17616
+  },
+  {
+    "at": "2026-12-25T05:52:10.306000+00:00",
+    "event": "orchestration-leave",
+    "resultId": 4,
+    "pid": 17616
+  },
+  {
+    "at": "2026-12-25T05:52:12.312039+00:00",
+    "event": "process-exited",
+    "role": "worker",
+    "code": 0
+  },
+  {
+    "at": "2026-12-25T05:52:12.374263+00:00",
+    "event": "web-lifespan-shutdown",
+    "pid": 17616
+  },
+  {
+    "at": "2026-12-25T05:52:12.636468+00:00",
+    "event": "process-exited",
+    "role": "web",
+    "code": 0
+  }
+]

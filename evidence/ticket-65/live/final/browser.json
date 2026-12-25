@@ -1,0 +1,4111 @@
+{
+  "mode": "final",
+  "notes": [
+    {
+      "label": "Chrome/隔离真实后端已启动，推理容器由受控样例替代",
+      "at": "2026-12-25T05:48:32.590Z",
+      "value": {
+        "chrome": "159.0.8154.113"
+      }
+    },
+    {
+      "label": "运行与排队样例已稳定",
+      "at": "2026-12-25T05:48:38.859Z",
+      "value": {
+        "running": {
+          "http": 202,
+          "requestId": "00218897-52c4-4739-bb97-ed526deffb2e",
+          "resultId": 1,
+          "status": "PROCESSING",
+          "phase": "ENSURING_BEFORE",
+          "heartbeat": "2026-12-25T05:48:34.163185+00:00",
+          "checking": false,
+          "periods": {
+            "before": {
+              "state": "PROCESSING",
+              "jobState": "RUNNING",
+              "stage": "INFERENCING"
+            },
+            "after": {
+              "state": "PENDING",
+              "jobState": "QUEUED"
+            }
+          }
+        },
+        "queued": {
+          "http": 202,
+          "requestId": "302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+          "resultId": 2,
+          "status": "PROCESSING",
+          "phase": "ENSURING_BEFORE",
+          "heartbeat": "2026-12-25T05:48:35.745135+00:00",
+          "checking": false,
+          "periods": {
+            "before": {
+              "state": "PENDING",
+              "jobState": "QUEUED"
+            },
+            "after": {
+              "state": "PENDING",
+              "jobState": "QUEUED"
+            }
+          }
+        },
+        "database": {
+          "changes": [
+            {
+              "id": 1,
+              "request_id": "00218897-52c4-4739-bb97-ed526deffb2e",
+              "user_id": 1,
+              "status": "PROCESSING",
+              "phase": "ENSURING_BEFORE",
+              "started_at": "2026-12-25 05:48:34.124083+00:00",
+              "heartbeat_at": "2026-12-25 05:48:34.163185+00:00",
+              "completed_at": null,
+              "error_code": null,
+              "before_result_id": null,
+              "after_result_id": null,
+              "lease_owner": "09037752b06248298fbbb6125e78feb7"
+            },
+            {
+              "id": 2,
+              "request_id": "302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+              "user_id": 2,
+              "status": "PROCESSING",
+              "phase": "ENSURING_BEFORE",
+              "started_at": "2026-12-25 05:48:35.715087+00:00",
+              "heartbeat_at": "2026-12-25 05:48:35.745135+00:00",
+              "completed_at": null,
+              "error_code": null,
+              "before_result_id": null,
+              "after_result_id": null,
+              "lease_owner": "90fff8aa8e9a4c48a46606e7fd735571"
+            }
+          ],
+          "requests": [
+            {
+              "request_id": "00218897-52c4-4739-bb97-ed526deffb2e",
+              "change_result_id": 1,
+              "retry_of_request_id": null
+            },
+            {
+              "request_id": "302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+              "change_result_id": 2,
+              "retry_of_request_id": null
+            }
+          ],
+          "jobs": [
+            {
+              "id": "49f07ab57c47448c896ff1327f1fd38d",
+              "result_id": "f3841b2974c94ea9bf7406ed2cbb2a41",
+              "status": "RUNNING",
+              "execution_stage": "INFERENCING",
+              "worker_id": "a16717f9244540dba0aaacbdb4005be9",
+              "container_name": "rs-infer-74a00dbaf3c9492883940f441aef3891",
+              "created_at": "2026-12-25 05:48:34.088152+00:00",
+              "started_at": "2026-12-25 05:48:34.243902+00:00",
+              "finished_at": null
+            },
+            {
+              "id": "c863cbf49ef04ad985b50b0e78aa0c5f",
+              "result_id": "980637ac221543869eb6ab10d1f40699",
+              "status": "QUEUED",
+              "execution_stage": null,
+              "worker_id": null,
+              "container_name": null,
+              "created_at": "2026-12-25 05:48:34.088152+00:00",
+              "started_at": null,
+              "finished_at": null
+            },
+            {
+              "id": "0a6be7073a3241848995dbe8de6f20e8",
+              "result_id": "6abf642b42aa44a4b5aa96f4af17dc81",
+              "status": "QUEUED",
+              "execution_stage": null,
+              "worker_id": null,
+              "container_name": null,
+              "created_at": "2026-12-25 05:48:35.698826+00:00",
+              "started_at": null,
+              "finished_at": null
+            },
+            {
+              "id": "92c4394c20e74fcf8c146d736bf62fd2",
+              "result_id": "293378bc1c9d4c378752d97e6f0b9bae",
+              "status": "QUEUED",
+              "execution_stage": null,
+              "worker_id": null,
+              "container_name": null,
+              "created_at": "2026-12-25 05:48:35.698826+00:00",
+              "started_at": null,
+              "finished_at": null
+            }
+          ],
+          "classes": [
+            {
+              "id": "f3841b2974c94ea9bf7406ed2cbb2a41",
+              "user_id": 1,
+              "status": "PROCESSING",
+              "inference_job_id": "49f07ab57c47448c896ff1327f1fd38d",
+              "classes_path": null,
+              "valid_mask_path": null
+            },
+            {
+              "id": "980637ac221543869eb6ab10d1f40699",
+              "user_id": 1,
+              "status": "PROCESSING",
+              "inference_job_id": "c863cbf49ef04ad985b50b0e78aa0c5f",
+              "classes_path": null,
+              "valid_mask_path": null
+            },
+            {
+              "id": "6abf642b42aa44a4b5aa96f4af17dc81",
+              "user_id": 2,
+              "status": "PROCESSING",
+              "inference_job_id": "0a6be7073a3241848995dbe8de6f20e8",
+              "classes_path": null,
+              "valid_mask_path": null
+            },
+            {
+              "id": "293378bc1c9d4c378752d97e6f0b9bae",
+              "user_id": 2,
+              "status": "PROCESSING",
+              "inference_job_id": "92c4394c20e74fcf8c146d736bf62fd2",
+              "classes_path": null,
+              "valid_mask_path": null
+            }
+          ],
+          "liveWorkspaces": [
+            "rs-infer-74a00dbaf3c9492883940f441aef3891"
+          ]
+        }
+      }
+    },
+    {
+      "label": "超时后多页同时查仍处理中，直接重试请求被拒",
+      "at": "2026-12-25T05:51:05.546Z",
+      "value": {
+        "runningStatus": {
+          "http": 202,
+          "requestId": "00218897-52c4-4739-bb97-ed526deffb2e",
+          "resultId": 1,
+          "status": "PROCESSING",
+          "phase": "ENSURING_BEFORE",
+          "heartbeat": "2026-12-25T05:48:34.163185+00:00",
+          "checking": false,
+          "periods": {
+            "before": {
+              "state": "PROCESSING",
+              "jobState": "RUNNING",
+              "stage": "INFERENCING"
+            },
+            "after": {
+              "state": "PENDING",
+              "jobState": "QUEUED"
+            }
+          }
+        },
+        "queuedStatus": {
+          "http": 202,
+          "requestId": "302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+          "resultId": 2,
+          "status": "PROCESSING",
+          "phase": "ENSURING_BEFORE",
+          "heartbeat": "2026-12-25T05:48:35.745135+00:00",
+          "checking": false,
+          "periods": {
+            "before": {
+              "state": "PENDING",
+              "jobState": "QUEUED"
+            },
+            "after": {
+              "state": "PENDING",
+              "jobState": "QUEUED"
+            }
+          }
+        },
+        "otherStatus": {
+          "http": 202,
+          "requestId": "00218897-52c4-4739-bb97-ed526deffb2e",
+          "resultId": 1,
+          "status": "PROCESSING",
+          "phase": "ENSURING_BEFORE",
+          "heartbeat": "2026-12-25T05:48:34.163185+00:00",
+          "checking": false,
+          "periods": {
+            "before": {
+              "state": "PROCESSING",
+              "jobState": "RUNNING",
+              "stage": "INFERENCING"
+            },
+            "after": {
+              "state": "PENDING",
+              "jobState": "QUEUED"
+            }
+          }
+        },
+        "ageByRequest": {
+          "00218897-52c4-4739-bb97-ed526deffb2e": 126464,
+          "302f59f7-d1e3-4b36-8d36-df3ddfc539bb": 124882
+        },
+        "heldAge": {
+          "runningMs": 126384,
+          "queuedMs": 124929
+        },
+        "webProcesses": [
+          {
+            "at": "2026-12-25T05:48:30.314549+00:00",
+            "event": "process-started",
+            "role": "web",
+            "pid": 40160
+          }
+        ],
+        "retryAttempt": {
+          "http": 409,
+          "code": "CHANGE_RESULT_NOT_RETRYABLE"
+        },
+        "coordinatedScan": {
+          "at": "2026-12-25T05:51:03.492524+00:00",
+          "event": "scan-and-browser-queries-released",
+          "requests": [
+            "00218897-52c4-4739-bb97-ed526deffb2e",
+            "302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+            "00218897-52c4-4739-bb97-ed526deffb2e"
+          ]
+        },
+        "database": {
+          "changes": [
+            {
+              "id": 1,
+              "request_id": "00218897-52c4-4739-bb97-ed526deffb2e",
+              "user_id": 1,
+              "status": "PROCESSING",
+              "phase": "ENSURING_BEFORE",
+              "started_at": "2026-12-25 05:48:34.124083+00:00",
+              "heartbeat_at": "2026-12-25 05:48:34.163185+00:00",
+              "completed_at": null,
+              "error_code": null,
+              "before_result_id": null,
+              "after_result_id": null,
+              "lease_owner": "09037752b06248298fbbb6125e78feb7"
+            },
+            {
+              "id": 2,
+              "request_id": "302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+              "user_id": 2,
+              "status": "PROCESSING",
+              "phase": "ENSURING_BEFORE",
+              "started_at": "2026-12-25 05:48:35.715087+00:00",
+              "heartbeat_at": "2026-12-25 05:48:35.745135+00:00",
+              "completed_at": null,
+              "error_code": null,
+              "before_result_id": null,
+              "after_result_id": null,
+              "lease_owner": "90fff8aa8e9a4c48a46606e7fd735571"
+            }
+          ],
+          "requests": [
+            {
+              "request_id": "00218897-52c4-4739-bb97-ed526deffb2e",
+              "change_result_id": 1,
+              "retry_of_request_id": null
+            },
+            {
+              "request_id": "302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+              "change_result_id": 2,
+              "retry_of_request_id": null
+            }
+          ],
+          "jobs": [
+            {
+              "id": "49f07ab57c47448c896ff1327f1fd38d",
+              "result_id": "f3841b2974c94ea9bf7406ed2cbb2a41",
+              "status": "RUNNING",
+              "execution_stage": "INFERENCING",
+              "worker_id": "a16717f9244540dba0aaacbdb4005be9",
+              "container_name": "rs-infer-74a00dbaf3c9492883940f441aef3891",
+              "created_at": "2026-12-25 05:48:34.088152+00:00",
+              "started_at": "2026-12-25 05:48:34.243902+00:00",
+              "finished_at": null
+            },
+            {
+              "id": "c863cbf49ef04ad985b50b0e78aa0c5f",
+              "result_id": "980637ac221543869eb6ab10d1f40699",
+              "status": "QUEUED",
+              "execution_stage": null,
+              "worker_id": null,
+              "container_name": null,
+              "created_at": "2026-12-25 05:48:34.088152+00:00",
+              "started_at": null,
+              "finished_at": null
+            },
+            {
+              "id": "0a6be7073a3241848995dbe8de6f20e8",
+              "result_id": "6abf642b42aa44a4b5aa96f4af17dc81",
+              "status": "QUEUED",
+              "execution_stage": null,
+              "worker_id": null,
+              "container_name": null,
+              "created_at": "2026-12-25 05:48:35.698826+00:00",
+              "started_at": null,
+              "finished_at": null
+            },
+            {
+              "id": "92c4394c20e74fcf8c146d736bf62fd2",
+              "result_id": "293378bc1c9d4c378752d97e6f0b9bae",
+              "status": "QUEUED",
+              "execution_stage": null,
+              "worker_id": null,
+              "container_name": null,
+              "created_at": "2026-12-25 05:48:35.698826+00:00",
+              "started_at": null,
+              "finished_at": null
+            }
+          ],
+          "classes": [
+            {
+              "id": "f3841b2974c94ea9bf7406ed2cbb2a41",
+              "user_id": 1,
+              "status": "PROCESSING",
+              "inference_job_id": "49f07ab57c47448c896ff1327f1fd38d",
+              "classes_path": null,
+              "valid_mask_path": null
+            },
+            {
+              "id": "980637ac221543869eb6ab10d1f40699",
+              "user_id": 1,
+              "status": "PROCESSING",
+              "inference_job_id": "c863cbf49ef04ad985b50b0e78aa0c5f",
+              "classes_path": null,
+              "valid_mask_path": null
+            },
+            {
+              "id": "6abf642b42aa44a4b5aa96f4af17dc81",
+              "user_id": 2,
+              "status": "PROCESSING",
+              "inference_job_id": "0a6be7073a3241848995dbe8de6f20e8",
+              "classes_path": null,
+              "valid_mask_path": null
+            },
+            {
+              "id": "293378bc1c9d4c378752d97e6f0b9bae",
+              "user_id": 2,
+              "status": "PROCESSING",
+              "inference_job_id": "92c4394c20e74fcf8c146d736bf62fd2",
+              "classes_path": null,
+              "valid_mask_path": null
+            }
+          ],
+          "liveWorkspaces": [
+            "rs-infer-74a00dbaf3c9492883940f441aef3891"
+          ]
+        }
+      }
+    },
+    {
+      "label": "受控暂停期间暂移隔离库原 Worker 标记，真实 API 返回 checking=true，保留原进度及时间",
+      "at": "2026-12-25T05:51:07.625Z",
+      "value": {
+        "response": {
+          "http": 202,
+          "requestId": "00218897-52c4-4739-bb97-ed526deffb2e",
+          "resultId": 1,
+          "status": "PROCESSING",
+          "phase": "ENSURING_BEFORE",
+          "heartbeat": "2026-12-25T05:48:34.163185+00:00",
+          "checking": true,
+          "periods": {
+            "before": {
+              "state": "PROCESSING",
+              "jobState": "RUNNING",
+              "stage": "INFERENCING"
+            },
+            "after": {
+              "state": "PENDING",
+              "jobState": "QUEUED"
+            }
+          }
+        },
+        "view": {
+          "panel": "TRANSITION MATRIX\n\n地物变化转移矩阵\n\n行表示变化前，列表示变化后；统计范围为两期共同有效区域。\n\n立即查询\n开始检测\n检查输入\n准备任务\n3\n两期分类\n4\n计算转移矩阵\n5\n生成结果文件\n6\n完成\n\n正在核对任务状态。\n\n正在处理两期分类结果…任务已受理，可离开本页，完成后可在“变化历史”查看结果。\n\n上次进度更新 2026/12/24 21:48:34\n\n变化前\n本次需要生成分类结果\n正在分类\n变化后\n本次需要生成分类结果\n排队中，轮到后会自动开始\n\n请先确认两张影像中同一条路、同一栋房子的位置能对上。系统会统一地图坐标系和网格，不会自动纠正影像里的地物位置偏移。\n\n单期面积统计每张影像中能识别的全部区域。变化面积表只统计两张影像都有有效数据的区域，边界处的计算方式也有差异，所以总面积可能不同。\n\n边界面积怎么算",
+          "queryAvailable": true,
+          "retryAvailable": false,
+          "updatedAt": "2026-12-25T05:48:34.163185+00:00"
+        }
+      }
+    },
+    {
+      "label": "仅截断一页查询的浏览器连接，连续异常延长自动查询并保留进度和更新时间",
+      "at": "2026-12-25T05:51:46.024Z",
+      "value": {
+        "duringCheck": {
+          "panel": "TRANSITION MATRIX\n\n地物变化转移矩阵\n\n行表示变化前，列表示变化后；统计范围为两期共同有效区域。\n\n立即查询\n开始检测\n检查输入\n准备任务\n3\n两期分类\n4\n计算转移矩阵\n5\n生成结果文件\n6\n完成\n\n暂时无法获取最新进度，正在核对任务状态。请检查网络。系统将在 8 秒后自动查询。\n\n正在处理两期分类结果…任务已受理，可离开本页，完成后可在“变化历史”查看结果。\n\n上次进度更新 2026/12/24 21:48:34\n\n变化前\n本次需要生成分类结果\n正在分类\n变化后\n本次需要生成分类结果\n排队中，轮到后会自动开始\n\n请先确认两张影像中同一条路、同一栋房子的位置能对上。系统会统一地图坐标系和网格，不会自动纠正影像里的地物位置偏移。\n\n单期面积统计每张影像中能识别的全部区域。变化面积表只统计两张影像都有有效数据的区域，边界处的计算方式也有差异，所以总面积可能不同。\n\n边界面积怎么算",
+          "queryAvailable": true,
+          "retryAvailable": false,
+          "updatedAt": "2026-12-25T05:48:34.163185+00:00"
+        },
+        "firstDelay": 2009,
+        "secondDelay": 4006
+      }
+    },
+    {
+      "label": "点击立即查询无需等下一轮，只发起同编号的 GET",
+      "at": "2026-12-25T05:51:46.082Z",
+      "value": {
+        "elapsedMs": 54,
+        "response": {
+          "http": 202,
+          "requestId": "00218897-52c4-4739-bb97-ed526deffb2e",
+          "resultId": 1,
+          "status": "PROCESSING",
+          "phase": "ENSURING_BEFORE",
+          "heartbeat": "2026-12-25T05:48:34.163185+00:00",
+          "checking": false,
+          "periods": {
+            "before": {
+              "state": "PROCESSING",
+              "jobState": "RUNNING",
+              "stage": "INFERENCING"
+            },
+            "after": {
+              "state": "PENDING",
+              "jobState": "QUEUED"
+            }
+          }
+        }
+      }
+    },
+    {
+      "label": "正常停启 Web 后保留同一运行作业、排队顺序和原请求号，接续期间拒绝两次直接重试",
+      "at": "2026-12-25T05:51:49.580Z",
+      "value": {
+        "database": {
+          "changes": [
+            {
+              "id": 1,
+              "request_id": "00218897-52c4-4739-bb97-ed526deffb2e",
+              "user_id": 1,
+              "status": "PROCESSING",
+              "phase": "ENSURING_BEFORE",
+              "started_at": "2026-12-25 05:48:34.124083+00:00",
+              "heartbeat_at": "2026-12-25 05:48:34.163185+00:00",
+              "completed_at": null,
+              "error_code": null,
+              "before_result_id": null,
+              "after_result_id": null,
+              "lease_owner": "a04e5c8a1ef240a9a0424ca3d4089a65"
+            },
+            {
+              "id": 2,
+              "request_id": "302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+              "user_id": 2,
+              "status": "PROCESSING",
+              "phase": "ENSURING_BEFORE",
+              "started_at": "2026-12-25 05:48:35.715087+00:00",
+              "heartbeat_at": "2026-12-25 05:48:35.745135+00:00",
+              "completed_at": null,
+              "error_code": null,
+              "before_result_id": null,
+              "after_result_id": null,
+              "lease_owner": "6960e36a0eda4620b1ce09474203eff5"
+            }
+          ],
+          "requests": [
+            {
+              "request_id": "00218897-52c4-4739-bb97-ed526deffb2e",
+              "change_result_id": 1,
+              "retry_of_request_id": null
+            },
+            {
+              "request_id": "302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+              "change_result_id": 2,
+              "retry_of_request_id": null
+            }
+          ],
+          "jobs": [
+            {
+              "id": "49f07ab57c47448c896ff1327f1fd38d",
+              "result_id": "f3841b2974c94ea9bf7406ed2cbb2a41",
+              "status": "RUNNING",
+              "execution_stage": "INFERENCING",
+              "worker_id": "a16717f9244540dba0aaacbdb4005be9",
+              "container_name": "rs-infer-74a00dbaf3c9492883940f441aef3891",
+              "created_at": "2026-12-25 05:48:34.088152+00:00",
+              "started_at": "2026-12-25 05:48:34.243902+00:00",
+              "finished_at": null
+            },
+            {
+              "id": "c863cbf49ef04ad985b50b0e78aa0c5f",
+              "result_id": "980637ac221543869eb6ab10d1f40699",
+              "status": "QUEUED",
+              "execution_stage": null,
+              "worker_id": null,
+              "container_name": null,
+              "created_at": "2026-12-25 05:48:34.088152+00:00",
+              "started_at": null,
+              "finished_at": null
+            },
+            {
+              "id": "0a6be7073a3241848995dbe8de6f20e8",
+              "result_id": "6abf642b42aa44a4b5aa96f4af17dc81",
+              "status": "QUEUED",
+              "execution_stage": null,
+              "worker_id": null,
+              "container_name": null,
+              "created_at": "2026-12-25 05:48:35.698826+00:00",
+              "started_at": null,
+              "finished_at": null
+            },
+            {
+              "id": "92c4394c20e74fcf8c146d736bf62fd2",
+              "result_id": "293378bc1c9d4c378752d97e6f0b9bae",
+              "status": "QUEUED",
+              "execution_stage": null,
+              "worker_id": null,
+              "container_name": null,
+              "created_at": "2026-12-25 05:48:35.698826+00:00",
+              "started_at": null,
+              "finished_at": null
+            }
+          ],
+          "classes": [
+            {
+              "id": "f3841b2974c94ea9bf7406ed2cbb2a41",
+              "user_id": 1,
+              "status": "PROCESSING",
+              "inference_job_id": "49f07ab57c47448c896ff1327f1fd38d",
+              "classes_path": null,
+              "valid_mask_path": null
+            },
+            {
+              "id": "980637ac221543869eb6ab10d1f40699",
+              "user_id": 1,
+              "status": "PROCESSING",
+              "inference_job_id": "c863cbf49ef04ad985b50b0e78aa0c5f",
+              "classes_path": null,
+              "valid_mask_path": null
+            },
+            {
+              "id": "6abf642b42aa44a4b5aa96f4af17dc81",
+              "user_id": 2,
+              "status": "PROCESSING",
+              "inference_job_id": "0a6be7073a3241848995dbe8de6f20e8",
+              "classes_path": null,
+              "valid_mask_path": null
+            },
+            {
+              "id": "293378bc1c9d4c378752d97e6f0b9bae",
+              "user_id": 2,
+              "status": "PROCESSING",
+              "inference_job_id": "92c4394c20e74fcf8c146d736bf62fd2",
+              "classes_path": null,
+              "valid_mask_path": null
+            }
+          ],
+          "liveWorkspaces": [
+            "rs-infer-74a00dbaf3c9492883940f441aef3891"
+          ]
+        },
+        "restartRetry": {
+          "http": 409,
+          "code": "CHANGE_RESULT_NOT_RETRYABLE"
+        },
+        "queuedRestartRetry": {
+          "http": 409,
+          "code": "CHANGE_RESULT_NOT_RETRYABLE"
+        }
+      }
+    },
+    {
+      "label": "停启后两页均取回原编号，作业总数与实跑次数未增加",
+      "at": "2026-12-25T05:51:55.834Z",
+      "value": {
+        "resumed": [
+          {
+            "http": 200,
+            "requestId": "00218897-52c4-4739-bb97-ed526deffb2e",
+            "resultId": 1,
+            "status": "SUCCEEDED",
+            "phase": "SUCCEEDED",
+            "heartbeat": "2026-12-25T05:51:52.930131+00:00",
+            "periods": {
+              "before": {
+                "state": "SUCCEEDED",
+                "jobState": "SUCCEEDED",
+                "resultId": "f3841b2974c94ea9bf7406ed2cbb2a41"
+              },
+              "after": {
+                "state": "SUCCEEDED",
+                "jobState": "SUCCEEDED",
+                "resultId": "980637ac221543869eb6ab10d1f40699"
+              }
+            }
+          },
+          {
+            "http": 200,
+            "requestId": "302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+            "resultId": 2,
+            "status": "SUCCEEDED",
+            "phase": "SUCCEEDED",
+            "heartbeat": "2026-12-25T05:51:52.931702+00:00",
+            "periods": {
+              "before": {
+                "state": "SUCCEEDED",
+                "jobState": "SUCCEEDED",
+                "resultId": "6abf642b42aa44a4b5aa96f4af17dc81"
+              },
+              "after": {
+                "state": "SUCCEEDED",
+                "jobState": "SUCCEEDED",
+                "resultId": "293378bc1c9d4c378752d97e6f0b9bae"
+              }
+            }
+          }
+        ],
+        "database": {
+          "changes": [
+            {
+              "id": 1,
+              "request_id": "00218897-52c4-4739-bb97-ed526deffb2e",
+              "user_id": 1,
+              "status": "SUCCEEDED",
+              "phase": "SUCCEEDED",
+              "started_at": "2026-12-25 05:48:34.124083+00:00",
+              "heartbeat_at": "2026-12-25 05:51:52.930131+00:00",
+              "completed_at": "2026-12-25 05:51:52.930131+00:00",
+              "error_code": null,
+              "before_result_id": "f3841b2974c94ea9bf7406ed2cbb2a41",
+              "after_result_id": "980637ac221543869eb6ab10d1f40699",
+              "lease_owner": "a04e5c8a1ef240a9a0424ca3d4089a65"
+            },
+            {
+              "id": 2,
+              "request_id": "302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+              "user_id": 2,
+              "status": "SUCCEEDED",
+              "phase": "SUCCEEDED",
+              "started_at": "2026-12-25 05:48:35.715087+00:00",
+              "heartbeat_at": "2026-12-25 05:51:52.931702+00:00",
+              "completed_at": "2026-12-25 05:51:52.931702+00:00",
+              "error_code": null,
+              "before_result_id": "6abf642b42aa44a4b5aa96f4af17dc81",
+              "after_result_id": "293378bc1c9d4c378752d97e6f0b9bae",
+              "lease_owner": "6960e36a0eda4620b1ce09474203eff5"
+            }
+          ],
+          "requests": [
+            {
+              "request_id": "00218897-52c4-4739-bb97-ed526deffb2e",
+              "change_result_id": 1,
+              "retry_of_request_id": null
+            },
+            {
+              "request_id": "302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+              "change_result_id": 2,
+              "retry_of_request_id": null
+            }
+          ],
+          "jobs": [
+            {
+              "id": "49f07ab57c47448c896ff1327f1fd38d",
+              "result_id": "f3841b2974c94ea9bf7406ed2cbb2a41",
+              "status": "SUCCEEDED",
+              "execution_stage": null,
+              "worker_id": "a16717f9244540dba0aaacbdb4005be9",
+              "container_name": "rs-infer-74a00dbaf3c9492883940f441aef3891",
+              "created_at": "2026-12-25 05:48:34.088152+00:00",
+              "started_at": "2026-12-25 05:48:34.243902+00:00",
+              "finished_at": "2026-12-25 05:51:51.847822+00:00"
+            },
+            {
+              "id": "c863cbf49ef04ad985b50b0e78aa0c5f",
+              "result_id": "980637ac221543869eb6ab10d1f40699",
+              "status": "SUCCEEDED",
+              "execution_stage": null,
+              "worker_id": "a16717f9244540dba0aaacbdb4005be9",
+              "container_name": "rs-infer-964bad7dd29448e7aa5168976eca37ed",
+              "created_at": "2026-12-25 05:48:34.088152+00:00",
+              "started_at": "2026-12-25 05:51:51.872886+00:00",
+              "finished_at": "2026-12-25 05:51:51.904290+00:00"
+            },
+            {
+              "id": "0a6be7073a3241848995dbe8de6f20e8",
+              "result_id": "6abf642b42aa44a4b5aa96f4af17dc81",
+              "status": "SUCCEEDED",
+              "execution_stage": null,
+              "worker_id": "a16717f9244540dba0aaacbdb4005be9",
+              "container_name": "rs-infer-c67a2c5f44944b5ab6097db7d996dca4",
+              "created_at": "2026-12-25 05:48:35.698826+00:00",
+              "started_at": "2026-12-25 05:51:51.926410+00:00",
+              "finished_at": "2026-12-25 05:51:51.955995+00:00"
+            },
+            {
+              "id": "92c4394c20e74fcf8c146d736bf62fd2",
+              "result_id": "293378bc1c9d4c378752d97e6f0b9bae",
+              "status": "SUCCEEDED",
+              "execution_stage": null,
+              "worker_id": "a16717f9244540dba0aaacbdb4005be9",
+              "container_name": "rs-infer-a67ca6f18ce2467f8c19268c50af5e59",
+              "created_at": "2026-12-25 05:48:35.698826+00:00",
+              "started_at": "2026-12-25 05:51:51.972826+00:00",
+              "finished_at": "2026-12-25 05:51:52.000895+00:00"
+            }
+          ],
+          "classes": [
+            {
+              "id": "f3841b2974c94ea9bf7406ed2cbb2a41",
+              "user_id": 1,
+              "status": "SUCCEEDED",
+              "inference_job_id": "49f07ab57c47448c896ff1327f1fd38d",
+              "classes_path": {
+                "name": "classifications/f3841b2974c94ea9bf7406ed2cbb2a41/classes.tif",
+                "modifiedNs": 1798177911841160000
+              },
+              "valid_mask_path": {
+                "name": "classifications/f3841b2974c94ea9bf7406ed2cbb2a41/valid_mask.tif",
+                "modifiedNs": 1798177911841160000
+              }
+            },
+            {
+              "id": "980637ac221543869eb6ab10d1f40699",
+              "user_id": 1,
+              "status": "SUCCEEDED",
+              "inference_job_id": "c863cbf49ef04ad985b50b0e78aa0c5f",
+              "classes_path": {
+                "name": "classifications/980637ac221543869eb6ab10d1f40699/classes.tif",
+                "modifiedNs": 1798177911898278000
+              },
+              "valid_mask_path": {
+                "name": "classifications/980637ac221543869eb6ab10d1f40699/valid_mask.tif",
+                "modifiedNs": 1798177911898780700
+              }
+            },
+            {
+              "id": "6abf642b42aa44a4b5aa96f4af17dc81",
+              "user_id": 2,
+              "status": "SUCCEEDED",
+              "inference_job_id": "0a6be7073a3241848995dbe8de6f20e8",
+              "classes_path": {
+                "name": "classifications/6abf642b42aa44a4b5aa96f4af17dc81/classes.tif",
+                "modifiedNs": 1798177911950487300
+              },
+              "valid_mask_path": {
+                "name": "classifications/6abf642b42aa44a4b5aa96f4af17dc81/valid_mask.tif",
+                "modifiedNs": 1798177911950487300
+              }
+            },
+            {
+              "id": "293378bc1c9d4c378752d97e6f0b9bae",
+              "user_id": 2,
+              "status": "SUCCEEDED",
+              "inference_job_id": "92c4394c20e74fcf8c146d736bf62fd2",
+              "classes_path": {
+                "name": "classifications/293378bc1c9d4c378752d97e6f0b9bae/classes.tif",
+                "modifiedNs": 1798177911995895300
+              },
+              "valid_mask_path": {
+                "name": "classifications/293378bc1c9d4c378752d97e6f0b9bae/valid_mask.tif",
+                "modifiedNs": 1798177911995895300
+              }
+            }
+          ],
+          "liveWorkspaces": []
+        }
+      }
+    },
+    {
+      "label": "真实事务提交后、首次编排前硬退 Web，重启按原号找回且只开始一次",
+      "at": "2026-12-25T05:52:03.235Z",
+      "value": {
+        "originalGap": {
+          "id": 3,
+          "request_id": "786bba5c-91b7-4a40-9e62-3fa11f550507",
+          "user_id": 3,
+          "status": "PROCESSING",
+          "phase": "PREPARING",
+          "started_at": "2026-12-25 05:51:57.174186+00:00",
+          "heartbeat_at": "2026-12-25 05:51:57.174186+00:00",
+          "completed_at": null,
+          "error_code": null,
+          "before_result_id": null,
+          "after_result_id": null,
+          "lease_owner": "c359388a98014fdfb98276a95be4600e"
+        },
+        "found": {
+          "http": 202,
+          "requestId": "786bba5c-91b7-4a40-9e62-3fa11f550507",
+          "resultId": 3,
+          "status": "PROCESSING",
+          "phase": "ENSURING_BEFORE",
+          "heartbeat": "2026-12-25T05:51:59.553527+00:00",
+          "checking": false,
+          "periods": {
+            "before": {
+              "state": "PENDING",
+              "jobState": "QUEUED"
+            },
+            "after": {
+              "state": "PROCESSING",
+              "jobState": "RUNNING",
+              "stage": "INFERENCING"
+            }
+          }
+        },
+        "database": {
+          "changes": [
+            {
+              "id": 1,
+              "request_id": "00218897-52c4-4739-bb97-ed526deffb2e",
+              "user_id": 1,
+              "status": "SUCCEEDED",
+              "phase": "SUCCEEDED",
+              "started_at": "2026-12-25 05:48:34.124083+00:00",
+              "heartbeat_at": "2026-12-25 05:51:52.930131+00:00",
+              "completed_at": "2026-12-25 05:51:52.930131+00:00",
+              "error_code": null,
+              "before_result_id": "f3841b2974c94ea9bf7406ed2cbb2a41",
+              "after_result_id": "980637ac221543869eb6ab10d1f40699",
+              "lease_owner": "a04e5c8a1ef240a9a0424ca3d4089a65"
+            },
+            {
+              "id": 2,
+              "request_id": "302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+              "user_id": 2,
+              "status": "SUCCEEDED",
+              "phase": "SUCCEEDED",
+              "started_at": "2026-12-25 05:48:35.715087+00:00",
+              "heartbeat_at": "2026-12-25 05:51:52.931702+00:00",
+              "completed_at": "2026-12-25 05:51:52.931702+00:00",
+              "error_code": null,
+              "before_result_id": "6abf642b42aa44a4b5aa96f4af17dc81",
+              "after_result_id": "293378bc1c9d4c378752d97e6f0b9bae",
+              "lease_owner": "6960e36a0eda4620b1ce09474203eff5"
+            },
+            {
+              "id": 3,
+              "request_id": "786bba5c-91b7-4a40-9e62-3fa11f550507",
+              "user_id": 3,
+              "status": "PROCESSING",
+              "phase": "PREPARING",
+              "started_at": "2026-12-25 05:51:57.174186+00:00",
+              "heartbeat_at": "2026-12-25 05:51:57.174186+00:00",
+              "completed_at": null,
+              "error_code": null,
+              "before_result_id": null,
+              "after_result_id": null,
+              "lease_owner": "c359388a98014fdfb98276a95be4600e"
+            }
+          ],
+          "requests": [
+            {
+              "request_id": "00218897-52c4-4739-bb97-ed526deffb2e",
+              "change_result_id": 1,
+              "retry_of_request_id": null
+            },
+            {
+              "request_id": "302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+              "change_result_id": 2,
+              "retry_of_request_id": null
+            },
+            {
+              "request_id": "786bba5c-91b7-4a40-9e62-3fa11f550507",
+              "change_result_id": 3,
+              "retry_of_request_id": null
+            }
+          ],
+          "jobs": [
+            {
+              "id": "49f07ab57c47448c896ff1327f1fd38d",
+              "result_id": "f3841b2974c94ea9bf7406ed2cbb2a41",
+              "status": "SUCCEEDED",
+              "execution_stage": null,
+              "worker_id": "a16717f9244540dba0aaacbdb4005be9",
+              "container_name": "rs-infer-74a00dbaf3c9492883940f441aef3891",
+              "created_at": "2026-12-25 05:48:34.088152+00:00",
+              "started_at": "2026-12-25 05:48:34.243902+00:00",
+              "finished_at": "2026-12-25 05:51:51.847822+00:00"
+            },
+            {
+              "id": "c863cbf49ef04ad985b50b0e78aa0c5f",
+              "result_id": "980637ac221543869eb6ab10d1f40699",
+              "status": "SUCCEEDED",
+              "execution_stage": null,
+              "worker_id": "a16717f9244540dba0aaacbdb4005be9",
+              "container_name": "rs-infer-964bad7dd29448e7aa5168976eca37ed",
+              "created_at": "2026-12-25 05:48:34.088152+00:00",
+              "started_at": "2026-12-25 05:51:51.872886+00:00",
+              "finished_at": "2026-12-25 05:51:51.904290+00:00"
+            },
+            {
+              "id": "0a6be7073a3241848995dbe8de6f20e8",
+              "result_id": "6abf642b42aa44a4b5aa96f4af17dc81",
+              "status": "SUCCEEDED",
+              "execution_stage": null,
+              "worker_id": "a16717f9244540dba0aaacbdb4005be9",
+              "container_name": "rs-infer-c67a2c5f44944b5ab6097db7d996dca4",
+              "created_at": "2026-12-25 05:48:35.698826+00:00",
+              "started_at": "2026-12-25 05:51:51.926410+00:00",
+              "finished_at": "2026-12-25 05:51:51.955995+00:00"
+            },
+            {
+              "id": "92c4394c20e74fcf8c146d736bf62fd2",
+              "result_id": "293378bc1c9d4c378752d97e6f0b9bae",
+              "status": "SUCCEEDED",
+              "execution_stage": null,
+              "worker_id": "a16717f9244540dba0aaacbdb4005be9",
+              "container_name": "rs-infer-a67ca6f18ce2467f8c19268c50af5e59",
+              "created_at": "2026-12-25 05:48:35.698826+00:00",
+              "started_at": "2026-12-25 05:51:51.972826+00:00",
+              "finished_at": "2026-12-25 05:51:52.000895+00:00"
+            },
+            {
+              "id": "6e406189a9b24bcf854db299404d5628",
+              "result_id": "c8905d3d21ad46a692920f9d0efea421",
+              "status": "RUNNING",
+              "execution_stage": "INFERENCING",
+              "worker_id": "a16717f9244540dba0aaacbdb4005be9",
+              "container_name": "rs-infer-df7da711c59b4170bf68372dc889f03d",
+              "created_at": "2026-12-25 05:51:57.147579+00:00",
+              "started_at": "2026-12-25 05:51:57.197107+00:00",
+              "finished_at": null
+            },
+            {
+              "id": "f70cf2a300b240edb2c096c5d31bf40f",
+              "result_id": "aef3991442c041f198f70f02e0811308",
+              "status": "QUEUED",
+              "execution_stage": null,
+              "worker_id": null,
+              "container_name": null,
+              "created_at": "2026-12-25 05:51:57.147579+00:00",
+              "started_at": null,
+              "finished_at": null
+            }
+          ],
+          "classes": [
+            {
+              "id": "f3841b2974c94ea9bf7406ed2cbb2a41",
+              "user_id": 1,
+              "status": "SUCCEEDED",
+              "inference_job_id": "49f07ab57c47448c896ff1327f1fd38d",
+              "classes_path": {
+                "name": "classifications/f3841b2974c94ea9bf7406ed2cbb2a41/classes.tif",
+                "modifiedNs": 1798177911841160000
+              },
+              "valid_mask_path": {
+                "name": "classifications/f3841b2974c94ea9bf7406ed2cbb2a41/valid_mask.tif",
+                "modifiedNs": 1798177911841160000
+              }
+            },
+            {
+              "id": "980637ac221543869eb6ab10d1f40699",
+              "user_id": 1,
+              "status": "SUCCEEDED",
+              "inference_job_id": "c863cbf49ef04ad985b50b0e78aa0c5f",
+              "classes_path": {
+                "name": "classifications/980637ac221543869eb6ab10d1f40699/classes.tif",
+                "modifiedNs": 1798177911898278000
+              },
+              "valid_mask_path": {
+                "name": "classifications/980637ac221543869eb6ab10d1f40699/valid_mask.tif",
+                "modifiedNs": 1798177911898780700
+              }
+            },
+            {
+              "id": "6abf642b42aa44a4b5aa96f4af17dc81",
+              "user_id": 2,
+              "status": "SUCCEEDED",
+              "inference_job_id": "0a6be7073a3241848995dbe8de6f20e8",
+              "classes_path": {
+                "name": "classifications/6abf642b42aa44a4b5aa96f4af17dc81/classes.tif",
+                "modifiedNs": 1798177911950487300
+              },
+              "valid_mask_path": {
+                "name": "classifications/6abf642b42aa44a4b5aa96f4af17dc81/valid_mask.tif",
+                "modifiedNs": 1798177911950487300
+              }
+            },
+            {
+              "id": "293378bc1c9d4c378752d97e6f0b9bae",
+              "user_id": 2,
+              "status": "SUCCEEDED",
+              "inference_job_id": "92c4394c20e74fcf8c146d736bf62fd2",
+              "classes_path": {
+                "name": "classifications/293378bc1c9d4c378752d97e6f0b9bae/classes.tif",
+                "modifiedNs": 1798177911995895300
+              },
+              "valid_mask_path": {
+                "name": "classifications/293378bc1c9d4c378752d97e6f0b9bae/valid_mask.tif",
+                "modifiedNs": 1798177911995895300
+              }
+            },
+            {
+              "id": "aef3991442c041f198f70f02e0811308",
+              "user_id": 3,
+              "status": "PROCESSING",
+              "inference_job_id": "f70cf2a300b240edb2c096c5d31bf40f",
+              "classes_path": null,
+              "valid_mask_path": null
+            },
+            {
+              "id": "c8905d3d21ad46a692920f9d0efea421",
+              "user_id": 3,
+              "status": "PROCESSING",
+              "inference_job_id": "6e406189a9b24bcf854db299404d5628",
+              "classes_path": null,
+              "valid_mask_path": null
+            }
+          ],
+          "liveWorkspaces": [
+            "rs-infer-df7da711c59b4170bf68372dc889f03d"
+          ]
+        }
+      }
+    },
+    {
+      "label": "已有一期落盘，重启后沿用原分类和文件修改时间，仅等待另一期完成",
+      "at": "2026-12-25T05:52:07.864Z",
+      "value": {
+        "firstReady": {
+          "id": "c8905d3d21ad46a692920f9d0efea421",
+          "user_id": 3,
+          "status": "SUCCEEDED",
+          "inference_job_id": "6e406189a9b24bcf854db299404d5628",
+          "classes_path": {
+            "name": "classifications/c8905d3d21ad46a692920f9d0efea421/classes.tif",
+            "modifiedNs": 1798177923259821800
+          },
+          "valid_mask_path": {
+            "name": "classifications/c8905d3d21ad46a692920f9d0efea421/valid_mask.tif",
+            "modifiedNs": 1798177923260821000
+          }
+        },
+        "gapDone": {
+          "http": 200,
+          "requestId": "786bba5c-91b7-4a40-9e62-3fa11f550507",
+          "resultId": 3,
+          "status": "SUCCEEDED",
+          "phase": "SUCCEEDED",
+          "heartbeat": "2026-12-25T05:52:07.066440+00:00",
+          "periods": {
+            "before": {
+              "state": "SUCCEEDED",
+              "jobState": "SUCCEEDED",
+              "resultId": "aef3991442c041f198f70f02e0811308"
+            },
+            "after": {
+              "state": "SUCCEEDED",
+              "jobState": "SUCCEEDED",
+              "resultId": "c8905d3d21ad46a692920f9d0efea421"
+            }
+          }
+        },
+        "database": {
+          "changes": [
+            {
+              "id": 1,
+              "request_id": "00218897-52c4-4739-bb97-ed526deffb2e",
+              "user_id": 1,
+              "status": "SUCCEEDED",
+              "phase": "SUCCEEDED",
+              "started_at": "2026-12-25 05:48:34.124083+00:00",
+              "heartbeat_at": "2026-12-25 05:51:52.930131+00:00",
+              "completed_at": "2026-12-25 05:51:52.930131+00:00",
+              "error_code": null,
+              "before_result_id": "f3841b2974c94ea9bf7406ed2cbb2a41",
+              "after_result_id": "980637ac221543869eb6ab10d1f40699",
+              "lease_owner": "a04e5c8a1ef240a9a0424ca3d4089a65"
+            },
+            {
+              "id": 2,
+              "request_id": "302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+              "user_id": 2,
+              "status": "SUCCEEDED",
+              "phase": "SUCCEEDED",
+              "started_at": "2026-12-25 05:48:35.715087+00:00",
+              "heartbeat_at": "2026-12-25 05:51:52.931702+00:00",
+              "completed_at": "2026-12-25 05:51:52.931702+00:00",
+              "error_code": null,
+              "before_result_id": "6abf642b42aa44a4b5aa96f4af17dc81",
+              "after_result_id": "293378bc1c9d4c378752d97e6f0b9bae",
+              "lease_owner": "6960e36a0eda4620b1ce09474203eff5"
+            },
+            {
+              "id": 3,
+              "request_id": "786bba5c-91b7-4a40-9e62-3fa11f550507",
+              "user_id": 3,
+              "status": "SUCCEEDED",
+              "phase": "SUCCEEDED",
+              "started_at": "2026-12-25 05:51:57.174186+00:00",
+              "heartbeat_at": "2026-12-25 05:52:07.066440+00:00",
+              "completed_at": "2026-12-25 05:52:07.066440+00:00",
+              "error_code": null,
+              "before_result_id": "aef3991442c041f198f70f02e0811308",
+              "after_result_id": "c8905d3d21ad46a692920f9d0efea421",
+              "lease_owner": "52fe737becdf422b8dbc5ca177d432b1"
+            }
+          ],
+          "requests": [
+            {
+              "request_id": "00218897-52c4-4739-bb97-ed526deffb2e",
+              "change_result_id": 1,
+              "retry_of_request_id": null
+            },
+            {
+              "request_id": "302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+              "change_result_id": 2,
+              "retry_of_request_id": null
+            },
+            {
+              "request_id": "786bba5c-91b7-4a40-9e62-3fa11f550507",
+              "change_result_id": 3,
+              "retry_of_request_id": null
+            }
+          ],
+          "jobs": [
+            {
+              "id": "49f07ab57c47448c896ff1327f1fd38d",
+              "result_id": "f3841b2974c94ea9bf7406ed2cbb2a41",
+              "status": "SUCCEEDED",
+              "execution_stage": null,
+              "worker_id": "a16717f9244540dba0aaacbdb4005be9",
+              "container_name": "rs-infer-74a00dbaf3c9492883940f441aef3891",
+              "created_at": "2026-12-25 05:48:34.088152+00:00",
+              "started_at": "2026-12-25 05:48:34.243902+00:00",
+              "finished_at": "2026-12-25 05:51:51.847822+00:00"
+            },
+            {
+              "id": "c863cbf49ef04ad985b50b0e78aa0c5f",
+              "result_id": "980637ac221543869eb6ab10d1f40699",
+              "status": "SUCCEEDED",
+              "execution_stage": null,
+              "worker_id": "a16717f9244540dba0aaacbdb4005be9",
+              "container_name": "rs-infer-964bad7dd29448e7aa5168976eca37ed",
+              "created_at": "2026-12-25 05:48:34.088152+00:00",
+              "started_at": "2026-12-25 05:51:51.872886+00:00",
+              "finished_at": "2026-12-25 05:51:51.904290+00:00"
+            },
+            {
+              "id": "0a6be7073a3241848995dbe8de6f20e8",
+              "result_id": "6abf642b42aa44a4b5aa96f4af17dc81",
+              "status": "SUCCEEDED",
+              "execution_stage": null,
+              "worker_id": "a16717f9244540dba0aaacbdb4005be9",
+              "container_name": "rs-infer-c67a2c5f44944b5ab6097db7d996dca4",
+              "created_at": "2026-12-25 05:48:35.698826+00:00",
+              "started_at": "2026-12-25 05:51:51.926410+00:00",
+              "finished_at": "2026-12-25 05:51:51.955995+00:00"
+            },
+            {
+              "id": "92c4394c20e74fcf8c146d736bf62fd2",
+              "result_id": "293378bc1c9d4c378752d97e6f0b9bae",
+              "status": "SUCCEEDED",
+              "execution_stage": null,
+              "worker_id": "a16717f9244540dba0aaacbdb4005be9",
+              "container_name": "rs-infer-a67ca6f18ce2467f8c19268c50af5e59",
+              "created_at": "2026-12-25 05:48:35.698826+00:00",
+              "started_at": "2026-12-25 05:51:51.972826+00:00",
+              "finished_at": "2026-12-25 05:51:52.000895+00:00"
+            },
+            {
+              "id": "6e406189a9b24bcf854db299404d5628",
+              "result_id": "c8905d3d21ad46a692920f9d0efea421",
+              "status": "SUCCEEDED",
+              "execution_stage": null,
+              "worker_id": "a16717f9244540dba0aaacbdb4005be9",
+              "container_name": "rs-infer-df7da711c59b4170bf68372dc889f03d",
+              "created_at": "2026-12-25 05:51:57.147579+00:00",
+              "started_at": "2026-12-25 05:51:57.197107+00:00",
+              "finished_at": "2026-12-25 05:52:03.266328+00:00"
+            },
+            {
+              "id": "f70cf2a300b240edb2c096c5d31bf40f",
+              "result_id": "aef3991442c041f198f70f02e0811308",
+              "status": "SUCCEEDED",
+              "execution_stage": null,
+              "worker_id": "a16717f9244540dba0aaacbdb4005be9",
+              "container_name": "rs-infer-89f59512c2384d5685d58e15776edf08",
+              "created_at": "2026-12-25 05:51:57.147579+00:00",
+              "started_at": "2026-12-25 05:52:03.288874+00:00",
+              "finished_at": "2026-12-25 05:52:06.238247+00:00"
+            }
+          ],
+          "classes": [
+            {
+              "id": "f3841b2974c94ea9bf7406ed2cbb2a41",
+              "user_id": 1,
+              "status": "SUCCEEDED",
+              "inference_job_id": "49f07ab57c47448c896ff1327f1fd38d",
+              "classes_path": {
+                "name": "classifications/f3841b2974c94ea9bf7406ed2cbb2a41/classes.tif",
+                "modifiedNs": 1798177911841160000
+              },
+              "valid_mask_path": {
+                "name": "classifications/f3841b2974c94ea9bf7406ed2cbb2a41/valid_mask.tif",
+                "modifiedNs": 1798177911841160000
+              }
+            },
+            {
+              "id": "980637ac221543869eb6ab10d1f40699",
+              "user_id": 1,
+              "status": "SUCCEEDED",
+              "inference_job_id": "c863cbf49ef04ad985b50b0e78aa0c5f",
+              "classes_path": {
+                "name": "classifications/980637ac221543869eb6ab10d1f40699/classes.tif",
+                "modifiedNs": 1798177911898278000
+              },
+              "valid_mask_path": {
+                "name": "classifications/980637ac221543869eb6ab10d1f40699/valid_mask.tif",
+                "modifiedNs": 1798177911898780700
+              }
+            },
+            {
+              "id": "6abf642b42aa44a4b5aa96f4af17dc81",
+              "user_id": 2,
+              "status": "SUCCEEDED",
+              "inference_job_id": "0a6be7073a3241848995dbe8de6f20e8",
+              "classes_path": {
+                "name": "classifications/6abf642b42aa44a4b5aa96f4af17dc81/classes.tif",
+                "modifiedNs": 1798177911950487300
+              },
+              "valid_mask_path": {
+                "name": "classifications/6abf642b42aa44a4b5aa96f4af17dc81/valid_mask.tif",
+                "modifiedNs": 1798177911950487300
+              }
+            },
+            {
+              "id": "293378bc1c9d4c378752d97e6f0b9bae",
+              "user_id": 2,
+              "status": "SUCCEEDED",
+              "inference_job_id": "92c4394c20e74fcf8c146d736bf62fd2",
+              "classes_path": {
+                "name": "classifications/293378bc1c9d4c378752d97e6f0b9bae/classes.tif",
+                "modifiedNs": 1798177911995895300
+              },
+              "valid_mask_path": {
+                "name": "classifications/293378bc1c9d4c378752d97e6f0b9bae/valid_mask.tif",
+                "modifiedNs": 1798177911995895300
+              }
+            },
+            {
+              "id": "aef3991442c041f198f70f02e0811308",
+              "user_id": 3,
+              "status": "SUCCEEDED",
+              "inference_job_id": "f70cf2a300b240edb2c096c5d31bf40f",
+              "classes_path": {
+                "name": "classifications/aef3991442c041f198f70f02e0811308/classes.tif",
+                "modifiedNs": 1798177926232743000
+              },
+              "valid_mask_path": {
+                "name": "classifications/aef3991442c041f198f70f02e0811308/valid_mask.tif",
+                "modifiedNs": 1798177926232743000
+              }
+            },
+            {
+              "id": "c8905d3d21ad46a692920f9d0efea421",
+              "user_id": 3,
+              "status": "SUCCEEDED",
+              "inference_job_id": "6e406189a9b24bcf854db299404d5628",
+              "classes_path": {
+                "name": "classifications/c8905d3d21ad46a692920f9d0efea421/classes.tif",
+                "modifiedNs": 1798177923259821800
+              },
+              "valid_mask_path": {
+                "name": "classifications/c8905d3d21ad46a692920f9d0efea421/valid_mask.tif",
+                "modifiedNs": 1798177923260821000
+              }
+            }
+          ],
+          "liveWorkspaces": []
+        }
+      }
+    },
+    {
+      "label": "合成 Worker 明确执行失败后才显示中文原因和重试动作",
+      "at": "2026-12-25T05:52:11.946Z",
+      "value": {
+        "failed": {
+          "http": 422,
+          "requestId": "05c0f8ca-b7a2-4f47-8363-c60a2e9e26fc",
+          "resultId": 4,
+          "status": "FAILED",
+          "phase": "FAILED",
+          "error": "IDENTIFICATION_EXECUTION_FAILED",
+          "periods": {
+            "before": {
+              "state": "FAILED",
+              "jobState": "FAILED"
+            },
+            "after": {
+              "state": "SUCCEEDED",
+              "jobState": "SUCCEEDED",
+              "resultId": "2d06de7f823445e2bf586542583ed418"
+            }
+          }
+        },
+        "failedView": {
+          "panel": "TRANSITION MATRIX\n\n地物变化转移矩阵\n\n行表示变化前，列表示变化后；统计范围为两期共同有效区域。\n\n重试任务\n1\n检查输入\n2\n准备任务\n3\n两期分类\n4\n计算转移矩阵\n5\n生成结果文件\n失败\n\n地物识别失败，无法继续对比，请查看两期分类进度中的失败信息\n\n变化前\n本次需要生成分类结果\n分类失败\n模型运行中断，未完成识别。请稍后重新识别，若仍失败可换用其他模型\n变化后\n本次需要生成分类结果\n分类结果已就绪\n\n点“重试任务”可按原来的选择再次检测，原任务记录会保留。\n\n请先确认两张影像中同一条路、同一栋房子的位置能对上。系统会统一地图坐标系和网格，不会自动纠正影像里的地物位置偏移。\n\n单期面积统计每张影像中能识别的全部区域。变化面积表只统计两张影像都有有效数据的区域，边界处的计算方式也有差异，所以总面积可能不同。\n\n边界面积怎么算",
+          "queryAvailable": false,
+          "retryAvailable": true
+        },
+        "database": {
+          "changes": [
+            {
+              "id": 1,
+              "request_id": "00218897-52c4-4739-bb97-ed526deffb2e",
+              "user_id": 1,
+              "status": "SUCCEEDED",
+              "phase": "SUCCEEDED",
+              "started_at": "2026-12-25 05:48:34.124083+00:00",
+              "heartbeat_at": "2026-12-25 05:51:52.930131+00:00",
+              "completed_at": "2026-12-25 05:51:52.930131+00:00",
+              "error_code": null,
+              "before_result_id": "f3841b2974c94ea9bf7406ed2cbb2a41",
+              "after_result_id": "980637ac221543869eb6ab10d1f40699",
+              "lease_owner": "a04e5c8a1ef240a9a0424ca3d4089a65"
+            },
+            {
+              "id": 2,
+              "request_id": "302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+              "user_id": 2,
+              "status": "SUCCEEDED",
+              "phase": "SUCCEEDED",
+              "started_at": "2026-12-25 05:48:35.715087+00:00",
+              "heartbeat_at": "2026-12-25 05:51:52.931702+00:00",
+              "completed_at": "2026-12-25 05:51:52.931702+00:00",
+              "error_code": null,
+              "before_result_id": "6abf642b42aa44a4b5aa96f4af17dc81",
+              "after_result_id": "293378bc1c9d4c378752d97e6f0b9bae",
+              "lease_owner": "6960e36a0eda4620b1ce09474203eff5"
+            },
+            {
+              "id": 3,
+              "request_id": "786bba5c-91b7-4a40-9e62-3fa11f550507",
+              "user_id": 3,
+              "status": "SUCCEEDED",
+              "phase": "SUCCEEDED",
+              "started_at": "2026-12-25 05:51:57.174186+00:00",
+              "heartbeat_at": "2026-12-25 05:52:07.066440+00:00",
+              "completed_at": "2026-12-25 05:52:07.066440+00:00",
+              "error_code": null,
+              "before_result_id": "aef3991442c041f198f70f02e0811308",
+              "after_result_id": "c8905d3d21ad46a692920f9d0efea421",
+              "lease_owner": "52fe737becdf422b8dbc5ca177d432b1"
+            },
+            {
+              "id": 4,
+              "request_id": "05c0f8ca-b7a2-4f47-8363-c60a2e9e26fc",
+              "user_id": 4,
+              "status": "FAILED",
+              "phase": "FAILED",
+              "started_at": "2026-12-25 05:52:09.221994+00:00",
+              "heartbeat_at": "2026-12-25 05:52:10.287529+00:00",
+              "completed_at": "2026-12-25 05:52:10.287529+00:00",
+              "error_code": "IDENTIFICATION_EXECUTION_FAILED",
+              "before_result_id": null,
+              "after_result_id": null,
+              "lease_owner": "88bed74f77ba4f099ddff6c3a8fb7870"
+            }
+          ],
+          "requests": [
+            {
+              "request_id": "00218897-52c4-4739-bb97-ed526deffb2e",
+              "change_result_id": 1,
+              "retry_of_request_id": null
+            },
+            {
+              "request_id": "302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+              "change_result_id": 2,
+              "retry_of_request_id": null
+            },
+            {
+              "request_id": "786bba5c-91b7-4a40-9e62-3fa11f550507",
+              "change_result_id": 3,
+              "retry_of_request_id": null
+            },
+            {
+              "request_id": "05c0f8ca-b7a2-4f47-8363-c60a2e9e26fc",
+              "change_result_id": 4,
+              "retry_of_request_id": null
+            }
+          ],
+          "jobs": [
+            {
+              "id": "49f07ab57c47448c896ff1327f1fd38d",
+              "result_id": "f3841b2974c94ea9bf7406ed2cbb2a41",
+              "status": "SUCCEEDED",
+              "execution_stage": null,
+              "worker_id": "a16717f9244540dba0aaacbdb4005be9",
+              "container_name": "rs-infer-74a00dbaf3c9492883940f441aef3891",
+              "created_at": "2026-12-25 05:48:34.088152+00:00",
+              "started_at": "2026-12-25 05:48:34.243902+00:00",
+              "finished_at": "2026-12-25 05:51:51.847822+00:00"
+            },
+            {
+              "id": "c863cbf49ef04ad985b50b0e78aa0c5f",
+              "result_id": "980637ac221543869eb6ab10d1f40699",
+              "status": "SUCCEEDED",
+              "execution_stage": null,
+              "worker_id": "a16717f9244540dba0aaacbdb4005be9",
+              "container_name": "rs-infer-964bad7dd29448e7aa5168976eca37ed",
+              "created_at": "2026-12-25 05:48:34.088152+00:00",
+              "started_at": "2026-12-25 05:51:51.872886+00:00",
+              "finished_at": "2026-12-25 05:51:51.904290+00:00"
+            },
+            {
+              "id": "0a6be7073a3241848995dbe8de6f20e8",
+              "result_id": "6abf642b42aa44a4b5aa96f4af17dc81",
+              "status": "SUCCEEDED",
+              "execution_stage": null,
+              "worker_id": "a16717f9244540dba0aaacbdb4005be9",
+              "container_name": "rs-infer-c67a2c5f44944b5ab6097db7d996dca4",
+              "created_at": "2026-12-25 05:48:35.698826+00:00",
+              "started_at": "2026-12-25 05:51:51.926410+00:00",
+              "finished_at": "2026-12-25 05:51:51.955995+00:00"
+            },
+            {
+              "id": "92c4394c20e74fcf8c146d736bf62fd2",
+              "result_id": "293378bc1c9d4c378752d97e6f0b9bae",
+              "status": "SUCCEEDED",
+              "execution_stage": null,
+              "worker_id": "a16717f9244540dba0aaacbdb4005be9",
+              "container_name": "rs-infer-a67ca6f18ce2467f8c19268c50af5e59",
+              "created_at": "2026-12-25 05:48:35.698826+00:00",
+              "started_at": "2026-12-25 05:51:51.972826+00:00",
+              "finished_at": "2026-12-25 05:51:52.000895+00:00"
+            },
+            {
+              "id": "6e406189a9b24bcf854db299404d5628",
+              "result_id": "c8905d3d21ad46a692920f9d0efea421",
+              "status": "SUCCEEDED",
+              "execution_stage": null,
+              "worker_id": "a16717f9244540dba0aaacbdb4005be9",
+              "container_name": "rs-infer-df7da711c59b4170bf68372dc889f03d",
+              "created_at": "2026-12-25 05:51:57.147579+00:00",
+              "started_at": "2026-12-25 05:51:57.197107+00:00",
+              "finished_at": "2026-12-25 05:52:03.266328+00:00"
+            },
+            {
+              "id": "f70cf2a300b240edb2c096c5d31bf40f",
+              "result_id": "aef3991442c041f198f70f02e0811308",
+              "status": "SUCCEEDED",
+              "execution_stage": null,
+              "worker_id": "a16717f9244540dba0aaacbdb4005be9",
+              "container_name": "rs-infer-89f59512c2384d5685d58e15776edf08",
+              "created_at": "2026-12-25 05:51:57.147579+00:00",
+              "started_at": "2026-12-25 05:52:03.288874+00:00",
+              "finished_at": "2026-12-25 05:52:06.238247+00:00"
+            },
+            {
+              "id": "0b0b64f7061f41aabf3d53ec1764c36c",
+              "result_id": "893ba484c07244d1b7635002a54b7afd",
+              "status": "FAILED",
+              "execution_stage": null,
+              "worker_id": "a16717f9244540dba0aaacbdb4005be9",
+              "container_name": "rs-infer-3fcd73c1e640451babc7e9901c4bd563",
+              "created_at": "2026-12-25 05:52:09.191670+00:00",
+              "started_at": "2026-12-25 05:52:09.261231+00:00",
+              "finished_at": "2026-12-25 05:52:09.282067+00:00"
+            },
+            {
+              "id": "a257d85406454a3a9f229a279737a21f",
+              "result_id": "2d06de7f823445e2bf586542583ed418",
+              "status": "SUCCEEDED",
+              "execution_stage": null,
+              "worker_id": "a16717f9244540dba0aaacbdb4005be9",
+              "container_name": "rs-infer-8945377ab6cb433bb0868ec6093e5c30",
+              "created_at": "2026-12-25 05:52:09.191670+00:00",
+              "started_at": "2026-12-25 05:52:09.298910+00:00",
+              "finished_at": "2026-12-25 05:52:09.327584+00:00"
+            }
+          ],
+          "classes": [
+            {
+              "id": "f3841b2974c94ea9bf7406ed2cbb2a41",
+              "user_id": 1,
+              "status": "SUCCEEDED",
+              "inference_job_id": "49f07ab57c47448c896ff1327f1fd38d",
+              "classes_path": {
+                "name": "classifications/f3841b2974c94ea9bf7406ed2cbb2a41/classes.tif",
+                "modifiedNs": 1798177911841160000
+              },
+              "valid_mask_path": {
+                "name": "classifications/f3841b2974c94ea9bf7406ed2cbb2a41/valid_mask.tif",
+                "modifiedNs": 1798177911841160000
+              }
+            },
+            {
+              "id": "980637ac221543869eb6ab10d1f40699",
+              "user_id": 1,
+              "status": "SUCCEEDED",
+              "inference_job_id": "c863cbf49ef04ad985b50b0e78aa0c5f",
+              "classes_path": {
+                "name": "classifications/980637ac221543869eb6ab10d1f40699/classes.tif",
+                "modifiedNs": 1798177911898278000
+              },
+              "valid_mask_path": {
+                "name": "classifications/980637ac221543869eb6ab10d1f40699/valid_mask.tif",
+                "modifiedNs": 1798177911898780700
+              }
+            },
+            {
+              "id": "6abf642b42aa44a4b5aa96f4af17dc81",
+              "user_id": 2,
+              "status": "SUCCEEDED",
+              "inference_job_id": "0a6be7073a3241848995dbe8de6f20e8",
+              "classes_path": {
+                "name": "classifications/6abf642b42aa44a4b5aa96f4af17dc81/classes.tif",
+                "modifiedNs": 1798177911950487300
+              },
+              "valid_mask_path": {
+                "name": "classifications/6abf642b42aa44a4b5aa96f4af17dc81/valid_mask.tif",
+                "modifiedNs": 1798177911950487300
+              }
+            },
+            {
+              "id": "293378bc1c9d4c378752d97e6f0b9bae",
+              "user_id": 2,
+              "status": "SUCCEEDED",
+              "inference_job_id": "92c4394c20e74fcf8c146d736bf62fd2",
+              "classes_path": {
+                "name": "classifications/293378bc1c9d4c378752d97e6f0b9bae/classes.tif",
+                "modifiedNs": 1798177911995895300
+              },
+              "valid_mask_path": {
+                "name": "classifications/293378bc1c9d4c378752d97e6f0b9bae/valid_mask.tif",
+                "modifiedNs": 1798177911995895300
+              }
+            },
+            {
+              "id": "aef3991442c041f198f70f02e0811308",
+              "user_id": 3,
+              "status": "SUCCEEDED",
+              "inference_job_id": "f70cf2a300b240edb2c096c5d31bf40f",
+              "classes_path": {
+                "name": "classifications/aef3991442c041f198f70f02e0811308/classes.tif",
+                "modifiedNs": 1798177926232743000
+              },
+              "valid_mask_path": {
+                "name": "classifications/aef3991442c041f198f70f02e0811308/valid_mask.tif",
+                "modifiedNs": 1798177926232743000
+              }
+            },
+            {
+              "id": "c8905d3d21ad46a692920f9d0efea421",
+              "user_id": 3,
+              "status": "SUCCEEDED",
+              "inference_job_id": "6e406189a9b24bcf854db299404d5628",
+              "classes_path": {
+                "name": "classifications/c8905d3d21ad46a692920f9d0efea421/classes.tif",
+                "modifiedNs": 1798177923259821800
+              },
+              "valid_mask_path": {
+                "name": "classifications/c8905d3d21ad46a692920f9d0efea421/valid_mask.tif",
+                "modifiedNs": 1798177923260821000
+              }
+            },
+            {
+              "id": "893ba484c07244d1b7635002a54b7afd",
+              "user_id": 4,
+              "status": "FAILED",
+              "inference_job_id": "0b0b64f7061f41aabf3d53ec1764c36c",
+              "classes_path": null,
+              "valid_mask_path": null
+            },
+            {
+              "id": "2d06de7f823445e2bf586542583ed418",
+              "user_id": 4,
+              "status": "SUCCEEDED",
+              "inference_job_id": "a257d85406454a3a9f229a279737a21f",
+              "classes_path": {
+                "name": "classifications/2d06de7f823445e2bf586542583ed418/classes.tif",
+                "modifiedNs": 1798177929322078500
+              },
+              "valid_mask_path": {
+                "name": "classifications/2d06de7f823445e2bf586542583ed418/valid_mask.tif",
+                "modifiedNs": 1798177929322582500
+              }
+            }
+          ],
+          "liveWorkspaces": []
+        }
+      }
+    },
+    {
+      "label": "项目隔离库清理自检",
+      "at": "2026-12-25T05:52:14.689Z",
+      "value": "A1 清理核验通过。已保留本轮 server.jsonl。"
+    },
+    {
+      "label": "隔离 Web 和 Vite 端口均已关闭",
+      "at": "2026-12-25T05:52:14.694Z",
+      "value": {
+        "web": 48165,
+        "vite": 46165
+      }
+    }
+  ],
+  "network": [
+    [
+      "运行原页",
+      "sent",
+      "POST",
+      "/api/change-results",
+      "00218897-52c4-4739-bb97-ed526deffb2e",
+      "2026-12-25T05:48:34.033Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "POST",
+      "/api/change-results",
+      202,
+      "2026-12-25T05:48:34.157Z"
+    ],
+    [
+      "排队页",
+      "sent",
+      "POST",
+      "/api/change-results",
+      "302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      "2026-12-25T05:48:35.681Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "POST",
+      "/api/change-results",
+      202,
+      "2026-12-25T05:48:35.741Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:48:36.208Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:48:37.749Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:48:38.229Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:48:38.874Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:48:39.765Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:48:40.249Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:48:40.891Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:48:41.777Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:48:42.331Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:48:42.906Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:48:43.789Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:48:44.350Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:48:44.927Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:48:45.813Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:48:46.363Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:48:46.946Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:48:47.831Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:48:48.378Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:48:48.965Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:48:49.847Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:48:50.393Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:48:50.990Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:48:51.865Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:48:52.410Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:48:53.011Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:48:53.880Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:48:54.425Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:48:55.030Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:48:55.893Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:48:56.438Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:48:57.043Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:48:57.908Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:48:58.463Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:48:59.064Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:48:59.927Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:00.481Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:01.080Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:49:01.946Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:02.498Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:03.093Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:49:03.963Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:04.515Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:05.112Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:49:05.980Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:06.531Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:07.125Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:49:07.998Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:08.545Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:09.152Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:49:10.014Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:10.561Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:11.162Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:49:12.029Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:12.580Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:13.180Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:49:14.047Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:14.596Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:15.197Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:49:16.065Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:16.609Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:17.213Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:49:18.081Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:18.626Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:19.234Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:49:20.098Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:20.647Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:21.246Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:49:22.114Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:22.664Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:23.262Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:49:24.131Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:24.683Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:25.279Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:49:26.150Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:26.699Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:27.298Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:49:28.171Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:28.717Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:29.316Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:49:30.206Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:30.732Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:31.330Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:49:32.221Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:32.748Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:33.355Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:49:34.236Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:34.765Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:35.381Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:49:36.262Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:36.785Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:37.399Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:49:38.280Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:38.800Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:39.415Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:49:40.301Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:40.813Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:41.430Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:49:42.313Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:42.829Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:43.451Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:49:44.330Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:44.844Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:45.462Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:49:46.346Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:46.862Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:47.480Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:49:48.364Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:48.881Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:49.495Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:49:50.379Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:50.898Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:51.508Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:49:52.397Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:52.914Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:53.528Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:49:54.414Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:54.930Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:55.548Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:49:56.430Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:56.947Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:57.566Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:49:58.447Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:58.972Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:49:59.579Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:50:00.464Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:00.999Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:01.597Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:50:02.479Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:03.011Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:03.612Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:50:04.499Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:05.028Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:05.629Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:50:06.512Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:07.046Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:07.642Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:50:08.531Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:09.062Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:09.663Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:50:10.548Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:11.079Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:11.679Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:50:12.564Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:13.095Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:13.697Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:50:14.582Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:15.113Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:15.713Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:50:16.598Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:17.131Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:17.728Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:50:18.619Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:19.144Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:19.745Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:50:20.634Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:21.159Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:21.763Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:50:22.663Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:23.172Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:23.776Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:50:24.676Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:25.191Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:25.793Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:50:26.692Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:27.207Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:27.810Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:50:28.710Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:29.229Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:29.829Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:50:30.728Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:31.244Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:31.844Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:50:32.744Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:33.260Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:33.859Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:50:34.760Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:35.276Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:35.877Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:50:36.777Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:37.294Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:37.892Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:50:38.791Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:39.309Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:40.640Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:50:40.808Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:41.326Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:42.660Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:50:42.827Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:43.343Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:44.678Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:50:44.843Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:45.360Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:46.692Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:50:46.855Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:47.375Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:48.709Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:50:48.875Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:49.395Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:50.728Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:50:50.890Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:51.409Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:52.743Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:50:52.901Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:53.428Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:54.757Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:50:54.925Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:55.439Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:56.776Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:50:56.936Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:57.452Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:58.792Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:50:58.958Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:50:59.465Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:00.809Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:51:00.974Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:01.485Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:51:03.506Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:03.506Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:03.516Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:05.525Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:51:05.526Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:05.531Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:51:07.544Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:07.544Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:07.549Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:09.560Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:51:09.560Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:09.567Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:51:11.576Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:11.576Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:11.582Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:51:13.592Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:13.592Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:13.600Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:51:15.608Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:15.609Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:15.625Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:17.624Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:51:17.624Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:17.639Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:19.644Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:51:19.644Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:19.651Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:51:21.657Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:21.657Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:21.663Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:51:23.680Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:23.680Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:23.680Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:25.700Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:51:25.701Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:25.701Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:51:27.725Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:27.726Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:27.726Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:29.744Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:29.744Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:51:29.745Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:31.762Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:31.763Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:51:31.765Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:33.775Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:33.776Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:51:33.781Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:35.795Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:35.795Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:51:35.798Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:37.808Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:37.808Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:51:38.417Z"
+    ],
+    [
+      "运行原页",
+      "transport-error",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      "net::ERR_FAILED",
+      "2026-12-25T05:51:39.818Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:39.823Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:51:40.437Z"
+    ],
+    [
+      "运行原页",
+      "transport-error",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      "net::ERR_FAILED",
+      "2026-12-25T05:51:41.827Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:41.843Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:51:42.454Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:43.856Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:51:44.475Z"
+    ],
+    [
+      "运行原页",
+      "transport-error",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      "net::ERR_FAILED",
+      "2026-12-25T05:51:45.831Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:45.872Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:46.081Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      500,
+      "2026-12-25T05:51:46.484Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      500,
+      "2026-12-25T05:51:47.882Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      500,
+      "2026-12-25T05:51:48.088Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      500,
+      "2026-12-25T05:51:48.491Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:50.107Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:51.721Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      202,
+      "2026-12-25T05:51:52.156Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      202,
+      "2026-12-25T05:51:52.516Z"
+    ],
+    [
+      "运行复核页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      200,
+      "2026-12-25T05:51:53.762Z"
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/00218897-52c4-4739-bb97-ed526deffb2e",
+      200,
+      "2026-12-25T05:51:54.184Z"
+    ],
+    [
+      "排队页",
+      "response",
+      "GET",
+      "/api/change-results/302f59f7-d1e3-4b36-8d36-df3ddfc539bb",
+      200,
+      "2026-12-25T05:51:54.542Z"
+    ],
+    [
+      "提交空档页",
+      "sent",
+      "POST",
+      "/api/change-results",
+      "786bba5c-91b7-4a40-9e62-3fa11f550507",
+      "2026-12-25T05:51:57.125Z"
+    ],
+    [
+      "提交空档页",
+      "response",
+      "POST",
+      "/api/change-results",
+      500,
+      "2026-12-25T05:51:57.191Z"
+    ],
+    [
+      "提交空档页",
+      "response",
+      "GET",
+      "/api/change-results/786bba5c-91b7-4a40-9e62-3fa11f550507",
+      500,
+      "2026-12-25T05:51:57.194Z"
+    ],
+    [
+      "提交空档页",
+      "response",
+      "GET",
+      "/api/change-results/786bba5c-91b7-4a40-9e62-3fa11f550507",
+      500,
+      "2026-12-25T05:51:59.198Z"
+    ],
+    [
+      "提交空档页",
+      "response",
+      "GET",
+      "/api/change-results/786bba5c-91b7-4a40-9e62-3fa11f550507",
+      202,
+      "2026-12-25T05:52:03.229Z"
+    ],
+    [
+      "提交空档页",
+      "response",
+      "GET",
+      "/api/change-results/786bba5c-91b7-4a40-9e62-3fa11f550507",
+      500,
+      "2026-12-25T05:52:05.232Z"
+    ],
+    [
+      "提交空档页",
+      "response",
+      "GET",
+      "/api/change-results/786bba5c-91b7-4a40-9e62-3fa11f550507",
+      200,
+      "2026-12-25T05:52:07.283Z"
+    ],
+    [
+      "已确认失败页",
+      "sent",
+      "POST",
+      "/api/change-results",
+      "05c0f8ca-b7a2-4f47-8363-c60a2e9e26fc",
+      "2026-12-25T05:52:09.160Z"
+    ],
+    [
+      "已确认失败页",
+      "response",
+      "POST",
+      "/api/change-results",
+      202,
+      "2026-12-25T05:52:09.246Z"
+    ],
+    [
+      "已确认失败页",
+      "response",
+      "GET",
+      "/api/change-results/05c0f8ca-b7a2-4f47-8363-c60a2e9e26fc",
+      422,
+      "2026-12-25T05:52:11.255Z"
+    ]
+  ],
+  "pageErrors": [],
+  "source": {
+    "backend": {
+      "main.py": "ae7a8f6c15a0b739f1e36cb574068f0eaa66e72a2b4d73d9350ea3c248abf0ac",
+      "services/change/artifacts.py": "f782e1906ec9af529998b0cdb730d2852fb7344757fae050469ff3dbbfb32373",
+      "services/change/orchestration.py": "a874637757b32407338975c740f42d6e2f2001ac98f9ab2c936c9db7528d32ad",
+      "services/change/recovery.py": "d8bf887126f2ec3e4bd0f925bdaa8c3e7a9ef6026a9c999d2007a77fd62213d6",
+      "services/change/results.py": "56e42e97c193d8db486c1718051efd94fcae04cb5fd01b68aeb52a6e5e72da6a",
+      "services/change/submissions.py": "64cacf22204ad7e56467887cf7240e527b5deae17e75474d0ba78cee639d014f",
+      "crud/change/results.py": "0109340ab0b11da90689f2e6590714bd1361b754dc0ee8ca483b160b880c8dae",
+      "crud/inference/jobs.py": "b5664f344c752908fc6ef2ac78420199d4d0e9c55738af45527995afd1e28754",
+      "models/change_results.py": "7c85785a42e34c9b485f01aa3025e7b7cacdabb9aa5c6c74ae913418ce45675e"
+    },
+    "frontendIndex": "35195a53867d2e8a035a4bc8276176f7ecd456d7d802d96e2320d36a1656fd6b"
+  }
+}

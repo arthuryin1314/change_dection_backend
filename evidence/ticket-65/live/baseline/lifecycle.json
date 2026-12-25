@@ -1,0 +1,60 @@
+[
+  {
+    "at": "2026-12-25T05:29:46.803912+00:00",
+    "event": "process-started",
+    "role": "web",
+    "pid": 40464
+  },
+  {
+    "at": "2026-12-25T05:29:48.972635+00:00",
+    "event": "scan-enter",
+    "pid": 40464,
+    "startup": false
+  },
+  {
+    "at": "2026-12-25T05:29:48.977639+00:00",
+    "event": "scan-leave",
+    "pid": 40464,
+    "startup": false
+  },
+  {
+    "at": "2026-12-25T05:29:49.252530+00:00",
+    "event": "web-lifespan-startup",
+    "pid": 40464
+  },
+  {
+    "at": "2026-12-25T05:29:49.308835+00:00",
+    "event": "process-started",
+    "role": "worker",
+    "pid": 16308
+  },
+  {
+    "at": "2026-12-25T05:29:51.279507+00:00",
+    "event": "orchestration-enter",
+    "resultId": 1,
+    "pid": 40464
+  },
+  {
+    "at": "2026-12-25T05:29:56.901345+00:00",
+    "event": "orchestration-leave",
+    "resultId": 1,
+    "pid": 40464
+  },
+  {
+    "at": "2026-12-25T05:29:56.908520+00:00",
+    "event": "web-lifespan-shutdown",
+    "pid": 40464
+  },
+  {
+    "at": "2026-12-25T05:29:57.099935+00:00",
+    "event": "process-exited",
+    "role": "web",
+    "code": 0
+  },
+  {
+    "at": "2026-12-25T05:29:57.099935+00:00",
+    "event": "process-exited",
+    "role": "worker",
+    "code": 0
+  }
+]

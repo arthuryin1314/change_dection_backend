@@ -1,0 +1,202 @@
+{
+  "mode": "baseline",
+  "notes": [
+    {
+      "label": "Chrome/隔离真实后端已启动，推理容器由受控样例替代",
+      "at": "2026-12-25T05:29:49.567Z",
+      "value": {
+        "chrome": "159.0.8154.113"
+      }
+    },
+    {
+      "label": "旧版仅查询即把仍在排队的任务判失败。老化时间由隔离库注入",
+      "at": "2026-12-25T05:29:56.400Z",
+      "value": {
+        "aged": {
+          "changes": [
+            {
+              "id": 1,
+              "request_id": "f9917a83-6e28-4036-9001-588fde7fefae",
+              "user_id": 1,
+              "status": "PROCESSING",
+              "phase": "ENSURING_BEFORE",
+              "started_at": "2026-12-25 05:29:51.267746+00:00",
+              "heartbeat_at": "2026-12-25 05:27:48.953899+00:00",
+              "completed_at": null,
+              "error_code": null,
+              "before_result_id": null,
+              "after_result_id": null,
+              "lease_owner": "03918809d9654390ae23ef53e2510828"
+            }
+          ],
+          "requests": [
+            {
+              "request_id": "f9917a83-6e28-4036-9001-588fde7fefae",
+              "change_result_id": 1,
+              "retry_of_request_id": null
+            }
+          ],
+          "jobs": [
+            {
+              "id": "52f2f519266744d4b9167f8b67853154",
+              "result_id": "31c99f1f679f474cbd13cf9fe6abd229",
+              "status": "QUEUED",
+              "execution_stage": null,
+              "worker_id": null,
+              "container_name": null,
+              "started_at": null,
+              "finished_at": null
+            },
+            {
+              "id": "7b601b83843b494884eb2cae1e5caca6",
+              "result_id": "f7e59677fcc7462bad630ae09f7b4ad6",
+              "status": "QUEUED",
+              "execution_stage": null,
+              "worker_id": null,
+              "container_name": null,
+              "started_at": null,
+              "finished_at": null
+            }
+          ],
+          "classes": [
+            {
+              "id": "f7e59677fcc7462bad630ae09f7b4ad6",
+              "user_id": 1,
+              "status": "PROCESSING",
+              "inference_job_id": "7b601b83843b494884eb2cae1e5caca6",
+              "classes_path": null,
+              "valid_mask_path": null
+            },
+            {
+              "id": "31c99f1f679f474cbd13cf9fe6abd229",
+              "user_id": 1,
+              "status": "PROCESSING",
+              "inference_job_id": "52f2f519266744d4b9167f8b67853154",
+              "classes_path": null,
+              "valid_mask_path": null
+            }
+          ]
+        },
+        "response": {
+          "http": 409,
+          "requestId": "f9917a83-6e28-4036-9001-588fde7fefae",
+          "resultId": 1,
+          "status": "FAILED",
+          "phase": "FAILED",
+          "error": "CHANGE_RESULT_INTERRUPTED",
+          "periods": {
+            "before": {
+              "state": "PENDING",
+              "jobState": "QUEUED"
+            },
+            "after": {
+              "state": "PENDING",
+              "jobState": "QUEUED"
+            }
+          }
+        },
+        "after": {
+          "changes": [
+            {
+              "id": 1,
+              "request_id": "f9917a83-6e28-4036-9001-588fde7fefae",
+              "user_id": 1,
+              "status": "FAILED",
+              "phase": "FAILED",
+              "started_at": "2026-12-25 05:29:51.267746+00:00",
+              "heartbeat_at": "2026-12-25 05:27:48.953899+00:00",
+              "completed_at": "2026-12-25 05:29:55.321716+00:00",
+              "error_code": "CHANGE_RESULT_INTERRUPTED",
+              "before_result_id": null,
+              "after_result_id": null,
+              "lease_owner": "03918809d9654390ae23ef53e2510828"
+            }
+          ],
+          "requests": [
+            {
+              "request_id": "f9917a83-6e28-4036-9001-588fde7fefae",
+              "change_result_id": 1,
+              "retry_of_request_id": null
+            }
+          ],
+          "jobs": [
+            {
+              "id": "52f2f519266744d4b9167f8b67853154",
+              "result_id": "31c99f1f679f474cbd13cf9fe6abd229",
+              "status": "QUEUED",
+              "execution_stage": null,
+              "worker_id": null,
+              "container_name": null,
+              "started_at": null,
+              "finished_at": null
+            },
+            {
+              "id": "7b601b83843b494884eb2cae1e5caca6",
+              "result_id": "f7e59677fcc7462bad630ae09f7b4ad6",
+              "status": "QUEUED",
+              "execution_stage": null,
+              "worker_id": null,
+              "container_name": null,
+              "started_at": null,
+              "finished_at": null
+            }
+          ],
+          "classes": [
+            {
+              "id": "f7e59677fcc7462bad630ae09f7b4ad6",
+              "user_id": 1,
+              "status": "PROCESSING",
+              "inference_job_id": "7b601b83843b494884eb2cae1e5caca6",
+              "classes_path": null,
+              "valid_mask_path": null
+            },
+            {
+              "id": "31c99f1f679f474cbd13cf9fe6abd229",
+              "user_id": 1,
+              "status": "PROCESSING",
+              "inference_job_id": "52f2f519266744d4b9167f8b67853154",
+              "classes_path": null,
+              "valid_mask_path": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "项目隔离库清理自检",
+      "at": "2026-12-25T05:29:57.655Z",
+      "value": "A1 清理核验通过。已保留本轮 server.jsonl。"
+    }
+  ],
+  "network": [
+    [
+      "运行原页",
+      "sent",
+      "POST",
+      "/api/change-results",
+      "f9917a83-6e28-4036-9001-588fde7fefae"
+    ],
+    [
+      "运行原页",
+      "response",
+      "POST",
+      "/api/change-results",
+      202
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/f9917a83-6e28-4036-9001-588fde7fefae",
+      202
+    ],
+    [
+      "运行原页",
+      "response",
+      "GET",
+      "/api/change-results/f9917a83-6e28-4036-9001-588fde7fefae",
+      409
+    ]
+  ],
+  "pageErrors": []
+}
