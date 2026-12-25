@@ -34,7 +34,7 @@ def catalog(isolated_postgres):
             cursor.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
             cursor.execute(sql.SQL("SET search_path TO {}").format(sql.Identifier(schema)))
             cursor.execute("""
-                CREATE TABLE user_info (id BIGINT PRIMARY KEY, is_admin BOOLEAN NOT NULL DEFAULT true);
+                CREATE TABLE user_info (id BIGINT PRIMARY KEY);
                 INSERT INTO user_info VALUES (1), (2);
                 CREATE TABLE model_library (id INTEGER PRIMARY KEY, model_name TEXT);
                 INSERT INTO model_library VALUES (10, '旧模型');
@@ -112,6 +112,7 @@ def uploads(catalog, tmp_path, request):
         cursor.execute(Path("migrations/013_inference_jobs.sql").read_text(encoding="utf-8"))
         cursor.execute(Path("migrations/014_binary_change_tasks.sql").read_text(encoding="utf-8"))
         cursor.execute(Path("migrations/023_classification_result_jobs.sql").read_text(encoding="utf-8"))
+        cursor.execute("UPDATE user_info SET is_admin = true WHERE id = %s", (user.id,))
     user.is_admin = True
     store = LocalModelAssetStore(tmp_path / "private")
     client.app.dependency_overrides[get_model_asset_store] = lambda: store
