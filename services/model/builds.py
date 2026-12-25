@@ -7,9 +7,10 @@ from uuid import uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from crud.model import builds
+from crud.model import builds, validation_operations
 from models.system_models import ModelBuildAttempt, SystemModelVersion
 from services.model.lifecycle import complete_model_validation
+from services.model.validation_notifications import MODEL_VALIDATION, record_validation_notification
 
 
 LOG_LIMIT = 32 * 1024
@@ -22,13 +23,21 @@ class BuildCleanupPending(Exception):
 async def recover_builds(db: AsyncSession, cleanup: Callable[[str], None]) -> None:
     for attempt in await builds.list_unfinished_attempts(db):
         await asyncio.to_thread(cleanup, attempt.container_name)
-        version = await builds.get_attempt_version(db, attempt)
-        if version.status in ("BUILDING", "VALIDATING"):
-            version.status = "BUILD_FAILED" if version.status == "BUILDING" else "VALIDATION_FAILED"
-        attempt.failure = {"code": "WORKER_INTERRUPTED", "message": "上次构建已中断。临时环境清理完成后，可点“重新验证”使用原模型包，无需重新上传。"}
-        attempt.stage = "FAILED"
-        attempt.finished_at = datetime.now(timezone.utc)
-    await db.commit()
+        if attempt.stage == "FAILED":
+            attempt.finished_at = datetime.now(timezone.utc)
+            await db.commit()
+        else:
+            version = await builds.get_attempt_version(db, attempt)
+            await fail_build(
+                db, version, attempt, code="WORKER_INTERRUPTED",
+                message="上次构建已中断。临时环境清理完成后，可点“重新验证”使用原模型包，无需重新上传。",
+                logs="", cleaned=True,
+            )
+
+    for attempt, version in await validation_operations.list_finished_attempts_missing_registration(db, MODEL_VALIDATION):
+        if attempt.stage == "AVAILABLE" or attempt.failure is not None:
+            await record_validation_notification(db, version, attempt, failure=attempt.failure)
+            await db.commit()
 
 
 async def claim_build(db: AsyncSession) -> tuple[SystemModelVersion, ModelBuildAttempt, str | None] | None:
@@ -39,7 +48,11 @@ async def claim_build(db: AsyncSession) -> tuple[SystemModelVersion, ModelBuildA
         return None
     version.status = "BUILDING"
     attempt = ModelBuildAttempt(version_id=version.id, stage="BUILDING", container_name="rs-build-" + uuid4().hex)
+    accepted = await validation_operations.get_queued_operation(db, version.id)
     builds.add_build_attempt(db, attempt)
+    if accepted is not None:
+        await db.flush()
+        accepted.attempt_id = attempt.id
     await db.commit()
     return version, attempt, await builds.get_pinned_image_digest(db, version.id)
 
@@ -62,6 +75,9 @@ async def publish_build(
     db: AsyncSession, version: SystemModelVersion, attempt: ModelBuildAttempt, *,
     digest: str, result: dict, logs: str,
 ) -> None:
+    if attempt.stage in ("AVAILABLE", "FAILED"):
+        return
+    await record_validation_notification(db, version, attempt)
     attempt.logs = (attempt.logs + "\n" + logs)[-LOG_LIMIT:]
     attempt.result = result
     attempt.stage = "AVAILABLE"
@@ -80,7 +96,7 @@ async def reload_unpublished_build(
     version = await builds.get_attempt_version(db, attempt)
     # A lost COMMIT acknowledgement must not undo a durable validation, even
     # if an administrator has since stopped that version.
-    if version.status in ("AVAILABLE", "OFFLINE"):
+    if attempt.stage in ("AVAILABLE", "FAILED") or version.status in ("AVAILABLE", "OFFLINE"):
         return None
     return version, attempt
 
@@ -89,8 +105,13 @@ async def fail_build(
     db: AsyncSession, version: SystemModelVersion, attempt: ModelBuildAttempt, *,
     code: str, message: str, logs: str, cleaned: bool,
 ) -> None:
-    version.status = "BUILD_FAILED" if version.status == "BUILDING" else "VALIDATION_FAILED"
-    attempt.failure = {"code": code, "message": message[:2000]}
+    if attempt.stage in ("AVAILABLE", "FAILED"):
+        return
+    failure = {"code": code, "message": message[:2000]}
+    await record_validation_notification(db, version, attempt, failure=failure)
+    if version.status in ("BUILDING", "VALIDATING"):
+        version.status = "BUILD_FAILED" if version.status == "BUILDING" else "VALIDATION_FAILED"
+    attempt.failure = failure
     attempt.logs = (attempt.logs + "\n" + logs)[-LOG_LIMIT:]
     attempt.stage = "FAILED"
     if cleaned:

@@ -1,8 +1,9 @@
 """System catalog; legacy model_library IDs are never reused as catalog IDs."""
 from datetime import datetime
 from typing import Literal
+from uuid import UUID
 
-from sqlalchemy import CheckConstraint, DateTime, DDL, ForeignKey, ForeignKeyConstraint, JSON, String, Text, UniqueConstraint, event, func, text
+from sqlalchemy import CheckConstraint, DateTime, DDL, ForeignKey, ForeignKeyConstraint, Index, JSON, String, Text, UniqueConstraint, Uuid, event, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from models.Base import Base
@@ -79,6 +80,23 @@ class ModelBuildAttempt(Base):
     result: Mapped[dict | None] = mapped_column(JSON)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ModelValidationOperation(Base):
+    """Model-side evidence linking one accepted submission to its eventual attempt."""
+    __tablename__ = "model_validation_operations"
+    __table_args__ = (
+        Index(
+            "ix_model_validation_operations_pending_version", "version_id",
+            unique=True, postgresql_where=text("attempt_id IS NULL"),
+        ),
+    )
+
+    operation_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    version_id: Mapped[int] = mapped_column(ForeignKey("system_model_versions.id", ondelete="CASCADE"), index=True)
+    initiator_id: Mapped[int | None] = mapped_column(ForeignKey("user_info.id", ondelete="SET NULL"), index=True)
+    attempt_id: Mapped[int | None] = mapped_column(ForeignKey("model_build_attempts.id", ondelete="CASCADE"), unique=True)
+    model_name: Mapped[str] = mapped_column(String(255))
 
 
 # Keep automatic initialization and SQL migration behavior identical.

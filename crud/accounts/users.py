@@ -28,6 +28,10 @@ async def get_user_by_id(db: AsyncSession, user_id: int, *, lock: bool = False, 
     return result.scalar_one_or_none()
 
 
+async def lock_user_admin_status(db: AsyncSession, user_id: int) -> bool | None:
+    return await db.scalar(select(User.is_admin).where(User.id == user_id).with_for_update())
+
+
 async def get_user_versions(db: AsyncSession, user_id: int) -> tuple[int, int] | None:
     result = await db.execute(select(User.token_version, User.phone_binding_version).where(User.id == user_id))
     versions = result.one_or_none()

@@ -1,7 +1,8 @@
 from dotenv import load_dotenv
 load_dotenv()
 
-from contextlib import asynccontextmanager
+import asyncio
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -21,10 +22,12 @@ from services.resource import recovery
 from services.image import upload_sessions
 from router.identification import segment
 from router.model import routes as model_routes
+from router.notifications import routes as notification_routes
 from router.identification import results as identification_results
 from router.change import routes as change_results
 from router.binary_change import routes as binary_change_tasks
 from services.identification.lifecycle import recover_expired_processing_results
+from services.notifications.retention import run_retention_cleanup
 from services.sms.verification import SmsVerificationService
 from services.change.orchestration import (
     scan_stale_changes,
@@ -48,11 +51,15 @@ async def lifespan(app: FastAPI):
         app.state.sms_verification = SmsVerificationService(AsyncSessionLocal, sms_http)
         upload_sessions.start_tmp_cleanup_task()
         recovery.start_cleanup_task(AsyncSessionLocal)
+        notification_cleanup = asyncio.create_task(run_retention_cleanup(AsyncSessionLocal))
         try:
             await scan_stale_changes(include_recent=True)
             start_stale_scan()
             yield
         finally:
+            notification_cleanup.cancel()
+            with suppress(asyncio.CancelledError):
+                await notification_cleanup
             await stop_change_orchestration()
             await recovery.stop_cleanup_task()
             await upload_sessions.stop_tmp_cleanup_task()
@@ -71,6 +78,7 @@ app.include_router(accounts.router)
 app.include_router(images.router)
 app.include_router(segment.router)
 app.include_router(model_routes.router)
+app.include_router(notification_routes.router)
 app.include_router(history.router)
 app.include_router(identification_results.router)
 app.include_router(change_results.router)

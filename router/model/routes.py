@@ -26,6 +26,7 @@ router = APIRouter(prefix="/api/models", tags=["models"], route_class=ModelRoute
 Database = Annotated[AsyncSession, Depends(get_db)]
 CurrentUser = Annotated[User, Depends(get_current_user)]
 AssetStore = Annotated[ModelAssetStore, Depends(get_model_asset_store)]
+ModelAdmin = Annotated[User, Depends(require_model_admin)]
 
 
 @router.get("/list", summary="系统模型目录")
@@ -55,8 +56,8 @@ async def update_model(model_id: int, payload: MLModelUpdateRequest, db: Databas
     return success_response(message="目录信息已更新")
 
 
-@router.post("/upload", summary="接收不可变模型版本 ZIP 包", dependencies=[Depends(require_model_admin)])
-async def upload_model(request: Request, db: Database, store: Annotated[ModelAssetStore, Depends(get_model_asset_store)]):
+@router.post("/upload", summary="接收不可变模型版本 ZIP 包")
+async def upload_model(request: Request, db: Database, store: AssetStore, admin: ModelAdmin):
     # Manually parse after admin dependency resolution; unauthorized callers do
     # not make the multipart parser consume or spool their model assets.
     async with request.form(max_files=1, max_fields=4, max_part_size=64 * 1024) as form:
@@ -65,7 +66,7 @@ async def upload_model(request: Request, db: Database, store: Annotated[ModelAss
         except ValidationError as exc:
             raise RequestValidationError(exc.errors()) from exc
         version = await registry.receive_uploaded_model(
-            db, upload.file.file, store, model_id=upload.model_id, metadata=upload.metadata,
+            db, upload.file.file, store, model_id=upload.model_id, metadata=upload.metadata, initiator_id=admin.id,
         )
     return success_response(message="模型包已收到，正在排队。系统会自动准备运行环境并验证模型", data={
         "model_id": version.model_id, "version_id": version.id,
@@ -108,9 +109,9 @@ async def build_diagnostics(model_id: int, version_id: int, db: Database):
     return success_response(data=jsonable_encoder(data.model_dump()))
 
 
-@router.post("/{model_id}/versions/{version_id}/retry", dependencies=[Depends(require_model_admin)])
-async def retry_validation(model_id: int, version_id: int, db: Database):
-    status = await lifecycle.retry_model_validation(db, model_id, version_id)
+@router.post("/{model_id}/versions/{version_id}/retry")
+async def retry_validation(model_id: int, version_id: int, db: Database, admin: ModelAdmin):
+    status = await lifecycle.retry_model_validation(db, model_id, version_id, admin.id)
     return success_response(message="已排队，系统会用原模型包重新准备运行环境并验证模型，无需再次上传", data={"status": status})
 
 

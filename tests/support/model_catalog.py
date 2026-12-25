@@ -34,7 +34,7 @@ def catalog(isolated_postgres):
             cursor.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
             cursor.execute(sql.SQL("SET search_path TO {}").format(sql.Identifier(schema)))
             cursor.execute("""
-                CREATE TABLE user_info (id BIGINT PRIMARY KEY);
+                CREATE TABLE user_info (id BIGINT PRIMARY KEY, is_admin BOOLEAN NOT NULL DEFAULT true);
                 INSERT INTO user_info VALUES (1), (2);
                 CREATE TABLE model_library (id INTEGER PRIMARY KEY, model_name TEXT);
                 INSERT INTO model_library VALUES (10, '旧模型');
@@ -57,6 +57,7 @@ def catalog(isolated_postgres):
             cursor.execute(Path("migrations/011_model_package_assets.sql").read_text(encoding="utf-8"))
             cursor.execute(Path("migrations/012_model_build_attempts.sql").read_text(encoding="utf-8"))
             cursor.execute(Path("migrations/024_model_version_offline_audit.sql").read_text(encoding="utf-8"))
+            cursor.execute(Path("migrations/025_operation_notifications.sql").read_text(encoding="utf-8"))
         engine = create_async_engine(
             os.environ["DATABASE_URL"], poolclass=NullPool,
             connect_args={"server_settings": {"search_path": schema}},
@@ -87,14 +88,17 @@ def uploads(catalog, tmp_path, request):
     connection, client, user = catalog
     if request.param == "orm":
         from models.Base import Base
-        from models.system_models import ModelBuildAttempt, SystemModel, SystemModelVersion
+        from models.system_models import ModelBuildAttempt, ModelValidationOperation, SystemModel, SystemModelVersion
         with connection.cursor() as cursor:
             cursor.execute("SELECT current_schema()")
             schema = cursor.fetchone()[0]
-            cursor.execute("DROP TABLE model_build_attempts, system_models, system_model_versions CASCADE")
+            cursor.execute("DROP TABLE model_validation_operations, model_build_attempts, system_models, system_model_versions CASCADE")
         engine = create_engine(os.environ["DATABASE_URL"].replace("postgresql+asyncpg://", "postgresql+psycopg2://", 1), connect_args={"options": f"-csearch_path={schema}"})
         try:
-            Base.metadata.create_all(engine, tables=[SystemModel.__table__, SystemModelVersion.__table__, ModelBuildAttempt.__table__])
+            Base.metadata.create_all(engine, tables=[
+                SystemModel.__table__, SystemModelVersion.__table__, ModelBuildAttempt.__table__,
+                ModelValidationOperation.__table__,
+            ])
         finally:
             engine.dispose()
     with connection.cursor() as cursor:

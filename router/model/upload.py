@@ -5,6 +5,7 @@ from fastapi.routing import APIRoute
 from schemas.model.contracts import ModelUploadFormError
 from services.model.packages import InvalidModelPackage, ModelPackageTooLarge, PackageLimits, format_package_size
 from services.model.registry import ModelConflict, ModelNotFound, ModelTypeMismatch
+from services.model.validation_notifications import ValidationInitiatorForbidden, ValidationInitiatorMissing
 from utils.web.response import error_response
 
 
@@ -26,6 +27,10 @@ class ModelRoute(APIRoute):
                 request = _bound_upload(request)
             try:
                 return await handler(request)
+            except ValidationInitiatorMissing as exc:
+                raise HTTPException(401, "token过期或无效") from exc
+            except ValidationInitiatorForbidden as exc:
+                raise HTTPException(403, "当前账号没有管理员权限，无法修改模型目录") from exc
             except ModelNotFound as exc:
                 raise HTTPException(404, str(exc)) from exc
             except ModelConflict as exc:

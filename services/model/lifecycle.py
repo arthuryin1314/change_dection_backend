@@ -9,6 +9,7 @@ from crud.model import builds, catalog
 from models.system_models import SystemModel, SystemModelVersion
 from services.model.registry import MODEL_NOT_FOUND_MESSAGE, VERSION_NOT_FOUND_MESSAGE, ModelConflict, ModelNotFound
 from services.model.storage import InvalidModelAssets, ModelAssetStore, check_model_version_assets
+from services.model.validation_notifications import lock_validation_initiator, register_validation
 
 
 async def complete_model_validation(
@@ -37,15 +38,18 @@ async def complete_model_validation(
     return version
 
 
-async def retry_model_validation(db: AsyncSession, model_id: int, version_id: int) -> str:
-    version = await catalog.get_model_version(db, model_id, version_id, lock=True)
-    if version is None:
+async def retry_model_validation(db: AsyncSession, model_id: int, version_id: int, initiator_id: int) -> str:
+    await lock_validation_initiator(db, initiator_id)
+    model = await catalog.lock_system_model(db, model_id)
+    version = await catalog.get_model_version(db, model_id, version_id, lock=True) if model is not None else None
+    if model is None or version is None:
         raise ModelNotFound(VERSION_NOT_FOUND_MESSAGE)
     if version.status not in ("BUILD_FAILED", "VALIDATION_FAILED") or version.package_sha256 is None:
         raise ModelConflict("只有运行环境准备失败或验证失败的版本才能重新验证。请先点“刷新状态”核对。")
     if await builds.has_unfinished_attempt(db, version_id):
         raise ModelConflict("上次验证的临时文件或运行环境尚未清理，无法重新验证。请联系开发人员。")
     version.status = "UPLOADING"
+    await register_validation(db, model, version, initiator_id)
     await db.commit()
     return version.status
 

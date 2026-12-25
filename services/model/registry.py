@@ -8,10 +8,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.model import builds, catalog
+from crud.notifications.operations import detach_targets
 from models.system_models import SystemModel, SystemModelVersion
 from schemas.model.contracts import MLModelUpdateRequest, describe_model_input
 from services.model.packages import ModelPackage, parse_model_package
 from services.model.storage import ModelAssetStore
+from services.model.validation_notifications import MODEL_VALIDATION, lock_validation_initiator, register_validation
 
 
 MODEL_NOT_FOUND_MESSAGE = "未找到该模型，请刷新模型仓库后核对"
@@ -97,6 +99,7 @@ async def delete_registered_model(db: AsyncSession, model_id: int, store: ModelA
         await _check_model_deletion(db, versions, viewer_id)
         version_ids = [version.id for version in versions]
         storage_keys = [version.storage_key for version in versions if version.storage_key is not None]
+        await detach_targets(db, MODEL_VALIDATION, version_ids)
         await catalog.delete_catalog_entry(db, model, version_ids)
         await db.commit()
     except IntegrityError as exc:
@@ -122,24 +125,27 @@ async def delete_registered_model(db: AsyncSession, model_id: int, store: ModelA
 
 async def receive_uploaded_model(
     db: AsyncSession, source: BinaryIO, store: ModelAssetStore, *,
-    model_id: int | None, metadata: MLModelUpdateRequest | None,
+    model_id: int | None, metadata: MLModelUpdateRequest | None, initiator_id: int,
 ) -> SystemModelVersion:
     package = await asyncio.to_thread(parse_model_package, source)
     try:
-        return await receive_model_version(db, package, store, model_id=model_id, metadata=metadata)
+        return await receive_model_version(
+            db, package, store, model_id=model_id, metadata=metadata, initiator_id=initiator_id,
+        )
     finally:
         await asyncio.to_thread(package.close)
 
 
 async def receive_model_version(
     db: AsyncSession, package: ModelPackage, store: ModelAssetStore, *,
-    model_id: int | None, metadata: MLModelUpdateRequest | None,
+    model_id: int | None, metadata: MLModelUpdateRequest | None, initiator_id: int,
 ) -> SystemModelVersion:
     storage_key = None
     committed = False
     commit_started = False
     model: SystemModel | None
     try:
+        await lock_validation_initiator(db, initiator_id)
         if model_id is None:
             if metadata is None:
                 raise ValueError("新模型需要目录信息")
@@ -176,6 +182,7 @@ async def receive_model_version(
             raise
         version.storage_key = storage_key
         await catalog.create_system_model_version(db, version)
+        await register_validation(db, model, version, initiator_id)
         commit_started = True
         commit = asyncio.create_task(db.commit())
         try:

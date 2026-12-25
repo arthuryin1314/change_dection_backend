@@ -344,7 +344,7 @@ def test_cancelled_storage_publish_waits_for_thread_then_removes_assets_and_mode
             with parse_model_package(BytesIO(package_bytes())) as package:
                 async with sessions() as db:
                     task = asyncio.create_task(receive_model_version(
-                        db, package, SlowStore(store.root), model_id=None,
+                        db, package, SlowStore(store.root), model_id=None, initiator_id=1,
                         metadata=MLModelUpdateRequest(model_name="取消上传模型", description=None, tags=[]),
                     ))
                     assert await asyncio.to_thread(entered.wait, 5)
@@ -405,7 +405,7 @@ def test_commit_acknowledgement_failure_keeps_assets_of_persisted_version(upload
                 async with sessions() as db:
                     with pytest.raises(OSError, match="commit acknowledgement lost"):
                         await receive_model_version(
-                            db, package, store, model_id=None,
+                            db, package, store, model_id=None, initiator_id=1,
                             metadata=MLModelUpdateRequest(model_name="提交已持久化模型", description=None, tags=[]),
                         )
         finally:
