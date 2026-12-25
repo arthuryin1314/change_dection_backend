@@ -11,7 +11,6 @@ from sqlalchemy import (
     JSON,
     String,
     Text,
-    UniqueConstraint,
 )
 
 from sqlalchemy.orm import Mapped, mapped_column
@@ -22,11 +21,7 @@ from models.Base import Base
 class ClassificationResult(Base):
     __tablename__ = "classification_results"
     __table_args__ = (
-        UniqueConstraint(
-            "user_id",
-            "identity_sha256",
-            name="uq_classification_results_user_identity",
-        ),
+        Index("ix_classification_results_user_identity", "user_id", "identity_sha256"),
         CheckConstraint(
             "status IN ('PROCESSING', 'SUCCEEDED', 'FAILED')",
             name="ck_classification_results_status",
@@ -39,6 +34,10 @@ class ClassificationResult(Base):
     )
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    inference_job_id: Mapped[str | None] = mapped_column(
+        ForeignKey("inference_jobs.id", name="fk_classification_results_inference_job",
+                   ondelete="SET NULL", use_alter=True), index=True,
+    )
     user_id = Column(
         BigInteger,
         ForeignKey("user_info.id", ondelete="CASCADE"),

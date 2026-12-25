@@ -20,8 +20,8 @@ from crud.model import legacy as crud_ml_models
 from models.classification_results import ClassificationResult
 from models.system_models import SystemModel, SystemModelVersion
 from schemas.identification.status import FAILED, PROCESSING, SUCCEEDED
+from services.identification.artifacts import ArtifactCheck, check_artifacts
 from services.identification.errors import (
-    IdentificationBusyError,
     IdentificationInvalidError,
     IdentificationNotFoundError,
 )
@@ -30,7 +30,6 @@ from services.image.errors import IMAGE_FILE_UNAVAILABLE_MESSAGE, IMAGE_NOT_FOUN
 from services.inference.errors import identification_failure_detail, inference_failure_message
 from schemas.model.classification import inference_parameters, ordered_class_definitions
 from utils.content_hash import ContentHash, resolve_content_sha256
-from utils.gis.classification_storage import is_stored_classification_reusable
 from utils.web.errors import CLASSIFICATION_AREA_ERROR_MESSAGE
 
 
@@ -47,6 +46,7 @@ class IdentificationResolution:
     status: str
     row: ClassificationResult | None = None
     reason: str | None = None
+    artifact_check: ArtifactCheck | None = None
 
 
 def _validate_sources(image, model) -> None:
@@ -139,13 +139,12 @@ def _serialize_source_for_user(
 
 def _serialize_result_for_user(
     row: ClassificationResult, is_admin: bool, model: SystemModel | None, version: SystemModelVersion | None,
-    *, invalidated: bool = False,
 ) -> dict:
     source, model_available = _serialize_source_for_user(row, is_admin, model, version)
     source_model_id = row.source_model_id
     if source is not None and "version_id" in source["model"]:
         source_model_id = source["model"]["id"]
-    status = FAILED if invalidated else row.status
+    status = row.status
     data: dict[str, Any] = {
         "result_id": row.id,
         "status": status,
@@ -163,7 +162,7 @@ def _serialize_result_for_user(
         "grid_policy_version": row.grid_policy_version,
         "started_at": _iso(row.started_at),
         "completed_at": _iso(row.completed_at),
-        "failure_detail": "已保存的识别结果文件缺失或损坏，请联系开发人员" if invalidated else identification_failure_detail(row.failure_detail),
+        "failure_detail": identification_failure_detail(row.failure_detail),
         "area_status": row.area_status,
         "class_area_m2": row.class_area_m2,
         "area_completed_at": _iso(row.area_completed_at),
@@ -195,14 +194,6 @@ def _crs_label(value: str | None) -> str:
         return f"EPSG:{epsg} · {crs.name}" if epsg is not None else crs.name
     except ProjectionError:
         return "无法识别的坐标系"
-
-
-def _history_render_status(row: ClassificationResult) -> str:
-    if row.classes_path is None or row.valid_mask_path is None:
-        return "UNAVAILABLE"
-    if not Path(row.classes_path).is_file() or not Path(row.valid_mask_path).is_file():
-        return "UNAVAILABLE"
-    return "AVAILABLE"
 
 
 async def list_history(db: AsyncSession, user_id: int, is_admin: bool, page: int, page_size: int) -> dict:
@@ -244,10 +235,12 @@ async def get_history(db: AsyncSession, result_id: str, user_id: int, is_admin: 
     model, version = await _load_registry_source(db, row)
     data = _serialize_result_for_user(row, is_admin, model, version)
     data["crs_label"] = await asyncio.to_thread(_crs_label, row.crs)
-    data["render_status"] = _history_render_status(row)
+    artifacts = await asyncio.to_thread(check_artifacts, row)
+    data["artifact_check"] = artifacts.to_dict()
+    data["render_status"] = artifacts.status
     data["render_grid"] = None
     data["render_error"] = None
-    if data["render_status"] == "AVAILABLE":
+    if artifacts.status in ("AVAILABLE", "UNVERIFIED"):
         try:
             if row.crs is None or row.bounds is None:
                 raise ValueError("缺少空间网格信息")
@@ -260,15 +253,8 @@ async def get_history(db: AsyncSession, result_id: str, user_id: int, is_admin: 
         except (CRSError, CPLE_BaseError, ValueError, TypeError):
             data["render_error"] = "系统无法根据已保存的定位信息显示分类图，请联系开发人员。"
         else:
-            try:
-                readable = await asyncio.to_thread(is_stored_classification_reusable, row)
-            except TimeoutError:
-                data["render_error"] = "分类图暂时打不开，请稍后刷新这条记录。"
-            else:
-                if readable:
-                    data["render_grid"] = {"crs": "EPSG:3857", "bounds": list(bounds)}
-                else:
-                    data["render_status"] = "UNAVAILABLE"
+            if artifacts.status == "AVAILABLE":
+                data["render_grid"] = {"crs": "EPSG:3857", "bounds": list(bounds)}
     return data
 
 
@@ -312,7 +298,7 @@ async def resolve_identification_for_change(
         weight_content_sha256=weight_hash.sha256,
         inference_parameters=inference_parameters(),
     )
-    row = await crud_results.get_result_by_identity(db, user_id, identity.sha256())
+    row = await crud_results.get_result_by_identity(db, user_id, identity.sha256(), image_id=image_id)
     if row is None:
         previous = await crud_results.get_latest_by_sources(
             db,
@@ -327,9 +313,9 @@ async def resolve_identification_for_change(
         return IdentificationResolution(status=PROCESSING, row=row, reason=PROCESSING)
     if row.status == FAILED:
         return IdentificationResolution(status=FAILED, row=row, reason=row.failure_detail)
-    if not await asyncio.to_thread(is_stored_classification_reusable, row):
-        return IdentificationResolution(status="UNAVAILABLE", row=row, reason="UNAVAILABLE")
-    return IdentificationResolution(status=SUCCEEDED, row=row)
+    artifacts = await asyncio.to_thread(check_artifacts, row)
+    status = SUCCEEDED if artifacts.status == "AVAILABLE" else "UNAVAILABLE"
+    return IdentificationResolution(status=status, row=row, artifact_check=artifacts)
 
 
 async def resolve_result(
@@ -340,17 +326,15 @@ async def resolve_result(
     model_id: int,
     is_admin: bool,
 ) -> dict:
-    try:
-        resolution = await resolve_identification_for_change(
-            db, user_id=user_id, image_id=image_id, model_id=model_id,
-        )
-    except TimeoutError as exc:
-        raise IdentificationBusyError("暂时无法读取分类图来核对已有结果，请稍后重新查询，不要重复提交") from exc
+    resolution = await resolve_identification_for_change(
+        db, user_id=user_id, image_id=image_id, model_id=model_id,
+    )
     data: dict[str, object] = {"status": resolution.status}
     if resolution.status == FAILED:
         data["failure_detail"] = identification_failure_detail(resolution.reason)
-    if resolution.status == SUCCEEDED:
-        assert resolution.row is not None
+    if resolution.artifact_check is not None:
+        data["artifact_check"] = resolution.artifact_check.to_dict()
+    if resolution.row is not None and resolution.artifact_check is not None:
         model, version = await _load_registry_source(db, resolution.row)
         data["result"] = _serialize_result_for_user(resolution.row, is_admin, model, version)
     return data
@@ -360,18 +344,12 @@ async def get_result(db: AsyncSession, result_id: str, user_id: int, is_admin: b
     row = await crud_results.get_result_by_id(db, result_id, user_id)
     if row is None:
         raise IdentificationNotFoundError("未找到这条识别结果，请到“识别历史”核对")
-    invalidated = False
-    if row.status == SUCCEEDED:
-        try:
-            reusable = await asyncio.to_thread(is_stored_classification_reusable, row)
-        except TimeoutError as exc:
-            raise IdentificationBusyError("分类图已保存，暂时打不开。请稍后重新查看结果，无需重新识别", status=SUCCEEDED) from exc
-        if not reusable:
-            await crud_results.invalidate_succeeded_result(db, result_id, user_id)
-            await db.commit()
-            invalidated = True
     model, version = await _load_registry_source(db, row)
-    data = _serialize_result_for_user(row, is_admin, model, version, invalidated=invalidated)
+    data = _serialize_result_for_user(row, is_admin, model, version)
+    if row.status == SUCCEEDED:
+        artifacts = await asyncio.to_thread(check_artifacts, row)
+        data["artifact_check"] = artifacts.to_dict()
+        data["render_status"] = artifacts.status
     job = await crud_jobs.get_classification_job(db, result_id)
     if job is not None:
         failure = None

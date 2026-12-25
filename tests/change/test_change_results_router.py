@@ -49,6 +49,7 @@ class FakeDatabase:
 def available_submission_account(monkeypatch):
     monkeypatch.setattr(submissions, "get_user_by_id", AsyncMock(return_value=SimpleNamespace(id=7)))
     monkeypatch.setattr(submissions, "prepare_inputs", AsyncMock(return_value=()))
+    monkeypatch.setattr(submissions, "prepare_classifications", AsyncMock())
     monkeypatch.setattr(crud_results, "has_request_record", AsyncMock(return_value=False))
     monkeypatch.setattr(crud_results, "has_merged_request", AsyncMock(return_value=False))
     monkeypatch.setattr(crud_results, "get_bound_submission", AsyncMock(return_value=None))

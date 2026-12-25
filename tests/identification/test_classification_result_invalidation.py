@@ -4,7 +4,6 @@ from datetime import datetime, timezone
 from sqlalchemy.dialects import postgresql
 
 from crud.identification.results import (
-    invalidate_succeeded_result,
     mark_area_failed,
     mark_area_succeeded,
 )
@@ -23,22 +22,6 @@ class RecordingSession:
     async def execute(self, statement):
         self.statements.append(statement)
         return ExecuteResult(self.rowcount)
-
-
-def test_invalidating_classification_clears_derived_area():
-    session = RecordingSession()
-
-    changed = asyncio.run(invalidate_succeeded_result(session, "result-1", 7))
-
-    statement = session.statements[0]
-    sql = str(statement.compile(dialect=postgresql.dialect()))
-    params = statement.compile(dialect=postgresql.dialect()).params
-    assert changed is True
-    assert "class_area_m2" in sql
-    assert "area_status" in sql
-    assert "area_completed_at" in sql
-    assert "area_failure_detail" in sql
-    assert "NOT_COMPUTED" in params.values()
 
 
 def _generation_token():

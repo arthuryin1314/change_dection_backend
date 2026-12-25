@@ -133,12 +133,20 @@ class InferenceExecution:
                 artifact = await self.worker.publish_binary(workspace, result_id, report)
                 binary_tasks.save_inference_artifact(row, artifact)
             else:
-                stored, metadata, areas, detail = await self.worker.publish_classification(workspace, result_id)
+                options = {}
+                if job.classification_repair is not None:
+                    options = {"keep_classes": row.classes_path, "keep_valid_mask": row.valid_mask_path,
+                               "known_areas": row.class_area_m2}
+                stored, metadata, areas, detail = await self.worker.publish_classification(workspace, result_id, **options)
                 classification_results.save_inference_output(row, stored, metadata, report, areas, detail)
+                await classification_results.publish_repaired_references(db, job, row)
             await self.worker.remove_workspace(name)
             job.record_success()
             if not binary:
-                classification_results.complete_inference_result(row, job.finished_at)
+                for record in await classification_results.pending_job_records(db, job):
+                    if record.id != row.id:
+                        classification_results.share_inference_output(record, row)
+                    classification_results.complete_inference_result(record, job.finished_at)
             await db.commit()
         except (Exception, asyncio.CancelledError) as error:
             cancelled = isinstance(error, asyncio.CancelledError)
@@ -206,6 +214,6 @@ class InferenceExecution:
             logger.warning("推理任务失败 job=%s code=%s: %r", job.id, code, error)
         job.record_failure(failure, cleaned=cleaned)
         if not binary:
-            row = await classification_results.get_inference_result(db, job.result_id)
-            classification_results.fail_inference_result(row, code + ": " + message)
+            for row in await classification_results.pending_job_records(db, job):
+                classification_results.fail_inference_result(row, code + ": " + message)
         await db.commit()

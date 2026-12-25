@@ -43,8 +43,15 @@ CREATE TABLE IF NOT EXISTS classification_results (
         CHECK (status IN ('PROCESSING', 'SUCCEEDED', 'FAILED'))
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS uq_classification_results_user_identity
-    ON classification_results (user_id, identity_sha256);
+DO $$ BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_attribute WHERE attrelid = 'classification_results'::regclass
+            AND attname = 'inference_job_id' AND NOT attisdropped
+    ) THEN
+        CREATE UNIQUE INDEX IF NOT EXISTS uq_classification_results_user_identity
+            ON classification_results (user_id, identity_sha256);
+    END IF;
+END $$;
 
 CREATE INDEX IF NOT EXISTS ix_classification_results_user_status
     ON classification_results (user_id, status);

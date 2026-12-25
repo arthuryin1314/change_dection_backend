@@ -426,6 +426,7 @@ def test_history_lists_saved_results_and_reads_detail_without_writing(tmp_path):
 
 def test_history_with_removed_model_keeps_saved_result_and_cannot_rerun(tmp_path):
     from services.inference import queue
+    from services.identification import submissions
     from utils.web.exception_handler import register_exception_handlers
 
     client, db = _make_client()
@@ -440,6 +441,8 @@ def test_history_with_removed_model_keeps_saved_result_and_cannot_rerun(tmp_path
         crud_images, "get_image_by_id", new=AsyncMock(return_value=image),
     ), patch.object(
         queue, "get_user_by_id", new=AsyncMock(return_value=SimpleNamespace(id=7)),
+    ), patch.object(
+        submissions, "get_model_version", new=AsyncMock(return_value=(None, None)),
     ):
         listing = client.get("/api/identification-results/history").json()["data"]
         detail = client.get("/api/identification-results/history/result-1").json()["data"]
@@ -470,21 +473,17 @@ def test_history_detail_preserves_statistics_when_saved_rasters_cannot_render(tm
         "get_succeeded_history_by_id",
         new=AsyncMock(return_value=row),
         create=True,
-    ), patch.object(
-        crud_results,
-        "invalidate_succeeded_result",
-        new=AsyncMock(),
-    ) as invalidate:
+    ):
         response = client.get("/api/identification-results/history/result-1")
 
     assert response.status_code == 200
     data = response.json()["data"]
-    assert data["render_status"] == "UNAVAILABLE"
+    assert data["render_status"] == "MISSING"
+    assert data["artifact_check"]["missing"] == [path.name]
     assert data["render_grid"] is None
     assert data["class_area_m2"] == row.class_area_m2
     assert str(path) not in response.text
     assert db.committed is False
-    invalidate.assert_not_awaited()
 
 
 def test_resolve_missing_identity_does_not_write(tmp_path):
@@ -705,42 +704,37 @@ def test_get_returns_persisted_spatial_contract_and_hides_other_users(tmp_path):
     assert missing.status_code == 404
 
 
-def test_get_reports_invalidated_result_without_missing_grid_fields(tmp_path):
+def test_get_reports_an_unverified_legacy_grid_without_rewriting_result(tmp_path):
     client, db = _make_client()
     row = _stored_result(tmp_path)
     row.classes_path = None
-    del row.crs
+    row.crs = None
 
-    with patch.object(crud_results, "get_result_by_id", new=AsyncMock(return_value=row)), patch.object(
-        crud_results, "invalidate_succeeded_result", new=AsyncMock(return_value=True),
-    ):
+    with patch.object(crud_results, "get_result_by_id", new=AsyncMock(return_value=row)):
         response = client.get("/api/identification-results/result-1")
 
     assert response.status_code == 200
     data = response.json()["data"]
-    assert data["status"] == "FAILED"
-    assert data["failure_detail"] == "已保存的识别结果文件缺失或损坏，请联系开发人员"
-    assert "grid" not in data
-    assert db.committed
+    assert data["status"] == "SUCCEEDED"
+    assert data["artifact_check"] == {"status": "UNVERIFIED", "missing": []}
+    assert data["grid"]["crs"] is None
+    assert not db.committed
 
 
 def test_get_keeps_saved_classification_available_when_the_file_is_busy(tmp_path, monkeypatch):
+    from utils.gis.classification_result_lock import classification_result_lock
+
     client, db = _make_client(app_handlers=True)
     row = _stored_result(tmp_path)
-    invalidate = AsyncMock()
     monkeypatch.setattr(crud_results, "get_result_by_id", AsyncMock(return_value=row))
-    monkeypatch.setattr(crud_results, "invalidate_succeeded_result", invalidate)
-    with monkeypatch.context() as busy:
-        busy.setattr(results, "is_stored_classification_reusable", Mock(side_effect=TimeoutError("internal lock")))
+    with classification_result_lock(Path(row.classes_path).parent):
         response = client.get("/api/identification-results/result-1")
 
-    assert response.status_code == 409
-    assert "已保存" in response.json()["message"]
-    assert response.json()["data"] == {
-        "error_code": "RESOURCE_BUSY", "status": "SUCCEEDED", "retryable": True,
-        "auto_retry": False, "actions": ["retry"],
-    }
-    invalidate.assert_not_awaited()
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["status"] == "SUCCEEDED"
+    assert data["artifact_check"] == {"status": "BUSY", "missing": []}
+    assert data["class_area_m2"] == row.class_area_m2
     assert not db.committed
     assert client.get("/api/identification-results/result-1").json()["data"]["status"] == "SUCCEEDED"
 
@@ -913,21 +907,19 @@ def test_resolve_unavailable_result_does_not_invalidate_or_write(tmp_path):
         crud_results,
         "get_result_by_identity",
         new=AsyncMock(return_value=row),
-    ), patch.object(
-        crud_results,
-        "invalidate_succeeded_result",
-        new=AsyncMock(),
-    ) as invalidate:
+    ):
         response = client.get(
             "/api/identification-results/resolve",
             params={"image_id": 1, "model_id": 11},
         )
 
     assert response.status_code == 200
-    assert response.json()["data"] == {"status": "UNAVAILABLE"}
+    data = response.json()["data"]
+    assert data["status"] == "UNAVAILABLE"
+    assert data["artifact_check"] == {"status": "MISSING", "missing": ["valid_mask.tif"]}
+    assert data["result"]["class_area_m2"] == row.class_area_m2
     assert db.flushed is False
     assert db.committed is False
-    invalidate.assert_not_awaited()
 
 
 def test_area_failure_is_persisted_without_invalidating_classification(tmp_path):
@@ -949,11 +941,7 @@ def test_area_failure_is_persisted_without_invalidating_classification(tmp_path)
         crud_results,
         "mark_area_failed",
         new=save_failure,
-    ), patch.object(
-        crud_results,
-        "invalidate_succeeded_result",
-        new=AsyncMock(),
-    ) as invalidate:
+    ):
         response = client.post(
             "/api/identification-results/result-1/areas",
             params={"identity_sha256": "c" * 64},
@@ -966,7 +954,6 @@ def test_area_failure_is_persisted_without_invalidating_classification(tmp_path)
     assert db.committed is True
     assert save_failure.await_args.kwargs["lease_owner"] == "worker"
     assert save_failure.await_args.kwargs["completed_at"] == row.completed_at
-    invalidate.assert_not_awaited()
     assert row.status == SUCCEEDED
 
 
@@ -1000,7 +987,7 @@ def test_area_file_error_and_saved_history_keep_diagnostics_in_logs(tmp_path, is
     assert "classes.tif" in caplog.text
     assert history.json()["data"]["area_failure_detail"] == "分类图已保存，面积统计失败。无需重新识别，请联系开发人员"
     assert "classes.tif" not in failed.text
-    assert "classes.tif" not in history.text
+    assert str(row.classes_path) not in history.text
     assert history.json()["data"]["status"] == "SUCCEEDED"
 
 
@@ -1084,7 +1071,7 @@ def test_resolve_recomputes_changed_source_hash_without_persisting_cache(tmp_pat
 
     assert response.status_code == 200
     assert response.json()["data"] == {"status": "MISSING"}
-    lookup.assert_awaited_once_with(db, 7, expected_identity)
+    lookup.assert_awaited_once_with(db, 7, expected_identity, image_id=1)
     assert db.flushed is False
     assert db.committed is False
 
@@ -1166,20 +1153,25 @@ def test_change_resolver_distinguishes_previous_source_version(tmp_path):
     assert resolution.reason == "VERSION_MISMATCH"
 
 
-def test_resolve_maps_busy_result_lock_to_retryable_409():
+def test_resolve_reports_busy_result_without_suggesting_a_new_submission(tmp_path):
+    from services.identification.artifacts import ArtifactCheck
+
     client, _ = _make_client(app_handlers=True)
+    row = _stored_result(tmp_path)
     with patch.object(
         results,
         "resolve_identification_for_change",
-        new=AsyncMock(side_effect=TimeoutError("等待识别结果文件锁超时")),
+        new=AsyncMock(return_value=results.IdentificationResolution(
+            "UNAVAILABLE", row, artifact_check=ArtifactCheck("BUSY"),
+        )),
     ):
         response = client.get(
             "/api/identification-results/resolve",
             params={"image_id": 1, "model_id": 11},
         )
 
-    assert response.status_code == 409
-    assert response.json()["data"]["error_code"] == "RESOURCE_BUSY"
+    assert response.status_code == 200
+    assert response.json()["data"]["artifact_check"] == {"status": "BUSY", "missing": []}
 
 
 @pytest.mark.parametrize("crs,transform", [

@@ -20,6 +20,7 @@ from tests.support.binary_change import BinaryContainers, TASKS, consumer, pair,
 from tests.support.inference import Containers, pause_first_input_read, register, switch_owner, wait_for_blocked_request
 from tests.support.worker_fixtures import GPU_IMAGE, gpu_package
 from tests.support.postgres import POSTGRES_MARKS
+from utils.gis.classification_result_lock import classification_result_lock
 
 
 pytestmark = POSTGRES_MARKS
@@ -175,7 +176,7 @@ def test_comparison_reuses_production_classification_and_saves_spatial_swap_and_
 
     with env.connection.cursor() as cursor:
         cursor.execute("INSERT INTO images (user_id,image_name,img_path,capture_date) "
-                       "VALUES (%s,'同内容另一条记录',%s,'2025-01-01') RETURNING id", (env.user.id, str(env.source)))
+                       "VALUES (%s,'同内容另一条记录',%s,'2024-01-01') RETURNING id", (env.user.id, str(env.source)))
         distinct_id = cursor.fetchone()[0]
     zero_request = {**request, "request_id": str(uuid4()), "after_image_id": distinct_id}
     zero_created = env.client.post(RESULTS, json=zero_request)
@@ -188,6 +189,14 @@ def test_comparison_reuses_production_classification_and_saves_spatial_swap_and_
     assert not np.count_nonzero(np.tril(zero["matrix_m2"], -1))
     assert zero["after"]["source"]["image"]["name"] == "同内容另一条记录"
     assert zero["after"]["source_image_id"] == distinct_id
+    assert zero["before"]["result_id"] != zero["after"]["result_id"]
+    assert zero["before"]["source"]["image"]["capture_date"] == "2025-01-01"
+    assert zero["after"]["source"]["image"]["capture_date"] == "2024-01-01"
+    with classification_result_lock(env.root / "results" / zero["before"]["result_id"]):
+        busy = _result(env, zero_request["request_id"])
+    for period in ("before", "after"):
+        assert busy[period]["artifact_check"]["status"] == "BUSY"
+        assert busy[period]["class_area_m2"] == zero[period]["class_area_m2"]
     history = env.client.get(f"{RESULTS}/history/unified", params={"mode": "classification"}).json()["data"]
     assert {item["result_id"] for item in history["items"]} == {saved["result_id"], zero["result_id"]}
     assert all(item["model_available"] for item in history["items"])
@@ -777,10 +786,9 @@ def test_comparison_can_resubmit_original_inputs_after_the_in_flight_candidate_e
         assert expired.status_code == 409, expired.text
         data = expired.json()["data"]
         assert data["error_code"] == "CHANGE_RESULT_INTERRUPTED"
-        assert data["periods"] == {
-            "before": {"source": "CREATED", "status": "PENDING", "task_status": "QUEUED"},
-            "after": {"source": "CREATED", "status": "PENDING", "task_status": "QUEUED"},
-        }
+        for period, progress in data["periods"].items():
+            assert (progress["source"], progress["status"], progress["task_status"]) == ("CREATED", "PENDING", "QUEUED")
+            assert progress["result_source"]["image"]["id"] == payload[f"{period}_image_id"]
         return await get_processing_result(*args)
 
     request = {**payload, "request_id": second_id}

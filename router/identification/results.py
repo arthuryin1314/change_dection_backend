@@ -47,7 +47,8 @@ async def create_identification_result(
     runtime: QueuedInferenceRuntime = Depends(get_inference_runtime),
 ):
     try:
-        row, job = await runtime.submit(db, payload.image_id, payload.model_id, current_user.id)
+        options = {"repair_result_id": payload.repair_result_id} if payload.repair_result_id is not None else {}
+        row, job = await runtime.submit(db, payload.image_id, payload.model_id, current_user.id, **options)
     except IdentificationError as exc:
         raise_http_error(exc)
     reused = row.status == SUCCEEDED

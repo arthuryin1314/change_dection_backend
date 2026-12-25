@@ -75,6 +75,11 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
     Base.metadata.create_all(engine, checkfirst=False)
     if request.param in ("migration", "migration_014"):
         with connection.cursor() as cursor:
+            cursor.execute("ALTER TABLE classification_results DROP COLUMN inference_job_id")
+            cursor.execute(
+                "CREATE UNIQUE INDEX uq_classification_results_user_identity "
+                "ON classification_results (user_id, identity_sha256)"
+            )
             cursor.execute("DROP TABLE inference_jobs")
             cursor.execute("DROP TABLE binary_change_results")
             cursor.execute(Path("migrations/013_inference_jobs.sql").read_text(encoding="utf-8"))
@@ -82,6 +87,7 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
             if request.param == "migration":
                 cursor.execute(Path("migrations/015_release_finished_identification_jobs.sql").read_text(encoding="utf-8"))
             cursor.execute(Path("migrations/019_inference_job_execution_stage.sql").read_text(encoding="utf-8"))
+            cursor.execute(Path("migrations/022_classification_result_jobs.sql").read_text(encoding="utf-8"))
     async_engine = create_async_engine(os.environ["DATABASE_URL"], poolclass=NullPool,
                                      connect_args={"server_settings": {"search_path": schema + ",public"}})
     sessions = async_sessionmaker(async_engine, expire_on_commit=False)

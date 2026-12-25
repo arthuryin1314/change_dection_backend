@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from typing import NamedTuple
 from uuid import uuid4
 
-from sqlalchemy import select, update
+from sqlalchemy import and_, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.classification_results import ClassificationResult
@@ -15,10 +15,21 @@ class ClassificationProgress(NamedTuple):
     task_status: str | None
     execution_stage: str | None
     failure_code: str | None
+    record: ClassificationResult | None = None
 
 
-async def get_classification_job(db: AsyncSession, result_id: str) -> InferenceJob | None:
-    return await db.scalar(select(InferenceJob).where(InferenceJob.result_id == result_id))
+def _classification_job_reference():
+    return or_(InferenceJob.id == ClassificationResult.inference_job_id, and_(
+        ClassificationResult.inference_job_id.is_(None), InferenceJob.result_id == ClassificationResult.id,
+    ))
+
+
+async def get_classification_job(db: AsyncSession, result_id: str, *, lock: bool = False) -> InferenceJob | None:
+    query = (select(InferenceJob).join(ClassificationResult, _classification_job_reference())
+             .where(ClassificationResult.id == result_id))
+    if lock:
+        query = query.with_for_update(of=InferenceJob).execution_options(populate_existing=True)
+    return await db.scalar(query)
 
 
 async def get_classification_progress(
@@ -28,14 +39,14 @@ async def get_classification_progress(
         return {}
     rows = await db.execute(
         select(
-            ClassificationResult.id, ClassificationResult.status, InferenceJob.status, InferenceJob.execution_stage,
+            ClassificationResult, InferenceJob.status, InferenceJob.execution_stage,
             InferenceJob.failure["code"].as_string(),
         )
-        .outerjoin(InferenceJob, InferenceJob.result_id == ClassificationResult.id)
+        .outerjoin(InferenceJob, _classification_job_reference())
         .where(ClassificationResult.user_id == user_id, ClassificationResult.id.in_(result_ids))
     )
-    return {result_id: ClassificationProgress(status, task_status, stage, code)
-            for result_id, status, task_status, stage, code in rows}
+    return {record.id: ClassificationProgress(record.status, task_status, stage, code, record)
+            for record, task_status, stage, code in rows}
 
 
 def add_job(
