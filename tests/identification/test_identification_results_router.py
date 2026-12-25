@@ -442,7 +442,9 @@ def test_history_with_removed_model_keeps_saved_result_and_cannot_rerun(tmp_path
     ), patch.object(
         queue, "get_user_by_id", new=AsyncMock(return_value=SimpleNamespace(id=7)),
     ), patch.object(
-        submissions, "get_model_version", new=AsyncMock(return_value=(None, None)),
+        submissions, "get_model_and_version", new=AsyncMock(return_value=(None, None)),
+    ), patch.object(
+        queue, "get_model_and_version", new=AsyncMock(return_value=(None, None)),
     ):
         listing = client.get("/api/identification-results/history").json()["data"]
         detail = client.get("/api/identification-results/history/result-1").json()["data"]
