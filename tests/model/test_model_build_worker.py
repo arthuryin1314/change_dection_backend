@@ -113,8 +113,8 @@ def test_failed_validation_can_retry_same_assets_and_publish_with_private_diagno
             assert len(success["attempts"]) == 2
             assert success["attempts"][0]["result"] == {"valid_pixels": 62, "inputs": 1}
             item = client.get("/api/models/list").json()["data"]["items"][0]
-            assert item["production_version_id"] == first["version_id"]
-            assert item["business_capabilities"] == ["land-cover"]
+            assert item["production_version_id"] is None
+            assert item["business_capabilities"] == []
             assert client.post(path + "/retry").status_code == 409
             assert not await worker.run_once()
         finally:
@@ -228,7 +228,7 @@ def test_retry_rejects_changed_image_or_asset_without_publishing(uploads, change
     asyncio.run(process())
 
 
-@pytest.mark.parametrize("failure", ["acknowledgement", "cancellation"])
+@pytest.mark.parametrize("failure", ["acknowledgement", "cancellation", "acknowledgement_then_offline"])
 def test_committed_success_survives_lost_commit_acknowledgement(uploads, failure):
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
     from models.system_models import SystemModelVersion
@@ -246,6 +246,8 @@ def test_committed_success_survives_lost_commit_acknowledgement(uploads, failure
             if publishing:
                 if failure == "cancellation":
                     raise asyncio.CancelledError
+                if failure == "acknowledgement_then_offline":
+                    assert client.post(path + "/offline").status_code == 200
                 raise OSError("COMMIT acknowledgement lost")
 
     class Containers:
@@ -267,11 +269,11 @@ def test_committed_success_survives_lost_commit_acknowledgement(uploads, failure
             else:
                 assert await worker.run_once()
             result = client.get(path + "/diagnostics").json()["data"]
-            assert result["status"] == "AVAILABLE"
+            assert result["status"] == ("OFFLINE" if failure == "acknowledgement_then_offline" else "AVAILABLE")
             assert result["attempts"][0]["stage"] == "AVAILABLE"
             assert result["attempts"][0]["failure"] is None
             assert result["attempts"][0]["result"] == {"valid_pixels": 62}
-            assert client.get("/api/models/list").json()["data"]["items"][0]["production_version_id"] == first["version_id"]
+            assert client.get("/api/models/list").json()["data"]["items"][0]["production_version_id"] is None
         finally:
             await engine.dispose()
 

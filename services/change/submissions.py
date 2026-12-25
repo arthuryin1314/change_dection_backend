@@ -68,7 +68,14 @@ async def _submitted_registry_inputs(
         raise _InvalidSubmissionInputs(404, str(exc)) from exc
     except WorkflowConflictError as exc:
         raise ChangeResultError(409, str(exc)) from exc
-    model, version = await runtime.resolve_model(db, model_id, version_id=version_id)
+    try:
+        model, version = await runtime.resolve_model(
+            db, model_id, version_id=version_id, action="retry_original" if version_id is not None else "new_task",
+        )
+    except IdentificationConflictError as exc:
+        raise _InvalidSubmissionInputs(409, str(exc), error_code=exc.data["error_code"]) from exc
+    except IdentificationInvalidError as exc:
+        raise _InvalidSubmissionInputs(422, str(exc), error_code=exc.data["error_code"]) from exc
     await lock_classification_staging(db, user_id)
     before_result, _, before_source = await runtime.stage(db, before, model, version, user_id, prepared[0], preparation)
     after_result, _, after_source = await runtime.stage(db, after, model, version, user_id, prepared[1], preparation)
@@ -112,8 +119,8 @@ class _PreparationRace(Exception):
 
 
 class _InvalidSubmissionInputs(ChangeResultError):
-    def __init__(self, status: int, message: str):
-        super().__init__(status, message, {"error_code": INPUT_VERSION_UNAVAILABLE})
+    def __init__(self, status: int, message: str, *, error_code: str = INPUT_VERSION_UNAVAILABLE):
+        super().__init__(status, message, {"error_code": error_code})
 
 
 @dataclass(frozen=True)

@@ -8,8 +8,10 @@ from services.image.errors import WorkflowConflictError, WorkflowInputError, Wor
 from services.image.inputs import lock_inputs, prepare_inputs
 from services.identification.errors import IdentificationConflictError, IdentificationInvalidError, IdentificationNotFoundError
 from services.identification.submissions import (
-    available_version, get_model_version, prepare_classifications, stage_classification,
+    get_model_version, prepare_classifications, stage_classification,
 )
+from services.model.availability import VersionAction, inspect_version
+from services.model.storage import get_model_asset_store
 from utils.web.errors import InferenceUnavailableError
 
 
@@ -37,7 +39,9 @@ class QueuedInferenceRuntime:
             raise IdentificationInvalidError(str(exc)) from exc
         except WorkflowConflictError as exc:
             raise IdentificationConflictError(str(exc)) from exc
-        model, version = await self.resolve_model(db, model_id, version_id=version_id)
+        model, version = await self.resolve_model(
+            db, model_id, version_id=version_id, action="repair_original" if repair_result_id is not None else "new_task",
+        )
         await crud_results.lock_classification_staging(db, user_id)
         row, job, _ = await self.stage(
             db, image, model, version, user_id, prepared[0], preparation, repair_result_id=repair_result_id,
@@ -45,16 +49,17 @@ class QueuedInferenceRuntime:
         await db.commit()
         return row, job
 
-    async def resolve_model(self, db, model_id, *, version_id=None):
+    async def resolve_model(self, db, model_id, *, version_id=None, action: VersionAction = "new_task"):
         model, version = await get_model_version(db, model_id, version_id=version_id, lock=True)
         if model is None:
             raise IdentificationNotFoundError("未找到所选模型，请重新选择模型")
-        if not available_version(model, version):
-            message = (
-                "这个模型暂时没有可用于地物识别的版本，请选择其他可用模型。"
-                if version_id is None else "原任务使用的模型版本已不可用。请选择可用的模型后重新检测。"
-            )
-            raise IdentificationInvalidError(message)
+        decision = await inspect_version(model, version, "land-cover", get_model_asset_store(), exact=version_id is not None)
+        rejection = decision.rejection_for(action)
+        if rejection is not None:
+            if rejection.code == "MODEL_VERSION_INCOMPATIBLE":
+                raise IdentificationInvalidError(rejection.message, error_code=rejection.code)
+            raise IdentificationConflictError(rejection.message, error_code=rejection.code)
+        assert version is not None
         return model, version
 
     async def stage(self, db, image, model, version, user_id, source, preparation, *, repair_result_id=None):

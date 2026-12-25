@@ -56,6 +56,7 @@ def catalog(isolated_postgres):
             cursor.execute(CATALOG_MIGRATION.read_text(encoding="utf-8"))
             cursor.execute(Path("migrations/011_model_package_assets.sql").read_text(encoding="utf-8"))
             cursor.execute(Path("migrations/012_model_build_attempts.sql").read_text(encoding="utf-8"))
+            cursor.execute(Path("migrations/024_model_version_offline_audit.sql").read_text(encoding="utf-8"))
         engine = create_async_engine(
             os.environ["DATABASE_URL"], poolclass=NullPool,
             connect_args={"server_settings": {"search_path": schema}},

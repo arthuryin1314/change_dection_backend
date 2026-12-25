@@ -86,6 +86,23 @@ async def get_model_version(
     return await db.scalar(query)
 
 
+async def get_visible_versions(
+    db: AsyncSession, model_id: int, *, can_manage: bool, version_id: int | None = None,
+) -> tuple[SystemModel | None, list[SystemModelVersion]]:
+    join_condition = SystemModelVersion.model_id == SystemModel.id
+    if not can_manage:
+        join_condition &= SystemModelVersion.id == SystemModel.production_version_id
+    if version_id is not None:
+        join_condition &= SystemModelVersion.id == version_id
+    result = await db.execute(select(SystemModel, SystemModelVersion).outerjoin(
+        SystemModelVersion, join_condition,
+    ).where(SystemModel.id == model_id).order_by(SystemModelVersion.id.desc()))
+    rows = result.all()
+    if not rows:
+        return None, []
+    return rows[0][0], [version for _, version in rows if version is not None]
+
+
 async def lock_version_for_publication(
     db: AsyncSession, version_id: int,
 ) -> tuple[SystemModel, SystemModelVersion] | None:
@@ -170,33 +187,37 @@ async def list_model_version_references(db: AsyncSession, version_ids: list[int]
     return result.all()
 
 
-async def list_system_models(
-    db: AsyncSession, *, page: int, page_size: int,
-    keyword: str, model_type: str | None, business: BusinessCapability | None = None,
-) -> tuple[list[tuple[SystemModel, SystemModelVersion | None, BusinessCapability | None]], int]:
-    # Without a production version, expose the latest version's public status
-    # so uploading/building/failed models remain visible in the catalog.
-    latest_version = (
-        select(func.max(SystemModelVersion.id))
-        .where(SystemModelVersion.model_id == SystemModel.id)
-        .correlate(SystemModel).scalar_subquery()
-    )
-    production_ready = and_(
+def current_version_metadata_ready():
+    return and_(
         SystemModel.production_version_id == SystemModelVersion.id,
         SystemModelVersion.status == "AVAILABLE",
         SystemModelVersion.image_digest.is_not(None),
         SystemModelVersion.package_sha256.is_not(None),
+        SystemModelVersion.storage_key.is_not(None),
+        SystemModel.model_type == SystemModelVersion.manifest["model_type"].as_string(),
     )
+
+
+async def list_system_models(
+    db: AsyncSession, *, page: int, page_size: int,
+    keyword: str, model_type: str | None, business: BusinessCapability | None = None,
+    include_latest: bool = False,
+) -> tuple[list[tuple[SystemModel, SystemModelVersion | None, BusinessCapability | None]], int]:
+    # Only admins can inspect the latest build when there is no current version.
+    version_join = SystemModelVersion.id == SystemModel.production_version_id
+    if include_latest:
+        latest_version = (
+            select(func.max(SystemModelVersion.id))
+            .where(SystemModelVersion.model_id == SystemModel.id)
+            .correlate(SystemModel).scalar_subquery()
+        )
+        version_join = SystemModelVersion.id == func.coalesce(SystemModel.production_version_id, latest_version)
+    production_ready = current_version_metadata_ready()
     capability = case(
         (production_ready & (SystemModel.model_type == "land-cover"), "land-cover"),
-        (production_ready & (SystemModel.model_type == "change-detection")
-         & SystemModelVersion.storage_key.is_not(None)
-         & (SystemModelVersion.manifest["model_type"].as_string() == "change-detection"), "binary-change"),
+        (production_ready & (SystemModel.model_type == "change-detection"), "binary-change"),
     )
-    query = select(SystemModel, SystemModelVersion, capability).outerjoin(
-        SystemModelVersion,
-        SystemModelVersion.id == func.coalesce(SystemModel.production_version_id, latest_version),
-    )
+    query = select(SystemModel, SystemModelVersion, capability).outerjoin(SystemModelVersion, version_join)
     if keyword:
         query = query.where(SystemModel.model_name.contains(keyword, autoescape=True))
     if model_type is not None:

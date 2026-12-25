@@ -18,6 +18,7 @@ from schemas.model.manifest import ModelManifest
 from services.identification.artifacts import ArtifactCheck, artifact_paths, artifact_signatures, check_artifacts
 from services.identification.errors import IdentificationBusyError, IdentificationConflictError
 from services.identification.identity import ResultIdentity
+from services.model.availability import assess_version
 from utils.gis.classification_area import summarize_classification_area_m2
 
 
@@ -26,12 +27,6 @@ def classification_identity(user_id, source_sha256, version) -> ResultIdentity:
     parameters = {"tile_size": manifest.tile_size, "overlap": manifest.overlap,
                   "model_version_id": version.id, "package_sha256": version.package_sha256}
     return ResultIdentity(user_id, source_sha256, version.weight_sha256, parameters, pipeline_version="rs-runner/v1")
-
-
-def available_version(model, version) -> bool:
-    return (model.model_type == "land-cover" and version is not None and version.model_id == model.id
-            and version.status == "AVAILABLE" and version.image_digest is not None
-            and version.package_sha256 is not None and version.manifest is not None)
 
 
 async def get_model_version(db, model_id, *, version_id=None, lock=False):
@@ -67,7 +62,11 @@ class ClassificationPreparation:
 
 async def prepare_classifications(db, user_id, model_id, sources, *, version_id=None) -> ClassificationPreparation:
     model, version = await get_model_version(db, model_id, version_id=version_id)
-    selected_version_id = version.id if model is not None and available_version(model, version) else None
+    selected_version_id = None
+    if model is not None and version is not None:
+        decision = assess_version(model, version, "land-cover", exact=version_id is not None)
+        if decision.allowed_actions:
+            selected_version_id = version.id
     candidates = {}
     if selected_version_id is not None:
         for digest in {source.sha256 for source in sources}:

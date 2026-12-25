@@ -892,7 +892,9 @@ def test_admin_switches_production_and_offlines_without_changing_history(product
     assert env.client.post(f'{base}/{second["version_id"]}/offline').status_code == 200
     assert env.client.get(base).json()["data"]["production_version_id"] is None
     assert env.client.get("/api/models/list", params={"business": "land-cover"}).json()["data"]["items"] == []
-    assert env.client.post("/api/identification-results", json={"image_id": env.image_id, "model_id": first["model_id"]}).status_code == 422
+    rejected = env.client.post("/api/identification-results", json={"image_id": env.image_id, "model_id": first["model_id"]})
+    assert rejected.status_code == 409
+    assert rejected.json()["data"]["error_code"] == "MODEL_NO_CURRENT_VERSION"
     assert not asyncio.run(consumer.run_once())
     history = "/api/identification-results/history"
     preview = env.client.post(f"{history}/delete-preview", json={"result_ids": [old_result, next_result]})
@@ -1034,11 +1036,13 @@ def test_offline_preserves_already_queued_job_and_rejects_other_models_version(p
     other = register(env)
     result_id = submit(env, first)
     base = f'/api/models/{first["model_id"]}/versions'
-    for action in ("production", "offline"):
+    for action in ("production", "offline", "restore"):
         assert env.client.post(f'{base}/{other["version_id"]}/{action}').status_code == 404
     assert env.client.post(f'{base}/{first["version_id"]}/offline').status_code == 200
     assert env.client.post(f'{base}/{first["version_id"]}/offline').status_code == 200
-    assert env.client.post("/api/identification-results", json={"image_id": env.image_id, "model_id": first["model_id"]}).status_code == 422
+    rejected = env.client.post("/api/identification-results", json={"image_id": env.image_id, "model_id": first["model_id"]})
+    assert rejected.status_code == 409
+    assert rejected.json()["data"]["error_code"] == "MODEL_NO_CURRENT_VERSION"
     assert asyncio.run(worker(env, Containers()).run_once())
     detail = env.client.get(f"/api/identification-results/history/{result_id}").json()["data"]
     assert detail["status"] == "SUCCEEDED"

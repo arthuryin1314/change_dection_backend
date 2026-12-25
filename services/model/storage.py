@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -7,8 +8,11 @@ from typing import BinaryIO, ContextManager, Iterable, Protocol
 from uuid import uuid4
 
 from fastapi import UploadFile
+from pydantic import ValidationError
 
-from services.model.packages import PackageAsset
+from models.system_models import SystemModelVersion
+from schemas.model.manifest import ModelManifest
+from services.model.packages import InvalidModelPackage, PackageAsset, package_identity, parse_model_manifest
 
 
 CHUNK_SIZE = 1024 * 1024
@@ -69,6 +73,55 @@ class ModelAssetStore(Protocol):
     def put(self, assets: Iterable[PackageAsset]) -> str: ...
     def open_asset(self, key: str, sha256: str) -> ContextManager[BinaryIO]: ...
     def remove(self, key: str) -> None: ...
+
+
+class InvalidModelAssets(ValueError):
+    pass
+
+
+def check_model_version_assets(
+    version: SystemModelVersion, store: ModelAssetStore, *, verify_content: bool = False,
+) -> None:
+    """Check the immutable package identity and private assets used at runtime."""
+    storage_key, package_sha256 = version.storage_key, version.package_sha256
+    if storage_key is None or package_sha256 is None or version.manifest_sha256 is None or not version.asset_index:
+        raise InvalidModelAssets("该版本的模型包记录不完整。请重新上传新版本并验证。")
+
+    try:
+        manifest = ModelManifest.model_validate(version.manifest)
+    except ValidationError as exc:
+        raise InvalidModelAssets("该版本的清单记录异常。请重新上传新版本并验证。") from exc
+    assets = {asset["path"]: asset for asset in version.asset_index}
+    entrypoint = manifest.entrypoint.split(":", 1)[0].replace(".", "/") + ".py"
+    required_paths = {"manifest.yml", "environment.yml", entrypoint, *manifest.weights, *manifest.configs}
+    if (len(assets) != len(version.asset_index) or not required_paths.issubset(assets)
+            or assets["manifest.yml"]["sha256"] != version.manifest_sha256
+            or package_identity((path, asset["sha256"]) for path, asset in assets.items()) != package_sha256):
+        raise InvalidModelAssets("该版本的模型包或清单记录与原验证版本不符。请重新上传新版本并验证。")
+
+    try:
+        for path, asset in assets.items():
+            with store.open_asset(storage_key, asset["sha256"]) as stream:
+                size = stream.seek(0, os.SEEK_END)
+                if size != asset["size"]:
+                    raise InvalidModelAssets("该版本的模型文件发生变化。请重新上传新版本并验证。")
+                if verify_content:
+                    stream.seek(0)
+                    digest = hashlib.sha256()
+                    while chunk := stream.read(CHUNK_SIZE):
+                        digest.update(chunk)
+                    if digest.hexdigest() != asset["sha256"]:
+                        raise InvalidModelAssets("该版本的模型文件发生变化。请重新上传新版本并验证。")
+                    if path == "manifest.yml":
+                        stream.seek(0)
+                        if parse_model_manifest(stream.read()) != manifest:
+                            raise InvalidModelAssets("该版本的清单与原验证版本不符。请重新上传新版本并验证。")
+    except FileNotFoundError as exc:
+        raise InvalidModelAssets("该版本的模型文件缺失。请联系开发人员核对文件，或上传新版本并验证。") from exc
+    except OSError as exc:
+        raise InvalidModelAssets("该版本的模型文件暂时无法读取。请联系开发人员核对文件后再试。") from exc
+    except InvalidModelPackage as exc:
+        raise InvalidModelAssets("该版本的清单无法解析。请重新上传新版本并验证。") from exc
 
 
 class LocalModelAssetStore:

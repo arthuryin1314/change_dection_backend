@@ -12,11 +12,11 @@ from models.users import User
 from router.model.permissions import require_model_admin
 from router.model.upload import ModelRoute
 from schemas.model.contracts import (
-    BusinessCapability, MLModelListItem, MLModelListResponse, MLModelUpdateRequest,
+    BusinessCapability, MLModelListResponse, MLModelUpdateRequest,
     ModelBuildAttemptSummary, ModelBuildDiagnostics, ModelBuildIdentity, ModelListKeyword,
-    ModelListPage, ModelListPageSize, ModelType, ModelUploadForm, ModelVersionsResponse, ModelVersionSummary,
+    ModelListPage, ModelListPageSize, ModelType, ModelUploadForm, ModelVersionsResponse,
 )
-from services.model import registry
+from services.model import availability, lifecycle, registry
 from services.model.storage import ModelAssetStore, get_model_asset_store
 from utils.security.get_user_by_token import get_current_user
 from utils.web.response import api_response, success_response
@@ -25,12 +25,14 @@ from utils.web.response import api_response, success_response
 router = APIRouter(prefix="/api/models", tags=["models"], route_class=ModelRoute)
 Database = Annotated[AsyncSession, Depends(get_db)]
 CurrentUser = Annotated[User, Depends(get_current_user)]
+AssetStore = Annotated[ModelAssetStore, Depends(get_model_asset_store)]
 
 
 @router.get("/list", summary="系统模型目录")
 async def list_models(
     db: Database,
     current_user: CurrentUser,
+    store: AssetStore,
     page: ModelListPage = 1,
     pageSize: ModelListPageSize = 10,
     keyword: ModelListKeyword = "",
@@ -39,14 +41,11 @@ async def list_models(
 ):
     rows, total = await catalog.list_system_models(
         db, page=page, page_size=pageSize, keyword=keyword.strip(), model_type=modelType, business=business,
+        include_latest=current_user.is_admin,
     )
     data = MLModelListResponse(
-        items=[MLModelListItem(
-            id=model.id, model_name=model.model_name, model_type=model.model_type,
-            description=model.description, tags=model.tags,
-            production_version_id=model.production_version_id,
-            version=ModelVersionSummary.model_validate(version) if version is not None else None,
-            business_capabilities=[capability] if capability is not None else [], updated_at=model.updated_at,
+        items=[await availability.summarize_model(
+            model, version, capability, store, can_manage=current_user.is_admin,
         ) for model, version, capability in rows],
         total=total, page=page, pageSize=pageSize, can_manage=current_user.is_admin,
     )
@@ -78,15 +77,23 @@ async def upload_model(request: Request, db: Database, store: Annotated[ModelAss
 
 
 @router.get("/{model_id}/versions", summary="模型版本公开状态摘要")
-async def list_versions(model_id: int, db: Database, current_user: CurrentUser):
-    model = await catalog.get_system_model(db, model_id)
+async def list_versions(model_id: int, db: Database, current_user: CurrentUser, store: AssetStore):
+    model, versions = await catalog.get_visible_versions(db, model_id, can_manage=current_user.is_admin)
     if model is None:
         raise HTTPException(404, registry.MODEL_NOT_FOUND_MESSAGE)
-    versions = await catalog.list_model_versions(db, model_id)
     data = ModelVersionsResponse(
         production_version_id=model.production_version_id,
-        items=[ModelVersionSummary.model_validate(version) for version in versions],
+        items=[await availability.summarize_version(model, version, store, can_manage=current_user.is_admin) for version in versions],
     )
+    return success_response(data=data.model_dump(mode="json"))
+
+
+@router.get("/{model_id}/versions/{version_id}", summary="模型版本状态摘要")
+async def get_version(model_id: int, version_id: int, db: Database, current_user: CurrentUser, store: AssetStore):
+    model, versions = await catalog.get_visible_versions(db, model_id, version_id=version_id, can_manage=current_user.is_admin)
+    if model is None or not versions:
+        raise HTTPException(404, registry.VERSION_NOT_FOUND_MESSAGE)
+    data = await availability.summarize_version(model, versions[0], store, can_manage=current_user.is_admin)
     return success_response(data=data.model_dump(mode="json"))
 
 
@@ -106,7 +113,7 @@ async def build_diagnostics(model_id: int, version_id: int, db: Database):
 
 @router.post("/{model_id}/versions/{version_id}/retry", dependencies=[Depends(require_model_admin)])
 async def retry_validation(model_id: int, version_id: int, db: Database):
-    status = await registry.retry_model_validation(db, model_id, version_id)
+    status = await lifecycle.retry_model_validation(db, model_id, version_id)
     return success_response(message="已排队，系统会用原模型包重新准备运行环境并验证模型，无需再次上传", data={"status": status})
 
 
@@ -129,15 +136,27 @@ async def delete_model(
 
 
 @router.post("/{model_id}/versions/{version_id}/production", summary="切换生产版本", dependencies=[Depends(require_model_admin)])
-async def switch_production_version(model_id: int, version_id: int, db: Database):
-    production_version_id = await registry.publish_production_version(db, model_id, version_id)
+async def switch_production_version(
+    model_id: int, version_id: int, db: Database, store: AssetStore,
+):
+    production_version_id = await lifecycle.publish_production_version(db, model_id, version_id, store)
     return success_response(message="生产版本已切换。新任务使用此版本，已提交的任务和历史结果不受影响", data={"production_version_id": production_version_id})
 
 
-@router.post("/{model_id}/versions/{version_id}/offline", summary="下线模型版本", dependencies=[Depends(require_model_admin)])
-async def offline_model_version(model_id: int, version_id: int, db: Database):
-    production_version_id = await registry.retire_model_version(db, model_id, version_id)
+@router.post("/{model_id}/versions/{version_id}/restore", summary="恢复停用版本", dependencies=[Depends(require_model_admin)])
+async def restore_model_version(
+    model_id: int, version_id: int, db: Database, store: AssetStore,
+):
+    production_version_id = await lifecycle.publish_production_version(db, model_id, version_id, store, restore=True)
+    return success_response(message="版本已恢复为当前版本。新任务将使用此版本。", data={"production_version_id": production_version_id})
+
+
+@router.post("/{model_id}/versions/{version_id}/offline", summary="停用模型版本")
+async def offline_model_version(
+    model_id: int, version_id: int, db: Database, admin: Annotated[User, Depends(require_model_admin)],
+):
+    production_version_id = await lifecycle.retire_model_version(db, model_id, version_id, admin.id)
     return success_response(
-        message="版本已下线，不再接收新任务。已提交的任务和历史结果所需的文件仍保留",
+        message="版本已停用。已受理任务和历史结果所需的文件仍保留。",
         data={"production_version_id": production_version_id},
     )

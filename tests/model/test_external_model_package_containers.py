@@ -48,6 +48,12 @@ def test_formal_upload_becomes_technically_available_and_first_production(upload
     assert '"strict_weights": true' in attempt["logs"]
     assert '"model_device": "cuda:0"' in attempt["logs"]
     user.is_admin = False
+    inactive = client.get("/api/models/list").json()["data"]["items"][0]
+    assert inactive["production_version_id"] is None and inactive["version"] is None
+    user.is_admin = True
+    response = client.post(path + "/production")
+    assert response.status_code == 200, response.text
+    user.is_admin = False
     items = client.get("/api/models/list").json()["data"]["items"]
     assert len(items) == 1
     assert items[0]["model_name"] == "DeepLabV3+（Xception）"
@@ -81,6 +87,8 @@ def test_lcd_upload_is_available_in_binary_business_catalog(uploads, formal_lcd_
     assert attempt["result"]["gpu_count"] == 1
     assert '"strict_weights": true' in attempt["logs"]
     assert '"model_device": "cuda:0"' in attempt["logs"]
+    response = client.post(path + "/production")
+    assert response.status_code == 200, response.text
     for administrator in (True, False):
         user.is_admin = administrator
         item = client.get("/api/models/list").json()["data"]["items"][0]
@@ -125,6 +133,9 @@ def test_models_validate_fail_and_offline_independently_in_binary_business_catal
         assert record["attempts"][0]["result"]["valid_pixels"] == expected_valid_pixels
         assert record["attempts"][0]["result"]["gpu_count"] == 1
         assert '"strict_weights": true' in record["attempts"][0]["logs"]
+        version = versions[name]
+        response = client.post(f'/api/models/{version["model_id"]}/versions/{version["version_id"]}/production')
+        assert response.status_code == 200, response.text
     assert diagnostics(versions["hanet"])["image_digest"] == diagnostics(versions["changer"])["image_digest"]
     for administrator in (True, False):
         user.is_admin = administrator

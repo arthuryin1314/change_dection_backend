@@ -1,7 +1,6 @@
-"""Model catalog, immutable version and production lifecycle rules."""
+"""Model catalog and immutable model-package registration."""
 import asyncio
 import logging
-import re
 from collections.abc import Sequence
 from typing import BinaryIO
 
@@ -200,82 +199,3 @@ async def receive_model_version(
         if isinstance(exc, IntegrityError) and getattr(exc.orig, "sqlstate", None) == "23505":
             raise ModelConflict(_DUPLICATE_VERSION_MESSAGE) from exc
         raise
-
-
-async def complete_model_validation(
-    db: AsyncSession, version_id: int, *, expected_package_sha256: str, image_digest: str,
-) -> SystemModelVersion:
-    """Trusted worker-only Python boundary, deliberately absent from HTTP routes.
-
-    A result is accepted only for the immutable package currently VALIDATING;
-    retrying a stale or forged HTTP result cannot publish a version.
-    """
-    if not re.fullmatch(r"sha256:[a-f0-9]{64}", image_digest):
-        raise ValueError("需要有效的运行环境镜像摘要")
-    records = await catalog.lock_version_for_publication(db, version_id)
-    if records is None:
-        raise ValueError("模型版本不存在")
-    model, version = records
-    if (version.status != "VALIDATING" or version.package_sha256 is None
-            or version.package_sha256 != expected_package_sha256 or version.storage_key is None):
-        raise ValueError("只有对应不可变模型包的验证中版本可以接受验证成功结果")
-    version.image_digest = image_digest
-    version.status = "AVAILABLE"
-    if model.production_version_id is None:
-        model.production_version_id = version.id
-    commit = asyncio.create_task(db.commit())
-    try:
-        await asyncio.shield(commit)
-    except asyncio.CancelledError:
-        # Finish an already-sent COMMIT before Worker decides whether to record
-        # failure; the durable row may already be AVAILABLE.
-        await commit
-        raise
-    return version
-
-
-async def retry_model_validation(db: AsyncSession, model_id: int, version_id: int) -> str:
-    version = await catalog.get_model_version(db, model_id, version_id, lock=True)
-    if version is None:
-        raise ModelNotFound(VERSION_NOT_FOUND_MESSAGE)
-    if version.status not in ("BUILD_FAILED", "VALIDATION_FAILED") or version.package_sha256 is None:
-        raise ModelConflict("只有运行环境准备失败或验证失败的版本才能重新验证。请先点“刷新状态”核对。")
-    if await builds.has_unfinished_attempt(db, version_id):
-        raise ModelConflict("上次验证的临时文件或运行环境尚未清理，无法重新验证。请联系开发人员。")
-    version.status = "UPLOADING"
-    await db.commit()
-    return version.status
-
-
-async def _lock_model_version(
-    db: AsyncSession, model_id: int, version_id: int,
-) -> tuple[SystemModel, SystemModelVersion]:
-    # Submission uses the same model-first order, so it resolves an entire version switch.
-    model = await catalog.lock_system_model(db, model_id)
-    if model is None:
-        raise ModelNotFound(MODEL_NOT_FOUND_MESSAGE)
-    version = await catalog.get_model_version(db, model_id, version_id, lock=True)
-    if version is None:
-        raise ModelNotFound(VERSION_NOT_FOUND_MESSAGE)
-    return model, version
-
-
-async def publish_production_version(db: AsyncSession, model_id: int, version_id: int) -> int:
-    model, version = await _lock_model_version(db, model_id, version_id)
-    if (version.status != "AVAILABLE" or version.image_digest is None
-            or version.package_sha256 is None or version.manifest is None or version.storage_key is None):
-        raise ModelConflict("该版本还没有通过验证，或所需文件不完整，暂时不能供新任务使用。请查看版本状态。")
-    model.production_version_id = version.id
-    await db.commit()
-    return version.id
-
-
-async def retire_model_version(db: AsyncSession, model_id: int, version_id: int) -> int | None:
-    model, version = await _lock_model_version(db, model_id, version_id)
-    if version.status not in ("AVAILABLE", "OFFLINE"):
-        raise ModelConflict("只有已验证的可用版本可以下线")
-    if model.production_version_id == version.id:
-        model.production_version_id = None
-    version.status = "OFFLINE"
-    await db.commit()
-    return model.production_version_id

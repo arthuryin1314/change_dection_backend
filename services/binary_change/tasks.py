@@ -14,6 +14,8 @@ from services.binary_change.errors import BinaryTaskError
 from services.image.errors import WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError
 from services.image.inputs import lock_inputs, prepare_inputs
 from services.inference.errors import inference_failure_message
+from services.model.availability import inspect_version
+from services.model.storage import get_model_asset_store
 
 
 async def resolve_binary_production(db: AsyncSession, model_id: int) -> dict:
@@ -21,16 +23,12 @@ async def resolve_binary_production(db: AsyncSession, model_id: int) -> dict:
     model, version = await lock_model_and_get_version(db, model_id)
     if model is None:
         raise BinaryTaskError(404, "未找到所选模型，请重新选择检测模型")
-    if (
-        model.model_type != "change-detection"
-        or version is None
-        or version.status != "AVAILABLE"
-        or version.image_digest is None
-        or version.package_sha256 is None
-        or version.storage_key is None
-        or version.manifest is None
-    ):
-        raise BinaryTaskError(422, "这个模型不能用于二值变化检测，请换一个可用的检测模型。")
+    decision = await inspect_version(model, version, "change-detection", get_model_asset_store())
+    rejection = decision.rejection_for("new_task")
+    if rejection is not None:
+        status = 422 if rejection.code == "MODEL_VERSION_INCOMPATIBLE" else 409
+        raise BinaryTaskError(status, rejection.message, error_code=rejection.code)
+    assert version is not None
     manifest = ModelManifest.model_validate(version.manifest)
     return {
         "id": model.id,

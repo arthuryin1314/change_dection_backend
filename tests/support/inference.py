@@ -116,6 +116,7 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
 
     user = SimpleNamespace(id=user_id, is_admin=True)
     store = LocalModelAssetStore(tmp_path / "assets")
+    monkeypatch.setenv("MODEL_ASSET_DIR", str(store.root))
     application.dependency_overrides[get_db] = db
     application.dependency_overrides[get_current_user] = lambda: user
     application.dependency_overrides[get_model_asset_store] = lambda: store

@@ -807,6 +807,47 @@ def test_comparison_retry_keeps_the_original_version_after_a_production_switch(c
     assert replayed.json()["data"] == saved
     assert not asyncio.run(worker.run_once())
 
+    env.user.is_admin = True
+    retired = env.client.post(f"/api/models/{model_id}/versions/{model['version_id']}/offline")
+    assert retired.status_code == 200, retired.text
+    env.user.is_admin = False
+    rejected = env.client.post(f"{RESULTS}/{request['request_id']}/retry", json={"request_id": str(uuid4())})
+    assert rejected.status_code == 409, rejected.text
+    assert rejected.json()["data"]["error_code"] == "MODEL_VERSION_OFFLINE"
+    assert "原任务使用的模型版本已停用" in rejected.json()["message"]
+    assert rejected.json()["data"]["submission_status"] == "not_accepted"
+    assert not asyncio.run(worker.run_once())
+
+    env.user.is_admin = True
+    retired = env.client.post(f"/api/models/{model_id}/versions/{version_id}/offline")
+    assert retired.status_code == 200, retired.text
+    env.user.is_admin = False
+    unavailable = env.client.post(RESULTS, json={**request, "request_id": str(uuid4())})
+    assert unavailable.status_code == 409, unavailable.text
+    assert unavailable.json()["data"]["error_code"] == "MODEL_NO_CURRENT_VERSION"
+    assert not asyncio.run(worker.run_once())
+    assert env.client.get(f"{RESULTS}/history/{saved['result_id']}").json()["data"]["after"]["source"]["model"]["version_id"] == model["version_id"]
+
+
+def test_comparison_admission_rejects_unreadable_model_assets(comparison_env):
+    env = comparison_env
+    model = register(env)
+    with env.connection.cursor() as cursor:
+        cursor.execute("SELECT storage_key FROM system_model_versions WHERE id=%s", (model["version_id"],))
+        storage_key, = cursor.fetchone()
+    env.store.remove(storage_key)
+    env.user.is_admin = False
+
+    item, = env.client.get("/api/models/list").json()["data"]["items"]
+    assert item["availability"] == "UNAVAILABLE"
+    assert item["business_capabilities"] == []
+    rejected = env.client.post(RESULTS, json={**pair(env), "model_id": model["model_id"], "request_id": str(uuid4())})
+    assert rejected.status_code == 409, rejected.text
+    assert rejected.json()["data"]["error_code"] == "MODEL_VERSION_UNAVAILABLE"
+    assert rejected.json()["data"]["submission_status"] == "not_accepted"
+    worker = InferenceWorker(env.sessions, env.store, Containers(), env.root / "jobs", env.root / "results")
+    assert not asyncio.run(worker.run_once())
+
 
 def test_failed_comparison_replay_does_not_requeue_and_retry_respects_closure(comparison_env, monkeypatch):
     from services.change import submissions

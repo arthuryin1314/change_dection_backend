@@ -59,6 +59,9 @@ class SystemModelVersion(Base):
     manifest: Mapped[dict | None] = mapped_column(JSON)
     storage_key: Mapped[str | None] = mapped_column(String(32))
     asset_index: Mapped[list[dict]] = mapped_column(JSON, default=list, server_default=text("'[]'"))
+    # The audit record can outlive the administrator's account.
+    offlined_by: Mapped[int | None]
+    offlined_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -82,8 +85,8 @@ class ModelBuildAttempt(Base):
 IMMUTABLE_VERSION_SQL = """
 CREATE OR REPLACE FUNCTION enforce_system_model_version_identity() RETURNS trigger AS $$
 BEGIN
-    IF (to_jsonb(NEW) - ARRAY['status', 'image_digest']) IS DISTINCT FROM
-       (to_jsonb(OLD) - ARRAY['status', 'image_digest']) THEN
+    IF (to_jsonb(NEW) - ARRAY['status', 'image_digest', 'offlined_by', 'offlined_at']) IS DISTINCT FROM
+       (to_jsonb(OLD) - ARRAY['status', 'image_digest', 'offlined_by', 'offlined_at']) THEN
         RAISE EXCEPTION 'model version identity is immutable' USING ERRCODE = '23514';
     END IF;
     IF OLD.image_digest IS NOT NULL AND NEW.image_digest IS DISTINCT FROM OLD.image_digest THEN

@@ -10,6 +10,7 @@ from models.change_results import ChangeRequest, ChangeResult, DELETED_REQUEST_F
 from models.classification_results import ClassificationResult
 from models.system_models import SystemModel, SystemModelVersion
 from crud.history.succeeded import get_for_user, list_for_user
+from crud.model.catalog import current_version_metadata_ready
 from schemas.change.status import FAILED, PROCESSING, SUCCEEDED
 from schemas.change.versions import CALCULATION_VERSION, GRID_POLICY_VERSION
 from schemas.identification.status import (
@@ -47,8 +48,8 @@ def history_model_available_clause():
         SystemModel.id == model["id"].as_integer(),
         SystemModelVersion.id == model["version_id"].as_integer(),
         SystemModelVersion.model_id == SystemModel.id,
-        SystemModelVersion.status == "AVAILABLE",
-        SystemModelVersion.image_digest.is_not(None),
+        SystemModel.model_type == "land-cover",
+        current_version_metadata_ready(),
     )
     return ChangeResult.source_model_id.is_not(None) | registered.exists()
 

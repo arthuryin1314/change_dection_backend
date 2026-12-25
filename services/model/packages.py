@@ -1,4 +1,5 @@
 """Bounded ZIP/YAML parsing and stable, archive-metadata-independent identity."""
+from collections.abc import Iterable
 from dataclasses import dataclass
 import hashlib
 import json
@@ -82,8 +83,8 @@ class ModelPackage:
         self.close()
 
 
-def _identity(assets) -> str:
-    payload = [[asset.path, asset.sha256] for asset in sorted(assets, key=lambda asset: asset.path)]
+def package_identity(paths_and_hashes: Iterable[tuple[str, str]]) -> str:
+    payload = sorted(paths_and_hashes)
     return hashlib.sha256(json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
 
 
@@ -92,7 +93,7 @@ def _display_filename(path: str) -> str:
     return repr(name if len(name) <= 120 else name[:119] + "…")
 
 
-def _manifest(content: bytes) -> ModelManifest:
+def parse_model_manifest(content: bytes) -> ModelManifest:
     invalid_manifest = (
         "manifest.yml 解析或校验失败。请核对 YAML 格式、字段名和取值类型，并对照打包说明检查模型入口、输入和输出。"
     )
@@ -176,7 +177,7 @@ def _parse_package(source: BinaryIO, limits: PackageLimits, temporary: Temporary
             "请精简文件、缩短路径后重新打包上传。"
         )
     source.seek(0)
-    contents = {}
+    contents: dict[str, Path] = {}
     hashes = {}
     sizes = {}
     seen = set()
@@ -260,7 +261,7 @@ def _parse_package(source: BinaryIO, limits: PackageLimits, temporary: Temporary
     missing = sorted({"manifest.yml", "environment.yml"} - contents.keys())
     if missing:
         raise InvalidModelPackage(_MISSING_PACKAGE_ITEMS, missing_items=missing)
-    manifest = _manifest(contents["manifest.yml"].read_bytes())
+    manifest = parse_model_manifest(contents["manifest.yml"].read_bytes())
     entry = manifest.entrypoint.split(":")[0].replace(".", "/") + ".py"
     missing = sorted({entry, *manifest.weights, *manifest.configs} - contents.keys())
     if missing:
@@ -287,9 +288,9 @@ def _parse_package(source: BinaryIO, limits: PackageLimits, temporary: Temporary
     if any(indexed_assets[path].kind != "config" for path in manifest.configs):
         raise InvalidModelPackage("请在 manifest.yml 的 configs 中填写模型配置文件路径，去掉 manifest.yml 或 environment.yml。")
     return ModelPackage(
-        manifest, tuple(assets), _identity(assets),
-        _identity([asset for asset in assets if asset.kind in {"code", "config", "manifest", "dependency"}]),
-        _identity([asset for asset in assets if asset.kind == "weight"]),
-        _identity([asset for asset in assets if asset.kind == "dependency"]),
+        manifest, tuple(assets), package_identity(hashes.items()),
+        package_identity((a.path, a.sha256) for a in assets if a.kind in {"code", "config", "manifest", "dependency"}),
+        package_identity((a.path, a.sha256) for a in assets if a.kind == "weight"),
+        package_identity((a.path, a.sha256) for a in assets if a.kind == "dependency"),
         hashes["manifest.yml"], temporary,
     )

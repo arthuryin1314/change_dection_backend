@@ -11,7 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from schemas.model.contracts import MLModelUpdateRequest
 from services.model.packages import parse_model_package
-from services.model.registry import complete_model_validation, receive_model_version
+from services.model.lifecycle import complete_model_validation
+from services.model.registry import receive_model_version
 from services.model.storage import LocalModelAssetStore, get_model_asset_store
 from tests.support.model_package_fixtures import package_bytes, valid_manifest
 from tests.support.postgres import POSTGRES_MARKS
@@ -123,22 +124,27 @@ def test_admin_receives_immutable_versions_and_users_see_only_safe_summaries(upl
     assert len(list(store.root.iterdir())) == 1
     second = upload(client, valid_manifest(version="2.0.0", batch_size=2), model_id=first["model_id"]).json()["data"]
     assert second["version_id"] != first["version_id"]
-    user.is_admin = False
-    versions = client.get(f'/api/models/{first["model_id"]}/versions').json()["data"]["items"]
+    versions_url = f'/api/models/{first["model_id"]}/versions'
+    versions = client.get(versions_url).json()["data"]["items"]
     assert [item["version"] for item in versions] == ["2.0.0", "1.0.0"]
     assert all(item["input_description"] == "单幅 GeoTIFF，使用 3 个波段" for item in versions)
     assert not {"sha256", "storage_key", "manifest", "asset_index"}.intersection(versions[0])
+    user.is_admin = False
+    assert client.get(versions_url).json()["data"] == {"production_version_id": None, "items": []}
     catalog_item = client.get("/api/models/list").json()["data"]["items"][0]
     assert catalog_item["production_version_id"] is None
+    assert catalog_item["version"] is None
     for suffix in ("assets", "manifest", "download", f'versions/{first["version_id"]}/assets'):
         assert client.get(f'/api/models/{first["model_id"]}/{suffix}').status_code == 404
     assert upload(client, model_id=first["model_id"]).status_code == 403
 
 
-def test_trusted_validation_publishes_first_success_without_replacing_production(uploads):
+def test_trusted_validation_keeps_versions_inactive_even_if_current_version_is_offlined(uploads):
     connection, client, _, _ = uploads
     first = upload(client, model_name="首版本模型").json()["data"]
     second = upload(client, valid_manifest(version="2.0.0"), model_id=first["model_id"]).json()["data"]
+    third = upload(client, valid_manifest(version="3.0.0"), model_id=first["model_id"]).json()["data"]
+    base = f'/api/models/{first["model_id"]}/versions'
     with connection.cursor() as cursor:
         cursor.execute("UPDATE system_model_versions SET status='VALIDATING'")
         cursor.execute("SELECT package_sha256 FROM system_model_versions WHERE id=%s", (first["version_id"],))
@@ -152,21 +158,149 @@ def test_trusted_validation_publishes_first_success_without_replacing_production
                     await complete_model_validation(db, first["version_id"], expected_package_sha256="0" * 64, image_digest="sha256:" + "c" * 64)
                 await db.rollback()
                 await complete_model_validation(db, first["version_id"], expected_package_sha256=package_hash, image_digest="sha256:" + "c" * 64)
+            assert client.get(base).json()["data"]["production_version_id"] is None
+            assert client.post(f'{base}/{first["version_id"]}/production').status_code == 200
             with parse_model_package(BytesIO(package_bytes(valid_manifest(version="2.0.0")))) as package:
                 async with sessions() as db:
                     await complete_model_validation(db, second["version_id"], expected_package_sha256=package.package_sha256, image_digest="sha256:" + "d" * 64)
+            assert client.get(base).json()["data"]["production_version_id"] == first["version_id"]
+            assert client.post(f'{base}/{first["version_id"]}/offline').status_code == 200
+            with parse_model_package(BytesIO(package_bytes(valid_manifest(version="3.0.0")))) as package:
+                async with sessions() as db:
+                    await complete_model_validation(db, third["version_id"], expected_package_sha256=package.package_sha256, image_digest="sha256:" + "e" * 64)
         finally:
             await engine.dispose()
 
     asyncio.run(validate())
     item = client.get("/api/models/list").json()["data"]["items"][0]
-    assert item["production_version_id"] == first["version_id"]
+    assert item["production_version_id"] is None
     assert item["version"]["status"] == "AVAILABLE"
     assert client.post(f'/api/models/{first["model_id"]}/versions/{first["version_id"]}/validate', json={"status": "AVAILABLE"}).status_code == 404
     with connection.cursor() as cursor:
         for expression in ("version='changed'", "weight_sha256='changed'", "manifest='{}'", "image_digest='changed'"):
             with pytest.raises(psycopg2.errors.CheckViolation):
                 cursor.execute(f"UPDATE system_model_versions SET {expression} WHERE id=%s", (first["version_id"],))
+
+
+def test_admin_manually_enables_offlines_and_restores_versions(uploads):
+    connection, client, user, _ = uploads
+    first = upload(client, model_name="手动启用模型").json()["data"]
+    second = upload(client, valid_manifest(version="2.0.0"), model_id=first["model_id"]).json()["data"]
+    base = f'/api/models/{first["model_id"]}/versions'
+    first_url, second_url = (f'{base}/{item["version_id"]}' for item in (first, second))
+    assert client.post(first_url + "/production").status_code == 409
+    with connection.cursor() as cursor:
+        cursor.execute("UPDATE system_model_versions SET status='AVAILABLE', image_digest=%s", ("sha256:" + "c" * 64,))
+
+    assert client.post(first_url + "/production").json()["data"] == {"production_version_id": first["version_id"]}
+    assert client.post(first_url + "/offline").json()["data"] == {"production_version_id": None}
+    assert client.get(base).json()["data"]["production_version_id"] is None
+    assert client.post(first_url + "/production").status_code == 409
+    assert client.post(second_url + "/production").json()["data"] == {"production_version_id": second["version_id"]}
+    user.is_admin = False
+    assert client.post(first_url + "/restore").status_code == 403
+    user.is_admin = True
+    response = client.post(first_url + "/restore")
+    assert response.status_code == 200, response.text
+    assert response.json()["data"] == {"production_version_id": first["version_id"]}
+    assert all(item["status"] == "AVAILABLE" for item in client.get(base).json()["data"]["items"])
+
+
+@pytest.mark.parametrize(("operation", "kind", "missing"), [
+    ("production", "weight", True),
+    ("restore", "weight", False),
+    ("restore", "manifest", False),
+])
+def test_enabling_version_with_missing_or_changed_runtime_files_keeps_current_version(uploads, operation, kind, missing):
+    connection, client, _, store = uploads
+    first = upload(client, model_name="资产完整性模型").json()["data"]
+    second = upload(client, valid_manifest(version="2.0.0"), model_id=first["model_id"]).json()["data"]
+    base = f'/api/models/{first["model_id"]}/versions'
+    with connection.cursor() as cursor:
+        cursor.execute("UPDATE system_model_versions SET status='AVAILABLE', image_digest=%s", ("sha256:" + "c" * 64,))
+        cursor.execute("SELECT storage_key, asset_index FROM system_model_versions WHERE id=%s", (second["version_id"],))
+        storage_key, asset_index = cursor.fetchone()
+    assert client.post(f'{base}/{first["version_id"]}/production').status_code == 200
+    if operation == "restore":
+        assert client.post(f'{base}/{second["version_id"]}/offline').status_code == 200
+    path = store.asset_path(storage_key, next(asset["sha256"] for asset in asset_index if asset["kind"] == kind))
+    if missing:
+        path.unlink()
+    else:
+        original = path.read_bytes()
+        path.write_bytes(bytes([original[0] ^ 1]) + original[1:])
+
+    response = client.post(f'{base}/{second["version_id"]}/{operation}')
+    assert response.status_code == 409, response.text
+    assert ("缺失" if missing else "变化") in response.json()["detail"]
+    data = client.get(base).json()["data"]
+    assert data["production_version_id"] == first["version_id"]
+    target = next(item for item in data["items"] if item["id"] == second["version_id"])
+    assert target["status"] == ("OFFLINE" if operation == "restore" else "AVAILABLE")
+
+
+def test_offlining_records_actor_and_time_without_blocking_account_or_model_deletion(uploads):
+    connection, client, user, _ = uploads
+    version = upload(client, model_name="停用记录模型").json()["data"]
+    model_url = f'/api/models/{version["model_id"]}'
+    path = f'{model_url}/versions/{version["version_id"]}'
+    with connection.cursor() as cursor:
+        cursor.execute("UPDATE system_model_versions SET status='AVAILABLE', image_digest=%s", ("sha256:" + "c" * 64,))
+    assert client.post(path + "/production").status_code == 200
+    assert client.post(path + "/offline").status_code == 200
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT offlined_by, offlined_at FROM system_model_versions")
+        recorded = cursor.fetchone()
+    assert recorded[0] == user.id and recorded[1] is not None
+
+    original_actor = user.id
+    user.id = 2
+    assert client.post(path + "/offline").status_code == 200
+    assert client.post(path + "/restore").status_code == 200
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT offlined_by, offlined_at FROM system_model_versions")
+        assert cursor.fetchone() == recorded
+        cursor.execute("DELETE FROM user_info WHERE id = %s", (original_actor,))
+
+    assert client.post(path + "/offline").status_code == 200
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT offlined_by, offlined_at FROM system_model_versions")
+        actor, stopped_at = cursor.fetchone()
+    assert actor == user.id and stopped_at >= recorded[1]
+    assert client.delete(model_url).status_code == 200
+
+
+def test_offline_during_file_verification_wins_before_production_commit(uploads):
+    connection, client, _, store = uploads
+    version = upload(client, model_name="并发停用模型").json()["data"]
+    base = f'/api/models/{version["model_id"]}/versions'
+    path = f'{base}/{version["version_id"]}'
+    with connection.cursor() as cursor:
+        cursor.execute("UPDATE system_model_versions SET status='AVAILABLE', image_digest=%s", ("sha256:" + "c" * 64,))
+
+    checking_file, continue_checking = Event(), Event()
+
+    class PausedStore(LocalModelAssetStore):
+        def open_asset(self, key, sha256):
+            checking_file.set()
+            assert continue_checking.wait(10)
+            return super().open_asset(key, sha256)
+
+    client.app.dependency_overrides[get_model_asset_store] = lambda: PausedStore(store.root)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        switch = pool.submit(client.post, path + "/production")
+        try:
+            assert checking_file.wait(5)
+            stop = pool.submit(client.post, path + "/offline").result(timeout=5)
+            assert stop.status_code == 200, stop.text
+        finally:
+            continue_checking.set()
+        conflict = switch.result(timeout=5)
+
+    assert conflict.status_code == 409, conflict.text
+    data = client.get(base).json()["data"]
+    assert data["production_version_id"] is None
+    assert data["items"][0]["status"] == "OFFLINE"
 
 
 def test_same_model_concurrent_duplicate_is_409_and_leaves_one_new_version(uploads):
@@ -231,7 +365,8 @@ def test_asset_migration_is_repeatable_and_assets_reopen_from_opaque_identity(up
     connection, client, _, store = uploads
     accepted = upload(client, model_name="资产模型").json()["data"]
     with connection.cursor() as cursor:
-        cursor.execute(Path("migrations/011_model_package_assets.sql").read_text(encoding="utf-8"))
+        for script in ("011_model_package_assets.sql", "024_model_version_offline_audit.sql"):
+            cursor.execute(Path("migrations", script).read_text(encoding="utf-8"))
         cursor.execute("SELECT storage_key, asset_index FROM system_model_versions WHERE id=%s", (accepted["version_id"],))
         key, assets = cursor.fetchone()
     weight = next(asset for asset in assets if asset["kind"] == "weight")

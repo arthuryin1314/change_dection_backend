@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.model import builds
 from models.system_models import ModelBuildAttempt, SystemModelVersion
-from services.model.registry import complete_model_validation
+from services.model.lifecycle import complete_model_validation
 
 
 LOG_LIMIT = 32 * 1024
@@ -78,8 +78,9 @@ async def reload_unpublished_build(
     await db.rollback()
     attempt = await builds.get_build_attempt(db, attempt_id)
     version = await builds.get_attempt_version(db, attempt)
-    # A lost COMMIT acknowledgement must not undo a durable publication.
-    if version.status == "AVAILABLE":
+    # A lost COMMIT acknowledgement must not undo a durable validation, even
+    # if an administrator has since stopped that version.
+    if version.status in ("AVAILABLE", "OFFLINE"):
         return None
     return version, attempt
 

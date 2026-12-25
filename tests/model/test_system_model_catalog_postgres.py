@@ -107,14 +107,58 @@ def seed_version(connection):
     return model_id, version_id
 
 
+def test_employee_catalog_and_version_lookup_only_expose_the_current_version(catalog):
+    connection, client, user = catalog
+    model_id, current = seed_version(connection)
+    with connection.cursor() as cursor:
+        cursor.execute("""
+            INSERT INTO system_model_versions (
+                model_id, version, status, framework, input_description, code_config_sha256, weight_sha256
+            ) VALUES (%s, 'v2', 'VALIDATION_FAILED', 'private framework', 'private input', %s, %s)
+            RETURNING id
+        """, (model_id, "a" * 64, "b" * 64))
+        failed = cursor.fetchone()[0]
+
+    versions_url = f"/api/models/{model_id}/versions"
+    expected = {
+        "id": current, "version": "v1", "status": "AVAILABLE", "input_description": "单幅 RGB GeoTIFF",
+        "input_bands": [1, 2, 3], "resource_requirements": {"cpu_cores": 2, "memory_mb": 4096, "gpu_count": 1},
+        "availability": "UNAVAILABLE",
+    }
+    public = client.get("/api/models/list").json()["data"]["items"][0]
+    assert public["version"] == expected
+    assert "updated_at" not in public
+    assert client.get(versions_url).json()["data"] == {"production_version_id": current, "items": [expected]}
+    assert client.get(f"{versions_url}/{current}").json()["data"] == expected
+    assert client.get(f"{versions_url}/{failed}").status_code == 404
+    assert client.get(f"{versions_url}/{failed}/diagnostics").status_code == 403
+
+    with connection.cursor() as cursor:
+        cursor.execute("UPDATE system_models SET production_version_id=NULL WHERE id=%s", (model_id,))
+    item = client.get("/api/models/list").json()["data"]["items"][0]
+    assert item["version"] is None
+    assert item["availability"] == "UNAVAILABLE"
+    assert client.get(versions_url).json()["data"] == {"production_version_id": None, "items": []}
+    assert client.get(f"{versions_url}/{current}").status_code == 404
+
+    user.is_admin = True
+    summaries = client.get(versions_url).json()["data"]["items"]
+    assert [(item["id"], item["validation_status"], item["usage_status"], item["allowed_actions"]) for item in summaries] == [
+        (failed, "FAILED", "INACTIVE", []),
+        (current, "PASSED", "INACTIVE", ["set_current", "offline"]),
+    ]
+    assert client.get(f"{versions_url}/{failed}").json()["data"] == summaries[0]
+
+
 def test_admin_edits_metadata_without_changing_version_or_exposing_assets(catalog):
     connection, client, user = catalog
     model_id, version_id = seed_version(connection)
     public = client.get("/api/models/list").json()["data"]["items"][0]
     assert public["version"] == {
-        "id": version_id, "version": "v1", "status": "AVAILABLE", "framework": "PyTorch",
+        "id": version_id, "version": "v1", "status": "AVAILABLE",
         "input_description": "单幅 RGB GeoTIFF", "input_bands": [1, 2, 3],
         "resource_requirements": {"cpu_cores": 2, "memory_mb": 4096, "gpu_count": 1},
+        "availability": "UNAVAILABLE",
     }
     assert public["business_capabilities"] == []
     assert "sha256" not in str(public)
@@ -129,7 +173,7 @@ def test_admin_edits_metadata_without_changing_version_or_exposing_assets(catalo
     assert updated["model_name"] == "新名称"
     assert updated["description"] == ""
     assert updated["tags"] == ["生产", "RGB"]
-    assert updated["version"] == public["version"]
+    assert {key: updated["version"][key] for key in public["version"]} == public["version"]
     assert updated["production_version_id"] == version_id
     with connection.cursor() as cursor:
         cursor.execute("SELECT code_config_sha256, weight_sha256, image_digest FROM system_model_versions WHERE id=%s", (version_id,))

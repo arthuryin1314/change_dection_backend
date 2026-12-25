@@ -36,7 +36,8 @@ def test_standalone_workers_build_and_run_business_inference(inference_env, requ
                                files={"file": ("model.zip", package, "application/zip")})
     assert response.status_code == 200, response.text
     model = response.json()["data"]
-    diagnostics_url = f'/api/models/{model["model_id"]}/versions/{model["version_id"]}/diagnostics'
+    version_url = f'/api/models/{model["model_id"]}/versions/{model["version_id"]}'
+    diagnostics_url = version_url + "/diagnostics"
     assert env.client.get(diagnostics_url).json()["data"]["status"] == "UPLOADING"
 
     controlled_docker = None if formal else "success"
@@ -50,6 +51,9 @@ def test_standalone_workers_build_and_run_business_inference(inference_env, requ
     assert attempt["result"]["gpu_count"] == 1
     if formal:
         assert '"strict_weights": true' in attempt["logs"]
+
+    response = env.client.post(version_url + "/production")
+    assert response.status_code == 200, response.text
 
     if paired:
         task = submit_binary(env, {**pair(env), "model_id": model["model_id"]})
@@ -116,6 +120,8 @@ def test_standalone_workers_recover_after_interruption_during_container_start(in
     available = env.client.get(diagnostics).json()["data"]
     assert available["status"] == "AVAILABLE"
     assert available["identity"] == failed["identity"]
+    response = env.client.post(version_url + "/production")
+    assert response.status_code == 200, response.text
 
     result_id = submit(env, model)
     result_url = f"/api/identification-results/{result_id}"

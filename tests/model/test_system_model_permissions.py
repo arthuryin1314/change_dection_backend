@@ -21,6 +21,7 @@ pytestmark = pytest.mark.http
     ("delete", "/api/models/1"),
     ("post", "/api/models/1/versions/2/production"),
     ("post", "/api/models/1/versions/2/offline"),
+    ("post", "/api/models/1/versions/2/restore"),
 ])
 def test_regular_user_cannot_mutate_catalog_even_with_invalid_payload(method, path):
     app = FastAPI()

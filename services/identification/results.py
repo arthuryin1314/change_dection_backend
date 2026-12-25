@@ -28,6 +28,7 @@ from services.identification.errors import (
 from services.identification.identity import ResultIdentity
 from services.image.errors import IMAGE_FILE_UNAVAILABLE_MESSAGE, IMAGE_NOT_FOUND_MESSAGE
 from services.inference.errors import identification_failure_detail, inference_failure_message
+from services.model.availability import assess_version
 from schemas.model.classification import inference_parameters, ordered_class_definitions
 from utils.content_hash import ContentHash, resolve_content_sha256
 from utils.web.errors import CLASSIFICATION_AREA_ERROR_MESSAGE
@@ -117,10 +118,7 @@ def _serialize_source_for_user(
     model_snapshot = source["model"]
     registry_model = "version_id" in model_snapshot
     if registry_model:
-        model_available = (
-            model is not None and version is not None and model.production_version_id == version.id
-            and version.status == "AVAILABLE" and version.image_digest is not None
-        )
+        model_available = model is not None and assess_version(model, version, "land-cover").status == "CURRENT"
     if not is_admin:
         model_snapshot = {
             key: value for key, value in model_snapshot.items() if key in ("id", "name", "version_id", "version")

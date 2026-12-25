@@ -12,6 +12,10 @@ from starlette.datastructures import FormData, UploadFile
 ModelType = Literal["land-cover", "change-detection"]
 BusinessCapability = Literal["land-cover", "binary-change"]
 VersionStatus = Literal["UPLOADING", "BUILDING", "VALIDATING", "AVAILABLE", "BUILD_FAILED", "VALIDATION_FAILED", "OFFLINE"]
+ModelAvailability = Literal["AVAILABLE", "UNAVAILABLE"]
+ModelValidationStatus = Literal["PENDING", "PASSED", "FAILED"]
+ModelUsageStatus = Literal["CURRENT", "INACTIVE", "OFFLINE"]
+ModelLifecycleAction = Literal["set_current", "offline", "restore"]
 Tag = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
 ModelListPage = Annotated[int, Query(ge=1)]
 ModelListPageSize = Annotated[int, Query(ge=1, le=100)]
@@ -31,16 +35,16 @@ def describe_model_input(bands: int, *, paired: bool) -> str:
     return f"两幅 GeoTIFF，每幅使用 {bands} 个波段" if paired else f"单幅 GeoTIFF，使用 {bands} 个波段"
 
 
-class ModelVersionSummary(BaseModel):
+class PublicModelVersionSummary(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
     version: str
     status: VersionStatus
-    framework: str
     input_description: str
     input_bands: list[int]
     resource_requirements: ModelResourceSummary
+    availability: ModelAvailability
 
     @field_validator("input_description")
     @classmethod
@@ -52,6 +56,13 @@ class ModelVersionSummary(BaseModel):
         return describe_model_input(int(bands), paired=images == "成对")
 
 
+class ModelVersionSummary(PublicModelVersionSummary):
+    framework: str
+    validation_status: ModelValidationStatus
+    usage_status: ModelUsageStatus
+    allowed_actions: list[ModelLifecycleAction]
+
+
 class MLModelListItem(BaseModel):
     id: int
     model_name: str
@@ -59,13 +70,17 @@ class MLModelListItem(BaseModel):
     description: str | None
     tags: list[str]
     production_version_id: int | None
-    version: ModelVersionSummary | None
+    version: ModelVersionSummary | PublicModelVersionSummary | None
+    availability: ModelAvailability
     business_capabilities: list[BusinessCapability]
+
+
+class AdminMLModelListItem(MLModelListItem):
     updated_at: datetime
 
 
 class MLModelListResponse(BaseModel):
-    items: list[MLModelListItem]
+    items: list[AdminMLModelListItem | MLModelListItem]
     total: int
     page: int
     pageSize: int
@@ -134,7 +149,7 @@ class ModelUploadForm:
 
 class ModelVersionsResponse(BaseModel):
     production_version_id: int | None
-    items: list[ModelVersionSummary]
+    items: list[ModelVersionSummary | PublicModelVersionSummary]
 
 
 class ModelBuildIdentity(BaseModel):

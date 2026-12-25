@@ -70,8 +70,11 @@ def run_real(env, package, *, timeout=90, standalone=False):
                           gpu_pool=GpuPool(env.sessions)).run_once()
 
     asyncio.run(validate())
-    diagnostic = env.client.get(f'/api/models/{model["model_id"]}/versions/{model["version_id"]}/diagnostics').json()["data"]
+    version_url = f'/api/models/{model["model_id"]}/versions/{model["version_id"]}'
+    diagnostic = env.client.get(version_url + "/diagnostics").json()["data"]
     assert diagnostic["status"] == "AVAILABLE", diagnostic
+    response = env.client.post(version_url + "/production")
+    assert response.status_code == 200, response.text
     result_id = submit(env, model)
     config.timeout_seconds = timeout
     if standalone:
