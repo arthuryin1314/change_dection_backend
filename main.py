@@ -43,14 +43,14 @@ async def lifespan(app: FastAPI):
         AsyncSessionLocal,
         now=datetime.now(timezone.utc),
     )
-    await scan_stale_changes()
     await recovery.recover_cleanup_operations(AsyncSessionLocal)
     async with AsyncClient() as sms_http:
         app.state.sms_verification = SmsVerificationService(AsyncSessionLocal, sms_http)
         upload_sessions.start_tmp_cleanup_task()
         recovery.start_cleanup_task(AsyncSessionLocal)
-        start_stale_scan()
         try:
+            await scan_stale_changes(include_recent=True)
+            start_stale_scan()
             yield
         finally:
             await stop_change_orchestration()

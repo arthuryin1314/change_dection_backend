@@ -286,7 +286,7 @@ def test_postgres_full_identity_collision_rebinds_requests_to_one_winner():
         _cleanup(seeded["user_id"])
 
 
-def test_postgres_targeted_expiry_marks_the_request_retryable():
+def test_postgres_old_progress_query_never_publishes_failure():
     seeded = _seed()
     request_id = str(uuid4())
     now = datetime.now(timezone.utc)
@@ -309,14 +309,20 @@ def test_postgres_targeted_expiry_marks_the_request_retryable():
             )
             await db.commit()
         async with AsyncSessionLocal() as db:
-            return await get_request_response(db, request_id, seeded["user_id"])
+            response = await get_request_response(db, request_id, seeded["user_id"])
+        async with AsyncSessionLocal() as db:
+            stored = await change_result_crud.get_by_request(db, request_id, seeded["user_id"])
+            assert stored.status == "PROCESSING"
+            assert stored.heartbeat_at == now - timedelta(minutes=3)
+        return response
 
     try:
         status, _, data = asyncio.run(scenario())
 
-        assert status == 409
-        assert data["error_code"] == "CHANGE_RESULT_INTERRUPTED"
-        assert data["retryable"] is True
+        assert status == 202
+        assert data["checking"] is True
+        assert data["phase"] == "PREPARING"
+        assert data["completed_at"] is None
     finally:
         _cleanup(seeded["user_id"])
 
@@ -377,9 +383,9 @@ def test_postgres_stale_scan_preserves_requests_with_a_persisted_heartbeat(monke
                     await asyncio.sleep(0.01)
 
             assert stale.phase == "FAILED"
-            assert stale.error_code == "CHANGE_RESULT_INTERRUPTED"
+            assert stale.error_code == "INPUT_VERSION_UNAVAILABLE"
             assert stale.error_http_status == 409
-            assert stale.error_data["retryable"] is True
+            assert stale.error_data["retryable"] is False
             assert active.status == "PROCESSING"
             assert active.phase == "ENSURING_BEFORE"
             assert active.heartbeat_at == now

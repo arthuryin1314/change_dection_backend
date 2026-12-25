@@ -66,7 +66,7 @@ class ChangeResult(Base):
     preparation_key = Column(String(64))
     orchestration_identity_sha256 = Column(String(64))
     phase = Column(String(32), nullable=False, default="PREPARING")
-    submitted_inputs = Column(JSON, nullable=False, default=dict)
+    submitted_inputs: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     frozen_inputs = Column(JSON)
     calculation_version = Column(String(64), nullable=False)
     grid_policy_version = Column(String(64), nullable=False)

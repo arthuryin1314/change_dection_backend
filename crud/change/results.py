@@ -10,7 +10,6 @@ from models.change_results import ChangeRequest, ChangeResult, DELETED_REQUEST_F
 from models.classification_results import ClassificationResult
 from models.system_models import SystemModel, SystemModelVersion
 from crud.history.succeeded import get_for_user, list_for_user
-from schemas.change.errors import CHANGE_RESULT_INTERRUPTED
 from schemas.change.status import FAILED, PROCESSING, SUCCEEDED
 from schemas.change.versions import CALCULATION_VERSION, GRID_POLICY_VERSION
 from schemas.identification.status import (
@@ -472,59 +471,26 @@ async def mark_period_ready(
     return changed.rowcount == 1
 
 
-async def list_stale_results(db: AsyncSession, *, now: datetime) -> Sequence[ChangeResult]:
-    return (await db.scalars(
-        select(ChangeResult).where(
-            ChangeResult.status == PROCESSING,
-            ChangeResult.heartbeat_at <= now - STALE_AFTER,
-        ).order_by(ChangeResult.id)
-    )).all()
+async def list_recoverable_results(db: AsyncSession, *, last_update_before: datetime | None) -> Sequence[ChangeResult]:
+    statement = select(ChangeResult).where(ChangeResult.status == PROCESSING).order_by(ChangeResult.id)
+    if last_update_before is not None:
+        statement = statement.where(ChangeResult.heartbeat_at <= last_update_before)
+    return (await db.scalars(statement)).all()
 
 
-async def expire_result(
+async def take_over_processing_result(
     db: AsyncSession,
     *,
-    result_id: int,
-    user_id: int,
-    now: datetime,
-    period_progress: dict,
-) -> None:
-    await db.execute(
-        update(ChangeResult)
-        .where(
-            ChangeResult.id == result_id,
-            ChangeResult.user_id == user_id,
-            ChangeResult.status == PROCESSING,
-            ChangeResult.heartbeat_at <= now - STALE_AFTER,
-        )
-        .values(
-            status=FAILED,
-            phase="FAILED",
-            completed_at=now,
-            error_http_status=409,
-            error_code=CHANGE_RESULT_INTERRUPTED,
-            error_message="变化分析已中断，可重试原任务",
-            error_data={
-                "error_code": CHANGE_RESULT_INTERRUPTED,
-                "retryable": True,
-                "period_progress": period_progress,
-            },
-        )
+    previous: ChangeResult,
+    owner: str,
+) -> bool:
+    changed = await db.scalar(
+        _owned_processing_request_by_id(previous.id, previous.user_id, previous.lease_owner)
+        .where(ChangeResult.heartbeat_at == previous.heartbeat_at)
+        .values(lease_owner=owner)
+        .returning(ChangeResult.id)
     )
-
-
-async def heartbeat(request_id: str, user_id: int, owner: str, now: datetime, db):
-    result = await db.execute(
-        update(ChangeResult)
-        .where(
-            ChangeResult.request_id == request_id,
-            ChangeResult.user_id == user_id,
-            ChangeResult.status == PROCESSING,
-            ChangeResult.lease_owner == owner,
-        )
-        .values(heartbeat_at=now)
-    )
-    return result.rowcount == 1
+    return changed is not None
 
 
 def _owned_processing_request(request_id: str, user_id: int, owner: str):

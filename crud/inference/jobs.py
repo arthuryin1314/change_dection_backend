@@ -5,9 +5,11 @@ from uuid import uuid4
 
 from sqlalchemy import and_, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from models.classification_results import ClassificationResult
 from models.inference_jobs import InferenceJob
+from models.system_models import SystemModelVersion
 
 
 class ClassificationProgress(NamedTuple):
@@ -16,6 +18,10 @@ class ClassificationProgress(NamedTuple):
     execution_stage: str | None
     failure_code: str | None
     record: ClassificationResult | None = None
+    job: InferenceJob | None = None
+    job_user_id: int | None = None
+    job_identity_sha256: str | None = None
+    required_gpu_count: int | None = None
 
 
 def _classification_job_reference():
@@ -37,16 +43,24 @@ async def get_classification_progress(
 ) -> dict[str, ClassificationProgress]:
     if not result_ids:
         return {}
+    job_result = aliased(ClassificationResult)
     rows = await db.execute(
         select(
-            ClassificationResult, InferenceJob.status, InferenceJob.execution_stage,
-            InferenceJob.failure["code"].as_string(),
+            ClassificationResult, InferenceJob, job_result.user_id, job_result.identity_sha256,
+            SystemModelVersion.resource_requirements["gpu_count"].as_integer(),
         )
         .outerjoin(InferenceJob, _classification_job_reference())
+        .outerjoin(job_result, InferenceJob.result_id == job_result.id)
+        .outerjoin(SystemModelVersion, InferenceJob.version_id == SystemModelVersion.id)
         .where(ClassificationResult.user_id == user_id, ClassificationResult.id.in_(result_ids))
     )
-    return {record.id: ClassificationProgress(record.status, task_status, stage, code, record)
-            for record, task_status, stage, code in rows}
+    return {
+        record.id: ClassificationProgress(
+            record.status, job.status if job else None, job.execution_stage if job else None,
+            job.failure.get("code") if job and job.failure else None, record, job, job_owner, job_identity, gpu_count,
+        )
+        for record, job, job_owner, job_identity, gpu_count in rows
+    }
 
 
 def add_job(

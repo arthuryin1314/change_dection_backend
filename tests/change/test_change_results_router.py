@@ -225,8 +225,6 @@ def test_retry_legacy_submitted_inputs_requires_new_submission():
     client, _ = _client()
     failed = _row(status="FAILED", phase="FAILED", submitted_inputs=_legacy_submitted())
     with patch.object(
-        crud_results, "expire_result", new=AsyncMock(),
-    ), patch.object(
         crud_results, "get_request_submission", new=AsyncMock(return_value=(None, failed)),
     ), patch.object(
         submissions, "claim_submission", new=AsyncMock(),
@@ -247,7 +245,7 @@ def test_retry_requires_two_distinct_frozen_image_records():
     submitted = _submitted()
     submitted["after_image_id"] = submitted["before_image_id"]
     failed = _row(status="FAILED", phase="FAILED", submitted_inputs=submitted)
-    with patch.object(crud_results, "expire_result", new=AsyncMock()), patch.object(
+    with patch.object(
         crud_results, "get_request_submission", new=AsyncMock(return_value=(None, failed)),
     ):
         response = client.post(f"/api/change-results/{REQUEST_ID}/retry", json={"request_id": RETRY_ID})
@@ -437,10 +435,6 @@ def test_get_processing_includes_selection_and_period_progress():
     )
     with patch.object(
         crud_results,
-        "expire_result",
-        new=AsyncMock(),
-    ), patch.object(
-        crud_results,
         "get_request_submission",
         new=AsyncMock(return_value=(None, row)),
     ):
@@ -460,7 +454,6 @@ def test_get_processing_includes_selection_and_period_progress():
 def test_get_registry_job_without_stage_uses_only_confirmed_progress(monkeypatch):
     client, _ = _client()
     row = _row(phase="ENSURING_BEFORE")
-    monkeypatch.setattr(crud_results, "expire_result", AsyncMock())
     monkeypatch.setattr(crud_results, "get_request_submission", AsyncMock(return_value=(None, row)))
     monkeypatch.setattr(results.crud_jobs, "get_classification_progress", AsyncMock(return_value={
         "before-result": results.crud_jobs.ClassificationProgress("PROCESSING", "RUNNING", None, None),
@@ -476,72 +469,32 @@ def test_get_registry_job_without_stage_uses_only_confirmed_progress(monkeypatch
     }
 
 
-def test_retry_expires_stale_request_before_checking_failed_state():
-    client, _ = _client()
-    stale = _row(
-        heartbeat_at=datetime.now(timezone.utc) - timedelta(minutes=3),
-    )
-    submitted = _submitted()
-    failed = _row(
-        submitted_inputs=submitted,
-        status="FAILED",
-        phase="FAILED",
-        error_http_status=409,
-        error_code="CHANGE_RESULT_INTERRUPTED",
-        error_message="变化分析执行已中断",
-        error_data={"retryable": True},
-    )
-    order = []
+def test_stale_processing_query_preserves_progress_and_retry_does_not_start(monkeypatch):
+    client, database = _client()
+    last_update = datetime.now(timezone.utc) - timedelta(minutes=3)
+    row = _row(heartbeat_at=last_update, phase="ENSURING_AFTER", before_result_id="before-result")
+    monkeypatch.setattr(crud_results, "get_request_submission", AsyncMock(return_value=(None, row)))
+    monkeypatch.setattr(results.crud_jobs, "get_classification_progress", AsyncMock(return_value={
+        "after-result": results.crud_jobs.ClassificationProgress("PROCESSING", "QUEUED", None, None),
+    }))
 
-    async def expire(*_args, **_kwargs):
-        order.append("expire")
+    checked = client.get(f"/api/change-results/{REQUEST_ID}")
+    retried = client.post(f"/api/change-results/{REQUEST_ID}/retry", json={"request_id": RETRY_ID})
 
-    async def reload(*_args, **_kwargs):
-        order.append("reload")
-        return None, failed if "expire" in order else stale
-
-    claim = SimpleNamespace(
-        row=_row(id=42, request_id=RETRY_ID),
-        binding=_binding(),
-        should_start=True,
-        request_conflict=False,
-    )
-    with patch.object(
-        crud_results,
-        "expire_result",
-        new=AsyncMock(side_effect=expire),
-    ), patch.object(
-        crud_results,
-        "get_request_submission",
-        new=AsyncMock(side_effect=reload),
-    ), patch.object(
-        submissions,
-        "_submitted_registry_inputs",
-        new=AsyncMock(return_value=(submitted, ("CREATED", "CREATED"))),
-    ), patch.object(
-        submissions,
-        "claim_submission",
-        new=AsyncMock(return_value=claim),
-    ), patch.object(
-        submissions,
-        "schedule_change_orchestration",
-    ):
-        response = client.post(
-            f"/api/change-results/{REQUEST_ID}/retry",
-            json={"request_id": RETRY_ID},
-        )
-
-    assert response.status_code == 202
-    assert order[:3] == ["reload", "expire", "reload"]
+    assert checked.status_code == 202, checked.text
+    progress = checked.json()["data"]
+    assert progress["checking"] is True
+    assert progress["heartbeat_at"] == last_update.isoformat()
+    assert progress["periods"]["before"]["status"] == "SUCCEEDED"
+    assert progress["periods"]["after"] == {"status": "PENDING", "task_status": "QUEUED"}
+    assert retried.status_code == 409, retried.text
+    assert retried.json()["data"]["error_code"] == "CHANGE_RESULT_NOT_RETRYABLE"
+    assert database.commits == 0
 
 
 def test_get_other_users_request_returns_404():
     client, _ = _client(user_id=8)
     with patch.object(
-        crud_results,
-        "expire_result",
-        new=AsyncMock(),
-    ), patch.object(
         crud_results,
         "get_request_submission",
         new=AsyncMock(return_value=(None, None)),
@@ -623,7 +576,7 @@ def test_history_detail_rejects_incomplete_legacy_result_before_serializing():
 
 
 @pytest.mark.parametrize("model_id", [11, None])
-def test_history_detail_returns_optional_grid_without_expiring_task(model_id):
+def test_history_detail_returns_optional_grid_without_writing(model_id):
     client, db = _client()
     row = _succeeded()
     row.source_model_id = model_id
@@ -637,11 +590,7 @@ def test_history_detail_returns_optional_grid_without_expiring_task(model_id):
         crud_results,
         "get_history_model_availability",
         new=AsyncMock(return_value={row.id: model_id is not None}),
-    ), patch.object(
-        crud_results,
-        "expire_result",
-        new=AsyncMock(),
-    ) as expire:
+    ):
         response = client.get("/api/change-results/history/41")
 
     assert response.status_code == 200
@@ -653,7 +602,6 @@ def test_history_detail_returns_optional_grid_without_expiring_task(model_id):
     assert response.json()["data"]["grid"]["crs"] == "EPSG:4528"
     assert response.json()["data"]["analysis"]["resolution"] is None
     assert db.commits == 0
-    expire.assert_not_awaited()
 
 
 def test_history_hides_old_area_diagnostic_without_losing_saved_comparison(monkeypatch):

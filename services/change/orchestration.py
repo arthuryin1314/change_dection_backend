@@ -2,34 +2,35 @@ import asyncio
 import hashlib
 import json
 import logging
-import shutil
 from contextlib import suppress
 from datetime import datetime, timezone
 from uuid import uuid4
 
+from sqlalchemy.exc import InterfaceError, OperationalError, TimeoutError as DatabaseTimeout
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.db_config import AsyncSessionLocal
 from crud.change import results as change_crud
 from models.change_results import ChangeResult
 from services.change.inputs import ResolvedChangeInputs, ResolvedPeriod
-from services.change.results import expire_result, snapshot_failure_periods
-from services.identification.errors import IdentificationError
-from services.inference.queue import get_inference_runtime
+from services.change.recovery import (
+    PERIODS, IdentificationExecutionError, InputVersionError, RecoveryPending,
+    set_checking, track_verification, verify_classification_periods,
+)
+from services.change.results import snapshot_failure_periods
+from services.identification.artifacts import check_artifacts
 from schemas.change.status import FAILED, PROCESSING, SUCCEEDED
 from schemas.change.errors import (
     CHANGE_RESULT_FAILED,
-    CHANGE_RESULT_INTERRUPTED,
     IDENTIFICATION_EXECUTION_FAILED,
     IDENTIFICATION_RESULT_BUSY,
     INPUT_VERSION_UNAVAILABLE,
     INVALID_CHANGE_AREA,
 )
-from services.change.artifacts import remove_change_artifacts, write_change_artifacts
-from services.change.storage import artifact_root, snapshot_root
+from services.change.artifacts import UnverifiedChangeArtifacts, recover_change_artifacts, write_change_artifacts
+from services.change.storage import artifact_root
 from schemas.change.versions import CALCULATION_VERSION, GRID_POLICY_VERSION
 from services.change.transition_matrix import (
-    CLASSIFICATION_BUSY_MESSAGE,
     InvalidTransitionAreaError,
     TransitionMatrixError,
     compute_transition_matrix_m2,
@@ -38,33 +39,16 @@ from utils.web.errors import INTERNAL_ERROR_MESSAGE
 
 
 logger = logging.getLogger(__name__)
-HEARTBEAT_INTERVAL_SECONDS = 15
 STALE_SCAN_INTERVAL_SECONDS = 30
-PERIODS = ("before", "after")
+PHASES = ("PREPARING", "WAITING_BEFORE", "ENSURING_BEFORE", "ENSURING_AFTER", "COMPUTING_MATRIX", "GENERATING_ARTIFACTS")
+DATABASE_UNAVAILABLE = (OperationalError, InterfaceError, DatabaseTimeout, ConnectionError)
 _tasks: dict[int, asyncio.Task] = {}
+_claiming: set[int] = set()
 _stale_scan_task: asyncio.Task | None = None
-
-
-class InputVersionError(RuntimeError):
-    pass
-
-
-class IdentificationExecutionError(RuntimeError):
-    def __init__(self, period: str, detail: str):
-        super().__init__(detail)
-        self.period = period
 
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
-
-
-def _cleanup(result_id: int) -> None:
-    root = snapshot_root().resolve()
-    target = (root / str(result_id)).resolve()
-    if target.parent != root:
-        raise RuntimeError("变化任务冻结目录越出存储根")
-    shutil.rmtree(target, ignore_errors=True)
 
 
 def _orchestration_identity(
@@ -116,7 +100,7 @@ def _resolved_period(row, submitted: dict, period: str) -> ResolvedPeriod:
 
 
 def _validate_analysis_contract(submitted: dict) -> dict:
-    analysis_contract = submitted["analysis_contract"]
+    analysis_contract = submitted.get("analysis_contract")
     if analysis_contract != {
         "calculation_version": CALCULATION_VERSION,
         "grid_policy_version": GRID_POLICY_VERSION,
@@ -125,49 +109,13 @@ def _validate_analysis_contract(submitted: dict) -> dict:
     return analysis_contract
 
 
-async def _heartbeat(result_id: int, user_id: int, owner: str) -> None:
-    while True:
-        await asyncio.sleep(HEARTBEAT_INTERVAL_SECONDS)
-        async with AsyncSessionLocal() as db:
-            row = await change_crud.get_by_id(db, result_id)
-            if row is None or row.status != PROCESSING or row.lease_owner != owner:
-                return
-            active = await change_crud.heartbeat(
-                row.request_id,
-                user_id,
-                owner,
-                _now(),
-                db,
-            )
-            if not active:
-                await db.rollback()
-                return
-            await db.commit()
-
-
 async def _await_artifact_task(artifact_task: asyncio.Task):
     """Wait for a thread-backed artifact write even when its caller is cancelled."""
     try:
         return await asyncio.shield(artifact_task)
     except asyncio.CancelledError:
-        with suppress(asyncio.CancelledError):
-            await asyncio.shield(artifact_task)
+        await asyncio.gather(artifact_task, return_exceptions=True)
         raise
-
-
-async def _cleanup_unpublished_artifacts(result_id: int) -> None:
-    """Remove files unless the result row was durably marked succeeded."""
-    try:
-        async with AsyncSessionLocal() as db:
-            row = await change_crud.get_by_id(db, result_id)
-        if row is None or row.status != SUCCEEDED:
-            await asyncio.to_thread(remove_change_artifacts, artifact_root(), result_id)
-    except Exception:
-        logger.warning(
-            "未发布变化结果 artifact 清理失败: result_id=%s",
-            result_id,
-            exc_info=True,
-        )
 
 
 async def _mark_failure(
@@ -208,9 +156,7 @@ async def _execute(result_id: int, user_id: int, owner: str) -> None:
         row = await change_crud.get_by_id(db, result_id)
         if row is None or row.status != PROCESSING or row.lease_owner != owner:
             return
-        submitted = dict(row.submitted_inputs)
-
-    await _execute_registry(result_id, user_id, owner, submitted)
+    await _execute_registry(row, user_id, owner)
 
 
 async def set_frozen_identity(
@@ -260,8 +206,12 @@ async def set_phase(
     return changed
 
 
-async def _execute_registry(result_id: int, user_id: int, owner: str, submitted: dict) -> None:
+async def _execute_registry(row: ChangeResult, user_id: int, owner: str) -> None:
+    result_id = row.id
+    submitted = row.submitted_inputs
     contract = _validate_analysis_contract(submitted)
+    if any(period not in submitted for period in PERIODS) or "version_id" not in submitted.get("model", {}):
+        raise InputVersionError("提交时未保存两期识别结果和模型版本")
     # Different source records can share one cached classification. Keep both
     # selected records in the comparison identity so its snapshots stay correct.
     contract = {
@@ -270,40 +220,53 @@ async def _execute_registry(result_id: int, user_id: int, owner: str, submitted:
     before_identity = submitted["before"]["identity_sha256"]
     after_identity = submitted["after"]["identity_sha256"]
     orchestration_identity = _orchestration_identity(before_identity, after_identity, contract)
-    async with AsyncSessionLocal() as db:
-        winner = await set_frozen_identity(
-            db,
-            result_id=result_id,
-            user_id=user_id,
-            owner=owner,
-            orchestration_identity_sha256=orchestration_identity,
-            before_identity_sha256=before_identity,
-            after_identity_sha256=after_identity,
-            frozen_inputs={period: submitted[period] for period in PERIODS},
-            now=_now(),
-        )
-    if winner is None or winner.id != result_id:
-        return
-
-    runtime = get_inference_runtime()
-    period_results = {}
-    for period in PERIODS:
+    if row.orchestration_identity_sha256 is None:
         async with AsyncSessionLocal() as db:
-            if not await set_phase(
-                db, result_id=result_id, user_id=user_id, owner=owner, phase=f"ENSURING_{period.upper()}", now=_now(),
-            ):
-                return
-            try:
-                period_result = await runtime.wait(db, submitted[period]["result_id"], timeout_seconds=None)
-            except IdentificationError as exc:
-                raise IdentificationExecutionError(period, str(exc)) from exc
-            period_results[period] = period_result
-            ready = await change_crud.mark_period_ready(
-                db, result_id=result_id, user_id=user_id, owner=owner, period=period, result=period_result, now=_now(),
+            winner = await set_frozen_identity(
+                db, result_id=result_id, user_id=user_id, owner=owner,
+                orchestration_identity_sha256=orchestration_identity,
+                before_identity_sha256=before_identity, after_identity_sha256=after_identity,
+                frozen_inputs={period: submitted[period] for period in PERIODS}, now=_now(),
             )
-            await db.commit()
-            if not ready:
+        if winner is None or winner.id != result_id:
+            return
+    elif row.orchestration_identity_sha256 != orchestration_identity:
+        raise InputVersionError("冻结的识别结果与任务输入不一致")
+
+    while True:
+        async with AsyncSessionLocal() as db:
+            current = await change_crud.get_by_id(db, result_id)
+            if current is None or current.status != PROCESSING or current.lease_owner != owner:
                 return
+            period_results = await verify_classification_periods(db, current)
+            set_checking(result_id, owner, False)
+            next_phase = "ENSURING_AFTER" if "before" in period_results else "ENSURING_BEFORE"
+            changed = False
+            if PHASES.index(current.phase) < PHASES.index(next_phase):
+                changed = await change_crud.set_phase(
+                    db, result_id=result_id, user_id=user_id, owner=owner, phase=next_phase, now=_now(),
+                )
+                if not changed:
+                    return
+            for period, period_result in period_results.items():
+                if getattr(current, f"{period}_result_id") != period_result.id:
+                    changed = await change_crud.mark_period_ready(
+                        db, result_id=result_id, user_id=user_id, owner=owner, period=period, result=period_result, now=_now(),
+                    )
+                    if not changed:
+                        return
+            if changed:
+                await db.commit()
+        if len(period_results) == len(PERIODS):
+            break
+        await asyncio.sleep(1)
+
+    for period, period_result in period_results.items():
+        artifacts = await asyncio.to_thread(check_artifacts, period_result)
+        if artifacts.status == "MISSING":
+            raise InputVersionError(f"原{period}期识别文件已缺失")
+        if artifacts.status != "AVAILABLE":
+            raise RecoveryPending(f"暂不能核实原{period}期识别文件: {artifacts.status}")
     async with AsyncSessionLocal() as db:
         reused = await change_crud.reuse_succeeded_result(
             db, result_id=result_id, user_id=user_id, owner=owner,
@@ -313,10 +276,10 @@ async def _execute_registry(result_id: int, user_id: int, owner: str, submitted:
         if reused:
             await db.commit()
             return
-    await _publish_result(result_id, user_id, owner, submitted, period_results)
+    await _publish_result(result_id, user_id, owner, submitted, period_results, current.phase)
 
 
-def _succeeded_values(resolved, result, artifact_metadata, now: datetime) -> dict:
+def _succeeded_values(resolved, result, now: datetime) -> dict:
     transition_snapshot = {
         "classification_scheme_version": result.classification_scheme_version,
         "nodata_value": result.nodata_value,
@@ -370,7 +333,6 @@ def _succeeded_values(resolved, result, artifact_metadata, now: datetime) -> dic
         "nodata_value": result.nodata_value,
         "classification_scheme_version": result.classification_scheme_version,
         "transition_snapshot": transition_snapshot,
-        "artifact_metadata": artifact_metadata,
         "crs": str(result.grid.crs),
         "transform": list(result.grid.transform)[:6],
         "raster_width": result.grid.width,
@@ -385,58 +347,82 @@ def _succeeded_values(resolved, result, artifact_metadata, now: datetime) -> dic
     }
 
 
-async def _publish_result(result_id: int, user_id: int, owner: str, submitted: dict, period_results: dict) -> None:
-    async with AsyncSessionLocal() as db:
-        if not await set_phase(
-            db,
-            result_id=result_id,
-            user_id=user_id,
-            owner=owner,
-            phase="COMPUTING_MATRIX",
-            now=_now(),
-        ):
-            return
+async def _publish_result(
+    result_id: int, user_id: int, owner: str, submitted: dict, period_results: dict, phase: str,
+) -> None:
+    if PHASES.index(phase) < PHASES.index("COMPUTING_MATRIX"):
+        async with AsyncSessionLocal() as db:
+            if not await set_phase(
+                db, result_id=result_id, user_id=user_id, owner=owner, phase="COMPUTING_MATRIX", now=_now(),
+            ):
+                return
 
     resolved = ResolvedChangeInputs(
         before=_resolved_period(period_results["before"], submitted, "before"),
         after=_resolved_period(period_results["after"], submitted, "after"),
     )
-    result = await asyncio.to_thread(
-        compute_transition_matrix_m2,
-        resolved.before.classes_path,
-        resolved.before.valid_mask_path,
-        resolved.after.classes_path,
-        resolved.after.valid_mask_path,
+    result = await _await_artifact_task(
+        asyncio.create_task(asyncio.to_thread(
+            compute_transition_matrix_m2,
+            resolved.before.classes_path, resolved.before.valid_mask_path,
+            resolved.after.classes_path, resolved.after.valid_mask_path,
+        ))
     )
-    async with AsyncSessionLocal() as db:
-        if not await set_phase(
-            db,
-            result_id=result_id,
-            user_id=user_id,
-            owner=owner,
-            phase="GENERATING_ARTIFACTS",
-            now=_now(),
-        ):
+    if phase != "GENERATING_ARTIFACTS":
+        async with AsyncSessionLocal() as db:
+            if not await set_phase(
+                db, result_id=result_id, user_id=user_id, owner=owner, phase="GENERATING_ARTIFACTS", now=_now(),
+            ):
+                return
+    while True:
+        try:
+            artifact_metadata = await _await_artifact_task(
+                asyncio.create_task(asyncio.to_thread(_prepare_artifacts, result_id, resolved, result)),
+            )
+            break
+        except (UnverifiedChangeArtifacts, PermissionError, FileExistsError, TimeoutError) as exc:
+            await _wait_to_verify_again(result_id, owner, exc)
+
+    while True:
+        try:
+            await _await_artifact_task(asyncio.create_task(
+                _save_result(result_id, user_id, owner, resolved, result, artifact_metadata),
+            ))
             return
+        except DATABASE_UNAVAILABLE as exc:
+            await _wait_to_verify_again(result_id, owner, exc)
+
+
+def _prepare_artifacts(result_id: int, resolved: ResolvedChangeInputs, result) -> dict:
     storage_root = artifact_root()
-    artifact_task = asyncio.create_task(
-        asyncio.to_thread(
-            write_change_artifacts,
-            before_classes_path=resolved.before.classes_path,
-            before_valid_mask_path=resolved.before.valid_mask_path,
-            after_classes_path=resolved.after.classes_path,
-            after_valid_mask_path=resolved.after.valid_mask_path,
-            result=result,
-            storage_root=storage_root,
-            result_id=result_id,
-        )
+    source_paths = (
+        resolved.before.classes_path, resolved.before.valid_mask_path,
+        resolved.after.classes_path, resolved.after.valid_mask_path,
     )
-    artifact_metadata = await _await_artifact_task(artifact_task)
+    existing = recover_change_artifacts(storage_root, result_id, result, source_paths=source_paths)
+    if existing is not None:
+        logger.info("分类对比关联已保存成果 result_id=%s", result_id)
+        return existing
+    return write_change_artifacts(
+        before_classes_path=resolved.before.classes_path,
+        before_valid_mask_path=resolved.before.valid_mask_path,
+        after_classes_path=resolved.after.classes_path,
+        after_valid_mask_path=resolved.after.valid_mask_path,
+        result=result,
+        storage_root=storage_root,
+        result_id=result_id,
+    )
+
+
+async def _save_result(
+    result_id: int, user_id: int, owner: str, resolved: ResolvedChangeInputs, result, artifact_metadata: dict,
+) -> None:
+    values = _succeeded_values(resolved, result, _now())
+    values["artifact_metadata"] = artifact_metadata
     async with AsyncSessionLocal() as db:
         row = await change_crud.get_by_id(db, result_id)
-        if row is None:
+        if row is None or row.status != PROCESSING or row.lease_owner != owner:
             return
-        now = _now()
         await change_crud.lock_classification_sources(db, user_id, (resolved.before.id, resolved.after.id))
         published = await change_crud.mark_succeeded(
             db,
@@ -449,32 +435,41 @@ async def _publish_result(result_id: int, user_id: int, owner: str, submitted: d
             after_identity_sha256=resolved.after.identity_sha256,
             before_completed_at=resolved.before.completed_at,
             after_completed_at=resolved.after.completed_at,
-            values=_succeeded_values(resolved, result, artifact_metadata, now),
+            values=values,
         )
         if published:
             await db.commit()
-            published = await change_crud.get_by_request(db, row.request_id, user_id) is not None
         else:
-            await db.rollback()
-        if not published:
-            await asyncio.to_thread(remove_change_artifacts, storage_root, result_id)
+            raise RecoveryPending("发布时原识别结果发生变化，需重新核对")
+
+
+async def _execute_until_verified(result_id: int, user_id: int, owner: str) -> None:
+    while True:
+        try:
+            await _execute(result_id, user_id, owner)
+            return
+        except (*DATABASE_UNAVAILABLE, RecoveryPending, TimeoutError) as exc:
+            await _wait_to_verify_again(result_id, owner, exc)
+        except TransitionMatrixError as exc:
+            if exc.error_code != IDENTIFICATION_RESULT_BUSY:
+                raise
+            await _wait_to_verify_again(result_id, owner, exc)
+
+
+async def _wait_to_verify_again(result_id: int, owner: str, error: Exception) -> None:
+    set_checking(result_id, owner, True)
+    logger.warning("分类对比正在核对原任务 result_id=%s: %s", result_id, error)
+    await asyncio.sleep(STALE_SCAN_INTERVAL_SECONDS)
 
 
 async def run_change_orchestration(result_id: int, user_id: int, owner: str) -> None:
-    heartbeat = asyncio.create_task(_heartbeat(result_id, user_id, owner))
+    with track_verification(result_id, owner):
+        await _run_change_orchestration(result_id, user_id, owner)
+
+
+async def _run_change_orchestration(result_id: int, user_id: int, owner: str) -> None:
     try:
-        await _execute(result_id, user_id, owner)
-    except asyncio.CancelledError:
-        await _mark_failure(
-            result_id,
-            user_id,
-            owner,
-            error_code=CHANGE_RESULT_INTERRUPTED,
-            message="系统服务停止，变化分析已中断。服务恢复后可重试原任务",
-            error_data={"retryable": True},
-            http_status=409,
-        )
-        raise
+        await _execute_until_verified(result_id, user_id, owner)
     except IdentificationExecutionError as exc:
         await _mark_failure(
             result_id,
@@ -504,16 +499,6 @@ async def run_change_orchestration(result_id: int, user_id: int, owner: str) -> 
             error_data={"retryable": False},
             http_status=409,
         )
-    except TimeoutError:
-        await _mark_failure(
-            result_id,
-            user_id,
-            owner,
-            error_code=IDENTIFICATION_RESULT_BUSY,
-            message=CLASSIFICATION_BUSY_MESSAGE,
-            error_data={"retryable": True},
-            http_status=409,
-        )
     except TransitionMatrixError as exc:
         if exc.public_message is not None:
             logger.warning("变化面积统计无法完成 result_id=%s code=%s", result_id, exc.error_code, exc_info=exc)
@@ -523,8 +508,8 @@ async def run_change_orchestration(result_id: int, user_id: int, owner: str) -> 
             owner,
             error_code=exc.error_code,
             message=exc.public_message or str(exc),
-            error_data={"retryable": exc.error_code == IDENTIFICATION_RESULT_BUSY},
-            http_status=409 if exc.error_code == IDENTIFICATION_RESULT_BUSY else 422,
+            error_data={"retryable": False},
+            http_status=422,
         )
     except Exception as exc:
         trace_id = uuid4().hex
@@ -541,12 +526,6 @@ async def run_change_orchestration(result_id: int, user_id: int, owner: str) -> 
             error_data=error_data,
             http_status=500,
         )
-    finally:
-        heartbeat.cancel()
-        with suppress(asyncio.CancelledError):
-            await heartbeat
-        await asyncio.to_thread(_cleanup, result_id)
-        await _cleanup_unpublished_artifacts(result_id)
 
 
 def _task_done(result_id: int, task: asyncio.Task) -> None:
@@ -570,18 +549,36 @@ def schedule_change_orchestration(result_id: int, user_id: int, owner: str) -> N
     task.add_done_callback(lambda done: _task_done(result_id, done))
 
 
-async def scan_stale_changes() -> None:
+async def scan_stale_changes(*, include_recent: bool = False) -> None:
+    # The Web application runs in one process. Its local tasks own their work
+    # even when a long operation has no new progress to persist.
+    cutoff = None if include_recent else _now() - change_crud.STALE_AFTER
     async with AsyncSessionLocal() as db:
-        now = _now()
-        for row in await change_crud.list_stale_results(db, now=now):
-            await expire_result(db, row, now=now)
-        await db.commit()
+        candidates = await change_crud.list_recoverable_results(db, last_update_before=cutoff)
+    for row in candidates:
+        if row.id in _tasks or row.id in _claiming:
+            continue
+        _claiming.add(row.id)
+        try:
+            owner = uuid4().hex
+            async with AsyncSessionLocal() as db:
+                claimed = await change_crud.take_over_processing_result(db, previous=row, owner=owner)
+                if claimed:
+                    await db.commit()
+            if claimed:
+                logger.info("接续分类对比编排 result_id=%s phase=%s", row.id, row.phase)
+                schedule_change_orchestration(row.id, row.user_id, owner)
+        finally:
+            _claiming.remove(row.id)
 
 
 async def _stale_scan_loop() -> None:
     while True:
         await asyncio.sleep(STALE_SCAN_INTERVAL_SECONDS)
-        await scan_stale_changes()
+        try:
+            await scan_stale_changes()
+        except Exception:
+            logger.exception("暂时无法核对分类对比任务，将在下轮继续查询")
 
 
 def start_stale_scan() -> None:

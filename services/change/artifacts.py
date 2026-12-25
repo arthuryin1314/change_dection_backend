@@ -6,6 +6,7 @@ PNG is only a display derivative and must never be used for statistics.
 
 import json
 import shutil
+from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from uuid import uuid4
@@ -13,6 +14,7 @@ from uuid import uuid4
 import numpy as np
 import rasterio
 from PIL import Image
+from rasterio.io import DatasetReader
 from rasterio.windows import Window
 
 from schemas.model.classification import (
@@ -78,6 +80,10 @@ _TRANSITION_COLORS = {
         34: (50, 150, 150),
     }.items()
 }
+
+
+class UnverifiedChangeArtifacts(RuntimeError):
+    pass
 
 
 def resolve_saved_artifact(result_id: int, metadata, kind: str) -> Path:
@@ -209,7 +215,7 @@ def _read_transition_window(
     )
 
 
-def _legend(result, actual_codes: list[int]) -> dict:
+def _legend(actual_codes: list[int]) -> dict:
     classes = []
     for class_id, name in enumerate(CLASS_NAMES):
         color = tuple(int(channel) for channel in CLASS_COLORS[class_id])
@@ -239,7 +245,7 @@ def _legend(result, actual_codes: list[int]) -> dict:
     }
 
 
-def _write_visualization(transition_path: Path, output_path: Path) -> tuple[int, int]:
+def _visualization(transition_path: Path) -> Image.Image:
     with rasterio.open(transition_path) as dataset:
         scale = min(1.0, MAX_VISUAL_EDGE / max(dataset.width, dataset.height))
         width = max(1, round(dataset.width * scale))
@@ -255,8 +261,21 @@ def _write_visualization(transition_path: Path, output_path: Path) -> tuple[int,
         if np.any(mask):
             rgba[mask, :3] = color
             rgba[mask, 3] = 255
-    Image.fromarray(rgba, mode="RGBA").save(output_path, format="PNG", optimize=True)
-    return width, height
+    return Image.fromarray(rgba, mode="RGBA")
+
+
+@contextmanager
+def _open_classification_sources(
+    paths: tuple[str | Path, ...],
+) -> Iterator[tuple[DatasetReader, DatasetReader, DatasetReader, DatasetReader]]:
+    with ExitStack() as stack:
+        for directory in sorted({Path(path).parent.resolve() for path in paths}):
+            stack.enter_context(classification_result_lock(directory, timeout_seconds=2))
+        stack.enter_context(bounded_gdal_cache())
+        before_classes, before_valid, after_classes, after_valid = (
+            stack.enter_context(rasterio.open(path)) for path in paths
+        )
+        yield before_classes, before_valid, after_classes, after_valid
 
 
 def write_change_artifacts(
@@ -294,45 +313,26 @@ def write_change_artifacts(
             "blockysize": 256,
             "BIGTIFF": "IF_SAFER",
         }
-        actual_codes = set()
+        actual_codes: set[int] = set()
         source_paths = (
             before_classes_path,
             before_valid_mask_path,
             after_classes_path,
             after_valid_mask_path,
         )
-        with ExitStack() as locks:
-            for directory in sorted({str(Path(path).parent.resolve()) for path in source_paths}):
-                locks.enter_context(classification_result_lock(directory, timeout_seconds=2))
-            with bounded_gdal_cache(), rasterio.open(
-                before_classes_path
-            ) as before_classes, rasterio.open(
-                before_valid_mask_path
-            ) as before_valid, rasterio.open(
-                after_classes_path
-            ) as after_classes, rasterio.open(
-                after_valid_mask_path
-            ) as after_valid, rasterio.open(transition_path, "w", **profile) as output:
-                for row_off, col_off, height, width in _windows(result):
-                    transition = _read_transition_window(
-                        before_classes,
-                        before_valid,
-                        after_classes,
-                        after_valid,
-                        result,
-                        row_off,
-                        col_off,
-                        height,
-                        width,
-                    )
-                    output.write(transition, 1, window=Window(col_off, row_off, width, height))
-                    actual_codes.update(int(code) for code in np.unique(transition) if code != NODATA_VALUE)
+        with _open_classification_sources(source_paths) as sources, rasterio.open(transition_path, "w", **profile) as output:
+            for row_off, col_off, height, width in _windows(result):
+                transition = _read_transition_window(*sources, result, row_off, col_off, height, width)
+                output.write(transition, 1, window=Window(col_off, row_off, width, height))
+                actual_codes.update(int(code) for code in np.unique(transition) if code != NODATA_VALUE)
 
         visualization_path = temporary_directory / "visualization.png"
-        visual_width, visual_height = _write_visualization(transition_path, visualization_path)
+        with _visualization(transition_path) as visualization:
+            visual_width, visual_height = visualization.size
+            visualization.save(visualization_path, format="PNG", optimize=True)
         legend_path = temporary_directory / "legend.json"
         legend_path.write_text(
-            json.dumps(_legend(result, sorted(actual_codes)), ensure_ascii=False, indent=2) + "\n",
+            json.dumps(_legend(sorted(actual_codes)), ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
         )
         temporary_directory.replace(final_directory)
@@ -340,6 +340,10 @@ def write_change_artifacts(
         shutil.rmtree(temporary_directory, ignore_errors=True)
         raise
 
+    return _artifact_metadata(result, visual_width, visual_height)
+
+
+def _artifact_metadata(result, visual_width: int, visual_height: int) -> dict:
     return {
         "artifact_version": ARTIFACT_VERSION,
         "transition_geotiff": {
@@ -361,6 +365,47 @@ def write_change_artifacts(
             "media_type": "application/json",
         },
     }
+
+
+def recover_change_artifacts(
+    storage_root: Path, result_id: int, result, *, source_paths: tuple[str | Path, ...],
+) -> dict | None:
+    """Verify the original publication, or remove staging remnants of the interrupted writer."""
+    target = storage_root / str(result_id)
+    try:
+        target.stat()
+    except FileNotFoundError:
+        try:
+            for staging in storage_root.glob(f".{result_id}.*.tmp"):
+                shutil.rmtree(staging)
+        except OSError as exc:
+            raise UnverifiedChangeArtifacts("暂不能清理原变化成果的制图残件") from exc
+        return None
+    except OSError as exc:
+        raise UnverifiedChangeArtifacts("暂不能读取原变化成果目录") from exc
+
+    try:
+        transition_path = target / "transition.tif"
+        with (
+            _open_classification_sources(source_paths) as sources,
+            open_transition_raster(transition_path, result.grid) as raster,
+        ):
+            for row_off, col_off, height, width in _windows(result):
+                expected = _read_transition_window(*sources, result, row_off, col_off, height, width)
+                saved = raster.read(1, window=Window(col_off, row_off, width, height))
+                if not np.array_equal(expected, saved):
+                    raise UnverifiedChangeArtifacts("已保存的转移栅格与两期识别结果不一致")
+        with _visualization(transition_path) as expected, Image.open(target / "visualization.png", formats=["PNG"]) as png:
+            if png.mode != expected.mode or png.size != expected.size or png.tobytes() != expected.tobytes():
+                raise UnverifiedChangeArtifacts("已保存的缩略图与转移栅格不一致")
+            width, height = png.size
+        legend = json.loads((target / "legend.json").read_text(encoding="utf-8"))
+        codes = sorted(code for code in _TRANSITION_COLORS if result.transition_pixel_counts[code] > 0)
+        if legend != _legend(codes):
+            raise UnverifiedChangeArtifacts("已保存的转移图例与原任务无法匹配")
+    except (OSError, ValueError, KeyError, TypeError, rasterio.errors.RasterioError) as exc:
+        raise UnverifiedChangeArtifacts("暂不能核实已保存的变化成果") from exc
+    return _artifact_metadata(result, width, height)
 
 
 def remove_change_artifacts(storage_root: str | Path, result_id: str | int) -> None:

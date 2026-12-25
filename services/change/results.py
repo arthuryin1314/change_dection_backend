@@ -10,6 +10,7 @@ from schemas.change.contracts import ChangePeriodProgress
 from schemas.change.errors import IDENTIFICATION_EXECUTION_FAILED, INVALID_CHANGE_AREA
 from schemas.change.status import FAILED, PROCESSING, SUCCEEDED
 from services.change.errors import ChangeResultError, deleted_submission, unbound_submission_error
+from services.change.recovery import is_checking
 from services.identification.artifacts import ArtifactCheck, check_artifacts
 from services.inference.errors import FAILURE_MESSAGES, inference_failure_message
 from schemas.model.classification import ordered_class_definitions
@@ -187,12 +188,6 @@ async def get_current_submission(
     db: AsyncSession, request_id: str, user_id: int,
 ) -> tuple[ChangeRequest | None, ChangeResult]:
     binding, row = await crud_results.get_request_submission(db, request_id, user_id)
-    if row is not None and row.status == PROCESSING:
-        now = datetime.now(timezone.utc)
-        if row.heartbeat_at <= now - crud_results.STALE_AFTER:
-            await expire_result(db, row, now=now)
-            await db.commit()
-            binding, row = await crud_results.get_request_submission(db, request_id, user_id, refresh=True)
     if row is None and binding is not None:
         raise unbound_submission_error(binding)
     if row is not None and row.phase == "MERGED":
@@ -206,7 +201,9 @@ def _public_failure(code: str) -> dict:
     return {"code": code, "message": inference_failure_message(code, binary=False)}
 
 
-async def _live_periods(db: AsyncSession, row: ChangeResult, *, with_artifacts: bool = False) -> dict:
+async def _live_periods(
+    db: AsyncSession, row: ChangeResult, *, with_artifacts: bool = False, show_failures: bool = True,
+) -> dict:
     submitted = {period: row.submitted_inputs.get(period, {}) for period in ("before", "after")}
     progress = await crud_jobs.get_classification_progress(
         db, row.user_id,
@@ -222,10 +219,11 @@ async def _live_periods(db: AsyncSession, row: ChangeResult, *, with_artifacts: 
             else:
                 processing = live.status == PROCESSING and live.task_status != "QUEUED"
                 data = {"status": PROCESSING if processing else "PENDING"}
-            data["task_status"] = live.task_status
+            if show_failures or live.task_status not in (FAILED, "TIMEOUT"):
+                data["task_status"] = live.task_status
             if live.task_status == "RUNNING":
                 data["execution_stage"] = live.execution_stage
-            if live.task_status in (FAILED, "TIMEOUT") and live.failure_code is not None:
+            if show_failures and live.task_status in (FAILED, "TIMEOUT") and live.failure_code is not None:
                 data["failure"] = _public_failure(live.failure_code)
             if live.record is not None and with_artifacts:
                 metadata = row.submitted_inputs.get("snapshot_metadata", {}).get(period)
@@ -247,11 +245,6 @@ async def _live_periods(db: AsyncSession, row: ChangeResult, *, with_artifacts: 
                     )
         periods[period] = data
     return periods
-
-
-async def expire_result(db: AsyncSession, row: ChangeResult, *, now: datetime) -> None:
-    periods = await _live_periods(db, row)
-    await crud_results.expire_result(db, result_id=row.id, user_id=row.user_id, now=now, period_progress=periods)
 
 
 async def snapshot_failure_periods(db: AsyncSession, row: ChangeResult, errors: dict) -> dict:
@@ -294,7 +287,7 @@ async def serialize_request(
     db: AsyncSession, row: ChangeResult, request_id: str, binding: ChangeRequest | None,
 ) -> dict:
     if row.status == PROCESSING:
-        progress = await _live_periods(db, row, with_artifacts=True)
+        progress = await _live_periods(db, row, with_artifacts=True, show_failures=False)
     else:
         stored_error = row.error_data or {}
         progress = stored_error.get("period_progress", {}) if row.status == FAILED else {}
@@ -321,7 +314,9 @@ async def serialize_request(
         fields = {key: value for key, value in data.items() if value is not None or key == "identity_sha256"}
         periods[period] = ChangePeriodProgress.model_validate(fields).model_dump(exclude_unset=True)
     data = serialize_result(row, request_id, periods)
-    if row.status == SUCCEEDED:
+    if row.status == PROCESSING:
+        data["checking"] = is_checking(row, stale=row.heartbeat_at <= datetime.now(timezone.utc) - crud_results.STALE_AFTER)
+    elif row.status == SUCCEEDED:
         await _append_snapshot_artifacts(db, row, data)
     return data
 

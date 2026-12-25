@@ -60,7 +60,10 @@ def comparison_env(inference_env, monkeypatch):
     with rasterio.open(env.source, "r+") as source:
         source.crs = "EPSG:4326"
         source.transform = from_origin(121, 32, 0.00001, 0.00001)
-    return env
+    try:
+        yield env
+    finally:
+        env.client.portal.call(change_orchestration.stop_change_orchestration)
 
 
 def test_model_delete_waits_for_active_comparison_after_failed_source_jobs_release_version(comparison_env, monkeypatch):
@@ -336,6 +339,153 @@ def test_comparison_reports_after_ready_while_before_prepares_and_then_infers(co
     result = _result(env, request_id)
     assert result["periods"]["before"]["source"] == "WAITING"
     assert result["periods"]["after"]["source"] == "CREATED"
+
+
+def test_comparison_restart_recovers_fresh_admission_and_keeps_running_job(comparison_env, monkeypatch):
+    from services.change import submissions
+
+    env = comparison_env
+    monkeypatch.setattr(submissions, "schedule_change_orchestration", lambda *_args: None)
+    request_id = str(uuid4())
+    payload = {"model_id": register(env)["model_id"], **pair(env), "request_id": request_id}
+    accepted = env.client.post(RESULTS, json=payload)
+    assert accepted.status_code == 202, accepted.text
+    result_id = accepted.json()["data"]["result_id"]
+    with env.connection.cursor() as cursor:
+        cursor.execute("SELECT id FROM inference_jobs ORDER BY id")
+        original_jobs = cursor.fetchall()
+
+    async def start():
+        await asyncio.gather(*[change_orchestration.scan_stale_changes(include_recent=True) for _ in range(2)])
+
+    runtime = ComparisonContainers()
+    runtime.release.clear()
+    worker = InferenceWorker(env.sessions, env.store, runtime, env.root / "jobs", env.root / "results")
+    with ThreadPoolExecutor(max_workers=1) as running:
+        first = running.submit(asyncio.run, worker.run_once())
+        try:
+            assert runtime.started.wait(10)
+            env.client.portal.call(start)
+            env.client.portal.call(change_orchestration.stop_change_orchestration)
+            progress = _result(env, request_id, status_code=202)
+            assert progress["result_id"] == result_id
+            assert {p["task_status"] for p in progress["periods"].values()} == {"RUNNING", "QUEUED"}
+            async def restart_and_retry():
+                _, response = await asyncio.gather(start(), asyncio.to_thread(
+                    env.client.post, f"{RESULTS}/{request_id}/retry", json={"request_id": str(uuid4())},
+                ))
+                return response
+
+            rejected = env.client.portal.call(restart_and_retry)
+            assert rejected.status_code == 409, rejected.text
+            assert rejected.json()["data"]["error_code"] == "CHANGE_RESULT_NOT_RETRYABLE"
+        finally:
+            runtime.release.set()
+        assert first.result(timeout=10)
+    assert asyncio.run(worker.run_once())
+    assert _result(env, request_id)["result_id"] == result_id
+    with env.connection.cursor() as cursor:
+        cursor.execute("SELECT id FROM inference_jobs ORDER BY id")
+        assert cursor.fetchall() == original_jobs
+        cursor.execute("SELECT count(*) FROM change_results WHERE status = 'SUCCEEDED'")
+        assert cursor.fetchone() == (1,)
+
+
+def test_comparison_restart_associates_saved_files_when_publication_was_unconfirmed(comparison_env, monkeypatch):
+    from sqlalchemy.exc import TimeoutError as DatabaseTimeout
+
+    env = comparison_env
+    failed_publication_attempts = Event()
+    attempts = []
+
+    async def unavailable_database(*args, **kwargs):
+        attempts.append(None)
+        if len(attempts) == 1:
+            raise ConnectionError("隔离测试连接中断")
+        failed_publication_attempts.set()
+        raise DatabaseTimeout("隔离测试连接池暂不可用")
+
+    worker = InferenceWorker(env.sessions, env.store, ComparisonContainers(), env.root / "jobs", env.root / "results")
+    payload = {"model_id": register(env)["model_id"], **pair(env), "request_id": str(uuid4())}
+    request_id = payload["request_id"]
+    with monkeypatch.context() as interrupted:
+        interrupted.setattr(change_orchestration.change_crud, "mark_succeeded", unavailable_database)
+        interrupted.setattr(change_orchestration, "STALE_SCAN_INTERVAL_SECONDS", 0.01)
+        accepted = env.client.post(RESULTS, json=payload)
+        assert accepted.status_code == 202, accepted.text
+        result_id = accepted.json()["data"]["result_id"]
+        assert asyncio.run(worker.run_once())
+        assert asyncio.run(worker.run_once())
+        assert failed_publication_attempts.wait(10)
+        env.client.portal.call(change_orchestration.stop_change_orchestration)
+
+    generated = env.root / "artifacts" / str(result_id)
+    paths = tuple(generated / name for name in ("transition.tif", "visualization.png", "legend.json"))
+    before = [(path.stat().st_mtime_ns, path.read_bytes()) for path in paths]
+    checked = _result(env, request_id, status_code=202)
+    assert checked["phase"] == "GENERATING_ARTIFACTS"
+
+    async def start():
+        await change_orchestration.scan_stale_changes(include_recent=True)
+
+    env.client.portal.call(start)
+    assert _result(env, request_id)["result_id"] == result_id
+    assert [(path.stat().st_mtime_ns, path.read_bytes()) for path in paths] == before
+    with env.connection.cursor() as cursor:
+        cursor.execute("SELECT count(*) FROM inference_jobs")
+        assert cursor.fetchone() == (2,)
+
+
+def test_comparison_keeps_stale_progress_until_original_execution_resources_can_be_verified(comparison_env, monkeypatch):
+    env = comparison_env
+    monkeypatch.setattr(change_orchestration, "STALE_SCAN_INTERVAL_SECONDS", 0.05)
+    request_id = str(uuid4())
+    payload = {"model_id": register(env)["model_id"], **pair(env), "request_id": request_id}
+    accepted = env.client.post(RESULTS, json=payload)
+    assert accepted.status_code == 202, accepted.text
+
+    def wait_for_processing(*, phase, checking):
+        deadline = time.monotonic() + 8
+        while True:
+            current = _result(env, request_id, status_code=202)
+            if (current["phase"], current["checking"]) == (phase, checking):
+                return current
+            assert time.monotonic() < deadline, current
+            time.sleep(0.05)
+
+    runtime = ComparisonContainers()
+    runtime.release.clear()
+    worker = InferenceWorker(env.sessions, env.store, runtime, env.root / "jobs", env.root / "results")
+    with ThreadPoolExecutor(max_workers=1) as running:
+        first = running.submit(asyncio.run, worker.run_once())
+        try:
+            assert runtime.started.wait(10)
+            wait_for_processing(phase="ENSURING_BEFORE", checking=False)
+            env.client.portal.call(change_orchestration.stop_change_orchestration)
+            with env.connection.cursor() as cursor:
+                cursor.execute("SELECT id, gpu_devices FROM inference_jobs WHERE status='RUNNING'")
+                job_id, devices = cursor.fetchone()
+                cursor.execute("UPDATE inference_jobs SET gpu_devices='[]' WHERE id=%s", (job_id,))
+                cursor.execute("UPDATE change_results SET heartbeat_at=NOW() - INTERVAL '3 minutes' WHERE request_id=%s", (request_id,))
+            previous = _result(env, request_id, status_code=202)
+            env.client.portal.call(change_orchestration.scan_stale_changes)
+            pending = wait_for_processing(phase="ENSURING_BEFORE", checking=True)
+            assert pending["heartbeat_at"] == previous["heartbeat_at"]
+            assert pending["periods"] == previous["periods"]
+            retry = env.client.post(f"{RESULTS}/{request_id}/retry", json={"request_id": str(uuid4())})
+            assert retry.status_code == 409, retry.text
+            with env.connection.cursor() as cursor:
+                from psycopg2.extras import Json
+
+                cursor.execute("UPDATE inference_jobs SET gpu_devices=%s WHERE id=%s", (Json(devices), job_id))
+            verified = wait_for_processing(phase="ENSURING_BEFORE", checking=False)
+            assert verified["heartbeat_at"] == previous["heartbeat_at"]
+            assert verified["periods"] == previous["periods"]
+        finally:
+            runtime.release.set()
+        assert first.result(timeout=10)
+    assert asyncio.run(worker.run_once())
+    assert _result(env, request_id)["result_id"] == accepted.json()["data"]["result_id"]
 
 
 @pytest.mark.parametrize(("code", "status", "message"), [
@@ -758,9 +908,7 @@ def test_comparison_rollback_does_not_bind_request_to_old_production_version(com
 
 
 @pytest.mark.parametrize("change", [None, "image", "version", "missing", "cleanup"])
-def test_comparison_can_resubmit_original_inputs_after_the_in_flight_candidate_expires(comparison_env, monkeypatch, change):
-    from sqlalchemy import text
-
+def test_comparison_can_resubmit_original_inputs_after_the_in_flight_candidate_fails(comparison_env, monkeypatch, change):
     from crud.change import results as crud_results
     from services.change import submissions
 
@@ -775,26 +923,19 @@ def test_comparison_can_resubmit_original_inputs_after_the_in_flight_candidate_e
         cursor.execute("UPDATE change_results SET heartbeat_at=NOW() - INTERVAL '3 minutes' WHERE request_id=%s", (first_id,))
 
     get_processing_result = crud_results.get_processing_result
-    expire_result = crud_results.expire_result
-
-    async def expire_with_lock_timeout(db, **kwargs):
-        await db.execute(text("SET LOCAL lock_timeout = '5s'"))
-        return await expire_result(db, **kwargs)
-
-    async def expire_before_lookup(*args):
-        expired = await asyncio.to_thread(env.client.get, f"{RESULTS}/{first_id}")
-        assert expired.status_code == 409, expired.text
-        data = expired.json()["data"]
-        assert data["error_code"] == "CHANGE_RESULT_INTERRUPTED"
-        for period, progress in data["periods"].items():
-            assert (progress["source"], progress["status"], progress["task_status"]) == ("CREATED", "PENDING", "QUEUED")
-            assert progress["result_source"]["image"]["id"] == payload[f"{period}_image_id"]
+    async def fail_before_lookup(*args):
+        # The comparison independently reaches a confirmed terminal state
+        # before the competing submission can attach its request number.
+        with env.connection.cursor() as cursor:
+            cursor.execute(
+                "UPDATE change_results SET status='FAILED', phase='FAILED', completed_at=NOW() WHERE request_id=%s",
+                (first_id,),
+            )
         return await get_processing_result(*args)
 
     request = {**payload, "request_id": second_id}
     with monkeypatch.context() as racing:
-        racing.setattr(crud_results, "expire_result", expire_with_lock_timeout)
-        racing.setattr(crud_results, "get_processing_result", expire_before_lookup)
+        racing.setattr(crud_results, "get_processing_result", fail_before_lookup)
         second = env.client.post(RESULTS, json=request)
     checked = env.client.get(f"{RESULTS}/{second_id}")
     for response in (second, checked):
