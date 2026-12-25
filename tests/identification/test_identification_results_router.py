@@ -4,7 +4,10 @@ import io
 import os
 import threading
 from datetime import datetime, timezone
+from functools import partial
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from time import monotonic, sleep
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 from zipfile import ZipFile
@@ -34,6 +37,7 @@ from services.identification import raster, results, vector_export
 from schemas.identification.status import PROCESSING, SUCCEEDED
 from services.identification.identity import ResultIdentity
 from schemas.model.classification import inference_parameters
+from utils.gis.classification_result_lock import classification_raster_read_lock
 from utils.gis.classification_storage import RasterGrid, write_classification_result
 from utils.security.get_user_by_token import get_current_user
 from utils.gis import classification_area
@@ -99,6 +103,40 @@ def test_vector_export_internal_failure_keeps_saved_result_and_trace(tmp_path, m
     assert response.json()["data"]["status"] == SUCCEEDED
     assert response.json()["data"]["trace_id"] in caplog.text
     assert "private export directory" not in response.text
+
+
+def test_vector_polygonization_runs_outside_the_web_process(tmp_path, monkeypatch):
+    client, _ = _make_client()
+    row = _stored_result(tmp_path)
+    monkeypatch.setattr(crud_results, "get_succeeded_history_by_id", AsyncMock(return_value=row))
+    monkeypatch.setattr(raster, "TemporaryDirectory", partial(TemporaryDirectory, dir=tmp_path))
+
+    def reject_web_polygonization(*_args):
+        raise AssertionError("carrying out polygonization in the Web process")
+
+    monkeypatch.setattr(vector_export, "raster_polygons", reject_web_polygonization)
+    response = client.get("/api/identification-results/result-1/vector?format=gpkg")
+
+    assert response.status_code == 200, response.text
+    assert not list(tmp_path.glob("identification-vector-*"))
+    path = tmp_path / "download.gpkg"
+    path.write_bytes(response.content)
+    with fiona.open(path) as layer:
+        assert {feature.properties["class_name"] for feature in layer} == {"其他／背景", "水系"}
+
+
+def test_vector_reports_invalid_raster_and_cleans_up_download_directory(tmp_path, monkeypatch):
+    client, _ = _make_client()
+    row = _stored_result(tmp_path)
+    Path(row.classes_path).write_bytes(b"unreadable raster")
+    monkeypatch.setattr(crud_results, "get_succeeded_history_by_id", AsyncMock(return_value=row))
+    monkeypatch.setattr(raster, "TemporaryDirectory", partial(TemporaryDirectory, dir=tmp_path))
+
+    response = client.get("/api/identification-results/result-1/vector?format=gpkg")
+
+    assert response.status_code == 422, response.text
+    assert response.json()["detail"]["data"]["error_code"] == "ARTIFACT_UNAVAILABLE"
+    assert not list(tmp_path.glob("identification-vector-*"))
 
 
 def test_saved_identification_failure_uses_plain_language_and_keeps_failure_code(tmp_path, monkeypatch):
@@ -807,6 +845,20 @@ def test_render_rejects_failed_or_unready_result(tmp_path):
 
     assert response.status_code == 409
 
+def _hold_vector_export_in_worker(classes_path, valid_mask_path, directory, file_format):
+    with classification_raster_read_lock(classes_path, valid_mask_path):
+        signal = classes_path.parent / "export_started"
+        release = signal.with_name("export_release")
+        pending_signal = signal.with_suffix(".tmp")
+        pending_signal.write_text(str(os.getpid()), encoding="utf-8")
+        pending_signal.replace(signal)
+        deadline = monotonic() + 10
+        while not release.exists():
+            assert monotonic() < deadline, "vector export was not released"
+            sleep(0.01)
+        return vector_export._export_identification_vector(classes_path, valid_mask_path, directory, file_format)
+
+
 def test_existing_maps_render_while_area_and_vector_export_keep_reading(tmp_path):
     rows = {period: _stored_result(tmp_path / period) for period in ("before", "after")}
     for period, row in rows.items():
@@ -814,20 +866,20 @@ def test_existing_maps_render_while_area_and_vector_export_keep_reading(tmp_path
         row.area_status = "NOT_COMPUTED"
         row.class_area_m2 = None
     area_reading = threading.Event()
-    export_reading = threading.Event()
     release = threading.Event()
+    export_signal = Path(rows["before"].classes_path).parent / "export_started"
+    export_release = export_signal.with_name("export_release")
     original_scan = classification_area._summarize_classification_area_m2_unlocked
-    original_polygons = vector_export.raster_polygons
 
     def hold_area_scan(*args, **kwargs):
         area_reading.set()
         assert release.wait(10), "area scan was not released"
         return original_scan(*args, **kwargs)
 
-    def hold_export(*args, **kwargs):
-        export_reading.set()
-        assert release.wait(10), "vector export was not released"
-        yield from original_polygons(*args, **kwargs)
+    async def wait_for_export():
+        while not export_signal.exists():
+            await asyncio.sleep(0.01)
+        assert int(export_signal.read_text(encoding="utf-8")) != os.getpid()
 
     async def lookup(db, result_id, user_id):
         return rows[result_id]
@@ -849,14 +901,14 @@ def test_existing_maps_render_while_area_and_vector_export_keep_reading(tmp_path
             crud_results, "mark_area_succeeded", new=save,
         ), patch.object(
             classification_area, "_summarize_classification_area_m2_unlocked", new=hold_area_scan,
-        ), patch.object(vector_export, "raster_polygons", new=hold_export):
+        ), patch.object(vector_export, "_export_identification_vector", new=_hold_vector_export_in_worker):
             async with AsyncClient(transport=ASGITransport(app=client.app, raise_app_exceptions=False), base_url="http://test") as http:
                 params = {"bbox": "110,29.99,110.02,30", "width": 2, "height": 1, "classes": [0, 1]}
                 area = asyncio.create_task(http.post("/api/identification-results/before/areas", params={"identity_sha256": "c" * 64}))
                 export = asyncio.create_task(http.get("/api/identification-results/before/vector?format=gpkg"))
                 try:
                     assert await asyncio.to_thread(area_reading.wait, 2)
-                    assert await asyncio.to_thread(export_reading.wait, 2)
+                    await asyncio.wait_for(wait_for_export(), timeout=6)
                     before, after = await asyncio.wait_for(asyncio.gather(
                         http.get("/api/identification-results/before/render", params=params),
                         http.get("/api/identification-results/after/render", params=params),
@@ -866,6 +918,7 @@ def test_existing_maps_render_while_area_and_vector_export_keep_reading(tmp_path
                         assert np.asarray(Image.open(io.BytesIO(response.content)))[:, :, 3].any()
                     assert not area.done() and not export.done()
                     release.set()
+                    export_release.touch()
                     assert (await area).status_code == 200
                     assert (await export).status_code == 200
                     history = await http.get("/api/identification-results/before/render", params=params)
@@ -876,6 +929,7 @@ def test_existing_maps_render_while_area_and_vector_export_keep_reading(tmp_path
                     assert reused.content == history.content == before.content
                 finally:
                     release.set()
+                    export_release.touch()
                     await asyncio.gather(area, export)
 
     asyncio.run(run())

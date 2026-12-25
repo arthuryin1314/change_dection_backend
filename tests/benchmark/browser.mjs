@@ -16,6 +16,23 @@ export async function openSession(browser) {
   return { context, page: await context.newPage() }
 }
 
+export async function probeBrowserClock(page, runId) {
+  const exchanges = await page.evaluate(async expected => {
+    const now = () => performance.timeOrigin + performance.now()
+    const samples = []
+    for (let round = 0; round < 5; round++) {
+      const browserSentEpochMs = now()
+      const response = await fetch('/api/__a1/clock', { cache: 'no-store', redirect: 'error' })
+      const browserReceivedEpochMs = now()
+      const data = await response.json()
+      if (!response.ok || data.runId !== expected) throw new Error('Wrong isolated backend')
+      samples.push({ browserSentEpochMs, browserReceivedEpochMs, ...data })
+    }
+    return samples
+  }, runId)
+  return estimateClock(exchanges)
+}
+
 export function estimateClock(exchanges) {
   const elapsed = (start, end) => Math.round((end - start) * 1000) / 1000
   const samples = exchanges.map(sample => {

@@ -1,3 +1,5 @@
+from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
 from pathlib import Path
 
 import rasterio
@@ -19,6 +21,14 @@ class InvalidIdentificationRasterError(ValueError):
 
 
 def export_identification_vector(
+    classes_path: Path, valid_mask_path: Path, directory: Path, file_format: VectorFormat,
+) -> Path:
+    # GDAL polygonization can hold the GIL. Spawn without inheriting the Web process's open GDAL state.
+    with ProcessPoolExecutor(max_workers=1, mp_context=get_context("spawn")) as process:
+        return process.submit(_export_identification_vector, classes_path, valid_mask_path, directory, file_format).result()
+
+
+def _export_identification_vector(
     classes_path: Path, valid_mask_path: Path, directory: Path, file_format: VectorFormat,
 ) -> Path:
     with classification_raster_read_lock(classes_path, valid_mask_path), bounded_gdal_cache():

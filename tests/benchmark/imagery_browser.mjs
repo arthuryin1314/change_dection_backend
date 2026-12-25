@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { setTimeout as delay } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
-import { estimateClock, loadPlaywright, openSession } from './browser.mjs'
+import { estimateClock, loadPlaywright, openSession, probeBrowserClock } from './browser.mjs'
 import { measuredClick, observeClassificationDraws, paintedClassification, paintedEpoch } from './business/page_timing.mjs'
 import { fillLogin, loginCatalogReady, selectChangeInputs } from './business/pages.mjs'
 import { clickTiming } from './business/comparison_result.mjs'
@@ -96,20 +96,7 @@ async function login(browser, account, sessionNumber = 1) {
   assert.equal(data.userInfo.id, account.id)
   const token = data.token
   await loginCatalogReady(page, origin, account)
-  const exchanges = await page.evaluate(async runId => {
-    const now = () => performance.timeOrigin + performance.now()
-    const samples = []
-    for (let round = 0; round < 5; round++) {
-      const browserSentEpochMs = now()
-      const response = await fetch('/api/__a1/clock', { cache: 'no-store', redirect: 'error' })
-      const browserReceivedEpochMs = now()
-      const data = await response.json()
-      if (!response.ok || data.runId !== runId) throw new Error('Wrong isolated backend')
-      samples.push({ browserSentEpochMs, browserReceivedEpochMs, ...data })
-    }
-    return samples
-  }, fixture.runId)
-  const clock = estimateClock(exchanges)
+  const clock = await probeBrowserClock(page, fixture.runId)
   assert.ok(clock.best !== null)
   report.clocks[`${account.alias}-${sessionNumber}`] = clock
   session.probeProgress = request => page.evaluate(async ({ request, token }) => {

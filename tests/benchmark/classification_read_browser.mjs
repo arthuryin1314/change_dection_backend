@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-import { estimateClock, loadPlaywright, openSession } from './browser.mjs'
+import { loadPlaywright, openSession, probeBrowserClock } from './browser.mjs'
 import { measuredClick, observeClassificationDraws, paintedClassification, paintedEpoch } from './business/page_timing.mjs'
 import { fillLogin, limit, loginCatalogReady } from './business/pages.mjs'
 
@@ -38,9 +38,11 @@ const exportPath = `${resultPath(writer.beforeResult)}/vector`
 const areaPath = `${resultPath(writer.beforeResult)}/areas`
 const beforePath = `${resultPath(reader.beforeResult)}/render`
 const afterPath = `${resultPath(reader.afterResult)}/render`
-const paths = new Set([exportPath, areaPath, beforePath, afterPath,
-  `/api/change-results/history/${reader.historyResultId}`,
-  `/api/identification-results/history/${reader.afterResult}`])
+const comparisonList = '/api/change-results/history/unified'
+const identificationList = '/api/identification-results/history'
+const afterDetail = `${identificationList}/${reader.afterResult}`
+const paths = new Set([exportPath, areaPath, beforePath, afterPath, comparisonList, identificationList,
+  `/api/change-results/history/${reader.historyResultId}`, afterDetail])
 
 function recordError(subject, error) {
   report.failures.push({
@@ -107,25 +109,6 @@ async function authenticate(browser, account, otherAccount, role) {
   return { page, requests, token: data.token }
 }
 
-async function verifyBrowserClock(page) {
-  const exchanges = await page.evaluate(async expected => {
-    const now = () => performance.timeOrigin + performance.now()
-    const samples = []
-    for (let count = 0; count < 5; count++) {
-      const browserSentEpochMs = now()
-      const response = await fetch('/api/__a1/clock', { cache: 'no-store', redirect: 'error' })
-      const browserReceivedEpochMs = now()
-      const data = await response.json()
-      if (!response.ok || data.runId !== expected) throw new Error('Wrong isolated backend')
-      samples.push({ browserSentEpochMs, browserReceivedEpochMs, ...data })
-    }
-    return samples
-  }, runId)
-  const { best } = estimateClock(exchanges)
-  assert.ok(best !== null, 'No valid browser/server clock sample')
-  return best
-}
-
 async function openDetail(page, title, expected) {
   const clicked = await measuredClick(historyCard(page, title), page)
   await page.waitForURL(url => url.searchParams.get('resultId') === String(expected))
@@ -143,15 +126,27 @@ async function measure(session, phase, round, series, previous = null) {
   try {
     const comparison = series !== 'identification-after'
     const path = comparison ? beforePath : afterPath
+    let detailReceipt
     if (cached) {
       assert.ok(previous?.draw, 'Comparison map was not ready for cache switch')
       await button(page, '转移主图').click()
       await paintedEpoch(page)
     } else {
+      const title = comparison ? `${reader.beforeImageName} → ${reader.afterImageName}` : reader.afterImageName
+      const listPath = comparison ? comparisonList : identificationList
       await page.goto(origin + (comparison ? comparisonHistory : identificationHistory), { waitUntil: 'domcontentloaded' })
-      sample.clickedEpochMs = comparison
-        ? await openDetail(page, `${reader.beforeImageName} → ${reader.afterImageName}`, reader.historyResultId)
-        : await openDetail(page, reader.afterImageName, reader.afterResult)
+      await historyCard(page, title).waitFor()
+      sample.historyList = await page.evaluate(() => ({
+        navigationEpochMs: performance.timeOrigin,
+        readyEpochMs: performance.timeOrigin + performance.now(),
+      }))
+      sample.historyList.elapsedMs = sample.historyList.readyEpochMs - sample.historyList.navigationEpochMs
+      sample.historyList.requestId = requests.slice(start).find(row => row.path === listPath)?.id
+      if (!comparison) {
+        detailReceipt = page.waitForResponse(response => new URL(response.url()).pathname === afterDetail)
+        void detailReceipt.catch(() => null)
+      }
+      sample.clickedEpochMs = await openDetail(page, title, comparison ? reader.historyResultId : reader.afterResult)
     }
     if (comparison) {
       step = 'select-classification'
@@ -182,6 +177,19 @@ async function measure(session, phase, round, series, previous = null) {
         waitForFirstByteMs: render.firstByteEpochMs - render.sentEpochMs,
         finishedToDrawMs: sample.draw.drawnEpochMs - render.finishedEpochMs,
       }
+      step = 'verify-render-parameters'
+      let grid = { bounds: reader.classificationBounds, crs: reader.classificationCrs }
+      if (!comparison) {
+        const response = await detailReceipt
+        const { data } = await response.json()
+        assert.ok(response.ok() && data.result_id === reader.afterResult && data.render_grid,
+          'Unexpected identification history detail')
+        grid = data.render_grid
+      }
+      sample.expectedGrid = { bounds: grid.bounds, crs: grid.crs }
+      assert.deepEqual(render.parameters.bbox?.split(',').map(Number), grid.bounds)
+      assert.equal(render.parameters.srs, grid.crs)
+      assert.deepEqual(render.parameters.classes, ['0', '1', '2', '3', '4', '5'])
     }
     if (sample.elapsedMs > 2000) report.failures.push({ phase, round, series, reason: 'first_paint_over_2s', elapsedMs: sample.elapsedMs })
     console.log(`#68 ${phase}/${round}/${series} ${Math.round(sample.elapsedMs)} ms`)
@@ -235,6 +243,22 @@ async function verifyOverlap() {
   const vector = stage(report.requests.find(row => row.role === 'export' && row.path === exportPath)?.id, 'identification_vector')
   const area = stage(report.requests.find(row => row.role === 'areas' && row.path === areaPath)?.id, 'classification_area_scan')
   report.serverWork = { vector, area, vectorAndAreaMs: vector && area ? overlap(vector, area) : 0 }
+  const firstList = report.samples.find(sample => sample.phase === 'interference')?.historyList
+  const firstRequest = report.requests.find(row => row.id === firstList?.requestId)
+  report.firstReaderRequest = null
+  if (firstRequest?.firstByteEpochMs !== undefined && firstRequest.sentEpochMs !== undefined) {
+    const waitForFirstByteMs = firstRequest.firstByteEpochMs - firstRequest.sentEpochMs
+    report.firstReaderRequest = {
+      requestId: firstRequest.id,
+      status: firstRequest.status,
+      sentAfterExportClickMs: firstRequest.sentEpochMs - report.exportClickedEpochMs,
+      waitForFirstByteMs,
+      firstByteWithin2s: waitForFirstByteMs <= 2000,
+      listReadyMs: firstList.elapsedMs,
+      idleListReadyMs: report.samples.find(sample => sample.phase === 'idle')?.historyList?.elapsedMs,
+      firstByteBeforeExportFinished: vector ? firstRequest.firstByteEpochMs + report.clock.offsetMs < vector.end : null,
+    }
+  }
   if (!(report.serverWork.vectorAndAreaMs > 0)) report.failures.push({ reason: 'vector_and_area_did_not_overlap' })
   for (const sample of report.samples.filter(sample => sample.phase === 'interference' && sample.draw && !sample.failed)) {
     const offset = report.clock.offsetMs
@@ -294,7 +318,9 @@ try {
   const downloadSession = await authenticate(browser, writer, reader, 'export')
   const areasSession = await authenticate(browser, writer, reader, 'areas')
   const viewSession = await authenticate(browser, reader, writer, 'reader')
-  report.clock = await verifyBrowserClock(viewSession.page)
+  const { best } = await probeBrowserClock(viewSession.page, runId)
+  assert.ok(best !== null, 'No valid browser/server clock sample')
+  report.clock = best
   await downloadSession.page.goto(origin + identificationHistory)
   const writerPreview = downloadSession.page.waitForResponse(response => {
     const url = new URL(response.url())
@@ -315,7 +341,8 @@ try {
     const url = new URL(request.url())
     return url.origin === origin && url.pathname === exportPath && url.searchParams.get('format') === 'gpkg'
   })
-  const [exportRequest] = await Promise.all([started, button(page, '导出矢量').click()])
+  const [exportRequest, clicked] = await Promise.all([started, measuredClick(button(page, '导出矢量'), page)])
+  report.exportClickedEpochMs = clicked
   const [areaCheck, exportCheck, readerCheck] = await Promise.allSettled([
     queryAreas(areasSession),
     (async () => {
