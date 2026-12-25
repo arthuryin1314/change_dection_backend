@@ -1,0 +1,1778 @@
+{
+  "browser": "159.0.8154.113",
+  "timings": [
+    {
+      "phase": "idle-compare-0",
+      "who": "u002",
+      "click": 1798206578759.3,
+      "tab": 1798206578870.1,
+      "draw": {
+        "path": "/api/identification-results/f1b464c62989419394832d5d511f6273/render",
+        "drawnEpochMs": 1798206579924.7,
+        "canvasPixel": {
+          "x": 156,
+          "y": 224,
+          "rgba": [
+            0,
+            255,
+            0,
+            171
+          ]
+        },
+        "readyEpochMs": 1798206579947.2
+      },
+      "elapsed": 1187.9,
+      "renderParams": {
+        "bbox": [
+          "40591232.5,3542627.5,40612373.5,3565276.5"
+        ],
+        "width": [
+          "1493"
+        ],
+        "height": [
+          "1600"
+        ],
+        "srs": [
+          "EPSG:4528"
+        ],
+        "classes": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      },
+      "networkMs": 1081.337,
+      "ttfbMs": 1052.263,
+      "finishedToDrawMs": 16.937
+    },
+    {
+      "phase": "idle-after-0",
+      "who": "u002",
+      "click": 1798206581150.2998,
+      "tab": 1798206581150.2998,
+      "draw": {
+        "path": "/api/identification-results/74b28231f50344a4848f42bbd9fede32/render",
+        "drawnEpochMs": 1798206582213.7998,
+        "canvasPixel": {
+          "x": 363,
+          "y": 189,
+          "rgba": [
+            0,
+            0,
+            255,
+            140
+          ]
+        },
+        "readyEpochMs": 1798206582227.5
+      },
+      "elapsed": 1077.2,
+      "renderParams": {
+        "bbox": [
+          "13465819.102856696,3763497.0752252922,13491015.605360713,3790584.2922653747"
+        ],
+        "width": [
+          "577"
+        ],
+        "height": [
+          "620"
+        ],
+        "srs": [
+          "EPSG:3857"
+        ],
+        "classes": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      },
+      "networkMs": 949.326,
+      "ttfbMs": 946.366,
+      "finishedToDrawMs": 6.096
+    },
+    {
+      "phase": "idle-compare-1",
+      "who": "u002",
+      "click": 1798206582529.9001,
+      "tab": 1798206582585.4001,
+      "draw": {
+        "path": "/api/identification-results/f1b464c62989419394832d5d511f6273/render",
+        "drawnEpochMs": 1798206583521.4001,
+        "canvasPixel": {
+          "x": 156,
+          "y": 224,
+          "rgba": [
+            0,
+            255,
+            0,
+            171
+          ]
+        },
+        "readyEpochMs": 1798206583527.8
+      },
+      "elapsed": 997.9,
+      "renderParams": {
+        "bbox": [
+          "40591232.5,3542627.5,40612373.5,3565276.5"
+        ],
+        "width": [
+          "1493"
+        ],
+        "height": [
+          "1600"
+        ],
+        "srs": [
+          "EPSG:4528"
+        ],
+        "classes": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      },
+      "networkMs": 945.033,
+      "ttfbMs": 935.478,
+      "finishedToDrawMs": 20.12
+    },
+    {
+      "phase": "idle-after-1",
+      "who": "u002",
+      "click": 1798206584630.5,
+      "tab": 1798206584630.5,
+      "draw": {
+        "path": "/api/identification-results/74b28231f50344a4848f42bbd9fede32/render",
+        "drawnEpochMs": 1798206585573.5,
+        "canvasPixel": {
+          "x": 363,
+          "y": 189,
+          "rgba": [
+            0,
+            0,
+            255,
+            140
+          ]
+        },
+        "readyEpochMs": 1798206585588
+      },
+      "elapsed": 957.5,
+      "renderParams": {
+        "bbox": [
+          "13465819.102856696,3763497.0752252922,13491015.605360713,3790584.2922653747"
+        ],
+        "width": [
+          "577"
+        ],
+        "height": [
+          "620"
+        ],
+        "srs": [
+          "EPSG:3857"
+        ],
+        "classes": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      },
+      "networkMs": 881.115,
+      "ttfbMs": 878.795,
+      "finishedToDrawMs": 8.033
+    },
+    {
+      "phase": "idle-compare-2",
+      "who": "u002",
+      "click": 1798206585915.3,
+      "tab": 1798206585970.9001,
+      "draw": {
+        "path": "/api/identification-results/f1b464c62989419394832d5d511f6273/render",
+        "drawnEpochMs": 1798206586861.8,
+        "canvasPixel": {
+          "x": 156,
+          "y": 224,
+          "rgba": [
+            0,
+            255,
+            0,
+            171
+          ]
+        },
+        "readyEpochMs": 1798206586868.1
+      },
+      "elapsed": 952.8,
+      "renderParams": {
+        "bbox": [
+          "40591232.5,3542627.5,40612373.5,3565276.5"
+        ],
+        "width": [
+          "1493"
+        ],
+        "height": [
+          "1600"
+        ],
+        "srs": [
+          "EPSG:4528"
+        ],
+        "classes": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      },
+      "networkMs": 898.631,
+      "ttfbMs": 890.23,
+      "finishedToDrawMs": 22.315
+    },
+    {
+      "phase": "idle-after-2",
+      "who": "u002",
+      "click": 1798206588036.2002,
+      "tab": 1798206588036.2002,
+      "draw": {
+        "path": "/api/identification-results/74b28231f50344a4848f42bbd9fede32/render",
+        "drawnEpochMs": 1798206588968.8,
+        "canvasPixel": {
+          "x": 363,
+          "y": 189,
+          "rgba": [
+            0,
+            0,
+            255,
+            140
+          ]
+        },
+        "readyEpochMs": 1798206588983.4001
+      },
+      "elapsed": 947.2,
+      "renderParams": {
+        "bbox": [
+          "13465819.102856696,3763497.0752252922,13491015.605360713,3790584.2922653747"
+        ],
+        "width": [
+          "577"
+        ],
+        "height": [
+          "620"
+        ],
+        "srs": [
+          "EPSG:3857"
+        ],
+        "classes": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      },
+      "networkMs": 868.107,
+      "ttfbMs": 865.607,
+      "finishedToDrawMs": 8.19
+    },
+    {
+      "phase": "matrix-compare-0",
+      "who": "u002",
+      "click": 1798206599203.5999,
+      "tab": 1798206599291,
+      "draw": {
+        "path": "/api/identification-results/f1b464c62989419394832d5d511f6273/render",
+        "drawnEpochMs": 1798206600274.2,
+        "canvasPixel": {
+          "x": 156,
+          "y": 224,
+          "rgba": [
+            0,
+            255,
+            0,
+            171
+          ]
+        },
+        "readyEpochMs": 1798206600281
+      },
+      "elapsed": 1077.4,
+      "renderParams": {
+        "bbox": [
+          "40591232.5,3542627.5,40612373.5,3565276.5"
+        ],
+        "width": [
+          "1493"
+        ],
+        "height": [
+          "1600"
+        ],
+        "srs": [
+          "EPSG:4528"
+        ],
+        "classes": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      },
+      "networkMs": 1004.082,
+      "ttfbMs": 987.736,
+      "finishedToDrawMs": 21.842
+    },
+    {
+      "phase": "matrix-after-0",
+      "who": "u002",
+      "click": 1798206601463.5999,
+      "tab": 1798206601463.5999,
+      "draw": {
+        "path": "/api/identification-results/74b28231f50344a4848f42bbd9fede32/render",
+        "drawnEpochMs": 1798206602486.2998,
+        "canvasPixel": {
+          "x": 363,
+          "y": 189,
+          "rgba": [
+            0,
+            0,
+            255,
+            140
+          ]
+        },
+        "readyEpochMs": 1798206602500.5999
+      },
+      "elapsed": 1037,
+      "renderParams": {
+        "bbox": [
+          "13465819.102856696,3763497.0752252922,13491015.605360713,3790584.2922653747"
+        ],
+        "width": [
+          "577"
+        ],
+        "height": [
+          "620"
+        ],
+        "srs": [
+          "EPSG:3857"
+        ],
+        "classes": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      },
+      "networkMs": 949.676,
+      "ttfbMs": 946.603,
+      "finishedToDrawMs": 6.676
+    },
+    {
+      "phase": "matrix-compare-1",
+      "who": "u002",
+      "click": 1798206602849.0999,
+      "tab": 1798206602913.7,
+      "draw": {
+        "path": "/api/identification-results/f1b464c62989419394832d5d511f6273/render",
+        "drawnEpochMs": 1798206603931.5999,
+        "canvasPixel": {
+          "x": 156,
+          "y": 224,
+          "rgba": [
+            0,
+            255,
+            0,
+            171
+          ]
+        },
+        "readyEpochMs": 1798206603946.3
+      },
+      "elapsed": 1097.2,
+      "renderParams": {
+        "bbox": [
+          "40591232.5,3542627.5,40612373.5,3565276.5"
+        ],
+        "width": [
+          "1493"
+        ],
+        "height": [
+          "1600"
+        ],
+        "srs": [
+          "EPSG:4528"
+        ],
+        "classes": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      },
+      "networkMs": 1027.831,
+      "ttfbMs": 1016.514,
+      "finishedToDrawMs": 21.21
+    },
+    {
+      "phase": "matrix-after-1",
+      "who": "u002",
+      "click": 1798206605139.5,
+      "tab": 1798206605139.5,
+      "draw": {
+        "path": "/api/identification-results/74b28231f50344a4848f42bbd9fede32/render",
+        "drawnEpochMs": 1798206606166.8,
+        "canvasPixel": {
+          "x": 363,
+          "y": 189,
+          "rgba": [
+            0,
+            0,
+            255,
+            140
+          ]
+        },
+        "readyEpochMs": 1798206606181.3
+      },
+      "elapsed": 1041.8,
+      "renderParams": {
+        "bbox": [
+          "13465819.102856696,3763497.0752252922,13491015.605360713,3790584.2922653747"
+        ],
+        "width": [
+          "577"
+        ],
+        "height": [
+          "620"
+        ],
+        "srs": [
+          "EPSG:3857"
+        ],
+        "classes": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      },
+      "networkMs": 955.266,
+      "ttfbMs": 952.381,
+      "finishedToDrawMs": 7.525
+    },
+    {
+      "phase": "matrix-compare-2",
+      "who": "u002",
+      "click": 1798206606540.4001,
+      "tab": 1798206606609.4001,
+      "draw": {
+        "path": "/api/identification-results/f1b464c62989419394832d5d511f6273/render",
+        "drawnEpochMs": 1798206607598.6,
+        "canvasPixel": {
+          "x": 156,
+          "y": 224,
+          "rgba": [
+            0,
+            255,
+            0,
+            171
+          ]
+        },
+        "readyEpochMs": 1798206607606.5
+      },
+      "elapsed": 1066.1,
+      "renderParams": {
+        "bbox": [
+          "40591232.5,3542627.5,40612373.5,3565276.5"
+        ],
+        "width": [
+          "1493"
+        ],
+        "height": [
+          "1600"
+        ],
+        "srs": [
+          "EPSG:4528"
+        ],
+        "classes": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      },
+      "networkMs": 1000.724,
+      "ttfbMs": 988.844,
+      "finishedToDrawMs": 21.392
+    },
+    {
+      "phase": "matrix-after-2",
+      "who": "u002",
+      "click": 1798206608784.8,
+      "tab": 1798206608784.8,
+      "draw": {
+        "path": "/api/identification-results/74b28231f50344a4848f42bbd9fede32/render",
+        "drawnEpochMs": 1798206609737.4,
+        "canvasPixel": {
+          "x": 363,
+          "y": 189,
+          "rgba": [
+            0,
+            0,
+            255,
+            140
+          ]
+        },
+        "readyEpochMs": 1798206609751.9
+      },
+      "elapsed": 967.1,
+      "renderParams": {
+        "bbox": [
+          "13465819.102856696,3763497.0752252922,13491015.605360713,3790584.2922653747"
+        ],
+        "width": [
+          "577"
+        ],
+        "height": [
+          "620"
+        ],
+        "srs": [
+          "EPSG:3857"
+        ],
+        "classes": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      },
+      "networkMs": 881.321,
+      "ttfbMs": 878.369,
+      "finishedToDrawMs": 9.341
+    },
+    {
+      "phase": "same-file",
+      "who": "u001",
+      "click": 1798206610115.5,
+      "tab": 1798206610115.5,
+      "draw": {
+        "path": "/api/identification-results/a8e2ad2d007e4b249f535c6bd5364023/render",
+        "drawnEpochMs": 1798206610855.5999,
+        "canvasPixel": {
+          "x": 363,
+          "y": 189,
+          "rgba": [
+            0,
+            255,
+            0,
+            140
+          ]
+        },
+        "readyEpochMs": 1798206610867
+      },
+      "elapsed": 751.5,
+      "renderParams": {
+        "bbox": [
+          "13465818.744213045,3763496.4847564087,13491015.483388416,3790583.9395899223"
+        ],
+        "width": [
+          "577"
+        ],
+        "height": [
+          "620"
+        ],
+        "srs": [
+          "EPSG:3857"
+        ],
+        "classes": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      },
+      "networkMs": 647.006,
+      "ttfbMs": 643.818,
+      "finishedToDrawMs": 10.024
+    },
+    {
+      "phase": "maps-compare-0",
+      "who": "u002",
+      "click": 1798206687791.8,
+      "tab": 1798206687877,
+      "draw": {
+        "path": "/api/identification-results/f1b464c62989419394832d5d511f6273/render",
+        "drawnEpochMs": 1798206688858.0999,
+        "canvasPixel": {
+          "x": 156,
+          "y": 224,
+          "rgba": [
+            0,
+            255,
+            0,
+            171
+          ]
+        },
+        "readyEpochMs": 1798206688868.9
+      },
+      "elapsed": 1077.1,
+      "renderParams": {
+        "bbox": [
+          "40591232.5,3542627.5,40612373.5,3565276.5"
+        ],
+        "width": [
+          "1493"
+        ],
+        "height": [
+          "1600"
+        ],
+        "srs": [
+          "EPSG:4528"
+        ],
+        "classes": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      },
+      "networkMs": 1004.74,
+      "ttfbMs": 993.259,
+      "finishedToDrawMs": 25.615
+    },
+    {
+      "phase": "maps-after-0",
+      "who": "u002",
+      "click": 1798206690032.8,
+      "tab": 1798206690032.8,
+      "draw": {
+        "path": "/api/identification-results/74b28231f50344a4848f42bbd9fede32/render",
+        "drawnEpochMs": 1798206691150,
+        "canvasPixel": {
+          "x": 363,
+          "y": 189,
+          "rgba": [
+            0,
+            0,
+            255,
+            140
+          ]
+        },
+        "readyEpochMs": 1798206691164.3
+      },
+      "elapsed": 1131.5,
+      "renderParams": {
+        "bbox": [
+          "13465819.102856696,3763497.0752252922,13491015.605360713,3790584.2922653747"
+        ],
+        "width": [
+          "577"
+        ],
+        "height": [
+          "620"
+        ],
+        "srs": [
+          "EPSG:3857"
+        ],
+        "classes": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      },
+      "networkMs": 1041.578,
+      "ttfbMs": 1038.979,
+      "finishedToDrawMs": 5.473
+    },
+    {
+      "phase": "maps-compare-1",
+      "who": "u002",
+      "click": 1798206691487.1,
+      "tab": 1798206691552.2002,
+      "draw": {
+        "path": "/api/identification-results/f1b464c62989419394832d5d511f6273/render",
+        "drawnEpochMs": 1798206692583.5,
+        "canvasPixel": {
+          "x": 156,
+          "y": 224,
+          "rgba": [
+            0,
+            255,
+            0,
+            171
+          ]
+        },
+        "readyEpochMs": 1798206692594.5
+      },
+      "elapsed": 1107.4,
+      "renderParams": {
+        "bbox": [
+          "40591232.5,3542627.5,40612373.5,3565276.5"
+        ],
+        "width": [
+          "1493"
+        ],
+        "height": [
+          "1600"
+        ],
+        "srs": [
+          "EPSG:4528"
+        ],
+        "classes": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      },
+      "networkMs": 1040.383,
+      "ttfbMs": 1029.686,
+      "finishedToDrawMs": 24.63
+    },
+    {
+      "phase": "maps-after-1",
+      "who": "u002",
+      "click": 1798206693778.1,
+      "tab": 1798206693778.1,
+      "draw": {
+        "path": "/api/identification-results/74b28231f50344a4848f42bbd9fede32/render",
+        "drawnEpochMs": 1798206694865.5,
+        "canvasPixel": {
+          "x": 363,
+          "y": 189,
+          "rgba": [
+            0,
+            0,
+            255,
+            140
+          ]
+        },
+        "readyEpochMs": 1798206694879.8
+      },
+      "elapsed": 1101.7,
+      "renderParams": {
+        "bbox": [
+          "13465819.102856696,3763497.0752252922,13491015.605360713,3790584.2922653747"
+        ],
+        "width": [
+          "577"
+        ],
+        "height": [
+          "620"
+        ],
+        "srs": [
+          "EPSG:3857"
+        ],
+        "classes": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      },
+      "networkMs": 996.796,
+      "ttfbMs": 993.564,
+      "finishedToDrawMs": 8.315
+    },
+    {
+      "phase": "maps-compare-2",
+      "who": "u002",
+      "click": 1798206695217.7,
+      "tab": 1798206695277.5,
+      "draw": {
+        "path": "/api/identification-results/f1b464c62989419394832d5d511f6273/render",
+        "drawnEpochMs": 1798206696261.2,
+        "canvasPixel": {
+          "x": 156,
+          "y": 224,
+          "rgba": [
+            0,
+            255,
+            0,
+            171
+          ]
+        },
+        "readyEpochMs": 1798206696269.9
+      },
+      "elapsed": 1052.2,
+      "renderParams": {
+        "bbox": [
+          "40591232.5,3542627.5,40612373.5,3565276.5"
+        ],
+        "width": [
+          "1493"
+        ],
+        "height": [
+          "1600"
+        ],
+        "srs": [
+          "EPSG:4528"
+        ],
+        "classes": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      },
+      "networkMs": 991.124,
+      "ttfbMs": 980.551,
+      "finishedToDrawMs": 23.416
+    },
+    {
+      "phase": "maps-after-2",
+      "who": "u002",
+      "click": 1798206697459.0999,
+      "tab": 1798206697459.0999,
+      "draw": {
+        "path": "/api/identification-results/74b28231f50344a4848f42bbd9fede32/render",
+        "drawnEpochMs": 1798206698587.4,
+        "canvasPixel": {
+          "x": 363,
+          "y": 189,
+          "rgba": [
+            0,
+            0,
+            255,
+            140
+          ]
+        },
+        "readyEpochMs": 1798206698600.4
+      },
+      "elapsed": 1141.3,
+      "renderParams": {
+        "bbox": [
+          "13465819.102856696,3763497.0752252922,13491015.605360713,3790584.2922653747"
+        ],
+        "width": [
+          "577"
+        ],
+        "height": [
+          "620"
+        ],
+        "srs": [
+          "EPSG:3857"
+        ],
+        "classes": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      },
+      "networkMs": 1048.552,
+      "ttfbMs": 1044.555,
+      "finishedToDrawMs": 10.275
+    },
+    {
+      "phase": "same-file-map",
+      "who": "u001",
+      "click": 1798206698923.5999,
+      "tab": 1798206698923.5999,
+      "draw": {
+        "path": "/api/identification-results/a8e2ad2d007e4b249f535c6bd5364023/render",
+        "drawnEpochMs": 1798206699616.5,
+        "canvasPixel": {
+          "x": 363,
+          "y": 189,
+          "rgba": [
+            0,
+            255,
+            0,
+            140
+          ]
+        },
+        "readyEpochMs": 1798206699630.5999
+      },
+      "elapsed": 707,
+      "renderParams": {
+        "bbox": [
+          "13465818.744213045,3763496.4847564087,13491015.483388416,3790583.9395899223"
+        ],
+        "width": [
+          "577"
+        ],
+        "height": [
+          "620"
+        ],
+        "srs": [
+          "EPSG:3857"
+        ],
+        "classes": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      },
+      "networkMs": 619.612,
+      "ttfbMs": 616.443,
+      "finishedToDrawMs": 8.026
+    }
+  ],
+  "errors": [],
+  "deletion": {
+    "result": "31d9e46deca143d7adddade9fb52bfcd",
+    "cross": 404,
+    "request": 1798206589052,
+    "observed": 1798206589101,
+    "deleting": 1798206589101,
+    "oldFinished": 1798206590031,
+    "oldStatus": 200,
+    "oldHash": "20a40c35ca033e30c9ea45408a3aff418beac0d0e2336b7a39a58b6fa751d106",
+    "deleted": 1798206590053,
+    "removed": [
+      "31d9e46deca143d7adddade9fb52bfcd"
+    ],
+    "later": 1798206590063,
+    "newStatus": 404,
+    "independentlyRendered": {
+      "expected": "20a40c35ca033e30c9ea45408a3aff418beac0d0e2336b7a39a58b6fa751d106",
+      "grid": {
+        "bbox": [
+          "40591232.5,3542627.5,40612373.5,3565276.5"
+        ],
+        "width": [
+          "1493"
+        ],
+        "height": [
+          "1600"
+        ],
+        "srs": [
+          "EPSG:4528"
+        ],
+        "classes": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      }
+    }
+  },
+  "jobs": [
+    {
+      "before_image_id": 5,
+      "after_image_id": 1,
+      "request_id": "ffb768c8-ca50-4350-ab37-aa4cdbb44a76",
+      "started": 1798206590065,
+      "checks": [
+        {
+          "at": 1798206598613,
+          "status": "PROCESSING",
+          "phase": "ENSURING_AFTER"
+        },
+        {
+          "at": 1798206598910,
+          "status": "PROCESSING",
+          "phase": "COMPUTING_MATRIX"
+        },
+        {
+          "at": 1798206687334,
+          "status": "PROCESSING",
+          "phase": "GENERATING_ARTIFACTS"
+        },
+        {
+          "at": 1798206774998,
+          "status": "SUCCEEDED",
+          "phase": "SUCCEEDED"
+        }
+      ],
+      "received": 1798206598485,
+      "initial": "PROCESSING",
+      "result": 3,
+      "before": "ddef9d5280bf401f824140973fef926b",
+      "after": "a8e2ad2d007e4b249f535c6bd5364023",
+      "completed": 1798206775001
+    },
+    {
+      "before_image_id": 1,
+      "after_image_id": 2,
+      "request_id": "be0a42e2-c8bb-4a98-8382-01b12161903e",
+      "started": 1798206590065,
+      "checks": [
+        {
+          "at": 1798206598603,
+          "status": "PROCESSING",
+          "phase": "ENSURING_AFTER"
+        },
+        {
+          "at": 1798206598903,
+          "status": "PROCESSING",
+          "phase": "COMPUTING_MATRIX"
+        },
+        {
+          "at": 1798206687327,
+          "status": "PROCESSING",
+          "phase": "GENERATING_ARTIFACTS"
+        },
+        {
+          "at": 1798206774987,
+          "status": "SUCCEEDED",
+          "phase": "SUCCEEDED"
+        }
+      ],
+      "received": 1798206598545,
+      "initial": "PROCESSING",
+      "result": 4,
+      "before": "a8e2ad2d007e4b249f535c6bd5364023",
+      "after": "8eb6e9143e824513961a8c400003980e",
+      "completed": 1798206774991
+    },
+    {
+      "before_image_id": 1,
+      "after_image_id": 2,
+      "request_id": "bbb1dc1d-7dab-4d90-a7d1-2d92e3a9fc5a",
+      "started": 1798206598910,
+      "checks": [
+        {
+          "at": 1798206613679,
+          "status": "PROCESSING",
+          "phase": "COMPUTING_MATRIX"
+        },
+        {
+          "at": 1798206687326,
+          "status": "PROCESSING",
+          "phase": "GENERATING_ARTIFACTS"
+        },
+        {
+          "at": 1798206774985,
+          "status": "SUCCEEDED",
+          "phase": "SUCCEEDED"
+        }
+      ],
+      "received": 1798206613610,
+      "initial": "PROCESSING",
+      "result": 4,
+      "before": "a8e2ad2d007e4b249f535c6bd5364023",
+      "after": "8eb6e9143e824513961a8c400003980e",
+      "completed": 1798206774986
+    }
+  ],
+  "concurrentStages": {
+    "matrix": {
+      "overlapMs": 88459.02,
+      "windows": [
+        {
+          "runId": "5ba58622a38b476a96578adf3701956f",
+          "event": "compute_transition_matrix_m2",
+          "serverEpochMs": 1798206687068.6602,
+          "serverMonotonicNs": 44841998567100,
+          "start": 1798206598595.7573
+        },
+        {
+          "runId": "5ba58622a38b476a96578adf3701956f",
+          "event": "compute_transition_matrix_m2",
+          "serverEpochMs": 1798206687071.7778,
+          "serverMonotonicNs": 44842001275700,
+          "start": 1798206598609.6375
+        }
+      ]
+    },
+    "maps": {
+      "overlapMs": 87665.12,
+      "windows": [
+        {
+          "runId": "5ba58622a38b476a96578adf3701956f",
+          "event": "_prepare_artifacts",
+          "serverEpochMs": 1798206774741.9028,
+          "serverMonotonicNs": 44929671578900,
+          "start": 1798206687075.7803
+        },
+        {
+          "runId": "5ba58622a38b476a96578adf3701956f",
+          "event": "_prepare_artifacts",
+          "serverEpochMs": 1798206774782.0144,
+          "serverMonotonicNs": 44929711985700,
+          "start": 1798206687076.7803
+        }
+      ]
+    }
+  },
+  "stats": {
+    "compare": {
+      "idle": {
+        "n": 3,
+        "medianMs": 997.9,
+        "p95Ms": 1187.9,
+        "maxMs": 1187.9,
+        "deltaMs": 0.0
+      },
+      "matrix": {
+        "n": 3,
+        "medianMs": 1077.4,
+        "p95Ms": 1097.2,
+        "maxMs": 1097.2,
+        "deltaMs": -90.7
+      },
+      "maps": {
+        "n": 3,
+        "medianMs": 1077.1,
+        "p95Ms": 1107.4,
+        "maxMs": 1107.4,
+        "deltaMs": -80.5
+      }
+    },
+    "after": {
+      "idle": {
+        "n": 3,
+        "medianMs": 957.5,
+        "p95Ms": 1077.2,
+        "maxMs": 1077.2,
+        "deltaMs": 0.0
+      },
+      "matrix": {
+        "n": 3,
+        "medianMs": 1037,
+        "p95Ms": 1041.8,
+        "maxMs": 1041.8,
+        "deltaMs": -35.4
+      },
+      "maps": {
+        "n": 3,
+        "medianMs": 1131.5,
+        "p95Ms": 1141.3,
+        "maxMs": 1141.3,
+        "deltaMs": 64.1
+      }
+    }
+  },
+  "locks": [
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206579876.0642,
+      "serverMonotonicNs": 44734805920000,
+      "directory": "f1b464c62989419394832d5d511f6273",
+      "shared": true,
+      "start": 1798206578847.1785,
+      "acquired": 1798206578848.9001
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206580274.259,
+      "serverMonotonicNs": 44735203630100,
+      "directory": "74b28231f50344a4848f42bbd9fede32",
+      "shared": true,
+      "start": 1798206578847.7175,
+      "acquired": 1798206578849.4233
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206582203.2478,
+      "serverMonotonicNs": 44737133231200,
+      "directory": "74b28231f50344a4848f42bbd9fede32",
+      "shared": true,
+      "start": 1798206581269.4226,
+      "acquired": 1798206581269.9304
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206583491.017,
+      "serverMonotonicNs": 44738420792500,
+      "directory": "f1b464c62989419394832d5d511f6273",
+      "shared": true,
+      "start": 1798206582568.8997,
+      "acquired": 1798206582569.8975
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206583913.5085,
+      "serverMonotonicNs": 44738843527000,
+      "directory": "74b28231f50344a4848f42bbd9fede32",
+      "shared": true,
+      "start": 1798206582568.8997,
+      "acquired": 1798206582568.8997
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206585562.155,
+      "serverMonotonicNs": 44740491395600,
+      "directory": "74b28231f50344a4848f42bbd9fede32",
+      "shared": true,
+      "start": 1798206584693.4814,
+      "acquired": 1798206584694.4814
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206586830.1794,
+      "serverMonotonicNs": 44741760127400,
+      "directory": "f1b464c62989419394832d5d511f6273",
+      "shared": true,
+      "start": 1798206585953.4114,
+      "acquired": 1798206585954.4106
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206587224.2505,
+      "serverMonotonicNs": 44742154329700,
+      "directory": "74b28231f50344a4848f42bbd9fede32",
+      "shared": true,
+      "start": 1798206585953.4114,
+      "acquired": 1798206585954.4106
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206588957.0022,
+      "serverMonotonicNs": 44743886562900,
+      "directory": "74b28231f50344a4848f42bbd9fede32",
+      "shared": true,
+      "start": 1798206588102.9731,
+      "acquired": 1798206588103.9717
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206590027.5815,
+      "serverMonotonicNs": 44744957535300,
+      "directory": "31d9e46deca143d7adddade9fb52bfcd",
+      "shared": true,
+      "start": 1798206589065.9177,
+      "acquired": 1798206589065.9177
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206596090.1694,
+      "serverMonotonicNs": 44751019705700,
+      "directory": "ddef9d5280bf401f824140973fef926b",
+      "shared": true,
+      "start": 1798206592437.0757,
+      "acquired": 1798206592437.589
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206596118.0486,
+      "serverMonotonicNs": 44751047245400,
+      "directory": "8eb6e9143e824513961a8c400003980e",
+      "shared": true,
+      "start": 1798206592465.0852,
+      "acquired": 1798206592465.0852
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206598394.783,
+      "serverMonotonicNs": 44753324377000,
+      "directory": "a8e2ad2d007e4b249f535c6bd5364023",
+      "shared": true,
+      "start": 1798206596092.1733,
+      "acquired": 1798206596092.1733
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206598469.2195,
+      "serverMonotonicNs": 44753399228500,
+      "directory": "a8e2ad2d007e4b249f535c6bd5364023",
+      "shared": true,
+      "start": 1798206596120.0488,
+      "acquired": 1798206596121.1418
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206600234.1006,
+      "serverMonotonicNs": 44755163327400,
+      "directory": "f1b464c62989419394832d5d511f6273",
+      "shared": true,
+      "start": 1798206599275.6052,
+      "acquired": 1798206599276.6038
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206600648.908,
+      "serverMonotonicNs": 44755578354800,
+      "directory": "74b28231f50344a4848f42bbd9fede32",
+      "shared": true,
+      "start": 1798206599274.6023,
+      "acquired": 1798206599276.6038
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206602474.8381,
+      "serverMonotonicNs": 44757404492200,
+      "directory": "74b28231f50344a4848f42bbd9fede32",
+      "shared": true,
+      "start": 1798206601547.0505,
+      "acquired": 1798206601547.0505
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206603897.4265,
+      "serverMonotonicNs": 44758826660700,
+      "directory": "f1b464c62989419394832d5d511f6273",
+      "shared": true,
+      "start": 1798206602910.6282,
+      "acquired": 1798206602912.632
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206604306.6382,
+      "serverMonotonicNs": 44759236136600,
+      "directory": "74b28231f50344a4848f42bbd9fede32",
+      "shared": true,
+      "start": 1798206602910.1243,
+      "acquired": 1798206602911.6318
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206606154.1924,
+      "serverMonotonicNs": 44761084081800,
+      "directory": "74b28231f50344a4848f42bbd9fede32",
+      "shared": true,
+      "start": 1798206605223.1646,
+      "acquired": 1798206605224.167
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206607564.1533,
+      "serverMonotonicNs": 44762493726300,
+      "directory": "f1b464c62989419394832d5d511f6273",
+      "shared": true,
+      "start": 1798206606604.1477,
+      "acquired": 1798206606605.1494
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206607966.059,
+      "serverMonotonicNs": 44762896019600,
+      "directory": "74b28231f50344a4848f42bbd9fede32",
+      "shared": true,
+      "start": 1798206606605.1494,
+      "acquired": 1798206606608.6548
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206609228.6277,
+      "serverMonotonicNs": 44764159094800,
+      "directory": "8eb6e9143e824513961a8c400003980e",
+      "shared": true,
+      "start": 1798206601654.9172,
+      "acquired": 1798206601656.5247
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206609723.14,
+      "serverMonotonicNs": 44764653152300,
+      "directory": "74b28231f50344a4848f42bbd9fede32",
+      "shared": true,
+      "start": 1798206608863.8347,
+      "acquired": 1798206608865.9111
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206610841.0806,
+      "serverMonotonicNs": 44765770327400,
+      "directory": "a8e2ad2d007e4b249f535c6bd5364023",
+      "shared": true,
+      "start": 1798206610216.3706,
+      "acquired": 1798206610218.3755
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206613523.0403,
+      "serverMonotonicNs": 44768453071500,
+      "directory": "a8e2ad2d007e4b249f535c6bd5364023",
+      "shared": true,
+      "start": 1798206609231.1348,
+      "acquired": 1798206609233.134
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206687056.5132,
+      "serverMonotonicNs": 44841985706600,
+      "directory": "ddef9d5280bf401f824140973fef926b",
+      "shared": true,
+      "start": 1798206598602.1328,
+      "acquired": 1798206598604.1316
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206687057.5137,
+      "serverMonotonicNs": 44841987088900,
+      "directory": "a8e2ad2d007e4b249f535c6bd5364023",
+      "shared": true,
+      "start": 1798206598601.1287,
+      "acquired": 1798206598602.1328
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206687068.6602,
+      "serverMonotonicNs": 44841998751000,
+      "directory": "a8e2ad2d007e4b249f535c6bd5364023",
+      "shared": true,
+      "start": 1798206598618.3289,
+      "acquired": 1798206598618.875
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206687069.6655,
+      "serverMonotonicNs": 44841998980500,
+      "directory": "8eb6e9143e824513961a8c400003980e",
+      "shared": true,
+      "start": 1798206598618.3289,
+      "acquired": 1798206598618.3289
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206688819.882,
+      "serverMonotonicNs": 44843749101200,
+      "directory": "f1b464c62989419394832d5d511f6273",
+      "shared": true,
+      "start": 1798206687871.1372,
+      "acquired": 1798206687874.142
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206689275.071,
+      "serverMonotonicNs": 44844205168700,
+      "directory": "74b28231f50344a4848f42bbd9fede32",
+      "shared": true,
+      "start": 1798206687896.786,
+      "acquired": 1798206687902.2935
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206691139.615,
+      "serverMonotonicNs": 44846070037800,
+      "directory": "74b28231f50344a4848f42bbd9fede32",
+      "shared": true,
+      "start": 1798206690121.9773,
+      "acquired": 1798206690121.9773
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206692547.1724,
+      "serverMonotonicNs": 44847476536100,
+      "directory": "f1b464c62989419394832d5d511f6273",
+      "shared": true,
+      "start": 1798206691537.7612,
+      "acquired": 1798206691539.2642
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206693031.3508,
+      "serverMonotonicNs": 44847960665600,
+      "directory": "74b28231f50344a4848f42bbd9fede32",
+      "shared": true,
+      "start": 1798206691539.2642,
+      "acquired": 1798206691539.2642
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206694852.8289,
+      "serverMonotonicNs": 44849782174400,
+      "directory": "74b28231f50344a4848f42bbd9fede32",
+      "shared": true,
+      "start": 1798206693874.6475,
+      "acquired": 1798206693875.6475
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206696225.9514,
+      "serverMonotonicNs": 44851155251300,
+      "directory": "f1b464c62989419394832d5d511f6273",
+      "shared": true,
+      "start": 1798206695268.136,
+      "acquired": 1798206695268.136
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206696672.8262,
+      "serverMonotonicNs": 44851602161200,
+      "directory": "74b28231f50344a4848f42bbd9fede32",
+      "shared": true,
+      "start": 1798206695268.136,
+      "acquired": 1798206695269.64
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206698571.384,
+      "serverMonotonicNs": 44853501061000,
+      "directory": "74b28231f50344a4848f42bbd9fede32",
+      "shared": true,
+      "start": 1798206697548.2249,
+      "acquired": 1798206697549.7332
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206699602.6755,
+      "serverMonotonicNs": 44854532026000,
+      "directory": "a8e2ad2d007e4b249f535c6bd5364023",
+      "shared": true,
+      "start": 1798206699003.996,
+      "acquired": 1798206699004.9956
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206773429.6682,
+      "serverMonotonicNs": 44928359155200,
+      "directory": "ddef9d5280bf401f824140973fef926b",
+      "shared": true,
+      "start": 1798206687077.7788,
+      "acquired": 1798206687077.7788
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206773429.6682,
+      "serverMonotonicNs": 44928359294500,
+      "directory": "a8e2ad2d007e4b249f535c6bd5364023",
+      "shared": true,
+      "start": 1798206687077.7788,
+      "acquired": 1798206687077.7788
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206773504.9417,
+      "serverMonotonicNs": 44928434707900,
+      "directory": "a8e2ad2d007e4b249f535c6bd5364023",
+      "shared": true,
+      "start": 1798206687081.2869,
+      "acquired": 1798206687083.0674
+    },
+    {
+      "runId": "5ba58622a38b476a96578adf3701956f",
+      "event": "lock",
+      "serverEpochMs": 1798206773504.9417,
+      "serverMonotonicNs": 44928434797400,
+      "directory": "8eb6e9143e824513961a8c400003980e",
+      "shared": true,
+      "start": 1798206687080.2888,
+      "acquired": 1798206687081.2869
+    }
+  ],
+  "baseline": [
+    {
+      "phase": "first",
+      "who": "u002",
+      "click": 1798206084648,
+      "tab": 1798206084719.1,
+      "draw": {
+        "path": "/api/identification-results/94988b0ddd474135a322d9af5c38ce46/render",
+        "drawnEpochMs": 1798206089092.8,
+        "canvasPixel": {
+          "x": 156,
+          "y": 278,
+          "rgba": [
+            0,
+            255,
+            0,
+            171
+          ]
+        },
+        "readyEpochMs": 1798206089141.9
+      },
+      "elapsed": 4493.9,
+      "renderParams": {
+        "bbox": [
+          "40591232.5,3542627.5,40612373.5,3565276.5"
+        ],
+        "width": [
+          "1493"
+        ],
+        "height": [
+          "1600"
+        ],
+        "srs": [
+          "EPSG:4528"
+        ],
+        "classes": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      },
+      "networkMs": 1768.474,
+      "ttfbMs": 1751.531,
+      "finishedToDrawMs": 2629.37
+    },
+    {
+      "phase": "again",
+      "who": "u002",
+      "click": 1798206089424.0999,
+      "tab": 1798206089499.2,
+      "draw": {
+        "path": "/api/identification-results/94988b0ddd474135a322d9af5c38ce46/render",
+        "drawnEpochMs": 1798206093976.5999,
+        "canvasPixel": {
+          "x": 156,
+          "y": 278,
+          "rgba": [
+            0,
+            255,
+            0,
+            171
+          ]
+        },
+        "readyEpochMs": 1798206094448
+      },
+      "elapsed": 5023.9,
+      "renderParams": {
+        "bbox": [
+          "40591232.5,3542627.5,40612373.5,3565276.5"
+        ],
+        "width": [
+          "1493"
+        ],
+        "height": [
+          "1600"
+        ],
+        "srs": [
+          "EPSG:4528"
+        ],
+        "classes": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      },
+      "networkMs": 1800.538,
+      "ttfbMs": 1794.439,
+      "finishedToDrawMs": 2730.786
+    }
+  ],
+  "recovery": {
+    "browser": "159.0.8154.113",
+    "timings": [],
+    "errors": [],
+    "error": "暂时无法读取已保存的分类图，请打开识别记录核对文件。\n重试变化前分类",
+    "stillAvailable": {
+      "path": "/api/identification-results/7536077269e74cdd8400a1cd8f4178f4/render",
+      "drawnEpochMs": 1798206741403.7,
+      "canvasPixel": {
+        "x": 156,
+        "y": 278,
+        "rgba": [
+          0,
+          0,
+          255,
+          171
+        ]
+      },
+      "readyEpochMs": 1798206741416.8
+    },
+    "recovered": {
+      "path": "/api/identification-results/8f0b29b4d6a6429e8d302634ff9a0d5f/render",
+      "drawnEpochMs": 1798206742226.1,
+      "canvasPixel": {
+        "x": 156,
+        "y": 279,
+        "rgba": [
+          255,
+          0,
+          0,
+          171
+        ]
+      },
+      "readyEpochMs": 1798206742237
+    },
+    "selected": {
+      "path": "/api/identification-results/7536077269e74cdd8400a1cd8f4178f4/render",
+      "drawnEpochMs": 1798206744162.6,
+      "canvasPixel": {
+        "x": 156,
+        "y": 224,
+        "rgba": [
+          0,
+          255,
+          0,
+          171
+        ]
+      },
+      "readyEpochMs": 1798206744172.5
+    },
+    "afterOldResponse": {
+      "path": "/api/identification-results/7536077269e74cdd8400a1cd8f4178f4/render",
+      "drawnEpochMs": 1798206744162.6,
+      "canvasPixel": {
+        "x": 156,
+        "y": 278,
+        "rgba": [
+          0,
+          0,
+          255,
+          171
+        ]
+      },
+      "readyEpochMs": 1798206745097.4001
+    }
+  }
+}
