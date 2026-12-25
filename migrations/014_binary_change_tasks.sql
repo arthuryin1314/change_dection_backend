@@ -20,4 +20,4 @@ ALTER TABLE inference_jobs
         CHECK ((result_id IS NULL) <> (binary_result_id IS NULL)),
     ADD CONSTRAINT ck_inference_jobs_pinned_version
         CHECK (version_id IS NOT NULL OR
-            (binary_result_id IS NOT NULL AND status IN ('FAILED', 'TIMEOUT') AND finished_at IS NOT NULL));
+            (status IN ('FAILED', 'TIMEOUT') AND finished_at IS NOT NULL));

@@ -5,6 +5,7 @@ from uuid import uuid4
 
 import pytest
 import rasterio
+from psycopg2.errors import CheckViolation
 from psycopg2.extras import Json
 
 from model_worker.runtime import RuntimeFailure
@@ -77,6 +78,24 @@ def _account(scope, **records):
             for record_type, count in sorted(records.items())
         ],
     }
+
+
+@pytest.mark.parametrize("inference_env", ["orm"], indirect=True)
+def test_binary_change_migration_replays_after_finished_identification_jobs_release_their_version(inference_env):
+    env = inference_env
+    model = register(env)
+    with env.connection.cursor() as cursor:
+        released = _identification(cursor, env.user.id, None, "FAILED")
+        pinned = _identification(cursor, env.user.id, model["version_id"], "FAILED", cleaned=False)
+        migration = Path("migrations/014_binary_change_tasks.sql").read_text(encoding="utf-8")
+        for _ in range(2):
+            cursor.execute(migration)
+        cursor.execute("SELECT result_id, version_id, finished_at IS NOT NULL FROM inference_jobs")
+        assert {job: (version, cleaned) for job, version, cleaned in cursor} == {
+            released: (None, True), pinned: (model["version_id"], False),
+        }
+        with pytest.raises(CheckViolation):
+            cursor.execute("UPDATE inference_jobs SET version_id=NULL WHERE result_id=%s", (pinned,))
 
 
 @pytest.mark.parametrize("inference_env", ["migration_014"], indirect=True)
