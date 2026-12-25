@@ -1,0 +1,13 @@
+[
+  [
+    "upgraded from d1f6e1fd; re-applied; production pointer and immutable version identity preserved",
+    [
+      "model_validation_operations",
+      "notification_operations",
+      "notification_reminder_progress",
+      "operation_notifications"
+    ]
+  ],
+  "rollback and reapply; old attempt, statuses, production pointer preserved",
+  "isolated database removed"
+]

@@ -1,0 +1,64 @@
+{
+  "runId": "5d1fbbb4e7794a21949492d42dbb0dac",
+  "pdfComplete": true,
+  "pdfStageMs": 7786.562,
+  "summary": {
+    "unread": {
+      "normal": {
+        "count": 20,
+        "valid": true,
+        "p95Ms": 6.44580000000019,
+        "maxMs": 6.870599999999968
+      },
+      "heavy": {
+        "count": 20,
+        "valid": true,
+        "p95Ms": 11.165399999999863,
+        "maxMs": 63.21389999999974
+      },
+      "p95IncreaseMs": 4.719599999999673,
+      "withinBudget": true
+    },
+    "list20": {
+      "normal": {
+        "count": 20,
+        "valid": true,
+        "p95Ms": 5.096900000000005,
+        "maxMs": 5.611300000000028
+      },
+      "heavy": {
+        "count": 20,
+        "valid": true,
+        "p95Ms": 6.532399999999598,
+        "maxMs": 8.276900000000296
+      },
+      "p95IncreaseMs": 1.4354999999995925,
+      "withinBudget": true
+    },
+    "list100": {
+      "normal": {
+        "count": 20,
+        "valid": true,
+        "p95Ms": 6.293899999999951,
+        "maxMs": 60.38370000000009
+      },
+      "heavy": {
+        "count": 20,
+        "valid": true,
+        "p95Ms": 7.094499999999698,
+        "maxMs": 14.541999999999916
+      },
+      "p95IncreaseMs": 0.8005999999997471,
+      "withinBudget": true
+    }
+  },
+  "assessment": {
+    "status": "passed",
+    "resourceFlags": {
+      "driver": [],
+      "server": [
+        "process_cpu"
+      ]
+    }
+  }
+}

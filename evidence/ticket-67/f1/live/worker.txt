@@ -1,0 +1,3 @@
+{"processed": false}
+inference_worker environment: first terminal result persisted; replay rejected
+隔离数据库、临时资产和Worker凭据已清理；本次 Worker 容器和工作目录检查通过。
