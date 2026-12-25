@@ -1,0 +1,386 @@
+{
+  "steps": [
+    {
+      "step": "验证完成 1",
+      "data": {
+        "production_version_id": null,
+        "items": [
+          {
+            "id": 1,
+            "version": "1.0.0",
+            "status": "AVAILABLE",
+            "input_description": "单幅 GeoTIFF，使用 3 个波段",
+            "input_bands": [
+              1,
+              2,
+              3
+            ],
+            "resource_requirements": {
+              "cpu_cores": 2,
+              "memory_mb": 2048,
+              "gpu_count": 1
+            },
+            "availability": "UNAVAILABLE",
+            "framework": "pytorch 2.7.1",
+            "validation_status": "PASSED",
+            "usage_status": "INACTIVE",
+            "allowed_actions": [
+              "set_current",
+              "offline"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "step": "默认版本说明",
+      "data": "版本 1.0.0\n\n已用测试影像通过运行验证。识别精度需另行评估。\n\n此版本尚未启用。需要用于新任务时，可点“设为当前版本”。"
+    },
+    {
+      "step": "production 1",
+      "data": {
+        "message": "设为当前版本\n\n确认后，新任务将使用 1.0.0。已受理任务和历史结果保留原版本。\n\n取消\n设为当前版本",
+        "status": 200,
+        "payload": {
+          "code": 200,
+          "message": "生产版本已切换。新任务使用此版本，已提交的任务和历史结果不受影响",
+          "data": {
+            "production_version_id": 1
+          }
+        }
+      }
+    },
+    {
+      "step": "员工目录与版本",
+      "data": {
+        "catalog": {
+          "items": [
+            {
+              "id": 1,
+              "model_name": "地物分类验收",
+              "model_type": "land-cover",
+              "description": "单期地物识别与两期分类对比",
+              "tags": [],
+              "production_version_id": 1,
+              "version": {
+                "id": 1,
+                "version": "1.0.0",
+                "status": "AVAILABLE",
+                "input_description": "单幅 GeoTIFF，使用 3 个波段",
+                "input_bands": [
+                  1,
+                  2,
+                  3
+                ],
+                "resource_requirements": {
+                  "cpu_cores": 2,
+                  "memory_mb": 2048,
+                  "gpu_count": 1
+                },
+                "availability": "AVAILABLE"
+              },
+              "availability": "AVAILABLE",
+              "business_capabilities": [
+                "land-cover"
+              ]
+            }
+          ],
+          "total": 1,
+          "page": 1,
+          "pageSize": 10,
+          "can_manage": false
+        },
+        "versions": {
+          "production_version_id": 1,
+          "items": [
+            {
+              "id": 1,
+              "version": "1.0.0",
+              "status": "AVAILABLE",
+              "input_description": "单幅 GeoTIFF，使用 3 个波段",
+              "input_bands": [
+                1,
+                2,
+                3
+              ],
+              "resource_requirements": {
+                "cpu_cores": 2,
+                "memory_mb": 2048,
+                "gpu_count": 1
+              },
+              "availability": "AVAILABLE"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "step": "缺件时按用途过滤",
+      "data": {
+        "items": [],
+        "total": 0,
+        "page": 1,
+        "pageSize": 1,
+        "can_manage": false
+      }
+    },
+    {
+      "step": "权重内容改变但长度相同时按用途过滤",
+      "data": {
+        "items": [],
+        "total": 0,
+        "page": 1,
+        "pageSize": 1,
+        "can_manage": false
+      }
+    },
+    {
+      "step": "员工直接访问 production",
+      "data": 403
+    },
+    {
+      "step": "员工直接访问 offline",
+      "data": 403
+    },
+    {
+      "step": "员工直接访问 restore",
+      "data": 403
+    },
+    {
+      "step": "员工直接访问 diagnostics",
+      "data": 403
+    },
+    {
+      "step": "开始检测",
+      "data": {
+        "http": 202,
+        "code": 202,
+        "reason": "变化分析任务已受理",
+        "data": "PROCESSING",
+        "id": "901923d2-985b-4e27-ab47-c18d11dd32db"
+      }
+    },
+    {
+      "step": "验证完成 2",
+      "data": {
+        "production_version_id": 1,
+        "items": [
+          {
+            "id": 2,
+            "version": "2.0.0",
+            "status": "AVAILABLE",
+            "input_description": "单幅 GeoTIFF，使用 3 个波段",
+            "input_bands": [
+              1,
+              2,
+              3
+            ],
+            "resource_requirements": {
+              "cpu_cores": 2,
+              "memory_mb": 2048,
+              "gpu_count": 1
+            },
+            "availability": "UNAVAILABLE",
+            "framework": "pytorch 2.7.1",
+            "validation_status": "PASSED",
+            "usage_status": "INACTIVE",
+            "allowed_actions": [
+              "set_current",
+              "offline"
+            ]
+          },
+          {
+            "id": 1,
+            "version": "1.0.0",
+            "status": "AVAILABLE",
+            "input_description": "单幅 GeoTIFF，使用 3 个波段",
+            "input_bands": [
+              1,
+              2,
+              3
+            ],
+            "resource_requirements": {
+              "cpu_cores": 2,
+              "memory_mb": 2048,
+              "gpu_count": 1
+            },
+            "availability": "AVAILABLE",
+            "framework": "pytorch 2.7.1",
+            "validation_status": "PASSED",
+            "usage_status": "CURRENT",
+            "allowed_actions": [
+              "offline"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "step": "production 2",
+      "data": {
+        "message": "设为当前版本\n\n确认后，新任务将使用 2.0.0。原版本 1.0.0 符合条件时仍可重试原任务。已受理任务和历史结果保留原版本。\n\n取消\n设为当前版本",
+        "status": 200,
+        "payload": {
+          "code": 200,
+          "message": "生产版本已切换。新任务使用此版本，已提交的任务和历史结果不受影响",
+          "data": {
+            "production_version_id": 2
+          }
+        }
+      }
+    },
+    {
+      "step": "切换查看旧版",
+      "data": "版本 1.0.0\n\n已用测试影像通过运行验证。识别精度需另行评估。\n\n此版本尚未启用。需要用于新任务时，可点“设为当前版本”。"
+    },
+    {
+      "step": "重试任务",
+      "data": {
+        "http": 202,
+        "code": 202,
+        "reason": "变化分析任务已受理",
+        "data": "PROCESSING",
+        "id": "9c9dc2ca-cf45-4c5a-90c5-9f90a3a40087"
+      }
+    },
+    {
+      "step": "offline 1",
+      "data": {
+        "message": "停用版本\n\n停用 1.0.0 后，该版本的失败任务暂时无法重试。新任务继续使用当前版本 2.0.0。已受理任务和历史结果保留原版本。\n\n取消\n停用版本",
+        "status": 200,
+        "payload": {
+          "code": 200,
+          "message": "版本已停用。已受理任务和历史结果所需的文件仍保留。",
+          "data": {
+            "production_version_id": 2
+          }
+        }
+      }
+    },
+    {
+      "step": "重试任务",
+      "data": {
+        "http": 409,
+        "code": 409,
+        "reason": "原任务使用的模型版本已停用。可联系管理员恢复，或使用可用版本新建任务。",
+        "id": "2cab3634-7d25-4070-96ea-dc74de894ef1",
+        "error": "MODEL_VERSION_OFFLINE"
+      }
+    },
+    {
+      "step": "restore 1",
+      "data": {
+        "message": "恢复为当前版本\n\n文件完整且原验证仍有效时，1.0.0 将恢复为当前版本，供新任务使用，并允许符合条件的原任务手动重试。已受理任务和历史结果保留原版本。\n\n取消\n恢复为当前版本",
+        "status": 409,
+        "payload": {
+          "code": 409,
+          "message": "该版本的模型文件缺失。请联系开发人员核对文件，或上传新版本并验证。",
+          "data": {
+            "error_code": "CONFLICT"
+          }
+        }
+      }
+    },
+    {
+      "step": "restore 1",
+      "data": {
+        "message": "恢复为当前版本\n\n文件完整且原验证仍有效时，1.0.0 将恢复为当前版本，供新任务使用，并允许符合条件的原任务手动重试。已受理任务和历史结果保留原版本。\n\n取消\n恢复为当前版本",
+        "status": 200,
+        "payload": {
+          "code": 200,
+          "message": "版本已恢复为当前版本。新任务将使用此版本。",
+          "data": {
+            "production_version_id": 1
+          }
+        }
+      }
+    },
+    {
+      "step": "offline 1",
+      "data": {
+        "message": "停用版本\n\n停用 1.0.0 后，该版本的失败任务暂时无法重试。暂时不能用此模型新建任务，直到手动启用或恢复一个版本。已受理任务和历史结果保留原版本。\n\n取消\n停用版本",
+        "status": 200,
+        "payload": {
+          "code": 200,
+          "message": "版本已停用。已受理任务和历史结果所需的文件仍保留。",
+          "data": {
+            "production_version_id": null
+          }
+        }
+      }
+    },
+    {
+      "step": "无替代",
+      "data": {
+        "production_version_id": null,
+        "items": []
+      }
+    },
+    {
+      "step": "开始检测",
+      "data": {
+        "http": 409,
+        "code": 409,
+        "reason": "这个模型暂时没有当前可用版本，请选择其他模型或联系管理员。",
+        "id": "2817e28a-3ab0-4aa7-8893-480989a5c2e3",
+        "error": "MODEL_NO_CURRENT_VERSION"
+      }
+    },
+    {
+      "step": "production 1",
+      "data": {
+        "message": "设为当前版本\n\n确认后，新任务将使用 1.0.0。已受理任务和历史结果保留原版本。\n\n取消\n设为当前版本",
+        "status": 200,
+        "payload": {
+          "code": 200,
+          "message": "生产版本已切换。新任务使用此版本，已提交的任务和历史结果不受影响",
+          "data": {
+            "production_version_id": 3
+          }
+        }
+      }
+    },
+    {
+      "step": "受理版本与启停记录",
+      "data": {
+        "tasks": [
+          [
+            "FAILED",
+            "1.0.0",
+            "901923d2-985b-4e27-ab47-c18d11dd32db"
+          ],
+          [
+            "FAILED",
+            "1.0.0",
+            "9c9dc2ca-cf45-4c5a-90c5-9f90a3a40087"
+          ]
+        ],
+        "jobs": 4,
+        "versions": [
+          [
+            "1.0.0",
+            "OFFLINE",
+            null,
+            1,
+            "2026-12-25 09:22:36.755958+00:00"
+          ],
+          [
+            "2.0.0",
+            "AVAILABLE",
+            null,
+            null,
+            null
+          ]
+        ]
+      }
+    },
+    {
+      "step": "验证失败的默认说明",
+      "data": "版本 1.0.0\n\n运行检查失败。\n\n模型运行中途退出。\n\n可点“重新验证”再次检查原模型包。"
+    }
+  ],
+  "errors": [],
+  "browser": "159.0.8154.113",
+  "passed": true,
+  "cleaned": true
+}

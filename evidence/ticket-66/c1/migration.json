@@ -1,0 +1,8 @@
+[
+  "73f1cce6 ORM, old current and offline rows, protected identities",
+  "024 twice, preserved versions and current pointer, old audit fields null",
+  "recorded operator and time, operator deletion allowed",
+  "rollback and reapply, state and protection preserved, dropped audit requires backup",
+  "unreferenced model removed",
+  "isolated database removed"
+]
