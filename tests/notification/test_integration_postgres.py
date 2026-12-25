@@ -405,11 +405,15 @@ def test_read_retention_and_clear_confirmation_preserve_unread_messages(acceptan
     assert confirmation["deleted_count"] == 1
     assert {item["id"] for item in messages(client, first)["items"]} == {recent, unread_old}
     assert unread(client, first)["unread_count"] == 1
-    assert data(client.post(f"{NOTIFICATIONS}/read-all", headers=first))["unread_count"] == 0
+    marked = data(client.post(f"{NOTIFICATIONS}/read-all", headers=first))
+    assert marked == {"unread_count": 0, "read_through_id": recent}
     final_preview = data(client.get(preview_url, headers=first))
     assert final_preview["count"] == 2
     assert data(client.delete(preview_url, params={"before": final_preview["before"]}, headers=first))["deleted_count"] == 2
     assert messages(client, first)["items"] == []
+    asyncio.run(seed_results(acceptance, ["success"]))
+    newest = unread(client, first)
+    assert newest["unread_count"] == 1 and newest["latest_id"] > marked["read_through_id"]
 
 
 def test_current_role_hides_restricted_result_and_expiry_disables_the_target(acceptance):
@@ -425,8 +429,9 @@ def test_current_role_hides_restricted_result_and_expiry_disables_the_target(acc
 
     asyncio.run(seed_results(acceptance, ["failed"], target_id=received["version_id"]))
     restricted = messages(client, first)["items"][0]
+    assert unread(client, first)["allowed_types"] == ["model_validation"]
     execute_sql(acceptance, "UPDATE user_info SET is_admin = false WHERE phone = :phone", phone=PHONES[0])
-    assert unread(client, first)["unread_count"] == 1
+    assert unread(client, first) == {"unread_count": 1, "latest_id": restricted["id"], "allowed_types": []}
     assert reminders(client, first)["counts"] == EMPTY_COUNTS
     listing = messages(client, first)["items"]
     assert all(item["outcome"] is None and item["reason"] is None for item in listing)

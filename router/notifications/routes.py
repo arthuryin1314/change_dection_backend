@@ -1,6 +1,7 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.routing import APIRoute
 from pydantic import AwareDatetime
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,7 +17,22 @@ from utils.security.get_user_by_token import get_current_user
 from utils.web.response import success_response
 
 
-router = APIRouter(prefix="/api/notifications", tags=["notifications"])
+class NotificationRoute(APIRoute):
+    def get_route_handler(self):
+        handler = super().get_route_handler()
+
+        async def handle_notifications(request: Request):
+            try:
+                return await handler(request)
+            except inbox.NotificationNotFound as exc:
+                raise HTTPException(404, "消息找不到或已过期") from exc
+            except inbox.NotificationAccountMissing as exc:
+                raise HTTPException(401, "token过期或无效") from exc
+
+        return handle_notifications
+
+
+router = APIRouter(prefix="/api/notifications", tags=["notifications"], route_class=NotificationRoute)
 Database = Annotated[AsyncSession, Depends(get_db)]
 CurrentUser = Annotated[User, Depends(get_current_user)]
 ACCESS_RULES = {
@@ -35,21 +51,19 @@ async def list_notifications(
 @router.get("/unread")
 async def unread_notifications(db: Database, user: CurrentUser):
     unread_count, latest_id = await inbox_records.unread_summary(db, user.id)
-    return success_response(data={"unread_count": unread_count, "latest_id": latest_id})
+    allowed_types = sorted(inbox.visible_types(ACCESS_RULES, user.is_admin))
+    return success_response(data={"unread_count": unread_count, "latest_id": latest_id, "allowed_types": allowed_types})
 
 
 @router.post("/reminders")
 async def claim_reminders(payload: ReminderRequest, db: Database, user: CurrentUser):
-    try:
-        result = await inbox.claim_reminders(db, user.id, payload.mode, ACCESS_RULES)
-    except inbox.NotificationAccountMissing as exc:
-        raise HTTPException(401, "token过期或无效") from exc
+    result = await inbox.claim_reminders(db, user.id, payload.mode, ACCESS_RULES)
     return success_response(data=result.model_dump(mode="json"))
 
 
 @router.get("/read")
 async def preview_clear_read(db: Database, user: CurrentUser):
-    count, before = await inbox_records.read_clear_preview(db, user.id)
+    count, before = await inbox.preview_clear_read(db, user.id)
     return success_response(data={"count": count, "before": before.isoformat()})
 
 
@@ -61,25 +75,17 @@ async def clear_read(before: AwareDatetime, db: Database, user: CurrentUser):
 
 @router.post("/read-all")
 async def mark_all_read(db: Database, user: CurrentUser):
-    count = await inbox.mark_all_read(db, user.id)
-    return success_response(data={"unread_count": count})
+    count, latest_id = await inbox.mark_all_read(db, user.id)
+    return success_response(data={"unread_count": count, "read_through_id": latest_id})
 
 
 @router.post("/{notification_id}/read")
 async def mark_read(notification_id: NotificationId, db: Database, user: CurrentUser):
-    try:
-        count = await inbox.mark_read(db, user.id, notification_id)
-    except inbox.NotificationNotFound as exc:
-        raise HTTPException(404, "消息找不到或已过期") from exc
+    count = await inbox.mark_read(db, user.id, notification_id)
     return success_response(data={"unread_count": count})
 
 
 @router.post("/{notification_id}/open")
 async def open_notification(notification_id: NotificationId, db: Database, user: CurrentUser):
-    try:
-        result = await inbox.open_notification(db, user.id, notification_id, ACCESS_RULES)
-    except inbox.NotificationNotFound as exc:
-        raise HTTPException(404, "消息找不到或已过期") from exc
-    except inbox.NotificationAccountMissing as exc:
-        raise HTTPException(401, "token过期或无效") from exc
+    result = await inbox.open_notification(db, user.id, notification_id, ACCESS_RULES)
     return success_response(data=result.model_dump(mode="json"))
