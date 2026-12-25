@@ -1,3 +1,82 @@
+# #67（F1）跨进程通知、模型验证与个人消息中心
+
+以 [#67 v0.4](https://github.com/arthuryin1314/change_detection/issues/67) 及 [#57 第 12 项](https://github.com/arthuryin1314/change_detection/issues/57) 为验收依据。开发基线为前端 `9fe37b9`、后端 `d1f6e1fd`。本文后部保留同号 SAM_RS 模型接入的旧记录。
+
+## 受理、终态和恢复
+
+Web、推理 Worker 和模型 Worker 共用 [通知服务入口](../services/notifications/operations.py)。调用方先在业务事务内锁定并校验发起账号，调用 `register_operation(db, operation_type=..., initiator_id=...)`，把返回的独立操作编号存入业务受理证据。Web 提交受理时一并提交登记。处理完成时，模型 Worker、推理 Worker 或 Web 在实际业务终态事务内调用 `finish_operation(db, operation_type=..., operation_id=..., outcome=..., title=..., reason=..., target_id=...)`。终态和消息同事务提交。五种终态为 `success`、`failed`、`partial`、`cancelled`、`stopped`。本票实际接入模型上传、追加和重验。其他业务的受理证据、终态调用和目标页面由各业务工单接入，F4（#108）逐笔复验。
+
+| 情形 | 业务入口及核对方法 |
+| --- | --- |
+| 模型上传及追加 | 两种请求均提交 `POST /api/models/upload`。追加带 `model_id`，每个通过受理的包生成自己的验证操作编号。 |
+| 同版重验 | `POST /api/models/{model_id}/versions/{version_id}/retry` 登记此次重验的管理员。Worker 将此次实际构建尝试与受理操作对应。版本仍使用原资产。 |
+| 重复回写与重启 | 使用同类型和编号重放终态，只有首次写入产生消息。旧消息文案保留当时的结果。 |
+| 有效操作缺登记 | Worker 按尝试对应的 `model_validation_operations` 核实原操作编号和发起账号，再按实际验证结果补登记和终态。日志含操作类型和编号，可从隔离库受理记录对账。旧版没有发起证据的待处理模型、已注销账号的操作可继续验证。 |
+| 注销和删除 | 注销清理该账号的登记、消息和提醒游标，共享模型验证继续。模型删除解除消息与版本的关联，文字快照保留。 |
+
+## 个人消息接口与阅读流程
+
+所有接口都使用当前登录账号。打开消息时核对当前角色和对象，返回可查看、已删除、失权或已过期。只有可查看时提供模型和版本 ID。失权消息的受限标题、结果和原因不返回，授权检查随每次请求更新。
+
+| 接口 | 使用方式 |
+| --- | --- |
+| `GET /api/notifications/unread` | 返回 `unread_count` 和本账号最新可列消息的 `latest_id`。已登录的可见页面在上次刷新结束 5 秒后再查，隐藏或断网停止刷新，回来立即查。 |
+| `GET /api/notifications?limit=20&before_id=...` | 由新到旧分页。默认 20 条，最大 100 条，可以用 `next_before_id` 继续查。 |
+| `POST /api/notifications/reminders` | `{"mode":"offline"}` 汇总新到结果，`{"mode":"online"}` 最多领取 20 个实时提醒。服务端共同维护同账号游标，领取不改变未读。 |
+| `POST /api/notifications/{id}/open` | 更新首次已读时间，返回消息快照、目标状态和未读计数。对旧失败的消息可按当前权限进入原版本。 |
+| `POST /api/notifications/{id}/read`、`POST /api/notifications/read-all` | 单条或全部标为已读。首次已读起保留 30 天，重复打开和标记不延长。 |
+| `GET /api/notifications/read`、`DELETE /api/notifications/read?before=...` | 先取 `count` 和确认边界 `before`，取消时无需提交，确认只清当时已读且仍在保留期的消息。 |
+
+## 数据结构和隔离复跑
+
+在后端仓库根目录使用项目的无 Torch Web 环境运行。脚本创建并清理随机命名 PostgreSQL/PostGIS 验收库。每个用例独立创建模式，使用真实认证、业务接口、模型 Worker 和 PostgreSQL 事务。模型容器准备和验证返回由受控运行环境提供。
+
+```powershell
+python -X utf8 scripts/verify_torch_free_backend.py --level postgres tests/notification/test_integration_postgres.py -q -s
+```
+
+在修改前，甲上传失败、乙原包重验成功和 Worker 重启已能走完，第一次查询个人消息返回 HTTP 404，定向红测退出 1。迁移复跑从基线的当前版本、停用版本和旧验证尝试起步，验证 025 正向执行、重复执行、回退和重放保留旧模型状态、生产指针、尝试和不可变约束。回退会移除本票通知数据，保留数据需要先备份。 [迁移记录](../evidence/ticket-67/f1/migration.json)
+
+### 定向验收结果
+
+7 项 PostgreSQL 用例全部通过，Web 启停、迁移和隔离库清理通过。测试保留既有依赖的弃用提示。
+
+| 验收情形 | 实际结果 |
+| --- | --- |
+| 同版初次验证及重验 | 甲上传失败、乙按原资产重验成功、丙仅查询。三人的消息分别为 1、1、0 条。重复失败回写、恢复和多次查询均未增加消息。乙的成功提示尚未启用。打开甲的旧失败消息定位同一版本。 |
+| 删除及注销 | 删除模型后快照仍可见且目标状态为已删除。甲在追加版本的验证期间注销，其登记清除，旧登录失效，该版本和乙排队的版本均完成验证，乙只收到自己的结果。 |
+| 缺登记恢复 | 移除甲已受理操作的通知登记，Worker 日志保留独立操作编号，根据实际成功结果补回甲的登记和一条通知。重复恢复和查询未增加消息。 |
+| 离线和多页 | 16 条构造结果中，成功 10、失败 2、部分完成 1、已取消 2、已停止 1。两个页面同时领取仅一页取得汇总，重登领取为 0，下一条只计新增。领取和查询未把消息改为已读。 |
+| 阅读及留存 | 构造 90 天前未读仍可见。已读 29 天可见，重复阅读保留原时间。已读超过 30 天不再列出，直接打开返回 404。清空预览无写入、确认只清当时已读，预览后才读的消息保留。 |
+| 当前权限 | 使用隔离数据模拟角色变化和目标过期。失权后列表、详情和离线汇总均遮蔽受限内容。跨账号打开或标记返回 404，过期目标无可跳转 ID。 |
+
+Chrome 三个独立账号连接隔离 Web 与实际模型 Worker，验证了同版甲失败、乙重验成功、丙只查看，以及追加版本成功和旧消息定位。用构造样本验证跨页提醒叠加、关闭、滚动、清空预览取消及确认；重登时五类共 16 条只汇总一次，下次只统计新增。另在独立推理 Worker 进程运行一次空队列，然后用共用接口写入构造的模型验证终态。再次用同操作编号写冲突结果返回 `false`，页面仅显示首次结果。推理业务自动通知及真实跳转由相应工单接入并由 F4（#108）复验。 [浏览器联调](../evidence/ticket-67/f1/live/browser.json) [独立进程记录](../evidence/ticket-67/f1/live/worker.txt)
+
+### 两账号接口性能
+
+用空闲时同一份数据作对照。甲调用既有分类报告入口，以 #59 的 2024／2025 两期完整原图及对应分类成果实际生成新 PDF。乙登录独立账号，对同一批 100 条构造消息重复读取，其中每条消息指向不同模型版本。先预热 HTTP 客户端及数据库连接池，随后在同一个 Node 客户端计时。计时从调用 `fetch` 到收到并解析 JSON，使用本机回环链路。连接池有机会复用连接，证据未逐条记录套接字编号。服务器按同一请求编号另记接收至发送完响应的时间。两组各类各 20 条，全部取得正确状态码及条数。重载 60 条均在后端真实读图和排版窗口内到达。PDF 返回 200，含 16,817,374 字节，文件签名为 `%PDF`，耗时 8.378 秒。读图到排版结束用时 7.893 秒。
+
+| 接口 | 正常 / 重载样本 | 含鉴权 SQL | 正常 P95 ms | 重载 P95 ms | P95 增量 ms | 两组最慢 ms | 服务端正常 / 重载 P95 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 未读 | 20 / 20 | 2 | 6.016 | 6.341 | 0.325 | 51.859 | 4.954 / 5.534 |
+| 20 条 | 20 / 20 | 2 | 4.936 | 5.399 | 0.463 | 5.569 | 4.303 / 4.494 |
+| 100 条 | 20 / 20 | 2 | 6.405 | 6.563 | 0.158 | 59.914 | 5.757 / 5.661 |
+
+三类接口均满足单次 ≤ 1 秒、重载 P95 增量 ≤ 200 毫秒，列表 SQL 数量没有随条数增加。P95 按 #58 最近秩计算。最慢条目出现在正常组的 100 条列表，该请求的大部分时间位于服务端记录的 59.16 毫秒内。本轮未采集浏览器点击至列表可用的时长。
+
+发压端及同机主机均未触发 #58 的饱和判据。两侧各 52 份资源样本，主机 CPU 峰值 43.4%，可用内存最低 21.55 GiB，发压端进程树峰值为单核口径下的 39.0%。服务进程树峰值为 117.1%，读图及排版窗口触发 `process_cpu`。原采集脚本把服务进程的正常业务负载也写成失败条件，退出 1。按 #57 第 8 条及 #59 的已用规则重放同一份原始数据，核对两侧采样齐全、主机和发压端状态，并单列服务端 CPU 标记，复核退出 0。计时范围为两账号 HTTP，158 人混合办公由 G4（#109）验收。 [判定口径](ticket-59-acceptance.md#158-人开关试验) [原始客户端数据](../evidence/ticket-67/f1/performance/measurements.json) [服务器日志](../evidence/ticket-67/f1/performance/server.jsonl) [复核结果](../evidence/ticket-67/f1/performance/assessment.json)
+
+用 #59 浏览器整图夹具提供 `originals`、`classification_dirs`、`pair_evidence` 和 `resource_python`。采集和只读重放分别运行以下命令。每次新采集使用新的输出路径。 [整图夹具准备](ticket-59-imagery.md)
+
+```powershell
+$env:TICKET67_PDF_FIXTURE = (Resolve-Path .tmp/issue59/imagery/browser-formal-config.json).Path
+$env:TICKET67_LATENCY_OUTPUT = ".tmp/ticket67-latency-$([guid]::NewGuid().ToString('N'))"
+python -X utf8 scripts/verify_torch_free_backend.py --level postgres tests/benchmark/notification_latency.py -q -s
+python -X utf8 -m tests.benchmark.notification_latency evidence/ticket-67/f1/performance
+```
+
+---
+
 # #67 SAM_RS 接入与验收
 
 ## 交付内容
