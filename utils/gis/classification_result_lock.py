@@ -1,4 +1,4 @@
-import os
+import sys
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from time import monotonic, sleep
@@ -8,7 +8,7 @@ LOCK_RETRY_SECONDS = 0.05
 LOCK_TIMEOUT_SECONDS = 30
 
 
-if os.name == "nt":
+if sys.platform == "win32":
     import ctypes
     import msvcrt
     from ctypes import wintypes
