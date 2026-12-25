@@ -137,7 +137,10 @@ async def list_model_version_references(db: AsyncSession, version_ids: list[int]
         case((InferenceJob.result_id.is_not(None), identification_type), else_=binary_type).label("record_type"),
         case((active_job, InferenceJob.status)).label("status"),
     ).select_from(InferenceJob).outerjoin(
-        ClassificationResult, ClassificationResult.id == InferenceJob.result_id,
+        ClassificationResult,
+        (ClassificationResult.id == InferenceJob.result_id)
+        | (successful_job & (ClassificationResult.status == "SUCCEEDED")
+           & (ClassificationResult.inference_job_id == InferenceJob.id)),
     ).outerjoin(BinaryChangeResult, BinaryChangeResult.id == InferenceJob.binary_result_id).where(
         InferenceJob.version_id.in_(version_ids),
     )

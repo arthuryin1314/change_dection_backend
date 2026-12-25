@@ -8,7 +8,6 @@ from crud.accounts.users import get_user_by_id
 from crud.binary_change.tasks import binary_result_ids_for_owner, has_unfinished_binary_tasks
 from crud.change.results import has_processing_comparison
 from crud.change.results import result_ids_for_owner as comparison_result_ids_for_owner
-from crud.identification.results import result_ids_for_owner as identification_result_ids_for_owner
 from crud.identification.results import has_unfinished_classification, try_area_guard
 from crud.image import records as crud_images
 from services.image import lifecycle, upload_sessions
@@ -49,7 +48,6 @@ async def close_account(db: AsyncSession, user_id: int) -> dict[str, int]:
         operation_id = await cleanup.prepare_account_cleanup(
             db, user_id, image_paths=assets.image_paths, boundary_paths=assets.boundary_paths,
             layer_names=assets.layer_names,
-            identification_result_ids=await identification_result_ids_for_owner(db, user_id),
             comparison_result_ids=await comparison_result_ids_for_owner(db, user_id),
             binary_result_ids=await binary_result_ids_for_owner(db, user_id),
         )

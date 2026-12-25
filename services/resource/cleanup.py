@@ -11,10 +11,10 @@ from uuid import uuid4
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.image import records as crud_images
-from crud.resource.cleanup import try_asset_record_lock
+from crud.resource.cleanup import list_identification_artifacts, try_asset_record_lock
 from services.binary_change.artifacts import binary_cleanup_directory
 from services.change.storage import comparison_cleanup_directories
-from services.identification.storage import classification_cleanup_directory
+from services.identification.storage import classification_cleanup_directory, classification_result_root
 from services.image import storage
 from services.image.errors import (
     WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError, WorkflowRecordCorruptError,
@@ -28,7 +28,7 @@ OPERATION_DIR = storage.UPLOAD_DIR / "operations"
 _OPERATION_ID_RE = re.compile(r"^[0-9a-fA-F]{32}$")
 logger = logging.getLogger(__name__)
 _FILE_FIELDS = ("image_paths", "boundary_paths", "expected_boundary_paths")
-_RESULT_FIELDS = ("identification_result_ids", "comparison_result_ids", "binary_result_ids")
+_RESULT_FIELDS = ("identification_directory_ids", "comparison_result_ids", "binary_result_ids")
 
 
 def _remove_path(path: str | Path | None) -> bool:
@@ -163,26 +163,30 @@ async def prepare_locked_cleanup(
 async def prepare_account_cleanup(
     db: AsyncSession, user_id: int, *,
     image_paths: list[str], boundary_paths: list[str], layer_names: list[str],
-    identification_result_ids: tuple[str, ...], comparison_result_ids: tuple[int, ...],
-    binary_result_ids: tuple[str, ...],
+    comparison_result_ids: tuple[int, ...], binary_result_ids: tuple[str, ...],
 ) -> str:
     operation_id = await _new_locked_operation_id(db, "系统正在处理这个账号的相关文件，请稍后再注销")
+    directories = await asyncio.to_thread(
+        _identification_directory_ids, await list_identification_artifacts(db, user_id),
+    )
     return await asyncio.to_thread(
         _prepare_operation, "user_image_delete", user_id, operation_id=operation_id,
         image_paths=image_paths, boundary_paths=boundary_paths, layer_names=layer_names,
-        identification_result_ids=identification_result_ids, comparison_result_ids=comparison_result_ids,
+        identification_directory_ids=sorted(directories), comparison_result_ids=comparison_result_ids,
         binary_result_ids=binary_result_ids,
     )
 
 
 async def prepare_history_cleanup(
-    db: AsyncSession, user_id: int, *, identification_result_ids: tuple[str, ...] = (),
+    db: AsyncSession, user_id: int, *, identification_artifacts: Sequence[tuple[str, str | None, str | None]] = (),
     comparison_result_ids: tuple[int, ...] = (), binary_result_ids: tuple[str, ...] = (),
 ) -> str:
     operation_id = await _new_locked_operation_id(db, "系统正在处理这些历史记录的文件，请稍后再删除")
+    directories = await asyncio.to_thread(_identification_directory_ids, identification_artifacts)
     return await asyncio.to_thread(
         _prepare_operation, "history_delete", user_id, operation_id=operation_id,
-        identification_result_ids=identification_result_ids,
+        identification_result_ids=[result_id for result_id, _, _ in identification_artifacts],
+        identification_directory_ids=sorted(directories),
         comparison_result_ids=comparison_result_ids, binary_result_ids=binary_result_ids,
     )
 
@@ -252,9 +256,24 @@ def validate_permanent_asset_paths(paths: list[str]) -> None:
         raise WorkflowInputError("影像文件的存放位置异常，系统无法处理该文件。请联系开发人员")
 
 
+def _identification_directory_ids(artifacts: Sequence[tuple[str, str | None, str | None]]) -> set[str]:
+    if not artifacts:
+        return set()
+    root = classification_result_root().resolve()
+    directory_ids = set()
+    for result_id, classes_path, mask_path in artifacts:
+        directory_ids.add(result_id)
+        for path in (classes_path, mask_path):
+            if path is not None:
+                parent = Path(path).parent.resolve()
+                if parent.parent == root and parent.name.casefold() != ".locks":
+                    directory_ids.add(parent.name)
+    return directory_ids
+
+
 def _result_directories(operation: dict):
-    for result_id in operation.get("identification_result_ids", ()):
-        yield "identification_result_ids", result_id, classification_cleanup_directory(result_id)
+    for result_id in operation.get("identification_directory_ids", operation.get("identification_result_ids", ())):
+        yield "identification_directory_ids", result_id, classification_cleanup_directory(result_id)
     for result_id in operation.get("comparison_result_ids", ()):
         for directory in comparison_cleanup_directories(result_id):
             yield "comparison_result_ids", result_id, directory
@@ -316,11 +335,20 @@ async def finish_cleanup(operation_id: str, *, db: AsyncSession | None = None) -
         await asyncio.to_thread(save_operation, operation)
     pending_paths, pending_layers = await _cleanup_assets(paths, layer_names, operation["file_identities"], references)
 
+    directories = list(_result_directories(operation))
+    referenced = set()
+    if db is not None and any(field == "identification_directory_ids" for field, _, _ in directories):
+        referenced = await asyncio.to_thread(
+            _identification_directory_ids, await list_identification_artifacts(db, operation["user_id"]),
+        )
     remaining_results: dict[str, list] = {field: [] for field in _RESULT_FIELDS}
-    for field, result_id, directory in _result_directories(operation):
+    for field, result_id, directory in directories:
+        identification = field == "identification_directory_ids"
+        if identification and result_id in referenced:
+            continue
         snapshot = operation["result_directories"].get(str(directory))
         removed = snapshot is not None and await asyncio.to_thread(
-            _remove_result_directory, directory, snapshot, identification=field == "identification_result_ids",
+            _remove_result_directory, directory, snapshot, identification=identification,
         )
         if not removed and result_id not in remaining_results[field]:
             remaining_results[field].append(result_id)

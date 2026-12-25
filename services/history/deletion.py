@@ -91,15 +91,20 @@ async def confirm_history_deletion(
 
     comparison_ids = tuple(cast(int, result_id) for result_id, row in candidates if isinstance(row, ChangeResult))
     failed_attempt_ids = await comparison_crud.related_failed_attempts(db, user_id, comparison_ids) if comparison_ids else ()
+    identification = [(row.id, row.classes_path, row.valid_mask_path) for _, row in candidates
+                      if isinstance(row, ClassificationResult)]
     operation_id = await cleanup.prepare_history_cleanup(
         db, user_id,
-        identification_result_ids=tuple(cast(str, result_id) for result_id, row in candidates
-                                        if isinstance(row, ClassificationResult)),
+        identification_artifacts=identification,
         comparison_result_ids=(*comparison_ids, *failed_attempt_ids),
         binary_result_ids=tuple(row.id for _, row in candidates if isinstance(row, BinaryChangeResult)),
     )
     deleted_ids = [result_id for result_id, _ in candidates]
     try:
+        if identification:
+            await history_crud.keep_shared_identification_jobs(
+                db, user_id, [result_id for result_id, _, _ in identification],
+            )
         if comparison_ids:
             await comparison_crud.mark_submissions_deleted(db, user_id, (*comparison_ids, *failed_attempt_ids))
         if failed_attempt_ids:

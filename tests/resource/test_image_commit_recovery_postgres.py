@@ -438,7 +438,7 @@ def test_periodic_recovery_reads_legacy_records_and_preserves_shared_assets(
         (identification_directory / "valid_mask.tif").write_bytes(b"new operation target")
         async with sessions.begin() as db:
             await cleanup.prepare_history_cleanup(
-                db, user_id, identification_result_ids=(identification_directory.name,),
+                db, user_id, identification_artifacts=((identification_directory.name, None, None),),
                 comparison_result_ids=(), binary_result_ids=(),
             )
 

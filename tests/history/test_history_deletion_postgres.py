@@ -8,9 +8,11 @@ from threading import Event
 from uuid import uuid4
 
 import pytest
+import rasterio
 from asyncpg import ConnectionDoesNotExistError
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from rasterio.transform import from_origin
 from sqlalchemy import create_engine, delete, select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
@@ -19,16 +21,18 @@ from sqlalchemy.pool import NullPool
 
 from config.db_config import async_engine
 from crud.change import results as change_crud
-from services.change.submissions import claim_submission
 from models.change_results import ChangeRequest, ChangeResult
 from models.classification_results import ClassificationResult
 from models.users import User
 from router.identification import results as identification_results
 from router.change import routes as change_results
 from router.history import routes as history
+from services.change import orchestration, submissions
+from services.change.submissions import claim_submission
 from services.image import upload_sessions
 from services.resource import cleanup, recovery
 from tests.support.binary_change import BinaryContainers, consumer, pair, register_binary, submit
+from tests.support.inference import Containers, register, worker
 from utils.web.exception_handler import register_exception_handlers
 from utils.security.jwt_utils import create_access_token
 from tests.support.postgres import POSTGRES_MARKS
@@ -117,6 +121,89 @@ def _preview_confirmation(client, owner_id, *result_ids):
     assert response.status_code == 200
     assert response.json()["data"]["deletable_ids"] == list(result_ids)
     return {"confirmation_token": response.json()["data"]["confirmation_token"]}
+
+
+def test_identification_cleanup_waits_for_the_last_file_reference(deletion_env):
+    db, client, root = deletion_env
+    [owner] = _create_users(db, 1)
+    first, second = _identification(owner.id), _identification(owner.id)
+    output = root / first.id
+    output.mkdir(parents=True)
+    classes, mask = output / "classes.tif", output / "valid_mask.tif"
+    classes.write_bytes(b"shared classes")
+    mask.write_bytes(b"shared mask")
+    for row in (first, second):
+        row.classes_path, row.valid_mask_path = str(classes), str(mask)
+    db.add_all([first, second])
+    db.commit()
+
+    for result, remaining in ((first, second), (second, None)):
+        response = client.post(
+            f"{IDENTIFICATION_HISTORY}/delete-confirm", headers=_auth(owner.id),
+            json=_preview_confirmation(client, owner.id, result.id),
+        )
+        assert response.status_code == 200, response.text
+        assert response.json()["data"] == {"deleted_ids": [result.id], "skipped": []}
+        if remaining is not None:
+            assert client.get(f"{IDENTIFICATION_HISTORY}/{remaining.id}", headers=_auth(owner.id)).status_code == 200
+            assert classes.read_bytes() == b"shared classes"
+            assert mask.read_bytes() == b"shared mask"
+    assert not output.exists()
+
+
+def test_deleting_comparison_preserves_both_automatically_classified_records(inference_env, monkeypatch):
+    env = inference_env
+    scheduled = []
+    monkeypatch.setattr(submissions, "schedule_change_orchestration", lambda *args: scheduled.append(args))
+    monkeypatch.setattr(orchestration, "AsyncSessionLocal", env.sessions)
+    monkeypatch.setenv("CHANGE_INPUT_SNAPSHOT_DIR", str(env.root / "snapshots"))
+    with rasterio.open(env.source, "r+") as source:
+        source.crs = "EPSG:4326"
+        source.transform = from_origin(121, 32, 0.00001, 0.00001)
+    with env.connection.cursor() as cursor:
+        cursor.execute(
+            "INSERT INTO images (user_id, image_name, img_path) VALUES (%s, '后期影像', %s) RETURNING id",
+            (env.user.id, str(env.source)),
+        )
+        after_image_id, = cursor.fetchone()
+    model = register(env)
+    created = env.client.post("/api/change-results", json={
+        "request_id": str(uuid4()), "model_id": model["model_id"],
+        "before_image_id": env.image_id, "after_image_id": after_image_id,
+    })
+    assert created.status_code == 202, created.text
+    comparison_id = created.json()["data"]["result_id"]
+    classification = worker(env, Containers())
+    assert asyncio.run(classification.run_once())
+    assert not asyncio.run(classification.run_once())
+    [orchestration_args] = scheduled
+    asyncio.run(orchestration.run_change_orchestration(*orchestration_args))
+    saved = env.client.get(f"{COMPARISON_HISTORY}/{comparison_id}")
+    assert saved.status_code == 200, saved.text
+    periods = saved.json()["data"]["periods"]
+    record_ids = [periods[period]["result_id"] for period in ("before", "after")]
+    assert len(set(record_ids)) == 2
+
+    blocked = env.client.post(f"{IDENTIFICATION_HISTORY}/delete-preview", json={"result_ids": record_ids})
+    assert blocked.status_code == 200, blocked.text
+    plan = blocked.json()["data"]
+    assert plan["deletable_ids"] == []
+    assert [excluded["result_id"] for excluded in plan["excluded"]] == record_ids
+    for excluded in plan["excluded"]:
+        assert excluded["reason"] == "REFERENCED"
+        assert [ref["result_id"] for ref in excluded["references"]] == [comparison_id]
+
+    preview = env.client.post(f"{COMPARISON_HISTORY}/delete-preview", json={"result_ids": [comparison_id]})
+    assert preview.status_code == 200, preview.text
+    deleted = env.client.post(f"{COMPARISON_HISTORY}/delete-confirm", json={
+        "confirmation_token": preview.json()["data"]["confirmation_token"],
+    })
+    assert deleted.status_code == 200, deleted.text
+    assert deleted.json()["data"] == {"deleted_ids": [comparison_id], "skipped": []}
+    for record_id in record_ids:
+        detail = env.client.get(f"{IDENTIFICATION_HISTORY}/{record_id}")
+        assert detail.status_code == 200, detail.text
+        assert detail.json()["data"]["render_status"] == "AVAILABLE"
 
 
 def test_deleted_comparison_number_can_be_checked_and_cannot_be_replayed(deletion_env):
