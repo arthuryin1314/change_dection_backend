@@ -199,13 +199,16 @@ def fail_inference_result(row: ClassificationResult, detail: str) -> None:
     row.status, row.failure_detail, row.completed_at = FAILED, detail, datetime.now(timezone.utc)
 
 
-def _current_generation(result_id, user_id, lease_owner, completed_at):
+def _current_generation(result_id, user_id, lease_owner, completed_at, raster_paths):
+    classes_path, valid_mask_path = raster_paths
     return update(ClassificationResult).where(
         ClassificationResult.id == result_id,
         ClassificationResult.user_id == user_id,
         ClassificationResult.status == SUCCEEDED,
         ClassificationResult.lease_owner == lease_owner,
         ClassificationResult.completed_at == completed_at,
+        ClassificationResult.classes_path == classes_path,
+        ClassificationResult.valid_mask_path == valid_mask_path,
     )
 
 
@@ -216,12 +219,13 @@ async def mark_area_succeeded(
     user_id: int,
     lease_owner: str,
     completed_at: datetime,
+    raster_paths: tuple[str, str],
     class_area_m2,
     area_completed_at: datetime,
 ) -> bool:
     areas = validate_class_area_m2(class_area_m2)
     result = await db.execute(
-        _current_generation(result_id, user_id, lease_owner, completed_at).values(
+        _current_generation(result_id, user_id, lease_owner, completed_at, raster_paths).values(
             class_area_m2=areas,
             area_status=SUCCEEDED,
             area_completed_at=area_completed_at,
@@ -238,11 +242,12 @@ async def mark_area_failed(
     user_id: int,
     lease_owner: str,
     completed_at: datetime,
+    raster_paths: tuple[str, str],
     detail: str,
     area_completed_at: datetime,
 ) -> bool:
     result = await db.execute(
-        _current_generation(result_id, user_id, lease_owner, completed_at).values(
+        _current_generation(result_id, user_id, lease_owner, completed_at, raster_paths).values(
             class_area_m2=None,
             area_status=FAILED,
             area_completed_at=area_completed_at,

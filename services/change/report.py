@@ -16,7 +16,7 @@ from services.change.errors import ChangeResultError
 from utils.report.images import read_report_classification, read_report_rgb
 from utils.report.pdf import build_pdf, format_crs_label, format_report_datetime
 from utils.gis.classification_area import validate_class_area_m2
-from utils.gis.classification_result_lock import classification_result_lock
+from utils.gis.classification_result_lock import classification_raster_read_lock
 from utils.gis.classification_storage import saved_raster_grid
 
 
@@ -159,7 +159,7 @@ async def build_change_report(db, result_id, user_id, unit):
                 missing.append({"period": name, "resource": "original"})
                 continue
             try:
-                with classification_result_lock(Path(classification.classes_path).parent):
+                with classification_raster_read_lock(classification.classes_path, classification.valid_mask_path):
                     classified = read_report_classification(
                         classification.classes_path, classification.valid_mask_path, grid=saved_raster_grid(classification),
                     )

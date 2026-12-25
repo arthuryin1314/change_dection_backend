@@ -6,6 +6,7 @@ import hashlib
 import json
 import re
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from threading import Event
 from uuid import uuid4
 
@@ -405,3 +406,46 @@ def test_postgres_area_scan_blocks_account_closure_without_queuing_inference(inf
     assert calculated.json()["data"]["class_area_m2"][1] > 0
     assert not asyncio.run(worker(env, Containers()).run_once())
     assert env.client.delete("/api/users/deleteUser").status_code == 200
+
+
+def test_area_scan_does_not_write_after_the_mask_is_repaired(inference_env, monkeypatch):
+    from services.identification import raster
+
+    env = inference_env
+    result_id, _, _ = _seed_legacy_result(env, status="SUCCEEDED")
+    route = f"{RESULTS}/{result_id}"
+    result = env.client.get(route).json()["data"]
+    scan_finished, resume = Event(), Event()
+    summarize = raster.summarize_classification_area_m2
+
+    def pause_before_saving(*args):
+        areas = summarize(*args)
+        scan_finished.set()
+        assert resume.wait(10)
+        return areas
+
+    parameters = {"identity_sha256": result["identity_sha256"]}
+    with monkeypatch.context() as paused:
+        paused.setattr(raster, "summarize_classification_area_m2", pause_before_saving)
+        with ThreadPoolExecutor(max_workers=1) as requests:
+            pending = requests.submit(env.client.post, f"{route}/areas", params=parameters)
+            try:
+                assert scan_finished.wait(10)
+                with env.connection.cursor() as cursor:
+                    cursor.execute("SELECT valid_mask_path FROM classification_results WHERE id=%s", (result_id,))
+                    original_mask = Path(cursor.fetchone()[0])
+                    repaired = original_mask.parent.with_name("repaired") / original_mask.name
+                    repaired.parent.mkdir()
+                    repaired.write_bytes(original_mask.read_bytes())
+                    cursor.execute(
+                        "UPDATE classification_results SET valid_mask_path=%s WHERE id=%s", (str(repaired), result_id),
+                    )
+            finally:
+                resume.set()
+            rejected = pending.result(timeout=10)
+
+    assert rejected.status_code == 409, rejected.text
+    assert env.client.get(route).json()["data"]["area_status"] == "NOT_COMPUTED"
+    recalculated = env.client.post(f"{route}/areas", params=parameters)
+    assert recalculated.status_code == 200, recalculated.text
+    assert recalculated.json()["data"]["class_area_m2"][1] > 0

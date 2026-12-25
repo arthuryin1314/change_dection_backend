@@ -1,6 +1,6 @@
 """Read-only inspection of the two saved single-period classification rasters."""
 
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -8,8 +8,9 @@ import numpy as np
 import rasterio
 
 from utils.content_hash import FileIdentity
-from utils.gis.classification_result_lock import classification_result_lock
+from utils.gis.classification_result_lock import classification_raster_read_lock
 from utils.gis.classification_storage import classification_pixels_conflict, saved_raster_grid, stored_dataset_matches
+from utils.gis.gdal_cache import bounded_gdal_cache
 
 
 ARTIFACT_NAMES = ("classes.tif", "valid_mask.tif")
@@ -55,10 +56,10 @@ def check_artifacts(row, *, verify_pixels: bool = False) -> ArtifactCheck:
     if all(path is None for path in paths) or grid is None:
         return ArtifactCheck("UNVERIFIED")
     try:
-        with ExitStack() as locks:
-            for directory in sorted({path.parent for path in paths if path is not None}):
-                directory.parent.stat()
-                locks.enter_context(classification_result_lock(directory, timeout_seconds=2 if verify_pixels else 0.2))
+        for root in {path.parent.parent for path in paths if path is not None}:
+            root.stat()
+        cache = bounded_gdal_cache() if verify_pixels else nullcontext()
+        with classification_raster_read_lock(*paths, timeout_seconds=2 if verify_pixels else 0.2), cache:
             signatures = artifact_signatures(paths)
             with ExitStack() as opened:
                 datasets = tuple(_open_artifact(opened, path, grid) if signature is not None else None

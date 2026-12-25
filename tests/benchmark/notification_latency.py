@@ -138,7 +138,6 @@ def test_collect_notification_latency(monkeypatch, tmp_path):
     from config.db_config import AsyncSessionLocal, async_engine
     from inference_worker.worker import InferenceWorker
     from main import app
-    from services.change import orchestration
     from services.model.storage import get_model_asset_store
 
     store = get_model_asset_store()
@@ -149,15 +148,7 @@ def test_collect_notification_latency(monkeypatch, tmp_path):
         try:
             originals = tuple(Path(name).resolve() for name in config["originals"])
             accounts = await seed_accounts(AsyncSessionLocal, store, 2, tmp_path, originals)
-            succeeded_values = orchestration._succeeded_values
-
-            def restore_history_values(resolved, matrix, metadata, now):
-                # #59 predates splitting matrix values from stored artifacts.
-                return succeeded_values(resolved, matrix, now) | {"artifact_metadata": metadata}
-
-            with monkeypatch.context() as seed_patch:
-                seed_patch.setattr(orchestration, "_succeeded_values", restore_history_values)
-                snapshots = await seed_history_assets(AsyncSessionLocal, accounts[0], config, artifacts, classifications)
+            snapshots = await seed_history_assets(AsyncSessionLocal, accounts[0], config, artifacts, classifications)
             await seed_inbox(AsyncSessionLocal, accounts[1])
             return accounts, snapshots
         finally:

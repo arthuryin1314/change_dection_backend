@@ -5,7 +5,7 @@ import numpy as np
 import rasterio
 
 from utils.gis.pixel_area import pixel_area_axis_m2
-from utils.gis.classification_result_lock import classification_result_lock
+from utils.gis.classification_result_lock import classification_raster_read_lock
 from utils.gis.gdal_cache import bounded_gdal_cache
 
 
@@ -117,7 +117,7 @@ def summarize_classification_area_m2(
     classes_path: str | Path,
     valid_mask_path: str | Path,
 ) -> list[float]:
-    with classification_result_lock(Path(classes_path).parent):
+    with classification_raster_read_lock(classes_path, valid_mask_path):
         return _summarize_classification_area_m2_unlocked(
             classes_path,
             valid_mask_path,

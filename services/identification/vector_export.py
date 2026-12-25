@@ -4,8 +4,9 @@ import rasterio
 from pyproj import CRS
 
 from schemas.model.classification import CLASS_NAMES
-from utils.gis.classification_result_lock import classification_result_lock
+from utils.gis.classification_result_lock import classification_raster_read_lock
 from utils.gis.classification_storage import RasterGrid, crs_matches_grid
+from utils.gis.gdal_cache import bounded_gdal_cache
 from utils.gis.raster_vector_export import VectorFormat, raster_polygons, write_vector_file
 
 
@@ -20,7 +21,7 @@ class InvalidIdentificationRasterError(ValueError):
 def export_identification_vector(
     classes_path: Path, valid_mask_path: Path, directory: Path, file_format: VectorFormat,
 ) -> Path:
-    with classification_result_lock(classes_path.parent):
+    with classification_raster_read_lock(classes_path, valid_mask_path), bounded_gdal_cache():
         if not classes_path.is_file() or not valid_mask_path.is_file():
             raise MissingIdentificationRasterError
         with rasterio.open(classes_path) as classes, rasterio.open(valid_mask_path) as valid:

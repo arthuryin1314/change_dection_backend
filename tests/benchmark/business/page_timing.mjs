@@ -49,10 +49,10 @@ export function observeClassificationDraws() {
   }
 }
 
-export async function paintedClassification(page, path) {
-  await page.locator('.visualization-panel .map-frame').scrollIntoViewIfNeeded()
-  const evidence = await (await page.waitForFunction(expectedPath => {
-    const frame = document.querySelector('.visualization-panel .map-frame .ol-viewport')
+export async function paintedClassification(page, path, { mapFrame = '.visualization-panel .map-frame', drawnAfter = null } = {}) {
+  await page.locator(mapFrame).scrollIntoViewIfNeeded()
+  const evidence = await (await page.waitForFunction(({ expectedPath, mapFrame, drawnAfter }) => {
+    const frame = document.querySelector(`${mapFrame} .ol-viewport`)
     if (frame === null) return null
     if (window.a1ClassificationCanvases === undefined) throw new Error('A1_DRAW_OBSERVER_UNAVAILABLE')
     const viewport = frame.getBoundingClientRect()
@@ -63,7 +63,8 @@ export async function paintedClassification(page, path) {
       const right = Math.min(viewport.right, rectangle.right, innerWidth)
       const top = Math.max(viewport.top, rectangle.top, 0)
       const bottom = Math.min(viewport.bottom, rectangle.bottom, innerHeight)
-      if (draw?.path !== expectedPath || right <= left || bottom <= top ||
+      if (draw?.path !== expectedPath || (drawnAfter !== null && draw.drawnEpochMs < drawnAfter) ||
+          right <= left || bottom <= top ||
           getComputedStyle(canvas).visibility !== 'visible' || canvas.width === 0 || canvas.height === 0) continue
       const context = canvas.getContext('2d')
       for (const fractionX of [0.5, 0.25, 0.75]) {
@@ -82,7 +83,7 @@ export async function paintedClassification(page, path) {
       }
     }
     return null
-  }, path)).jsonValue()
+  }, { expectedPath: path, mapFrame, drawnAfter })).jsonValue()
   return { ...evidence, readyEpochMs: await paintedEpoch(page) }
 }
 

@@ -71,7 +71,7 @@ class ObservedRasterio:
 
 @contextmanager
 def observe(module, paths, stages):
-    original_lock = module.classification_result_lock
+    original_lock = module.classification_raster_read_lock
 
     @contextmanager
     def lock(*args, **kwargs):
@@ -82,7 +82,7 @@ def observe(module, paths, stages):
 
     with ExitStack() as stack:
         stack.enter_context(patch.object(module, 'rasterio', ObservedRasterio(paths, stages)))
-        stack.enter_context(patch.object(module, 'classification_result_lock', lock))
+        stack.enter_context(patch.object(module, 'classification_raster_read_lock', lock))
         for function, stage in (
             ('_aligned_grid', 'analysis_grid'), ('_read_aligned_pair', 'alignment'),
             ('_accumulate_window', 'matrix_accumulation'), ('_accumulate_directed_stats', 'matrix_accumulation'),

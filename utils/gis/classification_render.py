@@ -8,6 +8,8 @@ from rasterio.enums import Resampling
 from rasterio.transform import from_bounds
 from rasterio.warp import reproject, transform_bounds
 
+from utils.gis.gdal_cache import bounded_gdal_cache
+
 
 CLASS_COLORS = np.array(
     [
@@ -51,9 +53,12 @@ def render_classification_png(
 ) -> bytes:
     request_crs = CRS.from_user_input(srs)
     requested_bounds = _parse_bbox(bbox)
-    with rasterio.open(classes_path) as classes_ds, rasterio.open(
-        valid_mask_path
-    ) as valid_ds:
+    # Share a process-wide cache limit while each request decompresses tiles in parallel.
+    with (
+        bounded_gdal_cache(),
+        rasterio.open(classes_path, NUM_THREADS=8) as classes_ds,
+        rasterio.open(valid_mask_path, NUM_THREADS=8) as valid_ds,
+    ):
         source_bounds = transform_bounds(
             classes_ds.crs,
             request_crs,

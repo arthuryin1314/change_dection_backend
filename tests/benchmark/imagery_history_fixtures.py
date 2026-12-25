@@ -32,7 +32,7 @@ async def load_originals(sessions, account):
     return originals
 
 
-async def seed_history_assets(sessions, account, config, artifact_root, classification_root):
+async def seed_history_assets(sessions, account, config, artifact_root, classification_root, *, scan_before_area=False):
     from crud.image.records import get_image_by_id
     from models.change_results import ChangeRequest, ChangeResult
     from services.change.inputs import ResolvedChangeInputs, ResolvedPeriod
@@ -74,9 +74,14 @@ async def seed_history_assets(sessions, account, config, artifact_root, classifi
                         or not crs_matches_grid(original.crs, grid)):
                     raise ValueError(f'原图与分类图空间网格不一致：{period}')
             row.classes_path, row.valid_mask_path = str(classes), str(mask)
-            row.status = row.area_status = 'SUCCEEDED'
-            row.completed_at = row.area_completed_at = now
-            row.class_area_m2 = summarize_classification_area_m2(classes, mask)
+            row.status = 'SUCCEEDED'
+            row.completed_at = now
+            if scan_before_area and period == 'before':
+                row.area_status = 'NOT_COMPUTED'
+            else:
+                row.area_status = 'SUCCEEDED'
+                row.area_completed_at = now
+                row.class_area_m2 = summarize_classification_area_m2(classes, mask)
             job.record_success()
             snapshot = {'image': row.source_snapshot['image'] | {'crs': row.crs, 'width': row.raster_width,
                          'height': row.raster_height, 'raster_resolution': row.resolution},
@@ -91,7 +96,7 @@ async def seed_history_assets(sessions, account, config, artifact_root, classifi
         matrix = TransitionMatrixResult(**matrix_data)
         metadata = config['pair']['metadata']
         request = str(uuid4())
-        values = _succeeded_values(ResolvedChangeInputs(**periods), matrix, metadata, now)
+        values = _succeeded_values(ResolvedChangeInputs(**periods), matrix, now) | {'artifact_metadata': metadata}
         change = ChangeResult(request_id=request, user_id=user_id, lease_owner='a2-fixture', started_at=now,
                               before_image_id=account['beforeImageId'], after_image_id=account['afterImageId'],
                               before_result_id=periods['before'].id, after_result_id=periods['after'].id,
@@ -112,7 +117,8 @@ async def seed_history_assets(sessions, account, config, artifact_root, classifi
                              request_fingerprint=sha256(request.encode()).hexdigest()))
         account.update(historyTitle=account['beforeImageName'], historyResultId=change.id, historyRequestId=request,
                        classificationResultId=periods['before'].id, classificationBounds=matrix.bounds,
-                       classificationCrs=str(matrix.grid.crs))
+                       classificationCrs=str(matrix.grid.crs), beforeResult=periods['before'].id,
+                       afterResult=periods['after'].id, beforeIdentity=periods['before'].identity_sha256)
         await db.commit()
     return originals
 

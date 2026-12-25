@@ -1,4 +1,6 @@
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Event
 
 import numpy as np
 import pytest
@@ -6,6 +8,7 @@ import rasterio
 from affine import Affine
 from rasterio.windows import Window
 
+from utils.gis.classification_result_lock import classification_result_lock
 from utils.gis.classification_storage import (
     AtomicClassificationWriter,
     RasterGrid,
@@ -104,3 +107,21 @@ def test_publish_guard_runs_after_validation_and_before_atomic_rename(tmp_path):
 
     assert not (tmp_path / "result-6").exists()
     assert list(tmp_path.glob(".result-6.*.tmp")) == []
+
+
+def test_publish_waits_for_readers_before_making_a_result_visible(tmp_path):
+    final = tmp_path / "result-7"
+    started = Event()
+
+    def publish():
+        started.set()
+        return write_classification_result(tmp_path, final.name, GRID, CLASSES, VALID)
+
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        with classification_result_lock(final, shared=True):
+            publication = worker.submit(publish)
+            assert started.wait(2)
+            with pytest.raises(TimeoutError):
+                publication.result(timeout=0.3)
+            assert not final.exists()
+        assert validate_stored_classification(publication.result(timeout=2), GRID)

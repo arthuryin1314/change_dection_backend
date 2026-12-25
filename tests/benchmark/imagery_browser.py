@@ -26,10 +26,10 @@ from tests.benchmark.server.events import ServerEvents
 @contextmanager
 def observe_imagery(events, worker, pool):
     from services.binary_change import report as binary_report, results as binary_results
-    from services.change import artifacts, downloads, report, transition_matrix
+    from services.change import downloads, report
     from services.identification import raster
     from tests.benchmark.server.stages import observe_service_stages
-    from utils.gis import classification_storage
+    from utils.gis import classification_result_lock
 
     def timed(original, name):
         @wraps(original)
@@ -74,10 +74,14 @@ def observe_imagery(events, worker, pool):
             (downloads, '_write_zip', 'zip_build'),
             (downloads, 'export_classification_change_vector', 'classification_vector'),
             (raster, 'render_classification_png', 'classification_render'),
+            (raster, 'summarize_classification_area_m2', 'classification_area_scan'),
+            (raster, 'export_identification_vector', 'identification_vector'),
         ]:
             stack.enter_context(patch.object(module, name, timed(getattr(module, name), stage)))
-        for module in (report, raster, classification_storage, artifacts, transition_matrix):
-            stack.enter_context(patch.object(module, 'classification_result_lock', lock(module.classification_result_lock)))
+        stack.enter_context(patch.object(
+            classification_result_lock, 'classification_result_lock',
+            lock(classification_result_lock.classification_result_lock),
+        ))
         yield
 
 
@@ -190,6 +194,12 @@ def test_collect_imagery_browser(monkeypatch, tmp_path):
     config_path = Path(os.environ['A2_IMAGERY_CONFIG']).resolve()
     config = json.loads(config_path.read_text(encoding='utf-8'))
     report_group = config.get('report_group')
+    classification_reads = config.get('classification_reads')
+    if 'classification_reads' in config:
+        if type(classification_reads) is not int or classification_reads < 1:
+            raise ValueError('classification_reads 应为每组样本数，取正整数')
+        if report_group is not None:
+            raise ValueError('classification_reads 与 report_group 应分开运行')
     if report_group not in (None, 'classification', 'binary'):
         raise ValueError('report_group 应为 classification 或 binary')
     if report_group == 'binary' and 'binary' not in config:
@@ -218,6 +228,12 @@ def test_collect_imagery_browser(monkeypatch, tmp_path):
                'maps': config.get('maps', True), 'serverPid': os.getpid(),
                'resourcePython': config.get('resource_python'), 'downloads': config.get('downloads', False),
                'reportGroup': report_group, 'reports': config.get('reports', True)}
+    browser_script = 'imagery_browser.mjs'
+    browser_output = output
+    if classification_reads is not None:
+        browser_script = 'classification_read_browser.mjs'
+        browser_output = output / 'classification-read.json'
+        fixture.update(classificationReads=classification_reads, reports=False, downloads=False)
     store = get_model_asset_store()
     worker = InferenceWorker(AsyncSessionLocal, store, SyntheticContainer(), tmp_path / 'jobs', classifications)
     original = app.router.lifespan_context
@@ -232,7 +248,10 @@ def test_collect_imagery_browser(monkeypatch, tmp_path):
                     originals = await load_originals(AsyncSessionLocal, account)
                     await seed_binary_asset(AsyncSessionLocal, account, config, originals)
                 else:
-                    originals = await seed_history_assets(AsyncSessionLocal, account, config, artifacts, classifications)
+                    originals = await seed_history_assets(
+                        AsyncSessionLocal, account, config, artifacts, classifications,
+                        scan_before_area=classification_reads is not None and account is accounts[0],
+                    )
                     if report_group is None and fixture['reports'] and account is accounts[0] and 'binary' in config:
                         await seed_binary_asset(AsyncSessionLocal, account, config, originals)
             if report_group is None and fixture['reports']:
@@ -256,8 +275,11 @@ def test_collect_imagery_browser(monkeypatch, tmp_path):
     with (output / 'server.jsonl').open('x', encoding='utf-8', newline='\n') as stream:
         events = ServerEvents(fixture['runId'], stream)
         with observe_imagery(events, worker, async_engine.sync_engine.pool), loopback_server(events.wrap(app)) as api_origin:
-            result = subprocess.run([config.get('node', 'node'), str(ROOT / 'tests/benchmark/imagery_browser.mjs'), str(output)],
+            result = subprocess.run([config.get('node', 'node'), str(ROOT / 'tests/benchmark' / browser_script), str(browser_output)],
                                     input=json.dumps(fixture | {'apiOrigin': api_origin}), encoding='utf-8', check=False)
+    if classification_reads is not None:
+        assert result.returncode == 0, f'浏览器退出码 {result.returncode}，原始证据 {output}'
+        return
     pdfs = {}
     if fixture['reports']:
         pdfs = {'classification-pdf-new': '变化检测结果报告', 'classification-pdf-close-reopen': '变化检测结果报告'}

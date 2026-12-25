@@ -25,7 +25,7 @@ from services.change.errors import ChangeResultError
 from schemas.change.status import SUCCEEDED
 from services.change.storage import resolve_artifact_file
 from utils.gis.classification_render import CLASS_COLORS
-from utils.gis.classification_result_lock import classification_result_lock
+from utils.gis.classification_result_lock import classification_raster_read_lock
 from utils.gis.classification_storage import RasterGrid, dataset_matches_grid
 from utils.gis.gdal_cache import bounded_gdal_cache
 from services.change.transition_matrix import (
@@ -268,10 +268,7 @@ def _visualization(transition_path: Path) -> Image.Image:
 def _open_classification_sources(
     paths: tuple[str | Path, ...],
 ) -> Iterator[tuple[DatasetReader, DatasetReader, DatasetReader, DatasetReader]]:
-    with ExitStack() as stack:
-        for directory in sorted({Path(path).parent.resolve() for path in paths}):
-            stack.enter_context(classification_result_lock(directory, timeout_seconds=2))
-        stack.enter_context(bounded_gdal_cache())
+    with classification_raster_read_lock(*paths, timeout_seconds=2), bounded_gdal_cache(), ExitStack() as stack:
         before_classes, before_valid, after_classes, after_valid = (
             stack.enter_context(rasterio.open(path)) for path in paths
         )

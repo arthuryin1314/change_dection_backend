@@ -1,4 +1,3 @@
-from contextlib import ExitStack
 from dataclasses import dataclass
 from functools import lru_cache
 from math import ceil, floor, hypot, isfinite
@@ -22,7 +21,7 @@ from schemas.change.errors import (
     SPATIAL_METADATA_UNAVAILABLE,
 )
 from schemas.model.classification import CLASSIFICATION_SCHEME_VERSION
-from utils.gis.classification_result_lock import classification_result_lock
+from utils.gis.classification_result_lock import classification_raster_read_lock
 from utils.gis.classification_storage import RasterGrid
 from utils.gis.gdal_cache import bounded_gdal_cache
 from utils.gis.pixel_area import UnsupportedAreaGridError, pixel_area_axis_m2
@@ -582,13 +581,6 @@ def _accumulate_directed_stats(
     )
 
 
-def _locked_result_directories(paths: list[str | Path]):
-    stack = ExitStack()
-    for directory in sorted({str(Path(path).parent.resolve()) for path in paths}):
-        stack.enter_context(classification_result_lock(directory, timeout_seconds=2))
-    return stack
-
-
 def compute_transition_matrix_m2(
     before_classes_path: str | Path,
     before_valid_mask_path: str | Path,
@@ -606,7 +598,7 @@ def compute_transition_matrix_m2(
         after_valid_mask_path,
     ]
     try:
-        with _locked_result_directories(paths), bounded_gdal_cache(), rasterio.open(
+        with classification_raster_read_lock(*paths, timeout_seconds=2), bounded_gdal_cache(), rasterio.open(
             before_classes_path
         ) as before_classes, rasterio.open(
             before_valid_mask_path

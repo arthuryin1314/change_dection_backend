@@ -3,7 +3,6 @@ import hashlib
 import io
 import os
 import threading
-from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -31,7 +30,7 @@ from crud.model import legacy as crud_ml_models
 from crud.identification import results as crud_results
 from crud.image import records as crud_images
 from router.identification import results as identification_results
-from services.identification import raster, results
+from services.identification import raster, results, vector_export
 from schemas.identification.status import PROCESSING, SUCCEEDED
 from services.identification.identity import ResultIdentity
 from schemas.model.classification import inference_parameters
@@ -617,8 +616,8 @@ def test_area_requests_serialize_large_raster_scans(tmp_path):
         return [1, 2, 3, 4, 5, 6]
 
     async def run():
-        original_semaphore = raster._classification_raster_semaphore
-        raster._classification_raster_semaphore = asyncio.Semaphore(1)
+        original_semaphore = raster._area_scan_slots
+        raster._area_scan_slots = asyncio.Semaphore(1)
         with patch.object(
             crud_results,
             "get_result_by_id",
@@ -642,7 +641,7 @@ def test_area_requests_serialize_large_raster_scans(tmp_path):
                     ),
                 )
             finally:
-                raster._classification_raster_semaphore = original_semaphore
+                raster._area_scan_slots = original_semaphore
 
     asyncio.run(run())
     assert peak == 1
@@ -808,22 +807,27 @@ def test_render_rejects_failed_or_unready_result(tmp_path):
 
     assert response.status_code == 409
 
-def test_first_render_waits_for_area_scan_then_history_and_reuse_render(tmp_path):
+def test_existing_maps_render_while_area_and_vector_export_keep_reading(tmp_path):
     rows = {period: _stored_result(tmp_path / period) for period in ("before", "after")}
     for period, row in rows.items():
         row.id = period
         row.area_status = "NOT_COMPUTED"
         row.class_area_m2 = None
-    acquired = threading.Event()
+    area_reading = threading.Event()
+    export_reading = threading.Event()
     release = threading.Event()
-    original_lock = classification_area.classification_result_lock
+    original_scan = classification_area._summarize_classification_area_m2_unlocked
+    original_polygons = vector_export.raster_polygons
 
-    @contextmanager
-    def hold_area_lock(*args, **kwargs):
-        with original_lock(*args, **kwargs):
-            acquired.set()
-            assert release.wait(10), "area scan was not released"
-            yield
+    def hold_area_scan(*args, **kwargs):
+        area_reading.set()
+        assert release.wait(10), "area scan was not released"
+        return original_scan(*args, **kwargs)
+
+    def hold_export(*args, **kwargs):
+        export_reading.set()
+        assert release.wait(10), "vector export was not released"
+        yield from original_polygons(*args, **kwargs)
 
     async def lookup(db, result_id, user_id):
         return rows[result_id]
@@ -837,30 +841,33 @@ def test_first_render_waits_for_area_scan_then_history_and_reuse_render(tmp_path
 
     async def run():
         client, _ = _make_client()
-        with patch.object(raster, "_classification_raster_semaphore", asyncio.Semaphore(1)), patch.object(
+        with patch.object(
             crud_results, "get_result_by_id", new=lookup,
         ), patch.object(
+            crud_results, "get_succeeded_history_by_id", new=lookup,
+        ), patch.object(
             crud_results, "mark_area_succeeded", new=save,
-        ), patch.object(classification_area, "classification_result_lock", new=hold_area_lock):
+        ), patch.object(
+            classification_area, "_summarize_classification_area_m2_unlocked", new=hold_area_scan,
+        ), patch.object(vector_export, "raster_polygons", new=hold_export):
             async with AsyncClient(transport=ASGITransport(app=client.app, raise_app_exceptions=False), base_url="http://test") as http:
                 params = {"bbox": "110,29.99,110.02,30", "width": 2, "height": 1, "classes": [0, 1]}
                 area = asyncio.create_task(http.post("/api/identification-results/before/areas", params={"identity_sha256": "c" * 64}))
+                export = asyncio.create_task(http.get("/api/identification-results/before/vector?format=gpkg"))
                 try:
-                    assert await asyncio.to_thread(acquired.wait, 5)
-
-                    async def finish_scan():
-                        # Exceed the real validation lock timeout, as a first large scan does.
-                        await asyncio.sleep(2.2)
-                        release.set()
-
-                    before, after, _ = await asyncio.gather(
+                    assert await asyncio.to_thread(area_reading.wait, 2)
+                    assert await asyncio.to_thread(export_reading.wait, 2)
+                    before, after = await asyncio.wait_for(asyncio.gather(
                         http.get("/api/identification-results/before/render", params=params),
                         http.get("/api/identification-results/after/render", params=params),
-                        finish_scan(),
-                    )
-                    assert (await area).status_code == 200
+                    ), timeout=2)
                     assert [before.status_code, after.status_code] == [200, 200]
-                    assert np.asarray(Image.open(io.BytesIO(before.content)))[:, :, 3].any()
+                    for response in (before, after):
+                        assert np.asarray(Image.open(io.BytesIO(response.content)))[:, :, 3].any()
+                    assert not area.done() and not export.done()
+                    release.set()
+                    assert (await area).status_code == 200
+                    assert (await export).status_code == 200
                     history = await http.get("/api/identification-results/before/render", params=params)
                     assert history.status_code == 200
                     cached_area = await http.post("/api/identification-results/before/areas", params={"identity_sha256": "c" * 64})
@@ -869,7 +876,7 @@ def test_first_render_waits_for_area_scan_then_history_and_reuse_render(tmp_path
                     assert reused.content == history.content == before.content
                 finally:
                     release.set()
-                    await area
+                    await asyncio.gather(area, export)
 
     asyncio.run(run())
 

@@ -1,6 +1,9 @@
 import base64
 import io
 import os
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
+from threading import Event
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -16,6 +19,7 @@ os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://user:pass@localhost/
 from config.db_config import get_db
 from router.identification import segment
 from services.identification.errors import IdentificationConflictError, IdentificationInvalidError, IdentificationNotFoundError
+from utils.gis.classification_result_lock import classification_result_lock
 from utils.gis.classification_storage import RasterGrid, write_classification_result
 from utils.security.get_user_by_token import get_current_user
 from utils.web.exception_handler import register_exception_handlers
@@ -29,7 +33,7 @@ def _make_client(runtime=None):
     app.include_router(segment.router)
 
     async def database():
-        yield SimpleNamespace()
+        yield SimpleNamespace(rollback=AsyncMock())
 
     app.dependency_overrides[get_db] = database
     app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=7)
@@ -71,10 +75,41 @@ def test_segment_renders_queued_result_in_requested_bbox_with_class_zero(queued_
     assert queued_result.wait.await_args.args[1:] == ("queued",)
 
 
-@pytest.mark.parametrize("updates", [{"srs": "EPSG:999999"}, {"bbox": "0,0,1,1"}])
-def test_segment_rejects_unsupported_projection_or_nonoverlapping_bbox(queued_result, updates):
+def test_segment_waits_for_a_writer_in_the_reused_mask_directory(tmp_path, queued_result):
+    saved = queued_result.wait.return_value
+    mask_directory = tmp_path / "repaired"
+    mask_directory.mkdir()
+    mask_path = saved.valid_mask_path.replace(mask_directory / saved.valid_mask_path.name)
+    selected = Event()
+
+    async def reuse_result(*_args):
+        selected.set()
+        return replace(saved, valid_mask_path=mask_path)
+
+    queued_result.wait.side_effect = reuse_result
+    client = _make_client(queued_result)
+    with ThreadPoolExecutor(max_workers=1) as requests:
+        with classification_result_lock(mask_directory):
+            pending = requests.submit(client.post, "/api/segment", json=_payload())
+            assert selected.wait(2)
+            with pytest.raises(TimeoutError):
+                pending.result(timeout=0.5)
+        response = pending.result(timeout=2)
+
+    assert response.status_code == 200, response.text
+    encoded = response.json()["data"]["image"].split(",", maxsplit=1)[1]
+    with Image.open(io.BytesIO(base64.b64decode(encoded))) as image:
+        assert list(image.getchannel("A").tobytes()) == [0, 180, 180, 0, 180, 180]
+
+
+@pytest.mark.parametrize(("updates", "detail"), [
+    ({"srs": "EPSG:999999"}, "地图不支持坐标系 EPSG:999999，请改用其他坐标系"),
+    ({"bbox": "0,0,1,1"}, "bbox 与识别结果无重叠"),
+])
+def test_segment_rejects_unsupported_projection_or_nonoverlapping_bbox(queued_result, updates, detail):
     response = _make_client(queued_result).post("/api/segment", json=_payload(**updates))
     assert response.status_code == 422, response.text
+    assert response.json()["detail"] == detail
 
 
 def test_segment_maps_queued_raster_read_failure_to_500(queued_result):

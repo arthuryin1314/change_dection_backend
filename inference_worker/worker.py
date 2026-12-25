@@ -1,4 +1,5 @@
 """Run inference containers and manage their local inputs, outputs and workspaces."""
+from contextlib import nullcontext
 import logging
 from pathlib import Path
 import shutil
@@ -15,6 +16,7 @@ from services.inference.errors import FAILURE_MESSAGES
 from services.inference.execution import InferenceExecution
 from utils.content_hash import resolve_content_sha256
 from utils.gis.classification_area import summarize_classification_area_m2
+from utils.gis.classification_result_lock import classification_result_lock
 from utils.gis.classification_storage import AtomicClassificationWriter, RasterGrid
 from utils.web.errors import CLASSIFICATION_AREA_ERROR_MESSAGE
 
@@ -139,8 +141,11 @@ class InferenceWorker:
 
     def _remove_result(self, result_id, *, binary=False):
         root = self.binary_storage_root if binary else self.storage_root
-        paths = [root / result_id, *root.glob(f".{result_id}.*.tmp")]
-        for path in paths:
+        final = root / result_id
+        with nullcontext() if binary else classification_result_lock(final):
+            if final.exists():
+                shutil.rmtree(final)
+        for path in root.glob(f".{result_id}.*.tmp"):
             if path.exists():
                 shutil.rmtree(path)
 

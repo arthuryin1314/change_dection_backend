@@ -103,11 +103,11 @@ def test_report_explains_a_busy_classification_and_preserves_manual_retry(report
     client, _, records, _ = report_case
 
     @contextmanager
-    def busy(_directory):
+    def busy(*_paths):
         raise TimeoutError(records['before'].classes_path)
         yield
 
-    monkeypatch.setattr(change_report, 'classification_result_lock', busy)
+    monkeypatch.setattr(change_report, 'classification_raster_read_lock', busy)
     response = client.get('/api/change-results/history/150/report.pdf')
 
     assert response.status_code == 409

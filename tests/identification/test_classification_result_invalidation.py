@@ -35,6 +35,8 @@ def _assert_generation_guard(statement):
     assert "classification_results.status" in sql
     assert "classification_results.lease_owner" in sql
     assert "classification_results.completed_at" in sql
+    assert "classification_results.classes_path" in sql
+    assert "classification_results.valid_mask_path" in sql
 
 
 def test_area_success_is_written_only_to_the_generation_that_was_scanned():
@@ -47,6 +49,7 @@ def test_area_success_is_written_only_to_the_generation_that_was_scanned():
             user_id=7,
             lease_owner="worker-1",
             completed_at=_generation_token(),
+            raster_paths=("saved/classes.tif", "saved/valid_mask.tif"),
             class_area_m2=[1, 2, 3, 4, 5, 6],
             area_completed_at=_generation_token(),
         )
@@ -70,6 +73,7 @@ def test_area_failure_is_written_only_to_the_generation_that_was_scanned():
             user_id=7,
             lease_owner="worker-1",
             completed_at=_generation_token(),
+            raster_paths=("saved/classes.tif", "saved/valid_mask.tif"),
             detail="unsupported grid",
             area_completed_at=_generation_token(),
         )
@@ -93,6 +97,7 @@ def test_old_area_worker_cannot_write_after_classification_restarts():
             user_id=7,
             lease_owner="old-worker",
             completed_at=_generation_token(),
+            raster_paths=("saved/classes.tif", "saved/valid_mask.tif"),
             class_area_m2=[0, 0, 0, 0, 0, 0],
             area_completed_at=_generation_token(),
         )

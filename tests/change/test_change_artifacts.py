@@ -16,6 +16,7 @@ os.environ.setdefault(
 )
 
 from utils.gis.classification_storage import RasterGrid
+from utils.gis.classification_result_lock import classification_result_lock
 from services.change.transition_matrix import compute_transition_matrix_m2
 from services.change.artifacts import _TRANSITION_COLORS, write_change_artifacts
 from services.change.results import serialize_artifacts
@@ -97,6 +98,30 @@ def test_change_artifacts_publish_transition_raster_png_and_actual_legend(tmp_pa
     assert '"code": 16' in legend
     assert '"code": 7' not in legend
     assert not list((tmp_path / "artifacts").glob(".41.*.tmp"))
+
+
+def test_matrix_and_map_can_read_a_shared_middle_year(tmp_path):
+    valid = np.ones((1, 2), dtype=np.uint8)
+    early = _write(tmp_path / "2023", np.array([[0, 1]], dtype=np.uint8), valid)
+    middle = _write(tmp_path / "2024", np.array([[1, 2]], dtype=np.uint8), valid)
+    late = _write(tmp_path / "2025", np.array([[2, 3]], dtype=np.uint8), valid)
+
+    with classification_result_lock(middle[0].parent, shared=True):
+        early_matrix = compute_transition_matrix_m2(*early, *middle)
+        late_matrix = compute_transition_matrix_m2(*middle, *late)
+        write_change_artifacts(
+            before_classes_path=middle[0],
+            before_valid_mask_path=middle[1],
+            after_classes_path=late[0],
+            after_valid_mask_path=late[1],
+            result=late_matrix,
+            storage_root=tmp_path / "artifacts",
+            result_id="68",
+        )
+
+    assert early_matrix.transition_pixel_counts[1] == 1
+    with rasterio.open(tmp_path / "artifacts" / "68" / "transition.tif") as dataset:
+        np.testing.assert_array_equal(dataset.read(1), [[8, 15]])
 
 
 def test_transition_color_table_contains_only_directed_non_diagonal_codes():

@@ -14,7 +14,7 @@ from rasterio.crs import CRS
 from rasterio.enums import Compression
 from rasterio.windows import Window
 
-from utils.gis.classification_result_lock import classification_result_lock
+from utils.gis.classification_result_lock import classification_raster_read_lock, classification_result_lock
 
 
 @dataclass(frozen=True)
@@ -183,7 +183,7 @@ def saved_raster_grid(row) -> RasterGrid | None:
 
 
 def is_stored_classification_reusable(row, *, verify_pixels: bool = False) -> bool:
-    """Check the rasters from a successful record, propagating lock timeouts."""
+    """Check the rasters from a successful record while the caller holds their read locks."""
     if row.classes_path is None or row.valid_mask_path is None:
         return False
     grid = saved_raster_grid(row)
@@ -195,8 +195,7 @@ def is_stored_classification_reusable(row, *, verify_pixels: bool = False) -> bo
         classes_path=classes_path,
         valid_mask_path=Path(row.valid_mask_path),
     )
-    with classification_result_lock(stored.directory, timeout_seconds=2):
-        return validate_stored_classification(stored, grid, verify_pixels=verify_pixels)
+    return validate_stored_classification(stored, grid, verify_pixels=verify_pixels)
 
 
 class AtomicClassificationWriter:
@@ -281,15 +280,16 @@ class AtomicClassificationWriter:
             return self._stored
         self._close_datasets()
         temporary = self._paths_with_existing_artifacts(self.temp_directory)
-        validation_error = stored_classification_validation_error(
-            temporary,
-            self.grid,
-        )
+        with classification_raster_read_lock(self.keep_classes, self.keep_valid_mask):
+            validation_error = stored_classification_validation_error(temporary, self.grid)
         if validation_error is not None:
             raise RuntimeError(f"识别结果文件校验失败: {validation_error}")
-        if before_publish is not None:
-            before_publish()
-        self.temp_directory.replace(self.final_directory)
+        with classification_result_lock(self.final_directory):
+            if self.final_directory.exists():
+                raise FileExistsError(f"识别结果目录已存在: {self.result_id}")
+            if before_publish is not None:
+                before_publish()
+            self.temp_directory.replace(self.final_directory)
         self._stored = self._paths_with_existing_artifacts(self.final_directory)
         return self._stored
 
