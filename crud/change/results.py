@@ -368,8 +368,8 @@ async def reuse_succeeded_result(
             ChangeResult.user_id == user_id,
             ChangeResult.orchestration_identity_sha256 == orchestration_identity_sha256,
             ChangeResult.status == SUCCEEDED,
-            ChangeResult.before_result_id == before.id,
-            ChangeResult.after_result_id == after.id,
+            _same_classification_artifacts(user_id, ChangeResult.before_result_id, before),
+            _same_classification_artifacts(user_id, ChangeResult.after_result_id, after),
         )
         .order_by(ChangeResult.completed_at.desc())
         .limit(1)
@@ -384,6 +384,18 @@ async def reuse_succeeded_result(
         _classification_is_current(user_id, after.id, after.identity_sha256, after.completed_at),
     )
     return await _rebind_requests(db, owned, result_id, winner_id, now)
+
+
+def _same_classification_artifacts(user_id, historical_id, current: ClassificationResult):
+    return exists().where(
+        ClassificationResult.id == historical_id,
+        ClassificationResult.user_id == user_id,
+        ClassificationResult.status == SUCCEEDED,
+        ClassificationResult.source_image_id == current.source_image_id,
+        ClassificationResult.identity_sha256 == current.identity_sha256,
+        ClassificationResult.classes_path == current.classes_path,
+        ClassificationResult.valid_mask_path == current.valid_mask_path,
+    )
 
 
 async def _rebind_requests(db: AsyncSession, owned, result_id: int, winner_id: int, now: datetime) -> bool:

@@ -1,0 +1,92 @@
+{
+  "base": "edcf9b16",
+  "migration": "022_classification_result_jobs.sql",
+  "sha256": {
+    "001_classification_results.sql": "37d06aa71df292db112ba153c0b0c967ec14fa6b1863495b0e0f6b80114952cd",
+    "005_change_orchestration.sql": "2fc9a7ee3349348d7cef3265a08b3af32d337d506b87289c74f0f4412f417d68",
+    "014_binary_change_tasks.sql": "3cda5460c412ccdb7116894f32f996d7bf27a9a49bd52d871e8939795bc64de9",
+    "022_classification_result_jobs.sql": "5f65a02b4fade27ad9519ebf9d8550092c0f77cbdc23021c63df44a31ccfc1ef"
+  },
+  "cloneMethod": "PostgreSQL CREATE DATABASE ... TEMPLATE",
+  "cases": {
+    "sql_unique_index": {
+      "before": {
+        "legacyUniqueConstraint": false,
+        "legacyUniqueIndex": true,
+        "resultJobColumn": false,
+        "resultJobForeignKey": null,
+        "sharedIdentityIndex": false,
+        "classificationRepairColumn": false
+      },
+      "after": {
+        "legacyUniqueConstraint": false,
+        "legacyUniqueIndex": false,
+        "resultJobColumn": true,
+        "resultJobForeignKey": "FOREIGN KEY (inference_job_id) REFERENCES inference_jobs(id) ON DELETE SET NULL",
+        "sharedIdentityIndex": true,
+        "classificationRepairColumn": true
+      },
+      "legacyDuplicateRejected": true,
+      "legacyResultFieldsAndComparisonReferencesUnchanged": true,
+      "knownLegacyResultId": "990acc9e15824fbf876cb6808d7484f9",
+      "knownLegacyJobId": "70a986329eb6417893c76990e8104b4f",
+      "finishedFailedResultWithReleasedVersionId": "13818b046c20443b93cf84fe9da78a5f",
+      "finishedFailedJobWithReleasedVersionId": "f4dc585e5f7f476bbb2e860778fe62a6",
+      "unverifiedLegacyResultId": "378dee3c2cd84cd6b7ec0a73f0dd34ae",
+      "unverifiedLegacyResultJobId": null,
+      "secondImageRecordId": "210934b0927b4dc594d010ea02647403",
+      "upgradedResultJobLinks": {
+        "13818b046c20443b93cf84fe9da78a5f": "f4dc585e5f7f476bbb2e860778fe62a6",
+        "210934b0927b4dc594d010ea02647403": "70a986329eb6417893c76990e8104b4f",
+        "378dee3c2cd84cd6b7ec0a73f0dd34ae": null,
+        "990acc9e15824fbf876cb6808d7484f9": "70a986329eb6417893c76990e8104b4f"
+      },
+      "invalidJobIdRejected": true,
+      "latestReplayPreservesRows": true,
+      "fullReplayRuns": 2,
+      "fullReplayMigrationCountPerRun": 22,
+      "restorePreMigration": true,
+      "restoreAndReplayPostMigration": true
+    },
+    "orm_unique_constraint": {
+      "before": {
+        "legacyUniqueConstraint": true,
+        "legacyUniqueIndex": true,
+        "resultJobColumn": false,
+        "resultJobForeignKey": null,
+        "sharedIdentityIndex": false,
+        "classificationRepairColumn": false
+      },
+      "after": {
+        "legacyUniqueConstraint": false,
+        "legacyUniqueIndex": false,
+        "resultJobColumn": true,
+        "resultJobForeignKey": "FOREIGN KEY (inference_job_id) REFERENCES inference_jobs(id) ON DELETE SET NULL",
+        "sharedIdentityIndex": true,
+        "classificationRepairColumn": true
+      },
+      "legacyDuplicateRejected": true,
+      "legacyResultFieldsAndComparisonReferencesUnchanged": true,
+      "knownLegacyResultId": "8ffc6673717944c9a3e9982f9828c6c2",
+      "knownLegacyJobId": "8d8697f335454167a1b57b0338c0dba1",
+      "finishedFailedResultWithReleasedVersionId": "c937bc15a7414d4d86adf736af403246",
+      "finishedFailedJobWithReleasedVersionId": "009abab1c4914f0490a799f284b3f7e0",
+      "unverifiedLegacyResultId": "d7ea3d8275b64ebca804a5836d63a9db",
+      "unverifiedLegacyResultJobId": null,
+      "secondImageRecordId": "88e4eba219864081ad00bdefa7e727c3",
+      "upgradedResultJobLinks": {
+        "88e4eba219864081ad00bdefa7e727c3": "8d8697f335454167a1b57b0338c0dba1",
+        "8ffc6673717944c9a3e9982f9828c6c2": "8d8697f335454167a1b57b0338c0dba1",
+        "c937bc15a7414d4d86adf736af403246": "009abab1c4914f0490a799f284b3f7e0",
+        "d7ea3d8275b64ebca804a5836d63a9db": null
+      },
+      "invalidJobIdRejected": true,
+      "latestReplayPreservesRows": true,
+      "fullReplayRuns": 2,
+      "fullReplayMigrationCountPerRun": 22,
+      "restorePreMigration": true,
+      "restoreAndReplayPostMigration": true
+    }
+  },
+  "isolatedDatabasesCreatedAndRemoved": 10
+}

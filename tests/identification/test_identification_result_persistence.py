@@ -1,23 +1,8 @@
 from pathlib import Path
 
-from sqlalchemy import CheckConstraint, UniqueConstraint
+from sqlalchemy import CheckConstraint
 
 from models.classification_results import ClassificationResult
-
-
-def test_result_identity_has_one_database_uniqueness_authority():
-    constraints = [
-        constraint
-        for constraint in ClassificationResult.__table__.constraints
-        if isinstance(constraint, UniqueConstraint)
-    ]
-
-    assert len(constraints) == 1
-    assert constraints[0].name == "uq_classification_results_user_identity"
-    assert [column.name for column in constraints[0].columns] == [
-        "user_id",
-        "identity_sha256",
-    ]
 
 
 def test_source_foreign_keys_do_not_delete_content_results():

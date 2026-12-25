@@ -5,6 +5,7 @@ from uuid import uuid4
 
 import pytest
 import rasterio
+from psycopg2.errors import CheckViolation
 from psycopg2.extras import Json
 
 from model_worker.runtime import RuntimeFailure
@@ -77,6 +78,24 @@ def _account(scope, **records):
             for record_type, count in sorted(records.items())
         ],
     }
+
+
+@pytest.mark.parametrize("inference_env", ["orm"], indirect=True)
+def test_binary_change_migration_replays_after_finished_identification_jobs_release_their_version(inference_env):
+    env = inference_env
+    model = register(env)
+    with env.connection.cursor() as cursor:
+        released = _identification(cursor, env.user.id, None, "FAILED")
+        pinned = _identification(cursor, env.user.id, model["version_id"], "FAILED", cleaned=False)
+        migration = Path("migrations/014_binary_change_tasks.sql").read_text(encoding="utf-8")
+        for _ in range(2):
+            cursor.execute(migration)
+        cursor.execute("SELECT result_id, version_id, finished_at IS NOT NULL FROM inference_jobs")
+        assert {job: (version, cleaned) for job, version, cleaned in cursor} == {
+            released: (None, True), pinned: (model["version_id"], False),
+        }
+        with pytest.raises(CheckViolation):
+            cursor.execute("UPDATE inference_jobs SET version_id=NULL WHERE result_id=%s", (pinned,))
 
 
 @pytest.mark.parametrize("inference_env", ["migration_014"], indirect=True)
@@ -196,6 +215,55 @@ def test_model_delete_reports_version_reference_totals_without_account_identity(
         assert cursor.fetchone() == (1,)
         cursor.execute("SELECT count(*) FROM model_build_attempts")
         assert cursor.fetchone() == (2,)
+
+
+def test_model_delete_counts_each_shared_history_and_keeps_the_remaining_reference(inference_env):
+    env = inference_env
+    with rasterio.open(env.source, "r+") as source:
+        source.crs = "EPSG:4326"
+        source.transform = rasterio.transform.from_origin(121, 32, 0.00001, 0.00001)
+    model = register(env)
+    model_path = f"/api/models/{model['model_id']}"
+    first = submit(env, model)
+    with env.connection.cursor() as cursor:
+        cursor.execute(
+            "INSERT INTO images (user_id, image_name, img_path) VALUES (%s, '同内容的第二条影像', %s) RETURNING id",
+            (env.user.id, str(env.source)),
+        )
+        env.image_id, = cursor.fetchone()
+    second = submit(env, model)
+    assert second != first
+
+    def assert_blocked(**counts):
+        blocked = env.client.delete(model_path)
+        assert blocked.status_code == 409, blocked.text
+        assert blocked.json()["data"]["versions"] == [{
+            "version_id": model["version_id"], "version": "1.0.0",
+            "accounts": [_account("self", **counts)], "system_records": [],
+        }]
+
+    assert_blocked(identification_task=(1, "QUEUED"))
+    runtime = Containers()
+    assert asyncio.run(worker(env, runtime).run_once())
+    assert len(runtime.used_devices) == 1
+    assert_blocked(identification_history=2)
+
+    history = "/api/identification-results/history"
+    for record in (first, second):
+        preview = env.client.post(f"{history}/delete-preview", json={"result_ids": [record]})
+        assert preview.status_code == 200, preview.text
+        confirmation = env.client.post(f"{history}/delete-confirm", json={
+            "confirmation_token": preview.json()["data"]["confirmation_token"],
+        })
+        assert confirmation.status_code == 200, confirmation.text
+        assert confirmation.json()["data"] == {"deleted_ids": [record], "skipped": []}
+        if record == first:
+            retained = env.client.get(f"/api/identification-results/{second}")
+            assert retained.status_code == 200, retained.text
+            assert retained.json()["data"]["task_status"] == "SUCCEEDED"
+            assert_blocked(identification_history=1)
+    removed = env.client.delete(model_path)
+    assert removed.status_code == 200, removed.text
 
 
 def test_model_delete_keeps_both_versions_until_running_identification_finishes_cleanup(inference_env):

@@ -26,6 +26,150 @@ pytestmark = POSTGRES_MARKS
 RESULTS = "/api/identification-results"
 
 
+def test_same_pixels_share_one_job_and_keep_both_selected_images(inference_env):
+    env = inference_env
+    model = register(env)
+    alias = env.root / "alias.tif"
+    alias.write_bytes(env.source.read_bytes())
+    with env.connection.cursor() as cursor:
+        cursor.execute(
+            "INSERT INTO images (user_id, image_name, img_path, capture_date) "
+            "VALUES (%s, '同内容登记', %s, '2025-01-02') RETURNING id",
+            (env.user.id, str(alias)),
+        )
+        alias_id = cursor.fetchone()[0]
+    first = submit(env, model)
+    payload = {"image_id": alias_id, "model_id": model["model_id"]}
+    second = env.client.post(RESULTS, json=payload)
+    assert second.status_code == 202, second.text
+    second_id = second.json()["data"]["result_id"]
+    assert second_id != first
+    assert env.client.post(RESULTS, json=payload).json()["data"]["result_id"] == second_id
+
+    containers = Containers()
+    executor = worker(env, containers)
+    assert asyncio.run(executor.run_once())
+    assert not asyncio.run(executor.run_once())
+    assert len(containers.used_devices) == 1
+    history = env.client.get(f"{RESULTS}/history").json()["data"]["items"]
+    by_id = {record["result_id"]: record for record in history}
+    assert by_id[first]["source"]["image"]["id"] == env.image_id
+    assert by_id[second_id]["source"]["image"] == {
+        "id": alias_id, "name": "同内容登记", "capture_date": "2025-01-02", "satellite": None, "resolution": None,
+    }
+    assert env.client.post(RESULTS, json=payload).json()["data"]["result_id"] == second_id
+
+
+def test_missing_mask_is_reported_without_rewriting_known_classification(inference_env, monkeypatch):
+    env = inference_env
+    with rasterio.open(env.source, "r+") as source:
+        source.crs = "EPSG:4326"
+        source.transform = rasterio.transform.from_origin(121, 32, 0.00001, 0.00001)
+    model = register(env)
+    result_id = submit(env, model)
+    executor = worker(env, Containers())
+    assert asyncio.run(executor.run_once())
+    path = f"{RESULTS}/{result_id}"
+    saved = env.client.get(path).json()["data"]
+    assert saved["class_area_m2"][1] > 0
+    mask_path = env.root / "results" / result_id / "valid_mask.tif"
+    original_open = type(mask_path).open
+
+    def denied_open(path, *args, **kwargs):
+        if path == mask_path:
+            raise PermissionError("temporary storage denial")
+        return original_open(path, *args, **kwargs)
+
+    with monkeypatch.context() as temporary:
+        temporary.setattr(type(mask_path), "open", denied_open)
+        unreadable = env.client.get(path).json()["data"]
+        assert unreadable["artifact_check"] == {"status": "UNREADABLE", "missing": []}
+        assert unreadable["class_area_m2"] == saved["class_area_m2"]
+        blocked = env.client.post(RESULTS, json={"image_id": env.image_id, "model_id": model["model_id"]})
+        assert blocked.status_code == 409, blocked.text
+    mask_path.unlink()
+    for endpoint in (path, f"{RESULTS}/history/{result_id}"):
+        response = env.client.get(endpoint)
+        assert response.status_code == 200, response.text
+        data = response.json()["data"]
+        assert data["status"] == "SUCCEEDED"
+        assert data["artifact_check"] == {"status": "MISSING", "missing": ["valid_mask.tif"]}
+        assert data["class_area_m2"] == saved["class_area_m2"]
+        assert data["completed_at"] == saved["completed_at"]
+    assert not asyncio.run(executor.run_once())
+
+
+def test_explicit_repair_keeps_the_undamaged_raster_and_original_record(inference_env):
+    env = inference_env
+    model = register(env)
+    original = submit(env, model)
+    containers = Containers()
+    executor = worker(env, containers)
+    assert asyncio.run(executor.run_once())
+    path = f"{RESULTS}/{original}"
+    saved = env.client.get(path).json()["data"]
+    directory = env.root / "results" / original
+    classes = directory / "classes.tif"
+    before = (classes.read_bytes(), classes.stat().st_mtime_ns)
+    (directory / "valid_mask.tif").unlink()
+
+    repaired = env.client.post(RESULTS, json={
+        "image_id": env.image_id, "model_id": model["model_id"], "repair_result_id": original,
+    })
+    assert repaired.status_code == 202, repaired.text
+    new_id = repaired.json()["data"]["result_id"]
+    assert new_id != original
+    assert asyncio.run(executor.run_once())
+    assert not asyncio.run(executor.run_once())
+    assert len(containers.used_devices) == 2
+    assert (classes.read_bytes(), classes.stat().st_mtime_ns) == before
+    assert sorted(file.name for file in (env.root / "results" / new_id).glob("*.tif")) == ["valid_mask.tif"]
+    after = env.client.get(path).json()["data"]
+    assert after["artifact_check"] == {"status": "AVAILABLE", "missing": []}
+    assert after["completed_at"] == saved["completed_at"]
+
+
+def test_repeat_submission_reads_missing_area_outside_the_model_lock(inference_env, monkeypatch):
+    from services.identification import submissions
+
+    env = inference_env
+    with rasterio.open(env.source, "r+") as source:
+        source.crs = "EPSG:4326"
+        source.transform = rasterio.transform.from_origin(121, 32, 0.00001, 0.00001)
+    model = register(env)
+    result_id = submit(env, model)
+    executor = worker(env, Containers())
+    assert asyncio.run(executor.run_once())
+    with env.connection.cursor() as cursor:
+        cursor.execute("UPDATE classification_results SET area_status='NOT_COMPUTED', class_area_m2=NULL WHERE id=%s", (result_id,))
+    reached_scan, finish_scan = Event(), Event()
+    summarize = submissions.summarize_classification_area_m2
+
+    def paused_area_scan(classes_path, mask_path):
+        reached_scan.set()
+        assert finish_scan.wait(10)
+        return summarize(classes_path, mask_path)
+
+    monkeypatch.setattr(submissions, "summarize_classification_area_m2", paused_area_scan)
+    payload = {"image_id": env.image_id, "model_id": model["model_id"]}
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        submitted = pool.submit(env.client.post, RESULTS, json=payload)
+        try:
+            assert reached_scan.wait(8)
+            with env.connection.cursor() as cursor:
+                cursor.execute("SELECT id FROM system_models WHERE id=%s FOR UPDATE NOWAIT", (model["model_id"],))
+                assert cursor.fetchone() == (model["model_id"],)
+        finally:
+            finish_scan.set()
+        response = submitted.result(10)
+    assert response.status_code == 200, response.text
+    assert response.json()["data"]["result_id"] == result_id
+    detail = env.client.get(f"{RESULTS}/{result_id}").json()["data"]
+    assert detail["area_status"] == "SUCCEEDED"
+    assert detail["class_area_m2"][1] > 0
+    assert not asyncio.run(executor.run_once())
+
+
 def _seed_legacy_result(env, *, status):
     weight = env.root / "legacy.pth"
     weight.write_bytes(b"historical weight")

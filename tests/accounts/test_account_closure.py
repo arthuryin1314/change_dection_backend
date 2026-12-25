@@ -42,9 +42,6 @@ def _stubs(monkeypatch, *, user=True, cleanup=False):
     monkeypatch.setattr(
         account_closure, "binary_result_ids_for_owner", AsyncMock(return_value=()),
     )
-    monkeypatch.setattr(
-        account_closure, "identification_result_ids_for_owner", AsyncMock(return_value=()),
-    )
     monkeypatch.setattr(account_closure, "comparison_result_ids_for_owner", AsyncMock(return_value=()))
     monkeypatch.setattr(account_closure.cleanup, "prepare_account_cleanup", AsyncMock(return_value="op-1"))
     finish_cleanup = AsyncMock(return_value=cleanup)

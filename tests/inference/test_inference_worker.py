@@ -176,10 +176,13 @@ def test_missing_success_artifacts_are_regenerated_instead_of_reused(inference_e
     result_id = submit(env, model)
     assert asyncio.run(worker(env, runtime).run_once())
     (env.root / "results" / result_id / "valid_mask.tif").unlink()
-    assert env.client.get(f"/api/identification-results/{result_id}").json()["data"]["status"] == "FAILED"
-    assert submit(env, model) == result_id
+    detail = env.client.get(f"/api/identification-results/{result_id}").json()["data"]
+    assert detail["status"] == "SUCCEEDED"
+    assert detail["artifact_check"]["status"] == "MISSING"
+    repair_id = submit(env, model)
+    assert repair_id != result_id
     assert asyncio.run(worker(env, runtime).run_once())
-    assert env.client.get(f"/api/identification-results/{result_id}").json()["data"]["status"] == "SUCCEEDED"
+    assert env.client.get(f"/api/identification-results/{result_id}").json()["data"]["artifact_check"]["status"] == "AVAILABLE"
 
 
 @pytest.mark.parametrize("failure", ["TIMEOUT", "OOM", "NONZERO_EXIT", "OUTPUT_MISSING", "CLASS_OUT_OF_RANGE", "SPATIAL_METADATA_MISMATCH"])
@@ -195,9 +198,11 @@ def test_failed_container_reports_structured_failure_without_reusable_artifacts(
     assert not (env.root / "results" / result_id).exists()
     assert not list((env.root / "jobs").iterdir())
     runtime.failure = None
-    assert submit(env, {"model_id": data["source_model_id"]}) == result_id
+    retry_id = submit(env, {"model_id": data["source_model_id"]})
+    assert retry_id != result_id
     assert asyncio.run(worker(env, runtime).run_once())
-    assert env.client.get(f"/api/identification-results/{result_id}").json()["data"]["status"] == "SUCCEEDED"
+    assert env.client.get(f"/api/identification-results/{retry_id}").json()["data"]["status"] == "SUCCEEDED"
+    assert env.client.get(f"/api/identification-results/{result_id}").json()["data"] == data
 
 
 @pytest.mark.parametrize("failure", ["NONZERO_EXIT", "TIMEOUT"])
@@ -263,7 +268,7 @@ def test_two_gpus_run_concurrently_third_queues_and_new_worker_does_not_recover_
 
 
 @pytest.mark.parametrize("resume_at", ["replacement-running", "replacement-finished", "before-workspace"])
-def test_late_worker_cannot_publish_after_replacement_claims_interrupted_job(inference_env, monkeypatch, resume_at):
+def test_late_worker_cannot_publish_after_a_new_attempt_replaces_the_interrupted_job(inference_env, monkeypatch, resume_at):
     from sqlalchemy.exc import DBAPIError
 
     from model_worker.gpu_queue import gpu_lock_key
@@ -272,7 +277,6 @@ def test_late_worker_cannot_publish_after_replacement_claims_interrupted_job(inf
     model = register(env)
     result_id = submit(env, model)
     result_path = f"/api/identification-results/{result_id}"
-    saved = env.root / "results" / result_id
 
     class LateContainer(Containers):
         def validate(self, manifest, digest, workspace, name, *, source_path, cleanup_on_exit,
@@ -329,11 +333,14 @@ def test_late_worker_cannot_publish_after_replacement_claims_interrupted_job(inf
             assert env.client.get(result_path).json()["data"]["failure"]["code"] == "WORKER_INTERRUPTED"
             assert not (env.root / "jobs" / old_container).exists()
 
-            assert submit(env, model) == result_id
+            replacement_id = submit(env, model)
+            assert replacement_id != result_id
+            replacement_path = f"/api/identification-results/{replacement_id}"
+            saved = env.root / "results" / replacement_id
             new_run = pool.submit(asyncio.run, new_worker.run_once())
             assert replacement.started.wait(10)
             with env.connection.cursor() as cursor:
-                cursor.execute("SELECT worker_id, container_name, gpu_devices FROM inference_jobs WHERE id=%s", (job_id,))
+                cursor.execute("SELECT worker_id, container_name, gpu_devices FROM inference_jobs WHERE result_id=%s", (replacement_id,))
                 owner, container, devices = cursor.fetchone()
                 assert owner and owner != old_owner and container != old_container
                 assert devices == ["GPU-fixture-1"]
@@ -341,16 +348,16 @@ def test_late_worker_cannot_publish_after_replacement_claims_interrupted_job(inf
             if resume_at != "replacement-running":
                 replacement.release.set()
                 assert new_run.result(10)
-                assert env.client.get(result_path).json()["data"]["task_status"] == "SUCCEEDED"
+                assert env.client.get(replacement_path).json()["data"]["task_status"] == "SUCCEEDED"
                 before = (saved / "classes.tif").read_bytes()
 
             old.release.set()
             with pytest.raises(DBAPIError):
                 old_run.result(10)
             if resume_at == "replacement-running":
-                assert env.client.get(result_path).json()["data"]["task_status"] == "RUNNING"
+                assert env.client.get(replacement_path).json()["data"]["task_status"] == "RUNNING"
                 with env.connection.cursor() as cursor:
-                    cursor.execute("SELECT execution_stage FROM inference_jobs WHERE id=%s", (job_id,))
+                    cursor.execute("SELECT execution_stage FROM inference_jobs WHERE result_id=%s", (replacement_id,))
                     assert cursor.fetchone() == ("PREPARING",)
                 assert not saved.exists()
             else:
@@ -361,7 +368,8 @@ def test_late_worker_cannot_publish_after_replacement_claims_interrupted_job(inf
             replacement.release.set()
         assert new_run.result(10)
 
-    completed = env.client.get(result_path).json()["data"]
+    assert env.client.get(result_path).json()["data"]["failure"]["code"] == "WORKER_INTERRUPTED"
+    completed = env.client.get(replacement_path).json()["data"]
     assert (completed["status"], completed["task_status"]) == ("SUCCEEDED", "SUCCEEDED")
     with rasterio.open(saved / "classes.tif") as classes:
         assert classes.read(1).max() == 1
@@ -386,9 +394,10 @@ def test_orphan_published_files_are_cleaned_before_retry(inference_env):
     assert runtime.cleaned == ["rs-infer-orphan"]
     assert not final.exists() and not orphan.exists() and not temporary.exists()
     assert env.client.get(f"/api/identification-results/{result_id}").json()["data"]["failure"]["code"] == "WORKER_INTERRUPTED"
-    assert submit(env, model) == result_id
+    retry_id = submit(env, model)
+    assert retry_id != result_id
     assert asyncio.run(worker(env, runtime).run_once())
-    assert env.client.get(f"/api/identification-results/{result_id}").json()["data"]["status"] == "SUCCEEDED"
+    assert env.client.get(f"/api/identification-results/{retry_id}").json()["data"]["status"] == "SUCCEEDED"
 
 
 def test_changed_input_fails_without_running_container(inference_env):
@@ -717,15 +726,16 @@ def test_recovery_rechecks_a_retry_queued_after_its_initial_scan(inference_env):
             runtime.release.set()
             assert running.result(10)
             assert env.client.get(f"/api/identification-results/{result_id}").json()["data"]["task_status"] == "TIMEOUT"
-            assert submit(env, model) == result_id
+            retry_id = submit(env, model)
+            assert retry_id != result_id
         finally:
             runtime.release.set()
             resume.set()
         recovery.result(10)
     assert not recovery_runtime.cleaned
-    assert env.client.get(f"/api/identification-results/{result_id}").json()["data"]["task_status"] == "QUEUED"
+    assert env.client.get(f"/api/identification-results/{retry_id}").json()["data"]["task_status"] == "QUEUED"
     assert asyncio.run(worker(env, Containers()).run_once())
-    assert env.client.get(f"/api/identification-results/{result_id}").json()["data"]["status"] == "SUCCEEDED"
+    assert env.client.get(f"/api/identification-results/{retry_id}").json()["data"]["status"] == "SUCCEEDED"
 
 
 @pytest.mark.parametrize("first_outcome", ["TIMEOUT", "SUCCEEDED"])
@@ -745,10 +755,11 @@ def test_requeued_identity_uses_reuploaded_identical_image_after_original_is_del
         cursor.execute("DELETE FROM images WHERE id=%s", (env.image_id,))
         cursor.execute("INSERT INTO images (user_id,image_name,img_path) VALUES (%s,'重传同内容影像',%s) RETURNING id", (env.user.id, str(replacement)))
         env.image_id = cursor.fetchone()[0]
-    assert submit(env, model) == result_id
+    retry_id = submit(env, model)
+    assert retry_id != result_id
     runtime.failure = None
     assert asyncio.run(worker(env, runtime).run_once())
-    assert env.client.get(f"/api/identification-results/{result_id}").json()["data"]["status"] == "SUCCEEDED"
+    assert env.client.get(f"/api/identification-results/{retry_id}").json()["data"]["status"] == "SUCCEEDED"
 
 
 @pytest.mark.parametrize("command", ["--once", "--recover-only"])
@@ -938,9 +949,15 @@ def test_repeat_submission_reuses_only_complete_valid_outputs(production_env, as
     with TestClient(env.client.app, raise_server_exceptions=False) as client:
         retry = client.post("/api/identification-results", json={"image_id": env.image_id, "model_id": model["model_id"]})
     assert retry.status_code == 202, retry.text
-    assert retry.json()["data"]["result_id"] == result_id
+    repair_id = retry.json()["data"]["result_id"]
+    assert repair_id != result_id
     assert asyncio.run(consumer.run_once())
-    assert env.client.get(f"/api/identification-results/{result_id}").json()["data"]["status"] == "SUCCEEDED"
+    repaired = env.client.get(f"/api/identification-results/{repair_id}").json()["data"]
+    assert repaired["status"] == "SUCCEEDED"
+    assert repaired["artifact_check"]["status"] == "AVAILABLE"
+    original = env.client.get(f"/api/identification-results/{result_id}").json()["data"]
+    assert original["artifact_check"]["status"] == "AVAILABLE"
+    assert original["completed_at"] == before["completed_at"]
 
 
 @pytest.mark.parametrize("change", ["input_contract", "spatial_parameters", "image_content", "image_grid"])

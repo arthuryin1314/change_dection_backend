@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from contextlib import ExitStack
 from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -11,6 +12,7 @@ from starlette.concurrency import run_in_threadpool
 
 from crud.identification import results as crud_results
 from schemas.identification.status import FAILED, SUCCEEDED
+from services.identification.artifacts import check_artifacts
 from services.identification.errors import (
     IdentificationBusyError,
     IdentificationConflictError,
@@ -157,7 +159,10 @@ async def render_result(
         raise IdentificationConflictError("分类图还未就绪，请查看识别进度", status=row.status, actions=["check_status"])
     try:
         def render_under_lock():
-            with classification_result_lock(Path(row.classes_path).parent):
+            directories = {Path(row.classes_path).parent, Path(row.valid_mask_path).parent}
+            with ExitStack() as locks:
+                for directory in sorted(directories):
+                    locks.enter_context(classification_result_lock(directory))
                 return render_classification_png(
                     row.classes_path,
                     row.valid_mask_path,
@@ -171,8 +176,7 @@ async def render_result(
         async with _classification_raster_semaphore:
             # Validation takes the same file lock as area scans; queue it too.
             if not await asyncio.to_thread(is_stored_classification_reusable, row):
-                raise IdentificationConflictError("系统无法读取已保存的分类图，请联系开发人员", status=SUCCEEDED,
-                                                  error_code="ARTIFACT_UNAVAILABLE", actions=["check_status"])
+                raise await _unavailable_render(row)
             image = await asyncio.to_thread(render_under_lock)
     except TimeoutError as exc:
         raise IdentificationBusyError("分类图已保存，暂时无法在地图上显示。请稍后重新加载分类图，无需重新识别", status=SUCCEEDED) from exc
@@ -180,7 +184,16 @@ async def render_result(
         raise IdentificationInvalidError("当前地图范围无法展示分类图，请调整查看范围", field="bbox") from exc
     except ProjectionError as exc:
         raise IdentificationInvalidError("分类图的坐标系与当前地图不兼容，无法显示。请联系开发人员。", field="srs") from exc
+    except (OSError, RasterioError) as exc:
+        raise await _unavailable_render(row) from exc
     return image
+
+
+async def _unavailable_render(row) -> IdentificationConflictError:
+    artifacts = await asyncio.to_thread(check_artifacts, row)
+    return IdentificationConflictError("暂时无法读取已保存的分类图，请打开识别记录核对文件。", status=SUCCEEDED,
+                                       error_code="ARTIFACT_UNAVAILABLE", actions=["check_status"],
+                                       artifact_check=artifacts.to_dict())
 
 
 async def export_vector(

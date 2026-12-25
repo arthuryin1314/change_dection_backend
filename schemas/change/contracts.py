@@ -30,6 +30,11 @@ class ChangePeriodProgress(BaseModel):
     task_status: PeriodTaskStatus | None = None
     execution_stage: Literal["PREPARING", "INFERENCING"] | None = None
     failure: ChangePeriodFailure | None = None
+    artifact_check: dict | None = None
+    result_source: dict | None = None
+    area_status: Literal["NOT_COMPUTED", "SUCCEEDED", "FAILED"] | None = None
+    class_area_m2: list[float] | None = None
+    classes: list[dict] | None = None
 
 
 class CreateChangeResultRequest(BaseModel):

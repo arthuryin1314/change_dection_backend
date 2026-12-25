@@ -58,7 +58,8 @@ INSERT INTO change_requests (
     user_id,
     request_id,
     request_fingerprint,
-    change_result_id
+    change_result_id,
+    created_at
 )
 SELECT
     user_id,
@@ -71,7 +72,8 @@ SELECT
             COALESCE(source_model_id::text, '')
         )
     ),
-    id
+    id,
+    created_at
 FROM change_results
 ON CONFLICT (user_id, request_id) DO NOTHING;
 

@@ -13,6 +13,7 @@ _SRS_RE = re.compile(r"^EPSG:\d{4,6}$", re.IGNORECASE)
 class CreateIdentificationResultRequest(BaseModel):
     image_id: int = Field(..., gt=0)
     model_id: int = Field(..., gt=0)
+    repair_result_id: str | None = Field(default=None, min_length=1, max_length=32)
 
 
 class SegmentRequest(BaseModel):

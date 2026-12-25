@@ -147,6 +147,26 @@ def test_closure_cleans_all_owned_results_after_source_image_is_gone(closure_env
     asyncio.run(check_database())
 
 
+def test_closure_removes_files_kept_under_a_deleted_identification_record(closure_env, tmp_path):
+    client, sessions, user_id, headers, _ = closure_env
+    original = tmp_path / "classification" / ("1" * 32)
+    original.mkdir(parents=True)
+    classes, mask = original / "classes.tif", original / "valid_mask.tif"
+    classes.write_bytes(b"shared classes")
+    mask.write_bytes(b"shared mask")
+
+    async def register_shared_paths():
+        async with sessions.begin() as db:
+            await db.execute(update(ClassificationResult).where(ClassificationResult.user_id == user_id).values(
+                classes_path=str(classes), valid_mask_path=str(mask),
+            ))
+
+    asyncio.run(register_shared_paths())
+    response = client.delete("/api/users/deleteUser", headers=headers)
+    assert response.status_code == 200, response.text
+    assert not original.exists()
+
+
 def test_failed_history_cleanup_survives_closure_and_fresh_process_without_deleting_replacements(
     closure_env, monkeypatch, tmp_path,
 ):

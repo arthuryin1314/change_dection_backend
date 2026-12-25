@@ -1,0 +1,77 @@
+{
+  "run": "dcf7079310c544f6a1e8da8f59ccb152",
+  "scenario": "历史页渲染中临时移走有效范围掩膜",
+  "network": [
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/0ec4cd48b414425f83e17c810ac57400/render",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/f6e4984c1be347e4b56c6d7e19220e01/render",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/0ec4cd48b414425f83e17c810ac57400/render",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/f6e4984c1be347e4b56c6d7e19220e01/render",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/0ec4cd48b414425f83e17c810ac57400/render",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/f6e4984c1be347e4b56c6d7e19220e01/render",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/f6e4984c1be347e4b56c6d7e19220e01/render",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/f6e4984c1be347e4b56c6d7e19220e01/render",
+      409
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/f6e4984c1be347e4b56c6d7e19220e01/render",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/f6e4984c1be347e4b56c6d7e19220e01/render",
+      200
+    ]
+  ],
+  "missing": {
+    "render": "MISSING",
+    "check": {
+      "status": "MISSING",
+      "missing": [
+        "valid_mask.tif"
+      ]
+    },
+    "message": null
+  },
+  "executions": 1
+}

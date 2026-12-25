@@ -1,7 +1,6 @@
 from datetime import datetime, timezone
 
 from sqlalchemy import exists, func, or_, select, update
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.history.succeeded import get_for_user, list_for_user
@@ -29,14 +28,28 @@ async def get_result_by_identity(
     db: AsyncSession,
     user_id: int,
     identity_sha256: str,
+    *,
+    image_id: int | None = None,
 ) -> ClassificationResult | None:
-    result = await db.execute(
-        select(ClassificationResult).filter_by(
-            user_id=user_id,
-            identity_sha256=identity_sha256,
-        )
-    )
-    return result.scalar_one_or_none()
+    query = select(ClassificationResult).filter_by(user_id=user_id, identity_sha256=identity_sha256)
+    if image_id is not None:
+        query = query.filter_by(source_image_id=image_id)
+    return await db.scalar(query.order_by(ClassificationResult.created_at.desc(), ClassificationResult.id.desc()).limit(1))
+
+
+async def records_for_computation(db: AsyncSession, user_id: int, identity_sha256: str) -> list[ClassificationResult]:
+    rows = await db.scalars(select(ClassificationResult).filter_by(user_id=user_id, identity_sha256=identity_sha256)
+                            .order_by(ClassificationResult.created_at.desc(), ClassificationResult.id.desc())
+                            .execution_options(populate_existing=True))
+    return list(rows)
+
+
+async def pending_job_records(db: AsyncSession, job: InferenceJob) -> list[ClassificationResult]:
+    rows = await db.scalars(select(ClassificationResult).where(
+        ClassificationResult.status == PROCESSING,
+        or_(ClassificationResult.inference_job_id == job.id, ClassificationResult.id == job.result_id),
+    ))
+    return list(rows)
 
 
 async def list_succeeded_history(
@@ -89,7 +102,7 @@ async def lock_classification_staging(db: AsyncSession, user_id: int) -> None:
     )))
 
 
-async def stage_queued_result(
+def add_result_record(
     db: AsyncSession,
     *,
     result_id: str,
@@ -104,23 +117,60 @@ async def stage_queued_result(
     pipeline_version: str,
     grid_policy_version: str,
     now: datetime,
-) -> ClassificationResult | None:
-    await db.execute(insert(ClassificationResult).values(
+) -> ClassificationResult:
+    row = ClassificationResult(
         id=result_id, user_id=user_id, source_image_id=image_id, source_model_id=None,
         source_snapshot=source_snapshot, identity_sha256=identity_sha256, image_content_sha256=image_content_sha256,
         weight_content_sha256=weight_content_sha256, inference_parameters=inference_parameters,
         classification_scheme_version=classification_scheme_version, pipeline_version=pipeline_version,
         grid_policy_version=grid_policy_version, status=PROCESSING, started_at=now, heartbeat_at=now,
-        lease_owner="inference-queue", lease_expires_at=None,
-    ).on_conflict_do_nothing(index_elements=["user_id", "identity_sha256"]))
-    return await db.scalar(select(ClassificationResult).where(
-        ClassificationResult.user_id == user_id, ClassificationResult.identity_sha256 == identity_sha256,
-    ).with_for_update())
+        lease_owner="inference-queue", lease_expires_at=None, created_at=now,
+    )
+    db.add(row)
+    return row
 
 
-def reset_queued_result(row: ClassificationResult) -> None:
-    row.status, row.failure_detail, row.completed_at = PROCESSING, None, None
-    row.area_status, row.class_area_m2, row.area_completed_at, row.area_failure_detail = "NOT_COMPUTED", None, None, None
+def share_inference_output(target: ClassificationResult, source: ClassificationResult) -> None:
+    for field in (
+        "classes_path", "valid_mask_path", "crs", "transform", "raster_width", "raster_height", "resolution",
+        "bounds", "generation_metrics", "class_area_m2", "area_status", "area_completed_at", "area_failure_detail",
+    ):
+        setattr(target, field, getattr(source, field))
+
+
+async def save_computation_areas(db: AsyncSession, source: ClassificationResult, areas: list[float]) -> None:
+    checked_areas = validate_class_area_m2(areas)
+    await db.execute(update(ClassificationResult).where(
+        ClassificationResult.user_id == source.user_id,
+        ClassificationResult.identity_sha256 == source.identity_sha256,
+        ClassificationResult.status == SUCCEEDED,
+        ClassificationResult.area_status != SUCCEEDED,
+        ClassificationResult.classes_path == source.classes_path,
+        ClassificationResult.valid_mask_path == source.valid_mask_path,
+    ).values(class_area_m2=checked_areas, area_status=SUCCEEDED, area_completed_at=datetime.now(timezone.utc),
+             area_failure_detail=None))
+
+
+def stage_missing_artifact_repair(row: ClassificationResult, job: InferenceJob, source: ClassificationResult,
+                                  missing: tuple[str, ...]) -> None:
+    job.classification_repair = {"classes_path": source.classes_path, "valid_mask_path": source.valid_mask_path}
+    row.classes_path = source.classes_path if "classes.tif" not in missing else None
+    row.valid_mask_path = source.valid_mask_path if "valid_mask.tif" not in missing else None
+    if source.area_status == SUCCEEDED:
+        row.class_area_m2, row.area_status, row.area_completed_at = source.class_area_m2, source.area_status, source.area_completed_at
+
+
+async def publish_repaired_references(db: AsyncSession, job: InferenceJob, row: ClassificationResult) -> None:
+    previous = job.classification_repair
+    if previous is None:
+        return
+    await db.execute(update(ClassificationResult).where(
+        ClassificationResult.user_id == row.user_id,
+        ClassificationResult.identity_sha256 == row.identity_sha256,
+        ClassificationResult.status == SUCCEEDED,
+        ClassificationResult.classes_path == previous["classes_path"],
+        ClassificationResult.valid_mask_path == previous["valid_mask_path"],
+    ).values(classes_path=row.classes_path, valid_mask_path=row.valid_mask_path))
 
 
 async def get_inference_result(
@@ -134,9 +184,10 @@ def complete_inference_result(row: ClassificationResult, finished_at: datetime) 
 
 
 def save_inference_output(row: ClassificationResult, stored, metadata, report, areas, area_failure_detail) -> None:
-    row.class_area_m2, row.area_failure_detail = areas, area_failure_detail
-    row.area_status = "SUCCEEDED" if area_failure_detail is None else "FAILED"
-    row.area_completed_at = datetime.now(timezone.utc)
+    if row.area_status != SUCCEEDED:
+        row.class_area_m2, row.area_failure_detail = areas, area_failure_detail
+        row.area_status = SUCCEEDED if area_failure_detail is None else FAILED
+        row.area_completed_at = datetime.now(timezone.utc)
     row.classes_path, row.valid_mask_path = str(stored.classes_path), str(stored.valid_mask_path)
     row.crs, row.transform = metadata.crs, list(metadata.transform)
     row.raster_width, row.raster_height = metadata.width, metadata.height
@@ -146,31 +197,6 @@ def save_inference_output(row: ClassificationResult, stored, metadata, report, a
 
 def fail_inference_result(row: ClassificationResult, detail: str) -> None:
     row.status, row.failure_detail, row.completed_at = FAILED, detail, datetime.now(timezone.utc)
-
-
-async def invalidate_succeeded_result(
-    db: AsyncSession,
-    result_id: str,
-    user_id: int,
-) -> bool:
-    result = await db.execute(
-        update(ClassificationResult)
-        .where(
-            ClassificationResult.id == result_id,
-            ClassificationResult.user_id == user_id,
-            ClassificationResult.status == SUCCEEDED,
-        )
-        .values(
-            status=FAILED,
-            failure_detail="识别结果文件缺失或损坏",
-            completed_at=datetime.now(timezone.utc),
-            class_area_m2=None,
-            area_status="NOT_COMPUTED",
-            area_completed_at=None,
-            area_failure_detail=None,
-        )
-    )
-    return result.rowcount == 1
 
 
 def _current_generation(result_id, user_id, lease_owner, completed_at):
@@ -231,6 +257,7 @@ async def expire_processing_results_without_job(db: AsyncSession, *, now: dateti
         update(ClassificationResult)
         .where(
             ClassificationResult.status == PROCESSING,
+            ClassificationResult.inference_job_id.is_(None),
             ~exists().where(InferenceJob.result_id == ClassificationResult.id),
             or_(
                 ClassificationResult.lease_expires_at.is_(None),

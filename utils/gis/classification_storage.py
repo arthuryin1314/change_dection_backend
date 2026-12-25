@@ -95,6 +95,15 @@ def dataset_matches_grid(dataset, grid: RasterGrid) -> bool:
     )
 
 
+def stored_dataset_matches(dataset, grid: RasterGrid) -> bool:
+    return (dataset_matches_grid(dataset, grid) and dataset.block_shapes == [(256, 256)]
+            and dataset.compression == Compression.deflate)
+
+
+def classification_pixels_conflict(classes, valid) -> bool:
+    return bool(np.any((valid == 0) & (classes != 0)))
+
+
 def stored_classification_validation_error(
     stored: StoredClassification,
     grid: RasterGrid,
@@ -139,7 +148,7 @@ def stored_classification_validation_error(
                         return f"classes.tif 包含非法类别: {int(classes.max())}"
                     if np.any((valid != 0) & (valid != 1)):
                         return f"valid_mask.tif 包含非 0/1 值: {np.unique(valid).tolist()}"
-                    if np.any((valid == 0) & (classes != 0)):
+                    if classification_pixels_conflict(classes, valid):
                         return "无效区的类别值未规范为 0"
     except (OSError, rasterio.errors.RasterioError) as exc:
         return f"GeoTIFF 不可读: {exc}"
@@ -191,7 +200,7 @@ def is_stored_classification_reusable(row, *, verify_pixels: bool = False) -> bo
 
 
 class AtomicClassificationWriter:
-    def __init__(self, root: str | Path, result_id: str, grid: RasterGrid):
+    def __init__(self, root: str | Path, result_id: str, grid: RasterGrid, *, keep_classes=None, keep_valid_mask=None):
         self.root = Path(root)
         self.result_id = result_id
         self.grid = grid
@@ -199,7 +208,9 @@ class AtomicClassificationWriter:
         self.temp_directory = self.root / f".{result_id}.{uuid4().hex}.tmp"
         self._classes = None
         self._valid = None
-        self._stored = None
+        self._stored: StoredClassification | None = None
+        self.keep_classes = Path(keep_classes) if keep_classes is not None else None
+        self.keep_valid_mask = Path(keep_valid_mask) if keep_valid_mask is not None else None
 
     def __enter__(self):
         self.root.mkdir(parents=True, exist_ok=True)
@@ -221,8 +232,10 @@ class AtomicClassificationWriter:
             "BIGTIFF": "IF_SAFER",
         }
         paths = _stored_paths(self.temp_directory)
-        self._classes = rasterio.open(paths.classes_path, "w", **profile)
-        self._valid = rasterio.open(paths.valid_mask_path, "w", **profile)
+        if self.keep_classes is None:
+            self._classes = rasterio.open(paths.classes_path, "w", **profile)
+        if self.keep_valid_mask is None:
+            self._valid = rasterio.open(paths.valid_mask_path, "w", **profile)
         return self
 
     def write(
@@ -231,7 +244,7 @@ class AtomicClassificationWriter:
         classes: np.ndarray,
         valid_mask: np.ndarray,
     ) -> None:
-        if self._classes is None or self._valid is None:
+        if self._classes is None and self._valid is None:
             raise RuntimeError("识别结果写入器未打开")
         expected_shape = (int(window.height), int(window.width))
         if classes.shape != expected_shape or valid_mask.shape != expected_shape:
@@ -246,8 +259,10 @@ class AtomicClassificationWriter:
             np.uint8,
             copy=False,
         )
-        self._classes.write(normalized_classes, 1, window=window)
-        self._valid.write(valid, 1, window=window)
+        if self._classes is not None:
+            self._classes.write(normalized_classes, 1, window=window)
+        if self._valid is not None:
+            self._valid.write(valid, 1, window=window)
 
     def _close_datasets(self) -> None:
         if self._classes is not None:
@@ -265,7 +280,7 @@ class AtomicClassificationWriter:
         if self._stored is not None:
             return self._stored
         self._close_datasets()
-        temporary = _stored_paths(self.temp_directory)
+        temporary = self._paths_with_existing_artifacts(self.temp_directory)
         validation_error = stored_classification_validation_error(
             temporary,
             self.grid,
@@ -275,8 +290,12 @@ class AtomicClassificationWriter:
         if before_publish is not None:
             before_publish()
         self.temp_directory.replace(self.final_directory)
-        self._stored = _stored_paths(self.final_directory)
+        self._stored = self._paths_with_existing_artifacts(self.final_directory)
         return self._stored
+
+    def _paths_with_existing_artifacts(self, directory: Path) -> StoredClassification:
+        paths = _stored_paths(directory)
+        return StoredClassification(directory, self.keep_classes or paths.classes_path, self.keep_valid_mask or paths.valid_mask_path)
 
     def __exit__(self, exc_type, exc, traceback):
         self._close_datasets()

@@ -1,6 +1,6 @@
 from collections.abc import Collection, Iterable, Sequence
 
-from sqlalchemy import ColumnElement, case, func, select
+from sqlalchemy import ColumnElement, case, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.binary_change_results import BinaryChangeResult
@@ -57,6 +57,26 @@ async def list_owned_succeeded_binary(
     if lock:
         statement = statement.with_for_update(of=BinaryChangeResult)
     return (await db.scalars(statement)).all()
+
+
+async def keep_shared_identification_jobs(db: AsyncSession, user_id: int, deleted_ids: Sequence[str]) -> None:
+    # The job's primary record is a cascading FK. Move it before deleting that record.
+    remaining = (
+        select(ClassificationResult.id)
+        .where(
+            ClassificationResult.inference_job_id == InferenceJob.id,
+            ClassificationResult.user_id == user_id,
+            ClassificationResult.id.not_in(deleted_ids),
+        )
+        .order_by((ClassificationResult.status == "SUCCEEDED").desc(), ClassificationResult.id)
+        .limit(1)
+        .correlate(InferenceJob)
+        .scalar_subquery()
+    )
+    await db.execute(
+        update(InferenceJob).where(InferenceJob.result_id.in_(deleted_ids), remaining.is_not(None))
+        .values(result_id=remaining)
+    )
 
 
 async def delete_results(

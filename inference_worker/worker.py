@@ -97,8 +97,10 @@ class InferenceWorker:
             sources.append(staged)
         return tuple(sources)
 
-    async def publish_classification(self, workspace, result_id):
-        stored, metadata = await run_blocking(self._publish, workspace, result_id)
+    async def publish_classification(self, workspace, result_id, *, keep_classes=None, keep_valid_mask=None, known_areas=None):
+        stored, metadata = await run_blocking(self._publish, workspace, result_id, keep_classes, keep_valid_mask)
+        if known_areas is not None:
+            return stored, metadata, known_areas, None
         try:
             areas = await run_blocking(summarize_classification_area_m2, stored.classes_path, stored.valid_mask_path)
         except Exception:
@@ -106,11 +108,12 @@ class InferenceWorker:
             return stored, metadata, None, CLASSIFICATION_AREA_ERROR_MESSAGE
         return stored, metadata, areas, None
 
-    def _publish(self, workspace, result_id):
+    def _publish(self, workspace, result_id, keep_classes=None, keep_valid_mask=None):
         with rasterio.open(workspace / "output" / "mask.tif") as source:
             metadata = read_spatial_metadata(source)
             grid = RasterGrid(source.width, source.height, source.crs, source.transform)
-            with AtomicClassificationWriter(self.storage_root, result_id, grid) as writer:
+            with AtomicClassificationWriter(self.storage_root, result_id, grid,
+                                            keep_classes=keep_classes, keep_valid_mask=keep_valid_mask) as writer:
                 for _, window in source.block_windows(1):
                     data = source.read(1, window=window)
                     writer.write(window, np.where(data == 255, 0, data), (data != 255).astype(np.uint8))

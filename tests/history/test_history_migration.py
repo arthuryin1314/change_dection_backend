@@ -3,6 +3,7 @@ from pathlib import Path
 from uuid import uuid4
 
 import psycopg2
+import pytest
 from psycopg2 import sql
 from tests.support.postgres import POSTGRES_MARKS
 
@@ -16,6 +17,40 @@ def _database_url() -> str:
         "postgresql://",
         1,
     )
+
+
+@pytest.mark.parametrize("inference_env", ["orm"], indirect=True)
+def test_orchestration_migration_replays_on_an_orm_schema_with_existing_comparisons(inference_env):
+    env = inference_env
+    existing, missing = str(uuid4()), str(uuid4())
+    with env.connection.cursor() as cursor:
+        for request_id in (existing, missing):
+            cursor.execute("""
+                INSERT INTO change_results
+                    (user_id, request_id, status, phase, submitted_inputs, calculation_version, grid_policy_version,
+                     lease_owner, started_at, heartbeat_at, created_at)
+                VALUES (%s, %s, 'SUCCEEDED', 'SUCCEEDED', '{}', '1', '1', 'fixture', now(), now(), '2026-01-01 10:00+00')
+            """, (env.user.id, request_id))
+        cursor.execute("""
+            INSERT INTO change_requests (user_id, request_id, request_fingerprint, change_result_id, created_at)
+            SELECT user_id, request_id, 'existing-fingerprint', id, '2026-01-01 11:00+00'
+            FROM change_results WHERE request_id = %s
+        """, (existing,))
+
+        migration = Path("migrations/005_change_orchestration.sql").read_text(encoding="utf-8")
+        try:
+            for _ in range(2):
+                cursor.execute(migration)
+        except psycopg2.Error:
+            cursor.execute("ROLLBACK")
+            raise
+        cursor.execute("""
+            SELECT request.request_id, request.request_fingerprint, request.created_at - result.created_at
+            FROM change_requests AS request JOIN change_results AS result ON result.id = request.change_result_id
+        """)
+        records = {request_id: (fingerprint, offset.total_seconds()) for request_id, fingerprint, offset in cursor}
+        assert records[existing] == ("existing-fingerprint", 3600)
+        assert records[missing][0].startswith("legacy:") and records[missing][1] == 0
 
 
 def test_history_migration_adds_snapshot_and_both_idempotent_sort_indexes():

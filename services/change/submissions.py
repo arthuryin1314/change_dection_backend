@@ -2,7 +2,6 @@ import hashlib
 import json
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from decimal import Decimal
 from uuid import uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,6 +26,7 @@ from services.change.results import get_current_submission, serialize_request
 from services.image.errors import WorkflowConflictError, WorkflowInputError, WorkflowInputFileMissingError, WorkflowNotFoundError
 from services.image.inputs import PreparedInput, lock_inputs, prepare_inputs
 from services.identification.errors import IdentificationConflictError, IdentificationInvalidError, IdentificationNotFoundError
+from services.identification.submissions import ClassificationPreparation, image_snapshot, prepare_classifications
 from schemas.change.versions import (
     CALCULATION_VERSION as ANALYSIS_CALCULATION_VERSION,
     GRID_POLICY_VERSION as ANALYSIS_GRID_POLICY_VERSION,
@@ -58,24 +58,9 @@ def _request_fingerprint(payload: CreateChangeResultRequest) -> str:
     )
 
 
-def _snapshot_resolution(value) -> str | None:
-    if value is None:
-        return None
-    return format(Decimal(str(value)).quantize(Decimal("0.0001")), "f")
-
-
-def _snapshot_metadata(row) -> dict:
-    return {
-        "name": row.image_name,
-        "capture_date": row.capture_date.isoformat() if row.capture_date is not None else None,
-        "satellite": row.satellite,
-        "resolution": _snapshot_resolution(row.resolution),
-    }
-
-
 async def _submitted_registry_inputs(
     db: AsyncSession, user_id: int, model_id: int, prepared: tuple[PreparedInput, ...],
-    runtime: QueuedInferenceRuntime, *, version_id: int | None = None,
+    runtime: QueuedInferenceRuntime, preparation: ClassificationPreparation, *, version_id: int | None = None,
 ) -> tuple[dict, tuple[str, str]]:
     try:
         before, after = await lock_inputs(db, user_id, prepared)
@@ -85,13 +70,13 @@ async def _submitted_registry_inputs(
         raise ChangeResultError(409, str(exc)) from exc
     model, version = await runtime.resolve_model(db, model_id, version_id=version_id)
     await lock_classification_staging(db, user_id)
-    before_result, _, before_source = await runtime.stage(db, before, model, version, user_id, prepared[0])
-    after_result, _, after_source = await runtime.stage(db, after, model, version, user_id, prepared[1])
+    before_result, _, before_source = await runtime.stage(db, before, model, version, user_id, prepared[0], preparation)
+    after_result, _, after_source = await runtime.stage(db, after, model, version, user_id, prepared[1], preparation)
     return {
         "before_image_id": before.id,
         "after_image_id": after.id,
         "model_id": model.id,
-        "snapshot_metadata": {"before": _snapshot_metadata(before), "after": _snapshot_metadata(after)},
+        "snapshot_metadata": {"before": image_snapshot(before), "after": image_snapshot(after)},
         "before": {"result_id": before_result.id, "identity_sha256": before_result.identity_sha256},
         "after": {"result_id": after_result.id, "identity_sha256": after_result.identity_sha256},
         "model": {
@@ -228,6 +213,7 @@ async def _claim(
     user_id: int,
     model_id: int,
     prepared: tuple[PreparedInput, ...],
+    preparation: ClassificationPreparation,
     runtime: QueuedInferenceRuntime,
     unaccepted_input_hash: str | None,
     retry: _RetrySource | None,
@@ -237,7 +223,7 @@ async def _claim(
         async with db.begin_nested():
             version_id = retry.submitted_inputs["model"]["version_id"] if retry is not None else None
             submitted, period_sources = await _submitted_registry_inputs(
-                db, user_id, model_id, prepared, runtime, version_id=version_id,
+                db, user_id, model_id, prepared, runtime, preparation, version_id=version_id,
             )
             staged_hash = _canonical_sha256({
                 "model_version_id": submitted["model"]["version_id"],
@@ -386,6 +372,8 @@ async def _prepare_and_claim(
     retry_of_request_id = retry.request_id if retry is not None else None
     try:
         prepared: tuple[PreparedInput, ...] | ChangeResultError = await _prepare_change_inputs(db, user_id, payload)
+        version_id = retry.submitted_inputs["model"]["version_id"] if retry is not None else None
+        preparation = await prepare_classifications(db, user_id, payload.model_id, prepared, version_id=version_id)
     except ChangeResultError as exc:
         prepared = exc
     replay, pending_hash = await _lock_and_replay_submission(
@@ -403,7 +391,7 @@ async def _prepare_and_claim(
             raise prepared
         return await _claim(
             db, request_id=request_id, request_fingerprint=request_fingerprint,
-            user_id=user_id, model_id=payload.model_id, prepared=prepared, runtime=runtime,
+            user_id=user_id, model_id=payload.model_id, prepared=prepared, preparation=preparation, runtime=runtime,
             unaccepted_input_hash=pending_hash, retry=retry,
         )
     except _InvalidSubmissionInputs:

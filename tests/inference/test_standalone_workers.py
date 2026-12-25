@@ -126,11 +126,17 @@ def test_standalone_workers_recover_after_interruption_during_container_start(in
 
     recovery = run_standalone_cli(env, config, "--recover-only", controlled_docker="success")
     assert recovery.returncode == 0, recovery.stdout + recovery.stderr
-    failed = env.client.get(result_url).json()["data"]
-    assert failed["task_status"] == "FAILED"
-    assert failed["failure"]["code"] == "WORKER_INTERRUPTED"
+    failed_result = env.client.get(result_url).json()["data"]
+    assert (failed_result["status"], failed_result["task_status"]) == ("FAILED", "FAILED")
+    assert failed_result["failure"]["code"] == "WORKER_INTERRUPTED"
+    assert failed_result["failure_detail"]
+    assert failed_result["started_at"] is not None and failed_result["completed_at"] is not None
     assert not list(jobs.iterdir())
-    assert submit(env, model) == result_id
+    retry_id = submit(env, model)
+    assert retry_id != result_id
     completed = run_standalone_cli(env, config, "--once", controlled_docker="success")
     assert completed.returncode == 0, completed.stdout + completed.stderr
-    assert env.client.get(result_url).json()["data"]["status"] == "SUCCEEDED"
+    retry_result = env.client.get(f"/api/identification-results/{retry_id}").json()["data"]
+    assert (retry_result["status"], retry_result["task_status"]) == ("SUCCEEDED", "SUCCEEDED")
+    assert env.client.get(result_url).json()["data"] == failed_result
+    assert not list(jobs.iterdir())
