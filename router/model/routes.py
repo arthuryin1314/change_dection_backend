@@ -39,15 +39,12 @@ async def list_models(
     modelType: ModelType | None = None,
     business: BusinessCapability | None = None,
 ):
-    rows, total = await catalog.list_system_models(
-        db, page=page, page_size=pageSize, keyword=keyword.strip(), model_type=modelType, business=business,
-        include_latest=current_user.is_admin,
+    items, total = await availability.catalog_page(
+        db, store, page=page, page_size=pageSize, keyword=keyword.strip(), model_type=modelType, business=business,
+        can_manage=current_user.is_admin,
     )
     data = MLModelListResponse(
-        items=[await availability.summarize_model(
-            model, version, capability, store, can_manage=current_user.is_admin,
-        ) for model, version, capability in rows],
-        total=total, page=page, pageSize=pageSize, can_manage=current_user.is_admin,
+        items=items, total=total, page=page, pageSize=pageSize, can_manage=current_user.is_admin,
     )
     return success_response(data=data.model_dump(mode="json"))
 

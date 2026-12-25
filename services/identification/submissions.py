@@ -12,13 +12,14 @@ from rasterio.errors import RasterioError
 
 from crud.identification import results as crud_results
 from crud.inference import jobs as crud_jobs
-from crud.model.catalog import get_system_model, get_version, lock_model_and_get_version
+from crud.model.catalog import get_model_and_version
 from schemas.identification.status import FAILED, PROCESSING, SUCCEEDED
 from schemas.model.manifest import ModelManifest
 from services.identification.artifacts import ArtifactCheck, artifact_paths, artifact_signatures, check_artifacts
 from services.identification.errors import IdentificationBusyError, IdentificationConflictError
 from services.identification.identity import ResultIdentity
-from services.model.availability import assess_version
+from services.model.availability import assess_version, prepare_version_assets
+from services.model.storage import VerifiedModelAssets
 from utils.gis.classification_area import summarize_classification_area_m2
 
 
@@ -27,15 +28,6 @@ def classification_identity(user_id, source_sha256, version) -> ResultIdentity:
     parameters = {"tile_size": manifest.tile_size, "overlap": manifest.overlap,
                   "model_version_id": version.id, "package_sha256": version.package_sha256}
     return ResultIdentity(user_id, source_sha256, version.weight_sha256, parameters, pipeline_version="rs-runner/v1")
-
-
-async def get_model_version(db, model_id, *, version_id=None, lock=False):
-    if lock:
-        return await lock_model_and_get_version(db, model_id, version_id=version_id)
-    model = await get_system_model(db, model_id)
-    selected = version_id if version_id is not None else (model.production_version_id if model is not None else None)
-    version = await get_version(db, selected) if selected is not None else None
-    return model, version
 
 
 def image_snapshot(image) -> dict:
@@ -57,11 +49,12 @@ class InspectedArtifacts:
 @dataclass(frozen=True)
 class ClassificationPreparation:
     version_id: int | None
+    model_assets: VerifiedModelAssets | None
     artifacts: dict[tuple[Path | None, Path | None], InspectedArtifacts]
 
 
 async def prepare_classifications(db, user_id, model_id, sources, *, version_id=None) -> ClassificationPreparation:
-    model, version = await get_model_version(db, model_id, version_id=version_id)
+    model, version = await get_model_and_version(db, model_id, version_id=version_id)
     selected_version_id = None
     if model is not None and version is not None:
         decision = assess_version(model, version, "land-cover", exact=version_id is not None)
@@ -81,9 +74,9 @@ async def prepare_classifications(db, user_id, model_id, sources, *, version_id=
                         transform=row.transform, raster_width=row.raster_width, raster_height=row.raster_height,
                         needs_area=row.area_status != SUCCEEDED,
                     )
-    await db.rollback()
+    model_assets = await prepare_version_assets(db, model, version, "land-cover", exact=version_id is not None)
     inspected = {paths: await asyncio.to_thread(_inspect, row) for paths, row in candidates.items()}
-    return ClassificationPreparation(selected_version_id, inspected)
+    return ClassificationPreparation(selected_version_id, model_assets, inspected)
 
 
 def _inspect(row) -> InspectedArtifacts:
@@ -115,8 +108,6 @@ def _recheck(row, preparation: ClassificationPreparation) -> InspectedArtifacts:
 
 
 async def stage_classification(db, image, model, version, user_id, source, preparation, *, repair_result_id=None):
-    if version.id != preparation.version_id:
-        raise IdentificationConflictError("模型版本已更新，请核对后重新提交", error_code="INPUT_VERSION_UNAVAILABLE")
     identity = classification_identity(user_id, source.sha256, version)
     candidates = await crud_results.records_for_computation(db, user_id, identity.sha256())
     selected = next((record for record in candidates if record.id == repair_result_id), None)

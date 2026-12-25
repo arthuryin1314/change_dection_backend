@@ -1,15 +1,22 @@
 """Model version decisions shared by the catalog and task admission."""
 
 import asyncio
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from crud.model import catalog
 from models.system_models import SystemModel, SystemModelVersion
 from schemas.model.contracts import (
     AdminMLModelListItem, BusinessCapability, MLModelListItem, ModelAvailability, ModelLifecycleAction,
     ModelType, ModelUsageStatus, ModelValidationStatus, ModelVersionSummary, PublicModelVersionSummary,
 )
-from services.model.storage import InvalidModelAssets, ModelAssetStore, check_model_version_assets
+from services.model.storage import (
+    InvalidModelAssets, ModelAssetStore, VerifiedModelAssets, check_model_version_assets, get_model_asset_store,
+)
 
 
 VersionAvailability = Literal["CURRENT", "RETAINED", "OFFLINE", "MISSING", "UNAVAILABLE"]
@@ -27,6 +34,7 @@ class VersionDecision:
     status: VersionAvailability
     allowed_actions: tuple[VersionAction, ...] = ()
     reason: VersionRejection | None = None
+    verified_assets: VerifiedModelAssets | None = None
 
     def rejection_for(self, action: VersionAction) -> VersionRejection | None:
         if action in self.allowed_actions:
@@ -37,18 +45,18 @@ class VersionDecision:
 
 
 def assess_version(
-    model: SystemModel, version: SystemModelVersion | None, model_type: ModelType,
+    model: SystemModel | None, version: SystemModelVersion | None, model_type: ModelType,
     *, exact: bool = False, assets_intact: bool = True,
 ) -> VersionDecision:
-    if model.model_type != model_type:
+    if model is not None and model.model_type != model_type:
         return VersionDecision("UNAVAILABLE", reason=VersionRejection(
             "MODEL_VERSION_INCOMPATIBLE", "这个模型不适用于当前任务，请选择其他可用模型。",
         ))
-    if not exact and model.production_version_id is None:
+    if model is not None and not exact and model.production_version_id is None:
         return VersionDecision("MISSING", reason=VersionRejection(
             "MODEL_NO_CURRENT_VERSION", "这个模型暂时没有当前可用版本，请选择其他模型或联系管理员。",
         ))
-    if version is None or version.model_id != model.id:
+    if model is None or version is None or version.model_id != model.id:
         return VersionDecision("MISSING", reason=VersionRejection(
             "MODEL_VERSION_NOT_FOUND", "找不到任务使用的模型版本，请核对后选择可用模型。",
         ))
@@ -68,14 +76,40 @@ def assess_version(
 
 
 async def inspect_version(
-    model: SystemModel, version: SystemModelVersion | None, model_type: ModelType, store: ModelAssetStore,
+    model: SystemModel | None, version: SystemModelVersion | None, model_type: ModelType, store: ModelAssetStore,
     *, exact: bool = False,
 ) -> VersionDecision:
     decision = assess_version(model, version, model_type, exact=exact)
     if version is not None and decision.allowed_actions:
         try:
-            await asyncio.to_thread(check_model_version_assets, version, store)
+            verified = await asyncio.to_thread(check_model_version_assets, version, store)
         except InvalidModelAssets:
+            return assess_version(model, version, model_type, exact=exact, assets_intact=False)
+        return replace(decision, verified_assets=verified)
+    return decision
+
+
+async def prepare_version_assets(
+    db: AsyncSession, model: SystemModel | None, version: SystemModelVersion | None, model_type: ModelType,
+    *, exact: bool = False,
+) -> VerifiedModelAssets | None:
+    # Keep the read snapshot and release its database connection before reading large files.
+    if model is not None:
+        db.expunge(model)
+    if version is not None:
+        db.expunge(version)
+    await db.rollback()
+    decision = await inspect_version(model, version, model_type, get_model_asset_store(), exact=exact)
+    return decision.verified_assets
+
+
+async def recheck_version(
+    model: SystemModel | None, version: SystemModelVersion | None, model_type: ModelType, store: ModelAssetStore,
+    verified: VerifiedModelAssets | None, *, exact: bool = False,
+) -> VersionDecision:
+    decision = assess_version(model, version, model_type, exact=exact)
+    if version is not None and decision.allowed_actions:
+        if verified is None or not await asyncio.to_thread(verified.matches, version, store):
             return assess_version(model, version, model_type, exact=exact, assets_intact=False)
     return decision
 
@@ -131,3 +165,20 @@ async def summarize_model(
     if can_manage:
         return AdminMLModelListItem.model_validate({**fields, "updated_at": model.updated_at})
     return MLModelListItem.model_validate(fields)
+
+
+async def catalog_page(
+    db: AsyncSession, store: ModelAssetStore, *, page: int, page_size: int,
+    keyword: str, model_type: ModelType | None, business: BusinessCapability | None, can_manage: bool,
+) -> tuple[list[MLModelListItem], int]:
+    rows, total = await catalog.list_system_models(
+        db, page=page, page_size=page_size, keyword=keyword, model_type=model_type, business=business,
+        include_latest=can_manage,
+    )
+    items = [await summarize_model(model, version, capability, store, can_manage=can_manage)
+             for model, version, capability in rows]
+    if business is None:
+        return items, total
+    eligible = [item for item in items if business in item.business_capabilities]
+    offset = (page - 1) * page_size
+    return eligible[offset:offset + page_size], len(eligible)

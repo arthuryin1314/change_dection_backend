@@ -43,6 +43,42 @@ pytestmark = POSTGRES_MARKS
 CHANGE_HISTORY = "/api/change-results/history"
 
 
+@pytest.mark.parametrize("change_while_waiting", [False, True], ids=["before-submission", "while-waiting-for-account"])
+def test_binary_task_rejects_same_size_changes_to_current_weights(inference_env, change_while_waiting):
+    from crud.accounts.users import get_user_by_id
+
+    env = inference_env
+    model = register_binary(env)
+    request = {**pair(env), "model_id": model["model_id"]}
+    with env.connection.cursor() as cursor:
+        cursor.execute("SELECT storage_key, asset_index FROM system_model_versions WHERE id=%s", (model["version_id"],))
+        key, assets = cursor.fetchone()
+    weight = env.store.asset_path(key, next(asset["sha256"] for asset in assets if asset["kind"] == "weight"))
+    assert weight.read_bytes() == b"first"
+
+    async def submit_then_change_weights():
+        async with env.sessions() as db:
+            await get_user_by_id(db, env.user.id, lock=True)
+            blocker = await db.scalar(text("SELECT pg_backend_pid()"))
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                pending = pool.submit(env.client.post, TASKS, json=request)
+                try:
+                    await asyncio.to_thread(wait_for_blocked_request, env, blocker, pending)
+                    weight.write_bytes(b"wrong")
+                finally:
+                    await db.rollback()
+                return pending.result(timeout=10)
+
+    if change_while_waiting:
+        response = asyncio.run(submit_then_change_weights())
+    else:
+        weight.write_bytes(b"wrong")
+        response = env.client.post(TASKS, json=request)
+    assert response.status_code == 409, response.text
+    assert response.json()["data"]["error_code"] == "MODEL_VERSION_UNAVAILABLE"
+    assert not asyncio.run(consumer(env, BinaryContainers()).run_once())
+
+
 def status(env, task_id):
     response = env.client.get(f"{TASKS}/{task_id}")
     assert response.status_code == 200, response.text
@@ -205,8 +241,8 @@ def test_production_switch_while_version_is_pinned_but_task_is_not_written(infer
     pinned, allow_create, switching = Event(), Event(), Event()
     resolve, lock = binary_change_tasks.resolve_binary_production, catalog.lock_system_model
 
-    async def pause_creation(db, model_id):
-        resolved = await resolve(db, model_id)
+    async def pause_creation(db, model_id, assets):
+        resolved = await resolve(db, model_id, assets)
         pinned.set()
         assert await asyncio.to_thread(allow_create.wait, 10), "测试未释放排队事务"
         return resolved

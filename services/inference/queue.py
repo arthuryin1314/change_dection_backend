@@ -4,13 +4,12 @@ from time import monotonic
 
 from crud.accounts.users import get_user_by_id
 from crud.identification import results as crud_results
+from crud.model.catalog import get_model_and_version
 from services.image.errors import WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError
 from services.image.inputs import lock_inputs, prepare_inputs
 from services.identification.errors import IdentificationConflictError, IdentificationInvalidError, IdentificationNotFoundError
-from services.identification.submissions import (
-    get_model_version, prepare_classifications, stage_classification,
-)
-from services.model.availability import VersionAction, inspect_version
+from services.identification.submissions import prepare_classifications, stage_classification
+from services.model.availability import VersionAction, assess_version, recheck_version
 from services.model.storage import get_model_asset_store
 from utils.web.errors import InferenceUnavailableError
 
@@ -40,7 +39,7 @@ class QueuedInferenceRuntime:
         except WorkflowConflictError as exc:
             raise IdentificationConflictError(str(exc)) from exc
         model, version = await self.resolve_model(
-            db, model_id, version_id=version_id, action="repair_original" if repair_result_id is not None else "new_task",
+            db, model_id, preparation, version_id=version_id, action="repair_original" if repair_result_id is not None else "new_task",
         )
         await crud_results.lock_classification_staging(db, user_id)
         row, job, _ = await self.stage(
@@ -49,17 +48,24 @@ class QueuedInferenceRuntime:
         await db.commit()
         return row, job
 
-    async def resolve_model(self, db, model_id, *, version_id=None, action: VersionAction = "new_task"):
-        model, version = await get_model_version(db, model_id, version_id=version_id, lock=True)
-        if model is None:
+    async def resolve_model(self, db, model_id, preparation, *, version_id=None, action: VersionAction = "new_task"):
+        model, version = await get_model_and_version(db, model_id, version_id=version_id, lock=True)
+        if model is None and version_id is None:
             raise IdentificationNotFoundError("未找到所选模型，请重新选择模型")
-        decision = await inspect_version(model, version, "land-cover", get_model_asset_store(), exact=version_id is not None)
+        if version is not None and version.id != preparation.version_id:
+            decision = assess_version(model, version, "land-cover", exact=version_id is not None)
+            if decision.allowed_actions:
+                raise IdentificationConflictError("模型版本已更新，请核对后重新提交", error_code="INPUT_VERSION_UNAVAILABLE")
+        else:
+            decision = await recheck_version(
+                model, version, "land-cover", get_model_asset_store(), preparation.model_assets, exact=version_id is not None,
+            )
         rejection = decision.rejection_for(action)
         if rejection is not None:
             if rejection.code == "MODEL_VERSION_INCOMPATIBLE":
                 raise IdentificationInvalidError(rejection.message, error_code=rejection.code)
             raise IdentificationConflictError(rejection.message, error_code=rejection.code)
-        assert version is not None
+        assert model is not None and version is not None
         return model, version
 
     async def stage(self, db, image, model, version, user_id, source, preparation, *, repair_result_id=None):

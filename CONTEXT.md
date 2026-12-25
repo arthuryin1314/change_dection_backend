@@ -134,9 +134,9 @@
 | `OFFLINE` 原版本已主动停用 | — | — | — | `MODEL_VERSION_OFFLINE` |
 | `MISSING` 该模型当前无版本 | — | — | — | `MODEL_NO_CURRENT_VERSION` |
 | `MISSING` 指定版本缺失或归属不符 | — | — | — | `MODEL_VERSION_NOT_FOUND` |
-| `UNAVAILABLE` 原验证或私有资产记录无效、文件缺失、不可读或大小不符 | — | — | — | `MODEL_VERSION_UNAVAILABLE` |
+| `UNAVAILABLE` 原验证或私有资产记录无效，文件缺失、不可读或与原内容不符 | — | — | — | `MODEL_VERSION_UNAVAILABLE` |
 | `UNAVAILABLE` 模型类型与任务用途不符 | — | — | — | `MODEL_VERSION_INCOMPATIBLE` |
 
 - `allowed_actions` 记录版本判定允许的操作。影像条件、任务归属和状态仍按各入口校验。业务错误码只在相应请求被拒绝时返回。版本并发变更而使已准备的资料失效时，分类对比仍返回 `INPUT_VERSION_UNAVAILABLE`。
-- 新任务按受理时的当前版本固定输入，两期分类使用相同版本。失败重试和需要推理的修复从原记录取版本，已有提交编号的回执重放从已受理记录取版本。目录和受理核对版本私有资产的身份记录、可读性和大小，启用、恢复及 Worker 执行核对文件内容。Worker 执行前另核实实际镜像。
+- 新任务按受理时的当前版本固定输入，两期分类使用相同版本。失败重试和需要推理的修复从原记录取版本，已有提交编号的回执重放从已受理记录取版本。目录和受理在行锁外校验私有资产 SHA256。文件身份相同可复用近期校验结果，受理和启停在锁内复核版本和文件身份。启用和恢复每次重新计算 SHA256。Worker 执行时核实模型文件及实际镜像。
 - 下游提交契约预留 `selected_model_version_id`（员工选择时目录提供的版本编号）和 `accepted_model_version_id`（受理时后端固定的实际版本编号）。实际版本名称供变更提示，实际版本编号以落库快照为准。已交付入口分别沿用识别 `source.model.version_id`、分类对比 `submitted_inputs.model.version_id` 和二值任务 `source.model.version_id` 的实际版本语义。跨入口提交提示、历史动作和各类修复由 #84、#83、#85、#95 接入，模型目录调用由 #81 复用。

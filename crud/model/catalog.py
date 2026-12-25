@@ -123,10 +123,10 @@ async def delete_catalog_entry(db: AsyncSession, model: SystemModel, version_ids
     await db.delete(model)
 
 
-async def lock_model_and_get_version(
-    db: AsyncSession, model_id: int, *, version_id: int | None = None,
+async def get_model_and_version(
+    db: AsyncSession, model_id: int, *, version_id: int | None = None, lock: bool = False,
 ) -> tuple[SystemModel | None, SystemModelVersion | None]:
-    model = await lock_system_model(db, model_id)
+    model = await lock_system_model(db, model_id) if lock else await get_system_model(db, model_id)
     if model is None:
         return None, None
     selected_version = model.production_version_id if version_id is None else version_id
@@ -205,7 +205,7 @@ async def list_system_models(
 ) -> tuple[list[tuple[SystemModel, SystemModelVersion | None, BusinessCapability | None]], int]:
     # Only admins can inspect the latest build when there is no current version.
     version_join = SystemModelVersion.id == SystemModel.production_version_id
-    if include_latest:
+    if include_latest and business is None:
         latest_version = (
             select(func.max(SystemModelVersion.id))
             .where(SystemModelVersion.model_id == SystemModel.id)
@@ -222,8 +222,13 @@ async def list_system_models(
         query = query.where(SystemModel.model_name.contains(keyword, autoescape=True))
     if model_type is not None:
         query = query.where(SystemModel.model_type == model_type)
+    query = query.order_by(SystemModel.id.desc())
     if business is not None:
-        query = query.where(capability == business)
-    total = (await db.execute(select(func.count()).select_from(query.subquery()))).scalar_one()
-    rows = await db.execute(query.order_by(SystemModel.id.desc()).offset((page - 1) * page_size).limit(page_size))
+        # Asset checks run outside SQL. Return all metadata candidates so the
+        # business catalog can filter before it counts and paginates.
+        rows = (await db.execute(query.where(capability == business))).all()
+        total = len(rows)
+    else:
+        total = (await db.execute(select(func.count()).select_from(query.order_by(None).subquery()))).scalar_one()
+        rows = (await db.execute(query.offset((page - 1) * page_size).limit(page_size))).all()
     return [(model, version, business_capability) for model, version, business_capability in rows], total

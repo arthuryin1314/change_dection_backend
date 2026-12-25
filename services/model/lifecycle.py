@@ -81,7 +81,7 @@ async def publish_production_version(
     db.expunge(version)
     await db.rollback()
     try:
-        await asyncio.to_thread(check_model_version_assets, version, store, verify_content=True)
+        verified = await asyncio.to_thread(check_model_version_assets, version, store, force_recheck=True)
     except InvalidModelAssets as exc:
         raise ModelConflict(str(exc)) from exc
 
@@ -89,6 +89,8 @@ async def publish_production_version(
     if ((locked_version.status, locked_version.image_digest, locked_version.package_sha256, locked_version.storage_key)
             != (version.status, version.image_digest, version.package_sha256, version.storage_key)):
         raise ModelConflict("该版本的状态已变化。请刷新版本列表后再操作。")
+    if not await asyncio.to_thread(verified.matches, locked_version, store):
+        raise ModelConflict("该版本的模型文件发生变化。请核对文件后再操作。")
     locked_version.status = "AVAILABLE"
     model.production_version_id = version_id
     await db.commit()

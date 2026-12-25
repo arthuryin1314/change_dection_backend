@@ -70,9 +70,11 @@ async def _submitted_registry_inputs(
         raise ChangeResultError(409, str(exc)) from exc
     try:
         model, version = await runtime.resolve_model(
-            db, model_id, version_id=version_id, action="retry_original" if version_id is not None else "new_task",
+            db, model_id, preparation, version_id=version_id, action="retry_original" if version_id is not None else "new_task",
         )
     except IdentificationConflictError as exc:
+        if exc.data["error_code"] == INPUT_VERSION_UNAVAILABLE:
+            raise
         raise _InvalidSubmissionInputs(409, str(exc), error_code=exc.data["error_code"]) from exc
     except IdentificationInvalidError as exc:
         raise _InvalidSubmissionInputs(422, str(exc), error_code=exc.data["error_code"]) from exc

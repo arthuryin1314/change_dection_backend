@@ -52,6 +52,14 @@ def _result(env, request_id, *, status_code=200):
         time.sleep(0.05)
 
 
+def _stored_weight(env, version_id):
+    with env.connection.cursor() as cursor:
+        cursor.execute("SELECT storage_key, asset_index FROM system_model_versions WHERE id=%s", (version_id,))
+        storage_key, assets = cursor.fetchone()
+    weight = next(asset for asset in assets if asset["kind"] == "weight")
+    return env.store.asset_path(storage_key, weight["sha256"])
+
+
 @pytest.fixture
 def comparison_env(inference_env, monkeypatch):
     env = inference_env
@@ -104,6 +112,13 @@ def test_model_delete_waits_for_active_comparison_after_failed_source_jobs_relea
     assert failed.json()["data"]["status"] == "FAILED", failed.text
     deleted = env.client.delete(model_path)
     assert deleted.status_code == 200, deleted.text
+
+    env.user.is_admin = False
+    rejected = env.client.post(f"{RESULTS}/{request_id}/retry", json={"request_id": str(uuid4())})
+    assert rejected.status_code == 409, rejected.text
+    assert rejected.json()["data"]["error_code"] == "MODEL_VERSION_NOT_FOUND"
+    assert rejected.json()["data"]["submission_status"] == "not_accepted"
+    assert not asyncio.run(worker.run_once())
 
 
 def test_comparison_reuses_production_classification_and_saves_spatial_swap_and_zero_result(comparison_env):
@@ -771,6 +786,15 @@ def test_comparison_retry_keeps_the_original_version_after_a_production_switch(c
     switched = env.client.post(f"/api/models/{model_id}/versions/{version_id}/production")
     assert switched.status_code == 200, switched.text
     runtime.failure = None
+    if not change_image:
+        weight = _stored_weight(env, model["version_id"])
+        original = weight.read_bytes()
+        weight.write_bytes(bytes([original[0] ^ 1]) + original[1:])
+        with_corrupt_weight = env.client.post(f"{RESULTS}/{request['request_id']}/retry", json={"request_id": str(uuid4())})
+        assert with_corrupt_weight.status_code == 409, with_corrupt_weight.text
+        assert with_corrupt_weight.json()["data"]["error_code"] == "MODEL_VERSION_UNAVAILABLE"
+        assert not asyncio.run(worker.run_once())
+        weight.write_bytes(original)
     retry_id = str(uuid4())
     if change_image:
         with rasterio.open(env.source, "r+") as source:
@@ -829,13 +853,16 @@ def test_comparison_retry_keeps_the_original_version_after_a_production_switch(c
     assert env.client.get(f"{RESULTS}/history/{saved['result_id']}").json()["data"]["after"]["source"]["model"]["version_id"] == model["version_id"]
 
 
-def test_comparison_admission_rejects_unreadable_model_assets(comparison_env):
+@pytest.mark.parametrize("damage", ["missing", "same-size-change"])
+def test_comparison_admission_rejects_unreadable_model_assets(comparison_env, damage):
     env = comparison_env
     model = register(env)
-    with env.connection.cursor() as cursor:
-        cursor.execute("SELECT storage_key FROM system_model_versions WHERE id=%s", (model["version_id"],))
-        storage_key, = cursor.fetchone()
-    env.store.remove(storage_key)
+    weight = _stored_weight(env, model["version_id"])
+    if damage == "missing":
+        weight.unlink()
+    else:
+        original = weight.read_bytes()
+        weight.write_bytes(bytes([original[0] ^ 1]) + original[1:])
     env.user.is_admin = False
 
     item, = env.client.get("/api/models/list").json()["data"]["items"]

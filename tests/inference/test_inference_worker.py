@@ -1068,3 +1068,25 @@ def test_concurrent_production_switches_leave_exactly_one_callable_version(produ
     assert catalog["items"][0]["version"]["id"] == versions["production_version_id"]
     result_id = submit(env, first)
     assert env.client.get(f"/api/identification-results/{result_id}").json()["data"]["source"]["model"]["version_id"] == versions["production_version_id"]
+
+
+def test_catalog_and_identification_reject_same_size_changes_to_current_weights(production_env):
+    env = production_env
+    model = register(env)
+    catalog_url = "/api/models/list"
+    env.user.is_admin = False
+    intact = env.client.get(catalog_url).json()["data"]["items"][0]
+    assert intact["availability"] == "AVAILABLE"
+    with env.connection.cursor() as cursor:
+        cursor.execute("SELECT storage_key, asset_index FROM system_model_versions WHERE id=%s", (model["version_id"],))
+        key, assets = cursor.fetchone()
+    weight = env.store.asset_path(key, next(asset["sha256"] for asset in assets if asset["kind"] == "weight"))
+    original = weight.read_bytes()
+    weight.write_bytes(bytes([original[0] ^ 1]) + original[1:])
+
+    damaged = env.client.get(catalog_url).json()["data"]["items"][0]
+    assert damaged["availability"] == "UNAVAILABLE"
+    response = env.client.post("/api/identification-results", json={"model_id": model["model_id"], "image_id": env.image_id})
+    assert response.status_code == 409, response.text
+    assert response.json()["data"]["error_code"] == "MODEL_VERSION_UNAVAILABLE"
+    assert not asyncio.run(worker(env, Containers()).run_once())

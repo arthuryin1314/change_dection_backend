@@ -5,7 +5,7 @@ import json
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.accounts.users import get_user_by_id
-from crud.model.catalog import lock_model_and_get_version
+from crud.model.catalog import get_model_and_version
 from crud.binary_change import tasks as task_crud
 from models.binary_change_results import BinaryChangeResult
 from models.inference_jobs import InferenceJob
@@ -14,16 +14,16 @@ from services.binary_change.errors import BinaryTaskError
 from services.image.errors import WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError
 from services.image.inputs import lock_inputs, prepare_inputs
 from services.inference.errors import inference_failure_message
-from services.model.availability import inspect_version
-from services.model.storage import get_model_asset_store
+from services.model.availability import prepare_version_assets, recheck_version
+from services.model.storage import VerifiedModelAssets, get_model_asset_store
 
 
-async def resolve_binary_production(db: AsyncSession, model_id: int) -> dict:
+async def resolve_binary_production(db: AsyncSession, model_id: int, assets: VerifiedModelAssets | None) -> dict:
     # Switch, offline and deletion all lock the logical model first.
-    model, version = await lock_model_and_get_version(db, model_id)
+    model, version = await get_model_and_version(db, model_id, lock=True)
     if model is None:
         raise BinaryTaskError(404, "未找到所选模型，请重新选择检测模型")
-    decision = await inspect_version(model, version, "change-detection", get_model_asset_store())
+    decision = await recheck_version(model, version, "change-detection", get_model_asset_store(), assets)
     rejection = decision.rejection_for("new_task")
     if rejection is not None:
         status = 422 if rejection.code == "MODEL_VERSION_INCOMPATIBLE" else 409
@@ -85,6 +85,8 @@ async def submit_binary_task(
         raise BinaryTaskError(422, "请选择两条不同的影像记录")
     try:
         prepared = await prepare_inputs(db, user_id, (before_image_id, after_image_id), include_mask=True)
+        catalog_model, version = await get_model_and_version(db, model_id)
+        model_assets = await prepare_version_assets(db, catalog_model, version, "change-detection")
         if await get_user_by_id(db, user_id, lock=True) is None:
             raise BinaryTaskError(404, "未找到当前账号，请重新登录")
         images = await lock_inputs(db, user_id, prepared)
@@ -106,7 +108,7 @@ async def submit_binary_task(
         }
         for image, source in zip(images, prepared, strict=True)
     ]
-    model = await resolve_binary_production(db, model_id)
+    model = await resolve_binary_production(db, model_id, model_assets)
     identity = sha256(json.dumps([
         *((source["id"], source["sha256"], source["mask_sha256"]) for source in inputs),
         model["version_id"], model["threshold"],
