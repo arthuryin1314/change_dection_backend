@@ -40,7 +40,7 @@ class ModelRoute(APIRoute):
                     "error_code": "UPLOAD_TOO_LARGE", "field": "file",
                 })
             except ModelUploadFormError as exc:
-                data = {"error_code": "INVALID_FIELD"}
+                data: dict[str, str | list[str]] = {"error_code": "INVALID_FIELD"}
                 if exc.field is not None:
                     data["field"] = exc.field
                 return error_response(422, str(exc), data)
