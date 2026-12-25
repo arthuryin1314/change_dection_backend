@@ -1,0 +1,703 @@
+{
+  "runId": "ccda5171c0fa479a956013b9c3928ed6",
+  "events": [
+    {
+      "label": "识别 A1-u001-before",
+      "data": {
+        "http": 202,
+        "data": {
+          "result_id": "6cd1b7895b8e4554b7e1b9365c43770f",
+          "status": "PROCESSING",
+          "task_status": "QUEUED"
+        }
+      }
+    },
+    {
+      "label": "识别 A1-u001-after",
+      "data": {
+        "http": 200,
+        "data": {
+          "result_id": "54fe7a1e4c34432c852ecb2ac117b83b",
+          "status": "SUCCEEDED",
+          "task_status": "SUCCEEDED"
+        }
+      }
+    },
+    {
+      "label": "识别记录、作业和执行次数",
+      "data": {
+        "records": [
+          {
+            "id": "6cd1b7895b8e4554b7e1b9365c43770f",
+            "user": 1,
+            "image": 1,
+            "name": "A1-u001-before",
+            "date": "2024-03-01",
+            "status": "SUCCEEDED",
+            "identity": "014469fd45cea476f1d32e99618eed4bc3521bc73a4a4841288ec94e3ddcb556",
+            "classes": "classifications/6cd1b7895b8e4554b7e1b9365c43770f/classes.tif",
+            "mask": "classifications/6cd1b7895b8e4554b7e1b9365c43770f/valid_mask.tif",
+            "area": [
+              536.478556394577,
+              502.9478970989585,
+              502.9469790607691,
+              771.1860277578235,
+              1039.425535455346,
+              804.7171460539103
+            ],
+            "job": "87a50154f1a14d888a8e12c06b49ee6f"
+          },
+          {
+            "id": "54fe7a1e4c34432c852ecb2ac117b83b",
+            "user": 1,
+            "image": 2,
+            "name": "A1-u001-after",
+            "date": "2025-03-01",
+            "status": "SUCCEEDED",
+            "identity": "014469fd45cea476f1d32e99618eed4bc3521bc73a4a4841288ec94e3ddcb556",
+            "classes": "classifications/6cd1b7895b8e4554b7e1b9365c43770f/classes.tif",
+            "mask": "classifications/6cd1b7895b8e4554b7e1b9365c43770f/valid_mask.tif",
+            "area": [
+              536.478556394577,
+              502.9478970989585,
+              502.9469790607691,
+              771.1860277578235,
+              1039.425535455346,
+              804.7171460539103
+            ],
+            "job": "87a50154f1a14d888a8e12c06b49ee6f"
+          }
+        ],
+        "jobs": [
+          [
+            "87a50154f1a14d888a8e12c06b49ee6f",
+            "6cd1b7895b8e4554b7e1b9365c43770f",
+            "SUCCEEDED",
+            1
+          ]
+        ],
+        "changes": [],
+        "executions": 1
+      }
+    },
+    {
+      "label": "历史详情",
+      "data": "1 · 模型：A1 合成地物模型\n2026/12/24 19:26:15\n面积统计已保存\nA1-u001-before\n影像编号：1 · 拍摄日期：2024-03-01 · 模型：A1 合成地物模型\n2026/12/24 19:26:13\n面积统计已保存\n\nCLASSIFICATION RESULT\n\nA1-u001-before\n\n完成于 2026年12月24日 19:26:13\n\nGeoPackage\nShapefile ZIP\n导出矢量\n返回列表\n刷新\n当时使用的影像和模型\n影像\nA1-u001-before\n影像编号\n1\n拍摄日期\n2024-03-01\n卫星\nA1 synthetic\n影像分辨率\n0.8000 米\n模型\nA1 合成地物模型\n当时使用的版本\n1.0.0\n打开源影像\n技术详情（供排查问题使用）\n分类图\n\n这里显示的是上次保存的分类图，查看时不会重新识别。\n\n可读取\n坐标系\nEPSG:4326 · WGS 84\n查看完整定义\n分辨率\n0.00001 × 0.00001\n栅格尺寸\n64 × 64\n结果范围\n120.9, 31.99936, 120.90064000000001, 32\n结果识别码（供排查问题使用）\n六类面积\n\n统计范围：整幅有效区域\n\n已保存\n其他／背景\n0.0536\n公顷\n水系\n0.0503\n公顷\n林地\n0.0503\n公顷\n道路\n0.0771\n公顷\n种植土地\n0.1039\n公顷\n房屋建筑\n0.0805\n公顷"
+    },
+    {
+      "label": "历史详情",
+      "data": "-01 · 模型：A1 合成地物模型\n2026/12/24 19:26:15\n面积统计已保存\nA1-u001-before\n影像编号：1 · 拍摄日期：2024-03-01 · 模型：A1 合成地物模型\n2026/12/24 19:26:13\n面积统计已保存\n\nCLASSIFICATION RESULT\n\nA1-u001-after\n\n完成于 2026年12月24日 19:26:15\n\nGeoPackage\nShapefile ZIP\n导出矢量\n返回列表\n刷新\n当时使用的影像和模型\n影像\nA1-u001-after\n影像编号\n2\n拍摄日期\n2025-03-01\n卫星\nA1 synthetic\n影像分辨率\n0.8000 米\n模型\nA1 合成地物模型\n当时使用的版本\n1.0.0\n打开源影像\n技术详情（供排查问题使用）\n分类图\n\n这里显示的是上次保存的分类图，查看时不会重新识别。\n\n可读取\n坐标系\nEPSG:4326 · WGS 84\n查看完整定义\n分辨率\n0.00001 × 0.00001\n栅格尺寸\n64 × 64\n结果范围\n120.9, 31.99936, 120.90064000000001, 32\n结果识别码（供排查问题使用）\n六类面积\n\n统计范围：整幅有效区域\n\n已保存\n其他／背景\n0.0536\n公顷\n水系\n0.0503\n公顷\n林地\n0.0503\n公顷\n道路\n0.0771\n公顷\n种植土地\n0.1039\n公顷\n房屋建筑\n0.0805\n公顷"
+    },
+    {
+      "label": "分类对比快照",
+      "data": [
+        [
+          "6cd1b7895b8e4554b7e1b9365c43770f",
+          {
+            "image": {
+              "id": 1,
+              "name": "A1-u001-before",
+              "capture_date": "2024-03-01",
+              "satellite": "A1 synthetic",
+              "resolution": "0.8000",
+              "raster_resolution": [
+                0.00001,
+                0.00001
+              ],
+              "crs": "EPSG:4326",
+              "width": 64,
+              "height": 64
+            },
+            "model": {
+              "id": 1,
+              "name": "A1 合成地物模型",
+              "version": "1.0.0",
+              "version_id": 1
+            }
+          }
+        ],
+        [
+          "54fe7a1e4c34432c852ecb2ac117b83b",
+          {
+            "image": {
+              "id": 2,
+              "name": "A1-u001-after",
+              "capture_date": "2025-03-01",
+              "satellite": "A1 synthetic",
+              "resolution": "0.8000",
+              "raster_resolution": [
+                0.00001,
+                0.00001
+              ],
+              "crs": "EPSG:4326",
+              "width": 64,
+              "height": 64
+            },
+            "model": {
+              "id": 1,
+              "name": "A1 合成地物模型",
+              "version": "1.0.0",
+              "version_id": 1
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "label": "两期展示",
+      "data": [
+        "变化前\n\nA1-u001-before\n\n影像编号：1 · 拍摄日期：2024-03-01\n\n模型：A1 合成地物模型 · 1.0.0\n\n重新查询\n影像名称\n\t\n拍摄日期\n\t\n分辨率\nA1-u001-before\n\t\n2024-03-01\n\t\n0.8\n\n\nA1-u001-after\n\t\n2025-03-01\n\t\n0.8\n1\n六类面积\n\n统计范围：整幅有效区域\n\n已保存\n其他／背景\n0.0536\n公顷\n水系\n0.0503\n公顷\n林地\n0.0503\n公顷\n道路\n0.0771\n公顷\n种植土地\n0.1039\n公顷\n房屋建筑\n0.0805\n公顷",
+        "变化后\n\nA1-u001-after\n\n影像编号：2 · 拍摄日期：2025-03-01\n\n模型：A1 合成地物模型 · 1.0.0\n\n重新查询\n影像名称\n\t\n拍摄日期\n\t\n分辨率\nA1-u001-before\n\t\n2024-03-01\n\t\n0.8\n\n\nA1-u001-after\n\t\n2025-03-01\n\t\n0.8\n1\n六类面积\n\n统计范围：整幅有效区域\n\n已保存\n其他／背景\n0.0536\n公顷\n水系\n0.0503\n公顷\n林地\n0.0503\n公顷\n道路\n0.0771\n公顷\n种植土地\n0.1039\n公顷\n房屋建筑\n0.0805\n公顷"
+      ]
+    },
+    {
+      "label": "对比后核对",
+      "data": {
+        "records": [
+          {
+            "id": "6cd1b7895b8e4554b7e1b9365c43770f",
+            "user": 1,
+            "image": 1,
+            "name": "A1-u001-before",
+            "date": "2024-03-01",
+            "status": "SUCCEEDED",
+            "identity": "014469fd45cea476f1d32e99618eed4bc3521bc73a4a4841288ec94e3ddcb556",
+            "classes": "classifications/6cd1b7895b8e4554b7e1b9365c43770f/classes.tif",
+            "mask": "classifications/6cd1b7895b8e4554b7e1b9365c43770f/valid_mask.tif",
+            "area": [
+              536.478556394577,
+              502.9478970989585,
+              502.9469790607691,
+              771.1860277578235,
+              1039.425535455346,
+              804.7171460539103
+            ],
+            "job": "87a50154f1a14d888a8e12c06b49ee6f"
+          },
+          {
+            "id": "54fe7a1e4c34432c852ecb2ac117b83b",
+            "user": 1,
+            "image": 2,
+            "name": "A1-u001-after",
+            "date": "2025-03-01",
+            "status": "SUCCEEDED",
+            "identity": "014469fd45cea476f1d32e99618eed4bc3521bc73a4a4841288ec94e3ddcb556",
+            "classes": "classifications/6cd1b7895b8e4554b7e1b9365c43770f/classes.tif",
+            "mask": "classifications/6cd1b7895b8e4554b7e1b9365c43770f/valid_mask.tif",
+            "area": [
+              536.478556394577,
+              502.9478970989585,
+              502.9469790607691,
+              771.1860277578235,
+              1039.425535455346,
+              804.7171460539103
+            ],
+            "job": "87a50154f1a14d888a8e12c06b49ee6f"
+          }
+        ],
+        "jobs": [
+          [
+            "87a50154f1a14d888a8e12c06b49ee6f",
+            "6cd1b7895b8e4554b7e1b9365c43770f",
+            "SUCCEEDED",
+            1
+          ]
+        ],
+        "changes": [
+          [
+            1,
+            "SUCCEEDED",
+            1,
+            2,
+            "6cd1b7895b8e4554b7e1b9365c43770f",
+            "54fe7a1e4c34432c852ecb2ac117b83b"
+          ]
+        ],
+        "executions": 1
+      }
+    },
+    {
+      "label": "对比页重新查询文件占用",
+      "data": [
+        {
+          "status": "BUSY",
+          "missing": []
+        },
+        {
+          "status": "BUSY",
+          "missing": []
+        }
+      ]
+    },
+    {
+      "label": "占用时保留两期面积",
+      "data": [
+        "变化前\n\nA1-u001-before\n\n影像编号：1 · 拍摄日期：2024-03-01\n\n模型：A1 合成地物模型 · 1.0.0\n\n重新查询\n影像名称\n\t\n拍摄日期\n\t\n分辨率\nA1-u001-before\n\t\n2024-03-01\n\t\n0.8\n\n\nA1-u001-after\n\t\n2025-03-01\n\t\n0.8\n1\n\n分类成果文件暂时被占用。请稍后重新查询并核对文件状态。\n\n六类面积\n\n统计范围：整幅有效区域\n\n已保存\n其他／背景\n0.0536\n公顷\n水系\n0.0503\n公顷\n林地\n0.0503\n公顷\n道路\n0.0771\n公顷\n种植土地\n0.1039\n公顷\n房屋建筑\n0.0805\n公顷",
+        "变化后\n\nA1-u001-after\n\n影像编号：2 · 拍摄日期：2025-03-01\n\n模型：A1 合成地物模型 · 1.0.0\n\n重新查询\n影像名称\n\t\n拍摄日期\n\t\n分辨率\nA1-u001-before\n\t\n2024-03-01\n\t\n0.8\n\n\nA1-u001-after\n\t\n2025-03-01\n\t\n0.8\n1\n\n分类成果文件暂时被占用。请稍后重新查询并核对文件状态。\n\n六类面积\n\n统计范围：整幅有效区域\n\n已保存\n其他／背景\n0.0536\n公顷\n水系\n0.0503\n公顷\n林地\n0.0503\n公顷\n道路\n0.0771\n公顷\n种植土地\n0.1039\n公顷\n房屋建筑\n0.0805\n公顷"
+      ]
+    },
+    {
+      "label": "文件占用时保留六类面积",
+      "data": {
+        "busy": {
+          "render": "BUSY",
+          "check": {
+            "status": "BUSY",
+            "missing": []
+          },
+          "message": null
+        },
+        "values": [
+          "其他／背景\n0.0536\n公顷",
+          "水系\n0.0503\n公顷",
+          "林地\n0.0503\n公顷",
+          "道路\n0.0771\n公顷",
+          "种植土地\n0.1039\n公顷",
+          "房屋建筑\n0.0805\n公顷"
+        ],
+        "view": "计已保存\nA1-u001-before\n影像编号：1 · 拍摄日期：2024-03-01 · 模型：A1 合成地物模型\n2026/12/24 19:26:13\n面积统计已保存\n\nCLASSIFICATION RESULT\n\nA1-u001-after\n\n完成于 2026年12月24日 19:26:15\n\nGeoPackage\nShapefile ZIP\n导出矢量\n返回列表\n刷新\n当时使用的影像和模型\n影像\nA1-u001-after\n影像编号\n2\n拍摄日期\n2025-03-01\n卫星\nA1 synthetic\n影像分辨率\n0.8000 米\n模型\nA1 合成地物模型\n当时使用的版本\n1.0.0\n打开源影像\n技术详情（供排查问题使用）\n分类图\n\n这里显示的是上次保存的分类图，查看时不会重新识别。\n\n文件使用中\n\n分类成果文件暂时被占用。请稍后重新查询并核对文件状态。\n\n坐标系\nEPSG:4326 · WGS 84\n查看完整定义\n分辨率\n0.00001 × 0.00001\n栅格尺寸\n64 × 64\n结果范围\n120.9, 31.99936, 120.90064000000001, 32\n结果识别码（供排查问题使用）\n六类面积\n\n统计范围：整幅有效区域\n\n已保存\n其他／背景\n0.0536\n公顷\n水系\n0.0503\n公顷\n林地\n0.0503\n公顷\n道路\n0.0771\n公顷\n种植土地\n0.1039\n公顷\n房屋建筑\n0.0805\n公顷"
+      }
+    },
+    {
+      "label": "缺件提示与可见面积",
+      "data": {
+        "missing": {
+          "render": "MISSING",
+          "check": {
+            "status": "MISSING",
+            "missing": [
+              "valid_mask.tif"
+            ]
+          },
+          "message": null
+        },
+        "view": "ore\n影像编号：1 · 拍摄日期：2024-03-01 · 模型：A1 合成地物模型\n2026/12/24 19:26:13\n面积统计已保存\n\nCLASSIFICATION RESULT\n\nA1-u001-after\n\n完成于 2026年12月24日 19:26:15\n\nGeoPackage\nShapefile ZIP\n导出矢量\n返回列表\n刷新\n当时使用的影像和模型\n影像\nA1-u001-after\n影像编号\n2\n拍摄日期\n2025-03-01\n卫星\nA1 synthetic\n影像分辨率\n0.8000 米\n模型\nA1 合成地物模型\n当时使用的版本\n1.0.0\n打开源影像\n技术详情（供排查问题使用）\n分类图\n\n这里显示的是上次保存的分类图，查看时不会重新识别。\n\n已确认缺件\n\n已确认缺失有效范围掩膜。\n\n系统会核对原影像和模型版本，再补回缺失文件。\n\n补回缺失文件\n坐标系\nEPSG:4326 · WGS 84\n查看完整定义\n分辨率\n0.00001 × 0.00001\n栅格尺寸\n64 × 64\n结果范围\n120.9, 31.99936, 120.90064000000001, 32\n结果识别码（供排查问题使用）\n六类面积\n\n统计范围：整幅有效区域\n\n已保存\n其他／背景\n0.0536\n公顷\n水系\n0.0503\n公顷\n林地\n0.0503\n公顷\n道路\n0.0771\n公顷\n种植土地\n0.1039\n公顷\n房屋建筑\n0.0805\n公顷"
+      }
+    },
+    {
+      "label": "文件恢复后读取正常，查询未新增执行",
+      "data": 1
+    },
+    {
+      "label": "员工明确补件",
+      "data": {
+        "http": 202,
+        "body": {
+          "image_id": 2,
+          "model_id": 1,
+          "repair_result_id": "54fe7a1e4c34432c852ecb2ac117b83b"
+        },
+        "response": {
+          "result_id": "03e9217a250848218e1e8ddb08e8ad32",
+          "status": "PROCESSING",
+          "task_status": "QUEUED"
+        }
+      }
+    },
+    {
+      "label": "补件完成及原文件核对",
+      "data": {
+        "repaired": {
+          "records": [
+            {
+              "id": "6cd1b7895b8e4554b7e1b9365c43770f",
+              "user": 1,
+              "image": 1,
+              "name": "A1-u001-before",
+              "date": "2024-03-01",
+              "status": "SUCCEEDED",
+              "identity": "014469fd45cea476f1d32e99618eed4bc3521bc73a4a4841288ec94e3ddcb556",
+              "classes": "classifications/6cd1b7895b8e4554b7e1b9365c43770f/classes.tif",
+              "mask": "classifications/03e9217a250848218e1e8ddb08e8ad32/valid_mask.tif",
+              "area": [
+                536.478556394577,
+                502.9478970989585,
+                502.9469790607691,
+                771.1860277578235,
+                1039.425535455346,
+                804.7171460539103
+              ],
+              "job": "87a50154f1a14d888a8e12c06b49ee6f"
+            },
+            {
+              "id": "54fe7a1e4c34432c852ecb2ac117b83b",
+              "user": 1,
+              "image": 2,
+              "name": "A1-u001-after",
+              "date": "2025-03-01",
+              "status": "SUCCEEDED",
+              "identity": "014469fd45cea476f1d32e99618eed4bc3521bc73a4a4841288ec94e3ddcb556",
+              "classes": "classifications/6cd1b7895b8e4554b7e1b9365c43770f/classes.tif",
+              "mask": "classifications/03e9217a250848218e1e8ddb08e8ad32/valid_mask.tif",
+              "area": [
+                536.478556394577,
+                502.9478970989585,
+                502.9469790607691,
+                771.1860277578235,
+                1039.425535455346,
+                804.7171460539103
+              ],
+              "job": "87a50154f1a14d888a8e12c06b49ee6f"
+            },
+            {
+              "id": "03e9217a250848218e1e8ddb08e8ad32",
+              "user": 1,
+              "image": 2,
+              "name": "A1-u001-after",
+              "date": "2025-03-01",
+              "status": "SUCCEEDED",
+              "identity": "014469fd45cea476f1d32e99618eed4bc3521bc73a4a4841288ec94e3ddcb556",
+              "classes": "classifications/6cd1b7895b8e4554b7e1b9365c43770f/classes.tif",
+              "mask": "classifications/03e9217a250848218e1e8ddb08e8ad32/valid_mask.tif",
+              "area": [
+                536.478556394577,
+                502.9478970989585,
+                502.9469790607691,
+                771.1860277578235,
+                1039.425535455346,
+                804.7171460539103
+              ],
+              "job": "22128f202b034046b53b03297809273a"
+            }
+          ],
+          "jobs": [
+            [
+              "87a50154f1a14d888a8e12c06b49ee6f",
+              "6cd1b7895b8e4554b7e1b9365c43770f",
+              "SUCCEEDED",
+              1
+            ],
+            [
+              "22128f202b034046b53b03297809273a",
+              "03e9217a250848218e1e8ddb08e8ad32",
+              "SUCCEEDED",
+              1
+            ]
+          ],
+          "changes": [
+            [
+              1,
+              "SUCCEEDED",
+              1,
+              2,
+              "6cd1b7895b8e4554b7e1b9365c43770f",
+              "54fe7a1e4c34432c852ecb2ac117b83b"
+            ]
+          ],
+          "executions": 2
+        },
+        "originalFileUnchanged": true
+      }
+    },
+    {
+      "label": "补件后刷新原记录",
+      "data": "日期：2025-03-01 · 模型：A1 合成地物模型\n2026/12/24 19:26:15\n面积统计已保存\nA1-u001-before\n影像编号：1 · 拍摄日期：2024-03-01 · 模型：A1 合成地物模型\n2026/12/24 19:26:13\n面积统计已保存\n\nCLASSIFICATION RESULT\n\nA1-u001-after\n\n完成于 2026年12月24日 19:26:15\n\nGeoPackage\nShapefile ZIP\n导出矢量\n返回列表\n刷新\n当时使用的影像和模型\n影像\nA1-u001-after\n影像编号\n2\n拍摄日期\n2025-03-01\n卫星\nA1 synthetic\n影像分辨率\n0.8000 米\n模型\nA1 合成地物模型\n当时使用的版本\n1.0.0\n打开源影像\n技术详情（供排查问题使用）\n分类图\n\n这里显示的是上次保存的分类图，查看时不会重新识别。\n\n可读取\n坐标系\nEPSG:4326 · WGS 84\n查看完整定义\n分辨率\n0.00001 × 0.00001\n栅格尺寸\n64 × 64\n结果范围\n120.9, 31.99936, 120.90064000000001, 32\n结果识别码（供排查问题使用）\n六类面积\n\n统计范围：整幅有效区域\n\n已保存\n其他／背景\n0.0536\n公顷\n水系\n0.0503\n公顷\n林地\n0.0503\n公顷\n道路\n0.0771\n公顷\n种植土地\n0.1039\n公顷\n房屋建筑\n0.0805\n公顷"
+    },
+    {
+      "label": "补件后反向选择未增加推理",
+      "data": {
+        "headings": [
+          "变化前\n\nA1-u001-after\n\n影像编号：2 · 拍摄日期：2025-03-01\n\n模型：A1 合成地物模型 · 1.0.0\n\n重新查询",
+          "变化后\n\nA1-u001-before\n\n影像编号：1 · 拍摄日期：2024-03-01\n\n模型：A1 合成地物模型 · 1.0.0\n\n重新查询"
+        ],
+        "executions": 2
+      }
+    },
+    {
+      "label": "旧记录缺少影像关联仍保留快照和面积，未提供补件按钮",
+      "data": {
+        "source": {
+          "image": {
+            "id": 2,
+            "name": "A1-u001-after",
+            "capture_date": "2025-03-01",
+            "satellite": "A1 synthetic",
+            "resolution": "0.8000"
+          },
+          "model": {
+            "id": 1,
+            "name": "A1 合成地物模型",
+            "version_id": 1,
+            "version": "1.0.0"
+          }
+        },
+        "source_image_id": null,
+        "area": [
+          536.478556394577,
+          502.9478970989585,
+          502.9469790607691,
+          771.1860277578235,
+          1039.425535455346,
+          804.7171460539103
+        ]
+      }
+    }
+  ],
+  "network": [
+    [
+      "submit",
+      "POST",
+      "/api/identification-results",
+      202
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/6cd1b7895b8e4554b7e1b9365c43770f",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/6cd1b7895b8e4554b7e1b9365c43770f",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/6cd1b7895b8e4554b7e1b9365c43770f/render",
+      200
+    ],
+    [
+      "submit",
+      "POST",
+      "/api/identification-results",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/54fe7a1e4c34432c852ecb2ac117b83b",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/54fe7a1e4c34432c852ecb2ac117b83b/render",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/history",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/history/6cd1b7895b8e4554b7e1b9365c43770f",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/history",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/history/54fe7a1e4c34432c852ecb2ac117b83b",
+      200
+    ],
+    [
+      "submit",
+      "POST",
+      "/api/change-results",
+      202
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/change-results/50a39402-5dbf-4ba0-b5d7-9f8ac39624a0",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/change-results/50a39402-5dbf-4ba0-b5d7-9f8ac39624a0/artifacts/visualization.png",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/54fe7a1e4c34432c852ecb2ac117b83b/render",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/6cd1b7895b8e4554b7e1b9365c43770f/render",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/change-results/50a39402-5dbf-4ba0-b5d7-9f8ac39624a0/artifacts/legend.json",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/change-results/50a39402-5dbf-4ba0-b5d7-9f8ac39624a0",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/change-results/50a39402-5dbf-4ba0-b5d7-9f8ac39624a0/artifacts/visualization.png",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/change-results/50a39402-5dbf-4ba0-b5d7-9f8ac39624a0/artifacts/legend.json",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/6cd1b7895b8e4554b7e1b9365c43770f/render",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/54fe7a1e4c34432c852ecb2ac117b83b/render",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/history",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/history/54fe7a1e4c34432c852ecb2ac117b83b",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/54fe7a1e4c34432c852ecb2ac117b83b/render",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/history/54fe7a1e4c34432c852ecb2ac117b83b",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/history/54fe7a1e4c34432c852ecb2ac117b83b",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/54fe7a1e4c34432c852ecb2ac117b83b/render",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/history/54fe7a1e4c34432c852ecb2ac117b83b",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/history/54fe7a1e4c34432c852ecb2ac117b83b",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/54fe7a1e4c34432c852ecb2ac117b83b/render",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/history/54fe7a1e4c34432c852ecb2ac117b83b",
+      200
+    ],
+    [
+      "submit",
+      "POST",
+      "/api/identification-results",
+      202
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/03e9217a250848218e1e8ddb08e8ad32",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/history/54fe7a1e4c34432c852ecb2ac117b83b",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/54fe7a1e4c34432c852ecb2ac117b83b/render",
+      200
+    ],
+    [
+      "submit",
+      "POST",
+      "/api/change-results",
+      202
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/change-results/b59b6990-31d1-46a1-93e4-5b29237c6a79",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/change-results/b59b6990-31d1-46a1-93e4-5b29237c6a79/artifacts/visualization.png",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/6cd1b7895b8e4554b7e1b9365c43770f/render",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/change-results/b59b6990-31d1-46a1-93e4-5b29237c6a79/artifacts/legend.json",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/03e9217a250848218e1e8ddb08e8ad32/render",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/history",
+      200
+    ],
+    [
+      "submit",
+      "GET",
+      "/api/identification-results/history/54fe7a1e4c34432c852ecb2ac117b83b",
+      200
+    ]
+  ],
+  "errors": []
+}
