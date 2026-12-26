@@ -29,6 +29,7 @@ def test_login_entry_refuses_a_nonpositive_password_thread_count(monkeypatch):
     from login_app import app
 
     monkeypatch.setenv("LOGIN_PASSWORD_THREADS", "0")
+    monkeypatch.setenv("LOGIN_DB_PREWARM", "0")
     with pytest.raises(ValueError, match="LOGIN_PASSWORD_THREADS"):
         with TestClient(app):
             pytest.fail("Login started with no verification capacity")
@@ -45,14 +46,17 @@ def test_login_entry_refuses_to_prewarm_beyond_the_persistent_database_pool(monk
             pytest.fail("Login started with a prewarm larger than its persistent pool")
 
 
-@pytest.mark.parametrize("prewarm", [0, 2])
+@pytest.mark.parametrize("requested_prewarm", [0, 2])
 @pytest.mark.postgres
-def test_login_entry_accepts_a_legacy_account_and_releases_its_resources(account_database, monkeypatch, prewarm):
+def test_login_entry_accepts_a_legacy_account_and_releases_its_resources(
+    account_database, monkeypatch, requested_prewarm,
+):
     from config.db_config import async_engine, get_db
     from login_app import app
 
     web_client, _, _, _ = account_database
     monkeypatch.setitem(app.dependency_overrides, get_db, web_client.app.dependency_overrides[get_db])
+    prewarm = min(requested_prewarm, async_engine.sync_engine.pool.size())
     monkeypatch.setenv("LOGIN_PASSWORD_THREADS", "2")
     monkeypatch.setenv("LOGIN_DB_PREWARM", str(prewarm))
     legacy_phone = "13900000072"

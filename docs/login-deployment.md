@@ -24,13 +24,10 @@ python -m uvicorn login_app:app --host 127.0.0.1 --port 8003 --workers 1
 python -m uvicorn login_app:app --host 127.0.0.1 --port 8004 --workers 1
 ```
 
-下方示例适用于已有的 NGINX 站点。将 `upstream` 和 `map` 放在 `http` 块中，将 `location` 放到现有站点的 `server` 块。等权上游按请求轮询，登录请求失败时保留首次结果。其他 `/api/` 路由，包括登录预检 `OPTIONS`，走主 Web。站点的其他路由按现有配置处理。[NGINX upstream](https://nginx.org/en/docs/http/ngx_http_upstream_module.html) · [NGINX map](https://nginx.org/en/docs/http/ngx_http_map_module.html) · [NGINX proxy](https://nginx.org/en/docs/http/ngx_http_proxy_module.html)
+下方示例适用于已有的 NGINX 站点。将 `upstream` 和 `map` 放在 `http` 块中，将 `change_web` 换成现有主 Web 的上游名称或地址。若站点已有通用 `location /api/`，在同一个 `server` 块内只新增下方的精确登录 `location`，保留其他代理规则、上传大小和超时设置。等权登录上游按请求轮询，登录请求失败时保留首次结果。登录预检 `OPTIONS` 仍走主 Web。[NGINX upstream](https://nginx.org/en/docs/http/ngx_http_upstream_module.html) · [NGINX map](https://nginx.org/en/docs/http/ngx_http_map_module.html) · [NGINX proxy](https://nginx.org/en/docs/http/ngx_http_proxy_module.html)
 
 ```nginx
 # http
-upstream change_web {
-    server 127.0.0.1:8000;
-}
 upstream change_login {
     zone change_login 64k;
     server 127.0.0.1:8001;
@@ -47,9 +44,6 @@ map $request_method $change_login_target {
 location = /api/users/login {
     proxy_pass http://$change_login_target;
     proxy_next_upstream off;
-}
-location /api/ {
-    proxy_pass http://change_web;
 }
 ```
 
