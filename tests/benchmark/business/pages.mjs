@@ -36,9 +36,12 @@ export async function fillLogin(page, account) {
   await page.getByPlaceholder('请输入密码', { exact: true }).fill(account.password)
 }
 
-export async function loginCatalogReady(page, origin, account, otherAccount) {
+export async function loginCatalogReady(page, origin, account, otherAccount, milestones) {
   await page.waitForURL(`${origin}/database`)
   await page.getByRole('cell', { name: account.ownerImageName, exact: true }).waitFor()
+  if (milestones !== undefined) {
+    milestones.catalogVisibleEpochMs = await page.evaluate(() => performance.timeOrigin + performance.now())
+  }
   if (otherAccount !== undefined) {
     assert.equal(await page.getByRole('cell', { name: otherAccount.ownerImageName, exact: true }).count(), 0)
   }

@@ -3,6 +3,7 @@
 from contextlib import contextmanager, ExitStack
 from functools import wraps
 from inspect import iscoroutinefunction
+from time import perf_counter_ns, thread_time_ns
 from unittest.mock import patch
 
 from tests.benchmark.server.events import request_context
@@ -13,6 +14,7 @@ def observe_service_stages(events, worker, *, pool=None):
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from crud.change import results as change_records
+    from crud.image import records as image_records
     from models.inference_jobs import InferenceJob
     from services.image import inputs as image_inputs
     from services.accounts import credentials
@@ -33,14 +35,26 @@ def observe_service_stages(events, worker, *, pool=None):
 
     @contextmanager
     def span(name, **fields):
+        if request_context.get() is None:
+            yield
+            return
         events.emit(f'{name}_started', **fields)
+        started = perf_counter_ns()
+        cpu_started = thread_time_ns() if name == 'credential_verification' else None
+        outcome = 'finished'
         try:
             yield
         except BaseException as error:
-            events.emit(f'{name}_failed', errorType=type(error).__name__, **fields)
+            outcome = 'failed'
+            fields['errorType'] = type(error).__name__
             raise
-        else:
-            events.emit(f'{name}_finished', **fields)
+        finally:
+            fields['durationNs'] = perf_counter_ns() - started
+            if cpu_started is not None:
+                fields['threadCpuNs'] = thread_time_ns() - cpu_started
+            if name == 'pool_acquire':
+                fields['pool'] = {'size': pool.size(), 'checkedOut': pool.checkedout(), 'overflow': pool.overflow()}
+            events.emit(f'{name}_{outcome}', **fields)
 
     def measured(fn, name):
         if iscoroutinefunction(fn):
@@ -197,6 +211,7 @@ def observe_service_stages(events, worker, *, pool=None):
             (credentials.users, 'get_user_by_id', 'account_record_lookup'),
             (credentials, 'verify_password', 'credential_verification'),
             (credentials, 'issue_session_token', 'session_creation'),
+            (image_records, 'query_images', 'catalog_query'),
             (submissions, '_prepare_change_inputs', 'source_identity_check'),
             (submissions, 'lock_inputs', 'source_identity_recheck'),
             (orchestration, 'compute_transition_matrix_m2', 'transition_matrix'),
@@ -206,8 +221,13 @@ def observe_service_stages(events, worker, *, pool=None):
             (worker.execution, '_mark_inference_started', 'internal_inference_state'),
         ):
             stack.enter_context(patch.object(obj, name, measured(getattr(obj, name), label)))
+        # The frozen baseline calls verify_password directly. The current login also exposes the thread wait.
+        if hasattr(credentials, 'to_thread'):
+            stack.enter_context(patch.object(credentials, 'to_thread', measured(
+                credentials.to_thread, 'credential_verification_dispatch')))
         if pool is not None:
             stack.enter_context(patch.object(image_inputs, 'resolve_stable_content_sha256', note_original_read))
             # Includes waiting, opening an overflow connection if needed, and pool recovery.
             stack.enter_context(patch.object(pool, '_do_get', measured(pool._do_get, 'pool_acquire')))
+            stack.enter_context(patch.object(pool, '_create_connection', measured(pool._create_connection, 'pool_connect')))
         yield

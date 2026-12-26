@@ -53,6 +53,26 @@ function responseFor(page, origin, method, matches, timeout) {
   })
 }
 
+async function loginReceipt(response, account, milestones) {
+  const { data } = await response.json()
+  const { startTime, requestStart, responseEnd } = response.request().timing()
+  if (startTime > 0 && requestStart >= 0) milestones.requestSentEpochMs = startTime + requestStart
+  if (startTime > 0 && responseEnd >= 0) milestones.sessionReceivedEpochMs = startTime + responseEnd
+  if (data?.userInfo?.id !== account.id || typeof data.token !== 'string' || !data.token) {
+    throw new BusinessFailure('wrong_identity', 'login_receipt')
+  }
+}
+
+async function catalogReceipt(response, account, milestones) {
+  const { data } = await response.json()
+  const { startTime, responseEnd } = response.request().timing()
+  if (startTime > 0 && responseEnd >= 0) milestones.catalogReceivedEpochMs = startTime + responseEnd
+  const ids = data?.items?.map(image => image.id)
+  if (data?.total !== 2 || ids?.length !== 2 || !ids.includes(account.beforeImageId) || !ids.includes(account.afterImageId)) {
+    throw new BusinessFailure('wrong_identity', 'catalog_receipt')
+  }
+}
+
 export async function prepareBusiness({ page, origin, account, otherAccount, scenario, paced }, sample) {
   const loginButton = button(page, '登录')
   await page.goto(`${origin}/login`, { waitUntil: 'domcontentloaded' })
@@ -61,16 +81,24 @@ export async function prepareBusiness({ page, origin, account, otherAccount, sce
   sample.loginPage = { openedEpochMs, readyEpochMs: await paintedEpoch(page) }
   await fillLogin(page, account)
   if (scenario === 'login') {
+    const milestones = { requestSentEpochMs: null, sessionReceivedEpochMs: null,
+      catalogReceivedEpochMs: null, catalogVisibleEpochMs: null, loginRequests: 0, documentRequests: 0 }
+    sample.loginMilestones = milestones
     sample.required = [['POST', '/api/users/login'], ['GET', '/api/images']]
-    const settings = { matches: path => ['/api/users/login', '/api/users/info', '/api/images'].includes(path),
+    const settings = { matches: () => true,
       primary: path => path === '/api/users/login', expectedIdentity: account.id }
     return { locator: loginButton, settings, endpoint: async timeout => {
+      page.on('request', request => {
+        if (request.isNavigationRequest() && request.frame() === page.mainFrame()) milestones.documentRequests++
+        if (request.method() !== 'POST') return
+        const target = new URL(request.url())
+        if (target.origin === origin && settings.primary(target.pathname)) milestones.loginRequests++
+      })
       const receipt = responseFor(page, origin, 'POST', settings.primary, timeout)
-      const catalog = loginCatalogReady(page, origin, account, otherAccount)
-      const imageReceipt = paced ? responseFor(page, origin, 'GET', path => path === '/api/images', timeout) : undefined
-      const [response, readyEpochMs] = await Promise.all([receipt, catalog, imageReceipt])
-      const { data } = await response.json()
-      if (data?.userInfo?.id !== account.id) throw new BusinessFailure('wrong_identity', 'login_receipt')
+        .then(response => loginReceipt(response, account, milestones))
+      const catalog = responseFor(page, origin, 'GET', path => path === '/api/images', timeout)
+        .then(response => catalogReceipt(response, account, milestones))
+      const [readyEpochMs] = await Promise.all([loginCatalogReady(page, origin, account, otherAccount, milestones), receipt, catalog])
       return { readyEpochMs, readySignal: 'own_catalog_row_search_and_upload_actionable' }
     } }
   }

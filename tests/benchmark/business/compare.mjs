@@ -12,7 +12,8 @@ import { armClick } from '../calibration/click.mjs'
 import { calibrationCriteria } from '../calibration/criteria.mjs'
 import { memoryReserveBytes, startResourceSampler, summarizeResources } from '../measurement_resources.mjs'
 import { browserIssue, now, prepareBusiness } from './comparison_pages.mjs'
-import { comparisonAttempt, clickTiming, unpreparedAccounts } from './comparison_result.mjs'
+import { comparisonAttempt, clickTiming, serverRequestTimings, unpreparedAccounts } from './comparison_result.mjs'
+import { observeLoginResources } from './login_resources.mjs'
 import { observeClassificationDraws } from './page_timing.mjs'
 import { limit } from './pages.mjs'
 import { businessRunFailures } from './report.mjs'
@@ -116,6 +117,7 @@ async function prepare(index) {
   // Block only the map dependency observed by #58, identically in both arms.
   await context.route('https://t0.tianditu.gov.cn/**', route => route.abort())
   if (scenario === 'history') await context.addInitScript(observeClassificationDraws)
+  if (scenario === 'login' && detailedTiming) session.loginResources = await observeLoginResources(page, origin)
   if (detailedTiming && !paced) session.requests = await observeRequests(page, origin)
   const otherAccount = accounts.length > 1 ? accounts[index === 0 ? 1 : 0] : undefined
   session.business = await prepareBusiness({ page, origin, account, otherAccount, scenario, paced }, sample)
@@ -189,7 +191,7 @@ async function measure(session, index) {
     sample.issue = browserIssue(error, 'click')
   } finally {
     if (requests !== undefined) await limit(requests.stop(), 500)
-    if (sample.issue !== undefined && !page.isClosed()) {
+    if (scenario !== 'login' && sample.issue !== undefined && !page.isClosed()) {
       try {
         sample.lastVisibleFeedback = await limit(page.evaluate(() => {
           const regions = document.querySelectorAll('.analysis-progress .analysis-message[role=status], .el-message__content, .detail-error')
@@ -316,6 +318,14 @@ try {
       } catch (error) {
         remember('post_clock_unavailable', error)
       }
+      if (session.loginResources !== undefined) {
+        const sample = attempts[start + offset]
+        try {
+          sample.loginResources = await session.loginResources(sample)
+        } catch (error) {
+          remember('login_resources_unavailable', error)
+        }
+      }
     }))
   }
 } catch (error) {
@@ -341,24 +351,24 @@ try {
   // Backend saturation is an observed workload outcome. A saturated driver can invalidate its measurements.
   report.verificationFailures.push(...businessRunFailures(report, accounts.map(account => account.alias))
     .filter(failure => failure.reason !== 'resource_saturation' || failure.role !== 'server'))
-  const serverRequests = new Map()
+  let serverRequests = new Map()
   try {
     const log = await readFile(resolve(dir, 'server.jsonl'), 'utf8')
     const rows = log.slice(0, log.lastIndexOf('\n') + 1).trim().split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line))
     report.timingEvidence.serverDetailedEvents = rows.length
     if (detailedTiming !== (rows.length > 0)) report.verificationFailures.push({ reason: 'server_timing_evidence_missing' })
-    const received = new Map()
-    for (const row of rows) {
-      if (row.event === 'request_received') received.set(row.requestId, row.serverMonotonicNs / 1e6)
-      if (row.event === 'response_sent') serverRequests.set(row.requestId, {
-        receivedMonotonicMs: received.get(row.requestId), sentMonotonicMs: row.serverMonotonicNs / 1e6,
-        httpStatus: row.httpStatus,
-      })
-    }
+    serverRequests = serverRequestTimings(rows)
   } catch (error) {
     remember('server_event_export_unavailable', error)
   }
   report.attempts = attempts.map(sample => comparisonAttempt(sample, detailedTiming, serverRequests))
+  if (scenario === 'login') {
+    const withinDeadline = report.attempts.filter(sample => sample.loginDeadlineMet).length
+    const unverified = report.errors.length > 0 || report.verificationFailures.length > 0 ||
+      report.attempts.some(sample => sample.outcome === 'missing_capture')
+    report.loginAcceptance = { perAccountDeadlineMs: 1000, withinDeadline,
+      status: unverified ? 'unverified' : withinDeadline === accounts.length ? 'met' : 'failed' }
+  }
   try {
     await output.writeFile(`${JSON.stringify(report, null, 2)}\n`)
   } finally {

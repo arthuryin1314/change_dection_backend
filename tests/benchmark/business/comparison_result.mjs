@@ -4,6 +4,44 @@ import { summarizeAttempt } from './report.mjs'
 const elapsed = (start, end) => Number.isFinite(start) && Number.isFinite(end) && end >= start
   ? Math.round((end - start) * 1000) / 1000 : null
 
+const loginStageEvent = /^(account_lookup|account_record_lookup|pool_acquire|pool_connect|credential_verification_dispatch|credential_verification|session_creation|transaction_commit|catalog_query)_(started|finished|failed)$/
+
+export function serverRequestTimings(rows) {
+  const received = new Map()
+  const completed = new Map()
+  for (const row of rows) {
+    const { requestId, event } = row
+    const timestamp = row.serverMonotonicNs / 1e6
+    if (event === 'request_received') {
+      received.set(requestId, { timestamp, stages: [], activeStages: new Map() })
+      continue
+    }
+    const request = received.get(requestId)
+    if (event === 'response_sent') {
+      completed.set(requestId, { receivedMonotonicMs: request?.timestamp, sentMonotonicMs: timestamp,
+        httpStatus: row.httpStatus, stages: request?.stages ?? [] })
+    }
+    if (row.business !== 'login' || row.kind !== 'http' || request === undefined) continue
+    const stageEvent = loginStageEvent.exec(event)
+    if (stageEvent === null) continue
+    const [, name, outcome] = stageEvent
+    if (outcome === 'started') {
+      const stage = { name, startedAfterReceiveMs: elapsed(request.timestamp, timestamp), durationMs: null, outcome }
+      request.stages.push(stage)
+      request.activeStages.set(name, { stage, timestamp })
+    } else {
+      const start = request.activeStages.get(name)
+      if (start === undefined) continue
+      request.activeStages.delete(name)
+      start.stage.outcome = outcome
+      start.stage.durationMs = Number.isFinite(row.durationNs) ? elapsed(0, row.durationNs / 1e6) : elapsed(start.timestamp, timestamp)
+      if (Number.isFinite(row.threadCpuNs)) start.stage.threadCpuMs = elapsed(0, row.threadCpuNs / 1e6)
+      if (row.pool !== undefined) start.stage.pool = row.pool
+    }
+  }
+  return completed
+}
+
 export function comparisonAttempt(attempt, detailed, serverRequests = new Map()) {
   const pageElapsedMs = elapsed(attempt.clickedEpochMs, attempt.readyEpochMs)
   const primary = attempt.requests.find(request => request.primary)
@@ -21,10 +59,27 @@ export function comparisonAttempt(attempt, detailed, serverRequests = new Map())
     }
     verdict = summarizeAttempt({ ...attempt, requests }, serverRequests)
   }
+  if (attempt.business === 'login' && verdict.outcome === 'usable') {
+    const { loginRequests, documentRequests, requestSentEpochMs, sessionReceivedEpochMs,
+      catalogReceivedEpochMs, catalogVisibleEpochMs } = attempt.loginMilestones
+    if (loginRequests > 1 || documentRequests > 0) {
+      verdict = { outcome: 'unexpected_repeat', issue: { reason: 'unexpected_repeat', loginRequests, documentRequests } }
+    } else if (loginRequests !== 1 || ![requestSentEpochMs, sessionReceivedEpochMs,
+      catalogReceivedEpochMs, catalogVisibleEpochMs].every(Number.isFinite)) {
+      verdict = { outcome: 'missing_capture', issue: { reason: 'login_milestones_missing' } }
+    }
+  }
   const { outcome, issue } = verdict
+  const loginEvidence = attempt.business === 'login' ? {
+    loginDeadlineMet: outcome === 'usable' && attempt.readyEpochMs - attempt.clickedEpochMs <= 1000,
+    loginServerRequests: attempt.requests.flatMap(({ id, method, path }) => {
+      const timing = serverRequests.get(id)
+      return timing === undefined ? [] : [{ requestId: id, method, path, ...timing }]
+    }),
+  } : {}
   return { ...attempt, outcome, issue, pageMs: outcome === 'usable' ? pageElapsedMs : null,
     apiMs: elapsed(primary?.sentEpochMs, primary?.finishedEpochMs),
-    serverApiMs: elapsed(server?.receivedMonotonicMs, server?.sentMonotonicMs) }
+    serverApiMs: elapsed(server?.receivedMonotonicMs, server?.sentMonotonicMs), ...loginEvidence }
 }
 
 export function clickTiming(targetEpochMs, attempts) {
