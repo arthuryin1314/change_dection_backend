@@ -221,8 +221,11 @@ def observe_service_stages(events, worker, *, pool=None):
             (worker.execution, '_mark_inference_started', 'internal_inference_state'),
         ):
             stack.enter_context(patch.object(obj, name, measured(getattr(obj, name), label)))
-        # The frozen baseline calls verify_password directly. The current login also exposes the thread wait.
-        if hasattr(credentials, 'to_thread'):
+        if hasattr(credentials, 'verify_login_password'):
+            stack.enter_context(patch.object(credentials, 'verify_login_password', measured(
+                credentials.verify_login_password, 'credential_verification_dispatch')))
+        # The previous threaded login used to_thread. Older synchronous baselines have no dispatch stage.
+        elif hasattr(credentials, 'to_thread'):
             stack.enter_context(patch.object(credentials, 'to_thread', measured(
                 credentials.to_thread, 'credential_verification_dispatch')))
         if pool is not None:
