@@ -1,3 +1,4 @@
+from datetime import timedelta
 from functools import partial
 
 from fastapi.testclient import TestClient
@@ -10,10 +11,28 @@ from tests.support.accounts import (
 )
 from tests.support.postgres import POSTGRES_MARKS
 from tests.support.sms import CODE
+from utils.security import jwt_utils
 
 
 pytestmark = POSTGRES_MARKS
 PURPOSES = ("registration", "change_phone", "password_reset")
+
+
+def test_expired_login_cannot_open_its_image_catalog(account_database, monkeypatch):
+    client, _, _, _ = account_database
+    issued_at = jwt_utils._utc_now()
+    monkeypatch.setattr(jwt_utils, "_utc_now", lambda: issued_at)
+    headers = authorization(login(client, "13900000071"))
+    catalog = client.get("/api/images", headers=headers)
+    assert catalog.status_code == 200
+    assert [item["image_name"] for item in catalog.json()["data"]["items"]] == ["升级前已有影像"]
+
+    _, _, expiry_hours = jwt_utils._get_jwt_settings()
+    later = issued_at + timedelta(hours=expiry_hours, seconds=1)
+    monkeypatch.setattr(jwt_utils, "_utc_now", lambda: later)
+    expired = client.get("/api/images", headers=headers)
+    assert expired.status_code == 401
+    assert expired.json()["data"] == {"error_code": "AUTH_REQUIRED"}
 
 
 @pytest.mark.parametrize("account_database", ["orm", "migration"], indirect=True)

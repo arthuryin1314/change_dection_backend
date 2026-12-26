@@ -1,6 +1,7 @@
 import asyncio
 from datetime import datetime, timezone
 from ipaddress import ip_address
+from threading import Event
 from unittest.mock import AsyncMock
 
 import pytest
@@ -9,14 +10,44 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from crud.accounts import password_reset as reset_records, users
 from models.sms_verification import PasswordResetAuthorization
 from models.users import User
-from schemas.accounts.users import ChangePhoneRequest, PasswordResetRequest, UserUpdatePassword
-from services.accounts.credentials import change_password
+from schemas.accounts.users import ChangePhoneRequest, PasswordResetRequest, UserLoginRequest, UserUpdatePassword
+from services.accounts.credentials import change_password, login
 from services.accounts.errors import AccountError, AccountFailure
 from services.accounts.password_reset import reset_password
 from services.accounts.phone_change import change_phone
 from services.accounts.registration import send_registration_sms
 from services.sms.verification import SmsFailure, SmsVerificationError, SmsVerificationService
-from utils.security.passwords import get_password_hash, verify_password
+from utils.security.passwords import get_password_hash, pwd_context, verify_password
+
+
+def test_login_allows_other_async_work_while_password_verification_is_running(monkeypatch):
+    password = "current9"
+    user = User(id=7, password=get_password_hash(password), token_version=0)
+    db = AsyncMock(spec=AsyncSession)
+    monkeypatch.setattr(users, "get_user_by_telNum", AsyncMock(return_value=user))
+    monkeypatch.setattr(users, "get_user_by_id", AsyncMock(return_value=user))
+    original_verify = pwd_context.verify
+
+    async def login_while_running_other_work():
+        loop = asyncio.get_running_loop()
+        verifying = asyncio.Event()
+        resume = Event()
+
+        def pause_verification(plain_password, password_hash):
+            loop.call_soon_threadsafe(verifying.set)
+            assert resume.wait(2), "Password verification blocked unrelated async work"
+            return original_verify(plain_password, password_hash)
+
+        monkeypatch.setattr(pwd_context, "verify", pause_verification)
+        request = UserLoginRequest(telNum="13800138000", password=password)
+        logging_in = asyncio.create_task(login(db, request))
+        await verifying.wait()
+        resume.set()
+        return await logging_in
+
+    logged_in, token = asyncio.run(login_while_running_other_work())
+    assert logged_in.id == 7
+    assert token
 
 
 def test_change_password_rejects_a_session_superseded_by_another_password_change(monkeypatch):

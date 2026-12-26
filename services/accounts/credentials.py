@@ -1,3 +1,5 @@
+from asyncio import to_thread
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.accounts import users
@@ -13,18 +15,29 @@ def issue_session_token(user: User) -> str:
 
 
 async def login(db: AsyncSession, request: UserLoginRequest) -> tuple[User, str]:
-    authenticated = await users.get_user_by_telNum(db, request.telNum)
-    if authenticated is None:
+    candidate = await users.get_user_by_telNum(db, request.telNum)
+    if candidate is None:
         raise AccountError(AccountFailure.LOGIN_ACCOUNT_NOT_FOUND)
-    if not verify_password(request.password, authenticated.password):
+    user_id = candidate.id
+    password_hash = candidate.password
+    token_version = candidate.token_version
+    binding_version = candidate.phone_binding_version
+    await db.commit()
+
+    if not await to_thread(verify_password, request.password, password_hash):
         raise AccountError(AccountFailure.LOGIN_PASSWORD_INCORRECT)
 
-    user = await users.get_user_by_id(db, authenticated.id)
-    if user is None:
-        raise ValueError("用户不存在")
+    # Refresh after verification so a concurrent account update cannot turn stale credentials into a new session.
+    user = await users.get_user_by_id(db, user_id, refresh=True)
+    if user is None or user.phone_binding_version != binding_version:
+        raise AccountError(AccountFailure.LOGIN_ACCOUNT_NOT_FOUND)
+    if user.password != password_hash:
+        raise AccountError(AccountFailure.LOGIN_PASSWORD_INCORRECT)
+    if user.token_version != token_version:
+        raise AccountError(AccountFailure.SESSION_CHANGED)
     token = issue_session_token(user)
     await db.commit()
-    return authenticated, token
+    return user, token
 
 
 async def change_password(db: AsyncSession, request: UserUpdatePassword, current_user: User) -> None:

@@ -8,10 +8,11 @@ import httpx
 import pytest
 from sqlalchemy import text
 
+from services.accounts import credentials
 from tests.support.accounts import (
     NEW_PASSWORD, PASSWORD, RESET, UNREGISTERED_PHONE, VERIFIED_PHONE, allow_resend, assert_reset_reapply,
-    authorization, binding, change_phone_payload, login, mark_verified, request_reset_code, send_registration_sms,
-    verify_reset_code,
+    authorization, binding, change_phone_payload, execute_isolated_sql, login, mark_verified, request_reset_code,
+    send_registration_sms, verify_reset_code,
 )
 from tests.support.postgres import POSTGRES_MARKS
 from tests.support.sms import CODE
@@ -59,6 +60,95 @@ def _pause_next_verification(client):
         yield started
     finally:
         finish.set()
+
+
+@contextmanager
+def _pause_next_login_password(monkeypatch):
+    verified, finish = Event(), Event()
+    verify_password = credentials.verify_password
+
+    def pause_after_verification(plain_password, password_hash):
+        matches = verify_password(plain_password, password_hash)
+        if not verified.is_set():
+            verified.set()
+            assert finish.wait(15), "Timed out waiting to finish the paused login"
+        return matches
+
+    monkeypatch.setattr(credentials, "verify_password", pause_after_verification)
+    try:
+        yield verified
+    finally:
+        finish.set()
+
+
+def test_login_releases_database_connection_for_password_verification(account_database, monkeypatch):
+    client, _, _, sessions = account_database
+
+    async def idle_transactions():
+        async with sessions() as db:
+            return await db.scalar(text("""
+                SELECT count(*) FROM pg_stat_activity
+                WHERE datname = current_database() AND state = 'idle in transaction'
+            """))
+
+    payload = {"telNum": VERIFIED_PHONE, "password": PASSWORD}
+    with ThreadPoolExecutor(max_workers=1) as pool, _pause_next_login_password(monkeypatch) as verified:
+        pending = pool.submit(client.post, LOGIN, json=payload)
+        assert verified.wait(10)
+        assert asyncio.run(idle_transactions()) == 0
+
+    assert pending.result().status_code == 200
+
+
+def test_login_rejects_password_changed_during_verification(account_database, monkeypatch):
+    client, _, _, _ = account_database
+    original = login(client, VERIFIED_PHONE)
+    headers = authorization(original)
+    payload = {"telNum": VERIFIED_PHONE, "password": PASSWORD}
+    with ThreadPoolExecutor(max_workers=1) as pool, _pause_next_login_password(monkeypatch) as verified:
+        pending = pool.submit(client.post, LOGIN, json=payload)
+        assert verified.wait(10)
+        changed = client.put("/api/users/updatePassword", headers=headers, json={
+            "oldPassword": PASSWORD,
+            "password": NEW_PASSWORD,
+        })
+        assert changed.status_code == 200
+
+    rejected = pending.result()
+    assert rejected.status_code == 400
+    assert rejected.json()["data"] == {"error_code": "INVALID_REQUEST", "field": "password"}
+    assert client.get(PROFILE, headers=headers).status_code == 401
+    assert login(client, VERIFIED_PHONE, NEW_PASSWORD)["userInfo"] == original["userInfo"]
+
+
+def test_logout_revokes_a_login_already_verifying_the_password(account_database, monkeypatch):
+    client, _, _, _ = account_database
+    original = login(client, VERIFIED_PHONE)
+    headers = authorization(original)
+    payload = {"telNum": VERIFIED_PHONE, "password": PASSWORD}
+    with ThreadPoolExecutor(max_workers=1) as pool, _pause_next_login_password(monkeypatch) as verified:
+        pending = pool.submit(client.post, LOGIN, json=payload)
+        assert verified.wait(10)
+        assert client.post("/api/users/logout", headers=headers).status_code == 200
+
+    rejected = pending.result()
+    assert rejected.status_code == 401
+    assert rejected.json()["data"] == {"error_code": "AUTH_REQUIRED"}
+    assert client.get(PROFILE, headers=headers).status_code == 401
+    assert login(client, VERIFIED_PHONE)["userInfo"] == original["userInfo"]
+
+
+def test_login_rejects_account_removed_during_password_verification(account_database, monkeypatch):
+    client, _, _, sessions = account_database
+    payload = {"telNum": VERIFIED_PHONE, "password": PASSWORD}
+    with ThreadPoolExecutor(max_workers=1) as pool, _pause_next_login_password(monkeypatch) as verified:
+        pending = pool.submit(client.post, LOGIN, json=payload)
+        assert verified.wait(10)
+        execute_isolated_sql(sessions, "DELETE FROM user_info WHERE phone = :phone", phone=VERIFIED_PHONE)
+
+    rejected = pending.result()
+    assert rejected.status_code == 400
+    assert rejected.json()["data"] == {"error_code": "INVALID_REQUEST", "field": "telNum"}
 
 
 def test_password_reset_commits_before_an_authenticated_phone_change(account_database):
