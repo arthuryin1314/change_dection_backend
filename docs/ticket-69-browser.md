@@ -1,8 +1,38 @@
-# #69 两账号整图浏览器对照复测
+# #69 全量回归结束后的两账号整图对照
 
-前后版本使用同一套 Chrome 操作、同一批整图及已保存的分类成果。每轮重建隔离 PostgreSQL/PostGIS 库和 GeoServer 工作区。原始采样和各场景判定见[测量汇总](../evidence/ticket-69/two-account-measurements.json)及[逐次记录](../evidence/ticket-69/two-account-raw.zip)。[主验收记录](ticket-69-acceptance.md)汇总资源预算、逐类调度和两种报告的验证结果。
+全量回归、前端检查和 GPU 测试结束后，依次运行 `baseline-05` 与 `after-05`。终版所有已采到的历史、进度和成图样本均达到时延阈值，分片期仍触发发压进程 CPU 饱和标记，整轮性能仍未验证。两轮使用相同的整图、Chrome 操作、计时和判定阈值，各自重建隔离 PostgreSQL/PostGIS 库和 GeoServer 工作区。原始采样和各场景判定见[测量汇总](../evidence/ticket-69/two-account-measurements.json)及[逐次记录](../evidence/ticket-69/two-account-raw.zip)。[主验收记录](ticket-69-acceptance.md)汇总资源预算、逐类调度和两种报告的验证结果。
 
-## 复测结果
+## 最新对照
+
+起点前端 `b6868ec`、后端 `292ff5ac`。终版前端 `cf9fa373`、后端 `90197b96`，后端业务代码与 `004812b1` 一致。五轮使用同一 Chrome 驱动 SHA256。最新两轮各验证两份分类报告、138 片上传回执、与原图一致的合并摘要及 GeoServer 发布。
+
+| 操作 | 起点 `baseline-05` | 终版 `after-05` |
+| --- | --- | --- |
+| 报告期间历史、进度接口 | 各 107 次，P95 为 842、982 ms，最慢 2,541、2,543 ms，进度另有 1 次失败 | 各 107 次全部成功，P95 为 49、57 ms，最慢 114、271 ms |
+| 分片期间历史、进度接口 | 各 34 次，P95 为 88、93 ms | 各 35 次全部成功，P95 为 120、125 ms，较本轮空闲增加 77、87 ms |
+| 合并期间历史、进度接口 | 各 3 次，各有 2 次失败 | 各 18 次全部成功，最慢 114、102 ms |
+| 历史页面 | 报告期最慢 2,031.1 ms，合并期缺样 | 最慢 618.6 ms，P95 增量最大 172.8 ms，均出现在分片期 |
+| 进度页面 | 报告期最慢 2,209.0 ms，合并期 1 次为 9,003.4 ms | 最慢 262.2 ms，P95 增量最大 198.8 ms，均出现在报告期 |
+| 报告期间成图 | 12 次，4 次超 2 秒，最慢 4,911.2 ms，P95 增量 3,455.8 ms | 14 次，最慢 1,204.5 ms，P95 增量 36.9 ms |
+| 分片期间成图 | 4 次，1 次超 2 秒，最慢 12,125.3 ms，P95 增量 10,669.9 ms | 4 次，最慢 1,290.9 ms，P95 增量 123.3 ms |
+| 合并期间成图 | 按发起时所属区间统计缺样 | 2 次，最慢 1,108.4 ms，P95 增量 −59.2 ms |
+
+起点最慢的成图在收到首片后 7.06 秒发起，直到合并结束后约 75 ms 才完成，按发起阶段计入分片组。终版最慢成图在首片后 6.00 秒发起，此时已分别在首片后 2.47 秒、5.72 秒检出宿主机和发压进程饱和。终版分片与报告的排队窗口均取得接口、页面和成图样本，达到数值阈值。每轮只进行一次整图合并，真实浏览器轮次未触发第二项合并排队，逐类超额合并由[调度验收](ticket-69-acceptance.md#超限与恢复)覆盖。
+
+| 阶段 | 起点首次检出的 A1 CPU 饱和 | 终版首次检出的 A1 CPU 饱和 |
+| --- | --- | --- |
+| 空闲 | 宿主机 6.90 秒 | 宿主机 8.91 秒 |
+| 报告 | 宿主机 1.13 秒 | 宿主机 1.06 秒 |
+| 分片 | 宿主机 1.92 秒、发压进程 2.72 秒 | 宿主机 2.47 秒、发压进程 5.72 秒 |
+| 合并 | 阶段内的完整 CPU 采样未触发 | 宿主机 1.91 秒 |
+| 分片排队 | 起点暂无本次的分片调度状态 | 宿主机 2.46 秒 |
+| 报告排队 | 起点暂无本次的报告调度状态 | 宿主机 1.07 秒 |
+
+时间从本阶段首个区间起点算起。事件循环最大唤醒延迟在报告、分片、合并期间分别从 755.0、17.6、10,652.7 ms 变为 180.4、190.6、27.9 ms。起点合并期间后端事件循环未完成定时采样，跨过合并结束后的探针显示约 10.65 秒延迟。报告期后端工作集峰值由 978.3 降至 869.8 MiB，最高借出连接数由 11 降至 4。报告连接最长持有时间由 21,096.8 降至 26.0 ms，合并执行中的最长连接持有时间由 11,863.1 降至 5,466.2 ms。各阶段 CPU、内存、显存、磁盘读写和连接数据见[测量汇总](../evidence/ticket-69/two-account-measurements.json)。
+
+起点全轮甲、乙分别实际渲染 6、66 次分类图，终版分别为 0、40 次。报告执行区间内，收到的甲、乙分类图请求由 4、24 次变为 0、15 次。不同事件按各自时刻归类，实际开始渲染的次数由 4、26 次变为 0、15 次。终版分片排队 106 次，最长 275.6 ms。报告排队 2 次，最长 3,320.9 ms，其中 1 次离页撤销。三类实际并发峰值为 2、1、1，结束时全部归零。两轮的隔离库均已删除，端口 18599 和 5269 均无监听，临时写入件与停服前借出连接均为 0。
+
+## 此前对照
 
 三轮驱动 SHA256 相同，每轮均下载并核验两份分类报告，收到 138 片上传回执，合并字节数和 SHA256 与原图一致，GeoServer 发布成功。终版 `after-04` 的历史和进度接口各阶段均达到阈值，最慢 209 ms，P95 增量最大 22 ms。终版的报告期成图 15 次均在 2 秒内，P95 增量 110.0 ms。分片期间的历史页面和成图 P95 增量分别为 268.7 ms、374.8 ms，均超过 200 ms。分片期触发 A1 的发压进程与宿主机 CPU 饱和标记，整轮性能验收仍未验证。
 
@@ -55,10 +85,14 @@
 python -X utf8 scripts/verify_torch_free_backend.py --level postgres tests/benchmark/heavy_task_browser.py -q -s
 ```
 
-本机的启动与回收脚本保留在项目根目录下 `.tmp/a6-69/run.ps1`。它以 `-Revision baseline` 或 `-Revision after` 配合新的 `-Round` 名称启动并关闭隔离 GeoServer。改动后轮次还传入生产构建对应的 `-FrontendBuildRevision` 和 `-FrontendDistSha256`，脚本核对前端当前提交和 `dist/index.html` 的 SHA256。后端验收器负责创建和删除隔离库。每轮结束保留 `browser.json`、`server.jsonl`、`resources.jsonl`、`gpu.csv` 和 `summary.json`，确认本轮端口已释放且隔离库已删除。证据包由该临时目录中的 `report_evidence.py` 生成，只读取逐次采样与汇总文件。
+本机辅助脚本 `.tmp/a6-69/run.ps1` 以 `-Revision baseline` 或 `-Revision after` 配合新的 `-Round` 名称启动并关闭隔离 GeoServer。改动后轮次还传入生产构建对应的 `-FrontendBuildRevision` 和 `-FrontendDistSha256`，脚本核对前端当前提交和 `dist/index.html` 的 SHA256。后端验收器负责创建和删除隔离库。每轮结束保留 `browser.json`、`server.jsonl`、`resources.jsonl`、`gpu.csv` 和 `summary.json`，确认本轮端口已释放且隔离库已删除。仓库中的证据脚本从指定轮次目录读取这五类文件。
 
 ```powershell
-python ../.tmp/a6-69/report_evidence.py baseline-04 after-03 after-04 --evidence evidence/ticket-69
+$a6Replay = Join-Path (Get-Location) ('.tmp/a6-replay-' + [Guid]::NewGuid().ToString('N'))
+python -X utf8 -m zipfile -e evidence/ticket-69/two-account-raw.zip $a6Replay
+python -X utf8 evidence/ticket-69/report_evidence.py --runs-dir $a6Replay --gpu-utc-offset=-08:00 baseline-04 after-03 after-04 baseline-05 after-05
 ```
 
-复算按 `summary.json` 的区间和 `browser.json` 的逐次样本归类。按 `server.jsonl` 的 `request_received`、`classification_render_started`、`classification_render_finished` 分别统计分类图请求、实际开始和成功结束，并按甲 `u001`、乙 `u002` 分组。复算阶段饱和时，取 `browser.json` 中采样间隔完整落在本阶段的资源样本。宿主机总 CPU 或同一发压进程连续达到 95% 至少 1 秒时标记，并保留首次检出时刻。阶段间缺口会重置持续时长。压缩包仅收录三轮的上述五类测量文件。
+命令从后端仓库根目录运行，输出 JSON 可与[汇总文件](../evidence/ticket-69/two-account-measurements.json)的 `rounds` 逐轮比较。`--gpu-utc-offset` 指定录制机的 UTC 偏移，用于复算 GPU CSV 的本地时间戳。要从采集目录生成证据包，可将 `--runs-dir` 指向原始轮次目录，并用 `--evidence` 指定新的输出目录。脚本默认从运行目录读取轮次。
+
+复算按 `summary.json` 的区间和 `browser.json` 的逐次样本归类。按 `server.jsonl` 的 `request_received`、`classification_render_started`、`classification_render_finished` 分别统计分类图请求、实际开始和成功结束，并按甲 `u001`、乙 `u002` 分组。复算阶段饱和时，取 `browser.json` 中采样间隔完整落在本阶段的资源样本。宿主机总 CPU 或同一发压进程连续达到 95% 至少 1 秒时标记，并保留首次检出时刻。阶段间缺口会重置持续时长。压缩包仅收录五轮的上述五类测量文件。
