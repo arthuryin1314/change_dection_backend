@@ -6,8 +6,13 @@ from xml.sax.saxutils import escape
 
 from rasterio.crs import CRS
 from rasterio.errors import CRSError
+from reportlab import rl_config
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.cidfonts import UnicodeCIDFont
+
+# Keep the PDF streams compressed and binary. ReportLab's optional ASCII85 encoding
+# can hold the GIL while processing large images and delay independent Web requests.
+rl_config.useA85 = 0
 
 FONT = "STSong-Light"
 FACTORS = {"m2": Decimal("1"), "ha": Decimal("0.0001"), "km2": Decimal("0.000001")}

@@ -40,6 +40,9 @@ class FakeDatabase:
     async def rollback(self):
         self.rollbacks += 1
 
+    async def close(self):
+        pass
+
     @asynccontextmanager
     async def begin_nested(self):
         yield
@@ -648,7 +651,7 @@ def test_report_route_passes_unit_and_returns_pdf(unit):
     assert response.status_code == 200
     assert response.headers['content-type'].startswith('application/pdf')
     assert response.headers['cache-control'] == 'no-store'
-    build_report.assert_awaited_once_with(ANY, 41, 7, unit)
+    build_report.assert_awaited_once_with(ANY, 41, 7, unit, task_id=None)
 
 
 def test_report_route_defaults_to_hectares():

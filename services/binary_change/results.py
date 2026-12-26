@@ -3,6 +3,7 @@ import logging
 from collections.abc import Callable
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from uuid import UUID
 
 from rasterio.errors import RasterioError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,6 +20,7 @@ from services.binary_change.errors import BinaryTaskError
 from services.binary_change.report import BinaryReportSourceError, build_binary_change_report
 from services.binary_change.tasks import get_task, serialize_task
 from services.binary_change.vector_export import export_binary_change_vector
+from services.resource.heavy_tasks import heavy_tasks
 from utils.gis.raster_vector_export import VectorFormat
 
 
@@ -63,8 +65,8 @@ async def _require_raster(row: BinaryChangeResult, *, read_areas: bool = False) 
     return path, calculated_areas
 
 
-async def _read_failure_status(row: BinaryChangeResult) -> BinaryRasterStatus:
-    status = (await asyncio.to_thread(_inspect_raster, row.id, row.artifact)).status
+def _read_failure_status(task_id: str, artifact: BinaryArtifactMetadata | None) -> BinaryRasterStatus:
+    status = _inspect_raster(task_id, artifact).status
     return "temporarily_unreadable" if status == "available" else status
 
 
@@ -98,7 +100,7 @@ async def get_preview(db: AsyncSession, user_id: int, task_id: str) -> bytes:
     try:
         return await asyncio.to_thread(render_binary_preview, path)
     except (OSError, RasterioError) as exc:
-        raise _raster_error(await _read_failure_status(row)) from exc
+        raise _raster_error(await asyncio.to_thread(_read_failure_status, row.id, row.artifact)) from exc
 
 
 async def get_raster_path(db: AsyncSession, user_id: int, task_id: str) -> Path:
@@ -136,17 +138,28 @@ async def export_vector(
         raise BinaryTaskError(422, "矢量文件导出失败，请稍后再点“导出矢量”。如果仍无法导出，请联系开发人员。") from exc
 
 
-async def get_report(db: AsyncSession, user_id: int, task_id: str, unit: str) -> bytes:
-    row, _ = await _get_completed_task(db, user_id, task_id)
-    artifact = row.artifact
-    areas = artifact.get("areas") if artifact is not None else None
-    path, calculated_areas = await _require_raster(row, read_areas=areas is None)
-    if areas is None:
-        assert calculated_areas is not None
-        areas = calculated_areas
-    try:
-        return await asyncio.to_thread(build_binary_change_report, row.id, row.inputs, row.model, path, areas, unit)
-    except BinaryReportSourceError as exc:
-        raise BinaryTaskError(409, str(exc), missing_items=exc.missing_items) from exc
-    except (OSError, RasterioError) as exc:
-        raise _raster_error(await _read_failure_status(row)) from exc
+async def get_report(
+    db: AsyncSession, user_id: int, task_id: str, unit: str, *, heavy_task_id: UUID | None = None,
+) -> bytes:
+    await db.close()
+    async with heavy_tasks.slot("cpu", user_id, heavy_task_id) as slot:
+        row, _ = await _get_completed_task(db, user_id, task_id)
+        artifact, inputs, model = row.artifact, row.inputs, row.model
+        await db.close()
+
+        def render():
+            areas = artifact.get("areas") if artifact is not None else None
+            status, path, calculated_areas = _inspect_raster(task_id, artifact, read_areas=areas is None)
+            if path is None:
+                raise _raster_error(status)
+            if areas is None:
+                assert calculated_areas is not None
+                areas = calculated_areas
+            try:
+                return build_binary_change_report(task_id, inputs, model, path, areas, unit)
+            except BinaryReportSourceError as exc:
+                raise BinaryTaskError(409, str(exc), missing_items=exc.missing_items) from exc
+            except (OSError, RasterioError) as exc:
+                raise _raster_error(_read_failure_status(task_id, artifact)) from exc
+
+        return await slot.run_sync(render)

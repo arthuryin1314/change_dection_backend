@@ -81,7 +81,7 @@ def download_case(tmp_path, monkeypatch):
     app.include_router(change_results.router)
     register_exception_handlers(app)
     async def database():
-        yield SimpleNamespace(rollback=AsyncMock())
+        yield SimpleNamespace(rollback=AsyncMock(), close=AsyncMock())
     app.dependency_overrides[get_db] = database
     app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=7)
     return app, row, directory, temporary

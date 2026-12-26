@@ -1,7 +1,7 @@
-import asyncio
 import io
 from datetime import datetime, timezone
 from pathlib import Path
+from uuid import UUID
 
 from PIL import Image
 from rasterio.errors import RasterioError
@@ -13,6 +13,7 @@ from schemas.change.contracts import REPORT_UNITS
 from schemas.change.status import SUCCEEDED
 from services.change.artifacts import MAX_VISUAL_EDGE, read_artifact_legend, read_artifact_visualization, resolve_saved_artifact
 from services.change.errors import ChangeResultError
+from services.resource.heavy_tasks import HeavyTaskSlot, heavy_tasks
 from utils.report.images import read_report_classification, read_report_rgb
 from utils.report.pdf import build_pdf, format_crs_label, format_report_datetime
 from utils.gis.classification_area import validate_class_area_m2
@@ -107,7 +108,13 @@ async def _resolve_report_period(db, name, row, user_id):
     return (snapshot, classification, image, area), None
 
 
-async def build_change_report(db, result_id, user_id, unit):
+async def build_change_report(db, result_id, user_id, unit, *, task_id: UUID | None = None):
+    await db.close()
+    async with heavy_tasks.slot("cpu", user_id, task_id) as slot:
+        return await _build_change_report(db, result_id, user_id, unit, slot)
+
+
+async def _build_change_report(db, result_id, user_id, unit, slot: HeavyTaskSlot):
     row = await change_crud.get_succeeded_history_by_id(db, result_id, user_id)
     if row is None:
         raise ReportError(404, "历史记录不存在或无权访问", error_code="NOT_FOUND")
@@ -128,6 +135,8 @@ async def build_change_report(db, result_id, user_id, unit):
         if all(item["resource"] == "area" for item in missing):
             raise ReportError(409, "单期面积统计未保存或不完整，无法生成报告。请核对两期的面积统计", missing)
         raise ReportError(409, _MISSING_REPORT_ITEMS, missing)
+    # All report fields are loaded. Detach the rows and return the read connection before raster I/O.
+    await db.close()
 
     def render():
         transition_artifact = _load_transition_artifact(row)
@@ -189,4 +198,4 @@ async def build_change_report(db, result_id, user_id, unit):
         report["model"] = ((periods["before"][0].get("source") or {}).get("model") or {}).get("name")
         return build_pdf(report)
 
-    return await asyncio.to_thread(render)
+    return await slot.run_sync(render)

@@ -77,6 +77,7 @@ def test_binary_pdf_rounds_change_ratio_to_match_the_result_page():
     )
 
     assert "3.13%" in PdfReader(BytesIO(document)).pages[0].extract_text()
+    assert b"/ASCII85Decode" not in document
 
 
 def test_pdf_contains_persisted_transition_page_and_legacy_note():
@@ -104,3 +105,4 @@ def test_pdf_contains_persisted_transition_page_and_legacy_note():
     }
     output = build_pdf(report)
     assert output.startswith(b"%PDF")
+    assert b"/ASCII85Decode" not in output

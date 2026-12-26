@@ -1,18 +1,57 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import date, datetime
-from typing import Annotated, List, Optional
+from typing import Annotated, BinaryIO, List, Optional
 
-from fastapi import File, Form, Query, UploadFile
+from fastapi import File, Form, Query, Request, UploadFile
+from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, Field, ConfigDict
+from starlette.datastructures import UploadFile as ParsedUploadFile
+from starlette.exceptions import HTTPException
+from starlette.formparsers import MultiPartException
 
 from utils.date_parser import parse_capture_date
 
 
-UploadChunk = Annotated[UploadFile, File(alias="chunk")]
+UPLOAD_CHUNK_BODY = {"requestBody": {
+    "required": True,
+    "content": {"multipart/form-data": {"schema": {
+        "type": "object", "required": ["chunk"], "properties": {"chunk": {"type": "string", "format": "binary"}},
+    }}},
+}}
 ImagePageNumber = Annotated[int, Query(ge=1)]
 ImagePageSize = Annotated[int, Query(ge=1, le=100, alias="pageSize")]
 ImageKeyword = Annotated[str | None, Query(max_length=100)]
 ExpectedImageSha256 = Annotated[str | None, Query(min_length=64, max_length=64, pattern=r"^[0-9a-f]{64}$")]
+
+
+@asynccontextmanager
+async def read_upload_chunk(request: Request) -> AsyncIterator[BinaryIO]:
+    async def receive():
+        message = await request.receive()
+        if message["type"] == "http.disconnect":
+            # Starlette closes partially spooled files when multipart parsing raises this error.
+            raise MultiPartException("分片上传连接已中断，请选择原文件继续上传")
+        return message
+
+    try:
+        form = await Request(request.scope, receive).form()
+    except HTTPException:
+        raise
+    except Exception as exc:
+        # Keep the same 400 boundary response as FastAPI's automatic multipart parsing.
+        raise HTTPException(400, "系统无法读取这次上传的数据，请重新上传分片") from exc
+    try:
+        chunk = form.get("chunk")
+        if not isinstance(chunk, ParsedUploadFile):
+            raise RequestValidationError([{
+                "type": "missing" if chunk is None else "value_error", "loc": ("body", "chunk"),
+                "msg": "This field requires a file", "input": chunk,
+            }])
+        yield chunk.file
+    finally:
+        await form.close()
 
 
 @dataclass

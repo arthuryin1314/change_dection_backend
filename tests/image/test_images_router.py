@@ -8,11 +8,13 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
+from uuid import uuid4
 
 import numpy as np
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.sql import Select
 
@@ -22,6 +24,7 @@ from router.image import routes as images
 from services.image import lifecycle as workflow
 from services.image import storage, upload_sessions
 from services.resource import cleanup
+from services.resource.heavy_tasks import heavy_tasks
 from tests.support.rasters import write_raster
 from utils.gis import geoserver
 from utils.security.get_user_by_token import get_current_user
@@ -71,6 +74,71 @@ def _image(image_id: int = 1, image_name: str = "河流影像") -> SimpleNamespa
         boundary_files=[],
         upload_time=datetime(2026, 8, 29, 12, 0, 0),
     )
+
+
+def test_image_chunk_waits_for_upload_capacity_before_reading_request_body(tmp_path, monkeypatch):
+    monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", tmp_path / "tmp")
+
+    async def exercise():
+        app = _make_client().app
+        session = upload_sessions.begin_upload_session(
+            7, file_name="river.tif", file_size=4, chunk_size=4, total_chunks=1, file_hash="0" * 32,
+        )
+        body_read = asyncio.Event()
+        task_id = uuid4()
+
+        async def multipart():
+            body_read.set()
+            yield (b'--part\r\nContent-Disposition: form-data; name="chunk"; filename="chunk"\r\n'
+                   b'Content-Type: application/octet-stream\r\n\r\nabcd\r\n--part--\r\n')
+
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            async with heavy_tasks.slot("upload", 9), heavy_tasks.slot("upload", 9):
+                pending = asyncio.create_task(client.put(
+                    f"/api/images/uploads/{session['upload_id']}/chunks/0",
+                    headers={"Content-Type": "multipart/form-data; boundary=part", "X-Heavy-Task-Id": str(task_id)},
+                    content=multipart(),
+                ))
+                async with asyncio.timeout(2):
+                    while heavy_tasks.status(7, task_id) is None and not body_read.is_set():
+                        await asyncio.sleep(0)
+                assert not body_read.is_set()
+            response = await asyncio.wait_for(pending, timeout=2)
+            assert response.status_code == 200
+            assert response.json()["data"]["uploadedChunks"] == [0]
+
+    asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("method,path", [("POST", "/api/images"), ("PUT", "/api/images/1")])
+def test_saving_an_image_queues_before_taking_write_locks(tmp_path, monkeypatch, method, path):
+    monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", tmp_path / "tmp")
+
+    async def exercise():
+        app = _make_client().app
+        db = SimpleNamespace(rollback=AsyncMock(), scalar=AsyncMock(return_value=True))
+        app.dependency_overrides[get_db] = lambda: db
+        session = upload_sessions.begin_upload_session(
+            7, file_name="river.tif", file_size=4, chunk_size=4, total_chunks=1, file_hash="0" * 32,
+        )
+        fields, files = _image_upload_form(session["upload_id"], "2026-08-29")
+        task_id = uuid4()
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            async with heavy_tasks.slot("disk", 9):
+                pending = asyncio.create_task(client.request(
+                    method, path, data=fields, files=files, headers={"X-Heavy-Task-Id": str(task_id)},
+                ))
+                async with asyncio.timeout(2):
+                    while heavy_tasks.status(7, task_id) is None and not pending.done():
+                        await asyncio.sleep(0)
+                status = heavy_tasks.status(7, task_id)
+                assert status is not None and status.state == "waiting" and status.reason == "disk"
+                db.rollback.assert_awaited_once()
+                db.scalar.assert_not_awaited()
+            assert (await asyncio.wait_for(pending, timeout=2)).status_code == 422
+
+    monkeypatch.setattr(crud_images, "get_image_by_id", AsyncMock(return_value=_image()))
+    asyncio.run(exercise())
 
 
 def test_query_images_returns_one_paginated_contract():
@@ -329,7 +397,7 @@ def test_create_image_accepts_the_multipart_contract_and_reads_each_chunk_once(t
     )
     upload_id = session["upload_id"]
     for index, chunk in enumerate((tif_bytes[:split], tif_bytes[split:])):
-        asyncio.run(upload_sessions.save_upload_chunk(7, upload_id, index, BytesIO(chunk)))
+        upload_sessions.save_upload_chunk(7, upload_id, index, BytesIO(chunk))
     image = _image()
     monkeypatch.setattr(crud_images, "create_image", AsyncMock(return_value=image))
     monkeypatch.setattr(crud_images, "create_boundary_files", AsyncMock())
@@ -387,7 +455,7 @@ def test_create_invalid_capture_date_does_not_write_assets(
     upload_id = session["upload_id"]
     if chunks_present:
         for index, chunk in enumerate((raster[:chunk_size], raster[chunk_size:])):
-            asyncio.run(upload_sessions.save_upload_chunk(7, upload_id, index, BytesIO(chunk)))
+            upload_sessions.save_upload_chunk(7, upload_id, index, BytesIO(chunk))
 
     asset_writes = []
     open_path = Path.open
@@ -425,7 +493,7 @@ def test_upload_rejects_invalid_geotiff_at_the_image_field(tmp_path, monkeypatch
         file_hash=hashlib.md5(content).hexdigest(),
     )
     upload_id = session["upload_id"]
-    asyncio.run(upload_sessions.save_upload_chunk(7, upload_id, 0, BytesIO(content)))
+    upload_sessions.save_upload_chunk(7, upload_id, 0, BytesIO(content))
     data, files = _image_upload_form(upload_id, "2026-08-29")
 
     response = _make_client().post("/api/images", data=data, files=files)
@@ -884,7 +952,7 @@ def test_edit_persists_old_resource_cleanup_before_commit(image_replacement_file
             file_hash="e2fc714c4727ee9395f324cd2e7f331f",
         )
         upload_id = session["upload_id"]
-        asyncio.run(upload_sessions.save_upload_chunk(7, upload_id, 0, BytesIO(b"abcd")))
+        upload_sessions.save_upload_chunk(7, upload_id, 0, BytesIO(b"abcd"))
         image = _image()
         image.img_path = str(old_tif)
         image.layer_name = "old-layer"
@@ -961,7 +1029,7 @@ def test_create_does_not_compensate_resources_after_commit_succeeds():
             total_chunks=1,
             file_hash="e2fc714c4727ee9395f324cd2e7f331f",
         )
-        asyncio.run(upload_sessions.save_upload_chunk(7, session["upload_id"], 0, BytesIO(b"abcd")))
+        upload_sessions.save_upload_chunk(7, session["upload_id"], 0, BytesIO(b"abcd"))
 
         async def commit_after_intent_is_durable():
             meta = upload_sessions.load_session(session["upload_id"])
@@ -1020,6 +1088,6 @@ def test_create_does_not_compensate_resources_after_commit_succeeds():
 
         assert result is image
         db.commit.assert_awaited_once()
-        db.rollback.assert_not_awaited()
+        db.rollback.assert_awaited_once()
         delete_layer.assert_not_awaited()
         remove_path.assert_not_called()

@@ -1,4 +1,3 @@
-import asyncio
 import json
 import os
 from io import BytesIO
@@ -20,9 +19,7 @@ def test_begin_upload_creates_and_resumes_the_same_session(tmp_path, monkeypatch
     }
 
     first = upload_sessions.begin_upload_session(7, **payload)
-    asyncio.run(
-        upload_sessions.save_upload_chunk(7, first["upload_id"], 0, BytesIO(b"abcd"))
-    )
+    upload_sessions.save_upload_chunk(7, first["upload_id"], 0, BytesIO(b"abcd"))
     resumed = upload_sessions.begin_upload_session(7, **payload)
 
     assert resumed["upload_id"] == first["upload_id"]
@@ -60,9 +57,7 @@ def test_save_upload_chunk_writes_the_part_and_reports_progress(tmp_path, monkey
         file_hash="e8dc4081b13434b45189a720b77b6818",
     )
 
-    result = asyncio.run(
-        upload_sessions.save_upload_chunk(7, session["upload_id"], 0, BytesIO(b"abcd"))
-    )
+    result = upload_sessions.save_upload_chunk(7, session["upload_id"], 0, BytesIO(b"abcd"))
 
     assert result == {
         "upload_id": session["upload_id"],
@@ -97,7 +92,7 @@ def test_late_chunk_does_not_overwrite_pending_asset_cleanup(tmp_path, monkeypat
                 upload_sessions.save_session(upload_id, {**meta, **completing})
             return super().read(size)
 
-    result = asyncio.run(upload_sessions.save_upload_chunk(7, upload_id, 0, LateChunk(b"abcd")))
+    result = upload_sessions.save_upload_chunk(7, upload_id, 0, LateChunk(b"abcd"))
 
     assert result["uploaded_chunks"] == [0]
     assert completing.items() <= upload_sessions.load_session(upload_id).items()
@@ -115,19 +110,11 @@ def test_save_upload_chunk_rejects_an_out_of_range_index(tmp_path, monkeypatch):
     )
 
     with pytest.raises(upload_sessions.WorkflowInputError) as index_error:
-        asyncio.run(
-            upload_sessions.save_upload_chunk(
-                7, session["upload_id"], 2, BytesIO(b"abcd")
-            )
-        )
+        upload_sessions.save_upload_chunk(7, session["upload_id"], 2, BytesIO(b"abcd"))
 
     assert index_error.value.data["field"] == "chunk_index"
     with pytest.raises(upload_sessions.WorkflowInputError) as size_error:
-        asyncio.run(
-            upload_sessions.save_upload_chunk(
-                7, session["upload_id"], 0, BytesIO(b"abc")
-            )
-        )
+        upload_sessions.save_upload_chunk(7, session["upload_id"], 0, BytesIO(b"abc"))
     assert size_error.value.data["field"] == "chunk"
 
 

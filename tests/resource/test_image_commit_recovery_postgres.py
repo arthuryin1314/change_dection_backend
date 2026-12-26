@@ -83,7 +83,7 @@ async def _upload(user_id):
         user_id, file_name="new.tif", file_size=len(raster), chunk_size=len(raster),
         total_chunks=1, file_hash=hashlib.md5(raster).hexdigest(),
     )
-    await upload_sessions.save_upload_chunk(user_id, session["upload_id"], 0, BytesIO(raster))
+    upload_sessions.save_upload_chunk(user_id, session["upload_id"], 0, BytesIO(raster))
     return session["upload_id"]
 
 
@@ -558,7 +558,7 @@ def test_late_upload_chunk_does_not_expand_legacy_session_asset_ownership(accoun
         replacement.write_bytes(b"replacement")
         replacement.replace(uploaded)
         await asyncio.sleep(0.05)
-        await upload_sessions.save_upload_chunk(user_id, upload_id, 0, BytesIO(b"x"))
+        upload_sessions.save_upload_chunk(user_id, upload_id, 0, BytesIO(b"x"))
         metadata = upload_sessions.session_dir(upload_id) / upload_sessions.SESSION_META_FILE
         assert upload_sessions.load_session(upload_id)["updated_at"] == recorded_at
         assert metadata.stat().st_mtime_ns > uploaded.stat().st_mtime_ns

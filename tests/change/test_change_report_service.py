@@ -85,7 +85,7 @@ def report_case(tmp_path, monkeypatch):
     app.include_router(change_results.router)
     register_exception_handlers(app)
     app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=7)
-    app.dependency_overrides[get_db] = lambda: SimpleNamespace(rollback=AsyncMock())
+    app.dependency_overrides[get_db] = lambda: SimpleNamespace(rollback=AsyncMock(), close=AsyncMock())
     return TestClient(app, raise_server_exceptions=False), row, records, images
 
 

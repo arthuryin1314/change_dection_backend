@@ -1,20 +1,24 @@
+import asyncio
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
+from uuid import uuid4
 
 import numpy as np
 import pytest
 import rasterio
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from httpx import ASGITransport, AsyncClient
 from pypdf import PdfReader
 from rasterio.transform import from_origin
 
 from config.db_config import get_db
 from crud.binary_change import tasks as task_crud
 from router.binary_change.routes import router
+from services.resource.heavy_tasks import heavy_tasks
 from utils.security.get_user_by_token import get_current_user
 from utils.web.exception_handler import register_exception_handlers
 
@@ -59,7 +63,9 @@ def binary_result(tmp_path, monkeypatch):
     app = FastAPI()
     app.include_router(router)
     register_exception_handlers(app)
-    app.dependency_overrides[get_db] = lambda: SimpleNamespace(rollback=AsyncMock(), execute=AsyncMock(), commit=AsyncMock())
+    app.dependency_overrides[get_db] = lambda: SimpleNamespace(
+        rollback=AsyncMock(), execute=AsyncMock(), commit=AsyncMock(), close=AsyncMock(),
+    )
     app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=7)
     return TestClient(app, raise_server_exceptions=False), row, job, raster
 
@@ -83,6 +89,61 @@ def test_binary_report_uses_each_requested_unit_and_defaults_to_hectares(binary_
     invalid = client.get(f"{RESULT_URL}/report.pdf?unit=acre")
     assert invalid.status_code == 422
     assert invalid.json()["code"] == 422
+
+
+def test_binary_report_waits_without_holding_database_connection(binary_result):
+    async def exercise():
+        client, _, _, _ = binary_result
+        db = SimpleNamespace(close=AsyncMock())
+        client.app.dependency_overrides[get_db] = lambda: db
+        task_id = uuid4()
+        async with AsyncClient(transport=ASGITransport(app=client.app), base_url="http://test") as http:
+            async with heavy_tasks.slot("cpu", 9):
+                pending = asyncio.create_task(http.get(f"{RESULT_URL}/report.pdf", headers={"X-Heavy-Task-Id": str(task_id)}))
+                async with asyncio.timeout(2):
+                    while heavy_tasks.status(7, task_id) is None and not pending.done():
+                        await asyncio.sleep(0)
+                status = heavy_tasks.status(7, task_id)
+                assert status is not None and status.state == "waiting" and status.reason == "cpu"
+                db.close.assert_awaited_once()
+                task_crud.get_for_owner.assert_not_awaited()
+            response = await asyncio.wait_for(pending, timeout=2)
+            assert response.status_code == 200
+            assert response.content.startswith(b"%PDF-")
+
+    asyncio.run(exercise())
+
+
+def test_closing_the_page_releases_a_report_that_is_still_queued(binary_result):
+    async def exercise():
+        client, _, _, _ = binary_result
+        task_id = uuid4()
+        incoming = asyncio.Queue()
+        incoming.put_nowait({"type": "http.request", "body": b"", "more_body": False})
+        outgoing = []
+        path = f"{RESULT_URL}/report.pdf"
+        scope = {
+            "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "GET",
+            "scheme": "http", "path": path, "raw_path": path.encode(), "query_string": b"", "root_path": "",
+            "headers": [(b"x-heavy-task-id", str(task_id).encode())],
+        }
+
+        async def send(message):
+            outgoing.append(message)
+
+        async with heavy_tasks.slot("cpu", 9):
+            pending = asyncio.create_task(client.app(scope, incoming.get, send))
+            async with asyncio.timeout(2):
+                while heavy_tasks.status(7, task_id) is None and not pending.done():
+                    await asyncio.sleep(0)
+            assert heavy_tasks.status(7, task_id) is not None
+            incoming.put_nowait({"type": "http.disconnect"})
+            await asyncio.wait_for(pending, timeout=2)
+            assert outgoing[0]["status"] == 400
+            assert heavy_tasks.status(7, task_id) is None
+            task_crud.get_for_owner.assert_not_awaited()
+
+    asyncio.run(exercise())
 
 
 @pytest.mark.parametrize("index,period", [(0, "before"), (1, "after")])

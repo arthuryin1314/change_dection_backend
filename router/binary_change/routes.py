@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,9 +11,11 @@ from models.users import User
 from schemas.binary_change.contracts import (
     BinaryHistoryPage, BinaryHistoryPageSize, BinaryReportUnit, BinaryTaskId, BinaryVectorFormat, CreateBinaryChangeTask,
 )
+from schemas.resource.heavy_tasks import HeavyTaskId
 from services.binary_change import results, tasks
 from services.binary_change.errors import BinaryTaskError
 from utils.security.get_user_by_token import get_current_user
+from utils.web.disconnect import while_connected
 from utils.web.response import api_response
 
 
@@ -114,10 +116,13 @@ async def download_vector(
 @router.get("/{task_id}/result/report.pdf", response_class=Response,
             responses={200: {"content": {"application/pdf": {}}}})
 async def get_report(
-    task_id: BinaryTaskId, db: Database, current_user: CurrentUser, unit: BinaryReportUnit = "ha",
+    task_id: BinaryTaskId, request: Request, db: Database, current_user: CurrentUser,
+    unit: BinaryReportUnit = "ha", heavy_task_id: HeavyTaskId = None,
 ) -> Response:
     try:
-        pdf = await results.get_report(db, current_user.id, task_id, unit)
+        pdf = await while_connected(request, results.get_report(
+            db, current_user.id, task_id, unit, heavy_task_id=heavy_task_id,
+        ))
     except BinaryTaskError as exc:
         if "missing_items" in exc.data:
             return api_response(exc.status, str(exc), {**exc.data, "error_code": "REPORT_ITEMS_MISSING"})

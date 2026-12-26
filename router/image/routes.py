@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import NoReturn, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.db_config import get_db
@@ -17,16 +17,19 @@ from schemas.image.contracts import (
     ImagePageSize,
     ImageRecordResponse,
     ImageResponse,
-    UploadChunk,
+    UPLOAD_CHUNK_BODY,
     UploadSessionData,
     UploadSessionRequest,
     UploadSessionResponse,
+    read_upload_chunk,
 )
 from schemas.image.upload_id import UploadIdError, parse_upload_id
+from schemas.resource.heavy_tasks import HeavyTaskId
 from services.image import lifecycle, upload_sessions
 from services.image.errors import WorkflowConflictError, WorkflowError, WorkflowNotFoundError
 from utils.date_parser import CaptureDateError
 from utils.security.get_user_by_token import get_current_user
+from utils.web.disconnect import while_connected
 from utils.web.response import success_response
 
 
@@ -109,19 +112,19 @@ async def begin_upload(
     "/uploads/{upload_id}/chunks/{chunk_index}",
     response_model=UploadSessionResponse,
     summary="上传影像分片",
+    openapi_extra=UPLOAD_CHUNK_BODY,
 )
 async def upload_chunk_part(
     upload_id: str,
     chunk_index: int,
-    chunk: UploadChunk,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
+    heavy_task_id: HeavyTaskId = None,
 ):
     try:
-        session = await upload_sessions.save_upload_chunk(
-            current_user.id,
-            parse_upload_id(upload_id),
-            chunk_index,
-            chunk.file,
+        session = await upload_sessions.receive_upload_chunk(
+            db, current_user.id, upload_id, chunk_index, read_upload_chunk(request), heavy_task_id,
         )
     except (WorkflowError, UploadIdError) as exc:
         _raise_http_error(exc)
@@ -130,12 +133,14 @@ async def upload_chunk_part(
 
 @router.post("", response_model=ImageRecordResponse, summary="创建影像")
 async def create_image(
+    request: Request,
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
     form: ImageCreateForm = Depends(),
+    heavy_task_id: HeavyTaskId = None,
 ):
     try:
-        image = await lifecycle.create_image(
+        image = await while_connected(request, lifecycle.create_image(
             db,
             current_user.id,
             parse_upload_id(form.upload_id),
@@ -146,7 +151,8 @@ async def create_image(
             form.image_type,
             form.region_code,
             [(item.filename or "", item.file) for item in form.boundary_files],
-        )
+            task_id=heavy_task_id,
+        ))
     except (WorkflowError, UploadIdError, CaptureDateError) as exc:
         _raise_http_error(exc)
     return success_response(message="影像创建成功", data=_image_data(image))
@@ -176,12 +182,14 @@ async def query_images(
 
 @router.put("/{image_id}", response_model=ImageRecordResponse, summary="编辑影像")
 async def edit_image(
+    request: Request,
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
     form: ImageEditForm = Depends(),
+    heavy_task_id: HeavyTaskId = None,
 ):
     try:
-        image = await lifecycle.edit_image(
+        edit = lifecycle.edit_image(
             db,
             current_user.id,
             form.image_id,
@@ -195,7 +203,9 @@ async def edit_image(
             [(item.filename or "", item.file) for item in form.boundary_files]
             if form.boundary_files
             else None,
+            task_id=heavy_task_id,
         )
+        image = await while_connected(request, edit) if form.upload_id else await edit
     except (WorkflowError, UploadIdError, CaptureDateError) as exc:
         _raise_http_error(exc)
     return success_response(message="影像编辑成功", data=_image_data(image))

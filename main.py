@@ -26,6 +26,7 @@ from router.notifications import routes as notification_routes
 from router.identification import results as identification_results
 from router.change import routes as change_results
 from router.binary_change import routes as binary_change_tasks
+from router.resource import routes as resource_routes
 from services.identification.lifecycle import recover_expired_processing_results
 from services.notifications.retention import run_retention_cleanup
 from services.sms.verification import SmsVerificationService
@@ -83,4 +84,5 @@ app.include_router(history.router)
 app.include_router(identification_results.router)
 app.include_router(change_results.router)
 app.include_router(binary_change_tasks.router)
+app.include_router(resource_routes.router)
 register_exception_handlers(app)

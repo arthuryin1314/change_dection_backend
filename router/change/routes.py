@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from anyio import CancelScope
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
@@ -20,11 +20,13 @@ from schemas.change.contracts import (
     RetryChangeResultRequest,
 )
 from schemas.history.contracts import HistoryPage, HistoryPageSize
+from schemas.resource.heavy_tasks import HeavyTaskId
 from services.change import downloads, report, results, submissions
 from services.change.errors import ChangeResultError
 from services.identification.errors import IdentificationError
 from services.inference.queue import QueuedInferenceRuntime, get_inference_runtime
 from utils.security.get_user_by_token import get_current_user
+from utils.web.disconnect import while_connected
 from utils.web.response import api_response
 
 
@@ -75,12 +77,16 @@ async def list_change_history(
 @router.get("/history/{result_id}/report.pdf")
 async def get_change_history_report(
     result_id: ChangeResultId,
+    request: Request,
     unit: ReportUnitQuery = "ha",
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
+    heavy_task_id: HeavyTaskId = None,
 ):
     try:
-        content = await report.build_change_report(db, result_id, current_user.id, unit)
+        content = await while_connected(request, report.build_change_report(
+            db, result_id, current_user.id, unit, task_id=heavy_task_id,
+        ))
     except report.ReportError as exc:
         return api_response(exc.status, exc.message, exc.data)
     return Response(content=content, media_type="application/pdf", headers={"Cache-Control": "no-store"})

@@ -5,17 +5,17 @@ import os
 import shutil
 import time
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import AbstractAsyncContextManager, contextmanager
 from pathlib import Path
 from typing import BinaryIO, cast
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.image import records as crud_images
 from crud.resource.cleanup import try_asset_record_lock
 from models.images import Image
-from schemas.image.upload_id import UploadId, disk_upload_id
+from schemas.image.upload_id import UploadId, disk_upload_id, parse_upload_id
 from services.image import storage
 from services.image.boundary_files import BOUNDARY_FILENAMES
 from services.image.errors import (
@@ -23,6 +23,7 @@ from services.image.errors import (
     UploadBusyError, WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError, WorkflowRecordCorruptError,
 )
 from services.resource import cleanup
+from services.resource.heavy_tasks import heavy_tasks
 
 
 TMP_UPLOAD_DIR = storage.UPLOAD_DIR / "tmp"
@@ -135,12 +136,17 @@ def begin_upload_session(
     return _session_snapshot(upload_id, meta)
 
 
-async def save_upload_chunk(
-    user_id: int,
-    upload_id: UploadId,
-    chunk_index: int,
-    chunk: BinaryIO,
+async def receive_upload_chunk(
+    db: AsyncSession, user_id: int, upload_id: str, chunk_index: int,
+    chunk: AbstractAsyncContextManager[BinaryIO], task_id: UUID | None,
 ) -> dict:
+    await db.rollback()
+    async with heavy_tasks.slot("upload", user_id, task_id) as slot:
+        async with chunk as source:
+            return await slot.run_sync(save_upload_chunk, user_id, parse_upload_id(upload_id), chunk_index, source)
+
+
+def save_upload_chunk(user_id: int, upload_id: UploadId, chunk_index: int, chunk: BinaryIO) -> dict:
     meta = load_session(upload_id)
     if meta.get("user_id") != user_id:
         raise WorkflowNotFoundError(UPLOAD_NOT_FOUND_MESSAGE)
