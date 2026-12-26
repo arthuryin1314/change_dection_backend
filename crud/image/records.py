@@ -3,7 +3,7 @@ from collections.abc import Sequence
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import func, or_, select
 from sqlalchemy.engine import Result
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import joinedload, selectinload
 from sqlalchemy.sql.elements import ColumnElement
 from models.images import Image, BoundaryFile
 from datetime import datetime
@@ -86,17 +86,20 @@ async def query_images(
         escaped = keyword.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         filters.append(Image.image_name.ilike(f"%{escaped}%", escape="\\"))
 
-    count_result = await db.execute(select(func.count()).select_from(Image).where(*filters))
-    total = count_result.scalar() or 0
     result = await db.execute(
         select(Image)
-        .options(selectinload(Image.boundary_files))
+        .options(joinedload(Image.boundary_files))
         .where(*filters)
         .order_by(Image.upload_time.desc())
         .offset((page - 1) * page_size)
         .limit(page_size)
     )
-    return list(result.scalars().all()), total
+    images = list(result.scalars().unique().all())
+    if page == 1 and len(images) < page_size:
+        return images, len(images)
+
+    count_result = await db.execute(select(func.count()).select_from(Image).where(*filters))
+    return images, count_result.scalar() or 0
 
 
 async def get_image_by_id(db: AsyncSession, image_id: int, user_id: int, *, lock: bool = False) -> Optional[Image]:

@@ -7,7 +7,7 @@ from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 from uuid import uuid4
 
 import numpy as np
@@ -426,14 +426,13 @@ def test_delete_image_keeps_contract_through_lifecycle_owner():
 
 def test_query_images_uses_one_escaped_filter_for_count_and_page():
     expected_items = [_image()]
-    db = SimpleNamespace(execute=AsyncMock(side_effect=[
-        SimpleNamespace(scalar=lambda: 12),
-        SimpleNamespace(scalars=lambda: SimpleNamespace(all=lambda: expected_items)),
-    ]))
+    page_result = Mock()
+    page_result.scalars.return_value.unique.return_value.all.return_value = expected_items
+    db = SimpleNamespace(execute=AsyncMock(side_effect=[page_result, SimpleNamespace(scalar=lambda: 12)]))
 
     items, total = asyncio.run(crud_images.query_images(db, 7, 2, 5, "  %_\\  "))
 
-    count_query, page_query = [call.args[0] for call in db.execute.await_args_list]
+    page_query, count_query = [call.args[0] for call in db.execute.await_args_list]
     assert isinstance(count_query, Select) and isinstance(page_query, Select)
     assert count_query.whereclause.compare(page_query.whereclause)
     assert "%\\%\\_\\\\%" in count_query.compile(dialect=postgresql.dialect()).params.values()
