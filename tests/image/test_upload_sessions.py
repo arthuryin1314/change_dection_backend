@@ -98,6 +98,27 @@ def test_late_chunk_does_not_overwrite_pending_asset_cleanup(tmp_path, monkeypat
     assert completing.items() <= upload_sessions.load_session(upload_id).items()
 
 
+def test_a_late_chunk_cannot_publish_after_its_upload_session_is_removed(tmp_path, monkeypatch):
+    monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", tmp_path / "tmp")
+    session = upload_sessions.begin_upload_session(
+        7, file_name="river.tif", file_size=4, chunk_size=4, total_chunks=1,
+        file_hash="e2fc714c4727ee9395f324cd2e7f331f",
+    )
+    upload_id = session["upload_id"]
+    directory = upload_sessions.session_dir(upload_id)
+
+    class ReclaimedChunk(BytesIO):
+        def read(self, size=-1):
+            if self.tell() == 0:
+                (directory / upload_sessions.SESSION_META_FILE).unlink()
+            return super().read(size)
+
+    with pytest.raises(upload_sessions.WorkflowNotFoundError):
+        upload_sessions.save_upload_chunk(7, upload_id, 0, ReclaimedChunk(b"abcd"))
+
+    assert not list((directory / upload_sessions.CHUNKS_DIR_NAME).iterdir())
+
+
 def test_save_upload_chunk_rejects_an_out_of_range_index(tmp_path, monkeypatch):
     monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", tmp_path / "tmp")
     session = upload_sessions.begin_upload_session(

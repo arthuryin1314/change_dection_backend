@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.sql import Select
+from starlette import formparsers
 
 from config.db_config import get_db
 from crud.image import records as crud_images
@@ -108,6 +109,141 @@ def test_image_chunk_waits_for_upload_capacity_before_reading_request_body(tmp_p
             assert response.json()["data"]["uploadedChunks"] == [0]
 
     asyncio.run(exercise())
+
+
+def _chunk_request_scope(upload_id, task_id):
+    path = f"/api/images/uploads/{upload_id}/chunks/0"
+    return {
+        "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "PUT",
+        "scheme": "http", "path": path, "raw_path": path.encode(), "query_string": b"", "root_path": "",
+        "headers": [(b"x-heavy-task-id", str(task_id).encode()), (b"content-type", b"multipart/form-data; boundary=part")],
+    }
+
+
+async def _wait_for_queued_chunk(task_id):
+    async with asyncio.timeout(2):
+        while (status := heavy_tasks.status(7, task_id)) is None:
+            await asyncio.sleep(0)
+    assert status.state == "waiting"
+
+
+def test_disconnected_queued_chunk_leaves_the_next_upload_free_to_proceed(tmp_path, monkeypatch):
+    monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", tmp_path / "tmp")
+
+    async def exercise():
+        task_id, follower_id = uuid4(), uuid4()
+        session = upload_sessions.begin_upload_session(
+            7, file_name="river.tif", file_size=4, chunk_size=4, total_chunks=1, file_hash="0" * 32,
+        )
+        scope = _chunk_request_scope(session["upload_id"], task_id)
+        incoming = asyncio.Queue()
+        outgoing = []
+
+        async def send(message):
+            outgoing.append(message)
+
+        app = _make_client().app
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            async with heavy_tasks.slot("upload", 9):
+                async with heavy_tasks.slot("upload", 9):
+                    pending = asyncio.create_task(app(scope, incoming.get, send))
+                    await _wait_for_queued_chunk(task_id)
+                    incoming.put_nowait({"type": "http.disconnect"})
+                    follower = asyncio.create_task(client.put(
+                        scope["path"], files={"chunk": ("0.part", b"abcd")},
+                        headers={"X-Heavy-Task-Id": str(follower_id)},
+                    ))
+                    await _wait_for_queued_chunk(follower_id)
+                    assert incoming.qsize() == 1
+                    assert not pending.done()
+                    assert not list((upload_sessions.session_dir(session["upload_id"]) / "chunks").iterdir())
+                await asyncio.wait_for(pending, timeout=2)
+                assert outgoing[0]["status"] == 400
+                assert heavy_tasks.status(7, task_id) is None
+                assert (await asyncio.wait_for(follower, timeout=2)).json()["data"]["uploadedChunks"] == [0]
+
+    asyncio.run(exercise())
+
+
+def test_disconnect_during_chunk_reception_closes_the_partial_multipart_spool(tmp_path, monkeypatch):
+    monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", tmp_path / "tmp")
+    original_spool = formparsers.SpooledTemporaryFile
+    spooled = []
+
+    def track_spool(*args, **kwargs):
+        file = original_spool(*args, **kwargs)
+        spooled.append(file)
+        return file
+
+    monkeypatch.setattr(formparsers, "SpooledTemporaryFile", track_spool)
+
+    async def exercise():
+        task_id = uuid4()
+        chunk = b"x" * (2 * 1024 * 1024)
+        session = upload_sessions.begin_upload_session(
+            7, file_name="river.tif", file_size=len(chunk), chunk_size=len(chunk), total_chunks=1, file_hash="0" * 32,
+        )
+        scope = _chunk_request_scope(session["upload_id"], task_id)
+        part_started = asyncio.Event()
+        disconnect = asyncio.Event()
+        outgoing = []
+
+        async def receive():
+            if spooled:
+                part_started.set()
+                await disconnect.wait()
+                return {"type": "http.disconnect"}
+            return {"type": "http.request", "more_body": True, "body": (
+                b'--part\r\nContent-Disposition: form-data; name="chunk"; filename="chunk"\r\n\r\n' + chunk
+            )}
+
+        async def send(message):
+            outgoing.append(message)
+
+        app = _make_client().app
+        async with heavy_tasks.slot("upload", 9):
+            pending = asyncio.create_task(app(scope, receive, send))
+            await asyncio.wait_for(part_started.wait(), timeout=2)
+            assert len(spooled) == 1 and not spooled[0].closed
+            assert spooled[0].name is not None
+            disconnect.set()
+            await asyncio.wait_for(pending, timeout=2)
+            assert spooled[0].closed
+            assert outgoing[0]["status"] == 400
+            assert heavy_tasks.status(7, task_id) is None
+            assert not list((upload_sessions.session_dir(session["upload_id"]) / "chunks").iterdir())
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+                response = await asyncio.wait_for(client.put(scope["path"], files={"chunk": ("0.part", chunk)}), timeout=2)
+            assert response.json()["data"]["uploadedChunks"] == [0]
+
+    asyncio.run(exercise())
+
+
+def test_late_chunk_cannot_replace_a_part_that_image_completion_is_reading(tmp_path, monkeypatch):
+    monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", tmp_path / "tmp")
+    session = upload_sessions.begin_upload_session(
+        7, file_name="river.tif", file_size=4, chunk_size=4, total_chunks=1, file_hash="0" * 32,
+    )
+    upload_id = session["upload_id"]
+    path = f"/api/images/uploads/{upload_id}/chunks/0"
+    with _make_client() as client:
+        assert client.put(path, files={"chunk": ("0.part", b"abcd")}).status_code == 200
+        part, = upload_sessions.require_uploaded_chunks(upload_id, 1)
+        with upload_sessions.lock_upload_session(upload_id), part.open("rb") as merging:
+            blocked = client.put(path, files={"chunk": ("0.part", b"WXYZ")})
+            assert blocked.status_code == 409
+            assert blocked.json()["data"]["error_code"] == "RESOURCE_BUSY"
+            assert merging.read() == b"abcd"
+        assert list(part.parent.iterdir()) == [part]
+        assert client.put(path, files={"chunk": ("0.part", b"WXYZ")}).status_code == 200
+        assert part.read_bytes() == b"WXYZ"
+
+
+def test_empty_chunk_form_field_keeps_the_required_file_error():
+    response = _make_client().put(f"/api/images/uploads/{uuid4().hex}/chunks/0", files={"chunk": (None, "")})
+    assert response.status_code == 422
+    assert response.json()["message"] == "请填写必填项"
+    assert response.json()["data"]["field"] == "chunk"
 
 
 @pytest.mark.parametrize("method,path", [("POST", "/api/images"), ("PUT", "/api/images/1")])

@@ -46,7 +46,7 @@ async def read_upload_chunk(request: Request) -> AsyncIterator[BinaryIO]:
         chunk = form.get("chunk")
         if not isinstance(chunk, ParsedUploadFile):
             raise RequestValidationError([{
-                "type": "missing" if chunk is None else "value_error", "loc": ("body", "chunk"),
+                "type": "missing" if chunk in (None, "") else "value_error", "loc": ("body", "chunk"),
                 "msg": "This field requires a file", "input": chunk,
             }])
         yield chunk.file

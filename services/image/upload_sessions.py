@@ -7,6 +7,7 @@ import time
 from collections.abc import Iterator
 from contextlib import AbstractAsyncContextManager, contextmanager
 from pathlib import Path
+from threading import Lock
 from typing import BinaryIO, cast
 from uuid import UUID, uuid4
 
@@ -35,6 +36,8 @@ TMP_CLEANUP_INTERVAL_SECONDS = 60 * 60
 REPLACED_ASSET_FIELDS = ("old_tif_path", "old_layer_name", "old_boundary_paths")
 _UNRESOLVED_COMMIT_STATUSES = {"prepared", "completing"}
 _CHUNK_PART_SUFFIX = ".part"
+# Serialize the part rename with completion-lock creation in the Web process.
+_chunk_publish_lock = Lock()
 _tmp_cleanup_task: asyncio.Task | None = None
 logger = logging.getLogger(__name__)
 
@@ -141,6 +144,7 @@ async def receive_upload_chunk(
     chunk: AbstractAsyncContextManager[BinaryIO], task_id: UUID | None,
 ) -> dict:
     await db.rollback()
+    # The ASGI receive channel carries both the body and disconnect. Leave it unread while queued.
     async with heavy_tasks.slot("upload", user_id, task_id) as slot:
         async with chunk as source:
             return await slot.run_sync(save_upload_chunk, user_id, parse_upload_id(upload_id), chunk_index, source)
@@ -157,21 +161,30 @@ def save_upload_chunk(user_id: int, upload_id: UploadId, chunk_index: int, chunk
         meta["chunk_size"],
         meta["file_size"] - chunk_index * meta["chunk_size"],
     )
-    chunks_dir = session_dir(upload_id) / CHUNKS_DIR_NAME
-    chunks_dir.mkdir(parents=True, exist_ok=True)
+    directory = session_dir(upload_id)
+    meta_file = directory / SESSION_META_FILE
+    chunks_dir = directory / CHUNKS_DIR_NAME
     part_path = _chunk_path(chunks_dir, chunk_index)
     temp_path = chunks_dir / f".{chunk_index}.{uuid4().hex}.tmp"
     written = 0
     try:
+        chunks_dir.mkdir(exist_ok=True)
         with temp_path.open("wb") as destination:
             while data := chunk.read(1024 * 1024):
                 destination.write(data)
                 written += len(data)
         if written != expected_size:
             raise WorkflowInputError("收到的影像内容不完整，请选择原文件继续上传", field="chunk")
-        temp_path.replace(part_path)
-        # A chunk finishing in another process must not overwrite a completion journal.
-        os.utime(session_dir(upload_id) / SESSION_META_FILE, None)
+        with _chunk_publish_lock:
+            if has_completion_lock(upload_id):
+                raise UploadBusyError(upload_id)
+            # Verify the session still exists and refresh its age without rewriting the journal.
+            os.utime(meta_file, None)
+            temp_path.replace(part_path)
+    except FileNotFoundError as exc:
+        if not meta_file.exists():
+            raise WorkflowNotFoundError(UPLOAD_NOT_FOUND_MESSAGE) from exc
+        raise
     finally:
         temp_path.unlink(missing_ok=True)
 
@@ -186,7 +199,8 @@ def lock_upload_session(upload_id: UploadId):
     lock_path = directory / COMPLETE_LOCK_FILE
     owner = uuid4().hex.encode("ascii")
     try:
-        descriptor = os.open(str(lock_path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        with _chunk_publish_lock:
+            descriptor = os.open(str(lock_path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
     except FileExistsError as exc:
         raise UploadBusyError(upload_id) from exc
     except FileNotFoundError as exc:
