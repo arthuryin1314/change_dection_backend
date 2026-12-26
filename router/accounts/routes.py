@@ -13,7 +13,6 @@ from schemas.accounts.users import (
     PasswordResetRequest,
     PasswordResetVerifyRequest,
     SmsPhoneRequest,
-    UserLoginRequest,
     UserRequest,
     UserUpdatePassword,
     UserUpdateRequest,
@@ -26,6 +25,8 @@ from crud.accounts.users import (
     update_user_info as crud_update_user_info,
 )
 from models.users import User
+from router.accounts.login import ACCOUNTS_PREFIX, router as login_router
+from router.accounts.responses import account_error_response, user_profile
 from services.accounts.account_closure import (
     AccountClosureBlockedError,
     AccountClosureFailedError,
@@ -33,7 +34,7 @@ from services.accounts.account_closure import (
     close_account,
 )
 from services.accounts import credentials, password_reset, phone_change, registration
-from services.accounts.errors import AccountError, AccountFailure
+from services.accounts.errors import AccountError
 from services.sms.verification import (
     SmsFailure,
     SmsReceipt,
@@ -45,7 +46,7 @@ from utils.security.get_user_by_token import get_current_user
 from utils.web.exception import internal_error_response
 from utils.web.response import api_response, success_response
 
-router = APIRouter(prefix='/api/users', tags=['users'])
+router = APIRouter(prefix=ACCOUNTS_PREFIX, tags=['users'])
 
 _SMS_ERRORS = {
     SmsFailure.WAIT: (429, '请等倒计时结束后再获取验证码'),
@@ -53,52 +54,6 @@ _SMS_ERRORS = {
     SmsFailure.REAPPLY: (400, '请重新获取短信验证码'),
     SmsFailure.UNAVAILABLE: (503, '短信验证暂时不可用，请稍后重试'),
 }
-
-_ACCOUNT_HTTP_ERRORS = {
-    AccountFailure.ACCOUNT_NOT_FOUND: (404, '用户不存在'),
-    AccountFailure.SESSION_CHANGED: (401, '请重新登录后继续操作'),
-    AccountFailure.LOGIN_ACCOUNT_NOT_FOUND: (400, '该手机号尚未注册，请核对手机号或先注册'),
-    AccountFailure.LOGIN_PASSWORD_INCORRECT: (400, '密码错误'),
-    AccountFailure.OLD_PASSWORD_INCORRECT: (400, '原密码不正确'),
-    AccountFailure.INVALID_PHONE: (422, '请输入正确的 11 位手机号'),
-    AccountFailure.PHONE_REGISTERED: (409, '该手机号已注册，请直接登录或换用其他手机号'),
-    AccountFailure.CURRENT_PASSWORD_INCORRECT: (400, '当前密码错误'),
-    AccountFailure.PHONE_OCCUPIED: (409, '新手机号已被占用，请换一个手机号'),
-}
-
-_ACCOUNT_ERROR_FIELDS = {
-    AccountFailure.LOGIN_ACCOUNT_NOT_FOUND: 'telNum',
-    AccountFailure.LOGIN_PASSWORD_INCORRECT: 'password',
-    AccountFailure.OLD_PASSWORD_INCORRECT: 'oldPassword',
-    AccountFailure.INVALID_PHONE: 'telNum',
-    AccountFailure.PHONE_REGISTERED: 'telNum',
-    AccountFailure.CURRENT_PASSWORD_INCORRECT: 'oldPassword',
-    AccountFailure.PHONE_OCCUPIED: 'telNum',
-}
-
-_REAPPLY = {'error_code': SmsFailure.REAPPLY.value}
-_ACCOUNT_RESPONSE_ERRORS = {
-    AccountFailure.REGISTRATION_CONFLICT: '用户名或手机号已被注册，请更换后再获取短信验证码',
-    AccountFailure.PHONE_CHANGE_CONFLICT: '新手机号已被占用，请换一个手机号并重新获取短信验证码',
-}
-_ACCOUNT_INTERNAL_ERRORS = {
-    AccountFailure.REGISTRATION_FAILED: {**_REAPPLY, 'reason_code': 'REGISTER_INTERNAL_ERROR'},
-    AccountFailure.PHONE_CHANGE_FAILED: {**_REAPPLY, 'reason_code': 'PHONE_CHANGE_INTERNAL_ERROR'},
-    AccountFailure.RESET_AUTHORIZATION_FAILED: {**_REAPPLY, 'reason_code': 'PASSWORD_RESET_VERIFICATION_INTERNAL_ERROR'},
-    AccountFailure.PASSWORD_RESET_FAILED: {'reason_code': 'PASSWORD_RESET_INTERNAL_ERROR'},
-}
-
-
-def _account_error_response(request: Request, exc: AccountError) -> JSONResponse:
-    if exc.reason in _ACCOUNT_INTERNAL_ERRORS:
-        return internal_error_response(request, exc, data=_ACCOUNT_INTERNAL_ERRORS[exc.reason])
-    if exc.reason in _ACCOUNT_RESPONSE_ERRORS:
-        return api_response(409, _ACCOUNT_RESPONSE_ERRORS[exc.reason], _REAPPLY)
-    code, message = _ACCOUNT_HTTP_ERRORS[exc.reason]
-    field = _ACCOUNT_ERROR_FIELDS.get(exc.reason)
-    detail = {"message": message, "data": {"field": field}} if field is not None else message
-    raise HTTPException(status_code=code, detail=detail) from exc
-
 
 def _retry_after(retry_at: datetime) -> int:
     return max(0, ceil((retry_at - datetime.now(timezone.utc)).total_seconds()))
@@ -126,16 +81,6 @@ def _sms_receipt_response(receipt: SmsReceipt, message: str = '短信验证码�
         'sign': receipt.sign,
         'retry_after': _retry_after(receipt.retry_at),
     })
-
-
-def _user_profile(user: User) -> dict[str, int | str | bool]:
-    return {
-        'id': user.id,
-        'username': user.username,
-        'telNum': user.phone,
-        'phone_verified': user.phone_verified_at is not None,
-        'is_admin': user.is_admin,
-    }
 
 
 async def _require_user_admin(user: Annotated[User, Depends(get_current_user)]) -> None:
@@ -175,7 +120,7 @@ async def send_registration_sms(
     except SmsVerificationError as exc:
         return _sms_error_response(exc)
     except AccountError as exc:
-        return _account_error_response(request, exc)
+        return account_error_response(request, exc)
     return _sms_receipt_response(receipt)
 
 
@@ -191,7 +136,7 @@ async def send_password_reset_sms(
     except SmsVerificationError as exc:
         return _sms_error_response(exc)
     except AccountError as exc:
-        return _account_error_response(request, exc)
+        return account_error_response(request, exc)
     return _sms_receipt_response(receipt, '已收到发送验证码的请求，请留意短信')
 
 
@@ -207,7 +152,7 @@ async def verify_password_reset_sms(
     except SmsVerificationError as exc:
         return _sms_error_response(exc)
     except AccountError as exc:
-        return _account_error_response(request, exc)
+        return account_error_response(request, exc)
 
     response = success_response(message='身份验证成功', data={
         'reset_token': token,
@@ -229,7 +174,7 @@ async def reset_password(
     except SmsVerificationError as exc:
         return _sms_error_response(exc)
     except AccountError as exc:
-        return _account_error_response(request, exc)
+        return account_error_response(request, exc)
     if not changed:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -250,29 +195,20 @@ async def register_user(
     except SmsVerificationError as exc:
         return _sms_error_response(exc)
     except AccountError as exc:
-        return _account_error_response(request, exc)
+        return account_error_response(request, exc)
 
     return success_response(message='注册成功', data={
         'token': token,
-        'userInfo': _user_profile(user),
+        'userInfo': user_profile(user),
     })
 
 
-@router.post('/login', summary='用户登录')
-async def login_user(form_data: UserLoginRequest, request: Request, db: AsyncSession = Depends(get_db)):
-    try:
-        user, token = await credentials.login(db, form_data)
-    except AccountError as exc:
-        return _account_error_response(request, exc)
-    return success_response(message='登录成功', data={
-        'token': token,
-        'userInfo': _user_profile(user),
-    })
+router.include_router(login_router)
 
 
 @router.get('/info', summary='获取用户信息')
 async def get_user_info(current_user=Depends(get_current_user)):
-    return success_response(message='获取用户信息成功', data=_user_profile(current_user))
+    return success_response(message='获取用户信息成功', data=user_profile(current_user))
 
 
 @router.put('/updateInfo', summary='更新用户信息')
@@ -285,7 +221,7 @@ async def update_user_info(
     if not new_user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="未找到要修改的账号，无法保存资料")
     await db.commit()
-    return success_response(message='更新用户信息成功', data=_user_profile(new_user))
+    return success_response(message='更新用户信息成功', data=user_profile(new_user))
 
 
 @router.post('/changePhone/sms', summary='发送换号短信验证码')
@@ -301,7 +237,7 @@ async def send_change_phone_sms(
     except SmsVerificationError as exc:
         return _sms_error_response(exc)
     except AccountError as exc:
-        return _account_error_response(request, exc)
+        return account_error_response(request, exc)
     return _sms_receipt_response(receipt)
 
 
@@ -318,8 +254,8 @@ async def change_phone(
     except SmsVerificationError as exc:
         return _sms_error_response(exc)
     except AccountError as exc:
-        return _account_error_response(request, exc)
-    return success_response(message='登录手机号更换成功', data=_user_profile(user))
+        return account_error_response(request, exc)
+    return success_response(message='登录手机号更换成功', data=user_profile(user))
 
 
 @router.put('/updatePassword', summary='更新用户密码')
@@ -332,7 +268,7 @@ async def update_password(
     try:
         await credentials.change_password(db, pass_form, current_user)
     except AccountError as exc:
-        return _account_error_response(request, exc)
+        return account_error_response(request, exc)
     return success_response(message='密码修改成功，请用新密码重新登录')
 
 

@@ -5,7 +5,6 @@ import asyncio
 from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
 from httpx import AsyncClient
 from config.db_config import AsyncSessionLocal, async_engine
 from models.Base import Base
@@ -14,7 +13,9 @@ from models import classification_results as classification_result_metadata
 from models import change_results as change_result_metadata
 from models import inference_jobs as inference_job_metadata
 from models import sms_verification as sms_verification_metadata  # noqa: E402, F401
+from router.accounts.login import login_threads
 from router.accounts import routes as accounts
+from utils.web.cors import register_cors
 from utils.web.exception_handler import register_exception_handlers
 from router.image import routes as images
 from router.history import routes as history
@@ -48,7 +49,7 @@ async def lifespan(app: FastAPI):
         now=datetime.now(timezone.utc),
     )
     await recovery.recover_cleanup_operations(AsyncSessionLocal)
-    async with AsyncClient() as sms_http:
+    async with login_threads(app), AsyncClient() as sms_http:
         app.state.sms_verification = SmsVerificationService(AsyncSessionLocal, sms_http)
         upload_sessions.start_tmp_cleanup_task()
         recovery.start_cleanup_task(AsyncSessionLocal)
@@ -66,15 +67,8 @@ async def lifespan(app: FastAPI):
             await upload_sessions.stop_tmp_cleanup_task()
 
 
-origins = ['http://localhost:5173']
 app = FastAPI(lifespan=lifespan)
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=origins,
-    allow_methods=["*"],
-    allow_headers=["*"],
-    allow_credentials=True,
-)
+register_cors(app)
 app.include_router(accounts.router)
 app.include_router(images.router)
 app.include_router(segment.router)
