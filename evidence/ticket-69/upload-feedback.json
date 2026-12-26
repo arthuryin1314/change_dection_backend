@@ -1,0 +1,47 @@
+{
+  "browser": "159.0.8154.113",
+  "stages": [
+    "服务器正忙，有影像分片在排队。轮到后会自动上传，请暂时留在本页。",
+    "服务器正在保存其他影像，本次保存已排队。轮到后会自动继续，请暂时留在本页。"
+  ],
+  "responses": [
+    422,
+    422
+  ],
+  "queue": [
+    {
+      "state": "waiting",
+      "reason": "upload"
+    },
+    {
+      "state": "waiting",
+      "reason": "upload"
+    },
+    {
+      "state": "waiting",
+      "reason": "upload"
+    },
+    {
+      "state": "waiting",
+      "reason": "upload"
+    },
+    {
+      "state": "waiting",
+      "reason": "disk"
+    },
+    {
+      "state": "waiting",
+      "reason": "disk"
+    },
+    {
+      "state": "waiting",
+      "reason": "disk"
+    },
+    {
+      "state": "waiting",
+      "reason": "disk"
+    }
+  ],
+  "error": "影像文件无法打开，请重新导出 GeoTIFF 后上传",
+  "retained": true
+}

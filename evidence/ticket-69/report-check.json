@@ -1,0 +1,626 @@
+{
+  "reports-01": {
+    "browser": "159.0.8154.113",
+    "runId": "b38e7fb188d14ce2a7dc61daf8447959",
+    "saturation": {
+      "driver": [
+        "host_cpu"
+      ],
+      "server": [
+        "host_cpu",
+        "process_cpu"
+      ]
+    },
+    "files": {
+      "classification-pdf-new.pdf": {
+        "bytes": 16817384,
+        "pages": 6,
+        "status": "passed"
+      },
+      "classification-pdf-close-reopen.pdf": {
+        "bytes": 16817386,
+        "pages": 6,
+        "status": "passed"
+      },
+      "binary-pdf-new.pdf": {
+        "bytes": 13928936,
+        "pages": 1,
+        "status": "passed"
+      }
+    },
+    "layout": [
+      {
+        "report": "classification-pdf-new",
+        "request": "21",
+        "startMs": 6667.59,
+        "endMs": 11710.87,
+        "success": true
+      },
+      {
+        "report": "classification-pdf-close-reopen",
+        "request": "32",
+        "startMs": 19798.68,
+        "endMs": 25945.01,
+        "success": true
+      },
+      {
+        "report": "classification-pdf-close-reopen",
+        "request": "34",
+        "startMs": 32547.33,
+        "endMs": 39137.38,
+        "success": true
+      },
+      {
+        "report": "binary-pdf-new",
+        "request": "46",
+        "startMs": 48518.59,
+        "endMs": 52542.91,
+        "success": true
+      }
+    ],
+    "requests": {
+      "history-idle": {
+        "samples": [
+          {
+            "startMs": -3518.59,
+            "elapsedMs": 41.64,
+            "status": 200
+          },
+          {
+            "startMs": -1925.68,
+            "elapsedMs": 40.38,
+            "status": 200
+          },
+          {
+            "startMs": -755.66,
+            "elapsedMs": 32.09,
+            "status": 200
+          }
+        ],
+        "summary": {
+          "n": 3,
+          "p95": 41.64,
+          "max": 41.64,
+          "over1s": 0
+        },
+        "failed": 0
+      },
+      "task-progress-idle": {
+        "samples": [
+          {
+            "startMs": -2166.76,
+            "elapsedMs": 22.08,
+            "status": 202
+          }
+        ],
+        "summary": {
+          "n": 1,
+          "p95": 22.08,
+          "max": 22.08,
+          "over1s": 0
+        },
+        "failed": 0
+      },
+      "history-during-pdf": {
+        "samples": [
+          {
+            "startMs": 13242.65,
+            "elapsedMs": 48.78,
+            "status": 200
+          },
+          {
+            "startMs": 14529.22,
+            "elapsedMs": 41.49,
+            "status": 200
+          },
+          {
+            "startMs": 15753.08,
+            "elapsedMs": 33.73,
+            "status": 200
+          },
+          {
+            "startMs": 16920.39,
+            "elapsedMs": 35.48,
+            "status": 200
+          },
+          {
+            "startMs": 18137.3,
+            "elapsedMs": 37.23,
+            "status": 200
+          },
+          {
+            "startMs": 19323.94,
+            "elapsedMs": 35.87,
+            "status": 200
+          },
+          {
+            "startMs": 20497.67,
+            "elapsedMs": 1231.16,
+            "status": 200
+          },
+          {
+            "startMs": 23272.68,
+            "elapsedMs": 911.76,
+            "status": 200
+          },
+          {
+            "startMs": 25738.42,
+            "elapsedMs": 243.05,
+            "status": 200
+          },
+          {
+            "startMs": 27454.18,
+            "elapsedMs": 34.23,
+            "status": 200
+          },
+          {
+            "startMs": 28644.44,
+            "elapsedMs": 34.75,
+            "status": 200
+          },
+          {
+            "startMs": 29889.68,
+            "elapsedMs": 31.25,
+            "status": 200
+          },
+          {
+            "startMs": 31072.71,
+            "elapsedMs": 42.15,
+            "status": 200
+          },
+          {
+            "startMs": 32396.49,
+            "elapsedMs": 119.82,
+            "status": 200
+          },
+          {
+            "startMs": 33899.27,
+            "elapsedMs": 708.2,
+            "status": 200
+          },
+          {
+            "startMs": 36252.52,
+            "elapsedMs": 912.52,
+            "status": 200
+          },
+          {
+            "startMs": 38958.15,
+            "elapsedMs": 236.3,
+            "status": 200
+          }
+        ],
+        "summary": {
+          "n": 17,
+          "p95": 1231.16,
+          "max": 1231.16,
+          "over1s": 1
+        },
+        "failed": 0
+      },
+      "task-progress-during-pdf": {
+        "samples": [
+          {
+            "startMs": 14273.4,
+            "elapsedMs": 24.21,
+            "status": 202
+          },
+          {
+            "startMs": 16300.84,
+            "elapsedMs": 16.65,
+            "status": 202
+          },
+          {
+            "startMs": 18322.29,
+            "elapsedMs": 23.52,
+            "status": 202
+          },
+          {
+            "startMs": 20351.94,
+            "elapsedMs": 1277.83,
+            "status": 202
+          },
+          {
+            "startMs": 23627.2,
+            "elapsedMs": 594.29,
+            "status": 202
+          },
+          {
+            "startMs": 26235.03,
+            "elapsedMs": 29.3,
+            "status": 202
+          },
+          {
+            "startMs": 28260.4,
+            "elapsedMs": 24.8,
+            "status": 202
+          },
+          {
+            "startMs": 30284.04,
+            "elapsedMs": 21.54,
+            "status": 202
+          },
+          {
+            "startMs": 32395.74,
+            "elapsedMs": 123.54,
+            "status": 202
+          },
+          {
+            "startMs": 34433.76,
+            "elapsedMs": 194.35,
+            "status": 202
+          },
+          {
+            "startMs": 36634.5,
+            "elapsedMs": 515.22,
+            "status": 202
+          },
+          {
+            "startMs": 39209.5,
+            "elapsedMs": 77.21,
+            "status": 202
+          }
+        ],
+        "summary": {
+          "n": 12,
+          "p95": 1277.83,
+          "max": 1277.83,
+          "over1s": 1
+        },
+        "failed": 0
+      }
+    },
+    "attempts": {
+      "history-idle": {
+        "listVisibleMs": [
+          431.65,
+          343.28,
+          322.98
+        ],
+        "summary": {
+          "n": 3,
+          "p95": 431.65,
+          "max": 431.65,
+          "over1s": 0
+        }
+      },
+      "classification-pdf-new": {
+        "clickedEpochMs": 0.0,
+        "previewAndDownloadEpochMs": 12192.8,
+        "downloadCompletedEpochMs": 12421.54
+      },
+      "classification-pdf-close-reopen": {
+        "clickedEpochMs": 12841.9,
+        "waitingVisibleEpochMs": 12933.1,
+        "closedEpochMs": 13244.1,
+        "reopenedEpochMs": 13676.4,
+        "previewAndDownloadEpochMs": 39302.1,
+        "downloadCompletedEpochMs": 39705.95
+      },
+      "history-during-pdf": {
+        "listVisibleMs": [
+          368.5,
+          332.81,
+          385.96,
+          344.97,
+          343.32,
+          304.32,
+          1594.45,
+          1592.54,
+          569.24,
+          323.95,
+          329.1,
+          372.39,
+          365.99,
+          417.39,
+          1171.76,
+          1613.22,
+          772.41
+        ],
+        "summary": {
+          "n": 17,
+          "p95": 1613.22,
+          "max": 1613.22,
+          "over1s": 4
+        }
+      },
+      "binary-pdf-new": {
+        "clickedEpochMs": 43718.9,
+        "previewAndDownloadEpochMs": 52809.1,
+        "downloadCompletedEpochMs": 52962.94
+      }
+    }
+  },
+  "reports-02": {
+    "browser": "159.0.8154.113",
+    "runId": "f57c43064553461e87978429e6cd9415",
+    "saturation": {
+      "driver": [
+        "host_cpu"
+      ],
+      "server": [
+        "process_cpu",
+        "host_cpu"
+      ]
+    },
+    "files": {
+      "classification-pdf-new.pdf": {
+        "bytes": 13454826,
+        "pages": 6,
+        "status": "passed"
+      },
+      "classification-pdf-close-reopen.pdf": {
+        "bytes": 13454830,
+        "pages": 6,
+        "status": "passed"
+      },
+      "binary-pdf-new.pdf": {
+        "bytes": 11143703,
+        "pages": 1,
+        "status": "passed"
+      }
+    },
+    "layout": [
+      {
+        "report": "classification-pdf-new",
+        "request": "21",
+        "startMs": 6579.66,
+        "endMs": 8066.69,
+        "success": true
+      },
+      {
+        "report": "classification-pdf-close-reopen",
+        "request": "51",
+        "startMs": 15537.55,
+        "endMs": 17272.58,
+        "success": true
+      },
+      {
+        "report": "classification-pdf-close-reopen",
+        "request": "53",
+        "startMs": 23673.76,
+        "endMs": 25454.15,
+        "success": true
+      },
+      {
+        "report": "binary-pdf-new",
+        "request": "99",
+        "startMs": 32720.28,
+        "endMs": 33249.77,
+        "success": true
+      }
+    ],
+    "requests": {
+      "history-idle": {
+        "samples": [
+          {
+            "startMs": -3546.75,
+            "elapsedMs": 48.14,
+            "status": 200
+          },
+          {
+            "startMs": -1905.09,
+            "elapsedMs": 38.6,
+            "status": 200
+          },
+          {
+            "startMs": -730.16,
+            "elapsedMs": 38.37,
+            "status": 200
+          }
+        ],
+        "summary": {
+          "n": 3,
+          "p95": 48.14,
+          "max": 48.14,
+          "over1s": 0
+        },
+        "failed": 0
+      },
+      "task-progress-idle": {
+        "samples": [
+          {
+            "startMs": -2155.27,
+            "elapsedMs": 20.94,
+            "status": 202
+          }
+        ],
+        "summary": {
+          "n": 1,
+          "p95": 20.94,
+          "max": 20.94,
+          "over1s": 0
+        },
+        "failed": 0
+      },
+      "history-during-pdf": {
+        "samples": [
+          {
+            "startMs": 9292.8,
+            "elapsedMs": 38.29,
+            "status": 200
+          },
+          {
+            "startMs": 10500.72,
+            "elapsedMs": 37.14,
+            "status": 200
+          },
+          {
+            "startMs": 11672.34,
+            "elapsedMs": 34.51,
+            "status": 200
+          },
+          {
+            "startMs": 12827.39,
+            "elapsedMs": 40.68,
+            "status": 200
+          },
+          {
+            "startMs": 14182.86,
+            "elapsedMs": 54.5,
+            "status": 200
+          },
+          {
+            "startMs": 15442.19,
+            "elapsedMs": 39.39,
+            "status": 200
+          },
+          {
+            "startMs": 16625.86,
+            "elapsedMs": 31.24,
+            "status": 200
+          },
+          {
+            "startMs": 17768.87,
+            "elapsedMs": 42.44,
+            "status": 200
+          },
+          {
+            "startMs": 18968.06,
+            "elapsedMs": 38.37,
+            "status": 200
+          },
+          {
+            "startMs": 20110.72,
+            "elapsedMs": 61.84,
+            "status": 200
+          },
+          {
+            "startMs": 21368.45,
+            "elapsedMs": 49.52,
+            "status": 200
+          },
+          {
+            "startMs": 22591.52,
+            "elapsedMs": 32.99,
+            "status": 200
+          },
+          {
+            "startMs": 23834.16,
+            "elapsedMs": 38.8,
+            "status": 200
+          },
+          {
+            "startMs": 25001.65,
+            "elapsedMs": 39.25,
+            "status": 200
+          }
+        ],
+        "summary": {
+          "n": 14,
+          "p95": 61.84,
+          "max": 61.84,
+          "over1s": 0
+        },
+        "failed": 0
+      },
+      "task-progress-during-pdf": {
+        "samples": [
+          {
+            "startMs": 9997.12,
+            "elapsedMs": 19.18,
+            "status": 202
+          },
+          {
+            "startMs": 12021.8,
+            "elapsedMs": 19.5,
+            "status": 202
+          },
+          {
+            "startMs": 14050.71,
+            "elapsedMs": 48.27,
+            "status": 202
+          },
+          {
+            "startMs": 16099.94,
+            "elapsedMs": 20.67,
+            "status": 202
+          },
+          {
+            "startMs": 18123.56,
+            "elapsedMs": 24.44,
+            "status": 202
+          },
+          {
+            "startMs": 20149.64,
+            "elapsedMs": 23.27,
+            "status": 202
+          },
+          {
+            "startMs": 22177.23,
+            "elapsedMs": 24.01,
+            "status": 202
+          },
+          {
+            "startMs": 24199.04,
+            "elapsedMs": 18.3,
+            "status": 202
+          }
+        ],
+        "summary": {
+          "n": 8,
+          "p95": 48.27,
+          "max": 48.27,
+          "over1s": 0
+        },
+        "failed": 0
+      }
+    },
+    "attempts": {
+      "history-idle": {
+        "listVisibleMs": [
+          424.99,
+          360.9,
+          316.3
+        ],
+        "summary": {
+          "n": 3,
+          "p95": 424.99,
+          "max": 424.99,
+          "over1s": 0
+        }
+      },
+      "classification-pdf-new": {
+        "clickedEpochMs": 0.0,
+        "previewAndDownloadEpochMs": 8133.7,
+        "downloadCompletedEpochMs": 8501.56
+      },
+      "classification-pdf-close-reopen": {
+        "clickedEpochMs": 8987.1,
+        "waitingVisibleEpochMs": 9048.6,
+        "closedEpochMs": 9402.0,
+        "reopenedEpochMs": 9819.4,
+        "previewAndDownloadEpochMs": 25581.4,
+        "downloadCompletedEpochMs": 25757.94
+      },
+      "history-during-pdf": {
+        "listVisibleMs": [
+          305.35,
+          339.08,
+          302.88,
+          312.93,
+          465.95,
+          357.27,
+          297.29,
+          340.05,
+          291.1,
+          307.16,
+          353.62,
+          342.38,
+          312.68,
+          281.43
+        ],
+        "summary": {
+          "n": 14,
+          "p95": 465.95,
+          "max": 465.95,
+          "over1s": 0
+        }
+      },
+      "binary-pdf-new": {
+        "clickedEpochMs": 28514.7,
+        "previewAndDownloadEpochMs": 33472.2,
+        "downloadCompletedEpochMs": 33573.65
+      }
+    }
+  }
+}

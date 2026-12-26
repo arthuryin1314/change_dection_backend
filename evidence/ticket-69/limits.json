@@ -1,0 +1,117 @@
+{
+  "rounds": 25,
+  "limits": {
+    "upload": 2,
+    "disk": 1,
+    "cpu": 1
+  },
+  "workerThreadsByRound": [
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4
+  ],
+  "remainingRequests": 0,
+  "remainingGroups": 0,
+  "perRound": {
+    "upload": {
+      "finish": {
+        "peak": 2,
+        "queued": 3,
+        "completed": 5,
+        "checks": 25
+      },
+      "failure": {
+        "peak": 2,
+        "queued": 3,
+        "completed": 4,
+        "checks": 25
+      },
+      "cancel_wait": {
+        "peak": 2,
+        "queued": 3,
+        "completed": 4,
+        "checks": 25
+      },
+      "cancel_running": {
+        "peak": 2,
+        "queued": 3,
+        "completed": 4,
+        "checks": 25
+      }
+    },
+    "disk": {
+      "finish": {
+        "peak": 1,
+        "queued": 3,
+        "completed": 4,
+        "checks": 25
+      },
+      "failure": {
+        "peak": 1,
+        "queued": 3,
+        "completed": 3,
+        "checks": 25
+      },
+      "cancel_wait": {
+        "peak": 1,
+        "queued": 3,
+        "completed": 3,
+        "checks": 25
+      },
+      "cancel_running": {
+        "peak": 1,
+        "queued": 3,
+        "completed": 3,
+        "checks": 25
+      }
+    },
+    "cpu": {
+      "finish": {
+        "peak": 1,
+        "queued": 3,
+        "completed": 4,
+        "checks": 25
+      },
+      "failure": {
+        "peak": 1,
+        "queued": 3,
+        "completed": 3,
+        "checks": 25
+      },
+      "cancel_wait": {
+        "peak": 1,
+        "queued": 3,
+        "completed": 3,
+        "checks": 25
+      },
+      "cancel_running": {
+        "peak": 1,
+        "queued": 3,
+        "completed": 3,
+        "checks": 25
+      }
+    }
+  }
+}

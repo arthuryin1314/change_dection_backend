@@ -1,0 +1,22 @@
+{
+  "ascii85_implementation": "reportlab.lib.rl_accel",
+  "before": {
+    "ascii85": 1,
+    "pdf_seconds": 5.963332300000275,
+    "pdf_bytes": 25324288,
+    "embedded_images": 3,
+    "loop_delay_ms_samples": 178,
+    "loop_delay_ms_p95": 56.999999999789,
+    "loop_delay_ms_max": 182.99999999999272
+  },
+  "after": {
+    "ascii85": 0,
+    "pdf_seconds": 0.4520297999997638,
+    "pdf_bytes": 20259982,
+    "embedded_images": 3,
+    "loop_delay_ms_samples": 30,
+    "loop_delay_ms_p95": 25.99999999983993,
+    "loop_delay_ms_max": 27.000000000043656
+  },
+  "identical_decoded_pixels": true
+}
