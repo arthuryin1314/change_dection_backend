@@ -22,7 +22,7 @@ from utils.security.passwords import get_password_hash, pwd_context, verify_pass
 
 def test_login_allows_other_async_work_while_password_verification_is_running(monkeypatch):
     password = "current9"
-    user = User(id=7, password=get_password_hash(password), token_version=0)
+    user = User(id=7, password=get_password_hash(password), phone_binding_version=1, token_version=0)
     db = AsyncMock(spec=AsyncSession)
     monkeypatch.setattr(users, "get_user_by_telNum", AsyncMock(return_value=user))
     monkeypatch.setattr(users, "get_user_by_id", AsyncMock(return_value=user))

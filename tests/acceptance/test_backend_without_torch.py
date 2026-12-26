@@ -67,12 +67,13 @@ def test_login_works_with_the_clean_environment_dependencies(monkeypatch):
     from main import app
     from config.db_config import get_db
     from crud.accounts import users
+    from models.users import User
     from utils.security import jwt_utils
 
-    user = SimpleNamespace(
+    user = User(
         id=7, username="environment-test", phone="13800000000",
         password=bcrypt.hashpw(b"ticket54-password", bcrypt.gensalt()).decode("ascii"),
-        is_admin=False, phone_verified_at=None, token_version=3,
+        is_admin=False, phone_verified_at=None, phone_binding_version=1, token_version=3,
     )
 
     async def database():
