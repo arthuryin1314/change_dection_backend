@@ -427,6 +427,18 @@
       },
       "connectionsHeldOverQueue": [],
       "connectionsCheckedOutAtStop": 0,
+      "renderByAccount": {
+        "u001": {
+          "requestsReceived": 6,
+          "rendersStarted": 6,
+          "rendersSucceeded": 6
+        },
+        "u002": {
+          "requestsReceived": 70,
+          "rendersStarted": 70,
+          "rendersSucceeded": 70
+        }
+      },
       "resourcesByPhase": {
         "idle": {
           "loopDelayMs": {
@@ -443,7 +455,22 @@
             "fullyInPhase": 49,
             "flags": [
               "host_cpu"
-            ]
+            ],
+            "firstDetectedEpochMs": {
+              "host_cpu": 1798257024337.7231
+            }
+          },
+          "renderByAccount": {
+            "u001": {
+              "requestsReceived": 0,
+              "rendersStarted": 0,
+              "rendersSucceeded": 0
+            },
+            "u002": {
+              "requestsReceived": 12,
+              "rendersStarted": 12,
+              "rendersSucceeded": 12
+            }
           },
           "samples": 41,
           "memoryPeakBackendRssBytes": 415997952,
@@ -480,7 +507,22 @@
             "fullyInPhase": 187,
             "flags": [
               "host_cpu"
-            ]
+            ],
+            "firstDetectedEpochMs": {
+              "host_cpu": 1798257035761.0195
+            }
+          },
+          "renderByAccount": {
+            "u001": {
+              "requestsReceived": 4,
+              "rendersStarted": 4,
+              "rendersSucceeded": 6
+            },
+            "u002": {
+              "requestsReceived": 28,
+              "rendersStarted": 30,
+              "rendersSucceeded": 27
+            }
           },
           "samples": 153,
           "memoryPeakBackendRssBytes": 1037844480,
@@ -518,7 +560,23 @@
             "flags": [
               "host_cpu",
               "process_cpu"
-            ]
+            ],
+            "firstDetectedEpochMs": {
+              "process_cpu": 1798257087258.2986,
+              "host_cpu": 1798257087258.2986
+            }
+          },
+          "renderByAccount": {
+            "u001": {
+              "requestsReceived": 0,
+              "rendersStarted": 0,
+              "rendersSucceeded": 0
+            },
+            "u002": {
+              "requestsReceived": 8,
+              "rendersStarted": 8,
+              "rendersSucceeded": 8
+            }
           },
           "samples": 28,
           "memoryPeakBackendRssBytes": 494096384,
@@ -553,7 +611,20 @@
           "gpuSamples": 8,
           "driverSaturation": {
             "fullyInPhase": 36,
-            "flags": []
+            "flags": [],
+            "firstDetectedEpochMs": {}
+          },
+          "renderByAccount": {
+            "u001": {
+              "requestsReceived": 0,
+              "rendersStarted": 0,
+              "rendersSucceeded": 0
+            },
+            "u002": {
+              "requestsReceived": 0,
+              "rendersStarted": 0,
+              "rendersSucceeded": 2
+            }
           },
           "samples": 34,
           "memoryPeakBackendRssBytes": 494051328,
@@ -1584,6 +1655,18 @@
       },
       "connectionsHeldOverQueue": [],
       "connectionsCheckedOutAtStop": 0,
+      "renderByAccount": {
+        "u001": {
+          "requestsReceived": 6,
+          "rendersStarted": 6,
+          "rendersSucceeded": 6
+        },
+        "u002": {
+          "requestsReceived": 76,
+          "rendersStarted": 76,
+          "rendersSucceeded": 76
+        }
+      },
       "resourcesByPhase": {
         "idle": {
           "loopDelayMs": {
@@ -1600,7 +1683,22 @@
             "fullyInPhase": 48,
             "flags": [
               "host_cpu"
-            ]
+            ],
+            "firstDetectedEpochMs": {
+              "host_cpu": 1798257169260.181
+            }
+          },
+          "renderByAccount": {
+            "u001": {
+              "requestsReceived": 0,
+              "rendersStarted": 0,
+              "rendersSucceeded": 0
+            },
+            "u002": {
+              "requestsReceived": 12,
+              "rendersStarted": 12,
+              "rendersSucceeded": 12
+            }
           },
           "samples": 39,
           "memoryPeakBackendRssBytes": 409288704,
@@ -1637,7 +1735,22 @@
             "fullyInPhase": 124,
             "flags": [
               "host_cpu"
-            ]
+            ],
+            "firstDetectedEpochMs": {
+              "host_cpu": 1798257180553.7078
+            }
+          },
+          "renderByAccount": {
+            "u001": {
+              "requestsReceived": 4,
+              "rendersStarted": 6,
+              "rendersSucceeded": 6
+            },
+            "u002": {
+              "requestsReceived": 28,
+              "rendersStarted": 27,
+              "rendersSucceeded": 27
+            }
           },
           "samples": 98,
           "memoryPeakBackendRssBytes": 628342784,
@@ -1675,7 +1788,23 @@
             "flags": [
               "host_cpu",
               "process_cpu"
-            ]
+            ],
+            "firstDetectedEpochMs": {
+              "host_cpu": 1798257218958.3633,
+              "process_cpu": 1798257220143.1875
+            }
+          },
+          "renderByAccount": {
+            "u001": {
+              "requestsReceived": 0,
+              "rendersStarted": 0,
+              "rendersSucceeded": 0
+            },
+            "u002": {
+              "requestsReceived": 8,
+              "rendersStarted": 8,
+              "rendersSucceeded": 7
+            }
           },
           "samples": 26,
           "memoryPeakBackendRssBytes": 440725504,
@@ -1712,7 +1841,22 @@
             "fullyInPhase": 23,
             "flags": [
               "host_cpu"
-            ]
+            ],
+            "firstDetectedEpochMs": {
+              "host_cpu": 1798257226485.369
+            }
+          },
+          "renderByAccount": {
+            "u001": {
+              "requestsReceived": 0,
+              "rendersStarted": 0,
+              "rendersSucceeded": 0
+            },
+            "u002": {
+              "requestsReceived": 6,
+              "rendersStarted": 6,
+              "rendersSucceeded": 6
+            }
           },
           "samples": 16,
           "memoryPeakBackendRssBytes": 419545088,
@@ -1749,7 +1893,22 @@
             "fullyInPhase": 23,
             "flags": [
               "host_cpu"
-            ]
+            ],
+            "firstDetectedEpochMs": {
+              "host_cpu": 1798257222010.2107
+            }
+          },
+          "renderByAccount": {
+            "u001": {
+              "requestsReceived": 0,
+              "rendersStarted": 0,
+              "rendersSucceeded": 0
+            },
+            "u002": {
+              "requestsReceived": 6,
+              "rendersStarted": 7,
+              "rendersSucceeded": 6
+            }
           },
           "samples": 22,
           "memoryPeakBackendRssBytes": 440725504,
@@ -1786,7 +1945,22 @@
             "fullyInPhase": 30,
             "flags": [
               "host_cpu"
-            ]
+            ],
+            "firstDetectedEpochMs": {
+              "host_cpu": 1798257183206.9126
+            }
+          },
+          "renderByAccount": {
+            "u001": {
+              "requestsReceived": 2,
+              "rendersStarted": 3,
+              "rendersSucceeded": 3
+            },
+            "u002": {
+              "requestsReceived": 6,
+              "rendersStarted": 5,
+              "rendersSucceeded": 5
+            }
           },
           "samples": 24,
           "memoryPeakBackendRssBytes": 533311488,
@@ -1809,7 +1983,1354 @@
           }
         }
       }
+    },
+    "after-04": {
+      "windows": {
+        "idle": [
+          [
+            1798257686199,
+            1798257696201
+          ]
+        ],
+        "report": [
+          [
+            1798257697379.0078,
+            1798257704475.6301
+          ],
+          [
+            1798257704991.1277,
+            1798257711952.1174
+          ],
+          [
+            1798257712537.785,
+            1798257719535.2627
+          ]
+        ],
+        "upload": [
+          [
+            1798257730802.8943,
+            1798257737691.326
+          ]
+        ],
+        "merge": [
+          [
+            1798257737733.0637,
+            1798257741159.5767
+          ]
+        ],
+        "upload-wait": [
+          [
+            1798257730812.4216,
+            1798257730901.241
+          ],
+          [
+            1798257730919.6182,
+            1798257730985.4377
+          ],
+          [
+            1798257731008.9941,
+            1798257731109.3506
+          ],
+          [
+            1798257731123.7422,
+            1798257731125.8103
+          ],
+          [
+            1798257731138.9304,
+            1798257731184.336
+          ],
+          [
+            1798257731197.3574,
+            1798257731222.5327
+          ],
+          [
+            1798257731248.7822,
+            1798257731266.5051
+          ],
+          [
+            1798257731290.9531,
+            1798257731334.2478
+          ],
+          [
+            1798257731347.7976,
+            1798257731356.819
+          ],
+          [
+            1798257731369.3428,
+            1798257731401.0337
+          ],
+          [
+            1798257731413.0483,
+            1798257731413.0483
+          ],
+          [
+            1798257731426.07,
+            1798257731481.282
+          ],
+          [
+            1798257731500.308,
+            1798257731582.379
+          ],
+          [
+            1798257731597.6077,
+            1798257731677.215
+          ],
+          [
+            1798257731689.8398,
+            1798257731702.4153
+          ],
+          [
+            1798257731715.5386,
+            1798257731774.3857
+          ],
+          [
+            1798257731801.6904,
+            1798257731838.6814
+          ],
+          [
+            1798257731851.359,
+            1798257731854.3572
+          ],
+          [
+            1798257731876.8303,
+            1798257731932.6992
+          ],
+          [
+            1798257731954.4368,
+            1798257731958.9495
+          ],
+          [
+            1798257731980.5012,
+            1798257732029.001
+          ],
+          [
+            1798257732055.6345,
+            1798257732068.1545
+          ],
+          [
+            1798257732081.1716,
+            1798257732158.6877
+          ],
+          [
+            1798257732171.2053,
+            1798257732177.218
+          ],
+          [
+            1798257732190.8079,
+            1798257732258.9314
+          ],
+          [
+            1798257732275.7224,
+            1798257732298.354
+          ],
+          [
+            1798257732324.746,
+            1798257732392.9526
+          ],
+          [
+            1798257732405.9983,
+            1798257732440.4304
+          ],
+          [
+            1798257732454.9768,
+            1798257732481.923
+          ],
+          [
+            1798257732494.8987,
+            1798257732540.0173
+          ],
+          [
+            1798257732552.2358,
+            1798257732567.5525
+          ],
+          [
+            1798257732588.0798,
+            1798257732622.817
+          ],
+          [
+            1798257732646.2197,
+            1798257732718.092
+          ],
+          [
+            1798257732737.132,
+            1798257732746.1416
+          ],
+          [
+            1798257732763.6716,
+            1798257732814.8865
+          ],
+          [
+            1798257732842.4692,
+            1798257732893.8618
+          ],
+          [
+            1798257732918.0308,
+            1798257733016.1826
+          ],
+          [
+            1798257733034.9087,
+            1798257733085.2932
+          ],
+          [
+            1798257733107.8398,
+            1798257733210.7437
+          ],
+          [
+            1798257733223.653,
+            1798257733227.1626
+          ],
+          [
+            1798257733239.947,
+            1798257733293.9043
+          ],
+          [
+            1798257733303.9224,
+            1798257733312.029
+          ],
+          [
+            1798257733330.1758,
+            1798257733360.722
+          ],
+          [
+            1798257733377.2515,
+            1798257733380.769
+          ],
+          [
+            1798257733392.3015,
+            1798257733445.2722
+          ],
+          [
+            1798257733471.9084,
+            1798257733554.2336
+          ],
+          [
+            1798257733574.4365,
+            1798257733583.2605
+          ],
+          [
+            1798257733599.637,
+            1798257733655.371
+          ],
+          [
+            1798257733669.9065,
+            1798257733702.9595
+          ],
+          [
+            1798257733715.9875,
+            1798257733729.3723
+          ],
+          [
+            1798257733752.0186,
+            1798257733820.8467
+          ],
+          [
+            1798257733837.6226,
+            1798257733870.4604
+          ],
+          [
+            1798257733883.4863,
+            1798257733920.6228
+          ],
+          [
+            1798257733935.8772,
+            1798257733955.3645
+          ],
+          [
+            1798257733982.018,
+            1798257734045.6274
+          ],
+          [
+            1798257734060.2551,
+            1798257734064.8965
+          ],
+          [
+            1798257734079.3633,
+            1798257734131.568
+          ],
+          [
+            1798257734153.6829,
+            1798257734263.274
+          ],
+          [
+            1798257734277.1804,
+            1798257734393.901
+          ],
+          [
+            1798257734413.4702,
+            1798257734480.9492
+          ],
+          [
+            1798257734495.969,
+            1798257734612.7764
+          ],
+          [
+            1798257734625.4739,
+            1798257734631.9824
+          ],
+          [
+            1798257734645.0137,
+            1798257734681.1013
+          ],
+          [
+            1798257734703.647,
+            1798257734744.3118
+          ],
+          [
+            1798257734769.8706,
+            1798257734829.553
+          ],
+          [
+            1798257734846.9348,
+            1798257734909.4624
+          ],
+          [
+            1798257734935.6091,
+            1798257734979.743
+          ],
+          [
+            1798257735016.1292,
+            1798257735080.1526
+          ],
+          [
+            1798257735095.039,
+            1798257735107.0862
+          ],
+          [
+            1798257735124.8823,
+            1798257735188.8474
+          ],
+          [
+            1798257735205.0227,
+            1798257735417.9272
+          ],
+          [
+            1798257735440.2131,
+            1798257735504.7627
+          ],
+          [
+            1798257735526.758,
+            1798257735584.0366
+          ],
+          [
+            1798257735603.5776,
+            1798257735641.1768
+          ],
+          [
+            1798257735662.4111,
+            1798257735673.9304
+          ],
+          [
+            1798257735690.6626,
+            1798257735755.5825
+          ],
+          [
+            1798257735773.8845,
+            1798257735874.2544
+          ],
+          [
+            1798257735894.7068,
+            1798257735908.7375
+          ],
+          [
+            1798257735922.7656,
+            1798257735973.6848
+          ],
+          [
+            1798257736018.2747,
+            1798257736069.5447
+          ],
+          [
+            1798257736085.591,
+            1798257736111.157
+          ],
+          [
+            1798257736125.0505,
+            1798257736153.6157
+          ],
+          [
+            1798257736168.2827,
+            1798257736191.928
+          ],
+          [
+            1798257736204.954,
+            1798257736231.665
+          ],
+          [
+            1798257736248.8472,
+            1798257736290.1548
+          ],
+          [
+            1798257736305.7751,
+            1798257736335.7505
+          ],
+          [
+            1798257736354.0154,
+            1798257736360.0276
+          ],
+          [
+            1798257736376.0947,
+            1798257736407.13
+          ],
+          [
+            1798257736420.2253,
+            1798257736439.3494
+          ],
+          [
+            1798257736452.37,
+            1798257736511.4802
+          ],
+          [
+            1798257736523.5037,
+            1798257736526.0125
+          ],
+          [
+            1798257736538.6243,
+            1798257736595.1355
+          ],
+          [
+            1798257736611.6675,
+            1798257736673.8552
+          ],
+          [
+            1798257736688.8438,
+            1798257736697.7354
+          ],
+          [
+            1798257736718.9631,
+            1798257736804.2139
+          ],
+          [
+            1798257736818.609,
+            1798257736819.8235
+          ],
+          [
+            1798257736832.8074,
+            1798257736888.0574
+          ],
+          [
+            1798257736918.0293,
+            1798257736969.9922
+          ],
+          [
+            1798257736983.006,
+            1798257736995.5186
+          ],
+          [
+            1798257737011.0625,
+            1798257737053.727
+          ],
+          [
+            1798257737066.238,
+            1798257737108.7744
+          ],
+          [
+            1798257737122.0046,
+            1798257737149.4006
+          ],
+          [
+            1798257737163.7603,
+            1798257737224.9246
+          ],
+          [
+            1798257737245.4758,
+            1798257737309.2795
+          ],
+          [
+            1798257737327.3926,
+            1798257737399.7227
+          ],
+          [
+            1798257737423.5742,
+            1798257737495.5457
+          ],
+          [
+            1798257737522.2346,
+            1798257737598.9817
+          ]
+        ],
+        "cpu-wait": [
+          [
+            1798257699150.4724,
+            1798257702494.4485
+          ],
+          [
+            1798257702500.4768,
+            1798257704477.1338
+          ]
+        ]
+      },
+      "queries": {
+        "history": {
+          "idle": {
+            "samples": 50,
+            "failures": 0,
+            "overLimit": 0,
+            "medianMs": 17.0,
+            "p95Ms": 28,
+            "maxMs": 54,
+            "p95DeltaMs": 0,
+            "passed": true
+          },
+          "report": {
+            "samples": 101,
+            "failures": 0,
+            "overLimit": 0,
+            "medianMs": 20,
+            "p95Ms": 50,
+            "maxMs": 145,
+            "p95DeltaMs": 22,
+            "passed": true
+          },
+          "upload": {
+            "samples": 32,
+            "failures": 0,
+            "overLimit": 0,
+            "medianMs": 27.5,
+            "p95Ms": 44,
+            "maxMs": 190,
+            "p95DeltaMs": 16,
+            "passed": true
+          },
+          "merge": {
+            "samples": 17,
+            "failures": 0,
+            "overLimit": 0,
+            "medianMs": 19,
+            "p95Ms": 39,
+            "maxMs": 39,
+            "p95DeltaMs": 11,
+            "passed": true
+          },
+          "upload-wait": {
+            "samples": 18,
+            "failures": 0,
+            "overLimit": 0,
+            "medianMs": 26.0,
+            "p95Ms": 35,
+            "maxMs": 35,
+            "p95DeltaMs": 7,
+            "passed": true
+          },
+          "cpu-wait": {
+            "samples": 25,
+            "failures": 0,
+            "overLimit": 0,
+            "medianMs": 22,
+            "p95Ms": 50,
+            "maxMs": 73,
+            "p95DeltaMs": 22,
+            "passed": true
+          }
+        },
+        "progress": {
+          "idle": {
+            "samples": 50,
+            "failures": 0,
+            "overLimit": 0,
+            "medianMs": 18.0,
+            "p95Ms": 33,
+            "maxMs": 54,
+            "p95DeltaMs": 0,
+            "passed": true
+          },
+          "report": {
+            "samples": 101,
+            "failures": 0,
+            "overLimit": 0,
+            "medianMs": 21,
+            "p95Ms": 55,
+            "maxMs": 149,
+            "p95DeltaMs": 22,
+            "passed": true
+          },
+          "upload": {
+            "samples": 32,
+            "failures": 0,
+            "overLimit": 0,
+            "medianMs": 28.5,
+            "p95Ms": 46,
+            "maxMs": 209,
+            "p95DeltaMs": 13,
+            "passed": true
+          },
+          "merge": {
+            "samples": 17,
+            "failures": 0,
+            "overLimit": 0,
+            "medianMs": 20,
+            "p95Ms": 41,
+            "maxMs": 41,
+            "p95DeltaMs": 8,
+            "passed": true
+          },
+          "upload-wait": {
+            "samples": 20,
+            "failures": 0,
+            "overLimit": 0,
+            "medianMs": 27.0,
+            "p95Ms": 36,
+            "maxMs": 209,
+            "p95DeltaMs": 3,
+            "passed": true
+          },
+          "cpu-wait": {
+            "samples": 25,
+            "failures": 0,
+            "overLimit": 0,
+            "medianMs": 24,
+            "p95Ms": 55,
+            "maxMs": 76,
+            "p95DeltaMs": 22,
+            "passed": true
+          }
+        },
+        "history-page": {
+          "idle": {
+            "samples": 8,
+            "failures": 0,
+            "overLimit": 0,
+            "medianMs": 254.75,
+            "p95Ms": 295.2998046875,
+            "maxMs": 295.2998046875,
+            "p95DeltaMs": 0.0,
+            "passed": true
+          },
+          "report": {
+            "samples": 15,
+            "failures": 0,
+            "overLimit": 0,
+            "medianMs": 270.199951171875,
+            "p95Ms": 380.89990234375,
+            "maxMs": 380.89990234375,
+            "p95DeltaMs": 85.60009765625,
+            "passed": true
+          },
+          "upload": {
+            "samples": 4,
+            "failures": 0,
+            "overLimit": 0,
+            "medianMs": 464.599853515625,
+            "p95Ms": 564,
+            "maxMs": 564,
+            "p95DeltaMs": 268.7001953125,
+            "passed": false
+          },
+          "merge": {
+            "samples": 2,
+            "failures": 0,
+            "overLimit": 0,
+            "medianMs": 324.5499267578125,
+            "p95Ms": 373.39990234375,
+            "maxMs": 373.39990234375,
+            "p95DeltaMs": 78.10009765625,
+            "passed": true
+          },
+          "upload-wait": {
+            "samples": 3,
+            "failures": 0,
+            "overLimit": 0,
+            "medianMs": 510.099853515625,
+            "p95Ms": 564,
+            "maxMs": 564,
+            "p95DeltaMs": 268.7001953125,
+            "passed": false
+          },
+          "cpu-wait": {
+            "samples": 4,
+            "failures": 0,
+            "overLimit": 0,
+            "medianMs": 260.050048828125,
+            "p95Ms": 380.89990234375,
+            "maxMs": 380.89990234375,
+            "p95DeltaMs": 85.60009765625,
+            "passed": true
+          }
+        },
+        "progress-page": {
+          "idle": {
+            "samples": 5,
+            "failures": 0,
+            "overLimit": 0,
+            "medianMs": 28.4169921875,
+            "p95Ms": 33.117919921875,
+            "maxMs": 33.117919921875,
+            "p95DeltaMs": 0.0,
+            "passed": true
+          },
+          "report": {
+            "samples": 10,
+            "failures": 0,
+            "overLimit": 0,
+            "medianMs": 33.4168701171875,
+            "p95Ms": 47.921875,
+            "maxMs": 47.921875,
+            "p95DeltaMs": 14.803955078125,
+            "passed": true
+          },
+          "upload": {
+            "samples": 3,
+            "failures": 0,
+            "overLimit": 0,
+            "medianMs": 48.468994140625,
+            "p95Ms": 103.300048828125,
+            "maxMs": 103.300048828125,
+            "p95DeltaMs": 70.18212890625,
+            "passed": true
+          },
+          "merge": {
+            "samples": 2,
+            "failures": 0,
+            "overLimit": 0,
+            "medianMs": 28.1875,
+            "p95Ms": 28.444091796875,
+            "maxMs": 28.444091796875,
+            "p95DeltaMs": -4.673828125,
+            "passed": true
+          },
+          "upload-wait": {
+            "samples": 2,
+            "failures": 0,
+            "overLimit": 0,
+            "medianMs": 40.31298828125,
+            "p95Ms": 48.468994140625,
+            "maxMs": 48.468994140625,
+            "p95DeltaMs": 15.35107421875,
+            "passed": true
+          },
+          "cpu-wait": {
+            "samples": 3,
+            "failures": 0,
+            "overLimit": 0,
+            "medianMs": 38.001953125,
+            "p95Ms": 43.375,
+            "maxMs": 43.375,
+            "p95DeltaMs": 10.257080078125,
+            "passed": true
+          }
+        },
+        "map": {
+          "idle": {
+            "samples": 8,
+            "failures": 0,
+            "overLimit": 0,
+            "medianMs": 913.9000244140625,
+            "p95Ms": 942.699951171875,
+            "maxMs": 942.699951171875,
+            "p95DeltaMs": 0.0,
+            "passed": true
+          },
+          "report": {
+            "samples": 15,
+            "failures": 0,
+            "overLimit": 0,
+            "medianMs": 961.400146484375,
+            "p95Ms": 1052.699951171875,
+            "maxMs": 1052.699951171875,
+            "p95DeltaMs": 110.0,
+            "passed": true
+          },
+          "upload": {
+            "samples": 3,
+            "failures": 0,
+            "overLimit": 0,
+            "medianMs": 1076.10009765625,
+            "p95Ms": 1317.5,
+            "maxMs": 1317.5,
+            "p95DeltaMs": 374.800048828125,
+            "passed": false
+          },
+          "merge": {
+            "samples": 2,
+            "failures": 0,
+            "overLimit": 0,
+            "medianMs": 1007.099853515625,
+            "p95Ms": 1011.39990234375,
+            "maxMs": 1011.39990234375,
+            "p95DeltaMs": 68.699951171875,
+            "passed": true
+          },
+          "upload-wait": {
+            "samples": 3,
+            "failures": 0,
+            "overLimit": 0,
+            "medianMs": 1076.10009765625,
+            "p95Ms": 1317.5,
+            "maxMs": 1317.5,
+            "p95DeltaMs": 374.800048828125,
+            "passed": false
+          },
+          "cpu-wait": {
+            "samples": 4,
+            "failures": 0,
+            "overLimit": 0,
+            "medianMs": 932.14990234375,
+            "p95Ms": 1052.699951171875,
+            "maxMs": 1052.699951171875,
+            "p95DeltaMs": 110.0,
+            "passed": true
+          }
+        }
+      },
+      "downloads": {
+        "reopened.pdf": {
+          "bytes": 13454823,
+          "pages": 6,
+          "status": "passed"
+        },
+        "history-retry.pdf": {
+          "bytes": 13454823,
+          "pages": 6,
+          "status": "passed"
+        }
+      },
+      "limits": {
+        "upload": 2,
+        "disk": 1,
+        "cpu": 1
+      },
+      "slots": {
+        "upload": {
+          "requested": 138,
+          "queued": 107,
+          "cancelledBeforeAcquisition": 0,
+          "peakRunning": 2,
+          "requestsAtEnd": 0,
+          "runningAtEnd": 0,
+          "maxWaitMs": 212.904541015625
+        },
+        "disk": {
+          "requested": 1,
+          "queued": 0,
+          "cancelledBeforeAcquisition": 0,
+          "peakRunning": 1,
+          "requestsAtEnd": 0,
+          "runningAtEnd": 0,
+          "maxWaitMs": null
+        },
+        "cpu": {
+          "requested": 4,
+          "queued": 2,
+          "cancelledBeforeAcquisition": 1,
+          "peakRunning": 1,
+          "requestsAtEnd": 0,
+          "runningAtEnd": 0,
+          "maxWaitMs": 3343.97607421875
+        }
+      },
+      "inputs": [
+        {
+          "name": "2024_cut.tif",
+          "bytes": 1445073721,
+          "sha256": "f9c9e1c14fba564418be5b69d30a8f6ae124076aa15467eb4079b4caf120c0cc"
+        },
+        {
+          "name": "2025_cut.tif",
+          "bytes": 2261866770,
+          "sha256": "b8782ac548e55076bb693f0b219b8811f091de5d28321dc834706c57e049cb31"
+        }
+      ],
+      "merged": [
+        {
+          "sha256": "f9c9e1c14fba564418be5b69d30a8f6ae124076aa15467eb4079b4caf120c0cc",
+          "bytes": 1445073721
+        }
+      ],
+      "frontendDistIndexSha256": "0bf0e1daf5f36728314ea4987f4bdcfb827f35aa38a4a3a8e4a235ea06d391ad",
+      "versions": {
+        "backend_revision": "004812b13d64a6236d23992571f4efca9d2a48e4",
+        "frontend_revision": "cf9fa373f0e186967579b14daaf403e8c998a88c"
+      },
+      "leftoverWriteTemps": 0,
+      "browser": "159.0.8154.113",
+      "driverSha256": "f5d751e5feffd524c9e8d51d2f4b842859cdf36b696d420fd2c8b2fb30df5b39",
+      "browserFailures": [],
+      "verifiedOperations": [
+        {
+          "step": "login",
+          "account": "u001",
+          "clock": {
+            "browserSentEpochMs": 1798257678749.2,
+            "browserReceivedEpochMs": 1798257678751.2,
+            "runId": "3305b71b9160437981798baa7b4d9f2c",
+            "detailedTiming": true,
+            "serverReceivedEpochMs": 1798257678750.1875,
+            "serverSentEpochMs": 1798257678750.1875,
+            "serverMonotonicNs": 4179684481500,
+            "lowerOffsetMs": -1.012,
+            "upperOffsetMs": 0.988,
+            "offsetMs": -0.01200000000000001,
+            "uncertaintyMs": 1
+          }
+        },
+        {
+          "step": "login",
+          "account": "u002",
+          "clock": {
+            "browserSentEpochMs": 1798257679690.2,
+            "browserReceivedEpochMs": 1798257679692.1,
+            "runId": "3305b71b9160437981798baa7b4d9f2c",
+            "detailedTiming": true,
+            "serverReceivedEpochMs": 1798257679691.4797,
+            "serverSentEpochMs": 1798257679691.4797,
+            "serverMonotonicNs": 4180625489600,
+            "lowerOffsetMs": -0.62,
+            "upperOffsetMs": 1.28,
+            "offsetMs": 0.33,
+            "uncertaintyMs": 0.95
+          }
+        },
+        {
+          "step": "login",
+          "account": "u002",
+          "clock": {
+            "browserSentEpochMs": 1798257680400.3,
+            "browserReceivedEpochMs": 1798257680401.5,
+            "runId": "3305b71b9160437981798baa7b4d9f2c",
+            "detailedTiming": true,
+            "serverReceivedEpochMs": 1798257680400.3284,
+            "serverSentEpochMs": 1798257680400.3284,
+            "serverMonotonicNs": 4181334880000,
+            "lowerOffsetMs": -1.172,
+            "upperOffsetMs": 0.028,
+            "offsetMs": -0.572,
+            "uncertaintyMs": 0.6
+          }
+        },
+        {
+          "step": "progress-open",
+          "text": "正在处理两期分类结果…任务已受理，可离开本页，完成后可在“变化历史”查看结果。"
+        },
+        {
+          "step": "report-open",
+          "clicked": 1798257696755.4,
+          "opened": 1798257696786,
+          "closed": 1798257699085.7
+        },
+        {
+          "step": "report-second-tab",
+          "clicked": 1798257696886.2,
+          "opened": 1798257696910,
+          "navigated": 1798257702420
+        },
+        {
+          "step": "report-reopened",
+          "clicked": 1798257702409.3,
+          "opened": 1798257702420,
+          "bytes": 13454823,
+          "finished": 1798257714414
+        },
+        {
+          "step": "report-from-history-after-navigation",
+          "clicked": 1798257703400.7998,
+          "opened": 1798257703426,
+          "bytes": 13454823,
+          "finished": 1798257719822
+        },
+        {
+          "step": "upload-visible-in-catalog",
+          "finished": 1798257742020,
+          "status": 200
+        }
+      ],
+      "receipts": {
+        "chunksSucceeded": 138,
+        "chunksFailed": 0,
+        "published": 1,
+        "reportLayoutMs": {
+          "samples": 3,
+          "p95": 1629.124,
+          "max": 1629.124
+        }
+      },
+      "browserQueueText": [
+        {
+          "at": 1798257699465,
+          "text": "正在等待服务器空闲以生成 PDF 报告。资源空出后会自动继续。请留在本页接收报告。如果离开，可到“变化检测历史”找到这条结果，重新打开 PDF 预览。",
+          "page": "/changeDetection/change-history?mode=classification&resultId=1"
+        },
+        {
+          "at": 1798257702852,
+          "text": "正在等待服务器空闲以生成 PDF 报告。资源空出后会自动继续。请留在本页接收报告。如果离开，可到“变化检测历史”找到这条结果，重新打开 PDF 预览。",
+          "page": "/changeDetection/change-history?mode=classification&resultId=1"
+        },
+        {
+          "at": 1798257731218,
+          "text": "服务器正忙，有影像分片在排队。轮到后会自动上传，请暂时留在本页。",
+          "page": "/database"
+        },
+        {
+          "at": 1798257732477,
+          "text": "服务器正忙，有影像分片在排队。轮到后会自动上传，请暂时留在本页。",
+          "page": "/database"
+        },
+        {
+          "at": 1798257735908,
+          "text": "服务器正忙，有影像分片在排队。轮到后会自动上传，请暂时留在本页。",
+          "page": "/database"
+        },
+        {
+          "at": 1798257737168,
+          "text": "服务器正忙，有影像分片在排队。轮到后会自动上传，请暂时留在本页。",
+          "page": "/database"
+        }
+      ],
+      "driverResources": {
+        "complete": true,
+        "saturated": true,
+        "flags": [
+          "host_cpu",
+          "process_cpu"
+        ]
+      },
+      "maxSustainedCpuMsAt95Percent": {
+        "host": 20334.349,
+        "backendCpuOfOneCore": 6504.216
+      },
+      "connectionsHeldMs": {
+        "report": {
+          "samples": 7,
+          "p95": 14.52,
+          "max": 14.52
+        },
+        "chunk": {
+          "samples": 138,
+          "p95": 6.505,
+          "max": 11.231
+        },
+        "merge": {
+          "samples": 3,
+          "p95": 4204.535,
+          "max": 4204.535
+        },
+        "reader": {
+          "samples": 1210,
+          "p95": 27.458,
+          "max": 184.582
+        }
+      },
+      "connectionsHeldOverQueue": [],
+      "connectionsCheckedOutAtStop": 0,
+      "renderByAccount": {
+        "u001": {
+          "requestsReceived": 0,
+          "rendersStarted": 0,
+          "rendersSucceeded": 0
+        },
+        "u002": {
+          "requestsReceived": 42,
+          "rendersStarted": 42,
+          "rendersSucceeded": 42
+        }
+      },
+      "resourcesByPhase": {
+        "idle": {
+          "loopDelayMs": {
+            "samples": 183,
+            "p95": 21.64,
+            "max": 30.246
+          },
+          "loopSamplesRecordedAfterPhase": 0,
+          "sqlConnectionsPeakCheckedOut": 3,
+          "serverPythonThreadsPeak": 5,
+          "gpuPeakMiB": 2302,
+          "gpuSamples": 10,
+          "driverSaturation": {
+            "fullyInPhase": 49,
+            "flags": [],
+            "firstDetectedEpochMs": {}
+          },
+          "renderByAccount": {
+            "u001": {
+              "requestsReceived": 0,
+              "rendersStarted": 0,
+              "rendersSucceeded": 0
+            },
+            "u002": {
+              "requestsReceived": 8,
+              "rendersStarted": 8,
+              "rendersSucceeded": 7
+            }
+          },
+          "samples": 44,
+          "memoryPeakBackendRssBytes": 394788864,
+          "hostMinAvailableBytes": 19732443136,
+          "hostCpuMaxPercent": 100.0,
+          "backendCpuMaxPercentOfOneCore": 685.9,
+          "hostDiskDeltaReadBytes": 9435136,
+          "hostDiskDeltaWrittenBytes": 56435712,
+          "serverHttpMs": {
+            "history": {
+              "samples": 58,
+              "p95": 19.829,
+              "max": 46.943
+            },
+            "progress": {
+              "samples": 55,
+              "p95": 22.047,
+              "max": 46.905
+            }
+          }
+        },
+        "report": {
+          "loopDelayMs": {
+            "samples": 389,
+            "p95": 20.278,
+            "max": 93.789
+          },
+          "loopSamplesRecordedAfterPhase": 1,
+          "sqlConnectionsPeakCheckedOut": 3,
+          "serverPythonThreadsPeak": 6,
+          "gpuPeakMiB": 3012,
+          "gpuSamples": 21,
+          "driverSaturation": {
+            "fullyInPhase": 101,
+            "flags": [
+              "host_cpu"
+            ],
+            "firstDetectedEpochMs": {
+              "host_cpu": 1798257700509.0398
+            }
+          },
+          "renderByAccount": {
+            "u001": {
+              "requestsReceived": 0,
+              "rendersStarted": 0,
+              "rendersSucceeded": 0
+            },
+            "u002": {
+              "requestsReceived": 15,
+              "rendersStarted": 15,
+              "rendersSucceeded": 15
+            }
+          },
+          "samples": 88,
+          "memoryPeakBackendRssBytes": 849145856,
+          "hostMinAvailableBytes": 18546049024,
+          "hostCpuMaxPercent": 100.0,
+          "backendCpuMaxPercentOfOneCore": 809.3,
+          "hostDiskDeltaReadBytes": 232991744,
+          "hostDiskDeltaWrittenBytes": 114878464,
+          "serverHttpMs": {
+            "history": {
+              "samples": 116,
+              "p95": 26.031,
+              "max": 139.393
+            },
+            "progress": {
+              "samples": 111,
+              "p95": 27.114,
+              "max": 143.136
+            }
+          }
+        },
+        "upload": {
+          "loopDelayMs": {
+            "samples": 144,
+            "p95": 5.627,
+            "max": 120.629
+          },
+          "loopSamplesRecordedAfterPhase": 0,
+          "sqlConnectionsPeakCheckedOut": 5,
+          "serverPythonThreadsPeak": 9,
+          "gpuPeakMiB": 2235,
+          "gpuSamples": 7,
+          "driverSaturation": {
+            "fullyInPhase": 33,
+            "flags": [
+              "host_cpu",
+              "process_cpu"
+            ],
+            "firstDetectedEpochMs": {
+              "host_cpu": 1798257732454.4546,
+              "process_cpu": 1798257734089.1611
+            }
+          },
+          "renderByAccount": {
+            "u001": {
+              "requestsReceived": 0,
+              "rendersStarted": 0,
+              "rendersSucceeded": 0
+            },
+            "u002": {
+              "requestsReceived": 3,
+              "rendersStarted": 3,
+              "rendersSucceeded": 4
+            }
+          },
+          "samples": 27,
+          "memoryPeakBackendRssBytes": 512389120,
+          "hostMinAvailableBytes": 17855471616,
+          "hostCpuMaxPercent": 100.0,
+          "backendCpuMaxPercentOfOneCore": 674.5,
+          "hostDiskDeltaReadBytes": 4615168,
+          "hostDiskDeltaWrittenBytes": 295896064,
+          "serverHttpMs": {
+            "history": {
+              "samples": 36,
+              "p95": 42.91,
+              "max": 182.366
+            },
+            "progress": {
+              "samples": 35,
+              "p95": 37.718,
+              "max": 200.166
+            }
+          }
+        },
+        "merge": {
+          "loopDelayMs": {
+            "samples": 65,
+            "p95": 14.072,
+            "max": 23.694
+          },
+          "loopSamplesRecordedAfterPhase": 0,
+          "sqlConnectionsPeakCheckedOut": 4,
+          "serverPythonThreadsPeak": 9,
+          "gpuPeakMiB": 2251,
+          "gpuSamples": 4,
+          "driverSaturation": {
+            "fullyInPhase": 16,
+            "flags": [
+              "host_cpu"
+            ],
+            "firstDetectedEpochMs": {
+              "host_cpu": 1798257738933.08
+            }
+          },
+          "renderByAccount": {
+            "u001": {
+              "requestsReceived": 0,
+              "rendersStarted": 0,
+              "rendersSucceeded": 0
+            },
+            "u002": {
+              "requestsReceived": 3,
+              "rendersStarted": 3,
+              "rendersSucceeded": 2
+            }
+          },
+          "samples": 14,
+          "memoryPeakBackendRssBytes": 412131328,
+          "hostMinAvailableBytes": 17031004160,
+          "hostCpuMaxPercent": 100.0,
+          "backendCpuMaxPercentOfOneCore": 648.4,
+          "hostDiskDeltaReadBytes": 573440,
+          "hostDiskDeltaWrittenBytes": 711905280,
+          "serverHttpMs": {
+            "history": {
+              "samples": 19,
+              "p95": 30.403,
+              "max": 30.403
+            },
+            "progress": {
+              "samples": 19,
+              "p95": 31.855,
+              "max": 31.855
+            }
+          }
+        },
+        "upload-wait": {
+          "loopDelayMs": {
+            "samples": 102,
+            "p95": 6.634,
+            "max": 120.629
+          },
+          "loopSamplesRecordedAfterPhase": 1,
+          "sqlConnectionsPeakCheckedOut": 5,
+          "serverPythonThreadsPeak": 9,
+          "gpuPeakMiB": 2235,
+          "gpuSamples": 6,
+          "driverSaturation": {
+            "fullyInPhase": 14,
+            "flags": [],
+            "firstDetectedEpochMs": {}
+          },
+          "renderByAccount": {
+            "u001": {
+              "requestsReceived": 0,
+              "rendersStarted": 0,
+              "rendersSucceeded": 0
+            },
+            "u002": {
+              "requestsReceived": 2,
+              "rendersStarted": 2,
+              "rendersSucceeded": 2
+            }
+          },
+          "samples": 19,
+          "memoryPeakBackendRssBytes": 512389120,
+          "hostMinAvailableBytes": 17952702464,
+          "hostCpuMaxPercent": 100.0,
+          "backendCpuMaxPercentOfOneCore": 642.0,
+          "hostDiskDeltaReadBytes": 4316160,
+          "hostDiskDeltaWrittenBytes": 295642112,
+          "serverHttpMs": {
+            "history": {
+              "samples": 27,
+              "p95": 42.91,
+              "max": 182.366
+            },
+            "progress": {
+              "samples": 25,
+              "p95": 24.923,
+              "max": 200.166
+            }
+          }
+        },
+        "cpu-wait": {
+          "loopDelayMs": {
+            "samples": 98,
+            "p95": 20.831,
+            "max": 28.09
+          },
+          "loopSamplesRecordedAfterPhase": 1,
+          "sqlConnectionsPeakCheckedOut": 3,
+          "serverPythonThreadsPeak": 6,
+          "gpuPeakMiB": 2310,
+          "gpuSamples": 5,
+          "driverSaturation": {
+            "fullyInPhase": 25,
+            "flags": [
+              "host_cpu"
+            ],
+            "firstDetectedEpochMs": {
+              "host_cpu": 1798257700509.0398
+            }
+          },
+          "renderByAccount": {
+            "u001": {
+              "requestsReceived": 0,
+              "rendersStarted": 0,
+              "rendersSucceeded": 0
+            },
+            "u002": {
+              "requestsReceived": 4,
+              "rendersStarted": 4,
+              "rendersSucceeded": 4
+            }
+          },
+          "samples": 23,
+          "memoryPeakBackendRssBytes": 806653952,
+          "hostMinAvailableBytes": 19069538304,
+          "hostCpuMaxPercent": 100.0,
+          "backendCpuMaxPercentOfOneCore": 809.3,
+          "hostDiskDeltaReadBytes": 90677760,
+          "hostDiskDeltaWrittenBytes": 24498688,
+          "serverHttpMs": {
+            "history": {
+              "samples": 29,
+              "p95": 20.403,
+              "max": 46.284
+            },
+            "progress": {
+              "samples": 28,
+              "p95": 21.603,
+              "max": 43.764
+            }
+          }
+        }
+      }
     }
   },
-  "rawZipSHA256": "d725f4a02297be17f1a5d0ba4db1838a222ce9fa1d28b5fe92fb00bf798f8c82"
+  "rawZipSHA256": "14bd89ef2dfd495febfd91d974d2198125f1457349d49b3d66003757e7df81e1"
 }
