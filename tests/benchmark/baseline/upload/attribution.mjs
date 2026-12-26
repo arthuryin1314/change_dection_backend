@@ -91,21 +91,23 @@ export async function watchBrowserCpu(browserCdp, page, sample) {
 export async function watchUploadProgress(confirm, failures) {
   try {
     await confirm.evaluate(button => {
-      const progress = [...button.closest('[role=dialog]').querySelectorAll('.el-form-item')]
-        .find(item => item.querySelector('.el-form-item__label')?.textContent.trim() === '上传进度')
-      if (!progress) throw new Error('A2_UPLOAD_PROGRESS_UNAVAILABLE')
+      const dialog = button.closest('[role=dialog]')
       const phases = new Map([
-        ['hashingVisibleEpochMs', '计算文件指纹中'], ['uploadingVisibleEpochMs', '分片上传中'], ['mergingVisibleEpochMs', '合并文件中'],
+        ['hashingVisibleEpochMs', /计算文件指纹中|正在检查影像文件/],
+        ['uploadingVisibleEpochMs', /分片上传中|正在上传影像/],
+        ['mergingVisibleEpochMs', /合并文件中|正在保存影像/],
       ])
       const checkpoints = {}
       const observer = new MutationObserver(() => {
+        const status = [...dialog.querySelectorAll('[role=status]')].map(item => item.textContent).join(' ')
+        const progress = status || dialog.querySelector('.el-progress')?.closest('.el-form-item')?.textContent || ''
         for (const [field, text] of phases) {
-          if (progress.textContent.includes(text) && checkpoints[field] === undefined) {
+          if (text.test(progress) && checkpoints[field] === undefined) {
             checkpoints[field] = performance.timeOrigin + performance.now()
           }
         }
       })
-      observer.observe(progress, { subtree: true, childList: true, characterData: true })
+      observer.observe(dialog, { subtree: true, childList: true, characterData: true })
       window.a2UploadProgress = { checkpoints, observer }
     })
   } catch (error) {

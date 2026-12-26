@@ -254,7 +254,7 @@ async function pdf(session, sample, path, { closeAndReopen = false, reader, prog
     }
     await firstRequest
     if (closeAndReopen) {
-      const waiting = dialog.getByText('正在生成 PDF 报告，请稍候…', { exact: true })
+      const waiting = dialog.getByRole('status')
       await waiting.or(exportButton).or(errorNotice).first().waitFor()
       await checkError()
       if (await waiting.isVisible()) sample.waitingVisibleEpochMs = await paintedEpoch(page)
