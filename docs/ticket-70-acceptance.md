@@ -1,5 +1,26 @@
 # #70 集中登录验收记录
 
+## 2026-12-26 GPU 可用性与原生库对照
+
+**保留 bcrypt 4.0.1 和 CPU 验密。** 在当前认证库及所查 NVIDIA 官方接口中，未找到可直接核验现有两种密码记录的受支持 GPU 后端。本轮没有在 GPU 上核验密码，也没有 GPU 验密性能数据。未改动产品代码、依赖、数据库或 #69 的 GPU 分配。#70 的 158 人逐人一秒目标仍未达到。
+
+- 本机 RTX 5060 Ti，显存 16,311 MiB，驱动 621.47，CUDA 工具包 12.8。用与压测相同的 Chrome 159 无界面模式检查默认参数、显式开启 GPU、显式开启 GPU 并指定 D3D11 三种配置。均检测到 NVIDIA D3D11，图形合成、栅格化和 WebGL 已启用。浏览器渲染与服务器密码验证是独立工作。
+- [Passlib 1.7.4 的 bcrypt 后端](https://passlib.readthedocs.io/en/stable/lib/passlib.hash.bcrypt.html)与本机运行时枚举一致。实际选中 pyca/bcrypt。[现行 bcrypt_sha256](https://passlib.readthedocs.io/en/stable/lib/passlib.hash.bcrypt_sha256.html)仍需执行 bcrypt，旧记录也需直接校验 bcrypt。[NVIDIA cuPQC-Hash 的支持清单](https://docs.nvidia.com/cuda/cupqc/libraries/cupqc_hash/cupqc_hash_feature.html)包含 SHA-2，未列出 bcrypt。上一轮单次跟踪里 bcrypt 原生调用之外总计约 0.37 ms。只加速其中的摘要步骤无法补上约 0.6 秒的整批差距。
+- [#69 资源约束](ticket-69-acceptance.md)让模型验证和推理共用单卡名额。这次没有将账号凭据传给模型 Worker，也没有绕过资源分配。未发现原生认证支持，故没有增加新的显卡服务或依赖。
+
+### 原生库实测
+
+[pyca 的发布说明](https://pypi.org/project/bcrypt/4.0.1/)记录了 4.0 版本的原生实现变化。选择项目原有依赖范围内的 3.2.2 与 4.0.1 做隔离对照。两轮各新建 158 个不同口令的合成用户，复用下文登录服务的内存数据层实验，从统一发令计到会话返回。全部签发身份与版本正确。仅测登录，未包含目录、数据库、HTTP 及浏览器。
+
+| bcrypt 版本 | 一秒内取得会话 | 中位 ms | P95 ms | 最慢 ms |
+| --- | ---: | ---: | ---: | ---: |
+| 3.2.2，临时目录 | 70/158 | 1,064.41 | 2,062.84 | 2,192.56 |
+| 4.0.1，原环境 | 91/158 | 864.01 | 1,538.02 | 1,606.27 |
+
+双向检查使用同一 Passlib 1.7.4、成本 12。每版读取另一版生成的现行记录、现行多字节长密码记录、旧版带首尾空格的密码记录。6 次正确登录和会话检查均通过，6 次错误口令均拒绝，包括现行格式中只有第 72 字节之后才不同的输入。每版只测一轮性能，结果不足以支持切换依赖。此前浏览器结果仍见下一节。
+
+[本次逐人数据、检查脚本和摘要](../evidence/ticket-70/gpu-review.zip)与下文 auth.zip 解压至同一独立临时目录。沿用 auth-load/default 后端快照。设置 A1_PLAYWRIGHT 为本机 Playwright 模块入口的绝对路径后用 Node 运行 gpu-review/check-renderer.mjs。用 Web 解释器在 gpu-review 目录下通过 pip 的 `--target vendor322` 单独安装官方二进制包 bcrypt 3.2.2 及其依赖，本次依赖为 cffi 2.1.1 和 pycparser 3.12。依次运行 `compare_service.py 3.2.2 run2`、`compare_service.py 4.0.1 run2` 和 `interop/check.py`。仅输出测试别名、耗时及核对结果。
+
 ## 2026-12-26 单机验密复测
 
 **最终保留原调度，158 人逐人一秒的目标仍未达到。** 仅保留登录服务、消除网络和数据库等待后，158 个独立密码均一次验证成功，93 人在发令后一秒内取得会话，最慢 1.62 秒。限制同时验密的人数没有稳定缩短最慢用户的等待。#70 保持未完成，保留对 #109 的阻塞。
