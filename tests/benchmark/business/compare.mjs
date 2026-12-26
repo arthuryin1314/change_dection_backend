@@ -318,8 +318,15 @@ try {
       } catch (error) {
         remember('post_clock_unavailable', error)
       }
+      const sample = attempts[start + offset]
+      if (scenario === 'login') {
+        try {
+          Object.assign(sample.loginMilestones, await session.business.networkMilestones())
+        } catch (error) {
+          remember('login_milestones_unavailable', error)
+        }
+      }
       if (session.loginResources !== undefined) {
-        const sample = attempts[start + offset]
         try {
           sample.loginResources = await session.loginResources(sample)
         } catch (error) {

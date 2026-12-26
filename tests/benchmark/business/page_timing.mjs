@@ -93,6 +93,25 @@ export function paintedEpoch(page) {
   }))
 }
 
+export function loginResourceMilestones({ origin, loginPath, catalogPath }) {
+  const clicked = window.a2Click
+  const timeOrigin = performance.timeOrigin
+  const afterClick = performance.getEntriesByType('resource').filter(entry =>
+    Number.isFinite(clicked) && timeOrigin + entry.startTime >= clicked)
+  const firstRequest = path => afterClick.find(entry => {
+    const url = new URL(entry.name)
+    return url.origin === origin && url.pathname === path
+  })
+  const login = firstRequest(loginPath)
+  const catalog = firstRequest(catalogPath)
+  const timestamp = relative => Number.isFinite(relative) && relative > 0 ? timeOrigin + relative : null
+  return {
+    requestSentEpochMs: timestamp(login?.requestStart),
+    sessionReceivedEpochMs: timestamp(login?.responseEnd),
+    catalogReceivedEpochMs: timestamp(catalog?.responseEnd),
+  }
+}
+
 export async function measuredClick(locator, page) {
   await locator.evaluate(element => {
     window.a1ClickEpochMs = null

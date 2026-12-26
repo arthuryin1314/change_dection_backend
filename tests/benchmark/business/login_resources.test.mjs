@@ -1,7 +1,30 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { runInNewContext } from 'node:vm'
 
 import { summarizeLoginResources } from './login_resources.mjs'
+import { loginResourceMilestones } from './page_timing.mjs'
+
+test('login network milestones use the page clock and the first matching requests after the click', () => {
+  const origin = 'http://127.0.0.1:5259'
+  const paths = { origin, loginPath: '/api/users/login', catalogPath: '/api/images' }
+  const entry = (path, startTime, requestStart, responseEnd) => ({
+    name: new URL(path, origin).href, startTime, requestStart, responseEnd,
+  })
+  const resources = [entry('/api/users/login', 10, 20, 60), entry('/api/images', 35, 45, 65),
+    entry('https://example.test/api/users/login', 105, 110, 120),
+    entry('/api/users/login', 120, 125, 210), entry('/api/images?page=1', 215, 220, 250),
+    entry('/api/images?page=2', 300, 305, 340)]
+  const capture = entries => runInNewContext(`(${loginResourceMilestones})(paths)`, {
+    URL, paths, window: { a2Click: 1100 },
+    performance: { timeOrigin: 1000, getEntriesByType: () => entries },
+  })
+
+  const { requestSentEpochMs, sessionReceivedEpochMs, catalogReceivedEpochMs } = capture(resources)
+  assert.deepEqual([requestSentEpochMs, sessionReceivedEpochMs, catalogReceivedEpochMs], [1125, 1210, 1250])
+  const incomplete = capture([entry('/api/users/login', 120, 0, 210)])
+  assert.deepEqual([incomplete.requestSentEpochMs, incomplete.catalogReceivedEpochMs], [null, null])
+})
 
 test('the two login windows count first-screen requests and export only sanitized resource names', () => {
   const origin = 'http://127.0.0.1:5259'

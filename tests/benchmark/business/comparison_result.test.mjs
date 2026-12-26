@@ -32,6 +32,20 @@ test('login acceptance uses each employee’s actionable endpoint and keeps corr
   assert.equal(retried.loginDeadlineMet, false)
 })
 
+test('login time attribution is unverified when a receipt follows the already usable page', () => {
+  const loginMilestones = { loginRequests: 1, documentRequests: 0, requestSentEpochMs: 1010,
+    sessionReceivedEpochMs: 1200, catalogReceivedEpochMs: 2000, catalogVisibleEpochMs: 1340 }
+  const attempt = { business: 'login', clickedEpochMs: 1000, readyEpochMs: 1400, loginMilestones, requests: [] }
+  const result = comparisonAttempt(attempt, false)
+  assert.equal(result.outcome, 'missing_capture')
+  assert.equal(result.issue.reason, 'login_milestones_out_of_order')
+  assert.equal(result.loginDeadlineMet, false)
+
+  const missing = comparisonAttempt({ ...attempt, loginMilestones: { ...loginMilestones, catalogReceivedEpochMs: null } }, false)
+  assert.equal(missing.issue.reason, 'login_milestones_missing')
+  assert.equal(missing.loginDeadlineMet, false)
+})
+
 test('server stage export pairs interleaved requests and preserves repeated database acquisition', () => {
   const row = (requestId, event, ms, fields = {}) =>
     ({ requestId, event, kind: 'http', business: 'login', serverMonotonicNs: ms * 1e6, ...fields })

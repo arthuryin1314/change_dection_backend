@@ -62,11 +62,14 @@ export function comparisonAttempt(attempt, detailed, serverRequests = new Map())
   if (attempt.business === 'login' && verdict.outcome === 'usable') {
     const { loginRequests, documentRequests, requestSentEpochMs, sessionReceivedEpochMs,
       catalogReceivedEpochMs, catalogVisibleEpochMs } = attempt.loginMilestones
+    const timeline = [attempt.clickedEpochMs, requestSentEpochMs, sessionReceivedEpochMs,
+      catalogReceivedEpochMs, catalogVisibleEpochMs, attempt.readyEpochMs]
     if (loginRequests > 1 || documentRequests > 0) {
       verdict = { outcome: 'unexpected_repeat', issue: { reason: 'unexpected_repeat', loginRequests, documentRequests } }
-    } else if (loginRequests !== 1 || ![requestSentEpochMs, sessionReceivedEpochMs,
-      catalogReceivedEpochMs, catalogVisibleEpochMs].every(Number.isFinite)) {
+    } else if (loginRequests !== 1 || !timeline.every(Number.isFinite)) {
       verdict = { outcome: 'missing_capture', issue: { reason: 'login_milestones_missing' } }
+    } else if (timeline.some((timestamp, index) => index > 0 && timestamp < timeline[index - 1])) {
+      verdict = { outcome: 'missing_capture', issue: { reason: 'login_milestones_out_of_order' } }
     }
   }
   const { outcome, issue } = verdict

@@ -1,9 +1,11 @@
 import { performance } from 'node:perf_hooks'
 
-import { paintedClassification, paintedEpoch, measuredClick } from './page_timing.mjs'
+import { loginResourceMilestones, paintedClassification, paintedEpoch, measuredClick } from './page_timing.mjs'
 import { chooseChangeInputs, fillLogin, loginCatalogReady, selectChangeInputs } from './pages.mjs'
 
 const submitPath = '/api/change-results'
+const loginPath = '/api/users/login'
+const catalogPath = '/api/images'
 const uuid = '[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}'
 const statusPath = new RegExp(`^${submitPath}/${uuid}$`, 'i')
 const button = (page, name) => page.getByRole('button', { name, exact: true })
@@ -53,20 +55,15 @@ function responseFor(page, origin, method, matches, timeout) {
   })
 }
 
-async function loginReceipt(response, account, milestones) {
+async function loginReceipt(response, account) {
   const { data } = await response.json()
-  const { startTime, requestStart, responseEnd } = response.request().timing()
-  if (startTime > 0 && requestStart >= 0) milestones.requestSentEpochMs = startTime + requestStart
-  if (startTime > 0 && responseEnd >= 0) milestones.sessionReceivedEpochMs = startTime + responseEnd
   if (data?.userInfo?.id !== account.id || typeof data.token !== 'string' || !data.token) {
     throw new BusinessFailure('wrong_identity', 'login_receipt')
   }
 }
 
-async function catalogReceipt(response, account, milestones) {
+async function catalogReceipt(response, account) {
   const { data } = await response.json()
-  const { startTime, responseEnd } = response.request().timing()
-  if (startTime > 0 && responseEnd >= 0) milestones.catalogReceivedEpochMs = startTime + responseEnd
   const ids = data?.items?.map(image => image.id)
   if (data?.total !== 2 || ids?.length !== 2 || !ids.includes(account.beforeImageId) || !ids.includes(account.afterImageId)) {
     throw new BusinessFailure('wrong_identity', 'catalog_receipt')
@@ -84,10 +81,10 @@ export async function prepareBusiness({ page, origin, account, otherAccount, sce
     const milestones = { requestSentEpochMs: null, sessionReceivedEpochMs: null,
       catalogReceivedEpochMs: null, catalogVisibleEpochMs: null, loginRequests: 0, documentRequests: 0 }
     sample.loginMilestones = milestones
-    sample.required = [['POST', '/api/users/login'], ['GET', '/api/images']]
+    sample.required = [['POST', loginPath], ['GET', catalogPath]]
     const settings = { matches: () => true,
-      primary: path => path === '/api/users/login', expectedIdentity: account.id }
-    return { locator: loginButton, settings, endpoint: async timeout => {
+      primary: path => path === loginPath, expectedIdentity: account.id }
+    const endpoint = async timeout => {
       page.on('request', request => {
         if (request.isNavigationRequest() && request.frame() === page.mainFrame()) milestones.documentRequests++
         if (request.method() !== 'POST') return
@@ -95,12 +92,14 @@ export async function prepareBusiness({ page, origin, account, otherAccount, sce
         if (target.origin === origin && settings.primary(target.pathname)) milestones.loginRequests++
       })
       const receipt = responseFor(page, origin, 'POST', settings.primary, timeout)
-        .then(response => loginReceipt(response, account, milestones))
-      const catalog = responseFor(page, origin, 'GET', path => path === '/api/images', timeout)
-        .then(response => catalogReceipt(response, account, milestones))
+        .then(response => loginReceipt(response, account))
+      const catalog = responseFor(page, origin, 'GET', path => path === catalogPath, timeout)
+        .then(response => catalogReceipt(response, account))
       const [readyEpochMs] = await Promise.all([loginCatalogReady(page, origin, account, otherAccount, milestones), receipt, catalog])
       return { readyEpochMs, readySignal: 'own_catalog_row_search_and_upload_actionable' }
-    } }
+    }
+    return { locator: loginButton, settings, endpoint,
+      networkMilestones: () => page.evaluate(loginResourceMilestones, { origin, loginPath, catalogPath }) }
   }
 
   // Each benchmark session really signs in, and finishes authentication before the measured start.
