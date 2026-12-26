@@ -26,7 +26,7 @@ from router.notifications import routes as notification_routes
 from router.identification import results as identification_results
 from router.change import routes as change_results
 from router.binary_change import routes as binary_change_tasks
-from router.resource import routes as resource_routes
+from router.resource import routes as resource_routes  # noqa: E402  # Wait for database settings from load_dotenv().
 from services.identification.lifecycle import recover_expired_processing_results
 from services.notifications.retention import run_retention_cleanup
 from services.sms.verification import SmsVerificationService
