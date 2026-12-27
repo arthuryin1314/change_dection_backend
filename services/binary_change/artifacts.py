@@ -71,27 +71,40 @@ def _check_raster(path: Path, metadata: BinaryArtifactMetadata) -> None:
 
 
 def persist_binary_artifact(
-    source: Path, root: Path, result_id: str | int, *, report: dict,
+    source: Path, root: Path, result_id: str | int, *, report: dict, attempt_name: str | None = None,
 ) -> BinaryArtifactMetadata:
     """Atomically publish a raster whose grid and pixels the runtime checked."""
     if not report["valid_pixels"]:
         raise NoCommonValidPixelsError(ALIGNMENT_FAILURES[NoCommonValidPixelsError][2])
     if not source.is_file() or source.is_symlink():
         raise BinaryArtifactError("二值结果文件缺失或不可读")
-    height, width = report["shape"]
     target = binary_artifact_path(root, result_id)
     target.parent.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(prefix=".binary-", dir=target.parent) as directory:
+    prefix, suffix = (f".{attempt_name}.", ".tmp") if attempt_name else (".binary-", "")
+    with TemporaryDirectory(prefix=prefix, suffix=suffix, dir=target.parent) as directory:
         temporary = Path(directory) / target.name
         shutil.copyfile(source, temporary)
-        metadata: BinaryArtifactMetadata = {
-            "width": width, "height": height, "crs": report["crs"], "transform": report["transform"],
-            "nodata": 255, "valid_pixels": report["valid_pixels"], "sha256": resolve_content_sha256(temporary).sha256,
-        }
-        _check_raster(temporary, metadata)
-        metadata["areas"] = summarize_binary_areas(temporary, metadata["sha256"])
+        metadata = _binary_metadata(temporary, report, resolve_content_sha256(temporary).sha256)
         temporary.replace(target)
     return metadata
+
+
+def _binary_metadata(path: Path, report: dict, sha256: str) -> BinaryArtifactMetadata:
+    height, width = report["shape"]
+    metadata: BinaryArtifactMetadata = {
+        "width": width, "height": height, "crs": report["crs"], "transform": report["transform"],
+        "nodata": 255, "valid_pixels": report["valid_pixels"], "sha256": sha256,
+    }
+    _check_raster(path, metadata)
+    metadata["areas"] = summarize_binary_areas(path, sha256)
+    return metadata
+
+
+def reuse_binary_artifact(source: Path, target: Path, *, report: dict) -> BinaryArtifactMetadata:
+    expected = resolve_content_sha256(source).sha256
+    if target.is_symlink() or resolve_content_sha256(target).sha256 != expected:
+        raise BinaryArtifactError("已落盘二值成果与原推理产物不一致")
+    return _binary_metadata(target, report, expected)
 
 
 def inspect_binary_artifact(

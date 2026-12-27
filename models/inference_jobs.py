@@ -2,6 +2,7 @@
 from datetime import datetime, timezone
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, JSON, String, Text, func
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from models.Base import Base
@@ -12,7 +13,7 @@ class InferenceJob(Base):
     __table_args__ = (
         CheckConstraint("status IN ('QUEUED', 'RUNNING', 'SUCCEEDED', 'FAILED', 'TIMEOUT')", name="ck_inference_jobs_status"),
         CheckConstraint(
-            "execution_stage IN ('PREPARING', 'INFERENCING')", name="ck_inference_jobs_execution_stage",
+            "execution_stage IN ('PREPARING', 'INFERENCING', 'RECOVERING')", name="ck_inference_jobs_execution_stage",
         ),
         CheckConstraint(
             "(result_id IS NULL) <> (binary_result_id IS NULL)",
@@ -36,6 +37,7 @@ class InferenceJob(Base):
     container_name: Mapped[str | None] = mapped_column(String(80))
     worker_id: Mapped[str | None] = mapped_column(String(32))
     gpu_devices: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
+    runtime_identity: Mapped[dict | None] = mapped_column(JSON().with_variant(JSONB, "postgresql"))
     failure: Mapped[dict | None] = mapped_column(JSON)
     classification_repair: Mapped[dict | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -54,9 +56,11 @@ class InferenceJob(Base):
     def can_retry(self) -> bool:
         return self.has_failed and self.finished_at is not None
 
-    def record_success(self) -> None:
+    def record_success(self, *, cleaned: bool = True) -> None:
         self.status = "SUCCEEDED"
-        self.finish_cleanup()
+        self.execution_stage = None
+        if cleaned:
+            self.finish_cleanup()
 
     def record_failure(self, failure: dict[str, object], *, cleaned: bool) -> None:
         self.status = "TIMEOUT" if failure["code"] == "TIMEOUT" else "FAILED"
@@ -79,3 +83,5 @@ class InferenceJob(Base):
         self.failure = None
         self.started_at = None
         self.finished_at = None
+        self.container_name, self.worker_id, self.gpu_devices = None, None, []
+        self.runtime_identity = None

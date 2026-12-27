@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy import exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from crud.history.succeeded import get_for_user, list_for_user
 from models.classification_results import ClassificationResult
@@ -45,8 +46,11 @@ async def records_for_computation(db: AsyncSession, user_id: int, identity_sha25
 
 
 async def pending_job_records(db: AsyncSession, job: InferenceJob) -> list[ClassificationResult]:
-    rows = await db.scalars(select(ClassificationResult).where(
+    owner = aliased(ClassificationResult)
+    rows = await db.scalars(select(ClassificationResult).join(owner, owner.id == job.result_id).where(
         ClassificationResult.status == PROCESSING,
+        ClassificationResult.user_id == owner.user_id,
+        ClassificationResult.identity_sha256 == owner.identity_sha256,
         or_(ClassificationResult.inference_job_id == job.id, ClassificationResult.id == job.result_id),
     ))
     return list(rows)

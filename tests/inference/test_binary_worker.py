@@ -152,12 +152,12 @@ def test_binary_worker_retains_timeout_and_version_until_cleanup_succeeds(queued
 
 @pytest.mark.postgres
 @pytest.mark.usefixtures("isolated_postgres")
-def test_standalone_binary_worker_recovers_interrupted_task_without_web_import(queued_binary):
-    env, job_id, _ = queued_binary
+def test_standalone_binary_worker_keeps_unverifiable_legacy_task_without_web_import(queued_binary):
+    env, job_id, version_id = queued_binary
     with env.connection.cursor() as cursor:
         cursor.execute("UPDATE inference_jobs SET status='RUNNING' WHERE id=%s", (job_id,))
     result = run_standalone_cli(env, gpu_config(), "--recover-only")
     assert result.returncode == 0, result.stdout + result.stderr
     with env.connection.cursor() as cursor:
-        cursor.execute("SELECT status, failure->>'code', version_id, finished_at IS NOT NULL FROM inference_jobs WHERE id=%s", (job_id,))
-        assert cursor.fetchone() == ("FAILED", "WORKER_INTERRUPTED", None, True)
+        cursor.execute("SELECT status, execution_stage, version_id, finished_at FROM inference_jobs WHERE id=%s", (job_id,))
+        assert cursor.fetchone() == ("RUNNING", "RECOVERING", version_id, None)

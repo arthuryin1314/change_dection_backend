@@ -97,9 +97,20 @@ def _command(arguments, *, timeout=30, check=True):
         result = subprocess.run(arguments, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
     except subprocess.TimeoutExpired as error:
         raise RuntimeFailure("ENGINE_TIMEOUT", "平台的容器服务响应超时，本次操作未完成。请联系开发人员。") from error
+    except OSError as error:
+        raise RuntimeFailure("ENGINE_ERROR", "暂时无法连接容器服务") from error
     if check and result.returncode:
         raise RuntimeFailure("ENGINE_ERROR", "平台的容器服务执行命令失败，无法继续验证。请联系开发人员。", (result.stdout + result.stderr)[-32768:])
     return result
+
+
+def _host_mount_path(source):
+    if platform.system() == "Windows":
+        # Docker Desktop may return a Linux VM path for a Windows bind source.
+        match = re.fullmatch(r"/(?:run/desktop/mnt/host|host_mnt)/([A-Za-z])/(.+)", source)
+        if match:
+            source = f"{match[1]}:/{match[2]}"
+    return Path(source)
 
 
 class DockerRuntime:
@@ -114,6 +125,8 @@ class DockerRuntime:
         # cannot rebuild or install a missing environment.
         image = _command(["docker", "image", "inspect", image_digest], check=False)
         if image.returncode:
+            if "No such image" not in image.stderr and "No such object" not in image.stderr:
+                raise RuntimeFailure("ENGINE_ERROR", "暂时无法核对推理运行环境", image.stderr)
             raise RuntimeFailure("IMAGE_MISSING", "平台上已验证的运行环境暂时不可用，模型无法运行。请联系开发人员。")
         return self.prepare(manifest, dependency_sha256, image_digest)
 
@@ -159,8 +172,72 @@ class DockerRuntime:
             raise RuntimeFailure("CLEANUP_FAILED", "系统无法确认验证容器是否存在，未能完成清理。请联系开发人员。", existing.stderr)
         _command(["docker", "rm", "--force", name])
 
+    def engine_id(self):
+        result = _command(["docker", "info", "--format", "{{.ID}}"])
+        engine = result.stdout.strip()
+        if not engine:
+            raise RuntimeFailure("ENGINE_ERROR", "容器服务未返回实例标识")
+        return engine
+
+    def inspect_inference(self, name, image_digest, workspace, devices, *, container_id=None):
+        """Read the original container without stopping it or relying on its logs."""
+        result = _command(["docker", "container", "inspect", name], check=False)
+        if result.returncode:
+            if "No such container" in result.stderr or "No such object" in result.stderr:
+                return None
+            raise RuntimeFailure("ENGINE_ERROR", "暂时无法核对原推理容器", result.stderr)
+        container = json.loads(result.stdout)[0]
+        expected_mounts = {
+            ("/" + directory, workspace / directory, directory == "output")
+            for directory in ("input", "output", "model", "runtime")
+        }
+        mounts = {
+            (mount["Destination"], _host_mount_path(mount["Source"]), mount["RW"])
+            for mount in container["Mounts"] if mount["Type"] == "bind"
+        }
+        requests = container["HostConfig"].get("DeviceRequests") or []
+        device_ids = [device for request in requests for device in (request.get("DeviceIDs") or [])]
+        if (container["Name"] != "/" + name or container["Image"] != image_digest
+                or container_id is not None and container["Id"] != container_id
+                or (container["Config"]["Labels"] or {}).get("rs.model-inference") != "true"
+                or mounts != expected_mounts or sorted(device_ids) != sorted(devices)):
+            raise RuntimeFailure("OWNERSHIP_LOST", "容器与原作业登记的执行环境不一致")
+        state = container["State"]
+        if not re.fullmatch(r"[a-f0-9]{64}", container["Id"]) or type(state["Status"]) is not str or (
+                state["Status"] == "exited"
+                and (type(state["ExitCode"]) is not int or type(state["OOMKilled"]) is not bool)):
+            raise RuntimeFailure("ENGINE_ERROR", "容器服务返回的状态无法核验")
+        return {**state, "container_id": container["Id"]}
+
+    def remove_inference(self, container_id, *, force=False):
+        # Docker must reject removal if the original container started in the meantime.
+        options = ["--force"] if force else []
+        _command(["docker", "rm", *options, container_id])
+
+    def recover_inference_report(self, manifest, workspace, gpu_count):
+        inputs = [workspace / "input" / f"{index}.tif" for index in range(manifest.inputs)]
+        with rasterio.open(inputs[0]) as source:
+            limit = min(self.config.max_output_mb * 1024 * 1024, source.width * source.height + 16777216)
+        report = self._check_output(manifest, inputs, workspace / "output" / "mask.tif", limit=limit, business=True)
+        report["gpu_count"] = gpu_count
+        return report
+
+    @staticmethod
+    def check_exit(manifest, state):
+        if state["OOMKilled"]:
+            raise RuntimeFailure("OOM", "验证时内存不足。请检查模型内存占用和 manifest.yml 中的 resources.memory_mb、batch_size、tile_size。")
+        if state["ExitCode"] != 0:
+            if manifest.inputs == 2 and state["ExitCode"] in PAIRED_INPUT_EXIT_ERRORS:
+                raise RuntimeFailure(*PAIRED_INPUT_EXIT_ERRORS[state["ExitCode"]])
+            raise RuntimeFailure(
+                "NONZERO_EXIT",
+                f'模型验证异常退出（退出码 {state["ExitCode"]}）。'
+                '请结合“查看排查信息”中的错误详情定位原因。',
+            )
+
     def validate(self, manifest, image_digest, workspace, name, *, source_path=None, source_paths=None,
-                 cleanup_on_exit=True, on_inference_started: Callable[[], None] | None = None):
+                 cleanup_on_exit=True, on_inference_started: Callable[[], None] | None = None,
+                 on_container_created: Callable[[str], None] | None = None):
         config = self.config
         resources = manifest.resources
         if (resources.cpu_cores > config.max_cpu_cores or resources.memory_mb > config.max_memory_mb
@@ -224,12 +301,23 @@ class DockerRuntime:
         if on_inference_started is not None:
             options += ["--env", "RS_REPORT_INFERENCE_STARTED=1"]
         options += ["--entrypoint", "python", image_digest, "-u", "/runtime/model_worker/container_entry.py"]
-        _command(options)
+        created = _command(options)
         deadline = time.monotonic() + config.timeout_seconds
         try:
+            if on_container_created is not None:
+                container_id = created.stdout.strip()
+                if not re.fullmatch(r"[a-f0-9]{64}", container_id):
+                    raise RuntimeFailure("ENGINE_ERROR", "容器服务未返回有效的原执行实例标识")
+                on_container_created(container_id)
             _command(["docker", "start", name])
             while True:
-                state = json.loads(_command(["docker", "inspect", name]).stdout)[0]["State"]
+                try:
+                    state = json.loads(_command(["docker", "inspect", name]).stdout)[0]["State"]
+                    running = state["Running"]
+                    if type(running) is not bool:
+                        raise ValueError("Docker Running")
+                except (ValueError, KeyError, TypeError, IndexError) as error:
+                    raise RuntimeFailure("ENGINE_ERROR", "容器服务返回的运行状态无法核验") from error
                 if on_inference_started is not None:
                     try:
                         marker = (output_dir / INFERENCE_STARTED_MARKER).lstat()
@@ -239,21 +327,12 @@ class DockerRuntime:
                         if stat.S_ISREG(marker.st_mode) and marker.st_size == 0:
                             on_inference_started()
                             on_inference_started = None
-                if not state["Running"]:
+                if not running:
                     break
                 if time.monotonic() >= deadline:
                     raise RuntimeFailure("TIMEOUT", "模型验证超时。请检查 load()、predict() 的耗时，启用对齐时还需检查 align_pair()。")
                 time.sleep(0.2)
-            if state["OOMKilled"]:
-                raise RuntimeFailure("OOM", "验证时内存不足。请检查模型内存占用和 manifest.yml 中的 resources.memory_mb、batch_size、tile_size。")
-            if state["ExitCode"] != 0:
-                if manifest.inputs == 2 and state["ExitCode"] in PAIRED_INPUT_EXIT_ERRORS:
-                    raise RuntimeFailure(*PAIRED_INPUT_EXIT_ERRORS[state["ExitCode"]])
-                raise RuntimeFailure(
-                    "NONZERO_EXIT",
-                    f'模型验证异常退出（退出码 {state["ExitCode"]}）。'
-                    '请结合“查看排查信息”中的错误详情定位原因。',
-                )
+            self.check_exit(manifest, state)
             report = self._check_output(manifest, inputs, output_dir / "mask.tif", limit=output_limit,
                                         business=source_paths is not None)
             report["gpu_count"] = len(devices)

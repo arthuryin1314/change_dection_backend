@@ -199,12 +199,13 @@ def is_stored_classification_reusable(row, *, verify_pixels: bool = False) -> bo
 
 
 class AtomicClassificationWriter:
-    def __init__(self, root: str | Path, result_id: str, grid: RasterGrid, *, keep_classes=None, keep_valid_mask=None):
+    def __init__(self, root: str | Path, result_id: str, grid: RasterGrid, *, keep_classes=None, keep_valid_mask=None,
+                 attempt_name=None):
         self.root = Path(root)
         self.result_id = result_id
         self.grid = grid
         self.final_directory = self.root / result_id
-        self.temp_directory = self.root / f".{result_id}.{uuid4().hex}.tmp"
+        self.temp_directory = self.root / f".{result_id}.{attempt_name or uuid4().hex}.tmp"
         self._classes = None
         self._valid = None
         self._stored: StoredClassification | None = None

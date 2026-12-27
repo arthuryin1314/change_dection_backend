@@ -91,10 +91,12 @@ async def lock_next_queued_job(db: AsyncSession) -> InferenceJob | None:
                            .order_by(InferenceJob.created_at, InferenceJob.id).with_for_update(skip_locked=True).limit(1))
 
 
-def start_job(job: InferenceJob, *, container_name: str, worker_id: str, gpu_devices: list[str]) -> None:
+def start_job(job: InferenceJob, *, container_name: str, worker_id: str, gpu_devices: list[str],
+              runtime_identity: dict | None = None) -> None:
     job.status, job.started_at = "RUNNING", datetime.now(timezone.utc)
     job.execution_stage = "PREPARING" if job.result_id is not None else None
     job.container_name, job.worker_id, job.gpu_devices = container_name, worker_id, gpu_devices
+    job.runtime_identity = runtime_identity
 
 
 async def mark_inference_started(db: AsyncSession, job_id: str, *, worker_id: str, container_name: str) -> bool:

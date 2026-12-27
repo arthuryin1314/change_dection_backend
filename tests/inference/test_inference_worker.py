@@ -278,19 +278,31 @@ def test_late_worker_cannot_publish_after_a_new_attempt_replaces_the_interrupted
     result_id = submit(env, model)
     result_path = f"/api/identification-results/{result_id}"
 
-    class LateContainer(Containers):
+    class ObservableContainers(Containers):
+        def engine_id(self):
+            return "fixture-docker-engine"
+
+        def inspect_inference(self, name, image_digest, workspace, devices, *, container_id):
+            # The delayed Worker has not created its original Docker container.
+            return None
+
+        def validate(self, *args, on_container_created, **kwargs):
+            return super().validate(*args, **kwargs)
+
+    class LateContainer(ObservableContainers):
         def validate(self, manifest, digest, workspace, name, *, source_path, cleanup_on_exit,
-                     on_inference_started=None):
+                     on_inference_started=None, on_container_created):
             original = source_path.read_bytes()
             self.started.set()
             assert self.release.wait(20), "test did not release old container"
             workspace.mkdir(exist_ok=True)
             source_path.write_bytes(original)
             return super().validate(manifest, digest, workspace, name, source_path=source_path,
-                                    cleanup_on_exit=cleanup_on_exit, on_inference_started=on_inference_started)
+                                    cleanup_on_exit=cleanup_on_exit, on_inference_started=on_inference_started,
+                                    on_container_created=on_container_created)
 
-    old = Containers() if resume_at == "before-workspace" else LateContainer()
-    replacement = Containers()
+    old = ObservableContainers() if resume_at == "before-workspace" else LateContainer()
+    replacement = ObservableContainers()
     old.release.clear()
     replacement.release.clear()
     old_worker, new_worker = worker(env, old), worker(env, replacement)
@@ -330,11 +342,11 @@ def test_late_worker_cannot_publish_after_a_new_attempt_replaces_the_interrupted
                 """, ((lock >> 32) & 0xFFFFFFFF, lock & 0xFFFFFFFF))
                 assert cursor.fetchall() == [(True,)]
             asyncio.run(new_worker.recover())
-            assert env.client.get(result_path).json()["data"]["failure"]["code"] == "WORKER_INTERRUPTED"
+            assert env.client.get(result_path).json()["data"]["task_status"] == "QUEUED"
             assert not (env.root / "jobs" / old_container).exists()
 
             replacement_id = submit(env, model)
-            assert replacement_id != result_id
+            assert replacement_id == result_id
             replacement_path = f"/api/identification-results/{replacement_id}"
             saved = env.root / "results" / replacement_id
             new_run = pool.submit(asyncio.run, new_worker.run_once())
@@ -368,7 +380,6 @@ def test_late_worker_cannot_publish_after_a_new_attempt_replaces_the_interrupted
             replacement.release.set()
         assert new_run.result(10)
 
-    assert env.client.get(result_path).json()["data"]["failure"]["code"] == "WORKER_INTERRUPTED"
     completed = env.client.get(replacement_path).json()["data"]
     assert (completed["status"], completed["task_status"]) == ("SUCCEEDED", "SUCCEEDED")
     with rasterio.open(saved / "classes.tif") as classes:
@@ -376,7 +387,7 @@ def test_late_worker_cannot_publish_after_a_new_attempt_replaces_the_interrupted
     assert not list((env.root / "jobs").iterdir())
 
 
-def test_orphan_published_files_are_cleaned_before_retry(inference_env):
+def test_unverifiable_legacy_execution_preserves_files_and_prevents_retry(inference_env):
     env = inference_env
     model = register(env)
     result_id = submit(env, model)
@@ -391,13 +402,12 @@ def test_orphan_published_files_are_cleaned_before_retry(inference_env):
     orphan.mkdir(parents=True)
     runtime = Containers()
     asyncio.run(worker(env, runtime).recover())
-    assert runtime.cleaned == ["rs-infer-orphan"]
-    assert not final.exists() and not orphan.exists() and not temporary.exists()
-    assert env.client.get(f"/api/identification-results/{result_id}").json()["data"]["failure"]["code"] == "WORKER_INTERRUPTED"
+    assert not runtime.cleaned
+    assert final.is_dir() and orphan.is_dir() and temporary.is_dir()
+    assert env.client.get(f"/api/identification-results/{result_id}").json()["data"]["task_status"] == "RUNNING"
     retry_id = submit(env, model)
-    assert retry_id != result_id
-    assert asyncio.run(worker(env, runtime).run_once())
-    assert env.client.get(f"/api/identification-results/{retry_id}").json()["data"]["status"] == "SUCCEEDED"
+    assert retry_id == result_id
+    assert not asyncio.run(worker(env, runtime).run_once())
 
 
 def test_changed_input_fails_without_running_container(inference_env):
@@ -557,10 +567,13 @@ def test_docker_progress_requires_runner_confirmation(inference_env, monkeypatch
         stdout = ""
         if arguments[0] == "nvidia-smi":
             stdout = "GPU-fixture-0, 8.6, 580.0, 8192"
+        elif arguments[1] == "info":
+            stdout = "fixture-docker-engine"
         elif arguments[1:3] == ["image", "inspect"]:
             stdout = json.dumps([{"Id": GPU_IMAGE}])
         elif arguments[1] == "create":
             assert "RS_REPORT_INFERENCE_STARTED=1" in arguments
+            stdout = arguments[3].removeprefix("rs-infer-") * 2
         elif arguments[1] == "start":
             assert current_stage() == ("RUNNING", "PREPARING")
         elif arguments[1] == "inspect":
@@ -615,6 +628,7 @@ def test_cleanup_failure_prevents_delete_and_retry_until_recovered(inference_env
     from model_worker import runtime as docker_runtime
     from model_worker.config import WorkerConfig
     from model_worker.runtime import DockerRuntime, RuntimeFailure
+    from tests.support.worker_cli import ControlledDocker
     from tests.support.worker_fixtures import gpu_config
 
     env = inference_env
@@ -625,21 +639,18 @@ def test_cleanup_failure_prevents_delete_and_retry_until_recovered(inference_env
     request = {"image_id": env.image_id, "model_id": model["model_id"]}
     cleanup_unavailable = True
     remove_workspace = shutil.rmtree
+    engine = ControlledDocker("success")
 
     def docker(arguments, **kwargs):
         command = arguments[1:3]
-        if arguments[0] == "nvidia-smi":
-            stdout = "GPU-fixture-0, 8.6, 580.0, 8192"
-        elif command == ["image", "inspect"]:
-            stdout = json.dumps([{"Id": GPU_IMAGE}])
-        elif command[0] == "inspect":
-            stdout = '[{"State":{"Running":true}}]'
-        elif command[0] == "rm" and cleanup_unavailable and failed_cleanup == "container":
+        if command[0] == "start":
+            engine.states[arguments[2]].update(Status="running", Running=True)
+            return subprocess.CompletedProcess(arguments, 0, "", "")
+        if command[0] == "rm" and cleanup_unavailable and failed_cleanup == "container":
             return subprocess.CompletedProcess(arguments, 1, "", "engine unavailable")
-        else:
-            assert command[0] in {"create", "start", "container", "logs", "rm"}, arguments
-            stdout = ""
-        return subprocess.CompletedProcess(arguments, 0, stdout, "")
+        if command == ["container", "inspect"] and arguments[3] not in engine.containers:
+            return subprocess.CompletedProcess(arguments, 1, "", "No such container")
+        return engine(arguments)
 
     def rmtree(path, *args, **kwargs):
         if Path(path).parent == env.root / "jobs" and cleanup_unavailable and failed_cleanup == "workspace":
@@ -775,10 +786,13 @@ def test_standalone_cli_persists_failure_without_web_model_registration(inferenc
     result = run_standalone_cli(env, gpu_config(), command)
     assert result.returncode == 0, result.stdout + result.stderr
     data = env.client.get(f"/api/identification-results/{result_id}").json()["data"]
-    assert (data["status"], data["task_status"]) == ("FAILED", "FAILED")
     if command == "--recover-only":
-        assert data["failure"]["code"] == "WORKER_INTERRUPTED"
+        assert (data["status"], data["task_status"], data["failure"]) == ("PROCESSING", "RUNNING", None)
+        with env.connection.cursor() as cursor:
+            cursor.execute("SELECT execution_stage FROM inference_jobs WHERE result_id=%s", (result_id,))
+            assert cursor.fetchone() == ("RECOVERING",)
     else:
+        assert (data["status"], data["task_status"]) == ("FAILED", "FAILED")
         assert data["failure"]["code"] in ("IMAGE_MISSING", "WORKER_ERROR")
 
 

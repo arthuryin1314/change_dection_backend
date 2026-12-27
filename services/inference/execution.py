@@ -1,8 +1,11 @@
 """Coordinate job ownership, recovery, and outcome transactions for the worker."""
 import asyncio
+from datetime import datetime, timezone
 import json
 import logging
 from uuid import uuid4
+
+from sqlalchemy.exc import DBAPIError
 
 from crud.binary_change import tasks as binary_tasks
 from crud.identification import results as classification_results
@@ -13,10 +16,11 @@ from rs_runner import PAIRED_INPUT_FAILURES
 from rs_runner.alignment import ALIGNMENT_VALIDATION_FAILED, AlignmentValidationError
 from schemas.model.manifest import ModelManifest
 from services.binary_change.artifacts import BinaryArtifactError
-from services.inference.errors import FAILURE_MESSAGES, inference_failure_message
+from services.inference.errors import inference_failure_message
 
 
 logger = logging.getLogger(__name__)
+ENGINE_UNCERTAIN = {"ENGINE_ERROR", "ENGINE_TIMEOUT", "CLEANUP_FAILED"}
 
 
 class InferenceExecution:
@@ -36,37 +40,150 @@ class InferenceExecution:
                     job = await jobs.lock_job(db, job_id)
                     if job is None or job.finished_at is not None or job.status == "QUEUED":
                         continue
-                    if job.binary_result_id is not None:
-                        await self._recover_binary(db, job)
-                        continue
-                    await self.worker.cleanup(job.container_name)
-                    row = await classification_results.get_inference_result(db, job.result_id)
-                    if row.status == "SUCCEEDED":
-                        job.record_success()
-                        await db.commit()
-                        continue
-                    await self.worker.remove_result(job.result_id)
-                    if job.has_failed:
-                        job.finish_cleanup()
-                        await db.commit()
-                    else:
-                        await self._fail(db, job, RuntimeFailure("WORKER_INTERRUPTED", "推理 Worker 已中断，容器清理后可重新提交"))
+                    await self._recover_job(db, job)
 
-    async def _recover_binary(self, db, job):
-        interrupted = RuntimeFailure("WORKER_INTERRUPTED", FAILURE_MESSAGES["WORKER_INTERRUPTED"])
-        try:
-            await self.worker.cleanup(job.container_name)
-            if job.status != "SUCCEEDED":
-                await self.worker.remove_result(job.binary_result_id, binary=True)
-        except Exception:
-            if job.status == "RUNNING":
-                await self._fail(db, job, interrupted, cleaned=False)
-            raise
-        if job.status == "SUCCEEDED" or job.has_failed:
-            job.finish_cleanup()
+    async def _recover_job(self, db, job):
+        job_id, name = job.id, job.container_name
+        if job.status == "SUCCEEDED":
+            if job.runtime_identity is None or job.runtime_identity["work_root"] == str(self.worker.work_root):
+                await self._finish_publication(db, job)
+            return
+
+        stage = job.execution_stage
+        if not job.has_failed and job.worker_id != self.worker_id:
+            job.worker_id = self.worker_id
+            job.execution_stage = "RECOVERING"
             await db.commit()
-        else:
-            await self._fail(db, job, interrupted)
+        try:
+            version = await get_version(db, job.version_id)
+            manifest = ModelManifest.model_validate(version.manifest)
+            row = await self._result(db, job, version, manifest)
+            state = await self.worker.inspect_attempt(job, version)
+            if not job.has_failed and job.runtime_identity is None and state is not None:
+                job = await self._lock_recovering_attempt(db, job_id, name)
+                if job is None:
+                    return
+                job.runtime_identity = await self._identify_attempt(row)
+                job.runtime_identity["container_id"] = state["container_id"]
+                await db.commit()
+        except (OSError, RuntimeFailure, ValueError, KeyError, IndexError, TypeError) as error:
+            await self._pending_verification(db, job, error)
+            return
+
+        if job.has_failed:
+            # An earlier execution already recorded its failure and authorized cleanup.
+            if state is not None:
+                if not await self._remove_container(db, job, state, force=True):
+                    return
+            elif job.runtime_identity is None:
+                await self.worker.cleanup(name)
+            await self._finish_publication(db, job)
+            return
+
+        if job.runtime_identity is None:
+            await self._pending_verification(db, job, "原执行实例缺少可核验记录")
+            return
+        status = state["Status"] if state is not None else "absent"
+        if status in {"running", "paused", "restarting"}:
+            job = await self._lock_recovering_attempt(db, job_id, name)
+            if job is None:
+                return
+            started = job.binary_result_id is not None or stage == "INFERENCING" or self.worker.inference_started(name)
+            job.execution_stage = "INFERENCING" if started else "PREPARING"
+            await db.commit()
+            return
+        if status not in {"absent", "created", "exited", "dead"}:
+            await self._pending_verification(db, job, status)
+            return
+
+        try:
+            report = await self._recover_report(job, row, manifest, state)
+        except RuntimeFailure as error:
+            if error.code == "OWNERSHIP_LOST":
+                await self._pending_verification(db, job, error)
+                return
+            job = await self._lock_recovering_attempt(db, job_id, name)
+            if job is None:
+                return
+            if not await self._remove_container(db, job, state):
+                return
+            if not await self._remove_workspace(db, job):
+                return
+            await self._fail(db, job, error)
+            return
+        except OSError as error:
+            await self._pending_verification(db, job, error)
+            return
+
+        job = await self._lock_recovering_attempt(db, job_id, name)
+        if job is None:
+            return
+        if report is not None and "validated_output_sha256" not in job.runtime_identity:
+            await self._checkpoint_output(db, job)
+            job = await self._lock_recovering_attempt(db, job_id, name)
+            if job is None:
+                return
+        if not await self._remove_container(db, job, state):
+            return
+        if report is not None:
+            try:
+                await self._publish(db, job, row, name, report)
+            except (OSError, RuntimeFailure, BinaryArtifactError) as error:
+                await db.rollback()
+                job = await jobs.lock_job(db, job_id, refresh=True)
+                if job is not None and job.status != "SUCCEEDED":
+                    await self._pending_verification(db, job, error)
+            return
+
+        if not await self._remove_workspace(db, job):
+            return
+        logger.info("已确认原推理中断并续排 job=%s container=%s gpu=%s", job.id, name, job.gpu_devices)
+        job.requeue(version_id=job.version_id, image_path=job.image_path)
+        await db.commit()
+
+    async def _lock_recovering_attempt(self, db, job_id, name):
+        job = await jobs.lock_job(db, job_id, refresh=True)
+        if job is not None and job.status == "RUNNING" and job.worker_id == self.worker_id and job.container_name == name:
+            return job
+        return None
+
+    async def _recover_report(self, job, row, manifest, state):
+        expected = job.runtime_identity.get("validated_output_sha256")
+        exited = state is not None and state["Status"] == "exited"
+        if exited:
+            if state["OOMKilled"] or state["ExitCode"] not in (0, 137, 143):
+                self.worker.check_container_exit(manifest, state)
+        if expected is None and (not exited or state["ExitCode"] != 0):
+            return None
+        if expected is not None and await self.worker.output_sha256(job.container_name) != expected:
+            raise RuntimeFailure("OWNERSHIP_LOST", "原推理输出与已核验结果不一致")
+        return await self.worker.recover_report(job, row, manifest)
+
+    async def _pending_verification(self, db, job, reason):
+        logger.warning("原推理待核对 job=%s container=%s gpu=%s: %r", job.id, job.container_name, job.gpu_devices, reason)
+        if job.status == "RUNNING" and job.execution_stage != "RECOVERING":
+            job.execution_stage = "RECOVERING"
+            await db.commit()
+
+    async def _remove_container(self, db, job, state, *, force=False):
+        if state is None:
+            return True
+        try:
+            await self.worker.remove_inspected_container(state["container_id"], force=force)
+        except (OSError, RuntimeFailure) as error:
+            await self._pending_verification(db, job, error)
+            return False
+        return True
+
+    async def _remove_workspace(self, db, job):
+        if job.container_name is None:
+            return True
+        try:
+            await self.worker.remove_workspace(job.container_name)
+        except (OSError, RuntimeFailure) as error:
+            await self._pending_verification(db, job, error)
+            return False
+        return True
 
     async def run_once(self):
         await self.recover()
@@ -81,6 +198,16 @@ class InferenceExecution:
                     version = await get_version(db, job.version_id)
                     manifest = ModelManifest.model_validate(version.manifest)
                     digest, candidates = await self.worker.prepare(version, manifest)
+                    row = await self._result(db, job, version, manifest)
+                    identity = await self._identify_attempt(row)
+                except (OSError, RuntimeFailure) as error:
+                    if isinstance(error, RuntimeFailure) and error.code not in ENGINE_UNCERTAIN:
+                        await self._fail(db, job, error)
+                        return True
+                    logger.warning("推理环境暂时不可用 job=%s: %r", job.id, error)
+                    return False
+                except DBAPIError:
+                    raise
                 except Exception as error:
                     await self._fail(db, job, error)
                     return True
@@ -91,63 +218,50 @@ class InferenceExecution:
                     unfinished = await jobs.list_unfinished_jobs(db, excluding_job_id=job.id)
                     if any(set(devices).intersection(item.gpu_devices) for item in unfinished):
                         return False
-                    return await self._run(db, job, version, manifest, digest, devices)
+                    return await self._run(db, job, row, identity, version, manifest, digest, devices)
 
-    async def _run(self, db, job, version, manifest, digest, devices):
+    async def _run(self, db, job, row, identity, version, manifest, digest, devices):
         job_id = job.id
         binary = job.binary_result_id is not None
-        result_id = job.binary_result_id if binary else job.result_id
         # Unique names keep a late executor's cleanup away from a replacement run.
         name = "rs-infer-" + uuid4().hex
-        jobs.start_job(job, container_name=name, worker_id=self.worker_id, gpu_devices=devices)
+        jobs.start_job(job, container_name=name, worker_id=self.worker_id, gpu_devices=devices, runtime_identity=identity)
         await db.commit()
         self.worker.assign_devices(devices)
         container_cleanup_confirmed = False
+        inference_verified = False
         try:
             workspace = await self.worker.materialize(version, name)
-            if binary:
-                row = await binary_tasks.get_inference_result(db, result_id)
-                if (row.model["version_id"], row.model["version"], row.model["threshold"]) != (
-                        version.id, manifest.version, manifest.threshold):
-                    raise RuntimeFailure("ASSET_CHANGED", "任务与推理模型版本或阈值不一致")
-                report = await self.worker.predict_binary(manifest, digest, workspace, name, row.inputs)
-            else:
-                row = await classification_results.get_inference_result(db, result_id)
-                loop = asyncio.get_running_loop()
+            loop = asyncio.get_running_loop()
 
+            def on_container_created(container_id):
+                # Once created, recheck the durable claim before Docker can start this container.
+                asyncio.run_coroutine_threadsafe(self._bind_container(job_id, name, container_id), loop).result()
+
+            callbacks = {"on_container_created": on_container_created} if identity is not None else {}
+            if binary:
+                report = await self.worker.predict_binary(manifest, digest, workspace, name, row.inputs, **callbacks)
+            else:
                 def on_inference_started():
                     # Docker polling runs in a worker thread. Commit progress in its own session so polling clients see it.
                     asyncio.run_coroutine_threadsafe(self._mark_inference_started(job_id, name), loop).result()
 
                 report = await self.worker.predict_classification(
                     manifest, digest, workspace, name, job.image_path, row.image_content_sha256,
-                    on_inference_started=on_inference_started,
+                    on_inference_started=on_inference_started, **callbacks,
                 )
-            await self.worker.cleanup_container(name)
-            container_cleanup_confirmed = True
+            inference_verified = True
             job = await jobs.lock_job(db, job_id, refresh=True)
             if job is None or job.status != "RUNNING" or job.worker_id != self.worker_id or job.container_name != name:
                 raise RuntimeFailure("OWNERSHIP_LOST", "推理任务所有权已失效")
-            await self.worker.remove_result(result_id, binary=binary)
-            if binary:
-                artifact = await self.worker.publish_binary(workspace, result_id, report)
-                binary_tasks.save_inference_artifact(row, artifact)
-            else:
-                options = {}
-                if job.classification_repair is not None:
-                    options = {"keep_classes": row.classes_path, "keep_valid_mask": row.valid_mask_path,
-                               "known_areas": row.class_area_m2}
-                stored, metadata, areas, detail = await self.worker.publish_classification(workspace, result_id, **options)
-                classification_results.save_inference_output(row, stored, metadata, report, areas, detail)
-                await classification_results.publish_repaired_references(db, job, row)
-            await self.worker.remove_workspace(name)
-            job.record_success()
-            if not binary:
-                for record in await classification_results.pending_job_records(db, job):
-                    if record.id != row.id:
-                        classification_results.share_inference_output(record, row)
-                    classification_results.complete_inference_result(record, job.finished_at)
-            await db.commit()
+            if identity is not None:
+                await self._checkpoint_output(db, job)
+                job = await jobs.lock_job(db, job_id, refresh=True)
+                if job is None or job.status != "RUNNING" or job.worker_id != self.worker_id or job.container_name != name:
+                    raise RuntimeFailure("OWNERSHIP_LOST", "推理任务所有权已失效")
+            await self.worker.cleanup_container(name)
+            container_cleanup_confirmed = True
+            await self._publish(db, job, row, name, report)
         except (Exception, asyncio.CancelledError) as error:
             cancelled = isinstance(error, asyncio.CancelledError)
             await db.rollback()
@@ -159,9 +273,17 @@ class InferenceExecution:
                     raise asyncio.CancelledError
                 return True
             if job is None or job.worker_id != self.worker_id or job.container_name != name or job.status != "RUNNING":
-                # The old executor cannot publish or fail the replacement run.
-                cleanup = self.worker.remove_workspace if container_cleanup_confirmed else self.worker.cleanup
-                await cleanup(name)
+                # The replacement may be following this same container.
+                if job is None or job.container_name != name:
+                    cleanup = self.worker.remove_workspace if container_cleanup_confirmed else self.worker.cleanup
+                    await cleanup(name)
+                if cancelled:
+                    raise asyncio.CancelledError
+                return True
+            if identity is not None and (cancelled or
+                    isinstance(error, RuntimeFailure) and error.code in ENGINE_UNCERTAIN
+                    or inference_verified and not isinstance(error, (BinaryArtifactError, *PAIRED_INPUT_FAILURES))):
+                await self._pending_verification(db, job, error)
                 if cancelled:
                     raise asyncio.CancelledError
                 return True
@@ -172,7 +294,6 @@ class InferenceExecution:
                     await self.worker.remove_workspace(name)
                 else:
                     await self.worker.cleanup(name)
-                await self.worker.remove_result(result_id, binary=binary)
             except Exception as cleanup:
                 logger.warning("推理任务清理待恢复 job=%s: %r", job.id, cleanup)
                 await self._fail(db, job, error, cleaned=False)
@@ -183,6 +304,73 @@ class InferenceExecution:
         finally:
             self.worker.assign_devices(None)
         return True
+
+    async def _identify_attempt(self, row):
+        identity = await self.worker.runtime_identity()
+        if identity is not None:
+            identity.update(user_id=row.user_id, result_identity=row.identity_sha256)
+        return identity
+
+    async def _checkpoint_output(self, db, job):
+        sha256 = await self.worker.output_sha256(job.container_name)
+        job.runtime_identity = {**job.runtime_identity, "validated_output_sha256": sha256}
+        await db.commit()
+
+    async def _bind_container(self, job_id, name, container_id):
+        async with self.sessions() as db:
+            job = await jobs.lock_job(db, job_id)
+            if job is None or job.status != "RUNNING" or job.worker_id != self.worker_id or job.container_name != name:
+                raise RuntimeFailure("OWNERSHIP_LOST", "推理任务所有权已失效")
+            job.runtime_identity = {**job.runtime_identity, "container_id": container_id}
+            await db.commit()
+
+    @staticmethod
+    async def _result(db, job, version, manifest):
+        if job.binary_result_id is not None:
+            row = await binary_tasks.get_inference_result(db, job.binary_result_id)
+            model = row.model
+            if (model["version_id"], model["version"], model["threshold"]) != (
+                    version.id, manifest.version, manifest.threshold):
+                raise RuntimeFailure("ASSET_CHANGED", "任务与推理模型版本或阈值不一致")
+        else:
+            row = await classification_results.get_inference_result(db, job.result_id)
+            model = row.source_snapshot.get("model", {}) if row.source_snapshot is not None else {}
+            if (row.weight_content_sha256 != version.weight_sha256
+                    or model.get("version_id", version.id) != version.id
+                    or model.get("package_sha256", version.package_sha256) != version.package_sha256):
+                raise RuntimeFailure("ASSET_CHANGED", "任务与推理模型版本或权重不一致")
+        identity = job.runtime_identity
+        if identity is not None and (row.user_id, row.identity_sha256) != (identity["user_id"], identity["result_identity"]):
+            raise RuntimeFailure("OWNERSHIP_LOST", "原作业的结果归属或输入身份已改变")
+        return row
+
+    async def _publish(self, db, job, row, name, report):
+        workspace = self.worker.work_root / name
+        binary = job.binary_result_id is not None
+        if binary:
+            artifact = await self.worker.publish_binary(workspace, row.id, report)
+            binary_tasks.save_inference_artifact(row, artifact)
+        else:
+            options = {}
+            if job.classification_repair is not None:
+                options = {"keep_classes": row.classes_path, "keep_valid_mask": row.valid_mask_path,
+                           "known_areas": row.class_area_m2}
+            stored, metadata, areas, detail = await self.worker.publish_classification(workspace, row.id, **options)
+            classification_results.save_inference_output(row, stored, metadata, report, areas, detail)
+            await classification_results.publish_repaired_references(db, job, row)
+            completed_at = datetime.now(timezone.utc)
+            for record in await classification_results.pending_job_records(db, job):
+                if record.id != row.id:
+                    classification_results.share_inference_output(record, row)
+                classification_results.complete_inference_result(record, completed_at)
+        job.record_success(cleaned=False)
+        await db.commit()
+        await self._finish_publication(db, job)
+
+    async def _finish_publication(self, db, job):
+        if await self._remove_workspace(db, job):
+            job.finish_cleanup()
+            await db.commit()
 
     async def _mark_inference_started(self, job_id, container_name):
         async with self.sessions() as db:

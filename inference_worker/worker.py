@@ -1,5 +1,4 @@
 """Run inference containers and manage their local inputs, outputs and workspaces."""
-from contextlib import nullcontext
 import logging
 from pathlib import Path
 import shutil
@@ -9,7 +8,8 @@ import rasterio
 
 from model_worker.gpu_queue import GpuPool
 from model_worker.runtime import RuntimeFailure, materialize_assets, run_blocking
-from services.binary_change.artifacts import persist_binary_artifact
+from rs_runner import INFERENCE_STARTED_MARKER
+from services.binary_change.artifacts import BinaryArtifactError, binary_artifact_path, persist_binary_artifact, reuse_binary_artifact
 from services.binary_change.artifacts import binary_storage_root as configured_binary_storage_root
 from services.identification.generation import read_spatial_metadata
 from services.inference.errors import FAILURE_MESSAGES
@@ -17,7 +17,9 @@ from services.inference.execution import InferenceExecution
 from utils.content_hash import resolve_content_sha256
 from utils.gis.classification_area import summarize_classification_area_m2
 from utils.gis.classification_result_lock import classification_result_lock
-from utils.gis.classification_storage import AtomicClassificationWriter, RasterGrid
+from utils.gis.classification_storage import (
+    AtomicClassificationWriter, RasterGrid, StoredClassification, stored_classification_validation_error,
+)
 from utils.web.errors import CLASSIFICATION_AREA_ERROR_MESSAGE
 
 
@@ -36,6 +38,10 @@ class InferenceWorker:
             gpu_pool = GpuPool(sessions)
         self.execution = InferenceExecution(sessions, self, gpu_pool, GpuPool(sessions))
 
+    @property
+    def worker_id(self):
+        return self.execution.worker_id
+
     async def recover(self):
         await self.execution.recover()
 
@@ -47,6 +53,61 @@ class InferenceWorker:
         candidates = await run_blocking(self.runtime.gpu_candidates, manifest, digest) if manifest.resources.gpu_count else []
         return digest, candidates
 
+    async def runtime_identity(self):
+        engine_id = getattr(self.runtime, "engine_id", None)
+        if engine_id is None:
+            return None
+        return {"engine_id": await run_blocking(engine_id), "work_root": str(self.work_root)}
+
+    async def inspect_attempt(self, job, version):
+        if job.container_name is not None:
+            self._workspace(job.container_name)
+        if job.runtime_identity is not None:
+            actual = await self.runtime_identity()
+            if actual != {key: job.runtime_identity[key] for key in ("engine_id", "work_root")}:
+                raise RuntimeFailure("OWNERSHIP_LOST", "推理服务的容器或工作目录与原作业不一致")
+        inspect = getattr(self.runtime, "inspect_inference", None)
+        if inspect is None or job.container_name is None:
+            return None
+        container_id = job.runtime_identity.get("container_id") if job.runtime_identity is not None else None
+        return await run_blocking(inspect, job.container_name, version.image_digest,
+                                  self.work_root / job.container_name, job.gpu_devices, container_id=container_id)
+
+    def inference_started(self, name):
+        return (self.work_root / name / "output" / INFERENCE_STARTED_MARKER).is_file()
+
+    async def recover_report(self, job, row, manifest):
+        workspace = self.work_root / job.container_name
+        return await run_blocking(self._recover_report, job, row, manifest, workspace)
+
+    def _recover_report(self, job, row, manifest, workspace):
+        if job.binary_result_id is None:
+            hashes = [(row.image_content_sha256, None)]
+        else:
+            hashes = [(item["sha256"], item["mask_sha256"]) for item in row.inputs]
+        for index, (expected, expected_mask) in enumerate(hashes):
+            path = workspace / "input" / f"{index}.tif"
+            if path.is_symlink() or resolve_content_sha256(path).sha256 != expected:
+                raise RuntimeFailure("INPUT_CHANGED", FAILURE_MESSAGES["INPUT_CHANGED"])
+            mask = path.with_suffix(".tif.msk")
+            if mask.is_symlink() or (mask.is_file() != (expected_mask is not None)):
+                raise RuntimeFailure("INPUT_CHANGED", FAILURE_MESSAGES["INPUT_CHANGED"])
+            if expected_mask is not None and resolve_content_sha256(mask).sha256 != expected_mask:
+                raise RuntimeFailure("INPUT_CHANGED", FAILURE_MESSAGES["INPUT_CHANGED"])
+        return self.runtime.recover_inference_report(manifest, workspace, len(job.gpu_devices))
+
+    async def output_sha256(self, name):
+        path = self.work_root / name / "output" / "mask.tif"
+        if path.is_symlink():
+            raise RuntimeFailure("OWNERSHIP_LOST", "原推理输出指向了其他文件")
+        return (await run_blocking(resolve_content_sha256, path)).sha256
+
+    def check_container_exit(self, manifest, state):
+        self.runtime.check_exit(manifest, state)
+
+    async def remove_inspected_container(self, container_id, *, force=False):
+        await run_blocking(self.runtime.remove_inference, container_id, force=force)
+
     def assign_devices(self, devices):
         self.runtime.assigned_devices = devices
 
@@ -55,14 +116,15 @@ class InferenceWorker:
         await run_blocking(materialize_assets, self.store, version, workspace)
         return workspace
 
-    async def predict_binary(self, manifest, digest, workspace, name, inputs):
+    async def predict_binary(self, manifest, digest, workspace, name, inputs, **runtime_callbacks):
         sources = await run_blocking(self._stage_binary_inputs, workspace, inputs)
         report, _ = await run_blocking(
             self.runtime.validate, manifest, digest, workspace, name, source_paths=sources, cleanup_on_exit=False,
+            **runtime_callbacks,
         )
         return report
 
-    async def predict_classification(self, manifest, digest, workspace, name, image_path, sha256, *, on_inference_started):
+    async def predict_classification(self, manifest, digest, workspace, name, image_path, sha256, **runtime_callbacks):
         source = workspace / "source.tif"
         await run_blocking(shutil.copyfile, image_path, source)
         actual = await run_blocking(resolve_content_sha256, source)
@@ -70,14 +132,27 @@ class InferenceWorker:
             raise RuntimeFailure("INPUT_CHANGED", FAILURE_MESSAGES["INPUT_CHANGED"])
         report, _ = await run_blocking(
             self.runtime.validate, manifest, digest, workspace, name, source_path=source, cleanup_on_exit=False,
-            on_inference_started=on_inference_started,
+            **runtime_callbacks,
         )
         return report
 
     async def publish_binary(self, workspace, result_id, report):
-        return await run_blocking(
-            persist_binary_artifact, workspace / "output" / "mask.tif", self.binary_storage_root, result_id, report=report,
-        )
+        return await run_blocking(self._publish_binary, workspace, result_id, report)
+
+    def _publish_binary(self, workspace, result_id, report):
+        source = workspace / "output" / "mask.tif"
+        target = binary_artifact_path(self.binary_storage_root, result_id)
+        if target.parent.is_symlink():
+            raise RuntimeFailure("OWNERSHIP_LOST", "二值成果目录指向了其他位置")
+        for path in target.parent.glob(f".{workspace.name}.*.tmp"):
+            shutil.rmtree(path)
+        if target.exists() or target.is_symlink():
+            try:
+                return reuse_binary_artifact(source, target, report=report)
+            except BinaryArtifactError as error:
+                raise RuntimeFailure("OWNERSHIP_LOST", "已有二值成果无法与原推理输出对应") from error
+        return persist_binary_artifact(source, self.binary_storage_root, result_id, report=report,
+                                       attempt_name=workspace.name)
 
     @staticmethod
     def _stage_binary_inputs(workspace, snapshots):
@@ -114,8 +189,29 @@ class InferenceWorker:
         with rasterio.open(workspace / "output" / "mask.tif") as source:
             metadata = read_spatial_metadata(source)
             grid = RasterGrid(source.width, source.height, source.crs, source.transform)
+            directory = self.storage_root / result_id
+            temporary = self.storage_root / f".{result_id}.{workspace.name}.tmp"
+            if temporary.exists():
+                shutil.rmtree(temporary)
+            if directory.exists() or directory.is_symlink():
+                with classification_result_lock(directory):
+                    stored = StoredClassification(
+                        directory, Path(keep_classes) if keep_classes else directory / "classes.tif",
+                        Path(keep_valid_mask) if keep_valid_mask else directory / "valid_mask.tif",
+                    )
+                    if (directory.is_symlink() or stored.classes_path.is_symlink() or stored.valid_mask_path.is_symlink()
+                            or stored_classification_validation_error(stored, grid) is not None):
+                        raise RuntimeFailure("OWNERSHIP_LOST", "已落盘分类成果无法核验")
+                    with rasterio.open(stored.classes_path) as classes, rasterio.open(stored.valid_mask_path) as mask:
+                        for _, window in source.block_windows(1):
+                            pixels = source.read(1, window=window)
+                            if (keep_classes is None and not np.array_equal(classes.read(1, window=window), np.where(pixels == 255, 0, pixels))
+                                    or keep_valid_mask is None and not np.array_equal(mask.read(1, window=window), pixels != 255)):
+                                raise RuntimeFailure("OWNERSHIP_LOST", "已落盘分类成果与原推理产物不一致")
+                return stored, metadata
             with AtomicClassificationWriter(self.storage_root, result_id, grid,
-                                            keep_classes=keep_classes, keep_valid_mask=keep_valid_mask) as writer:
+                                            keep_classes=keep_classes, keep_valid_mask=keep_valid_mask,
+                                            attempt_name=workspace.name) as writer:
                 for _, window in source.block_windows(1):
                     data = source.read(1, window=window)
                     writer.write(window, np.where(data == 255, 0, data), (data != 255).astype(np.uint8))
@@ -128,26 +224,19 @@ class InferenceWorker:
     async def remove_workspace(self, name):
         await run_blocking(self._remove_workspace, name)
 
-    async def remove_result(self, result_id, *, binary=False):
-        await run_blocking(self._remove_result, result_id, binary=binary)
-
     async def cleanup(self, name):
         await run_blocking(self._cleanup, name)
 
     def _remove_workspace(self, name):
-        path = self.work_root / name
+        path = self._workspace(name)
         if path.exists():
             shutil.rmtree(path)
 
-    def _remove_result(self, result_id, *, binary=False):
-        root = self.binary_storage_root if binary else self.storage_root
-        final = root / result_id
-        with nullcontext() if binary else classification_result_lock(final):
-            if final.exists():
-                shutil.rmtree(final)
-        for path in root.glob(f".{result_id}.*.tmp"):
-            if path.exists():
-                shutil.rmtree(path)
+    def _workspace(self, name):
+        path = self.work_root / name
+        if path.parent != self.work_root or not name.startswith("rs-infer-") or path.is_symlink():
+            raise RuntimeFailure("OWNERSHIP_LOST", "原推理工作目录与作业登记不一致")
+        return path
 
     def _cleanup(self, name):
         if name is not None:

@@ -69,7 +69,6 @@ def add_task(
 def requeue_task(row: BinaryChangeResult, job: InferenceJob, inputs: list[dict], version_id: int) -> None:
     row.inputs, row.artifact = inputs, None
     job.requeue(version_id=version_id, image_path=inputs[0]["path"])
-    job.container_name, job.worker_id, job.gpu_devices = None, None, []
 
 
 async def has_unfinished_binary_tasks(db: AsyncSession, user_id: int) -> bool:

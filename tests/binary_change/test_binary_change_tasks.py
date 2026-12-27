@@ -962,6 +962,10 @@ def test_binary_alignment_diagnostic_survives_worker_cleanup_without_reaching_ta
         command = arguments[1:3]
         if command == ["image", "inspect"]:
             stdout, stderr = json.dumps([{"Id": GPU_IMAGE}]), ""
+        elif command == ["info", "--format"]:
+            stdout, stderr = "fixture-docker-engine", ""
+        elif command[0] == "create":
+            stdout, stderr = arguments[3].removeprefix("rs-infer-") * 2, ""
         elif command[0] == "inspect":
             stdout = '[{"State":{"Running":false,"OOMKilled":false,"ExitCode":5}}]'
             stderr = ""
