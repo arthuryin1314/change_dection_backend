@@ -7,11 +7,13 @@ from threading import Event
 from uuid import uuid4
 
 import pytest
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from inference_worker.worker import InferenceWorker
 from model_worker import runtime as docker_runtime
 from model_worker.config import WorkerConfig
+from model_worker.gpu_queue import gpu_lock_key
 from model_worker.runtime import DockerRuntime
 from models.inference_jobs import InferenceJob
 from tests.support.binary_change import TASKS, pair
@@ -186,3 +188,69 @@ def test_original_job_resumes_only_the_missing_work(inference_env, monkeypatch, 
     assert (unaffected / "previous.tif").read_bytes() == b"existing result"
     assert not list((env.root / "jobs").iterdir())
     assert not docker.containers
+
+
+def test_late_recovery_cannot_replace_the_new_attempt_progress_after_its_lock_connection_is_lost(
+    inference_env, monkeypatch,
+):
+    env = inference_env
+    result_id = submit(env, register(env))
+    config = WorkerConfig.model_validate(gpu_config())
+    monkeypatch.setattr(docker_runtime, "_command", ControlledDocker("success"))
+
+    class BeforeCommit(AsyncSession):
+        async def commit(self):
+            if any(isinstance(row, InferenceJob) and row.status == "SUCCEEDED" for row in self.identity_map.values()):
+                raise WorkerStopped
+            await super().commit()
+
+    sessions = async_sessionmaker(env.sessions.kw["bind"], class_=BeforeCommit, expire_on_commit=False)
+    original = InferenceWorker(sessions, env.store, DockerRuntime(config), env.root / "jobs", env.root / "results")
+    with pytest.raises(WorkerStopped):
+        asyncio.run(original.run_once())
+    final = env.root / "results" / result_id / "classes.tif"
+    final.write_bytes(b"publication now conflicts")
+
+    rolled_back, allow_reread = Event(), Event()
+
+    class AfterRollback(AsyncSession):
+        async def rollback(self):
+            await super().rollback()
+            rolled_back.set()
+            assert await asyncio.to_thread(allow_reread.wait, 10), "未收到继续核对信号"
+
+    sessions = async_sessionmaker(env.sessions.kw["bind"], class_=AfterRollback, expire_on_commit=False)
+    stale = InferenceWorker(sessions, env.store, DockerRuntime(config), env.root / "jobs", env.root / "results")
+    owner, container = uuid4().hex, "rs-infer-" + uuid4().hex
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        recovery = pool.submit(asyncio.run, stale.recover())
+        try:
+            assert rolled_back.wait(10), "尚未进入恢复发布后的数据库回滚"
+            with env.connection.cursor() as cursor:
+                cursor.execute("SELECT id FROM inference_jobs WHERE result_id=%s", (result_id,))
+                job_id = cursor.fetchone()[0]
+                key = gpu_lock_key("job:" + job_id)
+                cursor.execute(
+                    """
+                    SELECT pg_terminate_backend(pid, 5000) FROM pg_locks
+                     WHERE locktype='advisory' AND granted AND objsubid=1
+                       AND database=(SELECT oid FROM pg_database WHERE datname=current_database())
+                       AND classid::bigint=%s AND objid::bigint=%s
+                    """,
+                    ((key >> 32) & 0xFFFFFFFF, key & 0xFFFFFFFF),
+                )
+                assert cursor.fetchall() == [(True,)]
+                # A new connection has claimed a replacement execution while the old Worker is paused.
+                cursor.execute(
+                    "UPDATE inference_jobs SET worker_id=%s, container_name=%s, execution_stage='INFERENCING' WHERE id=%s",
+                    (owner, container, job_id),
+                )
+        finally:
+            allow_reread.set()
+        with pytest.raises(DBAPIError):
+            recovery.result(timeout=10)
+
+    with env.connection.cursor() as cursor:
+        cursor.execute("SELECT worker_id, container_name, execution_stage FROM inference_jobs WHERE id=%s", (job_id,))
+        assert cursor.fetchone() == (owner, container, "INFERENCING")
+    assert final.read_bytes() == b"publication now conflicts"

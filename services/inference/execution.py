@@ -130,8 +130,8 @@ class InferenceExecution:
                 await self._publish(db, job, row, name, report)
             except (OSError, RuntimeFailure, BinaryArtifactError) as error:
                 await db.rollback()
-                job = await jobs.lock_job(db, job_id, refresh=True)
-                if job is not None and job.status != "SUCCEEDED":
+                job = await self._lock_recovering_attempt(db, job_id, name)
+                if job is not None:
                     await self._pending_verification(db, job, error)
             return
 
@@ -162,8 +162,10 @@ class InferenceExecution:
     async def _pending_verification(self, db, job, reason):
         logger.warning("原推理待核对 job=%s container=%s gpu=%s: %r", job.id, job.container_name, job.gpu_devices, reason)
         if job.status == "RUNNING" and job.execution_stage != "RECOVERING":
-            job.execution_stage = "RECOVERING"
-            await db.commit()
+            current = await self._lock_recovering_attempt(db, job.id, job.container_name)
+            if current is not None and current.execution_stage != "RECOVERING":
+                current.execution_stage = "RECOVERING"
+                await db.commit()
 
     async def _remove_container(self, db, job, state, *, force=False):
         if state is None:
