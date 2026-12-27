@@ -2,18 +2,25 @@
 from argparse import ArgumentParser
 import asyncio
 import json
+import logging
 from pathlib import Path
 
 from dotenv import load_dotenv
 
 
+logger = logging.getLogger(__name__)
+
+
 async def serve(args):
+    from asyncpg import CannotConnectNowError, PostgresConnectionError, TooManyConnectionsError
+    from sqlalchemy.exc import DBAPIError, TimeoutError as PoolTimeoutError
     from config.db_config import AsyncSessionLocal, async_engine
     # Register ClassificationResult's FK targets before the first ORM flush.
     # Standalone workers do not import the Web application's model registry.
     from models import users as user_metadata  # noqa: F401
     from models import images as image_metadata  # noqa: F401
     from models import ml_models as legacy_model_metadata  # noqa: F401
+    from inference_worker.heartbeat import worker_heartbeat
     from inference_worker.worker import InferenceWorker
     from model_worker.config import WorkerConfig
     from model_worker.runtime import DockerRuntime
@@ -24,14 +31,24 @@ async def serve(args):
                              DockerRuntime(WorkerConfig.read(args.config)), args.work_dir,
                              classification_result_root())
     try:
-        await worker.recover()
-        while not args.recover_only:
-            processed = await worker.run_once()
-            if args.once:
-                print(json.dumps({"processed": processed}), flush=True)
-                break
-            if not processed:
-                await asyncio.sleep(2)
+        async with worker_heartbeat(AsyncSessionLocal, worker.worker_id):
+            if args.recover_only:
+                await worker.recover()
+                return
+            while True:
+                try:
+                    processed = await worker.run_once()
+                except (ConnectionError, TimeoutError, PoolTimeoutError, PostgresConnectionError,
+                        CannotConnectNowError, TooManyConnectionsError, DBAPIError) as error:
+                    if args.once or (isinstance(error, DBAPIError) and not error.connection_invalidated):
+                        raise
+                    logger.warning("推理服务暂时无法连接数据库，等待恢复 worker=%s", worker.worker_id)
+                    processed = False
+                if args.once:
+                    print(json.dumps({"processed": processed}), flush=True)
+                    break
+                if not processed:
+                    await asyncio.sleep(2)
     finally:
         await async_engine.dispose()
 

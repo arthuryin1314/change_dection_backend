@@ -88,6 +88,8 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
                 cursor.execute(Path("migrations/015_release_finished_identification_jobs.sql").read_text(encoding="utf-8"))
             cursor.execute(Path("migrations/019_inference_job_execution_stage.sql").read_text(encoding="utf-8"))
             cursor.execute(Path("migrations/023_classification_result_jobs.sql").read_text(encoding="utf-8"))
+            cursor.execute("DROP TABLE inference_worker_status")
+            cursor.execute(Path("migrations/026_inference_recovery.sql").read_text(encoding="utf-8"))
     async_engine = create_async_engine(os.environ["DATABASE_URL"], poolclass=NullPool,
                                      connect_args={"server_settings": {"search_path": schema + ",public"}})
     sessions = async_sessionmaker(async_engine, expire_on_commit=False)
@@ -228,6 +230,13 @@ def submit(env, model):
 
 
 def run_standalone_cli(env, config: dict | Path, *arguments, module="inference_worker", controlled_docker=None):
+    with start_standalone_cli(env, config, *arguments, module=module, controlled_docker=controlled_docker) as process:
+        stdout, stderr = process.communicate(timeout=180)
+    return subprocess.CompletedProcess(process.args, process.returncode, stdout, stderr)
+
+
+@contextmanager
+def start_standalone_cli(env, config: dict | Path, *arguments, module="inference_worker", controlled_docker=None):
     """Fresh interpreter and actual module CLI with an isolated DB schema.
 
     The parent fixture imports Web for schema setup. No model modules are
@@ -263,19 +272,46 @@ for key in ("DATABASE_URL", "PGHOSTADDR", "PGSERVICE"):
 target = require_isolated_postgres(effective_env)
 
 from config import db_config
-db_config.async_engine = create_async_engine(target, connect_args={"server_settings": {"search_path": os.environ["CLI_TEST_SCHEMA"] + ",public"}})
+schema = os.environ["CLI_TEST_SCHEMA"]
+db_config.async_engine = create_async_engine(target, connect_args={"server_settings": {
+    "search_path": schema + ",public", "application_name": schema + "-cli",
+}})
 db_config.AsyncSessionLocal = async_sessionmaker(db_config.async_engine, expire_on_commit=False)
 if behavior := os.environ.get("CLI_TEST_CONTROLLED_DOCKER"):
     from model_worker import runtime
     from tests.support.worker_cli import ControlledDocker
-    runtime._command = ControlledDocker(behavior)
+    docker = ControlledDocker(behavior)
+    runtime._command = docker
+    if pause := os.environ.get("CLI_TEST_PAUSE_CONTAINER_START"):
+        from pathlib import Path
+        from time import monotonic, sleep
+
+        def pause_start(arguments, **kwargs):
+            if arguments[:2] == ["docker", "start"]:
+                Path(pause, "entered").touch()
+                deadline = monotonic() + 20
+                while not Path(pause, "release").exists():
+                    if monotonic() >= deadline:
+                        raise RuntimeError("test did not release the controlled container")
+                    sleep(.05)
+            return docker(arguments, **kwargs)
+
+        runtime._command = pause_start
 sys.argv[0] = module = os.environ["CLI_TEST_MODULE"]
 runpy.run_module(module, run_name="__main__")
 assert "main" not in sys.modules and "torch" not in sys.modules and "torchvision" not in sys.modules
 '''
     environment = dict(os.environ, CLI_TEST_SCHEMA=schema, CLI_TEST_MODULE=module,
                        CLI_TEST_CONTROLLED_DOCKER=controlled_docker or "", PYTHONUTF8="1")
-    return subprocess.run([sys.executable, "-c", code, "--env-file", str(env_file), "--config", str(config_file),
-                           "--work-dir", str(env.root / "jobs"), *arguments],
-                          cwd=Path(__file__).resolve().parents[2], env=environment,
-                          capture_output=True, text=True, encoding="utf-8", timeout=180)
+    with subprocess.Popen(
+        [sys.executable, "-c", code, "--env-file", str(env_file), "--config", str(config_file),
+         "--work-dir", str(env.root / "jobs"), *arguments],
+        cwd=Path(__file__).resolve().parents[2], env=environment,
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
+    ) as process:
+        try:
+            yield process
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.communicate(timeout=10)

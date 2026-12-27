@@ -52,10 +52,8 @@ async def create_identification_result(
     except IdentificationError as exc:
         raise_http_error(exc)
     reused = row.status == SUCCEEDED
-    message = "已有匹配的识别结果，无需重新识别" if reused else "识别任务已排队，轮到后会自动开始"
-    return api_response(200 if reused else 202, message, {
-        "result_id": row.id, "status": row.status, "task_status": job.status,
-    })
+    message = "已有匹配的识别结果，无需重新识别" if reused else "已受理识别任务"
+    return api_response(200 if reused else 202, message, await results.serialize_submission(db, row, job))
 
 
 @router.get("/history")

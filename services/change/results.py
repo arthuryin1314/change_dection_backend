@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.change import results as crud_results
 from crud.inference import jobs as crud_jobs
+from crud.inference.worker_status import get_availability
 from models.change_results import ChangeRequest, ChangeResult
 from schemas.change.contracts import ChangePeriodProgress
 from schemas.change.errors import IDENTIFICATION_EXECUTION_FAILED, INVALID_CHANGE_AREA
@@ -13,6 +14,7 @@ from services.change.errors import ChangeResultError, deleted_submission, unboun
 from services.change.recovery import is_checking
 from services.identification.artifacts import ArtifactCheck, check_artifacts
 from services.inference.errors import FAILURE_MESSAGES, inference_failure_message
+from services.inference.progress import wait_reason
 from schemas.model.classification import ordered_class_definitions
 from utils.web.errors import CLASSIFICATION_AREA_ERROR_MESSAGE, INTERNAL_ERROR_MESSAGE
 
@@ -288,6 +290,13 @@ async def serialize_request(
 ) -> dict:
     if row.status == PROCESSING:
         progress = await _live_periods(db, row, with_artifacts=True, show_failures=False)
+        active_periods = [period for period in progress.values() if period.get("task_status") in ("QUEUED", "RUNNING")]
+        if active_periods:
+            availability = await get_availability(db)
+            for period in active_periods:
+                reason = wait_reason(period["task_status"], period.get("execution_stage"), availability)
+                if reason is not None:
+                    period["wait_reason"] = reason
     else:
         stored_error = row.error_data or {}
         progress = stored_error.get("period_progress", {}) if row.status == FAILED else {}

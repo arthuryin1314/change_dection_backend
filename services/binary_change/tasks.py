@@ -14,6 +14,7 @@ from services.binary_change.errors import BinaryTaskError
 from services.image.errors import WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError
 from services.image.inputs import lock_inputs, prepare_inputs
 from services.inference.errors import inference_failure_message
+from services.inference.progress import get_wait_reason
 from services.model.availability import prepare_version_assets, recheck_version
 from services.model.storage import VerifiedModelAssets, get_model_asset_store
 
@@ -48,6 +49,14 @@ async def get_task(db: AsyncSession, user_id: int, task_id: str) -> tuple[Binary
     if task is None:
         raise BinaryTaskError(404, "暂未找到这次二值检测任务，请稍后到“变化历史”核对，先不要重复提交")
     return task
+
+
+async def serialize_task_progress(db: AsyncSession, row: BinaryChangeResult, job: InferenceJob) -> dict:
+    data = serialize_task(row, job)
+    reason = await get_wait_reason(db, job)
+    if reason is not None:
+        data["wait_reason"] = reason
+    return data
 
 
 def serialize_task(row: BinaryChangeResult, job: InferenceJob) -> dict:

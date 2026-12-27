@@ -74,6 +74,40 @@ def comparison_env(inference_env, monkeypatch):
         env.client.portal.call(change_orchestration.stop_change_orchestration)
 
 
+def test_comparison_progress_reports_wait_reasons_per_period(comparison_env, monkeypatch):
+    from services.change import submissions
+
+    env = comparison_env
+    monkeypatch.setattr(submissions, "schedule_change_orchestration", lambda *_: None)
+    images = pair(env)
+    request_id = str(uuid4())
+    request = {**images, "request_id": request_id, "model_id": register(env)["model_id"]}
+    created = env.client.post(RESULTS, json=request)
+    assert created.status_code == 202, created.text
+    url = f"{RESULTS}/{request_id}"
+    response = env.client.get(url)
+    assert response.status_code == 202, response.text
+    periods = response.json()["data"]["periods"]
+    assert [periods[key]["wait_reason"] for key in ("before", "after")] == ["WORKER_OFFLINE"] * 2
+
+    with env.connection.cursor() as cursor:
+        cursor.execute(
+            "INSERT INTO inference_worker_status (worker_id, heartbeat_at, stopped) "
+            "VALUES ('worker-in-recovery', clock_timestamp(), false)"
+        )
+        cursor.execute(
+            "UPDATE inference_jobs SET status='RUNNING', execution_stage='RECOVERING', "
+            "worker_id='worker-in-recovery', started_at=clock_timestamp() "
+            "WHERE result_id=(SELECT id FROM classification_results WHERE source_image_id=%s)",
+            (images["before_image_id"],),
+        )
+    response = env.client.get(url)
+    assert response.status_code == 202, response.text
+    periods = response.json()["data"]["periods"]
+    assert periods["before"]["wait_reason"] == "VERIFYING"
+    assert periods["after"]["wait_reason"] == "QUEUED"
+
+
 def test_model_delete_waits_for_active_comparison_after_failed_source_jobs_release_version(comparison_env, monkeypatch):
     from services.change import submissions
 

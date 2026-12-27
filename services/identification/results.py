@@ -18,6 +18,7 @@ from crud.inference import jobs as crud_jobs
 from crud.model import catalog as crud_catalog
 from crud.model import legacy as crud_ml_models
 from models.classification_results import ClassificationResult
+from models.inference_jobs import InferenceJob
 from models.system_models import SystemModel, SystemModelVersion
 from schemas.identification.status import FAILED, PROCESSING, SUCCEEDED
 from services.identification.artifacts import ArtifactCheck, check_artifacts
@@ -28,6 +29,7 @@ from services.identification.errors import (
 from services.identification.identity import ResultIdentity
 from services.image.errors import IMAGE_FILE_UNAVAILABLE_MESSAGE, IMAGE_NOT_FOUND_MESSAGE
 from services.inference.errors import identification_failure_detail, inference_failure_message
+from services.inference.progress import get_wait_reason
 from services.model.availability import assess_version
 from schemas.model.classification import inference_parameters, ordered_class_definitions
 from utils.content_hash import ContentHash, resolve_content_sha256
@@ -355,4 +357,15 @@ async def get_result(db: AsyncSession, result_id: str, user_id: int, is_admin: b
             code = job.failure["code"]
             failure = {"code": code, "message": inference_failure_message(code, binary=False)}
         data.update(task_status=job.status, failure=failure)
+        reason = await get_wait_reason(db, job)
+        if reason is not None:
+            data["wait_reason"] = reason
+    return data
+
+
+async def serialize_submission(db: AsyncSession, row: ClassificationResult, job: InferenceJob) -> dict:
+    data = {"result_id": row.id, "status": row.status, "task_status": job.status}
+    reason = await get_wait_reason(db, job)
+    if reason is not None:
+        data["wait_reason"] = reason
     return data

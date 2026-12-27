@@ -4,6 +4,7 @@ from uuid import UUID
 from fastapi import Path, Query
 from pydantic import BaseModel, Field
 
+from schemas.inference.progress import InferenceWaitReason
 from utils.gis.raster_vector_export import VectorFormat
 
 
@@ -28,7 +29,8 @@ class ChangePeriodProgress(BaseModel):
     identity_sha256: str | None = None
     source: PeriodSource | None = None
     task_status: PeriodTaskStatus | None = None
-    execution_stage: Literal["PREPARING", "INFERENCING"] | None = None
+    execution_stage: Literal["PREPARING", "INFERENCING", "RECOVERING"] | None = None
+    wait_reason: InferenceWaitReason | None = None
     failure: ChangePeriodFailure | None = None
     artifact_check: dict | None = None
     result_source: dict | None = None

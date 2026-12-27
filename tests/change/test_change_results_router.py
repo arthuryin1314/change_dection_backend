@@ -59,6 +59,7 @@ def available_submission_account(monkeypatch):
     monkeypatch.setattr(crud_results, "get_request_binding", AsyncMock(return_value=None))
     monkeypatch.setattr(crud_results, "try_insert_request_binding", AsyncMock())
     monkeypatch.setattr(results.crud_jobs, "get_classification_progress", AsyncMock(return_value={}))
+    monkeypatch.setattr(results, "get_availability", AsyncMock(return_value="ONLINE"))
 
 
 def _client(user_id=7):
@@ -468,7 +469,7 @@ def test_get_registry_job_without_stage_uses_only_confirmed_progress(monkeypatch
     assert response.status_code == 202
     assert response.json()["data"]["periods"] == {
         "before": {"status": "PROCESSING", "task_status": "RUNNING"},
-        "after": {"status": "PENDING", "task_status": "QUEUED"},
+        "after": {"status": "PENDING", "task_status": "QUEUED", "wait_reason": "QUEUED"},
     }
 
 
@@ -489,7 +490,7 @@ def test_stale_processing_query_preserves_progress_and_retry_does_not_start(monk
     assert progress["checking"] is True
     assert progress["heartbeat_at"] == last_update.isoformat()
     assert progress["periods"]["before"]["status"] == "SUCCEEDED"
-    assert progress["periods"]["after"] == {"status": "PENDING", "task_status": "QUEUED"}
+    assert progress["periods"]["after"] == {"status": "PENDING", "task_status": "QUEUED", "wait_reason": "QUEUED"}
     assert retried.status_code == 409, retried.text
     assert retried.json()["data"]["error_code"] == "CHANGE_RESULT_NOT_RETRYABLE"
     assert database.commits == 0

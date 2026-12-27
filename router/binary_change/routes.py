@@ -35,7 +35,7 @@ async def create_task(payload: CreateBinaryChangeTask, db: Database, current_use
         row, job = await tasks.submit_binary_task(db, user_id=current_user.id, **payload.model_dump())
     except BinaryTaskError as exc:
         raise _http_error(exc) from exc
-    data = jsonable_encoder(tasks.serialize_task(row, job))
+    data = jsonable_encoder(await tasks.serialize_task_progress(db, row, job))
     if job.status == "SUCCEEDED":
         return api_response(200, "已找到之前完成的二值检测任务", data)
     if job.has_failed:
@@ -59,7 +59,7 @@ async def get_task(task_id: BinaryTaskId, db: Database, current_user: CurrentUse
         row, job = await tasks.get_task(db, current_user.id, task_id)
     except BinaryTaskError as exc:
         raise _http_error(exc) from exc
-    return api_response(200, "查询成功", jsonable_encoder(tasks.serialize_task(row, job)))
+    return api_response(200, "查询成功", jsonable_encoder(await tasks.serialize_task_progress(db, row, job)))
 
 
 @router.get("/{task_id}/result")
