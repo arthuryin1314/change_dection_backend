@@ -1,0 +1,126 @@
+{
+  "initialCollected": 1331,
+  "initialFailed": [
+    "tests/change/test_change_results_router.py::test_post_always_returns_202_and_schedules_new_task",
+    "tests/inference/test_inference_containers.py::test_formal_xception_runs_business_image_to_native_grid[orm]",
+    "tests/inference/test_inference_wait_reasons.py::test_heartbeat_is_refreshed_during_a_blocking_inference[orm]",
+    "tests/inference/test_inference_wait_reasons.py::test_idle_worker_heartbeat_distinguishes_queue_and_process_loss[orm]",
+    "tests/inference/test_inference_worker.py::test_repeat_submission_reuses_result_without_loading_web_router[orm]",
+    "tests/inference/test_inference_worker.py::test_standalone_cli_persists_failure_without_web_model_registration[orm---once]",
+    "tests/inference/test_inference_worker.py::test_standalone_cli_persists_failure_without_web_model_registration[orm---recover-only]",
+    "tests/inference/test_standalone_workers.py::test_standalone_workers_build_and_run_business_inference[orm-controlled-binary-change]",
+    "tests/inference/test_standalone_workers.py::test_standalone_workers_build_and_run_business_inference[orm-controlled-land-cover]",
+    "tests/inference/test_standalone_workers.py::test_standalone_workers_build_and_run_business_inference[orm-formal-binary-change]",
+    "tests/inference/test_standalone_workers.py::test_standalone_workers_build_and_run_business_inference[orm-formal-land-cover]",
+    "tests/inference/test_standalone_workers.py::test_standalone_workers_recover_after_interruption_during_container_start[orm]",
+    "tests/notification/test_integration_postgres.py::test_current_role_hides_restricted_result_and_expiry_disables_the_target"
+  ],
+  "batches": [
+    {
+      "name": "supplement",
+      "executed": 720,
+      "failed": []
+    },
+    {
+      "name": "review",
+      "executed": 52,
+      "failed": []
+    },
+    {
+      "name": "worker",
+      "executed": 26,
+      "failed": []
+    }
+  ],
+  "finalCollected": 1345,
+  "added": [
+    "tests/benchmark/server/test_stages.py::test_detailed_timing_preserves_identification_acceptance_and_job_reuse[migration]",
+    "tests/benchmark/server/test_stages.py::test_detailed_timing_preserves_identification_acceptance_and_job_reuse[orm]",
+    "tests/notification/test_task_outcomes.py::test_comparison_registers_only_independent_attempts_and_clusters_retry[migration-legacy-periods]",
+    "tests/notification/test_task_outcomes.py::test_comparison_registers_only_independent_attempts_and_clusters_retry[migration-structured-periods]",
+    "tests/notification/test_task_outcomes.py::test_comparison_registers_only_independent_attempts_and_clusters_retry[orm-legacy-periods]",
+    "tests/notification/test_task_outcomes.py::test_comparison_registers_only_independent_attempts_and_clusters_retry[orm-structured-periods]",
+    "tests/notification/test_task_outcomes.py::test_explicit_identification_submissions_keep_distinct_tasks_when_sharing_one_job[migration-comparison-first]",
+    "tests/notification/test_task_outcomes.py::test_explicit_identification_submissions_keep_distinct_tasks_when_sharing_one_job[migration-standalone-first]",
+    "tests/notification/test_task_outcomes.py::test_explicit_identification_submissions_keep_distinct_tasks_when_sharing_one_job[orm-comparison-first]",
+    "tests/notification/test_task_outcomes.py::test_explicit_identification_submissions_keep_distinct_tasks_when_sharing_one_job[orm-standalone-first]",
+    "tests/notification/test_task_outcomes.py::test_identification_retry_keeps_failed_attempt_and_reuse_sends_no_message[migration]",
+    "tests/notification/test_task_outcomes.py::test_identification_retry_keeps_failed_attempt_and_reuse_sends_no_message[orm]",
+    "tests/personal_tasks/test_routes.py::test_deleting_successful_history_removes_task_and_keeps_message[orm]",
+    "tests/personal_tasks/test_routes.py::test_failed_detail_reports_missing_assets_and_an_offline_version[orm]",
+    "tests/personal_tasks/test_routes.py::test_failed_history_is_page_bounded_and_detail_keeps_earlier_reason[orm]",
+    "tests/personal_tasks/test_routes.py::test_message_target_rechecks_owner_on_open[orm]"
+  ],
+  "retiredNames": [
+    "tests/notification/test_task_outcomes.py::test_comparison_registers_only_independent_attempts_and_clusters_retry[migration]",
+    "tests/notification/test_task_outcomes.py::test_comparison_registers_only_independent_attempts_and_clusters_retry[orm]"
+  ],
+  "uniquePassed": 1345,
+  "missing": [],
+  "failed": [],
+  "formalPassed": {
+    "test_external_model_packages.py": [
+      "tests/model/test_external_model_packages.py::test_built_package_contains_only_the_archived_checkpoint_and_inference_assets",
+      "tests/model/test_external_model_packages.py::test_formal_package_contains_only_inference_assets_and_verified_weights",
+      "tests/model/test_external_model_packages.py::test_formal_packages_are_independent_and_share_only_runtime[changer]",
+      "tests/model/test_external_model_packages.py::test_formal_packages_are_independent_and_share_only_runtime[hanet]"
+    ],
+    "test_model_worker_containers.py": [
+      "tests/model/test_model_worker_containers.py::test_gpu_timeout_retry_uses_same_assets_and_same_environment[migration]",
+      "tests/model/test_model_worker_containers.py::test_gpu_timeout_retry_uses_same_assets_and_same_environment[orm]",
+      "tests/model/test_model_worker_containers.py::test_real_archived_deeplab_weights_through_worker[migration]",
+      "tests/model/test_model_worker_containers.py::test_real_archived_deeplab_weights_through_worker[orm]",
+      "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[migration-bad-probabilities-False-NONZERO_EXIT]",
+      "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[migration-load-failure-False-NONZERO_EXIT]",
+      "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[migration-missing-False-OUTPUT_MISSING]",
+      "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[migration-nonzero-False-NONZERO_EXIT]",
+      "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[migration-oom-False-OOM]",
+      "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[migration-success-False-None]",
+      "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[migration-success-True-None]",
+      "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[migration-timeout-False-TIMEOUT]",
+      "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[orm-bad-probabilities-False-NONZERO_EXIT]",
+      "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[orm-load-failure-False-NONZERO_EXIT]",
+      "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[orm-missing-False-OUTPUT_MISSING]",
+      "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[orm-nonzero-False-NONZERO_EXIT]",
+      "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[orm-oom-False-OOM]",
+      "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[orm-success-False-None]",
+      "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[orm-success-True-None]",
+      "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[orm-timeout-False-TIMEOUT]",
+      "tests/model/test_model_worker_containers.py::test_real_offline_environment_build_and_dependency_rejection"
+    ],
+    "test_external_model_package_containers.py": [
+      "tests/model/test_external_model_package_containers.py::test_formal_upload_becomes_technically_available_and_first_production[migration]",
+      "tests/model/test_external_model_package_containers.py::test_formal_upload_becomes_technically_available_and_first_production[orm]",
+      "tests/model/test_external_model_package_containers.py::test_lcd_upload_is_available_in_binary_business_catalog[migration]",
+      "tests/model/test_external_model_package_containers.py::test_lcd_upload_is_available_in_binary_business_catalog[orm]",
+      "tests/model/test_external_model_package_containers.py::test_models_validate_fail_and_offline_independently_in_binary_business_catalog[migration-changer]",
+      "tests/model/test_external_model_package_containers.py::test_models_validate_fail_and_offline_independently_in_binary_business_catalog[migration-hanet]",
+      "tests/model/test_external_model_package_containers.py::test_models_validate_fail_and_offline_independently_in_binary_business_catalog[orm-changer]",
+      "tests/model/test_external_model_package_containers.py::test_models_validate_fail_and_offline_independently_in_binary_business_catalog[orm-hanet]"
+    ],
+    "test_inference_containers.py": [
+      "tests/inference/test_inference_containers.py::test_formal_xception_runs_business_image_to_native_grid[migration]",
+      "tests/inference/test_inference_containers.py::test_formal_xception_runs_business_image_to_native_grid[orm]",
+      "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[migration-classes-CLASS_OUT_OF_RANGE]",
+      "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[migration-missing-OUTPUT_MISSING]",
+      "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[migration-nonzero-NONZERO_EXIT]",
+      "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[migration-oom-OOM]",
+      "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[migration-spatial-SPATIAL_METADATA_MISMATCH]",
+      "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[migration-success-None]",
+      "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[migration-timeout-TIMEOUT]",
+      "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[orm-classes-CLASS_OUT_OF_RANGE]",
+      "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[orm-missing-OUTPUT_MISSING]",
+      "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[orm-nonzero-NONZERO_EXIT]",
+      "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[orm-oom-OOM]",
+      "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[orm-spatial-SPATIAL_METADATA_MISMATCH]",
+      "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[orm-success-None]",
+      "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[orm-timeout-TIMEOUT]"
+    ],
+    "test_standalone_workers.py": [
+      "tests/inference/test_standalone_workers.py::test_standalone_workers_build_and_run_business_inference[migration-formal-binary-change]",
+      "tests/inference/test_standalone_workers.py::test_standalone_workers_build_and_run_business_inference[migration-formal-land-cover]",
+      "tests/inference/test_standalone_workers.py::test_standalone_workers_build_and_run_business_inference[orm-formal-binary-change]",
+      "tests/inference/test_standalone_workers.py::test_standalone_workers_build_and_run_business_inference[orm-formal-land-cover]"
+    ]
+  }
+}

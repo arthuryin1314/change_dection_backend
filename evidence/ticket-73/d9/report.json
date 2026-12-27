@@ -1,0 +1,86 @@
+{
+  "runId": "d9cc186530a8455aa469ce7050e68033",
+  "sampleCount": 20,
+  "report": {
+    "requestId": "d9cc186530a8455aa469ce7050e68033/u001/classification-pdf/heavy/1",
+    "status": 200,
+    "contentType": "application/pdf",
+    "magic": "%PDF",
+    "bytes": 13454825,
+    "elapsedMs": 6942.027099999999
+  },
+  "assessment": {
+    "status": "passed",
+    "resourceFlags": {
+      "driver": [],
+      "server": [
+        "process_cpu"
+      ]
+    }
+  },
+  "summary": {
+    "progress": {
+      "normal": {
+        "count": 20,
+        "valid": true,
+        "p95Ms": 30.384599999999864,
+        "maxMs": 117.84839999999986
+      },
+      "heavy": {
+        "count": 20,
+        "valid": true,
+        "p95Ms": 32.873999999999796,
+        "maxMs": 119.25880000000052
+      },
+      "p95IncreaseMs": 2.4893999999999323,
+      "withinBudget": true
+    },
+    "list20": {
+      "normal": {
+        "count": 20,
+        "valid": true,
+        "p95Ms": 29.426699999999983,
+        "maxMs": 31.75720000000001
+      },
+      "heavy": {
+        "count": 20,
+        "valid": true,
+        "p95Ms": 128.85709999999926,
+        "maxMs": 140.9890000000005
+      },
+      "p95IncreaseMs": 99.43039999999928,
+      "withinBudget": true
+    },
+    "list100": {
+      "normal": {
+        "count": 20,
+        "valid": true,
+        "p95Ms": 147.08940000000007,
+        "maxMs": 148.5228000000002
+      },
+      "heavy": {
+        "count": 20,
+        "valid": true,
+        "p95Ms": 138.47959999999966,
+        "maxMs": 143.33380000000034
+      },
+      "p95IncreaseMs": -8.609800000000405,
+      "withinBudget": true
+    }
+  },
+  "pdfStageWindowNs": [
+    48547886260800,
+    48554322792900
+  ],
+  "pdfStageMs": 6436.5321,
+  "fullImages": [
+    {
+      "sha256": "f9c9e1c14fba564418be5b69d30a8f6ae124076aa15467eb4079b4caf120c0cc",
+      "bytes": 1445073721
+    },
+    {
+      "sha256": "b8782ac548e55076bb693f0b219b8811f091de5d28321dc834706c57e049cb31",
+      "bytes": 2261866770
+    }
+  ]
+}
