@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from crud.accounts.users import get_user_by_id
 from crud.change import results as crud_results
 from crud.identification.results import lock_classification_staging
+from crud.personal_tasks.attempts import find_task_for_result
 from models.change_results import ChangeRequest, ChangeResult, DELETED_REQUEST_FINGERPRINT
 from schemas.change.contracts import CreateChangeResultRequest, RetryChangeResultRequest
 from schemas.change.status import FAILED
@@ -32,6 +33,7 @@ from schemas.change.versions import (
     GRID_POLICY_VERSION as ANALYSIS_GRID_POLICY_VERSION,
 )
 from services.inference.queue import QueuedInferenceRuntime
+from services.personal_tasks.attempts import accept_task
 
 
 def _now() -> datetime:
@@ -128,6 +130,7 @@ class _InvalidSubmissionInputs(ChangeResultError):
 @dataclass(frozen=True)
 class _RetrySource:
     request_id: str
+    result_id: int
     submitted_inputs: dict
     before_result_id: str | None
     before_identity_sha256: str | None
@@ -287,6 +290,11 @@ async def _claim(
         raise _InvalidSubmissionInputs(422, str(exc)) from exc
     if claim.request_conflict:
         raise _request_conflict(request_id)
+    if claim.should_start:
+        task = None
+        if retry is not None:
+            task = await find_task_for_result(db, user_id, "classification_change", str(retry.result_id))
+        await accept_task(db, user_id=user_id, kind="classification_change", business_id=str(claim.row.id), task=task)
     await db.commit()
     if claim.should_start:
         schedule_change_orchestration(
@@ -481,7 +489,7 @@ async def retry_change_result(
             after_image_id=submitted["after_image_id"], model_id=submitted["model_id"],
         )
         retry = _RetrySource(
-            request_id=original_request_id, submitted_inputs=submitted,
+            request_id=original_request_id, result_id=row.id, submitted_inputs=submitted,
             before_result_id=row.before_result_id, before_identity_sha256=row.before_identity_sha256,
             after_result_id=row.after_result_id, after_identity_sha256=row.after_identity_sha256,
         )

@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.db_config import AsyncSessionLocal
 from crud.change import results as change_crud
+from crud.notifications.operations import lock_recipient
 from models.change_results import ChangeResult
 from services.change.inputs import ResolvedChangeInputs, ResolvedPeriod
 from services.change.recovery import (
@@ -19,6 +20,7 @@ from services.change.recovery import (
 )
 from services.change.results import snapshot_failure_periods
 from services.identification.artifacts import check_artifacts
+from services.personal_tasks.attempts import discard_merged_comparison, record_comparison_outcome
 from schemas.change.status import FAILED, PROCESSING, SUCCEEDED
 from schemas.change.errors import (
     CHANGE_RESULT_FAILED,
@@ -133,6 +135,9 @@ async def _mark_failure(
         if row is None:
             return
         error_data = await snapshot_failure_periods(db, row, error_data)
+        if not await lock_recipient(db, user_id):
+            return
+        now = _now()
         marked = await change_crud.mark_failed(
             db,
             request_id=row.request_id,
@@ -142,11 +147,16 @@ async def _mark_failure(
             error_code=error_code,
             message=message,
             error_data=error_data,
-            now=_now(),
+            now=now,
         )
         if not marked:
             await db.rollback()
             return
+        period_failures = {period: progress["failure"] for period, progress in error_data["period_progress"].items()
+                           if "failure" in progress}
+        await record_comparison_outcome(
+            db, result_id, now, failure={"code": error_code, "message": message, "periods": period_failures},
+        )
         await db.commit()
         await change_crud.get_by_request(db, row.request_id, user_id)
 
@@ -171,6 +181,8 @@ async def set_frozen_identity(
     frozen_inputs: dict,
     now: datetime,
 ) -> ChangeResult | None:
+    if not await lock_recipient(db, user_id):
+        return None
     changed, winner = await change_crud.bind_frozen_identity(
         db,
         result_id=result_id,
@@ -184,6 +196,8 @@ async def set_frozen_identity(
     )
     if not changed and winner is None:
         return None
+    if winner is not None:
+        await discard_merged_comparison(db, user_id, result_id)
     await db.commit()
     if changed:
         return await change_crud.get_by_id(db, result_id)
@@ -268,12 +282,15 @@ async def _execute_registry(row: ChangeResult, user_id: int, owner: str) -> None
         if artifacts.status != "AVAILABLE":
             raise RecoveryPending(f"暂不能核实原{period}期识别文件: {artifacts.status}")
     async with AsyncSessionLocal() as db:
+        if not await lock_recipient(db, user_id):
+            return
         reused = await change_crud.reuse_succeeded_result(
             db, result_id=result_id, user_id=user_id, owner=owner,
             orchestration_identity_sha256=orchestration_identity,
             before=period_results["before"], after=period_results["after"], now=_now(),
         )
         if reused:
+            await discard_merged_comparison(db, user_id, result_id)
             await db.commit()
             return
     await _publish_result(result_id, user_id, owner, submitted, period_results, current.phase)
@@ -420,6 +437,8 @@ async def _save_result(
     values = _succeeded_values(resolved, result, _now())
     values["artifact_metadata"] = artifact_metadata
     async with AsyncSessionLocal() as db:
+        if not await lock_recipient(db, user_id):
+            return
         row = await change_crud.get_by_id(db, result_id)
         if row is None or row.status != PROCESSING or row.lease_owner != owner:
             return
@@ -438,6 +457,7 @@ async def _save_result(
             values=values,
         )
         if published:
+            await record_comparison_outcome(db, result_id, values["completed_at"])
             await db.commit()
         else:
             raise RecoveryPending("发布时原识别结果发生变化，需重新核对")

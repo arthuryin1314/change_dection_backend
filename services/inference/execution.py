@@ -11,12 +11,15 @@ from crud.binary_change import tasks as binary_tasks
 from crud.identification import results as classification_results
 from crud.inference import jobs
 from crud.model.catalog import get_version
+from crud.notifications.operations import lock_recipient
+from crud.personal_tasks.attempts import pending_attempts
 from model_worker.runtime import RuntimeFailure
 from rs_runner import PAIRED_INPUT_FAILURES
 from rs_runner.alignment import ALIGNMENT_VALIDATION_FAILED, AlignmentValidationError
 from schemas.model.manifest import ModelManifest
 from services.binary_change.artifacts import BinaryArtifactError
 from services.inference.errors import inference_failure_message
+from services.personal_tasks.attempts import record_inference_outcome
 
 
 logger = logging.getLogger(__name__)
@@ -351,13 +354,22 @@ class InferenceExecution:
         binary = job.binary_result_id is not None
         if binary:
             artifact = await self.worker.publish_binary(workspace, row.id, report)
-            binary_tasks.save_inference_artifact(row, artifact)
         else:
             options = {}
             if job.classification_repair is not None:
                 options = {"keep_classes": row.classes_path, "keep_valid_mask": row.valid_mask_path,
                            "known_areas": row.class_area_m2}
             stored, metadata, areas, detail = await self.worker.publish_classification(workspace, row.id, **options)
+
+        job = await self._lock_for_outcome(db, job)
+        if job is None:
+            raise RuntimeFailure("OWNERSHIP_LOST", "推理任务所有权已失效")
+        # The transaction may have been restarted to take the account lock.
+        if binary:
+            row = await binary_tasks.get_inference_result(db, job.binary_result_id)
+            binary_tasks.save_inference_artifact(row, artifact)
+        else:
+            row = await classification_results.get_inference_result(db, job.result_id)
             classification_results.save_inference_output(row, stored, metadata, report, areas, detail)
             await classification_results.publish_repaired_references(db, job, row)
             completed_at = datetime.now(timezone.utc)
@@ -366,8 +378,28 @@ class InferenceExecution:
                     classification_results.share_inference_output(record, row)
                 classification_results.complete_inference_result(record, completed_at)
         job.record_success(cleaned=False)
+        await record_inference_outcome(db, job)
         await db.commit()
         await self._finish_publication(db, job)
+
+    async def _lock_for_outcome(self, db, job):
+        active = (await db.execute(pending_attempts(inference_job_id=job.id).limit(1))).first()
+        if active is None:
+            return job
+        owner_id = active[1].user_id
+        job_id = job.id
+        def claim(current):
+            return (current.status, current.worker_id, current.container_name, current.version_id,
+                    current.result_id, current.binary_result_id)
+
+        expected = claim(job)
+        # Keep the per-job advisory lock while releasing this read transaction.
+        # Acceptance locks account before job. Take the same order for terminal publication.
+        await db.rollback()
+        if not await lock_recipient(db, owner_id):
+            return None
+        current = await jobs.lock_job(db, job_id, refresh=True)
+        return current if current is not None and claim(current) == expected else None
 
     async def _finish_publication(self, db, job):
         if await self._remove_workspace(db, job):
@@ -402,8 +434,12 @@ class InferenceExecution:
             }))
         else:
             logger.warning("推理任务失败 job=%s code=%s: %r", job.id, code, error)
+        job = await self._lock_for_outcome(db, job)
+        if job is None:
+            return
         job.record_failure(failure, cleaned=cleaned)
         if not binary:
             for row in await classification_results.pending_job_records(db, job):
                 classification_results.fail_inference_result(row, code + ": " + message)
+        await record_inference_outcome(db, job)
         await db.commit()

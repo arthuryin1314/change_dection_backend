@@ -5,12 +5,14 @@ from time import monotonic
 from crud.accounts.users import get_user_by_id
 from crud.identification import results as crud_results
 from crud.model.catalog import get_model_and_version
+from crud.personal_tasks.attempts import find_identification_retry
 from services.image.errors import WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError
 from services.image.inputs import lock_inputs, prepare_inputs
 from services.identification.errors import IdentificationConflictError, IdentificationInvalidError, IdentificationNotFoundError
 from services.identification.submissions import prepare_classifications, stage_classification
 from services.model.availability import VersionAction, assess_version, recheck_version
 from services.model.storage import get_model_asset_store
+from services.personal_tasks.attempts import accept_task
 from utils.web.errors import InferenceUnavailableError
 
 
@@ -42,9 +44,13 @@ class QueuedInferenceRuntime:
             db, model_id, preparation, version_id=version_id, action="repair_original" if repair_result_id is not None else "new_task",
         )
         await crud_results.lock_classification_staging(db, user_id)
-        row, job, _ = await self.stage(
+        row, job, disposition = await self.stage(
             db, image, model, version, user_id, prepared[0], preparation, repair_result_id=repair_result_id,
         )
+        if disposition == "CREATED":
+            task = await find_identification_retry(db, row)
+            await accept_task(db, user_id=user_id, kind="identification", business_id=row.id,
+                              inference_job_id=job.id, task=task)
         await db.commit()
         return row, job
 

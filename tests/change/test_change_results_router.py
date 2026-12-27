@@ -197,6 +197,10 @@ def test_post_always_returns_202_and_schedules_new_task():
         new=AsyncMock(return_value=claim),
     ), patch.object(
         submissions,
+        "accept_task",
+        new=AsyncMock(),
+    ), patch.object(
+        submissions,
         "schedule_change_orchestration",
         new=schedule,
     ):

@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from crud.accounts.users import get_user_by_id
 from crud.model.catalog import get_model_and_version
 from crud.binary_change import tasks as task_crud
+from crud.personal_tasks.attempts import find_task_for_result
 from models.binary_change_results import BinaryChangeResult
 from models.inference_jobs import InferenceJob
 from schemas.model.manifest import ModelManifest
@@ -17,6 +18,7 @@ from services.inference.errors import inference_failure_message
 from services.inference.progress import get_wait_reason
 from services.model.availability import prepare_version_assets, recheck_version
 from services.model.storage import VerifiedModelAssets, get_model_asset_store
+from services.personal_tasks.attempts import accept_task
 
 
 async def resolve_binary_production(db: AsyncSession, model_id: int, assets: VerifiedModelAssets | None) -> dict:
@@ -126,8 +128,13 @@ async def submit_binary_task(
     if task is not None:
         row, job = task
         if job.can_retry:
+            personal_task = await find_task_for_result(db, user_id, "binary_change", row.id)
+            await accept_task(db, user_id=user_id, kind="binary_change", business_id=row.id,
+                              inference_job_id=job.id, task=personal_task)
             task_crud.requeue_task(row, job, inputs, model["version_id"])
     else:
         task = task_crud.add_task(db, user_id, identity, inputs, model)
+        row, job = task
+        await accept_task(db, user_id=user_id, kind="binary_change", business_id=row.id, inference_job_id=job.id)
     await db.commit()
     return task
