@@ -38,7 +38,7 @@ class NotificationRoute(APIRoute):
 router = APIRouter(prefix="/api/notifications", tags=["notifications"], route_class=NotificationRoute)
 Database = Annotated[AsyncSession, Depends(get_db)]
 CurrentUser = Annotated[User, Depends(get_current_user)]
-ACCESS_RULES = {
+ACCESS_RULES: dict[str, inbox.NotificationAccess] = {
     MODEL_VALIDATION: inbox.NotificationAccess(can_view_validation_notification, resolve_validation_notification),
     **{kind: inbox.NotificationAccess(can_view_task_notification, partial(resolve_task_notification, kind=kind))
        for kind in TASK_TITLES},

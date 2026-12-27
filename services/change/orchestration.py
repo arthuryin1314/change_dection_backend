@@ -4,6 +4,7 @@ import json
 import logging
 from contextlib import suppress
 from datetime import datetime, timezone
+from typing import cast
 from uuid import uuid4
 
 from sqlalchemy.exc import InterfaceError, OperationalError, TimeoutError as DatabaseTimeout
@@ -13,7 +14,7 @@ from config.db_config import AsyncSessionLocal
 from crud.change import results as change_crud
 from crud.notifications.operations import lock_recipient
 from models.change_results import ChangeResult
-from services.change.inputs import ResolvedChangeInputs, ResolvedPeriod
+from services.change.inputs import ResolvedChangeInputs, ResolvedPeriod, ResultSourceSnapshot
 from services.change.recovery import (
     PERIODS, IdentificationExecutionError, InputVersionError, RecoveryPending,
     set_checking, track_verification, verify_classification_periods,
@@ -72,12 +73,12 @@ def _orchestration_identity(
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-def _change_source_snapshot(row, submitted: dict, period: str) -> dict:
+def _change_source_snapshot(row, submitted: dict, period: str) -> ResultSourceSnapshot:
     metadata = submitted.get("snapshot_metadata") or {}
     image_meta = metadata.get(period) or {}
     model = submitted.get("model", {})
     model_meta = model if "version_id" in model else (metadata.get("model") or {})
-    return {
+    return cast(ResultSourceSnapshot, {
         "image": {
             "id": submitted[f"{period}_image_id"],
             "name": image_meta.get("name"),
@@ -94,7 +95,7 @@ def _change_source_snapshot(row, submitted: dict, period: str) -> dict:
             "name": model_meta.get("name"),
             **{key: model_meta[key] for key in ("version", "version_id") if key in model_meta},
         },
-    }
+    })
 
 
 def _resolved_period(row, submitted: dict, period: str) -> ResolvedPeriod:
