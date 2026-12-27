@@ -9,7 +9,8 @@ from crud.accounts.users import lock_user_admin_status
 from crud.notifications import inbox
 from models.notifications import OperationNotification
 from schemas.notifications.contracts import (
-    NotificationItem, NotificationPage, NotificationReminders, NotificationTarget, OpenedNotification, ReminderCounts,
+    NotificationItem, NotificationPage, NotificationReminders, NotificationTarget, NotificationTaskTarget,
+    OpenedNotification, ReminderCounts,
 )
 
 
@@ -27,7 +28,7 @@ class NotificationAccountMissing(Exception):
 @dataclass(frozen=True)
 class NotificationAccess:
     can_view: Callable[[bool], bool]
-    resolve: Callable[[AsyncSession, int], Awaitable[NotificationTarget]]
+    resolve: Callable[[AsyncSession, int, int], Awaitable[NotificationTarget | NotificationTaskTarget]]
 
 
 def visible_types(rules: Mapping[str, NotificationAccess], is_admin: bool) -> set[str]:
@@ -66,14 +67,14 @@ async def get_page(
 
 async def _resolve_target(
     db: AsyncSession, notification: OperationNotification, access: NotificationAccess | None,
-) -> NotificationTarget:
+) -> NotificationTarget | NotificationTaskTarget:
     if access is None:
         return NotificationTarget(status="forbidden")
     if notification.target_id is None:
         return NotificationTarget(status="deleted")
     if notification.target_expires_at is not None and notification.target_expires_at <= datetime.now(timezone.utc):
         return NotificationTarget(status="expired")
-    return await access.resolve(db, notification.target_id)
+    return await access.resolve(db, notification.target_id, notification.recipient_id)
 
 
 async def mark_read(db: AsyncSession, user_id: int, notification_id: int) -> int:

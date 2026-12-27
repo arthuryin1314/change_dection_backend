@@ -59,6 +59,8 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
     from router.model import routes as model_routes
     from router.accounts import routes as accounts
     from router.history import routes as history
+    from router.notifications import routes as notifications
+    from router.personal_tasks import routes as personal_tasks
     from services.image import upload_sessions
     from services.resource import cleanup
     from utils.security.get_user_by_token import get_current_user
@@ -90,6 +92,7 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
             cursor.execute(Path("migrations/023_classification_result_jobs.sql").read_text(encoding="utf-8"))
             cursor.execute("DROP TABLE inference_worker_status")
             cursor.execute(Path("migrations/026_inference_recovery.sql").read_text(encoding="utf-8"))
+            cursor.execute(Path("migrations/028_inference_progress_updated_at.sql").read_text(encoding="utf-8"))
     async_engine = create_async_engine(os.environ["DATABASE_URL"], poolclass=NullPool,
                                      connect_args={"server_settings": {"search_path": schema + ",public"}})
     sessions = async_sessionmaker(async_engine, expire_on_commit=False)
@@ -109,7 +112,8 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
     from utils.web.exception_handler import register_exception_handlers
     register_exception_handlers(application)
     for router in (model_routes.router, history.router, identification_results.router, segment.router,
-                   binary_change_tasks.router, change_results.router, accounts.router):
+                   binary_change_tasks.router, change_results.router, accounts.router,
+                   personal_tasks.router, notifications.router):
         application.include_router(router)
 
     async def db():

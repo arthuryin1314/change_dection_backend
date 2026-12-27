@@ -45,7 +45,7 @@ def _normalize_snapshot(snapshot):
     return normalized
 
 
-def _period_status(row, period: str) -> dict:
+def period_status(row: ChangeResult, period: str) -> dict:
     result_id = getattr(row, f"{period}_result_id")
     identity = getattr(row, f"{period}_identity_sha256")
     if result_id is not None:
@@ -94,8 +94,8 @@ def serialize_result(row, request_id: str, periods: dict | None = None) -> dict:
             "model_id": model["id"] if "version_id" in model else row.source_model_id,
         },
         "periods": periods if periods is not None else {
-            "before": _period_status(row, "before"),
-            "after": _period_status(row, "after"),
+            "before": period_status(row, "before"),
+            "after": period_status(row, "after"),
         },
         "started_at": format_timestamp(row.started_at),
         "heartbeat_at": format_timestamp(row.heartbeat_at),
@@ -199,7 +199,7 @@ async def get_current_submission(
     return binding, row
 
 
-def _public_failure(code: str) -> dict:
+def public_period_failure(code: str) -> dict:
     return {"code": code, "message": inference_failure_message(code, binary=False)}
 
 
@@ -213,7 +213,7 @@ async def _live_periods(
     )
     periods = {}
     for period, selected in submitted.items():
-        data = _period_status(row, period)
+        data = period_status(row, period)
         live = progress.get(selected.get("result_id"))
         if live is not None:
             if live.status == SUCCEEDED:
@@ -226,7 +226,7 @@ async def _live_periods(
             if live.task_status == "RUNNING":
                 data["execution_stage"] = live.execution_stage
             if show_failures and live.task_status in (FAILED, "TIMEOUT") and live.failure_code is not None:
-                data["failure"] = _public_failure(live.failure_code)
+                data["failure"] = public_period_failure(live.failure_code)
             if live.record is not None and with_artifacts:
                 metadata = row.submitted_inputs.get("snapshot_metadata", {}).get(period)
                 if metadata is not None:
@@ -259,7 +259,7 @@ async def snapshot_failure_periods(db: AsyncSession, row: ChangeResult, errors: 
             periods[period] = {
                 "status": "PENDING",
                 "task_status": "TIMEOUT" if code == "TIMEOUT" else FAILED,
-                "failure": _public_failure(public_code),
+                "failure": public_period_failure(public_code),
             }
     return {**errors, "period_progress": periods}
 
@@ -304,7 +304,7 @@ async def serialize_request(
         live = await _live_periods(db, row, with_artifacts=True)
         progress = {
             period: {
-                **progress.get(period, _period_status(row, period)),
+                **progress.get(period, period_status(row, period)),
                 **{key: value for key, value in live[period].items() if key in (
                     "artifact_check", "result_source", "area_status", "class_area_m2", "classes",
                 )},
@@ -313,9 +313,9 @@ async def serialize_request(
         }
     periods = {}
     for period in ("before", "after"):
-        data = dict(progress[period]) if period in progress else _period_status(row, period)
+        data = dict(progress[period]) if period in progress else period_status(row, period)
         if "failure" in data:
-            data["failure"] = _public_failure(data["failure"]["code"])
+            data["failure"] = public_period_failure(data["failure"]["code"])
         if binding is not None:
             data["source"] = getattr(binding, f"{period}_source")
         if row.status == SUCCEEDED and data["status"] == SUCCEEDED and data.get("source") is not None:

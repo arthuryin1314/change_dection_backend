@@ -1,0 +1,198 @@
+from dataclasses import dataclass
+from datetime import datetime
+
+from sqlalchemy import BigInteger, String, and_, case, cast, func, or_, select, true
+from sqlalchemy.dialects.postgresql import aggregate_order_by
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased, load_only
+from sqlalchemy.sql import ColumnElement
+
+from crud.inference.jobs import QUEUE_ORDER, classification_job_reference
+from crud.inference.worker_status import WorkerAvailability, select_availability
+from models.binary_change_results import BinaryChangeResult
+from models.change_results import ChangeRequest, ChangeResult
+from models.classification_results import ClassificationResult
+from models.images import Image
+from models.inference_jobs import InferenceJob
+from models.personal_tasks import PersonalTask, PersonalTaskAttempt
+from models.system_models import SystemModelVersion
+from schemas.personal_tasks.contracts import TaskKind, TaskStatus, TaskStatusFilter
+
+
+STATUSES = {
+    "active": ("QUEUED", "RUNNING"),
+    "complete": ("SUCCEEDED", "PARTIAL"),
+    "failed": ("FAILED",),
+}
+
+
+@dataclass
+class TaskSnapshot:
+    task: PersonalTask
+    attempt: PersonalTaskAttempt
+    identification: ClassificationResult | None
+    binary: BinaryChangeResult | None
+    change: ChangeResult | None
+    binding: ChangeRequest | None
+    job: InferenceJob | None
+    before: ClassificationResult | None
+    before_job: InferenceJob | None
+    after: ClassificationResult | None
+    after_job: InferenceJob | None
+    position: int | None
+    before_position: int | None
+    after_position: int | None
+    image_path: str | None
+    after_path: str | None
+    image_name: str | None
+    after_name: str | None
+    version_exists: bool
+    availability: WorkerAvailability
+    status: TaskStatus
+    observed_at: datetime
+    attempts: list[dict] | None
+
+
+def _owned_classification_job(result, job):
+    source = aliased(ClassificationResult)
+    owner_matches = select(source.id).where(
+        source.id == job.result_id, source.user_id == result.user_id, source.identity_sha256 == result.identity_sha256,
+    ).exists()
+    return and_(classification_job_reference(result, job), owner_matches)
+
+
+def _stored_id(value):
+    # Old snapshots are JSON without a numeric column constraint.
+    return cast(case((value.op("~")(r"^[0-9]{1,10}$"), value)), BigInteger)
+
+
+def _current_tasks(user_id: int, task_id: int | None):
+    task, attempt = PersonalTask, PersonalTaskAttempt
+    identification, binary, change, job = ClassificationResult, BinaryChangeResult, ChangeResult, InferenceJob
+    status = case(
+        (attempt.status.in_(("FAILED", "TIMEOUT")), "FAILED"),
+        (attempt.status == "SUCCEEDED", "SUCCEEDED"),
+        (or_(identification.status == "FAILED", change.status == "FAILED", job.status.in_(("FAILED", "TIMEOUT"))), "FAILED"),
+        (or_(identification.status == "SUCCEEDED", change.status == "SUCCEEDED", and_(binary.id.is_not(None), job.status == "SUCCEEDED")), "SUCCEEDED"),
+        (job.status == "QUEUED", "QUEUED"),
+        else_="RUNNING",
+    ).label("status")
+    query = (
+        select(
+            task.id, task.kind, task.created_at, attempt.attempt_no, status,
+            identification.id.label("identification_id"), binary.id.label("binary_id"),
+            change.id.label("change_id"), job.id.label("job_id"),
+        ).select_from(task).join(attempt, and_(attempt.task_id == task.id, attempt.attempt_no == task.current_attempt_no))
+        .outerjoin(identification, and_(task.kind == "identification", attempt.business_id == identification.id,
+                                       identification.user_id == task.user_id))
+        .outerjoin(binary, and_(task.kind == "binary_change", attempt.business_id == binary.id, binary.user_id == task.user_id))
+        .outerjoin(change, and_(change.id == cast(case((task.kind == "classification_change", attempt.business_id)), BigInteger),
+                               change.user_id == task.user_id))
+        .outerjoin(job, or_(_owned_classification_job(identification, job), job.binary_result_id == binary.id))
+        .where(task.user_id == user_id, or_(change.id.is_(None), change.phase != "MERGED"))
+    )
+    if task_id is not None:
+        query = query.where(task.id == task_id)
+    return query.cte("current_tasks")
+
+
+def _attempt_history():
+    attempt = PersonalTaskAttempt
+    data = func.json_build_object(
+        "number", attempt.attempt_no, "status", attempt.status, "started_at", attempt.started_at,
+        "finished_at", attempt.finished_at, "failure", attempt.failure,
+    )
+    return select(func.json_agg(aggregate_order_by(data, attempt.attempt_no.desc()))).where(
+        attempt.task_id == PersonalTask.id,
+    ).correlate(PersonalTask).scalar_subquery()
+
+
+async def snapshots(
+    db: AsyncSession, user_id: int, *, offset: int = 0, limit: int = 1, kind: TaskKind | None = None,
+    status: TaskStatusFilter | None = None, task_id: int | None = None,
+) -> tuple[list[TaskSnapshot], int, int]:
+    current = _current_tasks(user_id, task_id)
+    filters = []
+    if kind is not None:
+        filters.append(current.c.kind == kind)
+    if status is not None:
+        filters.append(current.c.status.in_(STATUSES[status]))
+    stats = select(
+        func.count().filter(*filters).label("total"),
+        func.count().filter(current.c.status.in_(STATUSES["active"])).label("active_count"),
+    ).select_from(current).cte("task_counts")
+    page = select(current).where(*filters).order_by(
+        current.c.created_at.desc(), current.c.id.desc(),
+    ).offset(offset).limit(limit).cte("task_page")
+
+    task, attempt = PersonalTask, PersonalTaskAttempt
+    identification, binary, change, job = ClassificationResult, BinaryChangeResult, ChangeResult, InferenceJob
+    before, after = aliased(identification), aliased(identification)
+    before_job, after_job = aliased(job), aliased(job)
+    last_image = aliased(Image)
+    queue = select(job.id, func.row_number().over(order_by=QUEUE_ORDER).label("position")).where(
+        job.status == "QUEUED",
+    ).cte("queue_positions")
+    before_queue, after_queue = queue.alias(), queue.alias()
+    first_image_id: ColumnElement[int] = func.coalesce(
+        identification.source_image_id, change.before_image_id, _stored_id(binary.inputs[0]["id"].as_string()),
+    )
+    last_image_id: ColumnElement[int] = func.coalesce(change.after_image_id, _stored_id(binary.inputs[1]["id"].as_string()))
+    version_id = func.coalesce(
+        _stored_id(identification.source_snapshot["model"]["version_id"].as_string()),
+        _stored_id(binary.model["version_id"].as_string()), _stored_id(change.submitted_inputs["model"]["version_id"].as_string()),
+    )
+
+    query = (
+        select(
+            stats.c.total, stats.c.active_count, task, attempt, identification, binary, change, ChangeRequest, job,
+            before, before_job, after, after_job, queue.c.position, before_queue.c.position, after_queue.c.position,
+            Image.img_path, last_image.img_path, Image.image_name, last_image.image_name,
+            SystemModelVersion.id.is_not(None), select_availability(), page.c.status,
+            func.statement_timestamp(), _attempt_history() if task_id is not None else cast(None, String),
+        ).select_from(stats.outerjoin(page, true()))
+        .outerjoin(task, task.id == page.c.id)
+        .outerjoin(attempt, and_(attempt.task_id == page.c.id, attempt.attempt_no == page.c.attempt_no))
+        .outerjoin(identification, identification.id == page.c.identification_id)
+        .outerjoin(binary, binary.id == page.c.binary_id)
+        .outerjoin(change, change.id == page.c.change_id)
+        .outerjoin(ChangeRequest, and_(ChangeRequest.user_id == task.user_id, ChangeRequest.request_id == change.request_id,
+                                       ChangeRequest.change_result_id == change.id))
+        .outerjoin(job, job.id == page.c.job_id)
+        .outerjoin(before, and_(change.status == "PROCESSING", before.user_id == task.user_id,
+                                before.id == change.submitted_inputs["before"]["result_id"].as_string()))
+        .outerjoin(after, and_(change.status == "PROCESSING", after.user_id == task.user_id,
+                               after.id == change.submitted_inputs["after"]["result_id"].as_string()))
+        .outerjoin(before_job, _owned_classification_job(before, before_job))
+        .outerjoin(after_job, _owned_classification_job(after, after_job))
+        .outerjoin(queue, queue.c.id == job.id)
+        .outerjoin(before_queue, before_queue.c.id == before_job.id)
+        .outerjoin(after_queue, after_queue.c.id == after_job.id)
+        .outerjoin(Image, and_(Image.id == first_image_id, Image.user_id == task.user_id))
+        .outerjoin(last_image, and_(last_image.id == last_image_id, last_image.user_id == task.user_id))
+        .outerjoin(SystemModelVersion, SystemModelVersion.id == version_id)
+        .options(
+            load_only(identification.status, identification.source_image_id, identification.source_model_id,
+                      identification.source_snapshot, identification.failure_detail, identification.heartbeat_at,
+                      identification.completed_at),
+            load_only(binary.inputs, binary.model),
+            load_only(change.request_id, change.status, change.before_image_id, change.after_image_id,
+                      change.source_model_id, change.submitted_inputs, change.before_result_id, change.after_result_id,
+                      change.before_identity_sha256, change.after_identity_sha256, change.phase, change.heartbeat_at,
+                      change.completed_at, change.error_code, change.error_http_status, change.error_message,
+                      change.error_data, change.lease_owner),
+            load_only(ChangeRequest.before_source, ChangeRequest.after_source),
+            load_only(job.status, job.execution_stage, job.failure, job.progress_updated_at, job.finished_at),
+            load_only(before.status, before.heartbeat_at), load_only(after.status, after.heartbeat_at),
+            load_only(before_job.status, before_job.execution_stage, before_job.failure, before_job.progress_updated_at),
+            load_only(after_job.status, after_job.execution_stage, after_job.failure, after_job.progress_updated_at),
+        ).order_by(page.c.created_at.desc(), page.c.id.desc())
+    )
+    rows = (await db.execute(query)).all()
+    total, active_count = rows[0][:2]
+    return [TaskSnapshot(*row[2:]) for row in rows if row[2] is not None], total, active_count
+
+
+async def owner_has_task(db: AsyncSession, user_id: int, task_id: int, kind: str) -> bool:
+    current = _current_tasks(user_id, task_id)
+    return (await db.scalar(select(current.c.id).where(current.c.kind == kind))) is not None

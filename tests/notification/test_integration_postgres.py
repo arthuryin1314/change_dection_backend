@@ -429,9 +429,10 @@ def test_current_role_hides_restricted_result_and_expiry_disables_the_target(acc
 
     asyncio.run(seed_results(acceptance, ["failed"], target_id=received["version_id"]))
     restricted = messages(client, first)["items"][0]
-    assert unread(client, first)["allowed_types"] == ["model_validation"]
+    task_types = ["binary_change", "classification_change", "identification"]
+    assert unread(client, first)["allowed_types"] == [*task_types, "model_validation"]
     execute_sql(acceptance, "UPDATE user_info SET is_admin = false WHERE phone = :phone", phone=PHONES[0])
-    assert unread(client, first) == {"unread_count": 1, "latest_id": restricted["id"], "allowed_types": []}
+    assert unread(client, first) == {"unread_count": 1, "latest_id": restricted["id"], "allowed_types": task_types}
     assert reminders(client, first)["counts"] == EMPTY_COUNTS
     listing = messages(client, first)["items"]
     assert all(item["outcome"] is None and item["reason"] is None for item in listing)

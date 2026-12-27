@@ -24,14 +24,17 @@ class ClassificationProgress(NamedTuple):
     required_gpu_count: int | None = None
 
 
-def _classification_job_reference():
-    return or_(InferenceJob.id == ClassificationResult.inference_job_id, and_(
-        ClassificationResult.inference_job_id.is_(None), InferenceJob.result_id == ClassificationResult.id,
+QUEUE_ORDER = (InferenceJob.created_at, InferenceJob.id)
+
+
+def classification_job_reference(result=ClassificationResult, job=InferenceJob):
+    return or_(job.id == result.inference_job_id, and_(
+        result.inference_job_id.is_(None), job.result_id == result.id,
     ))
 
 
 async def get_classification_job(db: AsyncSession, result_id: str, *, lock: bool = False) -> InferenceJob | None:
-    query = (select(InferenceJob).join(ClassificationResult, _classification_job_reference())
+    query = (select(InferenceJob).join(ClassificationResult, classification_job_reference())
              .where(ClassificationResult.id == result_id))
     if lock:
         query = query.with_for_update(of=InferenceJob).execution_options(populate_existing=True)
@@ -49,7 +52,7 @@ async def get_classification_progress(
             ClassificationResult, InferenceJob, job_result.user_id, job_result.identity_sha256,
             SystemModelVersion.resource_requirements["gpu_count"].as_integer(),
         )
-        .outerjoin(InferenceJob, _classification_job_reference())
+        .outerjoin(InferenceJob, classification_job_reference())
         .outerjoin(job_result, InferenceJob.result_id == job_result.id)
         .outerjoin(SystemModelVersion, InferenceJob.version_id == SystemModelVersion.id)
         .where(ClassificationResult.user_id == user_id, ClassificationResult.id.in_(result_ids))
@@ -88,7 +91,7 @@ async def lock_job(db: AsyncSession, job_id: str, *, refresh: bool = False) -> I
 
 async def lock_next_queued_job(db: AsyncSession) -> InferenceJob | None:
     return await db.scalar(select(InferenceJob).where(InferenceJob.status == "QUEUED")
-                           .order_by(InferenceJob.created_at, InferenceJob.id).with_for_update(skip_locked=True).limit(1))
+                           .order_by(*QUEUE_ORDER).with_for_update(skip_locked=True).limit(1))
 
 
 def start_job(job: InferenceJob, *, container_name: str, worker_id: str, gpu_devices: list[str],

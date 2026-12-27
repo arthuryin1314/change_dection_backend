@@ -1,0 +1,79 @@
+from datetime import datetime
+from typing import Annotated, Literal
+
+from fastapi import Path, Query
+from pydantic import BaseModel
+
+from models.personal_tasks import AttemptStatus, TaskKind
+from schemas.change.contracts import ChangePeriodFailure, PeriodSource, PeriodTaskStatus
+from schemas.inference.progress import InferenceWaitReason
+
+
+TaskStatus = Literal["QUEUED", "RUNNING", "SUCCEEDED", "PARTIAL", "FAILED"]
+TaskStatusFilter = Literal["active", "complete", "failed"]
+TaskId = Annotated[int, Path(ge=1, le=2**31 - 1)]
+TaskPage = Annotated[int, Query(ge=1, le=2**31 - 1)]
+TaskPageSize = Annotated[int, Query(ge=1, le=100)]
+
+
+class TaskTarget(BaseModel):
+    kind: TaskKind
+    id: str
+    result_id: str | None = None
+    image_id: int | None = None
+    before_image_id: int | None = None
+    after_image_id: int | None = None
+    model_id: int | None = None
+
+
+class TaskPeriodProgress(BaseModel):
+    status: Literal["PENDING", "PROCESSING", "SUCCEEDED"]
+    result_id: str | None = None
+    identity_sha256: str | None = None
+    source: PeriodSource | None = None
+    task_status: PeriodTaskStatus | None = None
+    execution_stage: Literal["PREPARING", "INFERENCING", "RECOVERING"] | None = None
+    wait_reason: InferenceWaitReason | None = None
+    failure: ChangePeriodFailure | None = None
+    queue_position: int | None = None
+
+
+class TaskPeriods(BaseModel):
+    before: TaskPeriodProgress
+    after: TaskPeriodProgress
+
+
+class TaskItem(BaseModel):
+    id: int
+    kind: TaskKind
+    status: TaskStatus
+    title: str
+    created_at: datetime
+    updated_at: datetime
+    revision: int
+    phase: str
+    periods: TaskPeriods | None
+    queue_position: int | None
+    wait_reason: InferenceWaitReason | None
+    target: TaskTarget | None
+    failure_reason: str | None
+    retry_unavailable_reason: str | None
+    legacy_unverified: bool
+
+
+class TaskAttempt(BaseModel):
+    number: int
+    status: AttemptStatus
+    started_at: datetime
+    finished_at: datetime | None
+    failure_reason: str | None
+
+
+class TaskDetail(TaskItem):
+    attempts: list[TaskAttempt]
+
+
+class TaskList(BaseModel):
+    items: list[TaskItem]
+    total: int
+    active_count: int

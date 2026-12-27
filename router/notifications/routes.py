@@ -1,3 +1,4 @@
+from functools import partial
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -7,12 +8,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.db_config import get_db
 from crud.notifications import inbox as inbox_records
+from models.personal_tasks import TASK_TITLES
 from models.users import User
 from schemas.notifications.contracts import BeforeNotificationId, NotificationId, NotificationPageSize, ReminderRequest
 from services.model.validation_notifications import (
     MODEL_VALIDATION, can_view_validation_notification, resolve_validation_notification,
 )
 from services.notifications import inbox
+from services.personal_tasks.queries import can_view_task_notification, resolve_task_notification
 from utils.security.get_user_by_token import get_current_user
 from utils.web.response import success_response
 
@@ -37,6 +40,8 @@ Database = Annotated[AsyncSession, Depends(get_db)]
 CurrentUser = Annotated[User, Depends(get_current_user)]
 ACCESS_RULES = {
     MODEL_VALIDATION: inbox.NotificationAccess(can_view_validation_notification, resolve_validation_notification),
+    **{kind: inbox.NotificationAccess(can_view_task_notification, partial(resolve_task_notification, kind=kind))
+       for kind in TASK_TITLES},
 }
 
 

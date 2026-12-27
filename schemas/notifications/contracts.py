@@ -34,9 +34,14 @@ class NotificationTarget(BaseModel):
     version_id: int | None = None
 
 
+class NotificationTaskTarget(BaseModel):
+    status: Literal["available"] = "available"
+    task_id: int
+
+
 class OpenedNotification(BaseModel):
     item: NotificationItem
-    target: NotificationTarget
+    target: NotificationTaskTarget | NotificationTarget
     unread_count: int
 
 

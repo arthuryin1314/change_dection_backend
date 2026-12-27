@@ -1,7 +1,7 @@
 from datetime import timedelta
 from typing import Literal
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import case, delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -31,15 +31,14 @@ async def record_worker_stop(db: AsyncSession, worker_id: str) -> None:
     ))
 
 
-async def get_availability(db: AsyncSession) -> WorkerAvailability:
+def select_availability():
     status = InferenceWorkerStatus
-    online = (~status.stopped) & (status.heartbeat_at >= func.clock_timestamp() - HEARTBEAT_STALE_AFTER)
-    latest = (await db.execute(
-        select(online, status.stopped).order_by(online.desc(), status.stopped, status.heartbeat_at.desc()).limit(1)
-    )).first()
-    if latest is None:
-        return "WORKER_OFFLINE"
-    has_heartbeat, stopped = latest
-    if stopped:
-        return "WORKER_OFFLINE"
-    return "ONLINE" if has_heartbeat else "WORKER_UNRESPONSIVE"
+    online = (~status.stopped) & (status.heartbeat_at >= func.statement_timestamp() - HEARTBEAT_STALE_AFTER)
+    latest = select(case(
+        (status.stopped, "WORKER_OFFLINE"), (online, "ONLINE"), else_="WORKER_UNRESPONSIVE",
+    )).order_by(online.desc(), status.stopped, status.heartbeat_at.desc()).limit(1)
+    return func.coalesce(latest.scalar_subquery(), "WORKER_OFFLINE")
+
+
+async def get_availability(db: AsyncSession) -> WorkerAvailability:
+    return (await db.execute(select(select_availability()))).scalar_one()

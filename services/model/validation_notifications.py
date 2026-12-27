@@ -96,7 +96,7 @@ def can_view_validation_notification(is_admin: bool) -> bool:
     return is_admin
 
 
-async def resolve_validation_notification(db: AsyncSession, version_id: int) -> NotificationTarget:
+async def resolve_validation_notification(db: AsyncSession, version_id: int, _user_id: int) -> NotificationTarget:
     version = await catalog.get_version(db, version_id)
     if version is None:
         return NotificationTarget(status="deleted")
