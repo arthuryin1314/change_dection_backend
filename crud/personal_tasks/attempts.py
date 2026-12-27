@@ -1,8 +1,27 @@
+from datetime import datetime
+from uuid import UUID
+
 from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.classification_results import ClassificationResult
-from models.personal_tasks import PersonalTask, PersonalTaskAttempt, TaskKind
+from models.personal_tasks import AttemptStatus, PersonalTask, PersonalTaskAttempt, TaskKind
+
+
+async def add_attempt(
+    db: AsyncSession, *, user_id: int, kind: TaskKind, business_id: str, inference_job_id: str | None,
+    task: PersonalTask | None, operation_id: UUID | None, status: AttemptStatus, now: datetime,
+) -> None:
+    if task is None:
+        task = PersonalTask(user_id=user_id, kind=kind, current_attempt_no=1, created_at=now)
+        db.add(task)
+        await db.flush()
+    else:
+        task.current_attempt_no += 1
+    db.add(PersonalTaskAttempt(
+        task_id=task.id, attempt_no=task.current_attempt_no, business_id=business_id, inference_job_id=inference_job_id,
+        operation_id=operation_id, status=status, started_at=now, finished_at=None if status == "PROCESSING" else now,
+    ))
 
 
 async def find_task_for_result(db: AsyncSession, user_id: int, kind: TaskKind, business_id: str) -> PersonalTask | None:
@@ -29,7 +48,33 @@ def pending_attempts(
 ):
     statement = select(PersonalTaskAttempt, PersonalTask).join(PersonalTask).where(PersonalTaskAttempt.status == "PROCESSING")
     if inference_job_id is not None:
-        return statement.where(PersonalTaskAttempt.inference_job_id == inference_job_id)
-    return statement.where(
-        PersonalTaskAttempt.business_id == str(comparison_id), PersonalTask.kind == "classification_change",
-    )
+        statement = statement.where(PersonalTaskAttempt.inference_job_id == inference_job_id)
+    else:
+        statement = statement.where(
+            PersonalTaskAttempt.business_id == str(comparison_id), PersonalTask.kind == "classification_change",
+        )
+    return statement
+
+
+async def fetch_pending_attempts(db: AsyncSession, *, inference_job_id: str | None = None, comparison_id: int | None = None):
+    return (await db.execute(pending_attempts(inference_job_id=inference_job_id, comparison_id=comparison_id))).all()
+
+
+def finish_attempt(attempt: PersonalTaskAttempt, status: AttemptStatus, now: datetime, failure: dict | None) -> None:
+    attempt.status = status
+    attempt.finished_at = now
+    attempt.failure = failure
+
+
+async def get_current_attempt(db: AsyncSession, task: PersonalTask) -> PersonalTaskAttempt:
+    attempt = await db.get(PersonalTaskAttempt, (task.id, task.current_attempt_no))
+    assert attempt is not None
+    return attempt
+
+
+async def remove_current_attempt(db: AsyncSession, task: PersonalTask, attempt: PersonalTaskAttempt) -> None:
+    if task.current_attempt_no == 1:
+        await db.delete(task)
+    else:
+        await db.delete(attempt)
+        task.current_attempt_no -= 1

@@ -1,12 +1,12 @@
 """Accept independent work and preserve its outcome in the business transaction."""
 from datetime import datetime, timezone
-from typing import cast
+from typing import Literal, cast
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from crud.notifications.operations import discard_pending_operation
 from crud.personal_tasks import attempts
 from models.inference_jobs import InferenceJob
-from models.notifications import NotificationOperation
 from models.personal_tasks import AttemptStatus, PersonalTask, PersonalTaskAttempt, TASK_TITLES, TaskKind
 from services.inference.errors import inference_failure_message
 from services.notifications.operations import finish_operation, register_operation
@@ -15,20 +15,12 @@ from services.notifications.operations import finish_operation, register_operati
 async def accept_task(
     db: AsyncSession, *, user_id: int, kind: TaskKind, business_id: str,
     inference_job_id: str | None = None, task: PersonalTask | None = None,
+    status: Literal["PROCESSING", "SUCCEEDED"] = "PROCESSING", notify: bool = True,
 ) -> None:
     # The submission transaction already holds the initiating account lock.
-    now = datetime.now(timezone.utc)
-    if task is None:
-        task = PersonalTask(user_id=user_id, kind=kind, current_attempt_no=1, created_at=now)
-        db.add(task)
-        await db.flush()
-    else:
-        task.current_attempt_no += 1
-    operation_id = await register_operation(db, operation_type=kind, initiator_id=user_id)
-    db.add(PersonalTaskAttempt(
-        task_id=task.id, attempt_no=task.current_attempt_no, business_id=business_id,
-        inference_job_id=inference_job_id, operation_id=operation_id, status="PROCESSING", started_at=now,
-    ))
+    operation_id = await register_operation(db, operation_type=kind, initiator_id=user_id) if notify else None
+    await attempts.add_attempt(db, user_id=user_id, kind=kind, business_id=business_id, inference_job_id=inference_job_id,
+                               task=task, operation_id=operation_id, status=status, now=datetime.now(timezone.utc))
 
 
 async def record_inference_outcome(db: AsyncSession, job: InferenceJob) -> None:
@@ -37,7 +29,7 @@ async def record_inference_outcome(db: AsyncSession, job: InferenceJob) -> None:
     if job.failure is not None:
         code = job.failure["code"]
         failure = {"code": code, "message": inference_failure_message(code, binary=job.binary_result_id is not None)}
-    rows = await db.execute(attempts.pending_attempts(inference_job_id=job.id))
+    rows = await attempts.fetch_pending_attempts(db, inference_job_id=job.id)
     for attempt, task in rows:
         await _finish_attempt(db, attempt, task, cast(AttemptStatus, job.status),
                               job.finished_at or datetime.now(timezone.utc), failure)
@@ -46,7 +38,7 @@ async def record_inference_outcome(db: AsyncSession, job: InferenceJob) -> None:
 async def record_comparison_outcome(
     db: AsyncSession, result_id: int, now: datetime, *, failure: dict | None = None,
 ) -> None:
-    rows = await db.execute(attempts.pending_attempts(comparison_id=result_id))
+    rows = await attempts.fetch_pending_attempts(db, comparison_id=result_id)
     for attempt, task in rows:
         await _finish_attempt(db, attempt, task, "SUCCEEDED" if failure is None else "FAILED", now, failure)
 
@@ -55,9 +47,7 @@ async def _finish_attempt(
     db: AsyncSession, attempt: PersonalTaskAttempt, task: PersonalTask, status: AttemptStatus,
     finished_at: datetime, failure: dict | None,
 ) -> None:
-    attempt.status = status
-    attempt.finished_at = finished_at
-    attempt.failure = failure
+    attempts.finish_attempt(attempt, status, finished_at, failure)
     if attempt.operation_id is None:
         return
     success = status == "SUCCEEDED"
@@ -73,14 +63,8 @@ async def discard_merged_comparison(db: AsyncSession, user_id: int, result_id: i
     task = await attempts.find_task_for_result(db, user_id, "classification_change", str(result_id))
     if task is None:
         return
-    attempt = await db.get(PersonalTaskAttempt, (task.id, task.current_attempt_no))
-    assert attempt is not None and attempt.business_id == str(result_id) and attempt.status == "PROCESSING"
+    attempt = await attempts.get_current_attempt(db, task)
+    assert attempt.business_id == str(result_id) and attempt.status == "PROCESSING"
     if attempt.operation_id is not None:
-        operation = await db.get(NotificationOperation, (task.kind, attempt.operation_id))
-        if operation is not None:
-            await db.delete(operation)
-    if task.current_attempt_no == 1:
-        await db.delete(task)
-    else:
-        await db.delete(attempt)
-        task.current_attempt_no -= 1
+        await discard_pending_operation(db, task.kind, attempt.operation_id)
+    await attempts.remove_current_attempt(db, task, attempt)

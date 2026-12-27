@@ -125,7 +125,7 @@ async def stage_classification(db, image, model, version, user_id, source, prepa
         same_record = next((record for record in candidates if record.source_image_id == image.id
                             and (record.inference_job_id == waiting_job.id or record.id == waiting_job.result_id)), None)
         if same_record is not None:
-            return same_record, waiting_job, "WAITING"
+            return same_record, waiting_job, "WAITING", False
 
     reusable, repair_source, check = None, None, None
     if waiting_job is None:
@@ -146,7 +146,7 @@ async def stage_classification(db, image, model, version, user_id, source, prepa
                 if inspected.areas is not None:
                     await crud_results.save_computation_areas(db, candidate, inspected.areas)
                 if candidate.source_image_id == image.id:
-                    return candidate, job, "REUSED"
+                    return candidate, job, "REUSED", False
                 reusable = candidate, job
                 break
             if inspected.check.status != "MISSING":
@@ -186,4 +186,4 @@ async def stage_classification(db, image, model, version, user_id, source, prepa
         disposition = "CREATED"
     row.inference_job_id = job.id
     await db.flush()
-    return row, job, disposition
+    return row, job, disposition, True

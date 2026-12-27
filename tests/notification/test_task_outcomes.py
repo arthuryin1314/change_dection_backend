@@ -3,6 +3,8 @@ import asyncio
 from pathlib import Path
 from uuid import uuid4
 
+from psycopg2.extras import Json
+import pytest
 import rasterio
 
 from model_worker.runtime import RuntimeFailure
@@ -46,7 +48,8 @@ def test_binary_retry_has_two_outcomes_but_replays_add_none(inference_env):
         assert failed[2] and "内部详情" not in failed[2]
 
 
-def test_comparison_registers_only_independent_attempts_and_clusters_retry(inference_env, monkeypatch):
+@pytest.mark.parametrize("legacy_period_shape", [False, True], ids=["structured-periods", "legacy-periods"])
+def test_comparison_registers_only_independent_attempts_and_clusters_retry(inference_env, monkeypatch, legacy_period_shape):
     from services.change import orchestration, submissions
 
     env = inference_env
@@ -65,6 +68,10 @@ def test_comparison_registers_only_independent_attempts_and_clusters_retry(infer
     with env.connection.cursor() as cursor:
         cursor.execute("SELECT kind FROM personal_tasks ORDER BY id")
         assert cursor.fetchall() == [("classification_change",)]
+        cursor.execute("""
+            UPDATE inference_jobs SET created_at=created_at - interval '1 second'
+            WHERE result_id=(SELECT submitted_inputs->'before'->>'result_id' FROM change_results WHERE request_id=%s)
+        """, (request_id,))
     assert len(scheduled) == 1
 
     runtime = Containers()
@@ -101,6 +108,10 @@ def test_comparison_registers_only_independent_attempts_and_clusters_retry(infer
         assert succeeded[:2] == ("classification_change", "success")
         assert failed[2] == succeeded[2]
 
+        if legacy_period_shape:
+            cursor.execute("UPDATE change_results SET error_data=%s WHERE request_id=%s", (
+                Json({"periods": {"before": {"status": "FAILED", "reason": "TIMEOUT: 私有诊断"}}}), request_id,
+            ))
         upgrade = Path("migrations/027_personal_tasks.sql").read_text(encoding="utf-8")
         cursor.execute(Path("migrations/rollback/027_personal_tasks.sql").read_text(encoding="utf-8"))
         cursor.execute(upgrade)
@@ -121,6 +132,15 @@ def test_comparison_registers_only_independent_attempts_and_clusters_retry(infer
         cursor.execute(upgrade)
         cursor.execute("SELECT kind, current_attempt_no FROM personal_tasks")
         assert cursor.fetchall() == [("classification_change", 2)]
+
+    tasks = env.client.get("/api/tasks").json()["data"]["items"]
+    detail = env.client.get(f"/api/tasks/{tasks[0]['id']}").json()["data"]
+    by_number = {attempt["number"]: attempt for attempt in detail["attempts"]}
+    assert by_number[1]["status"] == "FAILED"
+    reason = by_number[1]["failure_reason"]
+    assert "前期：地物识别超时，请稍后重新识别" in reason
+    assert "私有诊断" not in reason
+    assert by_number[2]["status"] == "SUCCEEDED"
 
 
 def test_identification_retry_keeps_failed_attempt_and_reuse_sends_no_message(inference_env):
@@ -153,3 +173,64 @@ def test_identification_retry_keeps_failed_attempt_and_reuse_sends_no_message(in
             SELECT outcome, target_id FROM operation_notifications WHERE operation_type='identification' ORDER BY id
         """)
         assert cursor.fetchall() == [("failed", timed_out[0]), ("success", timed_out[0])]
+
+
+@pytest.mark.parametrize("comparison_first", [False, True], ids=["standalone-first", "comparison-first"])
+def test_explicit_identification_submissions_keep_distinct_tasks_when_sharing_one_job(inference_env, monkeypatch, comparison_first):
+    from services.change import submissions
+
+    env = inference_env
+    model = register(env)
+    if comparison_first:
+        monkeypatch.setattr(submissions, "schedule_change_orchestration", lambda *args: None)
+        comparison = env.client.post("/api/change-results", json={
+            **pair(env), "model_id": model["model_id"], "request_id": str(uuid4()),
+        })
+        assert comparison.status_code == 202, comparison.text
+
+    first = submit_identification(env, model)
+    assert submit_identification(env, model) == first
+    with env.connection.cursor() as cursor:
+        cursor.execute("INSERT INTO images (user_id,image_name,img_path) VALUES (%s,'同内容别名',%s) RETURNING id",
+                       (env.user.id, str(env.source)))
+        second_image = cursor.fetchone()[0]
+        cursor.execute("UPDATE inference_jobs SET created_at=created_at - interval '1 second' WHERE result_id=%s", (first,))
+    second_request = {"image_id": second_image, "model_id": model["model_id"]}
+    second = env.client.post("/api/identification-results", json=second_request)
+    assert second.status_code == 202, second.text
+    second_id = second.json()["data"]["result_id"]
+    assert second_id != first
+    assert env.client.post("/api/identification-results", json=second_request).json()["data"]["result_id"] == second_id
+
+    queued = env.client.get("/api/tasks", params={"kind": "identification"}).json()["data"]["items"]
+    assert {item["target"]["id"] for item in queued} == {first, second_id}
+    assert all(item["status"] == "QUEUED" for item in queued)
+    assert len({item["queue_position"] for item in queued}) == 1
+
+    runtime = Containers()
+    runtime.failure = "TIMEOUT" if comparison_first else None
+    inference = worker(env, runtime)
+    assert asyncio.run(inference.run_once())
+    if comparison_first:
+        failed = env.client.get("/api/tasks", params={"kind": "identification"}).json()["data"]["items"]
+        assert all(item["failure_reason"] == "地物识别超时，请稍后重新识别" for item in failed)
+    else:
+        with env.connection.cursor() as cursor:
+            cursor.execute("INSERT INTO images (user_id,image_name,img_path) VALUES (%s,'直接复用',%s) RETURNING id",
+                           (env.user.id, str(env.source)))
+            reused_image = cursor.fetchone()[0]
+        reused = env.client.post("/api/identification-results", json={"image_id": reused_image, "model_id": model["model_id"]})
+        assert reused.status_code == 200, reused.text
+        listed = env.client.get("/api/tasks", params={"kind": "identification"}).json()["data"]["items"]
+        assert {item["target"]["id"] for item in listed} == {first, second_id, reused.json()["data"]["result_id"]}
+        assert all(item["status"] == "SUCCEEDED" for item in listed)
+    with env.connection.cursor() as cursor:
+        cursor.execute("SELECT count(DISTINCT inference_job_id) FROM classification_results WHERE id IN (%s,%s)", (first, second_id))
+        assert cursor.fetchone() == (1,)
+        cursor.execute("""
+            SELECT attempt.business_id, message.outcome FROM operation_notifications message
+            JOIN personal_task_attempts attempt ON attempt.operation_id=message.operation_id
+            WHERE message.operation_type='identification' ORDER BY message.id
+        """)
+        assert set(cursor.fetchall()) == ({(second_id, "failed")} if comparison_first else
+                                         {(first, "success"), (second_id, "success")})

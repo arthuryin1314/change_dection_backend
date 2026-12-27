@@ -88,9 +88,21 @@ WITH RECURSIVE internal_classifications AS (
     SELECT result.user_id, 'classification_change', chain.first_id::TEXT, result.id::TEXT, NULL,
            result.status, result.created_at, result.completed_at,
            CASE WHEN result.status = 'FAILED'
-                THEN json_build_object('code', result.error_code, 'message', result.error_message) END,
+                THEN json_build_object('code', result.error_code, 'message', result.error_message,
+                                       'periods', COALESCE(period_failures.details, '{}'::JSON)) END,
            FALSE
     FROM change_results result JOIN comparison_chains chain ON chain.id = result.id
+    LEFT JOIN LATERAL (
+        SELECT json_object_agg(period.name, json_build_object('code', reason.code)) AS details
+        FROM (VALUES ('before'), ('after')) period(name)
+        CROSS JOIN LATERAL (VALUES (COALESCE(
+            substring(result.error_data->'period_progress'->period.name->'failure'->>'code' FROM '^([A-Z][A-Z0-9_]{0,63})$'),
+            substring(result.error_data->'periods'->period.name->>'code' FROM '^([A-Z][A-Z0-9_]{0,63})$'),
+            -- The old reason stored "CODE: diagnostic". Copy only the code.
+            substring(result.error_data->'periods'->period.name->>'reason' FROM '^([A-Z][A-Z0-9_]{0,63})($|: )')
+        ))) reason(code)
+        WHERE reason.code IS NOT NULL
+    ) period_failures ON result.status = 'FAILED'
 ), untracked_chains AS (
     SELECT legacy.user_id, legacy.kind, legacy.chain_key,
            COUNT(*)::INTEGER AS attempt_count, MIN(legacy.started_at) AS created_at,

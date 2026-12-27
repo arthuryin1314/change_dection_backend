@@ -81,8 +81,8 @@ async def _submitted_registry_inputs(
     except IdentificationInvalidError as exc:
         raise _InvalidSubmissionInputs(422, str(exc), error_code=exc.data["error_code"]) from exc
     await lock_classification_staging(db, user_id)
-    before_result, _, before_source = await runtime.stage(db, before, model, version, user_id, prepared[0], preparation)
-    after_result, _, after_source = await runtime.stage(db, after, model, version, user_id, prepared[1], preparation)
+    before_result, _, before_source, _ = await runtime.stage(db, before, model, version, user_id, prepared[0], preparation)
+    after_result, _, after_source, _ = await runtime.stage(db, after, model, version, user_id, prepared[1], preparation)
     return {
         "before_image_id": before.id,
         "after_image_id": after.id,

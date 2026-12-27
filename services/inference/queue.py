@@ -5,7 +5,7 @@ from time import monotonic
 from crud.accounts.users import get_user_by_id
 from crud.identification import results as crud_results
 from crud.model.catalog import get_model_and_version
-from crud.personal_tasks.attempts import find_identification_retry
+from crud.personal_tasks.attempts import find_identification_retry, find_task_for_result
 from services.image.errors import WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError
 from services.image.inputs import lock_inputs, prepare_inputs
 from services.identification.errors import IdentificationConflictError, IdentificationInvalidError, IdentificationNotFoundError
@@ -44,13 +44,16 @@ class QueuedInferenceRuntime:
             db, model_id, preparation, version_id=version_id, action="repair_original" if repair_result_id is not None else "new_task",
         )
         await crud_results.lock_classification_staging(db, user_id)
-        row, job, disposition = await self.stage(
+        row, job, disposition, created_result = await self.stage(
             db, image, model, version, user_id, prepared[0], preparation, repair_result_id=repair_result_id,
         )
-        if disposition == "CREATED":
+        if created_result or await find_task_for_result(db, user_id, "identification", row.id) is None:
             task = await find_identification_retry(db, row)
+            reused = disposition == "REUSED"
+            # A new business result can have its own accepted operation while sharing computation.
             await accept_task(db, user_id=user_id, kind="identification", business_id=row.id,
-                              inference_job_id=job.id, task=task)
+                              inference_job_id=job.id, task=task,
+                              status="SUCCEEDED" if reused else "PROCESSING", notify=created_result and not reused)
         await db.commit()
         return row, job
 
