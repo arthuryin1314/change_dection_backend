@@ -52,7 +52,7 @@ class InferenceExecution:
                 await self._finish_publication(db, job)
             return
 
-        stage = job.execution_stage
+        stage = job.last_execution_stage or job.execution_stage
         if not job.has_failed and job.worker_id != self.worker_id:
             job.worker_id = self.worker_id
             job.execution_stage = "RECOVERING"
@@ -93,6 +93,7 @@ class InferenceExecution:
                 return
             started = job.binary_result_id is not None or stage == "INFERENCING" or self.worker.inference_started(name)
             job.execution_stage = "INFERENCING" if started else "PREPARING"
+            job.last_execution_stage = job.execution_stage
             await db.commit()
             return
         if status not in {"absent", "created", "exited", "dead"}:

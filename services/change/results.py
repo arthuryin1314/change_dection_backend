@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.change import results as crud_results
 from crud.inference import jobs as crud_jobs
+from crud.inference.jobs import ClassificationProgress
 from crud.inference.worker_status import get_availability
 from models.change_results import ChangeRequest, ChangeResult
 from schemas.change.contracts import ChangePeriodProgress
@@ -203,6 +204,36 @@ def public_period_failure(code: str) -> dict:
     return {"code": code, "message": inference_failure_message(code, binary=False)}
 
 
+def live_period_status(
+    row: ChangeResult, period: str, live: ClassificationProgress | None, *, show_failures: bool = True,
+) -> dict:
+    data = period_status(row, period)
+    if live is None:
+        return data
+    if live.status == SUCCEEDED:
+        selected = row.submitted_inputs[period]
+        data.update(status=SUCCEEDED, result_id=selected["result_id"], identity_sha256=selected["identity_sha256"])
+    else:
+        processing = live.status == PROCESSING and live.task_status != "QUEUED"
+        data = {"status": PROCESSING if processing else "PENDING"}
+    if show_failures or live.task_status not in (FAILED, "TIMEOUT"):
+        data["task_status"] = live.task_status
+    if live.task_status == "RUNNING":
+        data["execution_stage"] = live.execution_stage
+    if show_failures and live.task_status in (FAILED, "TIMEOUT") and live.failure_code is not None:
+        data["failure"] = public_period_failure(live.failure_code)
+        if live.job is not None and live.job.last_execution_stage is not None:
+            data["execution_stage"] = live.job.last_execution_stage
+    return data
+
+
+def apply_period_source(row: ChangeResult, binding: ChangeRequest | None, period: str, data: dict) -> None:
+    if binding is not None:
+        data["source"] = getattr(binding, f"{period}_source")
+    if row.status == SUCCEEDED and data["status"] == SUCCEEDED and data.get("source") is not None:
+        data["task_status"] = SUCCEEDED
+
+
 async def _live_periods(
     db: AsyncSession, row: ChangeResult, *, with_artifacts: bool = False, show_failures: bool = True,
 ) -> dict:
@@ -213,20 +244,9 @@ async def _live_periods(
     )
     periods = {}
     for period, selected in submitted.items():
-        data = period_status(row, period)
         live = progress.get(selected.get("result_id"))
+        data = live_period_status(row, period, live, show_failures=show_failures)
         if live is not None:
-            if live.status == SUCCEEDED:
-                data.update(status=SUCCEEDED, result_id=selected["result_id"], identity_sha256=selected["identity_sha256"])
-            else:
-                processing = live.status == PROCESSING and live.task_status != "QUEUED"
-                data = {"status": PROCESSING if processing else "PENDING"}
-            if show_failures or live.task_status not in (FAILED, "TIMEOUT"):
-                data["task_status"] = live.task_status
-            if live.task_status == "RUNNING":
-                data["execution_stage"] = live.execution_stage
-            if show_failures and live.task_status in (FAILED, "TIMEOUT") and live.failure_code is not None:
-                data["failure"] = public_period_failure(live.failure_code)
             if live.record is not None and with_artifacts:
                 metadata = row.submitted_inputs.get("snapshot_metadata", {}).get(period)
                 if metadata is not None:
@@ -256,12 +276,15 @@ async def snapshot_failure_periods(db: AsyncSession, row: ChangeResult, errors: 
         code = error["reason"].partition(": ")[0]
         if code in FAILURE_MESSAGES or "failure" not in periods[period]:
             public_code = code if code in FAILURE_MESSAGES else IDENTIFICATION_EXECUTION_FAILED
-            periods[period] = {
+            data = {
                 "status": "PENDING",
                 "task_status": "TIMEOUT" if code == "TIMEOUT" else FAILED,
                 "failure": public_period_failure(public_code),
             }
-    return {**errors, "period_progress": periods}
+            if periods[period].get("failure", {}).get("code") == public_code and "execution_stage" in periods[period]:
+                data["execution_stage"] = periods[period]["execution_stage"]
+            periods[period] = data
+    return {**errors, "period_progress": periods, "last_phase": row.phase}
 
 
 def _serialize_failure(errors: dict | None, periods: dict) -> dict:
@@ -316,10 +339,7 @@ async def serialize_request(
         data = dict(progress[period]) if period in progress else period_status(row, period)
         if "failure" in data:
             data["failure"] = public_period_failure(data["failure"]["code"])
-        if binding is not None:
-            data["source"] = getattr(binding, f"{period}_source")
-        if row.status == SUCCEEDED and data["status"] == SUCCEEDED and data.get("source") is not None:
-            data["task_status"] = SUCCEEDED
+        apply_period_source(row, binding, period, data)
         fields = {key: value for key, value in data.items() if value is not None or key == "identity_sha256"}
         periods[period] = ChangePeriodProgress.model_validate(fields).model_dump(exclude_unset=True)
     data = serialize_result(row, request_id, periods)

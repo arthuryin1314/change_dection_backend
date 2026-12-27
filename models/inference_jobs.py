@@ -15,6 +15,7 @@ class InferenceJob(Base):
         CheckConstraint(
             "execution_stage IN ('PREPARING', 'INFERENCING', 'RECOVERING')", name="ck_inference_jobs_execution_stage",
         ),
+        CheckConstraint("last_execution_stage IN ('PREPARING', 'INFERENCING')", name="ck_inference_jobs_last_stage"),
         CheckConstraint(
             "(result_id IS NULL) <> (binary_result_id IS NULL)",
             name="ck_inference_jobs_single_target",
@@ -34,6 +35,7 @@ class InferenceJob(Base):
     image_path: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(16), index=True)
     execution_stage: Mapped[str | None] = mapped_column(String(16))
+    last_execution_stage: Mapped[str | None] = mapped_column(String(16))
     container_name: Mapped[str | None] = mapped_column(String(80))
     worker_id: Mapped[str | None] = mapped_column(String(32))
     gpu_devices: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
@@ -83,6 +85,7 @@ class InferenceJob(Base):
         self.image_path = image_path
         self.status = "QUEUED"
         self.execution_stage = None
+        self.last_execution_stage = None
         self.failure = None
         self.started_at = None
         self.finished_at = None

@@ -6,27 +6,31 @@ from typing import cast
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.change.results import STALE_AFTER
+from crud.inference.jobs import ClassificationProgress
 from crud.personal_tasks import queries
 from crud.personal_tasks.queries import TaskSnapshot
+from models.change_results import ChangeResult
 from models.classification_results import ClassificationResult
 from models.inference_jobs import InferenceJob
 from models.personal_tasks import TASK_TITLES
 from schemas.change.errors import IDENTIFICATION_EXECUTION_FAILED, INPUT_VERSION_UNAVAILABLE
 from schemas.inference.progress import InferenceWaitReason
+from schemas.model.contracts import ModelType
 from schemas.notifications.contracts import NotificationTarget, NotificationTaskTarget
 from schemas.personal_tasks.contracts import (
     AttemptStatus, TaskAttempt, TaskDetail, TaskItem, TaskKind, TaskList, TaskPeriodProgress, TaskPeriods, TaskStatusFilter,
     TaskTarget,
 )
 from services.change.recovery import is_checking
-from services.change.results import period_status, public_period_failure
+from services.change.results import apply_period_source, live_period_status, public_period_failure
 from services.inference.errors import FAILURE_MESSAGES, identification_failure_detail, inference_failure_message
 from services.inference.progress import wait_reason
+from services.model.availability import assess_version, inspect_version
+from services.model.storage import get_model_asset_store
 
 
 _FAILED = ("FAILED", "TIMEOUT")
 _ORIGINAL_UNAVAILABLE = "原影像文件已不可用，无法重试"
-_VERSION_UNAVAILABLE = "任务使用的原模型版本已不可用，无法重试"
 _CHANGE_FAILURES = {
     IDENTIFICATION_EXECUTION_FAILED: "其中一期地物识别失败，无法继续对比，请查看两期分类进度",
     INPUT_VERSION_UNAVAILABLE: "提交任务时使用的数据版本已不可用，请重新选择影像和模型",
@@ -46,7 +50,13 @@ def _period(
 ) -> TaskPeriodProgress:
     row = snapshot.change
     assert row is not None
-    data = period_status(row, period)
+    live = None
+    if row.status == "PROCESSING" and record is not None:
+        live = ClassificationProgress(
+            record.status, job.status if job is not None else None, job.execution_stage if job is not None else None,
+            job.failure["code"] if job is not None and job.failure is not None else None, job=job,
+        )
+    data = live_period_status(row, period, live)
     if row.status == "FAILED":
         errors = row.error_data or {}
         stored = errors.get("period_progress", {}).get(period)
@@ -58,24 +68,11 @@ def _period(
             code = errors["periods"][period].get("reason", "").partition(": ")[0]
             data.update(task_status="TIMEOUT" if code == "TIMEOUT" else "FAILED",
                         failure=public_period_failure(code if code in FAILURE_MESSAGES else IDENTIFICATION_EXECUTION_FAILED))
-    if record is not None:
-        selected = row.submitted_inputs[period]
-        if record.status == "SUCCEEDED":
-            data.update(status="SUCCEEDED", result_id=record.id, identity_sha256=selected.get("identity_sha256"))
-        else:
-            processing = record.status == "PROCESSING" and (job is None or job.status != "QUEUED")
-            data = {"status": "PROCESSING" if processing else "PENDING"}
-        if job is not None:
-            data.update(
-                task_status=job.status, execution_stage=job.execution_stage, queue_position=position,
-                wait_reason=wait_reason(job.status, job.execution_stage, snapshot.availability),
-            )
-            if job.status in _FAILED and job.failure is not None:
-                data["failure"] = public_period_failure(job.failure["code"])
-    if snapshot.binding is not None:
-        data["source"] = getattr(snapshot.binding, f"{period}_source")
-    if row.status == "SUCCEEDED" and data["status"] == "SUCCEEDED" and data.get("source") is not None:
-        data["task_status"] = "SUCCEEDED"
+    if live is not None and job is not None:
+        data.update(queue_position=position, wait_reason=wait_reason(job.status, job.execution_stage, snapshot.availability))
+        if job.execution_stage == "RECOVERING" and job.last_execution_stage is not None:
+            data["execution_stage"] = job.last_execution_stage
+    apply_period_source(row, snapshot.binding, period, data)
     return TaskPeriodProgress.model_validate(data)
 
 
@@ -85,19 +82,24 @@ def _target(snapshot: TaskSnapshot) -> TaskTarget | None:
         model = (identification.source_snapshot or {}).get("model", {})
         return TaskTarget(
             kind="identification", id=identification.id, image_id=cast(int | None, identification.source_image_id),
-            model_id=model.get("id", identification.source_model_id),
+            model_id=model.get("id", identification.source_model_id), model_name=model.get("name"),
+            model_version=model.get("version"),
         )
     if binary is not None and snapshot.job is not None:
         return TaskTarget(
             kind="binary_change", id=binary.id, before_image_id=binary.inputs[0]["id"],
             after_image_id=binary.inputs[1]["id"], model_id=binary.model["id"],
+            before_sha256=binary.inputs[0].get("sha256"), after_sha256=binary.inputs[1].get("sha256"),
+            model_name=binary.model.get("name"), model_version=binary.model.get("version"),
         )
     if change is not None:
         model = change.submitted_inputs.get("model", {})
         return TaskTarget(
             kind="classification_change", id=change.request_id, result_id=str(change.id),
             before_image_id=cast(int | None, change.before_image_id), after_image_id=cast(int | None, change.after_image_id),
-            model_id=model.get("id", change.source_model_id),
+            model_id=model.get("id", change.source_model_id), model_name=model.get("name"), model_version=model.get("version"),
+            before_sha256=cast(str, snapshot.before.image_content_sha256) if snapshot.before is not None else None,
+            after_sha256=cast(str, snapshot.after.image_content_sha256) if snapshot.after is not None else None,
         )
     return None
 
@@ -152,13 +154,19 @@ def _current_failure(snapshot: TaskSnapshot) -> str | None:
     return _failure_reason(kind, None, "FAILED")
 
 
+def _model_type(kind: TaskKind) -> ModelType:
+    return "change-detection" if kind == "binary_change" else "land-cover"
+
+
 def _retry_unavailable(snapshot: TaskSnapshot) -> str | None:
     if snapshot.status != "FAILED":
         return None
     if not snapshot.image_path or (snapshot.task.kind != "identification" and not snapshot.after_path):
         return _ORIGINAL_UNAVAILABLE
-    if not snapshot.version_exists:
-        return _VERSION_UNAVAILABLE
+    decision = assess_version(snapshot.model, snapshot.version, _model_type(snapshot.task.kind), exact=True)
+    rejection = decision.rejection_for("retry_original")
+    if rejection is not None:
+        return rejection.message
     if snapshot.change is not None and (snapshot.change.error_data or {}).get("retryable") is False:
         return "原任务已无法继续，请返回业务页面核对影像和模型"
     return None
@@ -185,9 +193,16 @@ def _item(snapshot: TaskSnapshot) -> TaskItem:
                 reason = "VERIFYING"
         elif job is not None:
             phase = job.execution_stage or job.status
+            if job.execution_stage == "RECOVERING" and job.last_execution_stage is not None:
+                phase = job.last_execution_stage
             reason = wait_reason(job.status, job.execution_stage, snapshot.availability)
         else:
             reason = "VERIFYING"
+    elif status == "FAILED":
+        if change is not None:
+            phase = (change.error_data or {}).get("last_phase", phase)
+        elif job is not None and job.last_execution_stage is not None:
+            phase = job.last_execution_stage
     if change is not None:
         periods = TaskPeriods(
             before=_period(snapshot, "before", snapshot.before, snapshot.before_job, snapshot.before_position),
@@ -205,7 +220,10 @@ def _item(snapshot: TaskSnapshot) -> TaskItem:
     updated_at = snapshot.attempt.finished_at
     if updated_at is None:
         times = [snapshot.attempt.started_at]
-        for result in (snapshot.identification, snapshot.change, snapshot.before, snapshot.after):
+        results: tuple[ClassificationResult | ChangeResult | None, ...] = (snapshot.identification, snapshot.change)
+        if change is not None and change.status == "PROCESSING":
+            results += (snapshot.before, snapshot.after)
+        for result in results:
             if result is not None:
                 times.append(cast(datetime, result.heartbeat_at))
         for observed_job in (job, snapshot.before_job, snapshot.after_job):
@@ -239,10 +257,6 @@ async def get_detail(db: AsyncSession, user_id: int, task_id: int) -> TaskDetail
         return None
     snapshot = snapshots[0]
     item = _item(snapshot)
-    if item.status == "FAILED" and item.retry_unavailable_reason is None:
-        paths = tuple(path for path in (snapshot.image_path, snapshot.after_path) if path)
-        if not await asyncio.to_thread(_originals_available, paths):
-            item.retry_unavailable_reason = _ORIGINAL_UNAVAILABLE
     assert snapshot.attempts is not None
     attempts = []
     for attempt in snapshot.attempts:
@@ -257,6 +271,20 @@ async def get_detail(db: AsyncSession, user_id: int, task_id: int) -> TaskDetail
             number=attempt["number"], status=status, started_at=attempt["started_at"], finished_at=finished_at,
             failure_reason=item.failure_reason if current else _failure_reason(item.kind, attempt["failure"], status),
         ))
+    if item.status == "FAILED" and item.retry_unavailable_reason is None:
+        paths = tuple(path for path in (snapshot.image_path, snapshot.after_path) if path)
+        model, version = snapshot.model, snapshot.version
+        assert model is not None and version is not None
+        db.expunge(model)
+        db.expunge(version)
+        await db.rollback()
+        if not await asyncio.to_thread(_originals_available, paths):
+            item.retry_unavailable_reason = _ORIGINAL_UNAVAILABLE
+        else:
+            decision = await inspect_version(model, version, _model_type(item.kind), get_model_asset_store(), exact=True)
+            rejection = decision.rejection_for("retry_original")
+            if rejection is not None:
+                item.retry_unavailable_reason = rejection.message
     return TaskDetail(**item.model_dump(), attempts=attempts)
 
 

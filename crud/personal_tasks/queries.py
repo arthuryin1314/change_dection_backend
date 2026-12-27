@@ -4,7 +4,7 @@ from datetime import datetime
 from sqlalchemy import BigInteger, String, and_, case, cast, func, or_, select, true
 from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import aliased, load_only
+from sqlalchemy.orm import InstrumentedAttribute, aliased, load_only
 from sqlalchemy.sql import ColumnElement
 
 from crud.inference.jobs import QUEUE_ORDER, classification_job_reference
@@ -15,7 +15,7 @@ from models.classification_results import ClassificationResult
 from models.images import Image
 from models.inference_jobs import InferenceJob
 from models.personal_tasks import PersonalTask, PersonalTaskAttempt
-from models.system_models import SystemModelVersion
+from models.system_models import SystemModel, SystemModelVersion
 from schemas.personal_tasks.contracts import TaskKind, TaskStatus, TaskStatusFilter
 
 
@@ -46,7 +46,8 @@ class TaskSnapshot:
     after_path: str | None
     image_name: str | None
     after_name: str | None
-    version_exists: bool
+    model: SystemModel | None
+    version: SystemModelVersion | None
     availability: WorkerAvailability
     status: TaskStatus
     observed_at: datetime
@@ -89,7 +90,10 @@ def _current_tasks(user_id: int, task_id: int | None):
         .outerjoin(change, and_(change.id == cast(case((task.kind == "classification_change", attempt.business_id)), BigInteger),
                                change.user_id == task.user_id))
         .outerjoin(job, or_(_owned_classification_job(identification, job), job.binary_result_id == binary.id))
-        .where(task.user_id == user_id, or_(change.id.is_(None), change.phase != "MERGED"))
+        .where(
+            task.user_id == user_id, or_(change.id.is_(None), change.phase != "MERGED"),
+            or_(attempt.status != "SUCCEEDED", identification.id.is_not(None), binary.id.is_not(None), change.id.is_not(None)),
+        )
     )
     if task_id is not None:
         query = query.where(task.id == task_id)
@@ -142,13 +146,23 @@ async def snapshots(
         _stored_id(identification.source_snapshot["model"]["version_id"].as_string()),
         _stored_id(binary.model["version_id"].as_string()), _stored_id(change.submitted_inputs["model"]["version_id"].as_string()),
     )
+    model_id = func.coalesce(
+        _stored_id(identification.source_snapshot["model"]["id"].as_string()),
+        _stored_id(binary.model["id"].as_string()), _stored_id(change.submitted_inputs["model"]["id"].as_string()),
+    )
+    version_columns: tuple[InstrumentedAttribute, ...] = (
+        SystemModelVersion.model_id, SystemModelVersion.status, SystemModelVersion.image_digest,
+        SystemModelVersion.package_sha256, SystemModelVersion.storage_key, SystemModelVersion.manifest,
+    )
+    if task_id is not None:
+        version_columns = (*version_columns, SystemModelVersion.asset_index, SystemModelVersion.manifest_sha256)
 
     query = (
         select(
             stats.c.total, stats.c.active_count, task, attempt, identification, binary, change, ChangeRequest, job,
             before, before_job, after, after_job, queue.c.position, before_queue.c.position, after_queue.c.position,
             Image.img_path, last_image.img_path, Image.image_name, last_image.image_name,
-            SystemModelVersion.id.is_not(None), select_availability(), page.c.status,
+            SystemModel, SystemModelVersion, select_availability(), page.c.status,
             func.statement_timestamp(), _attempt_history() if task_id is not None else cast(None, String),
         ).select_from(stats.outerjoin(page, true()))
         .outerjoin(task, task.id == page.c.id)
@@ -159,17 +173,20 @@ async def snapshots(
         .outerjoin(ChangeRequest, and_(ChangeRequest.user_id == task.user_id, ChangeRequest.request_id == change.request_id,
                                        ChangeRequest.change_result_id == change.id))
         .outerjoin(job, job.id == page.c.job_id)
-        .outerjoin(before, and_(change.status == "PROCESSING", before.user_id == task.user_id,
-                                before.id == change.submitted_inputs["before"]["result_id"].as_string()))
-        .outerjoin(after, and_(change.status == "PROCESSING", after.user_id == task.user_id,
-                               after.id == change.submitted_inputs["after"]["result_id"].as_string()))
-        .outerjoin(before_job, _owned_classification_job(before, before_job))
-        .outerjoin(after_job, _owned_classification_job(after, after_job))
+        .outerjoin(before, and_(before.user_id == task.user_id,
+                                before.id == change.submitted_inputs["before"]["result_id"].as_string(),
+                                before.identity_sha256 == change.submitted_inputs["before"]["identity_sha256"].as_string()))
+        .outerjoin(after, and_(after.user_id == task.user_id,
+                               after.id == change.submitted_inputs["after"]["result_id"].as_string(),
+                               after.identity_sha256 == change.submitted_inputs["after"]["identity_sha256"].as_string()))
+        .outerjoin(before_job, and_(change.status == "PROCESSING", _owned_classification_job(before, before_job)))
+        .outerjoin(after_job, and_(change.status == "PROCESSING", _owned_classification_job(after, after_job)))
         .outerjoin(queue, queue.c.id == job.id)
         .outerjoin(before_queue, before_queue.c.id == before_job.id)
         .outerjoin(after_queue, after_queue.c.id == after_job.id)
         .outerjoin(Image, and_(Image.id == first_image_id, Image.user_id == task.user_id))
         .outerjoin(last_image, and_(last_image.id == last_image_id, last_image.user_id == task.user_id))
+        .outerjoin(SystemModel, SystemModel.id == model_id)
         .outerjoin(SystemModelVersion, SystemModelVersion.id == version_id)
         .options(
             load_only(identification.status, identification.source_image_id, identification.source_model_id,
@@ -182,10 +199,16 @@ async def snapshots(
                       change.completed_at, change.error_code, change.error_http_status, change.error_message,
                       change.error_data, change.lease_owner),
             load_only(ChangeRequest.before_source, ChangeRequest.after_source),
-            load_only(job.status, job.execution_stage, job.failure, job.progress_updated_at, job.finished_at),
-            load_only(before.status, before.heartbeat_at), load_only(after.status, after.heartbeat_at),
-            load_only(before_job.status, before_job.execution_stage, before_job.failure, before_job.progress_updated_at),
-            load_only(after_job.status, after_job.execution_stage, after_job.failure, after_job.progress_updated_at),
+            load_only(job.status, job.execution_stage, job.last_execution_stage, job.failure,
+                      job.progress_updated_at, job.finished_at),
+            load_only(before.status, before.heartbeat_at, before.image_content_sha256),
+            load_only(after.status, after.heartbeat_at, after.image_content_sha256),
+            load_only(before_job.status, before_job.execution_stage, before_job.last_execution_stage,
+                      before_job.failure, before_job.progress_updated_at),
+            load_only(after_job.status, after_job.execution_stage, after_job.last_execution_stage,
+                      after_job.failure, after_job.progress_updated_at),
+            load_only(SystemModel.model_type, SystemModel.production_version_id),
+            load_only(*version_columns),
         ).order_by(page.c.created_at.desc(), page.c.id.desc())
     )
     rows = (await db.execute(query)).all()

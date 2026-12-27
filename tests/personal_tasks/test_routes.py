@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 import pytest
 from sqlalchemy import event
 
-from tests.support.binary_change import TASKS, pair, register_binary, submit
+from tests.support.binary_change import BinaryContainers, TASKS, consumer, pair, register_binary, submit
 from tests.support.inference import register, switch_owner
 
 
@@ -60,6 +60,10 @@ def test_owner_can_query_real_queue_and_view_detail(inference_env, monkeypatch):
     )
     comparison_task = tasks["classification_change"]
     assert comparison_task["title"] == "真实影像 → 后期"
+    assert comparison_task["target"]["before_sha256"] == second_task["target"]["before_sha256"]
+    assert comparison_task["target"]["after_sha256"] == second_task["target"]["after_sha256"]
+    assert len(comparison_task["target"]["before_sha256"]) == 64
+    assert comparison_task["target"]["model_version"] == "1.0.0"
     assert comparison_task["periods"]["before"]["source"] == "WAITING"
     assert comparison_task["periods"]["after"]["source"] == "CREATED"
     assert comparison_task["periods"]["before"]["queue_position"] == 1
@@ -88,6 +92,22 @@ def test_owner_can_query_real_queue_and_view_detail(inference_env, monkeypatch):
     assert progress["periods"]["after"]["wait_reason"] == "QUEUED"
     assert progress["periods"]["after"]["queue_position"] == 2
     assert progress["updated_at"] > comparison_task["updated_at"]
+
+    async def checkpoint(running: bool):
+        async with env.sessions.begin() as db:
+            job = await get_classification_job(db, first.json()["data"]["result_id"], lock=True)
+            if running:
+                job.execution_stage = "RECOVERING"
+            else:
+                job.record_failure({"code": "TIMEOUT"}, cleaned=False)
+
+    first_path = f"/api/tasks/{first_task['id']}"
+    asyncio.run(checkpoint(True))
+    recovering = _data(env.client.get(first_path))
+    assert (recovering["phase"], recovering["wait_reason"]) == ("INFERENCING", "VERIFYING")
+    asyncio.run(checkpoint(False))
+    failed = _data(env.client.get(first_path))
+    assert (failed["status"], failed["phase"]) == ("FAILED", "INFERENCING")
 
     switch_owner(env)
     env.user.is_admin = True
@@ -175,3 +195,48 @@ def test_message_target_rechecks_owner_on_open(inference_env):
     env.user.is_admin = True
     asyncio.run(add_message(env.user.id))
     assert open_message()["status"] == "deleted"
+
+
+@pytest.mark.postgres
+@pytest.mark.parametrize("inference_env", ["orm"], indirect=True)
+def test_deleting_successful_history_removes_task_and_keeps_message(inference_env):
+    env = inference_env
+    submission = submit(env, {**pair(env), "model_id": register_binary(env)["model_id"]})
+    assert asyncio.run(consumer(env, BinaryContainers()).run_once())
+    (task,) = _data(env.client.get("/api/tasks"))["items"]
+    page = _data(env.client.get("/api/notifications"))
+    message = next(item for item in page["items"] if item["operation_type"] == "binary_change")
+    history = "/api/change-results/history"
+    preview = _data(env.client.post(f"{history}/delete-preview", json={
+        "result_ids": [f"binary:{submission['task_id']}"],
+    }))
+    _data(env.client.post(f"{history}/delete-confirm", json={"confirmation_token": preview["confirmation_token"]}))
+    assert _data(env.client.get("/api/tasks"))["items"] == []
+    assert env.client.get(f"/api/tasks/{task['id']}").status_code == 404
+    opened = _data(env.client.post(f"/api/notifications/{message['id']}/open"))
+    assert opened["item"]["outcome"] == "success"
+    assert opened["target"]["status"] == "deleted"
+
+
+@pytest.mark.postgres
+@pytest.mark.parametrize("inference_env", ["orm"], indirect=True)
+def test_failed_detail_reports_missing_assets_and_an_offline_version(inference_env):
+    env = inference_env
+    model = register_binary(env)
+    submit(env, {**pair(env), "model_id": model["model_id"]})
+    runtime = BinaryContainers()
+    runtime.failure = "TIMEOUT"
+    assert asyncio.run(consumer(env, runtime).run_once())
+    (task,) = _data(env.client.get("/api/tasks?status=failed"))["items"]
+    target = f"/api/tasks/{task['id']}"
+    assert _data(env.client.get(target))["retry_unavailable_reason"] is None
+
+    with env.connection.cursor() as cursor:
+        cursor.execute("SELECT storage_key, asset_index FROM system_model_versions WHERE id=%s", (model["version_id"],))
+        storage_key, assets = cursor.fetchone()
+        env.store.asset_path(storage_key, assets[0]["sha256"]).unlink()
+    assert "暂时不可用" in _data(env.client.get(target))["retry_unavailable_reason"]
+
+    with env.connection.cursor() as cursor:
+        cursor.execute("UPDATE system_model_versions SET status='OFFLINE' WHERE id=%s", (model["version_id"],))
+    assert "已停用" in _data(env.client.get(target))["retry_unavailable_reason"]

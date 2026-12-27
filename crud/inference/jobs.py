@@ -98,6 +98,7 @@ def start_job(job: InferenceJob, *, container_name: str, worker_id: str, gpu_dev
               runtime_identity: dict | None = None) -> None:
     job.status, job.started_at = "RUNNING", datetime.now(timezone.utc)
     job.execution_stage = "PREPARING" if job.result_id is not None else None
+    job.last_execution_stage = job.execution_stage
     job.container_name, job.worker_id, job.gpu_devices = container_name, worker_id, gpu_devices
     job.runtime_identity = runtime_identity
 
@@ -109,7 +110,7 @@ async def mark_inference_started(db: AsyncSession, job_id: str, *, worker_id: st
         InferenceJob.worker_id == worker_id,
         InferenceJob.container_name == container_name,
         InferenceJob.execution_stage == "PREPARING",
-    ).values(execution_stage="INFERENCING").returning(InferenceJob.id))
+    ).values(execution_stage="INFERENCING", last_execution_stage="INFERENCING").returning(InferenceJob.id))
     return claimed is not None
 
 

@@ -24,6 +24,10 @@ class TaskTarget(BaseModel):
     before_image_id: int | None = None
     after_image_id: int | None = None
     model_id: int | None = None
+    before_sha256: str | None = None
+    after_sha256: str | None = None
+    model_name: str | None = None
+    model_version: str | None = None
 
 
 class TaskPeriodProgress(BaseModel):
