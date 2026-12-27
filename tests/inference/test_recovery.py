@@ -99,6 +99,7 @@ def test_original_job_resumes_only_the_missing_work(inference_env, monkeypatch, 
         filenames = ("classes.tif", "valid_mask.tif")
     paths = [root / result_id / filename for filename in filenames]
     reference = "binary_result_id" if binary else "result_id"
+    operation_type = "binary_change" if binary else "identification"
     with env.connection.cursor() as cursor:
         cursor.execute(f"SELECT id FROM inference_jobs WHERE {reference}=%s", (result_id,))
         job_id = cursor.fetchone()[0]
@@ -149,6 +150,9 @@ def test_original_job_resumes_only_the_missing_work(inference_env, monkeypatch, 
         with env.connection.cursor() as cursor:
             cursor.execute("UPDATE inference_jobs SET runtime_identity=NULL WHERE id=%s", (job_id,))
     assert env.client.get(progress).json()["data"]["status"] != "SUCCEEDED"
+    with env.connection.cursor() as cursor:
+        cursor.execute("SELECT count(*) FROM operation_notifications WHERE operation_type=%s", (operation_type,))
+        assert cursor.fetchone() == (0,)
     unaffected = root / uuid4().hex
     unaffected.mkdir(parents=True)
     (unaffected / "previous.tif").write_bytes(b"existing result")
@@ -185,6 +189,8 @@ def test_original_job_resumes_only_the_missing_work(inference_env, monkeypatch, 
     with env.connection.cursor() as cursor:
         cursor.execute(f"SELECT id, status, finished_at IS NOT NULL FROM inference_jobs WHERE {reference}=%s", (result_id,))
         assert cursor.fetchall() == [(job_id, "SUCCEEDED", True)]
+        cursor.execute("SELECT outcome FROM operation_notifications WHERE operation_type=%s", (operation_type,))
+        assert cursor.fetchall() == [("success",)]
     assert (unaffected / "previous.tif").read_bytes() == b"existing result"
     assert not list((env.root / "jobs").iterdir())
     assert not docker.containers

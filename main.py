@@ -24,6 +24,7 @@ from services.image import upload_sessions
 from router.identification import segment
 from router.model import routes as model_routes
 from router.notifications import routes as notification_routes
+from router.personal_tasks import routes as personal_task_routes
 from router.identification import results as identification_results
 from router.change import routes as change_results
 from router.binary_change import routes as binary_change_tasks
@@ -74,6 +75,7 @@ app.include_router(images.router)
 app.include_router(segment.router)
 app.include_router(model_routes.router)
 app.include_router(notification_routes.router)
+app.include_router(personal_task_routes.router)
 app.include_router(history.router)
 app.include_router(identification_results.router)
 app.include_router(change_results.router)
