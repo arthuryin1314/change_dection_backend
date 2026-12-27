@@ -1,0 +1,274 @@
+{
+  "runId": "83ba5b84fb0a4b969da22d00fa551845",
+  "notes": [
+    {
+      "label": "单期未启动",
+      "message": "推理服务尚未启动，任务会继续等待，已等待 0 秒"
+    },
+    {
+      "label": "二值未启动",
+      "message": "推理服务尚未启动，任务会继续等待。 LCD-Net · 1.1.0"
+    },
+    {
+      "label": "对比未启动",
+      "message": "推理服务尚未启动，任务会继续等待"
+    },
+    {
+      "label": "二值正常排队",
+      "message": "正在排队，轮到后会自动开始。 LCD-Net · 1.1.0"
+    },
+    {
+      "label": "对比有进度",
+      "message": "正在排队，轮到后会自动开始"
+    },
+    {
+      "label": "单期失联",
+      "message": "推理服务暂时无响应，任务会继续等待，已等待 28 秒"
+    },
+    {
+      "label": "二值失联",
+      "message": "推理服务暂时无响应，任务会继续等待。 LCD-Net · 1.1.0"
+    },
+    {
+      "label": "对比失联",
+      "message": "推理服务暂时无响应，任务会继续等待"
+    },
+    {
+      "label": "二值暂不能检查容器",
+      "message": "正在核对原任务状态。 LCD-Net · 1.1.0"
+    },
+    {
+      "label": "分类对比完成",
+      "message": "变化分析已完成"
+    }
+  ],
+  "responses": [
+    {
+      "type": "identification",
+      "path": "/api/identification-results",
+      "method": "POST",
+      "code": 202,
+      "status": "PROCESSING",
+      "reason": "WORKER_OFFLINE"
+    },
+    {
+      "type": "identification",
+      "path": "/api/identification-results/b4b249ff0da04f518e45c893a91b7234",
+      "method": "GET",
+      "code": 200,
+      "status": "PROCESSING",
+      "reason": "WORKER_OFFLINE"
+    },
+    {
+      "type": "binary-change",
+      "path": "/api/binary-change-tasks",
+      "method": "POST",
+      "code": 202,
+      "status": "QUEUED",
+      "reason": "WORKER_OFFLINE"
+    },
+    {
+      "type": "change",
+      "path": "/api/change-results",
+      "method": "POST",
+      "code": 202,
+      "status": "PROCESSING",
+      "periods": [
+        "WORKER_OFFLINE",
+        "WORKER_OFFLINE"
+      ]
+    },
+    {
+      "type": "binary-change",
+      "path": "/api/binary-change-tasks/aa16947daf414c13b7b479ae6e588016",
+      "method": "GET",
+      "code": 200,
+      "status": "QUEUED",
+      "reason": "WORKER_OFFLINE"
+    },
+    {
+      "type": "change",
+      "path": "/api/change-results/223f923f-b4af-4561-acac-697fd255c32c",
+      "method": "GET",
+      "code": 202,
+      "status": "PROCESSING",
+      "periods": [
+        "QUEUED",
+        "QUEUED"
+      ]
+    },
+    {
+      "type": "identification",
+      "path": "/api/identification-results/b4b249ff0da04f518e45c893a91b7234",
+      "method": "GET",
+      "code": 200,
+      "status": "PROCESSING"
+    },
+    {
+      "type": "binary-change",
+      "path": "/api/binary-change-tasks/aa16947daf414c13b7b479ae6e588016",
+      "method": "GET",
+      "code": 200,
+      "status": "QUEUED",
+      "reason": "QUEUED"
+    },
+    {
+      "type": "change",
+      "path": "/api/change-results/223f923f-b4af-4561-acac-697fd255c32c",
+      "method": "GET",
+      "code": 202,
+      "status": "PROCESSING",
+      "periods": [
+        null,
+        "QUEUED"
+      ]
+    },
+    {
+      "type": "identification",
+      "path": "/api/identification-results/b4b249ff0da04f518e45c893a91b7234",
+      "method": "GET",
+      "code": 200,
+      "status": "PROCESSING",
+      "reason": "WORKER_UNRESPONSIVE"
+    },
+    {
+      "type": "change",
+      "path": "/api/change-results/223f923f-b4af-4561-acac-697fd255c32c",
+      "method": "GET",
+      "code": 202,
+      "status": "PROCESSING",
+      "periods": [
+        "WORKER_UNRESPONSIVE",
+        "WORKER_UNRESPONSIVE"
+      ]
+    },
+    {
+      "type": "binary-change",
+      "path": "/api/binary-change-tasks/aa16947daf414c13b7b479ae6e588016",
+      "method": "GET",
+      "code": 200,
+      "status": "QUEUED",
+      "reason": "WORKER_UNRESPONSIVE"
+    },
+    {
+      "type": "change",
+      "path": "/api/change-results/223f923f-b4af-4561-acac-697fd255c32c",
+      "method": "GET",
+      "code": 202,
+      "status": "PROCESSING",
+      "periods": [
+        "VERIFYING",
+        "QUEUED"
+      ]
+    },
+    {
+      "type": "binary-change",
+      "path": "/api/binary-change-tasks/aa16947daf414c13b7b479ae6e588016",
+      "method": "GET",
+      "code": 200,
+      "status": "QUEUED",
+      "reason": "QUEUED"
+    },
+    {
+      "type": "identification",
+      "path": "/api/identification-results/b4b249ff0da04f518e45c893a91b7234",
+      "method": "GET",
+      "code": 200,
+      "status": "SUCCEEDED"
+    },
+    {
+      "type": "change",
+      "path": "/api/change-results/223f923f-b4af-4561-acac-697fd255c32c",
+      "method": "GET",
+      "code": 202,
+      "status": "PROCESSING",
+      "periods": [
+        null,
+        "QUEUED"
+      ]
+    },
+    {
+      "type": "binary-change",
+      "path": "/api/binary-change-tasks/aa16947daf414c13b7b479ae6e588016",
+      "method": "GET",
+      "code": 200,
+      "status": "RUNNING"
+    },
+    {
+      "type": "binary-change",
+      "path": "/api/binary-change-tasks/aa16947daf414c13b7b479ae6e588016",
+      "method": "GET",
+      "code": 200,
+      "status": "RUNNING",
+      "reason": "VERIFYING"
+    },
+    {
+      "type": "change",
+      "path": "/api/change-results/223f923f-b4af-4561-acac-697fd255c32c",
+      "method": "GET",
+      "code": 202,
+      "status": "PROCESSING",
+      "periods": [
+        null,
+        "WORKER_UNRESPONSIVE"
+      ]
+    },
+    {
+      "type": "binary-change",
+      "path": "/api/binary-change-tasks/aa16947daf414c13b7b479ae6e588016",
+      "method": "GET",
+      "code": 200,
+      "status": "RUNNING",
+      "reason": "WORKER_UNRESPONSIVE"
+    },
+    {
+      "type": "binary-change",
+      "path": "/api/binary-change-tasks/aa16947daf414c13b7b479ae6e588016",
+      "method": "GET",
+      "code": 200,
+      "status": "RUNNING",
+      "reason": "WORKER_OFFLINE"
+    },
+    {
+      "type": "change",
+      "path": "/api/change-results/223f923f-b4af-4561-acac-697fd255c32c",
+      "method": "GET",
+      "code": 202,
+      "status": "PROCESSING",
+      "periods": [
+        null,
+        "WORKER_OFFLINE"
+      ]
+    },
+    {
+      "type": "binary-change",
+      "path": "/api/binary-change-tasks/aa16947daf414c13b7b479ae6e588016",
+      "method": "GET",
+      "code": 200,
+      "status": "SUCCEEDED"
+    },
+    {
+      "type": "change",
+      "path": "/api/change-results/223f923f-b4af-4561-acac-697fd255c32c",
+      "method": "GET",
+      "code": 202,
+      "status": "PROCESSING",
+      "periods": [
+        null,
+        null
+      ]
+    },
+    {
+      "type": "change",
+      "path": "/api/change-results/223f923f-b4af-4561-acac-697fd255c32c",
+      "method": "GET",
+      "code": 200,
+      "status": "SUCCEEDED",
+      "periods": [
+        null,
+        null
+      ]
+    }
+  ],
+  "errors": []
+}

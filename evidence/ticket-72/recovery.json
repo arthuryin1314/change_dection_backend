@@ -1,0 +1,496 @@
+{
+  "baseline": {
+    "worker": "0c2bb4fe",
+    "id": "c81712f34a0e4e6696863a39abb27746",
+    "reason": "WORKER_INTERRUPTED",
+    "filesBeforeRestart": {
+      "classifications/0357d2f2d44b4e1dafa4595cb02c4f03/classes.tif": "29bba581685abb5353b037da158755d66154e493d29614477055a41827ccd353",
+      "classifications/0357d2f2d44b4e1dafa4595cb02c4f03/valid_mask.tif": "b4ddaa377685b9c4a7f22e459d7ebb37e1cd0534c74837de2f67de7c36a7bb2a",
+      "classifications/dcfdde0f84964e1683030fd493387a01/classes.tif": "d819751503b12fc93d505710e6d25dc810e24d465a33f46fd62955788b733381",
+      "classifications/dcfdde0f84964e1683030fd493387a01/valid_mask.tif": "b4ddaa377685b9c4a7f22e459d7ebb37e1cd0534c74837de2f67de7c36a7bb2a"
+    },
+    "filesAfterRestart": {
+      "classifications/dcfdde0f84964e1683030fd493387a01/classes.tif": "d819751503b12fc93d505710e6d25dc810e24d465a33f46fd62955788b733381",
+      "classifications/dcfdde0f84964e1683030fd493387a01/valid_mask.tif": "b4ddaa377685b9c4a7f22e459d7ebb37e1cd0534c74837de2f67de7c36a7bb2a"
+    }
+  },
+  "run": "d4-72-final",
+  "device": "RTX 5060 Ti (GPU-1)",
+  "starts": [
+    "rs-infer-ca6d77f57e044b48ace50ce278198afb",
+    "rs-infer-3a2808d531454c0eabda280c28df214e",
+    "rs-infer-4dd8d233ebca48c38c88a220583e9622"
+  ],
+  "states": [
+    {
+      "time": "2026-12-27T12:32:11.428539+00:00",
+      "step": "initial",
+      "jobs": [
+        {
+          "id": "ec8dc7f415ea48f9a78270dff3ac4047",
+          "result_id": "b4b249ff0da04f518e45c893a91b7234",
+          "gpu_devices": [],
+          "status": "QUEUED",
+          "version_id": 2
+        },
+        {
+          "id": "8d17ab67f9454a18bd313a4c53dc0c22",
+          "binary_result_id": "aa16947daf414c13b7b479ae6e588016",
+          "gpu_devices": [],
+          "status": "QUEUED",
+          "version_id": 1
+        },
+        {
+          "id": "80bebe01d1f1487385e6ea8c3e283fd5",
+          "result_id": "64cdec1e7bb542c284fc806a6317cb2b",
+          "gpu_devices": [],
+          "status": "QUEUED",
+          "version_id": 2
+        }
+      ],
+      "signals": [],
+      "files": {},
+      "changes": [
+        [
+          1,
+          "PROCESSING",
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "time": "2026-12-27T12:32:27.272899+00:00",
+      "step": "saved",
+      "jobs": [
+        {
+          "id": "ec8dc7f415ea48f9a78270dff3ac4047",
+          "result_id": "b4b249ff0da04f518e45c893a91b7234",
+          "worker_id": "019bb1f5aba945bea5c89b22b5e3c445",
+          "container_name": "rs-infer-ca6d77f57e044b48ace50ce278198afb",
+          "gpu_devices": [
+            "GPU-1"
+          ],
+          "status": "RUNNING",
+          "execution_stage": "INFERENCING",
+          "version_id": 2,
+          "verified_sha256": "8a603f62ee64c213508da87d576579c9d3321015f16564da61fcb316c22f0601",
+          "docker_id": "dcda2f342543271170a459f4312b8d269e13c24f67b16f3a56432536b23d34bd"
+        },
+        {
+          "id": "8d17ab67f9454a18bd313a4c53dc0c22",
+          "binary_result_id": "aa16947daf414c13b7b479ae6e588016",
+          "gpu_devices": [],
+          "status": "QUEUED",
+          "version_id": 1
+        },
+        {
+          "id": "80bebe01d1f1487385e6ea8c3e283fd5",
+          "result_id": "64cdec1e7bb542c284fc806a6317cb2b",
+          "gpu_devices": [],
+          "status": "QUEUED",
+          "version_id": 2
+        }
+      ],
+      "signals": [
+        {
+          "worker_id": "019bb1f5aba945bea5c89b22b5e3c445",
+          "heartbeat_at": "2026-12-27 12:32:26.605438+00:00",
+          "stopped": false
+        }
+      ],
+      "files": {
+        "classifications/b4b249ff0da04f518e45c893a91b7234/classes.tif": "d819751503b12fc93d505710e6d25dc810e24d465a33f46fd62955788b733381",
+        "classifications/b4b249ff0da04f518e45c893a91b7234/valid_mask.tif": "b4ddaa377685b9c4a7f22e459d7ebb37e1cd0534c74837de2f67de7c36a7bb2a"
+      },
+      "changes": [
+        [
+          1,
+          "PROCESSING",
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "time": "2026-12-27T12:32:40.913354+00:00",
+      "step": "running",
+      "jobs": [
+        {
+          "id": "ec8dc7f415ea48f9a78270dff3ac4047",
+          "result_id": "b4b249ff0da04f518e45c893a91b7234",
+          "worker_id": "db3caec6919d402f9f0011a5a292ce5c",
+          "container_name": "rs-infer-ca6d77f57e044b48ace50ce278198afb",
+          "gpu_devices": [
+            "GPU-1"
+          ],
+          "status": "SUCCEEDED",
+          "finished_at": "2026-12-27 12:32:39.525938+00:00",
+          "version_id": 2,
+          "verified_sha256": "8a603f62ee64c213508da87d576579c9d3321015f16564da61fcb316c22f0601",
+          "docker_id": "dcda2f342543271170a459f4312b8d269e13c24f67b16f3a56432536b23d34bd"
+        },
+        {
+          "id": "8d17ab67f9454a18bd313a4c53dc0c22",
+          "binary_result_id": "aa16947daf414c13b7b479ae6e588016",
+          "worker_id": "db3caec6919d402f9f0011a5a292ce5c",
+          "container_name": "rs-infer-3a2808d531454c0eabda280c28df214e",
+          "gpu_devices": [
+            "GPU-1"
+          ],
+          "status": "RUNNING",
+          "version_id": 1,
+          "docker_id": "b5375b2abc8df8c6691c51a62788e2ba08faedffa348ab1d3218fc79583f098b"
+        },
+        {
+          "id": "80bebe01d1f1487385e6ea8c3e283fd5",
+          "result_id": "64cdec1e7bb542c284fc806a6317cb2b",
+          "gpu_devices": [],
+          "status": "QUEUED",
+          "version_id": 2
+        }
+      ],
+      "signals": [
+        {
+          "worker_id": "db3caec6919d402f9f0011a5a292ce5c",
+          "heartbeat_at": "2026-12-27 12:32:39.212019+00:00",
+          "stopped": false
+        }
+      ],
+      "files": {
+        "classifications/b4b249ff0da04f518e45c893a91b7234/classes.tif": "d819751503b12fc93d505710e6d25dc810e24d465a33f46fd62955788b733381",
+        "classifications/b4b249ff0da04f518e45c893a91b7234/valid_mask.tif": "b4ddaa377685b9c4a7f22e459d7ebb37e1cd0534c74837de2f67de7c36a7bb2a"
+      },
+      "changes": [
+        [
+          1,
+          "PROCESSING",
+          "b4b249ff0da04f518e45c893a91b7234",
+          null
+        ]
+      ]
+    },
+    {
+      "time": "2026-12-27T12:32:44.474540+00:00",
+      "step": "verifying",
+      "jobs": [
+        {
+          "id": "ec8dc7f415ea48f9a78270dff3ac4047",
+          "result_id": "b4b249ff0da04f518e45c893a91b7234",
+          "worker_id": "db3caec6919d402f9f0011a5a292ce5c",
+          "container_name": "rs-infer-ca6d77f57e044b48ace50ce278198afb",
+          "gpu_devices": [
+            "GPU-1"
+          ],
+          "status": "SUCCEEDED",
+          "finished_at": "2026-12-27 12:32:39.525938+00:00",
+          "version_id": 2,
+          "verified_sha256": "8a603f62ee64c213508da87d576579c9d3321015f16564da61fcb316c22f0601",
+          "docker_id": "dcda2f342543271170a459f4312b8d269e13c24f67b16f3a56432536b23d34bd"
+        },
+        {
+          "id": "8d17ab67f9454a18bd313a4c53dc0c22",
+          "binary_result_id": "aa16947daf414c13b7b479ae6e588016",
+          "worker_id": "aad84871b6f74c8faf18dc0874d60cdf",
+          "container_name": "rs-infer-3a2808d531454c0eabda280c28df214e",
+          "gpu_devices": [
+            "GPU-1"
+          ],
+          "status": "RUNNING",
+          "execution_stage": "RECOVERING",
+          "version_id": 1,
+          "docker_id": "b5375b2abc8df8c6691c51a62788e2ba08faedffa348ab1d3218fc79583f098b"
+        },
+        {
+          "id": "80bebe01d1f1487385e6ea8c3e283fd5",
+          "result_id": "64cdec1e7bb542c284fc806a6317cb2b",
+          "gpu_devices": [],
+          "status": "QUEUED",
+          "version_id": 2
+        }
+      ],
+      "signals": [
+        {
+          "worker_id": "db3caec6919d402f9f0011a5a292ce5c",
+          "heartbeat_at": "2026-12-27 12:32:39.212019+00:00",
+          "stopped": false
+        },
+        {
+          "worker_id": "aad84871b6f74c8faf18dc0874d60cdf",
+          "heartbeat_at": "2026-12-27 12:32:44.095130+00:00",
+          "stopped": false
+        }
+      ],
+      "files": {
+        "classifications/b4b249ff0da04f518e45c893a91b7234/classes.tif": "d819751503b12fc93d505710e6d25dc810e24d465a33f46fd62955788b733381",
+        "classifications/b4b249ff0da04f518e45c893a91b7234/valid_mask.tif": "b4ddaa377685b9c4a7f22e459d7ebb37e1cd0534c74837de2f67de7c36a7bb2a"
+      },
+      "changes": [
+        [
+          1,
+          "PROCESSING",
+          "b4b249ff0da04f518e45c893a91b7234",
+          null
+        ]
+      ]
+    },
+    {
+      "time": "2026-12-27T12:32:52.013532+00:00",
+      "step": "resume0",
+      "jobs": [
+        {
+          "id": "ec8dc7f415ea48f9a78270dff3ac4047",
+          "result_id": "b4b249ff0da04f518e45c893a91b7234",
+          "worker_id": "db3caec6919d402f9f0011a5a292ce5c",
+          "container_name": "rs-infer-ca6d77f57e044b48ace50ce278198afb",
+          "gpu_devices": [
+            "GPU-1"
+          ],
+          "status": "SUCCEEDED",
+          "finished_at": "2026-12-27 12:32:39.525938+00:00",
+          "version_id": 2,
+          "verified_sha256": "8a603f62ee64c213508da87d576579c9d3321015f16564da61fcb316c22f0601",
+          "docker_id": "dcda2f342543271170a459f4312b8d269e13c24f67b16f3a56432536b23d34bd"
+        },
+        {
+          "id": "8d17ab67f9454a18bd313a4c53dc0c22",
+          "binary_result_id": "aa16947daf414c13b7b479ae6e588016",
+          "worker_id": "fe34f74a0f394c51a434d20fe195a65f",
+          "container_name": "rs-infer-3a2808d531454c0eabda280c28df214e",
+          "gpu_devices": [
+            "GPU-1"
+          ],
+          "status": "RUNNING",
+          "execution_stage": "INFERENCING",
+          "version_id": 1,
+          "docker_id": "b5375b2abc8df8c6691c51a62788e2ba08faedffa348ab1d3218fc79583f098b"
+        },
+        {
+          "id": "80bebe01d1f1487385e6ea8c3e283fd5",
+          "result_id": "64cdec1e7bb542c284fc806a6317cb2b",
+          "gpu_devices": [],
+          "status": "QUEUED",
+          "version_id": 2
+        }
+      ],
+      "signals": [
+        {
+          "worker_id": "fe34f74a0f394c51a434d20fe195a65f",
+          "heartbeat_at": "2026-12-27 12:32:51.281303+00:00",
+          "stopped": true
+        }
+      ],
+      "files": {
+        "classifications/b4b249ff0da04f518e45c893a91b7234/classes.tif": "d819751503b12fc93d505710e6d25dc810e24d465a33f46fd62955788b733381",
+        "classifications/b4b249ff0da04f518e45c893a91b7234/valid_mask.tif": "b4ddaa377685b9c4a7f22e459d7ebb37e1cd0534c74837de2f67de7c36a7bb2a"
+      },
+      "changes": [
+        [
+          1,
+          "PROCESSING",
+          "b4b249ff0da04f518e45c893a91b7234",
+          null
+        ]
+      ]
+    },
+    {
+      "time": "2026-12-27T12:32:56.323036+00:00",
+      "step": "resume1",
+      "jobs": [
+        {
+          "id": "ec8dc7f415ea48f9a78270dff3ac4047",
+          "result_id": "b4b249ff0da04f518e45c893a91b7234",
+          "worker_id": "db3caec6919d402f9f0011a5a292ce5c",
+          "container_name": "rs-infer-ca6d77f57e044b48ace50ce278198afb",
+          "gpu_devices": [
+            "GPU-1"
+          ],
+          "status": "SUCCEEDED",
+          "finished_at": "2026-12-27 12:32:39.525938+00:00",
+          "version_id": 2,
+          "verified_sha256": "8a603f62ee64c213508da87d576579c9d3321015f16564da61fcb316c22f0601",
+          "docker_id": "dcda2f342543271170a459f4312b8d269e13c24f67b16f3a56432536b23d34bd"
+        },
+        {
+          "id": "8d17ab67f9454a18bd313a4c53dc0c22",
+          "binary_result_id": "aa16947daf414c13b7b479ae6e588016",
+          "worker_id": "c8b090d714ae4fc0af8aa2d8c69b93cc",
+          "container_name": "rs-infer-3a2808d531454c0eabda280c28df214e",
+          "gpu_devices": [
+            "GPU-1"
+          ],
+          "status": "RUNNING",
+          "execution_stage": "INFERENCING",
+          "version_id": 1,
+          "docker_id": "b5375b2abc8df8c6691c51a62788e2ba08faedffa348ab1d3218fc79583f098b"
+        },
+        {
+          "id": "80bebe01d1f1487385e6ea8c3e283fd5",
+          "result_id": "64cdec1e7bb542c284fc806a6317cb2b",
+          "gpu_devices": [],
+          "status": "QUEUED",
+          "version_id": 2
+        }
+      ],
+      "signals": [
+        {
+          "worker_id": "c8b090d714ae4fc0af8aa2d8c69b93cc",
+          "heartbeat_at": "2026-12-27 12:32:55.635288+00:00",
+          "stopped": true
+        }
+      ],
+      "files": {
+        "classifications/b4b249ff0da04f518e45c893a91b7234/classes.tif": "d819751503b12fc93d505710e6d25dc810e24d465a33f46fd62955788b733381",
+        "classifications/b4b249ff0da04f518e45c893a91b7234/valid_mask.tif": "b4ddaa377685b9c4a7f22e459d7ebb37e1cd0534c74837de2f67de7c36a7bb2a"
+      },
+      "changes": [
+        [
+          1,
+          "PROCESSING",
+          "b4b249ff0da04f518e45c893a91b7234",
+          null
+        ]
+      ]
+    },
+    {
+      "time": "2026-12-27T12:33:12.918511+00:00",
+      "step": "resume2",
+      "jobs": [
+        {
+          "id": "ec8dc7f415ea48f9a78270dff3ac4047",
+          "result_id": "b4b249ff0da04f518e45c893a91b7234",
+          "worker_id": "db3caec6919d402f9f0011a5a292ce5c",
+          "container_name": "rs-infer-ca6d77f57e044b48ace50ce278198afb",
+          "gpu_devices": [
+            "GPU-1"
+          ],
+          "status": "SUCCEEDED",
+          "finished_at": "2026-12-27 12:32:39.525938+00:00",
+          "version_id": 2,
+          "verified_sha256": "8a603f62ee64c213508da87d576579c9d3321015f16564da61fcb316c22f0601",
+          "docker_id": "dcda2f342543271170a459f4312b8d269e13c24f67b16f3a56432536b23d34bd"
+        },
+        {
+          "id": "8d17ab67f9454a18bd313a4c53dc0c22",
+          "binary_result_id": "aa16947daf414c13b7b479ae6e588016",
+          "worker_id": "c84506b9be04444db99b26953438702c",
+          "container_name": "rs-infer-3a2808d531454c0eabda280c28df214e",
+          "gpu_devices": [
+            "GPU-1"
+          ],
+          "status": "SUCCEEDED",
+          "finished_at": "2026-12-27 12:32:59.493776+00:00",
+          "version_id": 1,
+          "verified_sha256": "73673cb51ac770593e74c26e1dc673df8a81fe368adf350d3dcd6f276b48ad53",
+          "docker_id": "b5375b2abc8df8c6691c51a62788e2ba08faedffa348ab1d3218fc79583f098b"
+        },
+        {
+          "id": "80bebe01d1f1487385e6ea8c3e283fd5",
+          "result_id": "64cdec1e7bb542c284fc806a6317cb2b",
+          "worker_id": "c84506b9be04444db99b26953438702c",
+          "container_name": "rs-infer-4dd8d233ebca48c38c88a220583e9622",
+          "gpu_devices": [
+            "GPU-1"
+          ],
+          "status": "SUCCEEDED",
+          "finished_at": "2026-12-27 12:33:12.257584+00:00",
+          "version_id": 2,
+          "verified_sha256": "e5afe21defbb6244cebd1783c5aaf70086b907965dad89861b1132c8e0097c28",
+          "docker_id": "71d2668d8f8a290a76b79e0ff2cf8a788e9cae7a4e511bc9923e5448a21a7a70"
+        }
+      ],
+      "signals": [
+        {
+          "worker_id": "c84506b9be04444db99b26953438702c",
+          "heartbeat_at": "2026-12-27 12:33:12.267686+00:00",
+          "stopped": true
+        }
+      ],
+      "files": {
+        "classifications/64cdec1e7bb542c284fc806a6317cb2b/classes.tif": "29bba581685abb5353b037da158755d66154e493d29614477055a41827ccd353",
+        "classifications/64cdec1e7bb542c284fc806a6317cb2b/valid_mask.tif": "b4ddaa377685b9c4a7f22e459d7ebb37e1cd0534c74837de2f67de7c36a7bb2a",
+        "classifications/b4b249ff0da04f518e45c893a91b7234/classes.tif": "d819751503b12fc93d505710e6d25dc810e24d465a33f46fd62955788b733381",
+        "classifications/b4b249ff0da04f518e45c893a91b7234/valid_mask.tif": "b4ddaa377685b9c4a7f22e459d7ebb37e1cd0534c74837de2f67de7c36a7bb2a",
+        "artifacts/binary-change/aa16947daf414c13b7b479ae6e588016/binary.tif": "73673cb51ac770593e74c26e1dc673df8a81fe368adf350d3dcd6f276b48ad53"
+      },
+      "changes": [
+        [
+          1,
+          "SUCCEEDED",
+          "b4b249ff0da04f518e45c893a91b7234",
+          "64cdec1e7bb542c284fc806a6317cb2b"
+        ]
+      ]
+    },
+    {
+      "time": "2026-12-27T12:33:13.502621+00:00",
+      "step": "done",
+      "jobs": [
+        {
+          "id": "ec8dc7f415ea48f9a78270dff3ac4047",
+          "result_id": "b4b249ff0da04f518e45c893a91b7234",
+          "worker_id": "db3caec6919d402f9f0011a5a292ce5c",
+          "container_name": "rs-infer-ca6d77f57e044b48ace50ce278198afb",
+          "gpu_devices": [
+            "GPU-1"
+          ],
+          "status": "SUCCEEDED",
+          "finished_at": "2026-12-27 12:32:39.525938+00:00",
+          "version_id": 2,
+          "verified_sha256": "8a603f62ee64c213508da87d576579c9d3321015f16564da61fcb316c22f0601",
+          "docker_id": "dcda2f342543271170a459f4312b8d269e13c24f67b16f3a56432536b23d34bd"
+        },
+        {
+          "id": "8d17ab67f9454a18bd313a4c53dc0c22",
+          "binary_result_id": "aa16947daf414c13b7b479ae6e588016",
+          "worker_id": "c84506b9be04444db99b26953438702c",
+          "container_name": "rs-infer-3a2808d531454c0eabda280c28df214e",
+          "gpu_devices": [
+            "GPU-1"
+          ],
+          "status": "SUCCEEDED",
+          "finished_at": "2026-12-27 12:32:59.493776+00:00",
+          "version_id": 1,
+          "verified_sha256": "73673cb51ac770593e74c26e1dc673df8a81fe368adf350d3dcd6f276b48ad53",
+          "docker_id": "b5375b2abc8df8c6691c51a62788e2ba08faedffa348ab1d3218fc79583f098b"
+        },
+        {
+          "id": "80bebe01d1f1487385e6ea8c3e283fd5",
+          "result_id": "64cdec1e7bb542c284fc806a6317cb2b",
+          "worker_id": "c84506b9be04444db99b26953438702c",
+          "container_name": "rs-infer-4dd8d233ebca48c38c88a220583e9622",
+          "gpu_devices": [
+            "GPU-1"
+          ],
+          "status": "SUCCEEDED",
+          "finished_at": "2026-12-27 12:33:12.257584+00:00",
+          "version_id": 2,
+          "verified_sha256": "e5afe21defbb6244cebd1783c5aaf70086b907965dad89861b1132c8e0097c28",
+          "docker_id": "71d2668d8f8a290a76b79e0ff2cf8a788e9cae7a4e511bc9923e5448a21a7a70"
+        }
+      ],
+      "signals": [
+        {
+          "worker_id": "c84506b9be04444db99b26953438702c",
+          "heartbeat_at": "2026-12-27 12:33:12.267686+00:00",
+          "stopped": true
+        }
+      ],
+      "files": {
+        "classifications/64cdec1e7bb542c284fc806a6317cb2b/classes.tif": "29bba581685abb5353b037da158755d66154e493d29614477055a41827ccd353",
+        "classifications/64cdec1e7bb542c284fc806a6317cb2b/valid_mask.tif": "b4ddaa377685b9c4a7f22e459d7ebb37e1cd0534c74837de2f67de7c36a7bb2a",
+        "classifications/b4b249ff0da04f518e45c893a91b7234/classes.tif": "d819751503b12fc93d505710e6d25dc810e24d465a33f46fd62955788b733381",
+        "classifications/b4b249ff0da04f518e45c893a91b7234/valid_mask.tif": "b4ddaa377685b9c4a7f22e459d7ebb37e1cd0534c74837de2f67de7c36a7bb2a",
+        "artifacts/binary-change/aa16947daf414c13b7b479ae6e588016/binary.tif": "73673cb51ac770593e74c26e1dc673df8a81fe368adf350d3dcd6f276b48ad53"
+      },
+      "changes": [
+        [
+          1,
+          "SUCCEEDED",
+          "b4b249ff0da04f518e45c893a91b7234",
+          "64cdec1e7bb542c284fc806a6317cb2b"
+        ]
+      ]
+    }
+  ]
+}

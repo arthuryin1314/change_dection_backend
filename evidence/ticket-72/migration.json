@@ -1,0 +1,10 @@
+{
+  "migration": "026_inference_recovery.sql",
+  "sha256": "4fed0097170fd7004bbc669dd43b5663fda22d516391e5ef334f2b2f0df11f7a",
+  "fresh": "empty database initialization, migrations 001–026, and real writes passed",
+  "restored": "025 pg_dump/pg_restore, migration 026, identity and recovery writes passed",
+  "backup_sha256": "cc44a4ada719c1e04a6e055641432af27964babbd90816e05ebe5fe44e1f0110",
+  "upgrade": "025 existing rows survived 026, recovery writes and explicit rollback passed",
+  "created_and_cleaned_isolated_databases": 3,
+  "configured_development_database_written": false
+}
