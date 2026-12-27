@@ -118,17 +118,18 @@ def observe_service_stages(events, worker, *, pool=None):
 
     async def stage_with_identity(runtime, db, *args, **kwargs):
         with span('internal_stage'):
-            row, job, source = await stage(runtime, db, *args, **kwargs)
+            staged = await stage(runtime, db, *args, **kwargs)
         context = request_context.get()
         if context is not None:
-            fields = {'kind': 'internal_job', 'jobId': job.id, 'classificationResultId': row.id,
-                      'source': source, 'modelVersionId': job.version_id}
+            job = staged.job
+            fields = {'kind': 'internal_job', 'jobId': job.id, 'classificationResultId': staged.result.id,
+                      'source': staged.disposition, 'modelVersionId': job.version_id}
             events.emit('internal_staged', **fields)
-            if source == 'CREATED':
+            if staged.disposition == 'CREATED':
                 db.info.setdefault('a1_queued_jobs', []).append(fields)
                 # Make the association before PostgreSQL exposes the job to a worker.
                 job_contexts[job.id] = (context, fields)
-        return row, job, source
+        return staged
 
     async def run_change_with_events(result_id, user_id, owner):
         context = request_context.get()

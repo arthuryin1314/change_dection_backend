@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Literal
 from uuid import uuid4
 
 from rasterio.errors import RasterioError
@@ -13,6 +14,8 @@ from rasterio.errors import RasterioError
 from crud.identification import results as crud_results
 from crud.inference import jobs as crud_jobs
 from crud.model.catalog import get_model_and_version
+from models.classification_results import ClassificationResult
+from models.inference_jobs import InferenceJob
 from schemas.identification.status import FAILED, PROCESSING, SUCCEEDED
 from schemas.model.manifest import ModelManifest
 from services.identification.artifacts import ArtifactCheck, artifact_paths, artifact_signatures, check_artifacts
@@ -51,6 +54,14 @@ class ClassificationPreparation:
     version_id: int | None
     model_assets: VerifiedModelAssets | None
     artifacts: dict[tuple[Path | None, Path | None], InspectedArtifacts]
+
+
+@dataclass(frozen=True)
+class StagedClassification:
+    result: ClassificationResult
+    job: InferenceJob
+    disposition: Literal["CREATED", "WAITING", "REUSED"]
+    created_result: bool
 
 
 async def prepare_classifications(db, user_id, model_id, sources, *, version_id=None) -> ClassificationPreparation:
@@ -107,7 +118,9 @@ def _recheck(row, preparation: ClassificationPreparation) -> InspectedArtifacts:
     return inspected
 
 
-async def stage_classification(db, image, model, version, user_id, source, preparation, *, repair_result_id=None):
+async def stage_classification(
+    db, image, model, version, user_id, source, preparation, *, repair_result_id=None,
+) -> StagedClassification:
     identity = classification_identity(user_id, source.sha256, version)
     candidates = await crud_results.records_for_computation(db, user_id, identity.sha256())
     selected = next((record for record in candidates if record.id == repair_result_id), None)
@@ -125,7 +138,7 @@ async def stage_classification(db, image, model, version, user_id, source, prepa
         same_record = next((record for record in candidates if record.source_image_id == image.id
                             and (record.inference_job_id == waiting_job.id or record.id == waiting_job.result_id)), None)
         if same_record is not None:
-            return same_record, waiting_job, "WAITING", False
+            return StagedClassification(same_record, waiting_job, "WAITING", created_result=False)
 
     reusable, repair_source, check = None, None, None
     if waiting_job is None:
@@ -146,7 +159,7 @@ async def stage_classification(db, image, model, version, user_id, source, prepa
                 if inspected.areas is not None:
                     await crud_results.save_computation_areas(db, candidate, inspected.areas)
                 if candidate.source_image_id == image.id:
-                    return candidate, job, "REUSED", False
+                    return StagedClassification(candidate, job, "REUSED", created_result=False)
                 reusable = candidate, job
                 break
             if inspected.check.status != "MISSING":
@@ -170,6 +183,7 @@ async def stage_classification(db, image, model, version, user_id, source, prepa
         inference_parameters=dict(identity.inference_parameters), classification_scheme_version=identity.classification_scheme_version,
         pipeline_version=identity.pipeline_version, grid_policy_version=identity.grid_policy_version, now=now,
     )
+    disposition: Literal["CREATED", "WAITING", "REUSED"]
     if waiting_job is not None:
         job, disposition = waiting_job, "WAITING"
     elif reusable is not None:
@@ -186,4 +200,4 @@ async def stage_classification(db, image, model, version, user_id, source, prepa
         disposition = "CREATED"
     row.inference_job_id = job.id
     await db.flush()
-    return row, job, disposition, True
+    return StagedClassification(row, job, disposition, created_result=True)
