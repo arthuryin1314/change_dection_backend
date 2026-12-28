@@ -68,10 +68,12 @@ def get_tif_bbox_wgs84(tif_path: Path | str) -> list[float]:
         raise InvalidRasterGeoreferenceError("影像的空间范围无效")
 
     x1, y1, x2, y2 = bounds
-    wgs84_bounds = (min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2))
+    normalized_bounds = (min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2))
     try:
-        if crs.to_epsg() != 4326:
-            wgs84_bounds = transform_bounds(crs, CRS.from_epsg(4326), *wgs84_bounds)
+        wgs84_bounds = (
+            normalized_bounds if crs.to_epsg() == 4326
+            else transform_bounds(crs, CRS.from_epsg(4326), *normalized_bounds)
+        )
     except (CPLE_BaseError, CRSError) as exc:
         raise InvalidRasterGeoreferenceError("影像的空间范围无法转换为经纬度") from exc
 

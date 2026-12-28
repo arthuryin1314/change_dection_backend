@@ -39,7 +39,7 @@ $boundary = 'E:/change_detection/数据/局科研数据/2024/影像/32061201通�
 python -m tests.benchmark.server serve --directory $run --port 8260 --scenario login --accounts 1 --timing on --upload-bytes 1445073721 --geoserver-loopback-port 18599
 ```
 
-后端准备完成后，在另一个终端执行下面的命令。`--python` 使用已安装 `psutil` 的解释器，业务后端继续使用其已验证的独立解释器。若前端依赖中没有 Playwright，沿用 #58 的方式，将 `A1_PLAYWRIGHT` 设为已安装的 Playwright `index.mjs` 绝对路径。
+后端准备完成后，在另一个终端执行下面的命令。复跑冻结前端的历史基线时，保留 `--boundary-base $boundary`。使用当前前端采集时，省略该选项和它的值。`--python` 使用已安装 `psutil` 的解释器，业务后端继续使用其已验证的独立解释器。若前端依赖中没有 Playwright，沿用 #58 的方式，将 `A1_PLAYWRIGHT` 设为已安装的 Playwright `index.mjs` 绝对路径。
 
 ```powershell
 node tests/benchmark/baseline/upload/run.mjs --fixture "$run/fixture.json" --output "$run/upload.json" --tif $tif --sha256 f9c9e1c14fba564418be5b69d30a8f6ae124076aa15467eb4079b4caf120c0cc --boundary-base $boundary --date 2024-01-01 --resolution 1 --python E:/anaconda3/python.exe
