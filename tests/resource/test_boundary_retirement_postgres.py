@@ -198,6 +198,39 @@ def test_empty_upgraded_copy_retires_structure_and_restores_empty_structure(tmp_
     assert cursor.fetchone() == (0,)
 
 
+def test_manual_cleanup_requires_empty_storage_and_preserves_image_metadata(legacy_copy):
+    cursor, _, owner, image_id, attachment_id = legacy_copy
+    path = Path(__file__).resolve().parents[2] / "migrations/manual/retire_empty_boundary_storage.sql"
+    migration = path.read_text(encoding="utf-8")
+    original = _record(cursor, attachment_id)
+    with pytest.raises(psycopg2.errors.RaiseException, match="boundary_files"):
+        cursor.execute(migration)
+    cursor.execute("ROLLBACK")
+    assert _record(cursor, attachment_id) == original
+
+    cursor.execute("DELETE FROM boundary_files WHERE id = %s", (attachment_id,))
+    with pytest.raises(psycopg2.errors.RaiseException, match=r"images\.boundary"):
+        cursor.execute(migration)
+    cursor.execute("ROLLBACK")
+    cursor.execute("SELECT to_regclass('boundary_files'), ST_AsEWKT(boundary) FROM images WHERE id = %s", (image_id,))
+    assert cursor.fetchone() == ("boundary_files", original[-2])
+
+    cursor.execute("UPDATE images SET boundary = NULL WHERE id = %s", (image_id,))
+    cursor.execute("CREATE INDEX keep_boundary ON images USING gist (boundary, boundary)")
+    with pytest.raises(psycopg2.errors.RaiseException, match="未核实的依赖"):
+        cursor.execute(migration)
+    cursor.execute("ROLLBACK")
+    cursor.execute("DROP INDEX keep_boundary")
+    cursor.execute(migration)
+    cursor.execute(migration)
+    cursor.execute("""
+        SELECT user_id, bbox, to_regclass('boundary_files'), to_regclass('boundary_files_id_seq'),
+               to_regclass('images_boundary_idx'), to_jsonb(images) ? 'boundary'
+        FROM images WHERE id = %s
+    """, (image_id,))
+    assert cursor.fetchone() == (owner, [1, 2, 3, 4], None, None, None, False)
+
+
 def test_incomplete_manifest_cannot_restore_dangling_attachment_associations(tmp_path, legacy_copy):
     cursor, source, _, _, _ = legacy_copy
     outcome = _retirement(tmp_path, "archive", "--approved-paths", "approved.txt", "--include-boundary-geometries")
