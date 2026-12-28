@@ -1,0 +1,187 @@
+{
+  "fixture": "isolated PostgreSQL/PostGIS, synthetic attachments and real inference outputs",
+  "archive": {
+    "purpose": "旧影像边界附件",
+    "account": 1,
+    "image": 1,
+    "record": 17,
+    "source": "uploads/shapefiles",
+    "copy": "files",
+    "entries": {
+      "legacy/boundary.shp": {
+        "size": 236,
+        "sha256": "5488e7dfa68f9f01e519e7d4d3ef9191caacd74467475b5c44d584f5066dd19f"
+      },
+      "legacy/boundary.dbf": {
+        "size": 147,
+        "sha256": "982a86768fabc2b761defa89a2558886b6e8a786d2c31ad085e98da37f179ad6"
+      },
+      "legacy/boundary.prj": {
+        "size": 145,
+        "sha256": "a02a27b1d1982c8516d83398e85a3c8b1aef1713c13ef4d84d7bde17430c07c4"
+      }
+    }
+  },
+  "keptInSameDirectory": {
+    "analysis.cpg": {
+      "sha256": "3ad3031f5503a4404af825262ee8232cc04d4ea6683d42c5dd0a2f2a27ac9824",
+      "reason": "已导出的单期成果"
+    },
+    "analysis.dbf": {
+      "sha256": "9aa19a480bdf6c653696a65ad83ab1d3e4514ca3fc5d4cfdc3039d0627c5ea13",
+      "reason": "已导出的单期成果"
+    },
+    "analysis.prj": {
+      "sha256": "a02a27b1d1982c8516d83398e85a3c8b1aef1713c13ef4d84d7bde17430c07c4",
+      "reason": "已导出的单期成果"
+    },
+    "analysis.shp": {
+      "sha256": "4cb2ea11c60adde2be97e758aa81c61838d22544a8d6fba8e03b57da3782582a",
+      "reason": "已导出的单期成果"
+    },
+    "analysis.shx": {
+      "sha256": "eefded0857088995d213060b2515937355db814e74993f0896a81d0009238459",
+      "reason": "已导出的单期成果"
+    },
+    "original.tif": {
+      "sha256": "48e044a0b6bc50f4fda03d2d79348f64c3419f71d479e5073436038e56caa13a",
+      "reason": "同目录原图副本"
+    }
+  },
+  "initial": {
+    "tablesUnchanged": {
+      "images": {
+        "count": 6,
+        "sha256": "6729772fc2144e4180320f364c8d4cb29bf6f41b4905064a2ff1c09b1c015d4a"
+      },
+      "classification_results": {
+        "count": 2,
+        "sha256": "1791e012b7796696dac97400acc394e40946a72a7fedb0b0fd57e6d904e400f1"
+      },
+      "change_results": {
+        "count": 1,
+        "sha256": "699d3dee14b2a48c047abfaf51acbea07909d0368e77b87b9b4487176194d801"
+      },
+      "binary_change_results": {
+        "count": 1,
+        "sha256": "5c6c386ff616a570179ad197f62dab1bfb266f9f59695eb9d10883db4b7ec2d7"
+      }
+    },
+    "image": [
+      1,
+      1,
+      [
+        120.9,
+        31.99936,
+        120.90064000000001,
+        32.0
+      ]
+    ],
+    "indexesBeforeAndRestored": [
+      "boundary_files_pkey",
+      "images_boundary_idx",
+      "ix_boundary_files_id"
+    ],
+    "linksBeforeAndRestored": [
+      [
+        17,
+        1,
+        1,
+        "legacy",
+        "uploads\\shapefiles\\legacy\\boundary.shp",
+        "uploads\\shapefiles\\legacy\\boundary.dbf",
+        "uploads\\shapefiles\\legacy\\boundary.prj"
+      ]
+    ],
+    "linksAfterRetirement": [],
+    "filesByPhase": [
+      21,
+      18,
+      21
+    ],
+    "restoredMatches": true
+  },
+  "afterReview": {
+    "tablesUnchanged": {
+      "images": {
+        "count": 6,
+        "sha256": "04e09cfebec69f6f88fc40351119c8d052797af59d98853782308bc1acfe2d3d"
+      },
+      "classification_results": {
+        "count": 2,
+        "sha256": "1791e012b7796696dac97400acc394e40946a72a7fedb0b0fd57e6d904e400f1"
+      },
+      "change_results": {
+        "count": 1,
+        "sha256": "699d3dee14b2a48c047abfaf51acbea07909d0368e77b87b9b4487176194d801"
+      },
+      "binary_change_results": {
+        "count": 1,
+        "sha256": "5c6c386ff616a570179ad197f62dab1bfb266f9f59695eb9d10883db4b7ec2d7"
+      }
+    },
+    "image": [
+      1,
+      1,
+      [
+        120.9,
+        31.99936,
+        120.90064000000001,
+        32.0
+      ]
+    ],
+    "indexesBeforeAndRestored": [
+      "boundary_files_pkey",
+      "images_boundary_idx",
+      "ix_boundary_files_id"
+    ],
+    "linksBeforeAndRestored": [
+      [
+        17,
+        1,
+        1,
+        "legacy",
+        "uploads\\shapefiles\\legacy\\boundary.shp",
+        "uploads\\shapefiles\\legacy\\boundary.dbf",
+        "uploads\\shapefiles\\legacy\\boundary.prj"
+      ]
+    ],
+    "linksAfterRetirement": [],
+    "filesByPhase": [
+      21,
+      18,
+      21
+    ],
+    "restoredMatches": true
+  },
+  "failures": [
+    {
+      "fault": "missing archive prj",
+      "exit": 1,
+      "originalFilesUnchanged": true,
+      "originalLinkUnchanged": true,
+      "error": "归档目录 files/legacy/boundary.prj 不存在 (WinError 2)"
+    },
+    {
+      "fault": "changed original dbf",
+      "exit": 1,
+      "error": "旧附件处理未完成：归档后原件内容已变化",
+      "changedFilePreserved": true
+    },
+    {
+      "fault": "link reassigned after archive",
+      "fromOwnerImage": [
+        1,
+        1
+      ],
+      "toOwnerImage": [
+        2,
+        3
+      ],
+      "exit": 1,
+      "error": "旧附件处理未完成：归档后旧表、几何或原关联已变化",
+      "reassignedLinkPreserved": true,
+      "originalFilesUnchanged": true
+    }
+  ]
+}

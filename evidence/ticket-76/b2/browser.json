@@ -1,0 +1,416 @@
+{
+  "browser": "159.0.8154.113",
+  "sample": "64x64 synthetic GeoTIFF",
+  "otherAccountIsolated": true,
+  "writesBefore": [
+    {
+      "method": "POST",
+      "fields": [
+        "imageName",
+        "resolution",
+        "captureDate",
+        "satellite",
+        "imageType",
+        "regionCode",
+        "uploadId"
+      ],
+      "status": 422,
+      "responseFields": [
+        "error_code",
+        "field"
+      ]
+    },
+    {
+      "method": "POST",
+      "fields": [
+        "imageName",
+        "resolution",
+        "captureDate",
+        "satellite",
+        "imageType",
+        "regionCode",
+        "uploadId"
+      ],
+      "status": 200,
+      "bbox": [
+        120.9,
+        31.99936,
+        120.90064,
+        32
+      ],
+      "responseFields": [
+        "id",
+        "image_name",
+        "resolution",
+        "capture_date",
+        "satellite",
+        "image_type",
+        "region_code",
+        "img_path",
+        "bbox",
+        "layer_name",
+        "wms_url",
+        "upload_time"
+      ]
+    },
+    {
+      "method": "PUT",
+      "fields": [
+        "imageName",
+        "resolution",
+        "captureDate",
+        "satellite",
+        "imageType",
+        "regionCode"
+      ],
+      "status": 200,
+      "bbox": [
+        120.9,
+        31.99936,
+        120.90064,
+        32
+      ],
+      "responseFields": [
+        "id",
+        "image_name",
+        "resolution",
+        "capture_date",
+        "satellite",
+        "image_type",
+        "region_code",
+        "img_path",
+        "bbox",
+        "layer_name",
+        "wms_url",
+        "upload_time"
+      ]
+    },
+    {
+      "method": "PUT",
+      "fields": [
+        "imageName",
+        "resolution",
+        "captureDate",
+        "satellite",
+        "imageType",
+        "regionCode"
+      ],
+      "status": 200,
+      "bbox": [
+        120.9,
+        31.99936,
+        120.90064000000001,
+        32
+      ],
+      "responseFields": [
+        "id",
+        "image_name",
+        "resolution",
+        "capture_date",
+        "satellite",
+        "image_type",
+        "region_code",
+        "img_path",
+        "bbox",
+        "layer_name",
+        "wms_url",
+        "upload_time"
+      ]
+    },
+    {
+      "method": "POST",
+      "fields": [
+        "imageName",
+        "resolution",
+        "captureDate",
+        "satellite",
+        "imageType",
+        "regionCode",
+        "uploadId"
+      ],
+      "status": 200,
+      "bbox": [
+        120.9,
+        31.99936,
+        120.90064,
+        32
+      ],
+      "responseFields": [
+        "id",
+        "image_name",
+        "resolution",
+        "capture_date",
+        "satellite",
+        "image_type",
+        "region_code",
+        "img_path",
+        "bbox",
+        "layer_name",
+        "wms_url",
+        "upload_time"
+      ]
+    }
+  ],
+  "invalidCrs": "影像缺少坐标系，请补齐坐标系后重新导出 GeoTIFF 上传",
+  "newServerWithoutLegacySchema": true,
+  "writesAfter": [
+    {
+      "method": "PUT",
+      "fields": [
+        "imageName",
+        "resolution",
+        "captureDate",
+        "satellite",
+        "imageType",
+        "regionCode"
+      ],
+      "status": 200,
+      "bbox": [
+        120.9,
+        31.99936,
+        120.90064000000001,
+        32
+      ],
+      "responseFields": [
+        "id",
+        "image_name",
+        "resolution",
+        "capture_date",
+        "satellite",
+        "image_type",
+        "region_code",
+        "img_path",
+        "bbox",
+        "layer_name",
+        "wms_url",
+        "upload_time"
+      ]
+    },
+    {
+      "method": "POST",
+      "fields": [
+        "imageName",
+        "resolution",
+        "captureDate",
+        "satellite",
+        "imageType",
+        "regionCode",
+        "uploadId"
+      ],
+      "status": 200,
+      "bbox": [
+        120.9,
+        31.99936,
+        120.90064,
+        32
+      ],
+      "responseFields": [
+        "id",
+        "image_name",
+        "resolution",
+        "capture_date",
+        "satellite",
+        "image_type",
+        "region_code",
+        "img_path",
+        "bbox",
+        "layer_name",
+        "wms_url",
+        "upload_time"
+      ]
+    },
+    {
+      "method": "PUT",
+      "fields": [
+        "imageName",
+        "resolution",
+        "captureDate",
+        "satellite",
+        "imageType",
+        "regionCode",
+        "uploadId"
+      ],
+      "status": 200,
+      "bbox": [
+        120.9,
+        31.99936,
+        120.90064,
+        32
+      ],
+      "responseFields": [
+        "id",
+        "image_name",
+        "resolution",
+        "capture_date",
+        "satellite",
+        "image_type",
+        "region_code",
+        "img_path",
+        "bbox",
+        "layer_name",
+        "wms_url",
+        "upload_time"
+      ]
+    }
+  ],
+  "cancelWrites": 0,
+  "deleteStatus": 200,
+  "editListTransition": [
+    [
+      [
+        "el-upload-list__item is-ready el-list-leave-active el-list-leave-to",
+        "0"
+      ],
+      [
+        "el-upload-list__item is-success el-list-enter-active el-list-enter-to",
+        "0"
+      ]
+    ],
+    [
+      [
+        "el-upload-list__item is-ready el-list-leave-active el-list-leave-to",
+        "0"
+      ],
+      [
+        "el-upload-list__item is-success el-list-enter-active el-list-enter-to",
+        "0.0716628"
+      ]
+    ],
+    [
+      [
+        "el-upload-list__item is-ready el-list-leave-active el-list-leave-to",
+        "0"
+      ],
+      [
+        "el-upload-list__item is-success el-list-enter-active el-list-enter-to",
+        "0.8675"
+      ]
+    ],
+    [
+      [
+        "el-upload-list__item is-success",
+        "1"
+      ]
+    ],
+    [
+      [
+        "el-upload-list__item is-success",
+        "1"
+      ]
+    ]
+  ],
+  "tilesBefore": {
+    "611.496": 16,
+    "1222.992": 16,
+    "19567.879": 2,
+    "78271.517": 4,
+    "156543.034": 4,
+    "313086.068": 6,
+    "626172.136": 10,
+    "1252344.271": 20,
+    "2504688.543": 24
+  },
+  "tilesAfter": {
+    "611.496": 16,
+    "1222.992": 16,
+    "19567.879": 1,
+    "39135.758": 1,
+    "78271.517": 4,
+    "156543.034": 4,
+    "313086.068": 6,
+    "626172.136": 10,
+    "1252344.271": 20,
+    "2504688.543": 24
+  },
+  "tasks": [
+    {
+      "type": "identification",
+      "status": 202,
+      "input": {
+        "image_id": 5,
+        "model_id": 2
+      }
+    },
+    {
+      "type": "change",
+      "status": 202,
+      "input": {
+        "request_id": "6675f651-cf5e-482e-a34f-7273a49da6f5",
+        "before_image_id": 5,
+        "after_image_id": 6,
+        "model_id": 2
+      }
+    },
+    {
+      "type": "binary-change",
+      "status": 202,
+      "input": {
+        "before_image_id": 1,
+        "after_image_id": 6,
+        "model_id": 1
+      }
+    }
+  ],
+  "gpuJobs": [
+    {
+      "status": "SUCCEEDED",
+      "gpus": 1,
+      "versionId": 2,
+      "outputVerified": true,
+      "containerIdRecorded": true
+    },
+    {
+      "status": "SUCCEEDED",
+      "gpus": 1,
+      "versionId": 2,
+      "outputVerified": true,
+      "containerIdRecorded": true
+    },
+    {
+      "status": "SUCCEEDED",
+      "gpus": 1,
+      "versionId": 1,
+      "outputVerified": true,
+      "containerIdRecorded": true
+    }
+  ],
+  "historyExports": {
+    "history": {
+      "features": 19,
+      "crs": "EPSG:4326",
+      "beforeAndAfterCRC": true,
+      "identicalMemberSHA256": {
+        "identification.shp": "4cb2ea11c60adde2be97e758aa81c61838d22544a8d6fba8e03b57da3782582a",
+        "identification.shx": "eefded0857088995d213060b2515937355db814e74993f0896a81d0009238459",
+        "identification.dbf": "9aa19a480bdf6c653696a65ad83ab1d3e4514ca3fc5d4cfdc3039d0627c5ea13",
+        "identification.prj": "a02a27b1d1982c8516d83398e85a3c8b1aef1713c13ef4d84d7bde17430c07c4",
+        "identification.cpg": "3ad3031f5503a4404af825262ee8232cc04d4ea6683d42c5dd0a2f2a27ac9824"
+      }
+    },
+    "classification": {
+      "features": 24,
+      "crs": "EPSG:4326",
+      "beforeAndAfterCRC": true,
+      "identicalMemberSHA256": {
+        "classification-change.shp": "0ed6c1eb3472ec383d42e587d32b87640aedb8ed8842db67b2deb880f8805399",
+        "classification-change.shx": "4abbfa2954616501e582b0870f248c78621cae01f7f022a6fe1ad253c294b073",
+        "classification-change.dbf": "e0686d8ec340edf3e9da07bd05a868e35621d24db54a1026c353bac6f851a12b",
+        "classification-change.prj": "a02a27b1d1982c8516d83398e85a3c8b1aef1713c13ef4d84d7bde17430c07c4",
+        "classification-change.cpg": "3ad3031f5503a4404af825262ee8232cc04d4ea6683d42c5dd0a2f2a27ac9824"
+      }
+    },
+    "binary": {
+      "features": 0,
+      "crs": "EPSG:4326",
+      "beforeAndAfterCRC": true,
+      "identicalMemberSHA256": {
+        "binary-change.shp": "afd62dde4d802deedb2c1bb6513f1db785c815f0893003238b342b58b74cd4c4",
+        "binary-change.shx": "afd62dde4d802deedb2c1bb6513f1db785c815f0893003238b342b58b74cd4c4",
+        "binary-change.dbf": "06a4ee0885d8edb835fd9109f9b200c0bc0467d3821dbc07614569f91a47769a",
+        "binary-change.prj": "a02a27b1d1982c8516d83398e85a3c8b1aef1713c13ef4d84d7bde17430c07c4",
+        "binary-change.cpg": "3ad3031f5503a4404af825262ee8232cc04d4ea6683d42c5dd0a2f2a27ac9824"
+      }
+    }
+  },
+  "pageErrors": []
+}
