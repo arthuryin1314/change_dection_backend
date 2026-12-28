@@ -1,0 +1,212 @@
+{
+  "browser": "Chrome 159.0.8154.113",
+  "checks": {
+    "commonImageReferences": {
+      "initial": 2,
+      "cancelled": 2,
+      "afterOld": 1,
+      "afterNew": 0,
+      "oldMarkers": [
+        true,
+        true,
+        true
+      ],
+      "newMarkers": [
+        true
+      ]
+    },
+    "independentResultReferences": {
+      "sharedBefore": 2,
+      "sharedAfter": 1,
+      "exclusiveBefore": 1,
+      "exclusiveAfter": 0,
+      "independentFilesUnchanged": true,
+      "retainedResultName": "仍有独立成果原图"
+    },
+    "sideEffects": {
+      "jobsBefore": 5,
+      "jobsAfter": 3,
+      "messagesBefore": 7,
+      "messagesAfter": 7,
+      "operationsBefore": 7,
+      "operationsAfter": 7,
+      "filesUnchanged": 10,
+      "otherAccountAndActiveTaskReferencesUnchanged": true,
+      "identificationReferences": [
+        1,
+        0
+      ],
+      "binaryInputReferences": [
+        [
+          1,
+          1
+        ],
+        [
+          0,
+          0
+        ]
+      ]
+    },
+    "accountSwitch": {
+      "expiredConfirmationRejected": true,
+      "newAccountCannotReadPreviousTask": true
+    },
+    "laterPeriodCleanup": {
+      "blockedDuring": [
+        "QUEUED",
+        "RUNNING",
+        "FAILED without cleanup"
+      ],
+      "previewAndConfirmAfterCleanup": true,
+      "referencesBefore": [
+        1,
+        1
+      ],
+      "referencesAfter": [
+        0,
+        0
+      ],
+      "originalFilesIdentical": true,
+      "dedicatedJobRemoved": true
+    }
+  },
+  "requests": {
+    "legacyRetryRejected": {
+      "status": 409,
+      "error": null
+    },
+    "previewBeforeCancel": {
+      "status": 200,
+      "error": null
+    },
+    "otherAccountCannotConfirm": {
+      "status": 404,
+      "error": "TASK_NOT_FOUND"
+    },
+    "otherAccountCannotPreview": {
+      "status": 404,
+      "error": "TASK_NOT_FOUND"
+    },
+    "queuedCannotConfirm": {
+      "status": 409,
+      "error": "TASK_NOT_REMOVABLE"
+    },
+    "runningCannotConfirm": {
+      "status": 409,
+      "error": "TASK_NOT_REMOVABLE"
+    },
+    "legacyPreview": {
+      "status": 200,
+      "error": null
+    },
+    "legacyConfirm": {
+      "status": 200,
+      "error": null
+    },
+    "initialReplay": {
+      "status": 410,
+      "error": "CHANGE_RESULT_DELETED"
+    },
+    "initialReadBack": {
+      "status": 410,
+      "error": "CHANGE_RESULT_DELETED"
+    },
+    "retryReplay": {
+      "status": 410,
+      "error": "CHANGE_RESULT_DELETED"
+    },
+    "retryReadBack": {
+      "status": 410,
+      "error": "CHANGE_RESULT_DELETED"
+    },
+    "mergedReplay": {
+      "status": 410,
+      "error": "CHANGE_RESULT_DELETED"
+    },
+    "mergedReadBack": {
+      "status": 410,
+      "error": "CHANGE_RESULT_DELETED"
+    },
+    "newPreview": {
+      "status": 200,
+      "error": null
+    },
+    "newConfirm": {
+      "status": 200,
+      "error": null
+    },
+    "comparisonInitialPreview": {
+      "status": 200,
+      "error": null
+    },
+    "staleChangedImpact": {
+      "status": 409,
+      "error": "TASK_REMOVAL_PREVIEW_EXPIRED"
+    },
+    "freshPreviewWithRetainedResult": {
+      "status": 200,
+      "error": null
+    },
+    "comparisonConfirmWithRetention": {
+      "status": 200,
+      "error": null
+    },
+    "retainedHistoryReadable": {
+      "status": 200,
+      "error": null
+    },
+    "binaryPreview": {
+      "status": 200,
+      "error": null
+    },
+    "binaryConfirm": {
+      "status": 200,
+      "error": null
+    },
+    "identificationPreviewBeforeOtherTab": {
+      "status": 200,
+      "error": null
+    },
+    "identificationSiblingPreview": {
+      "status": 200,
+      "error": null
+    },
+    "identificationSiblingConfirmed": {
+      "status": 200,
+      "error": null
+    },
+    "siblingAlreadyRemoved": {
+      "status": 404,
+      "error": "TASK_NOT_FOUND"
+    },
+    "previewBeforeSignOut": {
+      "status": 200,
+      "error": null
+    },
+    "expiredSessionConfirmation": {
+      "status": 401,
+      "error": "AUTH_REQUIRED"
+    },
+    "blockedWhileLaterPeriodQueued": {
+      "status": 409,
+      "error": "TASK_REMOVAL_PENDING"
+    },
+    "blockedWhileLaterPeriodRunning": {
+      "status": 409,
+      "error": "TASK_REMOVAL_PENDING"
+    },
+    "blockedWhileLaterPeriodFinishingFailure": {
+      "status": 409,
+      "error": "TASK_REMOVAL_PENDING"
+    },
+    "repreviewAfterLaterPeriodCleanup": {
+      "status": 200,
+      "error": null
+    },
+    "confirmAfterLaterPeriodCleanup": {
+      "status": 200,
+      "error": null
+    }
+  },
+  "pageErrors": []
+}

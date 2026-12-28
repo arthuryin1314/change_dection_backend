@@ -1,0 +1,170 @@
+{
+  "identification": [
+    {
+      "status": "FAILED",
+      "association": "no_period_reference",
+      "records": 1,
+      "owners": 1
+    },
+    {
+      "status": "SUCCEEDED",
+      "association": "no_period_reference",
+      "records": 10,
+      "owners": 2
+    },
+    {
+      "status": "SUCCEEDED",
+      "association": "period_reference",
+      "records": 6,
+      "owners": 1
+    }
+  ],
+  "binary": [
+    {
+      "status": "SUCCEEDED",
+      "records": 2,
+      "owners": 1
+    }
+  ],
+  "changes": [
+    {
+      "status": "FAILED",
+      "phase": "MERGED",
+      "records": 3,
+      "owners": 1
+    },
+    {
+      "status": "SUCCEEDED",
+      "phase": "SUCCEEDED",
+      "records": 3,
+      "owners": 1
+    }
+  ],
+  "bindings": [
+    {
+      "requests": 5,
+      "unbound": 0,
+      "retries": 0,
+      "linked_results": 3,
+      "aliases": 2
+    }
+  ],
+  "ownership": [
+    {
+      "cross_owner_links": 0,
+      "incomplete_links": 3
+    }
+  ],
+  "jobs": [
+    {
+      "status": "FAILED",
+      "jobs": 1
+    },
+    {
+      "status": "SUCCEEDED",
+      "jobs": 18
+    }
+  ],
+  "upgrade": [
+    {
+      "kind": "binary_change",
+      "legacy_unverified": false,
+      "status": "SUCCEEDED",
+      "attempts": 2,
+      "tasks": 2,
+      "notification_registrations": 0
+    },
+    {
+      "kind": "classification_change",
+      "legacy_unverified": false,
+      "status": "SUCCEEDED",
+      "attempts": 3,
+      "tasks": 3,
+      "notification_registrations": 0
+    },
+    {
+      "kind": "identification",
+      "legacy_unverified": true,
+      "status": "FAILED",
+      "attempts": 1,
+      "tasks": 1,
+      "notification_registrations": 0
+    },
+    {
+      "kind": "identification",
+      "legacy_unverified": true,
+      "status": "SUCCEEDED",
+      "attempts": 14,
+      "tasks": 14,
+      "notification_registrations": 0
+    }
+  ],
+  "repeat": [
+    {
+      "kind": "binary_change",
+      "legacy_unverified": false,
+      "status": "SUCCEEDED",
+      "attempts": 2,
+      "tasks": 2,
+      "notification_registrations": 0
+    },
+    {
+      "kind": "classification_change",
+      "legacy_unverified": false,
+      "status": "SUCCEEDED",
+      "attempts": 3,
+      "tasks": 3,
+      "notification_registrations": 0
+    },
+    {
+      "kind": "identification",
+      "legacy_unverified": true,
+      "status": "FAILED",
+      "attempts": 1,
+      "tasks": 1,
+      "notification_registrations": 0
+    },
+    {
+      "kind": "identification",
+      "legacy_unverified": true,
+      "status": "SUCCEEDED",
+      "attempts": 14,
+      "tasks": 14,
+      "notification_registrations": 0
+    }
+  ],
+  "restore": [
+    {
+      "kind": "binary_change",
+      "legacy_unverified": false,
+      "status": "SUCCEEDED",
+      "attempts": 2,
+      "tasks": 2,
+      "notification_registrations": 0
+    },
+    {
+      "kind": "classification_change",
+      "legacy_unverified": false,
+      "status": "SUCCEEDED",
+      "attempts": 3,
+      "tasks": 3,
+      "notification_registrations": 0
+    },
+    {
+      "kind": "identification",
+      "legacy_unverified": true,
+      "status": "FAILED",
+      "attempts": 1,
+      "tasks": 1,
+      "notification_registrations": 0
+    },
+    {
+      "kind": "identification",
+      "legacy_unverified": true,
+      "status": "SUCCEEDED",
+      "attempts": 14,
+      "tasks": 14,
+      "notification_registrations": 0
+    }
+  ]
+}
