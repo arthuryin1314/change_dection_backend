@@ -1,0 +1,301 @@
+{
+  "browser": "159.0.8154.113",
+  "fixture": "Synthetic 64x64 multi-band GeoTIFF, isolated PostgreSQL/PostGIS + GeoServer",
+  "writes": {
+    "missingCrs": {
+      "method": "POST",
+      "fields": [
+        "imageName",
+        "resolution",
+        "captureDate",
+        "satellite",
+        "imageType",
+        "regionCode",
+        "uploadId"
+      ],
+      "status": 422,
+      "responseFields": [
+        "error_code",
+        "field"
+      ]
+    },
+    "newImage": {
+      "method": "POST",
+      "fields": [
+        "imageName",
+        "resolution",
+        "captureDate",
+        "satellite",
+        "imageType",
+        "regionCode",
+        "uploadId"
+      ],
+      "status": 200,
+      "bbox": [
+        120.9,
+        31.99936,
+        120.90064,
+        32
+      ],
+      "responseFields": [
+        "id",
+        "image_name",
+        "resolution",
+        "capture_date",
+        "satellite",
+        "image_type",
+        "region_code",
+        "img_path",
+        "bbox",
+        "layer_name",
+        "wms_url",
+        "upload_time"
+      ]
+    },
+    "editMetadata": {
+      "method": "PUT",
+      "fields": [
+        "imageName",
+        "resolution",
+        "captureDate",
+        "satellite",
+        "imageType",
+        "regionCode"
+      ],
+      "status": 200,
+      "bbox": [
+        120.9,
+        31.99936,
+        120.90064,
+        32
+      ],
+      "responseFields": [
+        "id",
+        "image_name",
+        "resolution",
+        "capture_date",
+        "satellite",
+        "image_type",
+        "region_code",
+        "img_path",
+        "bbox",
+        "layer_name",
+        "wms_url",
+        "upload_time"
+      ]
+    },
+    "editLegacyMetadata": {
+      "method": "PUT",
+      "fields": [
+        "imageName",
+        "resolution",
+        "captureDate",
+        "satellite",
+        "imageType",
+        "regionCode"
+      ],
+      "status": 200,
+      "bbox": [
+        120.9,
+        31.99936,
+        120.90064000000001,
+        32
+      ],
+      "responseFields": [
+        "id",
+        "image_name",
+        "resolution",
+        "capture_date",
+        "satellite",
+        "image_type",
+        "region_code",
+        "img_path",
+        "bbox",
+        "layer_name",
+        "wms_url",
+        "upload_time"
+      ]
+    },
+    "secondImage": {
+      "method": "POST",
+      "fields": [
+        "imageName",
+        "resolution",
+        "captureDate",
+        "satellite",
+        "imageType",
+        "regionCode",
+        "uploadId"
+      ],
+      "status": 200,
+      "bbox": [
+        120.9,
+        31.99936,
+        120.90064,
+        32
+      ],
+      "responseFields": [
+        "id",
+        "image_name",
+        "resolution",
+        "capture_date",
+        "satellite",
+        "image_type",
+        "region_code",
+        "img_path",
+        "bbox",
+        "layer_name",
+        "wms_url",
+        "upload_time"
+      ]
+    },
+    "temporaryImage": {
+      "method": "POST",
+      "fields": [
+        "imageName",
+        "resolution",
+        "captureDate",
+        "satellite",
+        "imageType",
+        "regionCode",
+        "uploadId"
+      ],
+      "status": 200,
+      "bbox": [
+        120.9,
+        31.99936,
+        120.90064,
+        32
+      ],
+      "responseFields": [
+        "id",
+        "image_name",
+        "resolution",
+        "capture_date",
+        "satellite",
+        "image_type",
+        "region_code",
+        "img_path",
+        "bbox",
+        "layer_name",
+        "wms_url",
+        "upload_time"
+      ]
+    },
+    "replaceTiff": {
+      "method": "PUT",
+      "fields": [
+        "imageName",
+        "resolution",
+        "captureDate",
+        "satellite",
+        "imageType",
+        "regionCode",
+        "uploadId"
+      ],
+      "status": 200,
+      "bbox": [
+        120.9,
+        31.99936,
+        120.90064,
+        32
+      ],
+      "responseFields": [
+        "id",
+        "image_name",
+        "resolution",
+        "capture_date",
+        "satellite",
+        "image_type",
+        "region_code",
+        "img_path",
+        "bbox",
+        "layer_name",
+        "wms_url",
+        "upload_time"
+      ]
+    }
+  },
+  "errorText": "影像缺少坐标系，请补齐坐标系后重新导出 GeoTIFF 上传",
+  "wmsPngByTileWidthMeters": {
+    "611.496": 16,
+    "1222.992": 16,
+    "19567.879": 2,
+    "78271.517": 4,
+    "156543.034": 4,
+    "313086.068": 6,
+    "626172.136": 10,
+    "1252344.271": 19,
+    "2504688.543": 24
+  },
+  "otherAccountIsolated": true,
+  "cancelledBeforeSubmitWrites": 0,
+  "tiffItemsAfterDetail": 1,
+  "deleteStatus": 200,
+  "submissions": [
+    {
+      "type": "identification",
+      "status": 202,
+      "input": {
+        "image_id": 5,
+        "model_id": 2
+      }
+    },
+    {
+      "type": "change",
+      "status": 202,
+      "input": {
+        "request_id": "1da26787-b424-484c-a95f-8747a2877522",
+        "before_image_id": 5,
+        "after_image_id": 6,
+        "model_id": 2
+      }
+    },
+    {
+      "type": "binary-change",
+      "status": 202,
+      "input": {
+        "before_image_id": 1,
+        "after_image_id": 6,
+        "model_id": 1
+      }
+    }
+  ],
+  "gpuJobs": [
+    {
+      "status": "SUCCEEDED",
+      "gpus": 1,
+      "versionId": 2,
+      "outputVerified": true,
+      "containerIdRecorded": true
+    },
+    {
+      "status": "SUCCEEDED",
+      "gpus": 1,
+      "versionId": 2,
+      "outputVerified": true,
+      "containerIdRecorded": true
+    },
+    {
+      "status": "SUCCEEDED",
+      "gpus": 1,
+      "versionId": 1,
+      "outputVerified": true,
+      "containerIdRecorded": true
+    }
+  ],
+  "comparison": "SUCCEEDED",
+  "binary": "SUCCEEDED",
+  "legacyAttachmentImageIds": [
+    1
+  ],
+  "shapefileZipBytes": {
+    "identification.shp": 6908,
+    "identification.shx": 252,
+    "identification.dbf": 2093,
+    "identification.prj": 145,
+    "identification.cpg": 5
+  },
+  "zipCrcValid": true,
+  "pageErrors": []
+}

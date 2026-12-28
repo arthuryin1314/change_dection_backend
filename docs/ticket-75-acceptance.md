@@ -1,3 +1,54 @@
+# 前端工单 #75 · 仅凭 TIFF 的空间信息定位和分析
+
+本节记录 [前端 #75（B1）](https://github.com/arthuryin1314/change_detection/issues/75) 和 [父规格 #57](https://github.com/arthuryin1314/change_detection/issues/57) 第 03、04 项中边界附件的改动。本文后半保留了后端同号工单的二值面积与 PDF 验收记录。
+
+## 范围与版本
+
+两仓都在 `feature/75-use-tiff-extent` 上。影像管理负责接收和保存 TIFF，GIS 工具读取范围，地图仍使用 `bbox` 和 WMS，三类分析共用原图输入检查。没有新增业务模块或迁移。
+
+| 仓库 | 起点 | 功能与审查修正 |
+| --- | --- | --- |
+| 前端 | `4466fd1` | `a17a9e5` 移除附件，`dc096f4` 修正编辑回显，`ae97b91` 明确测试标题 |
+| 后端 | `a906de6d` | `8d374fcc` 停用附件和校验空间信息，`0197938a` 澄清坐标范围与旧版采集说明，`0c0a1f42` 修正无共同有效区提示 |
+
+**与 GitHub 原文的差异**　需求方确认本机全部 25 组专用附件另有原件，批准一次性清理并取消归档清单、长期保全和归属回查要求。未实现原文中的归档清单交付。未把开发库清理写入启动逻辑或迁移，未对其他环境执行清理。旧表、列和 ORM 映射留给 [#76](https://github.com/arthuryin1314/change_detection/issues/76)。
+
+## 接口和业务边界
+
+- 分片上传沿用原接口。新增提交 `uploadId` 及 `imageName`、`resolution`、`captureDate`、`satellite`、`imageType`、`regionCode`。编辑资料不重传影像，替换 TIFF 才提交新 `uploadId`。保留现有资料规则。新增、编辑的表单契约、列表、详情、回显不再提供边界附件，响应移除 `shp_path`、`dbf_path`、`prj_path`。
+- 旧客户端附加的 `boundaryFiles` 不参与保存或定位。即使提交伪造的三件套，缺坐标系、缺像素定位或不可读的 TIFF 仍在 `imageFile` 处返回 422。已有 [HTTP 回归](../tests/image/test_images_router.py) 和 [GIS 测试](../tests/gis/test_raster.py) 覆盖该规则。
+- 只读 TIFF 内部地理参考。地图使用单个 WGS84 矩形，需满足经度 −180～180、纬度 −90～90 且有非零宽高。仅有 RPC/GCP 定位、跨反经线或超出此范围的文件需先转为可用的仿射 GeoTIFF。常规范围保留六位小数，舍入导致宽高消失时保留原精度。模型沿用原网格、原图指纹和所需的有效像素掩膜。
+- 旧上传会话、资源清理日志仍能恢复 TIFF 和图层。旧附件路径不再作为自动删除目标。编辑资料保留已有附件关联，明确删除影像或注销账号时先处理附件外键。其他环境中，删除所属影像后不能再通过该关联行回查遗留文件。相关场景见[提交与恢复](../tests/resource/test_image_commit_recovery_postgres.py)、[删除与重试](../tests/resource/test_image_lifecycle.py)、[账号注销](../tests/accounts/test_account_closure_postgres.py)和[任务输入](../tests/image/test_task_inputs.py)。
+
+## 浏览器与 GPU 联调
+
+无头 Chrome 159 通过 Vite 访问真实 FastAPI、PostgreSQL/PostGIS 和 GeoServer。使用两个临时账号、64 × 64 合成 GeoTIFF 和一条带旧附件关联的测试记录。在隔离环境中装载已核验的正式模型，使用独立推理 Worker 和 RTX 5060 Ti。样例用于验证流程，不作为精度评估。记录见[请求字段、返回值及作业核对](../evidence/ticket-75/b1/browser.json)。
+
+| 场景 | 观察结果 |
+| --- | --- |
+| 失败与重试 | [缺少坐标系](../evidence/ticket-75/b1/01-missing.png)显示文件错误且保留资料。换成[有效 TIFF](../evidence/ticket-75/b1/02-upload.png)后保存成功。选文件后在提交前取消，没有发起写请求。 |
+| 新建、编辑与删除 | [列表](../evidence/ticket-75/b1/05-list.png)保留影像文件列。新旧两条记录仅编辑资料均成功。浏览器发现详情回填会短暂展示两份相同的 TIFF，改用稳定的影像编号后复测只显示一项。独立样例替换 TIFF、删除均返回 200。第二账号看不到第一账号新建或改名的影像。 |
+| 位置和范围 | [新图](../evidence/ticket-75/b1/03-preview.png)与[旧图](../evidence/ticket-75/b1/04-legacy.png)的范围均与样例 `[120.9, 31.99936, 120.90064, 32]` 一致。缩放时收到不同级别 WMS PNG 瓦片，操作了恢复全图。 |
+| 分析 | [单期地物识别](../evidence/ticket-75/b1/identification.png)和[分类变化检测](../evidence/ticket-75/b1/change.png)使用 DeepLab Xception 1.0.0，分类对比复用了前期识别。[二值变化检测](../evidence/ticket-75/b1/binary-change.png)使用 LCD-Net 1.1.0，输入含旧影像。三次提交均返回 202，三条 GPU 作业均成功且记录了容器和输出校验。 |
+| 历史与矢量 | 从[识别历史](../evidence/ticket-75/b1/history.png)实际下载 Shapefile ZIP，CRC 通过，SHP、SHX、DBF、PRJ、CPG 五个文件均非空。首次导出因 Windows 子进程重复启动临时验收入口失败，修正临时脚本入口后由同一历史记录重试成功。 |
+
+隔离环境已回收。GeoServer 读取测试影像所需的权限仅应用于临时合成影像目录。一次回收因 GeoServer 短时占用测试 TIFF 延后，释放后已核实临时目录、工作区和数据库清理完成。
+
+## 检查结果
+
+- 前端运行 `npm run check`，590 项通过，零跳过，vue-tsc、Oxlint、ESLint、Vite 构建通过。Vite 仍提示主入口超过建议分包大小。第一次运行后为编辑项重复回显补了一个测试，以上为复跑结果。此后仅收窄一条目录测试的标题，文件名单元格由浏览器验证。
+- 后端在无 Torch 的 Web 解释器中运行 `python -X utf8 scripts/verify_torch_free_backend.py --level all tests -v`，1,365 项全部通过，零跳过，1,767 条警告。正式包先按归档索引核对 SHA256。逐个比对收集清单和执行结果，覆盖正式包 4、模型容器 21、正式包容器 8、推理容器 16、独立 Worker 正式包 4，共 53 项，见[用例清单](../evidence/ticket-75/b1/checks.json)。Web 启停、建库、迁移和清理通过，验后未发现遗留测试容器。
+- 后端全量启动后，审查只调整了坐标变量命名、无共同有效区提示及旧版采集说明。分别复跑相关 GIS 12 项和共同有效区 3 项，全部通过。最终收集清单与全量一致。16 线程共 1,000 次混合读取显式单位变换和缺定位样本，未发现误判。
+- 后端 8 个改动文件按同一 mypy 配置对比，诊断从 15 条降至 8 条。剩余为既有 ORM 列、更新字典和响应列表类型问题，未将该检查计为全绿。GIS 工具及对应测试的定向类型检查通过。
+
+## 本地开发库一次性核对
+
+先在隔离库临时表演练 23 条匹配记录的删除与回滚，再复核开发库与文件清单摘要。25 组文件中，22 组有数据库引用，其中 1 组由两条记录共用，另 3 组无关联。清理了 75 个文件、25 个空子目录和 23 条对应记录，保留 `uploads/shapefiles` 根目录与 `boundary_files` 表。未将文件、绝对路径或数据库副本纳入仓库。
+
+重新连接开发库后，附件记录为零。25 条影像、17 条单期成果、6 条分类对比记录、2 条二值成果、20 条个人任务逐行摘要一致。其余 426 个文件按路径、大小、修改时间核对一致，未逐字节重读全部原图。23 幅可访问的原图空间范围与已存范围一致，误差不超过 0.000001 度。另两条记录原有路径在项目外，文件不存在且没有已存范围，未修改这些记录，无法据此验证它们的预览或分析。
+
+---
+
 # #75 二值变化面积与 PDF 验收
 
 ## 独立参考范围和 #78 样例
