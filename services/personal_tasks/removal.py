@@ -119,12 +119,11 @@ async def _comparison_plan(
             ))
         elif record.id not in protected:
             job = await get_classification_job(db, record.id, lock=lock)
-            pending = job.finished_at is None if job is not None else record.status == "PROCESSING"
-            if pending:
-                raise TaskRemovalError("TASK_REMOVAL_PENDING", "这条任务的单期识别仍在处理，请稍后重新预览。")
             failed = job.can_retry if job is not None else record.status == "FAILED"
-            if failed:
-                plan.identification_results.append(record)
+            if not failed:
+                # A job that succeeded after the result read needs a fresh preview of the saved result.
+                raise TaskRemovalError("TASK_REMOVAL_PENDING", "这条任务的单期识别仍在处理，请稍后重新预览。")
+            plan.identification_results.append(record)
     return image_ids
 
 

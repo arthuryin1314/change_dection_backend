@@ -278,6 +278,84 @@ def test_failed_comparison_preserves_a_queued_period_until_safe_to_remove(infere
         assert references(env, images["after_image_id"]) == []
 
 
+@pytest.mark.parametrize("period_succeeds", [True, False])
+def test_preview_rechecks_an_unshared_period_finishing_during_read(
+    inference_env, monkeypatch, period_succeeds,
+):
+    from services.change import orchestration, submissions
+    from services.personal_tasks import removal
+
+    env = inference_env
+    scheduled = []
+    monkeypatch.setattr(submissions, "schedule_change_orchestration", lambda *args: scheduled.append(args))
+    monkeypatch.setattr(orchestration, "AsyncSessionLocal", env.sessions)
+    images = pair(env)
+    with env.connection.cursor() as cursor:
+        cursor.execute("""
+            INSERT INTO images (user_id,image_name,img_path,capture_date)
+            VALUES (%s,'另一前期',%s,'2025-01-01') RETURNING id
+        """, (env.user.id, str(env.source)))
+        other_before, = cursor.fetchone()
+
+    model_id = register(env)["model_id"]
+    request_a, request_b = str(uuid4()), str(uuid4())
+    for before, request_id in ((images["before_image_id"], request_a), (other_before, request_b)):
+        submitted = env.client.post("/api/change-results", json={
+            "before_image_id": before, "after_image_id": images["after_image_id"],
+            "model_id": model_id, "request_id": request_id,
+        })
+        assert submitted.status_code == 202, submitted.text
+
+    prioritize_queued_image(env, images["before_image_id"])
+    failure = Containers()
+    failure.failure = "NONZERO_EXIT"
+    assert asyncio.run(worker(env, failure).run_once())
+    for orchestration_args in scheduled:
+        asyncio.run(orchestration.run_change_orchestration(*orchestration_args))
+    tasks = {task["target"]["id"]: task for task in data(env.client.get("/api/tasks?status=failed"))["items"]}
+    path_a, path_b = (f"/api/tasks/{tasks[request_id]['id']}" for request_id in (request_a, request_b))
+    preview_a = data(env.client.post(f"{path_a}/removal-preview"))
+    assert preview_a["retained_results"] == []
+    preview_b = data(env.client.post(f"{path_b}/removal-preview"))
+    data(env.client.post(f"{path_b}/remove", json={"confirmation_token": preview_b["confirmation_token"]}))
+    with env.connection.cursor() as cursor:
+        cursor.execute("SELECT submitted_inputs->'after'->>'result_id' FROM change_results WHERE request_id=%s",
+                       (request_a,))
+        after_result_id, = cursor.fetchone()
+
+    get_job = removal.get_classification_job
+    final_runtime = Containers()
+    if not period_succeeds:
+        final_runtime.failure = "NONZERO_EXIT"
+
+    async def finish_worker_before_reading_job(db, result_id, *, lock):
+        if not lock and result_id == after_result_id:
+            assert await asyncio.wait_for(worker(env, final_runtime).run_once(), timeout=10)
+        return await get_job(db, result_id, lock=lock)
+
+    with monkeypatch.context() as during_preview:
+        during_preview.setattr(removal, "get_classification_job", finish_worker_before_reading_job)
+        checked = env.client.post(f"{path_a}/removal-preview")
+    if not period_succeeds:
+        refreshed = data(checked)
+        assert refreshed["retained_results"] == []
+        data(env.client.post(f"{path_a}/remove", json={"confirmation_token": refreshed["confirmation_token"]}))
+        assert references(env, images["after_image_id"]) == []
+        return
+
+    assert checked.status_code == 409, checked.text
+    assert checked.json()["data"]["error_code"] == "TASK_REMOVAL_PENDING"
+    assert data(env.client.get(path_a))["status"] == "FAILED"
+    stale = env.client.post(f"{path_a}/remove", json={"confirmation_token": preview_a["confirmation_token"]})
+    assert stale.status_code == 409
+    assert stale.json()["data"]["error_code"] == "TASK_REMOVAL_PREVIEW_EXPIRED"
+
+    refreshed = data(env.client.post(f"{path_a}/removal-preview"))
+    assert refreshed["retained_results"] == [{"id": after_result_id, "name": "后期"}]
+    data(env.client.post(f"{path_a}/remove", json={"confirmation_token": refreshed["confirmation_token"]}))
+    assert env.client.get(f"/api/identification-results/history/{after_result_id}").status_code == 200
+
+
 def test_merged_comparison_releases_its_distinct_period_after_its_retry_receipt_is_retired(inference_env, monkeypatch):
     from services.change import orchestration, submissions
 
