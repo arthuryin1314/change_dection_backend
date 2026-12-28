@@ -185,6 +185,13 @@ async def delete_images(db: AsyncSession, images: Sequence[Image]) -> None:
     await db.flush()
 
 
+async def list_owned_image_names(db: AsyncSession, user_id: int, image_ids: set[int]) -> dict[int, str]:
+    rows: Result = await db.execute(select(Image.id, Image.image_name).where(
+        Image.user_id == user_id, Image.id.in_(image_ids),
+    ).order_by(Image.id))
+    return {image_id: name for image_id, name in rows}
+
+
 async def lock_images_for_owner(db: AsyncSession, user_id: int) -> list[Image]:
     result = await db.execute(
         select(Image)

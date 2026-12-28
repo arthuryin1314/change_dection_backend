@@ -1,10 +1,11 @@
 from collections.abc import Sequence
 from datetime import datetime, timedelta
 
-from sqlalchemy import delete, exists, select, text, update
+from sqlalchemy import ColumnElement, String, cast, delete, exists, or_, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import aliased
 
 from models.change_results import ChangeRequest, ChangeResult, DELETED_REQUEST_FINGERPRINT
 from models.classification_results import ClassificationResult
@@ -156,7 +157,9 @@ async def get_bound_submission(
     return binding, row
 
 
-async def mark_submissions_deleted(db: AsyncSession, user_id: int, result_ids: Sequence[int]) -> None:
+async def mark_submissions_deleted(
+    db: AsyncSession, user_id: int, result_ids: Sequence[int], *, retire_redirected_retries: bool = False,
+) -> None:
     # Legacy results created before request bindings were available still have a primary number.
     await db.execute(insert(ChangeRequest).from_select(
         ["user_id", "request_id", "request_fingerprint", "change_result_id"],
@@ -167,10 +170,17 @@ async def mark_submissions_deleted(db: AsyncSession, user_id: int, result_ids: S
     retired_requests = select(ChangeRequest.request_id).where(
         ChangeRequest.user_id == user_id, ChangeRequest.change_result_id.in_(result_ids),
     )
+    retry_can_retire: ColumnElement[bool] = ChangeRequest.change_result_id.is_(None)
+    if retire_redirected_retries:
+        # A retry that merged into another task can lose its receipt while the winning request survives.
+        retry_can_retire = ~select(ChangeResult.id).where(
+            ChangeResult.id == ChangeRequest.change_result_id, ChangeResult.user_id == user_id,
+            ChangeResult.request_id == ChangeRequest.request_id,
+        ).correlate(ChangeRequest).exists()
     await db.execute(update(ChangeRequest).where(
         ChangeRequest.user_id == user_id,
         ChangeRequest.change_result_id.in_(result_ids) | (
-            ChangeRequest.change_result_id.is_(None) & ChangeRequest.retry_of_request_id.in_(retired_requests)
+            retry_can_retire & ChangeRequest.retry_of_request_id.in_(retired_requests)
         ),
     ).values(change_result_id=None, request_fingerprint=DELETED_REQUEST_FINGERPRINT, retry_of_request_id=None,
              before_source=None, after_source=None, unaccepted_inputs_sha256=None))
@@ -206,6 +216,47 @@ async def delete_failed_attempts(db: AsyncSession, user_id: int, result_ids: Seq
     await db.execute(delete(ChangeResult).where(
         ChangeResult.id.in_(result_ids), ChangeResult.user_id == user_id, ChangeResult.status == FAILED,
     ))
+
+
+async def list_comparison_removal_rows(
+    db: AsyncSession, user_id: int, result_ids: Sequence[int], *, lock: bool,
+) -> Sequence[ChangeResult]:
+    # Follow incoming merges only. A losing placeholder never owns the winning task.
+    scope = select(ChangeResult.id).where(
+        ChangeResult.user_id == user_id, ChangeResult.id.in_(result_ids),
+    ).cte("comparison_removal_rows", recursive=True)
+    scope = scope.union(select(ChangeResult.id).join(
+        scope, ChangeResult.error_data["merged_into"].as_string() == cast(scope.c.id, String),
+    ).where(ChangeResult.user_id == user_id, ChangeResult.phase == "MERGED"))
+    query = select(ChangeResult).where(ChangeResult.id.in_(select(scope.c.id))).order_by(ChangeResult.id)
+    if lock:
+        query = query.with_for_update()
+    return (await db.scalars(query)).all()
+
+
+def comparison_has_reference_owner() -> ColumnElement[bool]:
+    # The merge still owns its period computation when a separate removal retires the receipt.
+    winner = aliased(ChangeResult)
+    kept_winner = select(winner.id).where(
+        winner.user_id == ChangeResult.user_id,
+        cast(winner.id, String) == ChangeResult.error_data["merged_into"].as_string(),
+    ).correlate(ChangeResult).exists()
+    return or_(ChangeResult.phase != "MERGED", kept_winner)
+
+
+async def list_classification_sources_in_use(
+    db: AsyncSession, user_id: int, result_ids: set[str], *, excluding: Sequence[int],
+) -> set[str]:
+    sources = (
+        ChangeResult.before_result_id, ChangeResult.after_result_id,
+        ChangeResult.submitted_inputs["before"]["result_id"].as_string(),
+        ChangeResult.submitted_inputs["after"]["result_id"].as_string(),
+    )
+    rows = await db.execute(select(*sources).where(
+        ChangeResult.user_id == user_id, comparison_has_reference_owner(), ChangeResult.id.not_in(excluding),
+        or_(*(source.in_(result_ids) for source in sources)),
+    ))
+    return {source for row in rows for source in row if source in result_ids}
 
 
 def set_request_fingerprint(binding, fingerprint: str) -> None:

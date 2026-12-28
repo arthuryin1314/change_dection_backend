@@ -1,0 +1,456 @@
+import asyncio
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from threading import Event
+from uuid import uuid4
+
+import pytest
+
+from tests.support.binary_change import BinaryContainers, TASKS, consumer, pair, register_binary, submit
+from tests.support.inference import Containers, pause_first_input_read, register, switch_owner, worker
+
+
+pytestmark = [pytest.mark.postgres, pytest.mark.parametrize("inference_env", ["orm"], indirect=True)]
+
+
+def data(response):
+    assert response.status_code == 200, response.text
+    return response.json()["data"]
+
+
+def references(env, image_id):
+    from crud.image.references import list_image_references
+
+    async def list_for_image():
+        async with env.sessions() as db:
+            return await list_image_references(db, image_id)
+
+    return asyncio.run(list_for_image())
+
+
+def prioritize_queued_image(env, image_id):
+    # Two jobs admitted in one transaction can have the same database creation time.
+    with env.connection.cursor() as cursor:
+        cursor.execute("""
+            UPDATE inference_jobs AS job SET created_at = job.created_at - INTERVAL '1 second'
+            FROM classification_results AS result
+            WHERE job.result_id = result.id AND job.status = 'QUEUED' AND result.source_image_id = %s
+        """, (image_id,))
+
+
+def test_owner_can_remove_failed_binary_and_keep_original_images_and_old_message(inference_env):
+    from utils.security.jwt_utils import create_access_token
+
+    env = inference_env
+    images = pair(env)
+    submission = submit(env, {**images, "model_id": register_binary(env)["model_id"]})
+    (task,) = data(env.client.get("/api/tasks"))["items"]
+    path = f"/api/tasks/{task['id']}"
+    assert env.client.post(f"{path}/removal-preview").status_code == 409
+
+    runtime = BinaryContainers()
+    runtime.failure = "TIMEOUT"
+    assert asyncio.run(consumer(env, runtime).run_once())
+    (message,) = data(env.client.get("/api/notifications"))["items"]
+    preview = data(env.client.post(f"{path}/removal-preview"))
+    assert {image["id"]: image["name"] for image in preview["images"]} == {
+        images["before_image_id"]: "真实影像", images["after_image_id"]: "后期",
+    }
+    assert preview["retained_results"] == []
+    payload = {"confirmation_token": preview["confirmation_token"]}
+    for token in ("not-a-signed-token", create_access_token(env.user.id)):
+        rejected = env.client.post(f"{path}/remove", json={"confirmation_token": token})
+        assert rejected.status_code == 409, rejected.text
+        assert rejected.json()["data"]["error_code"] == "TASK_REMOVAL_PREVIEW_EXPIRED"
+    assert data(env.client.get(path))["status"] == "FAILED"
+    for image_id in images.values():
+        assert [(ref.kind, ref.task_id) for ref in references(env, image_id)] == [("binary_change", task["id"])]
+
+    owner_id = env.user.id
+    switch_owner(env)
+    env.user.is_admin = True
+    assert env.client.post(f"{path}/removal-preview").status_code == 404
+    assert env.client.post(f"{path}/remove", json=payload).status_code == 404
+    env.user.id = owner_id
+    env.user.is_admin = False
+
+    assert data(env.client.post(f"{path}/remove", json=payload)) is None
+    assert env.client.get(path).status_code == 404
+    assert data(env.client.get("/api/tasks"))["items"] == []
+    assert env.client.get(f"{TASKS}/{submission['task_id']}").status_code == 404
+    opened = data(env.client.post(f"/api/notifications/{message['id']}/open"))
+    assert opened["item"]["outcome"] == "failed"
+    assert opened["target"]["status"] == "deleted"
+    assert env.source.is_file()
+    assert (env.root / "after.tif").is_file()
+    assert all(references(env, image_id) == [] for image_id in images.values())
+
+
+def test_failed_comparison_keeps_saved_identification_and_retires_all_accepted_numbers(inference_env, monkeypatch):
+    from services.change import orchestration, submissions
+
+    env = inference_env
+    scheduled = []
+    monkeypatch.setattr(submissions, "schedule_change_orchestration", lambda *args: scheduled.append(args))
+    monkeypatch.setattr(orchestration, "AsyncSessionLocal", env.sessions)
+    source = {**pair(env), "model_id": register(env)["model_id"]}
+    started = env.client.post("/api/identification-results", json={
+        "image_id": source["before_image_id"], "model_id": source["model_id"],
+    })
+    assert started.status_code == 202, started.text
+    saved_id = started.json()["data"]["result_id"]
+    assert asyncio.run(worker(env, Containers()).run_once())
+
+    first, retried, merged = [str(uuid4()) for _ in range(3)]
+    results = "/api/change-results"
+    assert env.client.post(results, json={**source, "request_id": first}).status_code == 202
+
+    failure = Containers()
+    failure.failure = "NONZERO_EXIT"
+    classification = worker(env, failure)
+    assert asyncio.run(classification.run_once())
+    asyncio.run(orchestration.run_change_orchestration(*scheduled[0]))
+
+    (task,) = data(env.client.get("/api/tasks?status=failed"))["items"]
+    task_path = f"/api/tasks/{task['id']}"
+    expired = data(env.client.post(f"{task_path}/removal-preview"))["confirmation_token"]
+    retry = env.client.post(f"{results}/{first}/retry", json={"request_id": retried})
+    assert retry.status_code == 202, retry.text
+    active = env.client.post(f"{task_path}/remove", json={"confirmation_token": expired})
+    assert active.status_code == 409 and active.json()["data"]["error_code"] == "TASK_NOT_REMOVABLE"
+    alias = env.client.post(results, json={**source, "request_id": merged})
+    assert alias.status_code == 202, alias.text
+    assert alias.json()["data"]["result_id"] == retry.json()["data"]["result_id"]
+    assert asyncio.run(classification.run_once())
+    asyncio.run(orchestration.run_change_orchestration(*scheduled[1]))
+
+    with env.connection.cursor() as cursor:
+        cursor.execute("""
+            INSERT INTO change_results (
+                request_id, user_id, before_image_id, after_image_id, phase, submitted_inputs,
+                calculation_version, grid_policy_version, status, lease_owner, started_at,
+                heartbeat_at, completed_at, error_data, created_at
+            )
+            SELECT %s, user_id, before_image_id, after_image_id, 'MERGED', submitted_inputs,
+                   calculation_version, grid_policy_version, 'FAILED', lease_owner, started_at,
+                   heartbeat_at, completed_at, json_build_object('merged_into', id), created_at
+            FROM change_results WHERE request_id=%s AND user_id=%s
+        """, (merged, retried, env.user.id))
+
+    assert [(ref.kind, ref.task_id) for ref in references(env, source["after_image_id"])] == [
+        ("classification_change", task["id"]),
+    ]
+    preview = data(env.client.post(f"{task_path}/removal-preview"))
+    assert preview["retained_results"] == [{"id": saved_id, "name": "真实影像"}]
+    assert len(preview["images"]) == 2
+    paused, resume = pause_first_input_read(monkeypatch, env.source)
+    concurrent_retry_id = str(uuid4())
+    with ThreadPoolExecutor(max_workers=1) as requests:
+        concurrent_retry = requests.submit(env.client.post, f"{results}/{retried}/retry",
+                                           json={"request_id": concurrent_retry_id})
+        try:
+            assert paused.wait(5)
+            assert data(env.client.post(f"{task_path}/remove", json={
+                "confirmation_token": preview["confirmation_token"],
+            })) is None
+        finally:
+            resume.set()
+        rejected = concurrent_retry.result(timeout=10)
+    assert rejected.status_code == 410, rejected.text
+    assert rejected.json()["data"]["error_code"] == "CHANGE_RESULT_DELETED"
+
+    assert data(env.client.get("/api/tasks?status=failed"))["items"] == []
+    assert env.client.get(f"/api/identification-results/history/{saved_id}").status_code == 200
+    assert references(env, source["after_image_id"]) == []
+    assert [(ref.kind, ref.business_id) for ref in references(env, source["before_image_id"])] == [
+        ("identification", saved_id),
+    ]
+    for number in (first, retried, merged):
+        checked = env.client.get(f"{results}/{number}")
+        replayed = env.client.post(results, json={**source, "request_id": number})
+        for response in (checked, replayed):
+            assert response.status_code == 410, response.text
+            assert response.json()["data"]["error_code"] == "CHANGE_RESULT_DELETED"
+    assert not asyncio.run(classification.run_once())
+
+
+def test_removing_failed_comparison_retires_redirected_retry_but_keeps_its_independent_winner(
+    inference_env, monkeypatch,
+):
+    from services.change import orchestration, submissions
+
+    env = inference_env
+    scheduled = []
+    monkeypatch.setattr(submissions, "schedule_change_orchestration", lambda *args: scheduled.append(args))
+    monkeypatch.setattr(orchestration, "AsyncSessionLocal", env.sessions)
+    source = {**pair(env), "model_id": register(env)["model_id"]}
+    results = "/api/change-results"
+    first, winner, retry_alias = [str(uuid4()) for _ in range(3)]
+    assert env.client.post(results, json={**source, "request_id": first}).status_code == 202
+    runtime = Containers()
+    runtime.failure = "NONZERO_EXIT"
+    classification = worker(env, runtime)
+    assert asyncio.run(classification.run_once())
+    assert asyncio.run(classification.run_once())
+    asyncio.run(orchestration.run_change_orchestration(*scheduled[0]))
+
+    winning = env.client.post(results, json={**source, "request_id": winner})
+    assert winning.status_code == 202, winning.text
+    redirected = env.client.post(f"{results}/{first}/retry", json={"request_id": retry_alias})
+    assert redirected.status_code == 202, redirected.text
+    assert redirected.json()["data"]["result_id"] == winning.json()["data"]["result_id"]
+    (task,) = data(env.client.get("/api/tasks?status=failed"))["items"]
+    path = f"/api/tasks/{task['id']}"
+    preview = data(env.client.post(f"{path}/removal-preview"))
+    data(env.client.post(f"{path}/remove", json={"confirmation_token": preview["confirmation_token"]}))
+
+    replay = env.client.get(f"{results}/{retry_alias}")
+    assert replay.status_code == 410, replay.text
+    assert replay.json()["data"]["error_code"] == "CHANGE_RESULT_DELETED"
+    assert env.client.get(f"{results}/{winner}").status_code == 202
+    (active,) = data(env.client.get("/api/tasks?status=active"))["items"]
+    assert active["target"]["id"] == winner
+    assert [ref.task_id for ref in references(env, source["after_image_id"])] == [active["id"]]
+
+
+@pytest.mark.parametrize("shared_after", [False, True])
+def test_failed_comparison_preserves_a_queued_period_until_safe_to_remove(inference_env, monkeypatch, shared_after):
+    from model_worker.runtime import RuntimeFailure
+    from services.change import orchestration, submissions
+
+    env = inference_env
+    scheduled = []
+    monkeypatch.setattr(submissions, "schedule_change_orchestration", lambda *args: scheduled.append(args))
+    monkeypatch.setattr(orchestration, "AsyncSessionLocal", env.sessions)
+    images = pair(env)
+    model_id = register(env)["model_id"]
+    response = env.client.post("/api/change-results", json={
+        **images, "model_id": model_id, "request_id": str(uuid4()),
+    })
+    assert response.status_code == 202, response.text
+    assert response.json()["data"]["periods"]["after"]["task_status"] == "QUEUED"
+    prioritize_queued_image(env, images["before_image_id"])
+    if shared_after:
+        submitted = env.client.post("/api/identification-results", json={
+            "image_id": images["after_image_id"], "model_id": model_id,
+        })
+        assert submitted.status_code == 202, submitted.text
+        (standalone,) = data(env.client.get("/api/tasks?kind=identification"))["items"]
+
+    runtime = Containers()
+    runtime.failure = "NONZERO_EXIT"
+    classification = worker(env, runtime)
+    assert asyncio.run(classification.run_once())
+    asyncio.run(orchestration.run_change_orchestration(*scheduled[0]))
+    (failed,) = data(env.client.get("/api/tasks?kind=classification_change&status=failed"))["items"]
+    path = f"/api/tasks/{failed['id']}"
+
+    if not shared_after:
+        for response in (
+            env.client.post(f"{path}/removal-preview"),
+            env.client.post(f"{path}/remove", json={"confirmation_token": "token"}),
+        ):
+            assert response.status_code == 409, response.text
+            assert response.json()["data"]["error_code"] == "TASK_REMOVAL_PENDING"
+        assert data(env.client.get(path))["status"] == "FAILED"
+
+        def cleanup_blocked(_name):
+            raise PermissionError("test workspace is busy")
+
+        with monkeypatch.context() as blocked:
+            blocked.setattr(runtime, "cleanup", cleanup_blocked)
+            with pytest.raises(RuntimeFailure, match="停止消费队列"):
+                asyncio.run(classification.run_once())
+        cleaning = env.client.post(f"{path}/removal-preview")
+        assert cleaning.status_code == 409
+        assert cleaning.json()["data"]["error_code"] == "TASK_REMOVAL_PENDING"
+        asyncio.run(classification.recover())
+
+    preview = data(env.client.post(f"{path}/removal-preview"))
+    data(env.client.post(f"{path}/remove", json={"confirmation_token": preview["confirmation_token"]}))
+    assert env.client.get(path).status_code == 404
+    assert references(env, images["before_image_id"]) == []
+    if shared_after:
+        assert asyncio.run(classification.run_once())
+        assert data(env.client.get(f"/api/tasks/{standalone['id']}"))["status"] == "FAILED"
+        assert [ref.task_id for ref in references(env, images["after_image_id"])] == [standalone["id"]]
+    else:
+        assert references(env, images["after_image_id"]) == []
+
+
+def test_merged_comparison_releases_its_distinct_period_after_its_retry_receipt_is_retired(inference_env, monkeypatch):
+    from services.change import orchestration, submissions
+
+    env = inference_env
+    scheduled = []
+    monkeypatch.setattr(submissions, "schedule_change_orchestration", lambda *args: scheduled.append(args))
+    monkeypatch.setattr(orchestration, "AsyncSessionLocal", env.sessions)
+    verify = orchestration.verify_classification_periods
+    frozen, resume = Event(), Event()
+    winning_result = None
+
+    async def wait_after_freeze(db, row):
+        if row.id == winning_result and not frozen.is_set():
+            frozen.set()
+            assert await asyncio.to_thread(resume.wait, 10)
+        return await verify(db, row)
+
+    monkeypatch.setattr(orchestration, "verify_classification_periods", wait_after_freeze)
+    images = pair(env)
+    source = {**images, "model_id": register(env)["model_id"]}
+    results = "/api/change-results"
+    first, winner, merged = str(uuid4()), str(uuid4()), str(uuid4())
+    original = env.client.post(results, json={**source, "request_id": first})
+    assert original.status_code == 202, original.text
+    runtime = Containers()
+    runtime.failure = "NONZERO_EXIT"
+    classification = worker(env, runtime)
+    assert asyncio.run(classification.run_once())
+    assert asyncio.run(classification.run_once())
+    asyncio.run(orchestration.run_change_orchestration(*scheduled[0]))
+    (original_task,) = data(env.client.get("/api/tasks?kind=classification_change&status=failed"))["items"]
+    original_path = f"/api/tasks/{original_task['id']}"
+    winning = env.client.post(results, json={**source, "request_id": winner})
+    assert winning.status_code == 202, winning.text
+    winning_result = winning.json()["data"]["result_id"]
+    prioritize_queued_image(env, images["before_image_id"])
+
+    def run_winner():
+        asyncio.run(orchestration.run_change_orchestration(*scheduled[1]))
+
+    with ThreadPoolExecutor(max_workers=1) as runners:
+        winning_attempt = runners.submit(run_winner)
+        try:
+            assert frozen.wait(5)
+            assert asyncio.run(classification.run_once())
+            duplicate = env.client.post(f"{results}/{first}/retry", json={"request_id": merged})
+            assert duplicate.status_code == 202, duplicate.text
+            assert duplicate.json()["data"]["result_id"] != winning_result
+            asyncio.run(orchestration.run_change_orchestration(*scheduled[2]))
+            merged_receipt = env.client.get(f"{results}/{merged}")
+            assert merged_receipt.status_code == 202
+            assert merged_receipt.json()["data"]["result_id"] == winning_result
+            with env.connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT phase, submitted_inputs->'before'->>'result_id' FROM change_results
+                    WHERE request_id IN (%s, %s) ORDER BY id
+                """, (winner, merged))
+                (_, winning_before), (phase, merged_before) = cursor.fetchall()
+            assert phase == "MERGED"
+            assert winning_before != merged_before
+
+            original_preview = data(env.client.post(f"{original_path}/removal-preview"))
+            data(env.client.post(f"{original_path}/remove", json={
+                "confirmation_token": original_preview["confirmation_token"],
+            }))
+            assert env.client.get(f"{results}/{merged}").status_code == 410
+            assert env.client.get(f"{results}/{winner}").status_code == 202
+            prioritize_queued_image(env, images["after_image_id"])
+            assert asyncio.run(classification.run_once())
+        finally:
+            resume.set()
+        winning_attempt.result(timeout=10)
+
+    (failed,) = data(env.client.get("/api/tasks?kind=classification_change&status=failed"))["items"]
+    path = f"/api/tasks/{failed['id']}"
+    pending = env.client.post(f"{path}/removal-preview")
+    assert pending.status_code == 409, pending.text
+    assert pending.json()["data"]["error_code"] == "TASK_REMOVAL_PENDING"
+    assert [(ref.kind, ref.task_id) for ref in references(env, images["before_image_id"])] == [
+        ("classification_change", failed["id"]),
+    ]
+    assert asyncio.run(classification.run_once())
+    preview = data(env.client.post(f"{path}/removal-preview"))
+    data(env.client.post(f"{path}/remove", json={"confirmation_token": preview["confirmation_token"]}))
+    assert references(env, images["before_image_id"]) == []
+    assert references(env, images["after_image_id"]) == []
+    assert env.client.get(f"{results}/{merged}").status_code == 410
+
+
+def test_independent_old_and_new_failures_release_same_image_one_at_a_time(inference_env):
+    env = inference_env
+    model_id = register(env)["model_id"]
+    started = env.client.post("/api/identification-results", json={"image_id": env.image_id, "model_id": model_id})
+    assert started.status_code == 202, started.text
+    new_result = started.json()["data"]["result_id"]
+    failure = Containers()
+    failure.failure = "TIMEOUT"
+    assert asyncio.run(worker(env, failure).run_once())
+
+    old_result = uuid4().hex
+    with env.connection.cursor() as cursor:
+        cursor.execute("""
+            INSERT INTO classification_results (
+                id, user_id, source_image_id, source_snapshot, identity_sha256, image_content_sha256,
+                weight_content_sha256, inference_parameters, classification_scheme_version, pipeline_version,
+                grid_policy_version, status, started_at, heartbeat_at, lease_owner, completed_at, created_at
+            )
+            SELECT %s, user_id, source_image_id, '{"image":{"name":"真实影像"}}', identity_sha256,
+                   image_content_sha256, weight_content_sha256, inference_parameters, classification_scheme_version,
+                   pipeline_version, grid_policy_version, 'FAILED', started_at, heartbeat_at, lease_owner,
+                   completed_at, created_at - INTERVAL '1 day'
+            FROM classification_results WHERE id = %s
+        """, (old_result, new_result))
+        cursor.execute(Path("migrations/027_personal_tasks.sql").read_text(encoding="utf-8"))
+        cursor.execute("""
+            UPDATE personal_task_attempts SET status='PROCESSING', finished_at=NULL WHERE business_id=%s
+        """, (old_result,))
+
+    tasks = data(env.client.get("/api/tasks?status=failed"))["items"]
+    new, old = tasks
+    assert new["target"]["id"] == new_result and old["target"]["id"] == old_result
+    assert old["legacy_unverified"] is True
+    assert data(env.client.get(f"/api/tasks/{old['id']}"))["retry_unavailable_reason"]
+    old_path, new_path = f"/api/tasks/{old['id']}", f"/api/tasks/{new['id']}"
+    preview = data(env.client.post(f"{old_path}/removal-preview"))
+    assert preview["images"] == [{"id": env.image_id, "name": "真实影像"}]
+    assert preview["retained_results"] == []
+    cross_task = env.client.post(f"{new_path}/remove", json={"confirmation_token": preview["confirmation_token"]})
+    assert cross_task.status_code == 409, cross_task.text
+    assert cross_task.json()["data"]["error_code"] == "TASK_REMOVAL_PREVIEW_EXPIRED"
+    assert {ref.task_id for ref in references(env, env.image_id)} == {old["id"], new["id"]}
+
+    with env.connection.cursor() as cursor:
+        cursor.execute("UPDATE images SET image_name='改名后' WHERE id=%s", (env.image_id,))
+    stale = env.client.post(f"{old_path}/remove", json={"confirmation_token": preview["confirmation_token"]})
+    assert stale.status_code == 409
+    assert stale.json()["data"]["error_code"] == "TASK_REMOVAL_PREVIEW_EXPIRED"
+    assert {ref.task_id for ref in references(env, env.image_id)} == {old["id"], new["id"]}
+
+    for path, remaining in ((old_path, [new_result]), (new_path, [])):
+        preview = data(env.client.post(f"{path}/removal-preview"))
+        data(env.client.post(f"{path}/remove", json={"confirmation_token": preview["confirmation_token"]}))
+        assert [ref.business_id for ref in references(env, env.image_id)] == remaining
+    assert env.source.is_file()
+
+
+def test_removing_primary_identification_preserves_other_image_and_shared_job(inference_env):
+    env = inference_env
+    with env.connection.cursor() as cursor:
+        cursor.execute(
+            "INSERT INTO images (user_id,image_name,img_path) VALUES (%s,'另存影像',%s) RETURNING id",
+            (env.user.id, str(env.source)),
+        )
+        other_image, = cursor.fetchone()
+    model_id = register(env)["model_id"]
+    for image_id in (env.image_id, other_image):
+        response = env.client.post("/api/identification-results", json={"image_id": image_id, "model_id": model_id})
+        assert response.status_code == 202, response.text
+
+    runtime = Containers()
+    runtime.failure = "TIMEOUT"
+    shared = worker(env, runtime)
+    assert asyncio.run(shared.run_once())
+    assert not asyncio.run(shared.run_once())
+    tasks = data(env.client.get("/api/tasks?status=failed"))["items"]
+    other, primary = tasks
+    assert [task["target"]["image_id"] for task in tasks] == [other_image, env.image_id]
+    primary_path = f"/api/tasks/{primary['id']}"
+    preview = data(env.client.post(f"{primary_path}/removal-preview"))
+    data(env.client.post(f"{primary_path}/remove", json={"confirmation_token": preview["confirmation_token"]}))
+    assert references(env, env.image_id) == []
+    assert [ref.task_id for ref in references(env, other_image)] == [other["id"]]
+    detail = data(env.client.get(f"/api/tasks/{other['id']}"))
+    assert detail["status"] == "FAILED"
+    assert detail["failure_reason"]
+    assert data(env.client.get(f"/api/identification-results/{other['target']['id']}"))["status"] == "FAILED"

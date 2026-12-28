@@ -17,6 +17,8 @@ def test_personal_task_list_and_detail_require_an_account():
     try:
         assert client.get("/api/tasks").status_code == 401
         assert client.get("/api/tasks/1").status_code == 401
+        assert client.post("/api/tasks/1/removal-preview").status_code == 401
+        assert client.post("/api/tasks/1/remove", json={"confirmation_token": "token"}).status_code == 401
     finally:
         client.close()
 

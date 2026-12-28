@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from datetime import datetime, timezone
 
 from sqlalchemy import exists, func, or_, select, update
@@ -23,6 +24,14 @@ async def get_result_by_id(
         )
     )
     return result.scalar_one_or_none()
+
+
+async def list_owned_classification_results(
+    db: AsyncSession, user_id: int, result_ids: set[str],
+) -> Sequence[ClassificationResult]:
+    return (await db.scalars(select(ClassificationResult).where(
+        ClassificationResult.user_id == user_id, ClassificationResult.id.in_(result_ids),
+    ).order_by(ClassificationResult.id))).all()
 
 
 async def get_result_by_identity(

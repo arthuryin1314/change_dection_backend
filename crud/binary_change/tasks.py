@@ -14,8 +14,13 @@ def _owner_tasks(user_id: int):
     ).where(BinaryChangeResult.user_id == user_id)
 
 
-async def get_for_owner(db: AsyncSession, user_id: int, task_id: str) -> tuple[BinaryChangeResult, InferenceJob] | None:
-    task = (await db.execute(_owner_tasks(user_id).where(BinaryChangeResult.id == task_id))).one_or_none()
+async def get_for_owner(
+    db: AsyncSession, user_id: int, task_id: str, *, lock: bool = False,
+) -> tuple[BinaryChangeResult, InferenceJob] | None:
+    query = _owner_tasks(user_id).where(BinaryChangeResult.id == task_id)
+    if lock:
+        query = query.with_for_update(of=InferenceJob)
+    task = (await db.execute(query)).one_or_none()
     return (task[0], task[1]) if task is not None else None
 
 

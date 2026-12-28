@@ -64,10 +64,10 @@ def create_access_token(user_id: int, token_version: int = 0) -> str:
         "iat": int(now.timestamp()),
         "exp": int(expire.timestamp()),
     }
-    return _sign_token("JWT", payload)
+    return sign_token("JWT", payload)
 
 
-def _sign_token(token_type: str, payload: dict) -> str:
+def sign_token(token_type: str, payload: dict) -> str:
     secret_key, algorithm, _ = _get_jwt_settings()
     header = {"alg": algorithm, "typ": token_type}
     header_part = _b64url_encode(json.dumps(header, separators=(",", ":")).encode("utf-8"))
@@ -79,7 +79,7 @@ def _sign_token(token_type: str, payload: dict) -> str:
 
 def verify_access_token(token: str) -> dict[str, int]:
     try:
-        payload = _verify_token(token, "JWT")
+        payload = verify_signed_token(token, "JWT")
         return {
             "user_id": int(payload["sub"]),
             "token_version": int(payload.get("ver", 0)),
@@ -88,7 +88,7 @@ def verify_access_token(token: str) -> dict[str, int]:
         raise _unauthorized()
 
 
-def _verify_token(token: str, token_type: str) -> dict:
+def verify_signed_token(token: str, token_type: str) -> dict:
     secret_key, algorithm, _ = _get_jwt_settings()
 
     try:
@@ -117,7 +117,7 @@ def _verify_token(token: str, token_type: str) -> dict:
 
 
 def create_history_deletion_token(user_id: int, history: str, result_ids: list[str | int]) -> str:
-    return _sign_token("history-deletion", {
+    return sign_token("history-deletion", {
         "sub": str(user_id), "history": history, "result_ids": result_ids,
         "exp": int((_utc_now() + timedelta(minutes=15)).timestamp()),
     })
@@ -125,7 +125,7 @@ def create_history_deletion_token(user_id: int, history: str, result_ids: list[s
 
 def verify_history_deletion_token(token: str, user_id: int, history: str) -> list[str | int]:
     try:
-        payload = _verify_token(token, "history-deletion")
+        payload = verify_signed_token(token, "history-deletion")
         if payload["sub"] != str(user_id) or payload["history"] != history:
             raise ValueError("Token belongs to another account or history")
         return payload["result_ids"]

@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import Path, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from models.personal_tasks import AttemptStatus, TaskKind
 from schemas.change.contracts import ChangePeriodFailure, PeriodSource, PeriodTaskStatus
@@ -81,3 +81,23 @@ class TaskList(BaseModel):
     items: list[TaskItem]
     total: int
     active_count: int
+
+
+class TaskRemovalConfirmation(BaseModel):
+    confirmation_token: str = Field(min_length=1, max_length=2048)
+
+
+class TaskRemovalImage(BaseModel):
+    id: int
+    name: str
+
+
+class RetainedIdentificationResult(BaseModel):
+    id: str
+    name: str
+
+
+class TaskRemovalPreview(BaseModel):
+    confirmation_token: str
+    images: list[TaskRemovalImage]
+    retained_results: list[RetainedIdentificationResult]

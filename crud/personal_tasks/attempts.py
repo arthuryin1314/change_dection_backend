@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from datetime import datetime
 from uuid import UUID
 
@@ -78,3 +79,27 @@ async def remove_current_attempt(db: AsyncSession, task: PersonalTask, attempt: 
     else:
         await db.delete(attempt)
         task.current_attempt_no -= 1
+
+
+async def list_owned_task_attempts(
+    db: AsyncSession, user_id: int, task_id: int,
+) -> Sequence[tuple[PersonalTask, PersonalTaskAttempt]]:
+    rows = await db.execute(
+        select(PersonalTask, PersonalTaskAttempt).join(PersonalTaskAttempt)
+        .where(PersonalTask.id == task_id, PersonalTask.user_id == user_id)
+        .order_by(PersonalTaskAttempt.attempt_no)
+    )
+    return [(task, attempt) for task, attempt in rows]
+
+
+async def delete_task(db: AsyncSession, task: PersonalTask) -> None:
+    await db.delete(task)
+
+
+async def identification_results_with_other_task(
+    db: AsyncSession, user_id: int, result_ids: set[str], *, except_task_id: int,
+) -> set[str]:
+    return set(await db.scalars(select(PersonalTaskAttempt.business_id).join(PersonalTask).where(
+        PersonalTask.user_id == user_id, PersonalTask.kind == "identification", PersonalTask.id != except_task_id,
+        PersonalTaskAttempt.business_id.in_(result_ids),
+    )))
