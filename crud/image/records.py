@@ -1,11 +1,10 @@
 from collections.abc import Sequence
+from os.path import abspath, normcase
 
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.engine import Result
-from sqlalchemy.orm import selectinload
-from sqlalchemy.sql.elements import ColumnElement
-from models.images import Image, BoundaryFile
+from models.images import Image
 from datetime import datetime
 from typing import List, Optional, Any, Dict
 
@@ -80,12 +79,10 @@ async def query_images(
 
 
 async def get_image_by_id(
-    db: AsyncSession, image_id: int, user_id: int, *, lock: bool = False, include_boundaries: bool = False,
+    db: AsyncSession, image_id: int, user_id: int, *, lock: bool = False,
 ) -> Optional[Image]:
     """根据ID获取当前用户的影像记录"""
     statement = select(Image).where(Image.id == image_id, Image.user_id == user_id)
-    if include_boundaries:
-        statement = statement.options(selectinload(Image.boundary_files))
     if lock:
         statement = statement.with_for_update().execution_options(populate_existing=True)
     result = await db.execute(statement)
@@ -108,13 +105,23 @@ async def referenced_assets(
             referenced_paths.add(path)
         if layer is not None and layer in layers:
             referenced_layers.add(layer)
-    if paths:
-        columns: tuple[ColumnElement[str], ...] = (BoundaryFile.shp_path, BoundaryFile.dbf_path, BoundaryFile.prj_path)
-        boundaries: Result[tuple[str | None, str | None, str | None]] = await db.execute(
-            select(*columns).where(or_(*(column.in_(paths) for column in columns))),
-        )
-        referenced_paths.update(path for row in boundaries for path in row if path is not None and path in paths)
+    referenced_paths.update(await legacy_attachment_references(db, paths - referenced_paths))
     return referenced_paths, referenced_layers
+
+
+async def legacy_attachment_paths(db: AsyncSession) -> set[str]:
+    """新库和已清理的库没有旧表。"""
+    if not await db.scalar(text("SELECT to_regclass('boundary_files') IS NOT NULL")):
+        return set()
+    rows = await db.execute(text("SELECT shp_path, dbf_path, prj_path FROM boundary_files"))
+    return {path for row in rows for path in row if path}
+
+
+async def legacy_attachment_references(db: AsyncSession, paths: set[str]) -> set[str]:
+    if not paths:
+        return set()
+    retained = {normcase(abspath(path)) for path in await legacy_attachment_paths(db)}
+    return {path for path in paths if normcase(abspath(path)) in retained}
 
 
 async def update_image_fields(db: AsyncSession, image: Image, updates: Dict[str, Any]) -> Image:
@@ -127,9 +134,10 @@ async def update_image_fields(db: AsyncSession, image: Image, updates: Dict[str,
 
 
 async def delete_images(db: AsyncSession, images: Sequence[Image]) -> None:
+    if images and await db.scalar(text("SELECT to_regclass('boundary_files') IS NOT NULL")):
+        await db.execute(text("DELETE FROM boundary_files WHERE image_id = ANY(:image_ids)"),
+                         {"image_ids": [image.id for image in images]})
     for image in images:
-        for boundary in image.boundary_files:
-            await db.delete(boundary)
         await db.delete(image)
     await db.flush()
 
@@ -144,7 +152,6 @@ async def list_owned_image_names(db: AsyncSession, user_id: int, image_ids: set[
 async def lock_images_for_owner(db: AsyncSession, user_id: int) -> list[Image]:
     result = await db.execute(
         select(Image)
-        .options(selectinload(Image.boundary_files))
         .where(Image.user_id == user_id)
         .order_by(Image.id)
         .with_for_update()

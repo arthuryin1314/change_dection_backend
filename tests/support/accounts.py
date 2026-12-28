@@ -36,7 +36,7 @@ def account_database(isolated_postgres, request, monkeypatch):
     from config.db_config import get_db
     from models.Base import Base
     from models.classification_results import ClassificationResult
-    from models.images import BoundaryFile, Image
+    from models.images import Image
     from models.ml_models import MLModel
     from models.notifications import NotificationOperation, NotificationReminderProgress, OperationNotification
     from models.sms_verification import PasswordResetAuthorization, SmsSendCooldown, SmsVerification
@@ -67,7 +67,7 @@ def account_database(isolated_postgres, request, monkeypatch):
         tables = [
             SystemModel.__table__, SystemModelVersion.__table__, ModelBuildAttempt.__table__,
             ModelValidationOperation.__table__,
-            Image.__table__, BoundaryFile.__table__, MLModel.__table__, ClassificationResult.__table__,
+            Image.__table__, MLModel.__table__, ClassificationResult.__table__,
             NotificationOperation.__table__, OperationNotification.__table__, NotificationReminderProgress.__table__,
         ]
         async with engine.begin() as connection:

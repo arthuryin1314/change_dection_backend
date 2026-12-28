@@ -4,8 +4,9 @@ from datetime import datetime, timedelta
 import pytest
 from sqlalchemy import event
 
-from models.images import BoundaryFile, Image
+from models.images import Image
 from tests.support.accounts import LEGACY_PASSWORD, VERIFIED_PHONE, authorization, login
+from tests.support.boundaries import add_legacy_attachment, create_legacy_attachments
 from tests.support.postgres import POSTGRES_MARKS
 
 
@@ -22,15 +23,15 @@ def image_catalog(account_database):
         async with sessions.begin() as db:
             now = datetime.now()
             latest = Image(user_id=owner["userInfo"]["id"], image_name="新影像 100%", upload_time=now)
-            latest.boundary_files = [
-                BoundaryFile(file_prefix="empty"),
-                BoundaryFile(file_prefix="boundary", shp_path="uploads/shp/boundary.shp"),
-            ]
             other_image = Image(
                 user_id=other["userInfo"]["id"], image_name="另一账号 100%", upload_time=now + timedelta(seconds=1),
             )
             db.add_all([latest, other_image])
+            await db.flush()
+            await add_legacy_attachment(db, latest.id, file_prefix="empty")
+            await add_legacy_attachment(db, latest.id, file_prefix="boundary", shp_path="uploads/shp/boundary.shp")
 
+    asyncio.run(create_legacy_attachments(sessions))
     asyncio.run(seed_images())
     return client, sessions, authorization(owner)
 

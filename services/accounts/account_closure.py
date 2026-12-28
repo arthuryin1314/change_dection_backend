@@ -44,7 +44,7 @@ async def close_account(db: AsyncSession, user_id: int) -> dict[str, int]:
             raise AccountClosureBlockedError("地物识别的面积正在统计，暂时不能注销账号。请等统计结束后再试。")
 
         images = await crud_images.lock_images_for_owner(db, user_id)
-        assets = lifecycle.collect_deletion_assets(images)
+        assets = await lifecycle.collect_deletion_assets(db, images)
         operation_id = await cleanup.prepare_account_cleanup(
             db, user_id, image_paths=assets.image_paths, layer_names=assets.layer_names,
             comparison_result_ids=await comparison_result_ids_for_owner(db, user_id),

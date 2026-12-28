@@ -148,6 +148,7 @@ def _install_system_seams(monkeypatch, repository, geoserver):
     monkeypatch.setattr(crud_images, "get_image_by_id", repository.get_image_by_id)
     monkeypatch.setattr(crud_images, "delete_images", repository.delete_images)
     monkeypatch.setattr(crud_images, "referenced_assets", repository.referenced_assets)
+    monkeypatch.setattr(crud_images, "legacy_attachment_references", AsyncMock(return_value=set()))
     monkeypatch.setattr(cleanup, "delete_geotiff_layer", geoserver.delete_layer)
 
 

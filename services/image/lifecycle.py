@@ -11,6 +11,7 @@ from typing import BinaryIO, cast
 from uuid import UUID, uuid4
 
 from rasterio.errors import RasterioIOError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.image import records as crud_images
 from crud.resource.cleanup import try_asset_record_lock
@@ -39,11 +40,12 @@ class ImageDeletionAssets:
     layer_names: list[str]
 
 
-def collect_deletion_assets(images: Sequence[Image]) -> ImageDeletionAssets:
+async def collect_deletion_assets(db: AsyncSession, images: Sequence[Image]) -> ImageDeletionAssets:
     image_paths = [cast(str, image.img_path) for image in images if image.img_path]
     layer_names = [cast(str, image.layer_name) for image in images if image.layer_name]
     cleanup.validate_permanent_asset_paths(image_paths)
-    return ImageDeletionAssets(image_paths, layer_names)
+    retained_paths = await crud_images.legacy_attachment_references(db, set(image_paths))
+    return ImageDeletionAssets([path for path in image_paths if path not in retained_paths], layer_names)
 
 
 def _safe_name(value: str, field: str) -> str:
@@ -367,10 +369,10 @@ async def _rollback_image_write(
 
 
 async def delete_image(db, user_id: int, image_id: int) -> bool:
-    image = await crud_images.get_image_by_id(db, image_id, user_id, lock=True, include_boundaries=True)
+    image = await crud_images.get_image_by_id(db, image_id, user_id, lock=True)
     if not image:
         return False
-    assets = collect_deletion_assets([image])
+    assets = await collect_deletion_assets(db, [image])
     await crud_images.delete_images(db, [image])
     operation_id = await cleanup.prepare_locked_cleanup(
         db,

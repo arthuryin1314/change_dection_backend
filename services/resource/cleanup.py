@@ -3,7 +3,7 @@ import json
 import logging
 import re
 import time
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from contextlib import nullcontext
 from pathlib import Path
 from uuid import uuid4
@@ -95,7 +95,9 @@ def save_operation(operation: dict) -> None:
         temp_path.unlink(missing_ok=True)
 
 
-def _prepare_operation(kind: str, user_id: int, *, operation_id: str | None = None, **targets) -> str:
+def _prepare_operation(
+    kind: str, user_id: int, *, operation_id: str | None = None, retained_paths: Collection[str] = (), **targets,
+) -> str:
     operation_id = operation_id or uuid4().hex
     operation = {
         "operation_id": operation_id,
@@ -105,7 +107,7 @@ def _prepare_operation(kind: str, user_id: int, *, operation_id: str | None = No
         "created_at": int(time.time()),
         **targets,
     }
-    _capture_assets(operation)
+    _capture_assets(operation, retained_paths=retained_paths)
     save_operation(operation)
     return operation_id
 
@@ -157,8 +159,12 @@ async def prepare_account_cleanup(
     directories = await asyncio.to_thread(
         _identification_directory_ids, await list_identification_artifacts(db, user_id),
     )
+    retained_paths = set()
+    if directories or comparison_result_ids or binary_result_ids:
+        retained_paths = await crud_images.legacy_attachment_paths(db)
     return await asyncio.to_thread(
         _prepare_operation, "user_image_delete", user_id, operation_id=operation_id,
+        retained_paths=retained_paths,
         image_paths=image_paths, layer_names=layer_names,
         identification_directory_ids=sorted(directories), comparison_result_ids=comparison_result_ids,
         binary_result_ids=binary_result_ids,
@@ -273,14 +279,20 @@ def capture_image_assets(
     }
 
 
-def _capture_assets(operation: dict, *, before_ns: int | None = None) -> None:
+def _capture_assets(
+    operation: dict, *, before_ns: int | None = None, retained_paths: Collection[str] = (),
+) -> None:
     operation["file_identities"] = capture_image_assets(
         operation.get("image_paths", ()), before_ns=before_ns,
     )
-    operation["result_directories"] = {
-        str(directory): files.snapshot_directory(directory, before_ns=before_ns)
-        for _, _, directory in _result_directories(operation)
-    }
+    retained = {Path(path).resolve() for path in retained_paths}
+    result_directories = {}
+    for _, _, directory in _result_directories(operation):
+        snapshot = files.snapshot_directory(directory, before_ns=before_ns)
+        snapshot["files"] = {relative: identity for relative, identity in snapshot["files"].items()
+                             if directory / relative not in retained}
+        result_directories[str(directory)] = snapshot
+    operation["result_directories"] = result_directories
 
 
 def _legacy_record_time_ns(operation: dict) -> int:

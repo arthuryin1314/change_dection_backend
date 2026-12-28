@@ -12,17 +12,24 @@ import pytest
 from sqlalchemy import select
 
 from crud.image import records as crud_images
-from models.images import BoundaryFile, Image
+from models.images import Image
 from models.users import User
 from services.image import lifecycle
 from services.image import storage, upload_sessions
 from services.image.errors import WorkflowConflictError
 from services.resource import cleanup, recovery
 from tests.support.accounts import VERIFIED_PHONE, authorization, login
+from tests.support.boundaries import add_legacy_attachment, create_legacy_attachments, legacy_attachments_for
 from tests.support.postgres import POSTGRES_MARKS
 
 
 pytestmark = POSTGRES_MARKS
+
+
+@pytest.fixture(name="account_database")
+def legacy_account_database(account_database):
+    asyncio.run(create_legacy_attachments(account_database[-1]))
+    return account_database
 
 
 @pytest.fixture
@@ -71,8 +78,8 @@ async def _prepare_image(sessions, user_id, storage, *, has_boundary=True):
         db.add(image)
         await db.flush()
         if files:
-            db.add(BoundaryFile(image_id=image.id, shp_path=str(files[0]),
-                                dbf_path=str(files[1]), prj_path=str(files[2])))
+            await add_legacy_attachment(db, image.id, shp_path=str(files[0]),
+                                        dbf_path=str(files[1]), prj_path=str(files[2]))
         return image.id, [image_path, *files]
 
 
@@ -119,14 +126,12 @@ def test_editing_metadata_preserves_legacy_boundary_associations(
             return {row.id: (row.shp_path, row.dbf_path, row.prj_path) for row in rows}
 
         async with sessions.begin() as db:
-            legacy_rows = [BoundaryFile(image_id=image_id)]
+            legacy_rows = [await add_legacy_attachment(db, image_id)]
             if has_populated_boundary:
                 legacy_rows.extend([
-                    BoundaryFile(image_id=image_id, shp_path=str(old_shp), dbf_path=str(shared_dbf)),
-                    BoundaryFile(image_id=image_id, dbf_path=str(shared_dbf), prj_path=str(other_prj)),
+                    await add_legacy_attachment(db, image_id, shp_path=str(old_shp), dbf_path=str(shared_dbf)),
+                    await add_legacy_attachment(db, image_id, dbf_path=str(shared_dbf), prj_path=str(other_prj)),
                 ])
-            db.add_all(legacy_rows)
-            await db.flush()
             expected_paths = paths_by_id(legacy_rows)
 
         endpoint = f"/api/images/{image_id}"
@@ -150,7 +155,7 @@ def test_editing_metadata_preserves_legacy_boundary_associations(
             image = await crud_images.get_image_by_id(db, image_id, user_id)
             assert image is not None
             assert image.capture_date == date(2026, 8, 29)
-            rows = (await db.scalars(select(BoundaryFile).where(BoundaryFile.image_id == image_id))).all()
+            rows = await legacy_attachments_for(db, image_id)
             assert paths_by_id(rows) == expected_paths
         expected_files = {old_shp, shared_dbf, other_prj} if has_populated_boundary else set()
         assert set(boundaries.rglob("*")) == expected_files
@@ -159,7 +164,10 @@ def test_editing_metadata_preserves_legacy_boundary_associations(
     asyncio.run(exercise())
 
 
-def test_deleting_an_image_preserves_legacy_boundary_files(account_database, image_storage, tmp_path):
+@pytest.mark.parametrize("overlaps_original", [False, True])
+def test_deleting_an_image_preserves_legacy_boundary_files(
+    account_database, image_storage, tmp_path, overlaps_original,
+):
     _, _, _, sessions = account_database
 
     async def exercise():
@@ -169,16 +177,17 @@ def test_deleting_an_image_preserves_legacy_boundary_files(account_database, ima
         outside = tmp_path / "outside.shp"
         outside.write_bytes(b"outside boundary")
         async with sessions.begin() as db:
-            db.add(BoundaryFile(image_id=image_id, shp_path=str(outside)))
+            await add_legacy_attachment(db, image_id, shp_path=str(outside),
+                                        dbf_path=str(assets[0]) if overlaps_original else None)
 
         async with sessions() as db:
             await lifecycle.delete_image(db, user_id, image_id)
 
         async with sessions() as db:
             assert await crud_images.get_image_by_id(db, image_id, user_id) is None
-            assert not (await db.scalars(select(BoundaryFile).where(BoundaryFile.image_id == image_id))).all()
+            assert not await legacy_attachments_for(db, image_id)
         assert outside.read_bytes() == b"outside boundary"
-        assert not assets[0].exists()
+        assert assets[0].exists() == overlaps_original
         assert all(path.read_bytes() == b"original boundary" for path in assets[1:])
         assert not list(journals.glob("*.json"))
 
@@ -281,7 +290,7 @@ def test_edit_with_lost_commit_confirmation_keeps_the_new_version(
             assert image is not None
             assert image.image_name == "renamed"
             assert image.layer_name in layers
-            rows = (await db.scalars(select(BoundaryFile).where(BoundaryFile.image_id == image_id))).all()
+            rows = await legacy_attachments_for(db, image_id)
             saved_paths = [(row.shp_path, row.dbf_path, row.prj_path) for row in rows]
             assert saved_paths == ([tuple(str(path) for path in old_assets[1:])] if had_boundary else [])
         await recovery.recover_cleanup_operations(sessions)
@@ -389,7 +398,7 @@ def test_periodic_recovery_reads_legacy_records_and_preserves_shared_assets(
         unrelated = current_boundary / "keep.txt"
         unrelated.write_bytes(b"unrelated")
         async with sessions.begin() as db:
-            db.add(BoundaryFile(image_id=image_id, shp_path=str(shp), dbf_path=str(dbf), prj_path=str(prj)))
+            await add_legacy_attachment(db, image_id, shp_path=str(shp), dbf_path=str(dbf), prj_path=str(prj))
             db.add(Image(user_id=user_id, image_name="shared", img_path=str(assets[0]), layer_name="original-layer"))
 
         unused = images / "legacy-unused.tif"

@@ -12,7 +12,7 @@ from models.Base import Base
 from models.binary_change_results import BinaryChangeResult
 from models.change_results import ChangeRequest, ChangeResult
 from models.classification_results import ClassificationResult
-from models.images import BoundaryFile, Image
+from models.images import Image
 from models.inference_jobs import InferenceJob
 from models.system_models import SystemModelVersion
 from models.users import User
@@ -20,6 +20,7 @@ from router.history import routes as history_routes
 from services.image import storage, upload_sessions
 from services.resource import cleanup, recovery
 from tests.support.accounts import VERIFIED_PHONE, authorization, login, mark_verified
+from tests.support.boundaries import add_legacy_attachment, create_legacy_attachments
 from tests.support.postgres import POSTGRES_MARKS
 from tests.support.resource_cleanup import recover_in_fresh_process
 
@@ -355,9 +356,10 @@ def test_unresolved_upload_blocks_closure_until_recovery_checks_the_original_ass
     assert not image_path.exists()
 
 
-@pytest.mark.parametrize("restart_cleanup", [False, True], ids=["immediate", "restart"])
+@pytest.mark.parametrize("restart_cleanup, overlaps_original", [(False, False), (True, True)],
+                         ids=["immediate", "restart-overlap"])
 def test_account_cleanup_preserves_assets_shared_by_a_surviving_account(
-    closure_env, monkeypatch, tmp_path, restart_cleanup,
+    closure_env, monkeypatch, tmp_path, restart_cleanup, overlaps_original,
 ):
     client, sessions, user_id, headers, _ = closure_env
     shared_path = storage.IMAGE_DIR / "shared.tif"
@@ -367,21 +369,31 @@ def test_account_cleanup_preserves_assets_shared_by_a_surviving_account(
     legacy_boundary = tmp_path / "shapefiles" / "exclusive.shp"
     legacy_boundary.parent.mkdir()
     legacy_boundary.write_bytes(b"legacy boundary")
+    result_directory = tmp_path / "classification" / ("7" * 32)
+    result_directory.mkdir(parents=True)
+    result = result_directory / "classes.tif"
+    result.write_bytes(b"owned result")
+    boundary_in_result = result_directory / "unarchived.dbf"
+    boundary_in_result.write_bytes(b"legacy attributes")
 
     async def record_original_assets():
         async with sessions.begin() as db:
             other_owner = await db.scalar(select(User.id).where(User.is_admin))
             exclusive = Image(user_id=user_id, image_name="exclusive", img_path=str(exclusive_path))
-            exclusive.boundary_files = [BoundaryFile(shp_path=str(legacy_boundary))]
             db.add_all([
                 Image(user_id=user_id, image_name="owned copy", img_path=str(shared_path)),
                 Image(user_id=other_owner, image_name="surviving copy", img_path=str(shared_path)),
                 exclusive,
             ])
+            await db.flush()
+            await add_legacy_attachment(db, exclusive.id, shp_path=str(legacy_boundary),
+                                        dbf_path=str(boundary_in_result),
+                                        prj_path=str(exclusive_path) if overlaps_original else None)
 
     async def interrupted_cleanup(*_args, **_kwargs):
         raise OSError("simulated restart before post-commit cleanup")
 
+    asyncio.run(create_legacy_attachments(sessions))
     asyncio.run(record_original_assets())
     if restart_cleanup:
         with monkeypatch.context() as failure:
@@ -392,8 +404,10 @@ def test_account_cleanup_preserves_assets_shared_by_a_surviving_account(
     else:
         assert client.delete("/api/users/deleteUser", headers=headers).status_code == 200
     assert shared_path.read_bytes() == b"existing asset"
-    assert not exclusive_path.exists()
+    assert exclusive_path.exists() == overlaps_original
     assert legacy_boundary.read_bytes() == b"legacy boundary"
+    assert boundary_in_result.read_bytes() == b"legacy attributes"
+    assert not result.exists()
     assert not list(cleanup.OPERATION_DIR.glob("*.json"))
 
 

@@ -7,6 +7,7 @@ import pytest
 
 from crud.accounts.users import get_user_by_id
 from services.image.errors import WorkflowConflictError, WorkflowNotFoundError
+from tests.support.boundaries import CREATE_LEGACY_ATTACHMENTS
 from tests.support.postgres import POSTGRES_MARKS
 
 
@@ -18,6 +19,7 @@ def test_legacy_boundary_replacement_does_not_invalidate_prepared_tiff(inference
 
     env = inference_env
     with env.connection.cursor() as cursor:
+        cursor.execute(CREATE_LEGACY_ATTACHMENTS)
         cursor.execute(
             "INSERT INTO boundary_files (image_id,file_prefix,shp_path) VALUES (%s,'original','original/boundary.shp')",
             (env.image_id,),
