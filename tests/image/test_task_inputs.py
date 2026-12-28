@@ -13,7 +13,7 @@ from tests.support.postgres import POSTGRES_MARKS
 pytestmark = POSTGRES_MARKS
 
 
-def test_boundary_replacement_invalidates_prepared_input(inference_env):
+def test_legacy_boundary_replacement_does_not_invalidate_prepared_tiff(inference_env):
     from services.image.inputs import lock_inputs, prepare_inputs
 
     env = inference_env
@@ -33,8 +33,8 @@ def test_boundary_replacement_invalidates_prepared_input(inference_env):
                     (env.image_id,),
                 )
             await get_user_by_id(db, env.user.id, lock=True)
-            with pytest.raises(WorkflowConflictError):
-                await lock_inputs(db, env.user.id, prepared)
+            images = await lock_inputs(db, env.user.id, prepared)
+            assert [image.id for image in images] == [env.image_id]
 
     asyncio.run(submit())
 

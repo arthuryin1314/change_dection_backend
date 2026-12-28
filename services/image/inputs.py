@@ -17,21 +17,17 @@ from services.image.errors import (
 from utils.content_hash import ContentChangedError, FileIdentity, resolve_stable_content_sha256
 
 
-_CHANGED = "影像或边界已更新，请核对最新资料后重新提交任务"
+_CHANGED = "影像已更新，请核对最新资料后重新提交任务"
 
 
 @dataclass(frozen=True)
 class _ImageVersion:
     path: str | None
     content_sha256: str | None
-    boundaries: tuple[tuple[int, str | None, str | None, str | None, str | None], ...]
 
     @classmethod
     def from_image(cls, image: Image) -> "_ImageVersion":
-        return cls(cast(str | None, image.img_path), cast(str | None, image.content_sha256), tuple(sorted(
-            (boundary.id, boundary.file_prefix, boundary.shp_path, boundary.dbf_path, boundary.prj_path)
-            for boundary in image.boundary_files
-        )))
+        return cls(cast(str | None, image.img_path), cast(str | None, image.content_sha256))
 
 
 @dataclass(frozen=True)

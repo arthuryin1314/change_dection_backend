@@ -207,7 +207,7 @@ def test_collect_heavy_task_browser(monkeypatch, tmp_path):
               observe_slots(events) as limits,
               observe_host(config, output), loopback_server(measured) as origin):
             fixture = {key: config[key] for key in (
-                "frontend", "dist", "port", "boundary", "upload_date", "upload_resolution", "resource_python",
+                "frontend", "dist", "port", "upload_date", "upload_resolution", "resource_python",
             )}
             fixture.update(accounts=accounts, apiOrigin=origin, runId=run_id, upload=str(upload))
             receipt = subprocess.run(["node", str(Path(__file__).with_name("heavy_task_browser.mjs")), str(output)],

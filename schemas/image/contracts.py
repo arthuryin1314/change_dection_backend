@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Annotated, BinaryIO, List, Optional
 
-from fastapi import File, Form, Query, Request, UploadFile
+from fastapi import Form, Query, Request
 from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, Field, ConfigDict
 from starlette.datastructures import UploadFile as ParsedUploadFile
@@ -56,14 +56,13 @@ async def read_upload_chunk(request: Request) -> AsyncIterator[BinaryIO]:
 
 @dataclass
 class ImageCreateForm:
-    upload_id: Annotated[str, Form(alias="uploadId")]
+    upload_id: Annotated[str, Form(alias="uploadId", media_type="multipart/form-data")]
     image_name: Annotated[str, Form(alias="imageName")]
     resolution: Annotated[float, Form()]
     capture_date: Annotated[str, Form(alias="captureDate")]
     satellite: Annotated[str, Form()]
     image_type: Annotated[str, Form(alias="imageType")]
     region_code: Annotated[str, Form(alias="regionCode")]
-    boundary_files: Annotated[list[UploadFile], File(alias="boundaryFiles")]
 
     def parse_capture_date(self) -> date:
         return parse_capture_date(self.capture_date)
@@ -72,14 +71,13 @@ class ImageCreateForm:
 @dataclass
 class ImageEditForm:
     image_id: int
-    upload_id: Annotated[str | None, Form(alias="uploadId")] = None
+    upload_id: Annotated[str | None, Form(alias="uploadId", media_type="multipart/form-data")] = None
     image_name: Annotated[str | None, Form(alias="imageName")] = None
     resolution: Annotated[float | None, Form()] = None
     capture_date: Annotated[str | None, Form(alias="captureDate")] = None
     satellite: Annotated[str | None, Form()] = None
     image_type: Annotated[str | None, Form(alias="imageType")] = None
     region_code: Annotated[str | None, Form(alias="regionCode")] = None
-    boundary_files: Annotated[list[UploadFile] | None, File(alias="boundaryFiles")] = None
 
     def parse_capture_date(self) -> date | None:
         return parse_capture_date(self.capture_date) if self.capture_date else None
@@ -100,9 +98,6 @@ class ImageResponse(BaseModel):
     bbox: Optional[list[float]] = None
     layer_name: Optional[str] = None
     wms_url: Optional[str] = None
-    shp_path: Optional[str] = None
-    dbf_path: Optional[str] = None
-    prj_path: Optional[str] = None
     upload_time: Optional[datetime]
 
 

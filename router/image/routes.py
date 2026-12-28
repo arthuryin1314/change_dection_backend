@@ -80,7 +80,6 @@ def _serialize_image(image) -> dict:
         "img_path": _to_public_path(getattr(image, "img_path", None)),
         "bbox": getattr(image, "bbox", None),
         **lifecycle.image_layer_info(image),
-        **{field: _to_public_path(path) for field, path in lifecycle.image_boundary_paths(image).items()},
         "upload_time": image.upload_time,
     }
 
@@ -150,7 +149,6 @@ async def create_image(
             form.satellite,
             form.image_type,
             form.region_code,
-            [(item.filename or "", item.file) for item in form.boundary_files],
             task_id=heavy_task_id,
         ))
     except (WorkflowError, UploadIdError, CaptureDateError) as exc:
@@ -200,9 +198,6 @@ async def edit_image(
             form.satellite,
             form.image_type,
             form.region_code,
-            [(item.filename or "", item.file) for item in form.boundary_files]
-            if form.boundary_files
-            else None,
             task_id=heavy_task_id,
         )
         image = await while_connected(request, edit) if form.upload_id else await edit

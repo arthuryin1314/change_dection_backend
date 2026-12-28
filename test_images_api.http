@@ -54,21 +54,6 @@ dom
 Content-Disposition: form-data; name="regionCode"
 
 320612001
---Boundary
-Content-Disposition: form-data; name="boundaryFiles"; filename="boundary.shp"
-Content-Type: application/octet-stream
-
-< ./path/to/your/boundary.shp
---Boundary
-Content-Disposition: form-data; name="boundaryFiles"; filename="boundary.dbf"
-Content-Type: application/octet-stream
-
-< ./path/to/your/boundary.dbf
---Boundary
-Content-Disposition: form-data; name="boundaryFiles"; filename="boundary.prj"
-Content-Type: application/octet-stream
-
-< ./path/to/your/boundary.prj
 --Boundary--
 
 ### 获取分页影像列表

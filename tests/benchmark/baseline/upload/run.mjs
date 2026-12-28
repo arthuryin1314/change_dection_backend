@@ -23,17 +23,22 @@ const { values } = parseArgs({ options: {
   port: { type: 'string', default: '5260' }, python: { type: 'string', default: 'python' },
   'direct-first': { type: 'boolean', default: false },
 } })
-assert.ok(values.fixture && values.output && values.tif && values['boundary-base'],
-  'Provide --fixture, --output, --tif and --boundary-base')
+assert.ok(values.fixture && values.output && values.tif, 'Provide --fixture, --output and --tif')
 assert.match(values.sha256 ?? '', /^[a-f0-9]{64}$/)
 assert.match(values.date ?? '', /^\d{4}-\d{2}-\d{2}$/)
 assert.ok(Number(values.resolution) > 0 && Number.isFinite(Number(values.resolution)))
 assert.ok(Number.isSafeInteger(Number(values.port)) && Number(values.port) > 1023 && Number(values.port) <= 65_535)
 
 const image = resolve(values.tif)
-const boundary = ['.shp', '.dbf', '.prj'].map(extension => resolve(`${values['boundary-base']}${extension}`))
-const [{ size: bytes }, ...boundaryStats] = await Promise.all([stat(image), ...boundary.map(path => stat(path))])
-assert.ok(bytes > 0 && /\.tiff?$/i.test(image) && boundaryStats.every(item => item.isFile() && item.size > 0))
+const imageStat = await stat(image)
+const bytes = imageStat.size
+assert.ok(imageStat.isFile() && bytes > 0 && /\.tiff?$/i.test(image))
+// Frozen frontend revisions used by the historical baseline still need these files.
+const boundary = values['boundary-base']
+  ? ['.shp', '.dbf', '.prj'].map(extension => resolve(`${values['boundary-base']}${extension}`))
+  : []
+const boundaryStats = await Promise.all(boundary.map(path => stat(path)))
+assert.ok(boundaryStats.every(item => item.isFile() && item.size > 0))
 const overview = await stat(`${image}.ovr`).catch(error => {
   if (error.code !== 'ENOENT') throw error
   return null
@@ -155,7 +160,9 @@ async function prepareNewImage(page) {
   await date.fill(values.date)
   await date.press('Tab')
   await dialog.locator('input[type=file][accept=".tif,.tiff"]').setInputFiles(image)
-  await dialog.locator('input[type=file][accept=".shp,.prj,.dbf"]').setInputFiles(boundary)
+  if (boundary.length > 0) {
+    await dialog.locator('input[type=file][accept=".shp,.prj,.dbf"]').setInputFiles(boundary)
+  }
   return button(dialog, '确认')
 }
 

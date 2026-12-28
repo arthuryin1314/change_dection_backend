@@ -14,10 +14,9 @@ from rasterio.errors import RasterioIOError
 
 from crud.image import records as crud_images
 from crud.resource.cleanup import try_asset_record_lock
-from models.images import BoundaryFile, Image
+from models.images import Image
 from schemas.image.upload_id import UploadId, parse_upload_id
 from services.image import storage, upload_sessions
-from services.image.boundary_files import BOUNDARY_FILENAMES
 from services.image.errors import (
     IMAGE_NOT_FOUND_MESSAGE, UPLOAD_NOT_FOUND_MESSAGE,
     UploadBusyError, WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError,
@@ -26,7 +25,9 @@ from services.resource import cleanup, recovery
 from services.resource.heavy_tasks import HeavyTaskSlot, heavy_tasks
 from utils.content_hash import ContentHash
 from utils.gis.geoserver import build_wms_url, publish_geotiff_layer
-from utils.gis.raster import MissingRasterCrsError, get_tif_bbox_wgs84, virtual_tif_from_chunks
+from utils.gis.raster import (
+    InvalidRasterGeoreferenceError, MissingRasterCrsError, get_tif_bbox_wgs84, virtual_tif_from_chunks,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -35,22 +36,14 @@ logger = logging.getLogger(__name__)
 @dataclass(frozen=True)
 class ImageDeletionAssets:
     image_paths: list[str]
-    boundary_paths: list[str]
     layer_names: list[str]
 
 
 def collect_deletion_assets(images: Sequence[Image]) -> ImageDeletionAssets:
     image_paths = [cast(str, image.img_path) for image in images if image.img_path]
-    boundary_paths = [
-        path
-        for image in images
-        for boundary in image.boundary_files
-        for path in _boundary_paths(boundary).values()
-        if path
-    ]
     layer_names = [cast(str, image.layer_name) for image in images if image.layer_name]
-    cleanup.validate_permanent_asset_paths([*image_paths, *boundary_paths])
-    return ImageDeletionAssets(image_paths, boundary_paths, layer_names)
+    cleanup.validate_permanent_asset_paths(image_paths)
+    return ImageDeletionAssets(image_paths, layer_names)
 
 
 def _safe_name(value: str, field: str) -> str:
@@ -62,68 +55,6 @@ def _safe_name(value: str, field: str) -> str:
 
 def _safe_prefix(region_code: str, image_name: str) -> str:
     return f"{_safe_name(region_code, 'regionCode')}_{_safe_name(image_name, 'imageName')}"
-
-
-def _boundary_paths(boundary: BoundaryFile | None) -> dict[str, str | None]:
-    return {
-        "shp_path": getattr(boundary, "shp_path", None),
-        "dbf_path": getattr(boundary, "dbf_path", None),
-        "prj_path": getattr(boundary, "prj_path", None),
-    }
-
-
-def _select_boundary(image: Image) -> BoundaryFile | None:
-    return min(
-        image.boundary_files,
-        key=lambda boundary: (not any(_boundary_paths(boundary).values()), boundary.id),
-        default=None,
-    )
-
-
-def image_boundary_paths(image: Image) -> dict[str, str | None]:
-    return _boundary_paths(_select_boundary(image))
-
-
-def _validate_boundary_files(
-    files: list[tuple[str, BinaryIO]] | None,
-    required: bool,
-) -> dict[str, BinaryIO]:
-    if not files:
-        if required:
-            raise WorkflowInputError("请选择 .shp、.prj 和 .dbf 边界文件各 1 个", field="boundaryFiles",
-                                     missing_items=[f".{suffix}" for suffix in BOUNDARY_FILENAMES])
-        return {}
-    grouped: dict[str, BinaryIO] = {}
-    for filename, stream in files:
-        suffix = Path(filename).suffix.lower().removeprefix(".")
-        if suffix not in BOUNDARY_FILENAMES or suffix in grouped:
-            raise WorkflowInputError("边界文件需各选一份 .shp、.dbf 和 .prj", field="boundaryFiles")
-        grouped[suffix] = stream
-    if grouped.keys() != BOUNDARY_FILENAMES.keys():
-        raise WorkflowInputError("边界文件不完整，请补齐 .shp、.prj 和 .dbf 文件后再提交", field="boundaryFiles",
-                                 missing_items=[f".{suffix}" for suffix in BOUNDARY_FILENAMES if suffix not in grouped])
-    return grouped
-
-
-def _save_boundary_files(files: dict[str, BinaryIO], prefix: str, user_id: int) -> tuple[dict[str, str], Path]:
-    target_dir = storage.SHAPEFILE_DIR / f"{prefix}_{uuid4().hex}"
-    target_dir.mkdir(parents=True, exist_ok=False)
-    paths: dict[str, str] = {}
-    targets: list[Path] = []
-    try:
-        for suffix, stream in files.items():
-            destination = target_dir / BOUNDARY_FILENAMES[suffix]
-            temp = destination.with_suffix(f".{suffix}.tmp")
-            targets.extend((destination, temp))
-            with temp.open("wb") as output:
-                while data := stream.read(1024 * 1024):
-                    output.write(data)
-            temp.replace(destination)
-            paths[f"{suffix}_path"] = str(destination)
-        return paths, target_dir
-    except Exception:
-        cleanup.cleanup_failed_file_write(user_id, boundary_paths=targets)
-        raise
 
 
 def _stream_tif_chunks(meta: dict, chunk_paths: list[Path], output: BinaryIO | None = None) -> str:
@@ -148,6 +79,8 @@ def _upload_bbox(tif_source: Path | str) -> list[float]:
         return get_tif_bbox_wgs84(tif_source)
     except MissingRasterCrsError as exc:
         raise WorkflowInputError("影像缺少坐标系，请补齐坐标系后重新导出 GeoTIFF 上传", field="imageFile") from exc
+    except InvalidRasterGeoreferenceError as exc:
+        raise WorkflowInputError(f"{exc}，请检查地理参考后重新导出 GeoTIFF 上传", field="imageFile") from exc
     except RasterioIOError as exc:
         if isinstance(tif_source, Path):
             # Check that the staged file itself is readable before blaming its format.
@@ -196,10 +129,8 @@ async def create_image(
     satellite: str,
     image_type: str,
     region_code: str,
-    boundary_files: list[tuple[str, BinaryIO]],
     *, task_id: UUID | None = None,
 ):
-    boundary_group = _validate_boundary_files(boundary_files, required=True)
     if upload_sessions.load_session(upload_id).get("user_id") != user_id:
         raise WorkflowNotFoundError(UPLOAD_NOT_FOUND_MESSAGE)
     # Authentication and any other lookups finish before waiting for the disk.
@@ -207,14 +138,14 @@ async def create_image(
     async with heavy_tasks.slot("disk", user_id, task_id) as slot:
         return await slot.complete(_create_image(
             db, user_id, upload_id, image_name, resolution, parse_date,
-            satellite, image_type, region_code, boundary_group, slot,
+            satellite, image_type, region_code, slot,
         ))
 
 
 async def _create_image(
     db, user_id: int, upload_id: UploadId, image_name: str, resolution: float,
     parse_date: Callable[[], date], satellite: str, image_type: str, region_code: str,
-    boundary_group: dict[str, BinaryIO], slot: HeavyTaskSlot,
+    slot: HeavyTaskSlot,
 ):
     if not await try_asset_record_lock(db, upload_id):
         raise UploadBusyError(upload_id)
@@ -225,8 +156,6 @@ async def _create_image(
             return completed
 
         tif_path = None
-        boundary_dir = None
-        boundary_paths = {}
         layer_name = None
         commit_started = False
         try:
@@ -239,12 +168,6 @@ async def _create_image(
                 _safe_prefix(region_code, image_name)
                 raise
             tif_path, bbox, content_hash = await slot.run_sync(_merge_tif, meta, chunk_paths)
-            boundary_paths, boundary_dir = await slot.run_sync(
-                _save_boundary_files,
-                boundary_group,
-                _safe_prefix(region_code, image_name),
-                user_id,
-            )
             image = await crud_images.create_image(
                 db=db,
                 user_id=user_id,
@@ -260,12 +183,6 @@ async def _create_image(
                 content_sha256_size=content_hash.size,
                 content_sha256_mtime_ns=content_hash.mtime_ns,
             )
-            await crud_images.create_boundary_files(
-                db=db,
-                image_id=image.id,
-                file_prefix=boundary_dir.name,
-                **boundary_paths,
-            )
             layer_name = _version_layer_name(region_code, image_name, image.id)
             wms_url = await publish_geotiff_layer(tif_path, layer_name)
             await crud_images.update_image_fields(
@@ -278,7 +195,6 @@ async def _create_image(
                 operation="create",
                 result_image_id=image.id,
                 tif_path=str(tif_path),
-                boundary_dir=str(boundary_dir),
                 layer_name=layer_name,
             )
             await upload_sessions.save_prepared_assets(upload_id, meta)
@@ -287,7 +203,7 @@ async def _create_image(
         except Exception:
             await _rollback_image_write(
                 db, user_id,
-                compensation=(tif_path, list(boundary_paths.values()), layer_name) if not commit_started else None,
+                compensation=(tif_path, layer_name) if not commit_started else None,
             )
             raise
 
@@ -315,12 +231,11 @@ async def edit_image(
     satellite: str | None,
     image_type: str | None,
     region_code: str | None,
-    boundary_files: list[tuple[str, BinaryIO]] | None,
     *, task_id: UUID | None = None,
 ):
     edit = partial(
         _edit_image, db, user_id, image_id, raw_upload_id, image_name, resolution,
-        parse_date, satellite, image_type, region_code, boundary_files,
+        parse_date, satellite, image_type, region_code,
     )
     if not raw_upload_id:
         return await edit()
@@ -332,20 +247,14 @@ async def edit_image(
 async def _edit_image(
     db, user_id: int, image_id: int, raw_upload_id: str | None, image_name: str | None,
     resolution: float | None, parse_date: Callable[[], date | None], satellite: str | None,
-    image_type: str | None, region_code: str | None, boundary_files: list[tuple[str, BinaryIO]] | None,
+    image_type: str | None, region_code: str | None,
     *, slot: HeavyTaskSlot | None = None,
 ):
     image = await crud_images.get_image_by_id(db, image_id, user_id, lock=True)
     if not image:
         raise WorkflowNotFoundError("未找到要编辑的影像，请刷新影像列表核对")
-    boundary = _select_boundary(image)
-    old_boundaries = _boundary_paths(boundary)
-    cleanup.validate_permanent_asset_paths([
-        path
-        for path in [image.img_path, *old_boundaries.values()]
-        if path
-    ])
-    boundary_group = _validate_boundary_files(boundary_files, required=False)
+    if image.img_path:
+        cleanup.validate_permanent_asset_paths([cast(str, image.img_path)])
     upload_id = parse_upload_id(raw_upload_id) if raw_upload_id else None
     if upload_id and not await try_asset_record_lock(db, upload_id):
         raise UploadBusyError(upload_id)
@@ -364,10 +273,7 @@ async def _edit_image(
         old_tif = image.img_path
         old_layer = image.layer_name
         tif_path = None
-        boundary_dir = None
-        boundary_paths = {}
         new_layer = None
-        boundary_cleanup_operation_id = None
         commit_started = False
         try:
             capture_date = parse_date()
@@ -383,9 +289,8 @@ async def _edit_image(
             }
             final_name = image_name or image.image_name
             final_region = region_code or image.region_code
-            if (boundary_group or upload_id) and not final_region:
-                operation = "保存边界文件" if boundary_group else "替换影像文件"
-                raise WorkflowInputError(f"请填写区域代码后再{operation}。", field="regionCode")
+            if upload_id and not final_region:
+                raise WorkflowInputError("请填写区域代码后再替换影像文件。", field="regionCode")
             if upload_id and meta:
                 assert slot is not None
                 chunk_paths = upload_sessions.require_uploaded_chunks(upload_id, meta["total_chunks"])
@@ -397,22 +302,8 @@ async def _edit_image(
                     content_sha256_size=content_hash.size,
                     content_sha256_mtime_ns=content_hash.mtime_ns,
                 )
-            if boundary_group:
-                prefix = _safe_prefix(final_region, final_name)
-                if slot is not None:
-                    boundary_paths, boundary_dir = await slot.run_sync(_save_boundary_files, boundary_group, prefix, user_id)
-                else:
-                    boundary_paths, boundary_dir = _save_boundary_files(boundary_group, prefix, user_id)
             if updates:
                 await crud_images.update_image_fields(db, image, updates)
-            if boundary_paths:
-                await crud_images.upsert_boundary_files(
-                    db,
-                    image,
-                    boundary,
-                    file_prefix=boundary_dir.name,
-                    **boundary_paths,
-                )
             if tif_path:
                 new_layer = _version_layer_name(final_region, final_name, image.id)
                 wms_url = await publish_geotiff_layer(tif_path, new_layer)
@@ -421,32 +312,23 @@ async def _edit_image(
                     image,
                     {"layer_name": new_layer, "wms_url": wms_url},
                 )
-            if boundary_paths and not meta:
-                boundary_cleanup_operation_id = await cleanup.prepare_locked_cleanup(
-                    db, "replacement", user_id, [image_id], [],
-                    [path for path in old_boundaries.values() if path], [],
-                    list(boundary_paths.values()),
-                )
             if upload_id and meta:
                 meta.update(
                     status="completing",
                     operation=f"edit:{image_id}",
                     result_image_id=image.id,
                     tif_path=str(tif_path),
-                    boundary_dir=str(boundary_dir) if boundary_dir else None,
                     layer_name=new_layer,
                     old_tif_path=old_tif,
                     old_layer_name=old_layer,
                 )
-                if boundary_paths:
-                    meta["old_boundary_paths"] = [path for path in old_boundaries.values() if path]
                 await upload_sessions.save_prepared_assets(upload_id, meta)
             commit_started = True
             await db.commit()
         except Exception:
             await _rollback_image_write(
                 db, user_id,
-                compensation=(tif_path, list(boundary_paths.values()), new_layer) if not commit_started else None,
+                compensation=(tif_path, new_layer) if not commit_started else None,
             )
             raise
 
@@ -463,8 +345,6 @@ async def _edit_image(
                     durable_meta["status"] = "completed"
                     upload_sessions.save_session(upload_id, durable_meta)
                 await upload_sessions.reconcile_upload_result(db, user_id, upload_id, durable_meta, f"edit:{image_id}")
-            if boundary_cleanup_operation_id:
-                await recovery.recover_operation(db, boundary_cleanup_operation_id)
         except Exception:
             logger.exception("影像已提交，资产清理待恢复 image_id=%s", image_id)
 
@@ -473,7 +353,7 @@ async def _edit_image(
 
 async def _rollback_image_write(
     db, user_id: int,
-    *, compensation: tuple[Path | None, list[str], str | None] | None = None,
+    *, compensation: tuple[Path | None, str | None] | None = None,
 ) -> None:
     try:
         await db.rollback()
@@ -487,7 +367,7 @@ async def _rollback_image_write(
 
 
 async def delete_image(db, user_id: int, image_id: int) -> bool:
-    image = await crud_images.get_image_by_id(db, image_id, user_id, lock=True)
+    image = await crud_images.get_image_by_id(db, image_id, user_id, lock=True, include_boundaries=True)
     if not image:
         return False
     assets = collect_deletion_assets([image])
@@ -498,9 +378,7 @@ async def delete_image(db, user_id: int, image_id: int) -> bool:
         user_id,
         [image_id],
         assets.image_paths,
-        assets.boundary_paths,
         assets.layer_names,
-        [],
     )
     try:
         await db.commit()

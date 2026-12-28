@@ -18,7 +18,6 @@ from crud.resource.cleanup import try_asset_record_lock
 from models.images import Image
 from schemas.image.upload_id import UploadId, disk_upload_id, parse_upload_id
 from services.image import storage
-from services.image.boundary_files import BOUNDARY_FILENAMES
 from services.image.errors import (
     UPLOAD_NOT_FOUND_MESSAGE,
     UploadBusyError, WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError, WorkflowRecordCorruptError,
@@ -33,7 +32,7 @@ CHUNKS_DIR_NAME = "chunks"
 COMPLETE_LOCK_FILE = ".complete.lock"
 UPLOAD_TTL_SECONDS = 24 * 60 * 60
 TMP_CLEANUP_INTERVAL_SECONDS = 60 * 60
-REPLACED_ASSET_FIELDS = ("old_tif_path", "old_layer_name", "old_boundary_paths")
+REPLACED_ASSET_FIELDS = ("old_tif_path", "old_layer_name")
 _UNRESOLVED_COMMIT_STATUSES = {"prepared", "completing"}
 _CHUNK_PART_SUFFIX = ".part"
 # Serialize the part rename with completion-lock creation in the Web process.
@@ -238,27 +237,8 @@ def has_unresolved_account_uploads(user_id: int) -> bool:
     return False
 
 
-def _new_asset_paths(meta: dict) -> list[str]:
-    paths = [meta["tif_path"]] if meta.get("tif_path") else []
-    if boundary_dir := meta.get("boundary_dir"):
-        directory = Path(boundary_dir)
-        resolved = directory.resolve()
-        root = storage.SHAPEFILE_DIR.resolve()
-        if resolved == root or not resolved.is_relative_to(root):
-            raise WorkflowConflictError("系统无法清理这次上传的临时边界文件，请联系开发人员")
-        paths.extend(str(directory / name) for name in BOUNDARY_FILENAMES.values())
-    return paths
-
-
-def _old_asset_paths(meta: dict) -> list[str]:
-    paths = list(meta.get("old_boundary_paths", ()))
-    if old_tif := meta.get("old_tif_path"):
-        paths.append(old_tif)
-    return paths
-
-
 async def save_prepared_assets(upload_id: UploadId, meta: dict) -> None:
-    paths = [*_old_asset_paths(meta), *_new_asset_paths(meta)]
+    paths = [path for field in ("old_tif_path", "tif_path") if (path := meta.get(field))]
     meta["asset_identities"] = await asyncio.to_thread(cleanup.capture_image_assets, paths)
     save_session(upload_id, meta)
 
@@ -293,12 +273,12 @@ async def reconcile_upload_result(
         image = None
 
     old_layer = meta.get("old_layer_name")
-    old_boundaries = meta.get("old_boundary_paths", [])
-    paths = _old_asset_paths(meta)
+    paths = [old_tif] if old_tif else []
     layers = [old_layer] if old_layer else []
     pending_result = not image and status != "completed"
     if pending_result:
-        paths.extend(_new_asset_paths(meta))
+        if expected_tif:
+            paths.append(expected_tif)
         if layer := meta.get("layer_name"):
             layers.append(layer)
 
@@ -324,7 +304,7 @@ async def reconcile_upload_result(
             meta["ownership_verified"] = True
             save_session(upload_id, meta)
             raise WorkflowConflictError("系统正在清理上一次未保存的临时文件。请稍后再上传。")
-        for field in ("boundary_dir", "layer_name", *REPLACED_ASSET_FIELDS):
+        for field in ("layer_name", *REPLACED_ASSET_FIELDS):
             meta.pop(field, None)
         if superseded:
             meta["status"] = "completed"
@@ -337,12 +317,12 @@ async def reconcile_upload_result(
             meta.pop(field, None)
         if old_tif in pending_paths:
             meta["old_tif_path"] = old_tif
-        if pending_boundaries := [path for path in old_boundaries if path in pending_paths]:
-            meta["old_boundary_paths"] = pending_boundaries
         if old_layer in pending_layers:
             meta["old_layer_name"] = old_layer
         meta["status"] = "completed"
-    meta.pop("ownership_verified", None)
+    # Old sessions may still point to boundary files. Keep the files out of recovery.
+    for field in ("ownership_verified", "boundary_dir", "old_boundary_paths"):
+        meta.pop(field, None)
     if not pending_paths and not pending_layers:
         meta.pop("asset_identities", None)
     save_session(upload_id, meta)

@@ -27,14 +27,7 @@ from utils.gis.geoserver import delete_geotiff_layer
 OPERATION_DIR = storage.UPLOAD_DIR / "operations"
 _OPERATION_ID_RE = re.compile(r"^[0-9a-fA-F]{32}$")
 logger = logging.getLogger(__name__)
-_FILE_FIELDS = ("image_paths", "boundary_paths", "expected_boundary_paths")
 _RESULT_FIELDS = ("identification_directory_ids", "comparison_result_ids", "binary_result_ids")
-
-
-def _remove_path(path: str | Path | None) -> bool:
-    if not path:
-        return True
-    return _remove_permanent_asset(str(path))
 
 
 async def cleanup_unreferenced_assets(
@@ -122,15 +115,13 @@ def prepare_cleanup(
     user_id: int,
     image_ids: list[int],
     image_paths: list[str],
-    boundary_paths: list[str],
     layer_names: list[str],
-    expected_boundary_paths: list[str],
     *,
     operation_id: str | None = None,
 ) -> str:
     return _prepare_operation(
         kind, user_id, operation_id=operation_id, image_ids=image_ids, image_paths=image_paths,
-        boundary_paths=boundary_paths, layer_names=layer_names, expected_boundary_paths=expected_boundary_paths,
+        layer_names=layer_names,
     )
 
 
@@ -147,22 +138,19 @@ async def prepare_locked_cleanup(
     user_id: int,
     image_ids: list[int],
     image_paths: list[str],
-    boundary_paths: list[str],
     layer_names: list[str],
-    expected_boundary_paths: list[str],
 ) -> str:
     """Protect the cleanup record until the caller's transaction ends."""
     operation_id = await _new_locked_operation_id(db, "系统正在处理这张影像的文件，请稍后再试")
     return await asyncio.to_thread(
         prepare_cleanup,
-        kind, user_id, image_ids, image_paths, boundary_paths, layer_names,
-        expected_boundary_paths, operation_id=operation_id,
+        kind, user_id, image_ids, image_paths, layer_names, operation_id=operation_id,
     )
 
 
 async def prepare_account_cleanup(
     db: AsyncSession, user_id: int, *,
-    image_paths: list[str], boundary_paths: list[str], layer_names: list[str],
+    image_paths: list[str], layer_names: list[str],
     comparison_result_ids: tuple[int, ...], binary_result_ids: tuple[str, ...],
 ) -> str:
     operation_id = await _new_locked_operation_id(db, "系统正在处理这个账号的相关文件，请稍后再注销")
@@ -171,7 +159,7 @@ async def prepare_account_cleanup(
     )
     return await asyncio.to_thread(
         _prepare_operation, "user_image_delete", user_id, operation_id=operation_id,
-        image_paths=image_paths, boundary_paths=boundary_paths, layer_names=layer_names,
+        image_paths=image_paths, layer_names=layer_names,
         identification_directory_ids=sorted(directories), comparison_result_ids=comparison_result_ids,
         binary_result_ids=binary_result_ids,
     )
@@ -212,10 +200,8 @@ def load_operation(operation_id: str) -> dict:
 
 def _is_permanent_asset_path(path: Path) -> bool:
     resolved = path.resolve()
-    return any(
-        resolved != root and resolved.is_relative_to(root)
-        for root in (storage.IMAGE_DIR.resolve(), storage.SHAPEFILE_DIR.resolve())
-    )
+    root = storage.IMAGE_DIR.resolve()
+    return resolved != root and resolved.is_relative_to(root)
 
 
 def _remove_permanent_asset(
@@ -229,7 +215,7 @@ def _remove_permanent_asset(
         if not files.remove_file(path, identity):
             return False
         parent = path.parent
-        if identity is not None and parent.resolve() not in (storage.IMAGE_DIR.resolve(), storage.SHAPEFILE_DIR.resolve()):
+        if identity is not None and parent.resolve() != storage.IMAGE_DIR.resolve():
             try:
                 parent.rmdir()
             except OSError:
@@ -239,14 +225,11 @@ def _remove_permanent_asset(
         return False
 
 
-def cleanup_failed_file_write(
-    user_id: int, *, image_paths: Sequence[Path] = (), boundary_paths: Sequence[Path] = (),
-) -> None:
+def cleanup_failed_file_write(user_id: int, *, image_paths: Sequence[Path]) -> None:
     try:
         image_pending = [str(path) for path in image_paths if not _remove_permanent_asset(str(path))]
-        boundary_pending = [str(path) for path in boundary_paths if not _remove_permanent_asset(str(path))]
-        if image_pending or boundary_pending:
-            prepare_cleanup("compensation", user_id, [], image_pending, boundary_pending, [], [])
+        if image_pending:
+            prepare_cleanup("compensation", user_id, [], image_pending, [])
     except Exception:
         logger.exception("记录影像写入失败后待清理的文件失败 user_id=%s", user_id)
 
@@ -292,7 +275,7 @@ def capture_image_assets(
 
 def _capture_assets(operation: dict, *, before_ns: int | None = None) -> None:
     operation["file_identities"] = capture_image_assets(
-        [path for field in _FILE_FIELDS for path in operation.get(field, ())], before_ns=before_ns,
+        operation.get("image_paths", ()), before_ns=before_ns,
     )
     operation["result_directories"] = {
         str(directory): files.snapshot_directory(directory, before_ns=before_ns)
@@ -323,7 +306,8 @@ async def finish_cleanup(operation_id: str, *, db: AsyncSession | None = None) -
     except WorkflowNotFoundError:
         return True
 
-    paths = [path for field in _FILE_FIELDS for path in operation.get(field, ())]
+    # Legacy cleanup records can contain boundary paths. They are not cleanup targets.
+    paths = operation.get("image_paths", [])
     layer_names = operation.get("layer_names", [])
     references = await _asset_references(db, paths, layer_names)
     legacy = "file_identities" not in operation and "result_directories" not in operation
@@ -354,9 +338,7 @@ async def finish_cleanup(operation_id: str, *, db: AsyncSession | None = None) -
             remaining_results[field].append(result_id)
 
     if pending_paths or pending_layers or any(remaining_results.values()):
-        for field in _FILE_FIELDS:
-            operation[field] = [path for path in operation.get(field, ()) if path in pending_paths]
-        operation.update(layer_names=pending_layers, **remaining_results)
+        operation.update(image_paths=pending_paths, layer_names=pending_layers, **remaining_results)
         await asyncio.to_thread(save_operation, operation)
         return False
     cancel_cleanup(operation_id)
@@ -366,10 +348,9 @@ async def finish_cleanup(operation_id: str, *, db: AsyncSession | None = None) -
 async def compensate_new_assets(
     user_id: int,
     image_path: Path | None,
-    boundary_paths: list[str],
     layer_name: str | None,
 ) -> None:
-    if not image_path and not boundary_paths and not layer_name:
+    if not image_path and not layer_name:
         return
     try:
         operation_id = prepare_cleanup(
@@ -377,16 +358,12 @@ async def compensate_new_assets(
             user_id,
             [],
             [str(image_path)] if image_path else [],
-            boundary_paths,
             [layer_name] if layer_name else [],
-            [],
         )
         await finish_cleanup(operation_id)
     except Exception:
         if image_path:
-            _remove_path(image_path)
-        for path in boundary_paths:
-            _remove_path(path)
+            _remove_permanent_asset(str(image_path))
         if layer_name:
             try:
                 await delete_geotiff_layer(layer_name)

@@ -46,8 +46,7 @@ async def close_account(db: AsyncSession, user_id: int) -> dict[str, int]:
         images = await crud_images.lock_images_for_owner(db, user_id)
         assets = lifecycle.collect_deletion_assets(images)
         operation_id = await cleanup.prepare_account_cleanup(
-            db, user_id, image_paths=assets.image_paths, boundary_paths=assets.boundary_paths,
-            layer_names=assets.layer_names,
+            db, user_id, image_paths=assets.image_paths, layer_names=assets.layer_names,
             comparison_result_ids=await comparison_result_ids_for_owner(db, user_id),
             binary_result_ids=await binary_result_ids_for_owner(db, user_id),
         )

@@ -27,7 +27,6 @@ async def _recover(schema: str, expected_layers: list[str]) -> None:
     from services.resource import cleanup, recovery
 
     storage.IMAGE_DIR = Path("images").resolve()
-    storage.SHAPEFILE_DIR = Path("shapefiles").resolve()
     upload_sessions.TMP_UPLOAD_DIR = Path("uploads")
     cleanup.OPERATION_DIR = Path("operations")
     deleted_layers: list[str] = []

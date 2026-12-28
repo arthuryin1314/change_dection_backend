@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
+from uuid import uuid4
 
 import pytest
 
@@ -35,7 +36,7 @@ def test_conflicting_asset_lock_leaves_no_cleanup_record(monkeypatch, tmp_path):
     db = SimpleNamespace(scalar=AsyncMock(return_value=False))
 
     with pytest.raises(WorkflowConflictError, match="系统正在处理这张影像的文件，请稍后再试"):
-        asyncio.run(cleanup.prepare_locked_cleanup(db, "image_delete", 7, [1], [], [], [], []))
+        asyncio.run(cleanup.prepare_locked_cleanup(db, "image_delete", 7, [1], [], []))
 
     assert not (tmp_path / "uploads" / "operations").exists()
 
@@ -58,7 +59,7 @@ class FakeImageRepository:
         self.retained_paths = set(retained_paths)
         self.bulk_deletion = bulk_deletion
 
-    async def get_image_by_id(self, db, image_id, user_id, *, lock=False):
+    async def get_image_by_id(self, db, image_id, user_id, *, lock=False, include_boundaries=False):
         if image_id == self.image.id and user_id == self.image.user_id:
             return self.image
         return None
@@ -150,7 +151,7 @@ def _install_system_seams(monkeypatch, repository, geoserver):
     monkeypatch.setattr(cleanup, "delete_geotiff_layer", geoserver.delete_layer)
 
 
-def test_delete_image_cleans_all_assets_after_database_commit(monkeypatch, tmp_path):
+def test_delete_image_cleans_the_tiff_and_layer_but_preserves_legacy_boundaries(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     paths, image, bulk_deletion = _asset_environment(tmp_path)
     other_path = paths["shp"].with_name("other.shp")
@@ -179,10 +180,10 @@ def test_delete_image_cleans_all_assets_after_database_commit(monkeypatch, tmp_p
     assert result is True
     assert db.committed
     assert not paths["tif"].exists()
-    assert not paths["shp"].exists()
-    assert not paths["dbf"].exists()
-    assert not paths["prj"].exists()
-    assert not other_path.exists()
+    assert paths["shp"].read_bytes() == b"asset"
+    assert paths["dbf"].read_bytes() == b"asset"
+    assert paths["prj"].read_bytes() == b"asset"
+    assert other_path.read_bytes() == b"other boundary"
     assert shared_path.read_bytes() == b"shared boundary"
     assert geoserver.deleted_layers == {image.layer_name}
 
@@ -208,9 +209,7 @@ def test_cleanup_failure_is_successfully_retryable(monkeypatch, tmp_path):
 
     assert not list(cleanup.OPERATION_DIR.glob("*.json"))
     assert not paths["tif"].exists()
-    assert not paths["shp"].exists()
-    assert not paths["dbf"].exists()
-    assert not paths["prj"].exists()
+    assert all(paths[suffix].exists() for suffix in ("shp", "dbf", "prj"))
     assert geoserver.deleted_layers == {image.layer_name}
 
 
@@ -237,7 +236,7 @@ def test_delete_image_rejects_assets_outside_upload_root(monkeypatch, tmp_path):
     assert geoserver.deleted_layers == set()
 
 
-def test_recovery_removes_uncommitted_boundary_replacement(monkeypatch, tmp_path):
+def test_recovery_preserves_legacy_boundary_replacement_files(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", tmp_path / "uploads" / "tmp")
     paths, image, bulk_deletion = _asset_environment(tmp_path)
@@ -251,22 +250,25 @@ def test_recovery_removes_uncommitted_boundary_replacement(monkeypatch, tmp_path
 
     repository = FakeImageRepository(image, bulk_deletion)
     monkeypatch.setattr(crud_images, "referenced_assets", repository.referenced_assets)
-    operation_id = cleanup.prepare_cleanup(
-        "replacement",
-        image.user_id,
-        [image.id],
-        [],
-        [str(paths["shp"]), str(paths["dbf"]), str(paths["prj"])],
-        [],
-        new_paths,
-    )
+    operation_id = uuid4().hex
+    cleanup.save_operation({
+        "operation_id": operation_id,
+        "status": "prepared",
+        "kind": "replacement",
+        "user_id": image.user_id,
+        "image_ids": [image.id],
+        "image_paths": [],
+        "boundary_paths": [str(paths["shp"]), str(paths["dbf"]), str(paths["prj"])],
+        "expected_boundary_paths": new_paths,
+        "layer_names": [],
+    })
 
     asyncio.run(recovery.recover_cleanup_operations(
         lambda: FakeSessionContext(FakeDatabase())
     ))
 
     assert all(paths[suffix].exists() for suffix in ("shp", "dbf", "prj"))
-    assert not new_dir.exists()
+    assert all(Path(path).read_bytes() == b"new" for path in new_paths)
     assert not cleanup._operation_path(operation_id).exists()
 
 

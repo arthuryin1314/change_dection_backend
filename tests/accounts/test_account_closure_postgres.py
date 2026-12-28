@@ -12,7 +12,7 @@ from models.Base import Base
 from models.binary_change_results import BinaryChangeResult
 from models.change_results import ChangeRequest, ChangeResult
 from models.classification_results import ClassificationResult
-from models.images import Image
+from models.images import BoundaryFile, Image
 from models.inference_jobs import InferenceJob
 from models.system_models import SystemModelVersion
 from models.users import User
@@ -33,7 +33,6 @@ def closure_env(account_database, monkeypatch, tmp_path):
     monkeypatch.setattr(cleanup, "OPERATION_DIR", tmp_path / "operations")
     monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", tmp_path / "uploads")
     monkeypatch.setattr(storage, "IMAGE_DIR", tmp_path / "images")
-    monkeypatch.setattr(storage, "SHAPEFILE_DIR", tmp_path / "shapefiles")
     storage.IMAGE_DIR.mkdir()
     for key, directory in (
         ("CLASSIFICATION_RESULT_DIR", "classification"),
@@ -358,21 +357,26 @@ def test_unresolved_upload_blocks_closure_until_recovery_checks_the_original_ass
 
 @pytest.mark.parametrize("restart_cleanup", [False, True], ids=["immediate", "restart"])
 def test_account_cleanup_preserves_assets_shared_by_a_surviving_account(
-    closure_env, monkeypatch, restart_cleanup,
+    closure_env, monkeypatch, tmp_path, restart_cleanup,
 ):
     client, sessions, user_id, headers, _ = closure_env
     shared_path = storage.IMAGE_DIR / "shared.tif"
     exclusive_path = storage.IMAGE_DIR / "exclusive.tif"
     for path in (shared_path, exclusive_path):
         path.write_bytes(b"existing asset")
+    legacy_boundary = tmp_path / "shapefiles" / "exclusive.shp"
+    legacy_boundary.parent.mkdir()
+    legacy_boundary.write_bytes(b"legacy boundary")
 
     async def record_original_assets():
         async with sessions.begin() as db:
             other_owner = await db.scalar(select(User.id).where(User.is_admin))
+            exclusive = Image(user_id=user_id, image_name="exclusive", img_path=str(exclusive_path))
+            exclusive.boundary_files = [BoundaryFile(shp_path=str(legacy_boundary))]
             db.add_all([
                 Image(user_id=user_id, image_name="owned copy", img_path=str(shared_path)),
                 Image(user_id=other_owner, image_name="surviving copy", img_path=str(shared_path)),
-                Image(user_id=user_id, image_name="exclusive", img_path=str(exclusive_path)),
+                exclusive,
             ])
 
     async def interrupted_cleanup(*_args, **_kwargs):
@@ -389,6 +393,7 @@ def test_account_cleanup_preserves_assets_shared_by_a_surviving_account(
         assert client.delete("/api/users/deleteUser", headers=headers).status_code == 200
     assert shared_path.read_bytes() == b"existing asset"
     assert not exclusive_path.exists()
+    assert legacy_boundary.read_bytes() == b"legacy boundary"
     assert not list(cleanup.OPERATION_DIR.glob("*.json"))
 
 
@@ -458,14 +463,14 @@ def test_ordinary_cleanup_and_cleanup_created_by_closure_do_not_block_it(closure
     with monkeypatch.context() as unavailable:
         unavailable.setattr(cleanup, "delete_geotiff_layer", unavailable_layer)
         upload_id = asyncio.run(recover_upload_while_layer_is_unavailable())
-        ordinary_id = cleanup.prepare_cleanup("image_delete", user_id, [], [], [], ["retired-layer"], [])
+        ordinary_id = cleanup.prepare_cleanup("image_delete", user_id, [], [], ["retired-layer"])
         unresolved = client.delete("/api/users/deleteUser", headers=headers)
         assert unresolved.status_code == 409
         assert "系统还在确认之前的影像或历史记录操作是否成功" in unresolved.json()["message"]
         operation = cleanup.load_operation(ordinary_id)
         operation["status"] = "cleanup_pending"
         cleanup.save_operation(operation)
-        prior_closure = cleanup.prepare_cleanup("user_image_delete", user_id, [], [], [], [], [])
+        prior_closure = cleanup.prepare_cleanup("user_image_delete", user_id, [], [], [])
         unrelated_journal = cleanup.OPERATION_DIR / ("d" * 32 + ".json")
         unrelated_journal.write_text("[", encoding="utf-8")
 

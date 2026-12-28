@@ -37,13 +37,13 @@ def image_catalog(account_database):
 
 @pytest.mark.parametrize(("params", "items", "total", "query_count"), [
     pytest.param(
-        {}, [("新影像 100%", "uploads/shp/boundary.shp"), ("升级前已有影像", None)], 2, 2,
+        {}, ["新影像 100%", "升级前已有影像"], 2, 2,
         id="short-first-page",
     ),
-    pytest.param({"pageSize": 1}, [("新影像 100%", "uploads/shp/boundary.shp")], 2, 3, id="full-first-page"),
-    pytest.param({"page": 2, "pageSize": 1}, [("升级前已有影像", None)], 2, 3, id="later-page"),
+    pytest.param({"pageSize": 1}, ["新影像 100%"], 2, 3, id="full-first-page"),
+    pytest.param({"page": 2, "pageSize": 1}, ["升级前已有影像"], 2, 3, id="later-page"),
     pytest.param({"page": 3, "pageSize": 1}, [], 2, 3, id="past-last-page"),
-    pytest.param({"keyword": "%"}, [("新影像 100%", "uploads/shp/boundary.shp")], 1, 2, id="escaped-search"),
+    pytest.param({"keyword": "%"}, ["新影像 100%"], 1, 2, id="escaped-search"),
     pytest.param({"keyword": "另一账号"}, [], 0, 2, id="empty-owned-page"),
 ])
 def test_image_catalog_preserves_pagination_and_owner_with_fewer_queries(image_catalog, params, items, total, query_count):
@@ -62,6 +62,7 @@ def test_image_catalog_preserves_pagination_and_owner_with_fewer_queries(image_c
 
     assert response.status_code == 200
     data = response.json()["data"]
-    assert [(image["image_name"], image["shp_path"]) for image in data["items"]] == items
+    assert [image["image_name"] for image in data["items"]] == items
+    assert all({"shp_path", "dbf_path", "prj_path"}.isdisjoint(image) for image in data["items"])
     assert data["total"] == total
     assert len(statements) == query_count, statements

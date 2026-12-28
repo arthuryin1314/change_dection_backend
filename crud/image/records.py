@@ -3,7 +3,7 @@ from collections.abc import Sequence
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import func, or_, select
 from sqlalchemy.engine import Result
-from sqlalchemy.orm import joinedload, selectinload
+from sqlalchemy.orm import selectinload
 from sqlalchemy.sql.elements import ColumnElement
 from models.images import Image, BoundaryFile
 from datetime import datetime
@@ -51,28 +51,6 @@ async def create_image(
     return db_image
 
 
-async def create_boundary_files(
-    db: AsyncSession,
-    image_id: int,
-    file_prefix: str,
-    shp_path: Optional[str] = None,
-    dbf_path: Optional[str] = None,
-    prj_path: Optional[str] = None
-) -> BoundaryFile:
-    """创建边界文件记录"""
-    db_boundary = BoundaryFile(
-        image_id=image_id,
-        file_prefix=file_prefix,
-        shp_path=shp_path,
-        dbf_path=dbf_path,
-        prj_path=prj_path
-    )
-    db.add(db_boundary)
-    await db.flush()
-    await db.refresh(db_boundary)
-    return db_boundary
-
-
 async def query_images(
     db: AsyncSession,
     user_id: int,
@@ -88,13 +66,12 @@ async def query_images(
 
     result = await db.execute(
         select(Image)
-        .options(joinedload(Image.boundary_files))
         .where(*filters)
         .order_by(Image.upload_time.desc())
         .offset((page - 1) * page_size)
         .limit(page_size)
     )
-    images = list(result.scalars().unique().all())
+    images = list(result.scalars())
     if page == 1 and len(images) < page_size:
         return images, len(images)
 
@@ -102,13 +79,13 @@ async def query_images(
     return images, count_result.scalar() or 0
 
 
-async def get_image_by_id(db: AsyncSession, image_id: int, user_id: int, *, lock: bool = False) -> Optional[Image]:
+async def get_image_by_id(
+    db: AsyncSession, image_id: int, user_id: int, *, lock: bool = False, include_boundaries: bool = False,
+) -> Optional[Image]:
     """根据ID获取当前用户的影像记录"""
-    statement = (
-        select(Image)
-        .options(selectinload(Image.boundary_files))
-        .where(Image.id == image_id, Image.user_id == user_id)
-    )
+    statement = select(Image).where(Image.id == image_id, Image.user_id == user_id)
+    if include_boundaries:
+        statement = statement.options(selectinload(Image.boundary_files))
     if lock:
         statement = statement.with_for_update().execution_options(populate_existing=True)
     result = await db.execute(statement)
@@ -147,34 +124,6 @@ async def update_image_fields(db: AsyncSession, image: Image, updates: Dict[str,
     await db.flush()
     await db.refresh(image)
     return image
-
-
-async def upsert_boundary_files(
-    db: AsyncSession,
-    image: Image,
-    boundary: BoundaryFile | None,
-    file_prefix: Optional[str] = None,
-    shp_path: Optional[str] = None,
-    dbf_path: Optional[str] = None,
-    prj_path: Optional[str] = None,
-) -> BoundaryFile:
-    """更新或创建边界文件记录，仅覆盖传入的路径字段"""
-    if boundary is None:
-        boundary = BoundaryFile(image_id=image.id)
-        image.boundary_files.append(boundary)
-
-    for key, value in (
-        ("file_prefix", file_prefix),
-        ("shp_path", shp_path),
-        ("dbf_path", dbf_path),
-        ("prj_path", prj_path),
-    ):
-        if value is not None:
-            setattr(boundary, key, value)
-
-    await db.flush()
-    await db.refresh(boundary)
-    return boundary
 
 
 async def delete_images(db: AsyncSession, images: Sequence[Image]) -> None:

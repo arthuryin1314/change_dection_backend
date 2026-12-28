@@ -329,7 +329,6 @@ async function uploadScenario(writer) {
   await date.fill(fixture.upload_date)
   await date.press('Tab')
   await dialog.locator('input[type=file][accept=".tif,.tiff"]').setInputFiles(fixture.upload)
-  await dialog.locator('input[type=file][accept=".shp,.prj,.dbf"]').setInputFiles(fixture.boundary)
   const problem = page.locator('.el-message--error, .el-message--warning').first()
   const [outcome] = await Promise.all([
     Promise.race([
