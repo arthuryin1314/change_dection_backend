@@ -254,7 +254,7 @@ def test_optional_metadata_can_be_empty_and_same_bytes_replacement_changes_versi
     assert created.status_code == 200, created.text
     original = created.json()["data"]
     assert (original["satellite"], original["image_type"], original["region_code"]) == (None, None, None)
-    assert (original["resolution"], original["resolution_x"], original["resolution_y"]) == (None, 0.8, 1.2)
+    assert (original["resolution"], original["resolution_x"], original["resolution_y"]) == (None, "0.8", "1.2")
     assert original["content_version"]
     assert original["layer_name"].startswith(f"image_{original['id']}_")
 
@@ -267,7 +267,7 @@ def test_optional_metadata_can_be_empty_and_same_bytes_replacement_changes_versi
     assert updated_details["content_version"] == original["content_version"]
     assert updated_details["layer_name"] == original["layer_name"]
     assert (images / original["img_path"]).read_bytes() == raster
-    assert updated_details["resolution_x"] == 0.8123
+    assert updated_details["resolution_x"] == "0.8123"
 
     replacement_id = asyncio.run(_upload(user_id, raster))
     replaced = client.put(endpoint, headers=headers, files={"uploadId": (None, replacement_id)})

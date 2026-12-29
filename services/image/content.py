@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from crud.image import records
 from models.images import Image
 from services.image import storage
+from services.image.source_files import external_mask_path, optional_mask_identity, read_mask_sha256, source_files_match
 from services.resource.heavy_tasks import heavy_tasks
 from utils.content_hash import ContentChangedError, FileIdentity, resolve_stable_content_sha256
 from utils.gis.raster import InvalidRasterGeoreferenceError, MissingRasterCrsError, get_tif_bbox_wgs84
@@ -42,28 +43,13 @@ def _managed_path(value: str) -> Path:
     return path
 
 
-def _mask_path(path: Path) -> Path:
-    return path.with_name(path.name + ".msk")
-
-
-def _mask_identity(path: Path) -> FileIdentity | None:
-    try:
-        # A sidecar must be a regular sibling; do not follow links to other assets.
-        return FileIdentity.from_stat(path.lstat())
-    except FileNotFoundError:
-        return None
-
-
 def capture_content(path: Path, sha256: str, raster_identity: FileIdentity) -> VerifiedContent:
     """Bind an already calculated raster digest to the unchanged raster and current sidecar."""
-    mask_path = _mask_path(path)
-    mask_identity = _mask_identity(mask_path)
-    mask_sha256 = None
-    if mask_identity is not None:
-        mask_sha256, read_identity = resolve_stable_content_sha256(mask_path)
-        if read_identity != mask_identity:
-            raise ContentChangedError()
-    if FileIdentity.from_stat(path.stat()) != raster_identity or _mask_identity(mask_path) != mask_identity:
+    mask_path = external_mask_path(path)
+    # For the managed original, a sidecar must be a regular sibling.
+    mask_identity = optional_mask_identity(mask_path, follow_symlinks=False)
+    mask_sha256 = read_mask_sha256(mask_path, mask_identity)
+    if not source_files_match(path, raster_identity, mask_path, mask_identity, follow_mask_symlinks=False):
         raise ContentChangedError()
     return VerifiedContent(sha256, raster_identity, mask_sha256, mask_identity)
 
@@ -76,7 +62,7 @@ def current_version(image: Image) -> str | None:
         path = _managed_path(str(image.img_path))
         if asdict(FileIdentity.from_stat(path.stat())) != image.content_file_identity:
             return None
-        mask_identity = _mask_identity(_mask_path(path))
+        mask_identity = optional_mask_identity(external_mask_path(path), follow_symlinks=False)
         if (asdict(mask_identity) if mask_identity is not None else None) != image.content_mask_identity:
             return None
     except OSError:
@@ -119,10 +105,9 @@ async def verify_image(db: AsyncSession, image: Image, user_id: int) -> Image | 
     if latest.content_sha256 and latest.content_sha256 != verified.sha256:
         return latest
     try:
-        if (
-            _managed_path(saved_path) != path
-            or FileIdentity.from_stat(path.stat()) != verified.raster_identity
-            or _mask_identity(_mask_path(path)) != verified.mask_identity
+        if _managed_path(saved_path) != path or not source_files_match(
+            path, verified.raster_identity, external_mask_path(path), verified.mask_identity,
+            follow_mask_symlinks=False,
         ):
             return latest
     except OSError:

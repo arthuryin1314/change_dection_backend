@@ -14,6 +14,7 @@ from services.image.errors import (
     IMAGE_FILE_UNAVAILABLE_MESSAGE, IMAGE_NOT_FOUND_MESSAGE,
     WorkflowConflictError, WorkflowInputError, WorkflowInputFileMissingError, WorkflowNotFoundError,
 )
+from services.image.source_files import external_mask_path, optional_mask_identity, read_mask_sha256, source_files_match
 from utils.content_hash import ContentChangedError, FileIdentity, resolve_stable_content_sha256
 
 
@@ -42,32 +43,16 @@ class PreparedInput:
     _mask_identity: FileIdentity | None
 
 
-def _optional_identity(path: Path | None) -> FileIdentity | None:
-    if path is None:
-        return None
-    try:
-        return FileIdentity.from_stat(path.stat())
-    except FileNotFoundError:
-        return None
-
-
 def _prepare_input(image_id: int, version: _ImageVersion, include_mask: bool) -> PreparedInput:
     if not version.path:
         raise WorkflowInputFileMissingError(IMAGE_FILE_UNAVAILABLE_MESSAGE)
     try:
         path = Path(version.path).resolve(strict=True)
-        mask_path = path.with_name(path.name + ".msk") if include_mask else None
-        mask_identity = _optional_identity(mask_path)
+        mask_path = external_mask_path(path) if include_mask else None
+        mask_identity = optional_mask_identity(mask_path)
         sha256, raster_identity = resolve_stable_content_sha256(path)
-        mask_sha256 = None
-        if mask_path is not None and mask_identity is not None:
-            mask_sha256, read_identity = resolve_stable_content_sha256(mask_path)
-            if read_identity != mask_identity:
-                raise ContentChangedError()
-        if (
-            _optional_identity(mask_path) != mask_identity
-            or FileIdentity.from_stat(path.stat()) != raster_identity
-        ):
+        mask_sha256 = read_mask_sha256(mask_path, mask_identity)
+        if not source_files_match(path, raster_identity, mask_path, mask_identity):
             raise ContentChangedError()
     except ContentChangedError as exc:
         raise WorkflowConflictError(_CHANGED) from exc
@@ -110,10 +95,8 @@ async def lock_inputs(
         if version != source._version or version.path is None:
             raise WorkflowConflictError(_CHANGED)
         try:
-            if (
-                Path(version.path).resolve(strict=True) != source.path
-                or FileIdentity.from_stat(source.path.stat()) != source._raster_identity
-                or _optional_identity(source._mask_path) != source._mask_identity
+            if Path(version.path).resolve(strict=True) != source.path or not source_files_match(
+                source.path, source._raster_identity, source._mask_path, source._mask_identity,
             ):
                 raise WorkflowConflictError(_CHANGED)
         except OSError as exc:

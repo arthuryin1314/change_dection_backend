@@ -2,11 +2,12 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Annotated, BinaryIO, List, Optional, overload
 
 from fastapi import Form, Query, Request
 from fastapi.exceptions import RequestValidationError
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, PlainSerializer
 from starlette.datastructures import UploadFile as ParsedUploadFile
 from starlette.exceptions import HTTPException
 from starlette.formparsers import MultiPartException
@@ -129,6 +130,11 @@ def parse_image_name(raw: str | None) -> str | None:
     return name
 
 
+ResolutionDecimal = Annotated[
+    Decimal, PlainSerializer(lambda value: format(value, "f"), return_type=str, when_used="json"),
+]
+
+
 class ImageResponse(BaseModel):
     """影像响应"""
     model_config = ConfigDict(from_attributes=True)
@@ -136,8 +142,8 @@ class ImageResponse(BaseModel):
     id: int
     image_name: str
     resolution: Optional[float]
-    resolution_x: Optional[float]
-    resolution_y: Optional[float]
+    resolution_x: ResolutionDecimal | None
+    resolution_y: ResolutionDecimal | None
     content_version: str | None
     capture_date: Optional[date]
     satellite: Optional[str]

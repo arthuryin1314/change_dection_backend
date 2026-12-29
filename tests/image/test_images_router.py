@@ -351,10 +351,15 @@ def test_get_image_keeps_the_image_record_contract():
 
 
 @pytest.mark.parametrize("stored,expected", [
-    ((10, None, None), (10, 10, 10)),
+    ((10, None, None), (10, "10", "10")),
     ((None, None, None), (None, None, None)),
     ((Decimal("NaN"), None, None), (None, None, None)),
-    ((None, 0.8, 1.2), (None, 0.8, 1.2)),
+    ((None, 0.8, 1.2), (None, "0.8", "1.2")),
+    (
+        (None, Decimal("10000000000000.0001"), Decimal("10000000000000.0002")),
+        (None, "10000000000000.0001", "10000000000000.0002"),
+    ),
+    ((None, Decimal("1E+20"), Decimal("0.0001")), (None, "100000000000000000000", "0.0001")),
 ])
 def test_catalog_and_detail_read_the_same_resolution_and_public_filename(monkeypatch, stored, expected):
     image = _image()
@@ -893,7 +898,10 @@ def test_edit_validates_and_persists_horizontal_and_vertical_resolution(monkeypa
         assert data["field"] == expected_field
     else:
         assert response.status_code == 200
-        assert (data["resolution_x"], data["resolution_y"]) == (float(horizontal), float(vertical))
+        assert (data["resolution_x"], data["resolution_y"]) == (
+            horizontal if not horizontal.startswith(".") else "0" + horizontal,
+            vertical,
+        )
 
 
 @pytest.mark.parametrize("image_exists,upload_id,expected_status,expected_detail", [
