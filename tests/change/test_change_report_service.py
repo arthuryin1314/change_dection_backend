@@ -2,6 +2,7 @@ import copy
 import hashlib
 import os
 from datetime import datetime, timezone
+from decimal import Decimal
 from io import BytesIO
 from contextlib import contextmanager
 import json
@@ -62,6 +63,7 @@ def report_case(tmp_path, monkeypatch):
         images[index] = SimpleNamespace(
             img_path=str(original), image_name=f'{period} catalog image',
             capture_date=now.date(), resolution=2.0 + index, satellite=f'SAT-{index}',
+            resolution_x=None, resolution_y=None,
         )
         snapshots[period] = dict(
             result_id=period, identity_sha256=str(index)*64, source_image_id=index,
@@ -157,11 +159,27 @@ def test_report_uses_current_image_catalog_metadata(report_case, monkeypatch):
     assert captured["after"]["name"] == "after catalog image"
     assert captured["before"]["capture_date"] == "2026-09-20"
     assert captured["before"]["satellite"] == "SAT-1"
-    assert captured["after"]["resolution"] == "4 m"
+    assert captured["after"]["resolution"] == "4 米/像素"
     assert captured["before"]["crs"] == "EPSG:3857"
     assert captured["detection_time"] == "2026-09-20 08:00:00"
     assert len(captured["generated_at"]) == 19
     assert captured["generated_at"][4] == "-" and captured["generated_at"][10] == " "
+
+
+@pytest.mark.parametrize(("legacy_resolution", "expected"), [(Decimal("10"), "10 米/像素"), (None, "未记录")])
+def test_pdf_prints_horizontal_before_vertical_and_preserves_legacy_resolution(report_case, legacy_resolution, expected):
+    client, row, _, images = report_case
+    images[1].resolution = None
+    images[1].resolution_x = Decimal("0.8000")
+    images[1].resolution_y = Decimal("1.2000")
+    images[2].resolution = legacy_resolution
+    row.before_snapshot["source"]["image"]["resolution"] = "9.0000"
+
+    response = client.get("/api/change-results/history/150/report.pdf")
+
+    assert response.status_code == 200, response.text
+    parameters = PdfReader(BytesIO(response.content)).pages[0].extract_text()
+    assert f"分辨率\n0.8 × 1.2 米/像素\n{expected}" in parameters
 
 
 def test_report_datetime_uses_24_hour_local_format():

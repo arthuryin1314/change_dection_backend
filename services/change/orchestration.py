@@ -14,7 +14,7 @@ from config.db_config import AsyncSessionLocal
 from crud.change import results as change_crud
 from crud.notifications.operations import lock_recipient
 from models.change_results import ChangeResult
-from services.change.inputs import ResolvedChangeInputs, ResolvedPeriod, ResultSourceSnapshot
+from services.change.inputs import ResolvedChangeInputs, ResolvedPeriod, ResultSourceSnapshot, submitted_image_snapshot
 from services.change.recovery import (
     PERIODS, IdentificationExecutionError, InputVersionError, RecoveryPending,
     set_checking, track_verification, verify_classification_periods,
@@ -79,11 +79,7 @@ def _change_source_snapshot(row, submitted: dict, period: str) -> ResultSourceSn
     model = submitted["model"]
     return cast(ResultSourceSnapshot, {
         "image": {
-            "id": submitted[f"{period}_image_id"],
-            "name": image_meta.get("name"),
-            "capture_date": image_meta.get("capture_date"),
-            "satellite": image_meta.get("satellite"),
-            "resolution": image_meta.get("resolution"),
+            **submitted_image_snapshot(submitted[f"{period}_image_id"], image_meta),
             "raster_resolution": row.resolution,
             "crs": row.crs,
             "width": row.raster_width,

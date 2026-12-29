@@ -3,7 +3,6 @@
 import asyncio
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Literal
@@ -18,6 +17,7 @@ from models.classification_results import ClassificationResult
 from models.inference_jobs import InferenceJob
 from schemas.identification.status import FAILED, PROCESSING, SUCCEEDED
 from schemas.model.manifest import ModelManifest
+from services.image.snapshots import image_snapshot
 from services.identification.artifacts import ArtifactCheck, artifact_paths, artifact_signatures, check_artifacts
 from services.identification.errors import IdentificationBusyError, IdentificationConflictError
 from services.identification.identity import ResultIdentity
@@ -31,16 +31,6 @@ def classification_identity(user_id, source_sha256, version) -> ResultIdentity:
     parameters = {"tile_size": manifest.tile_size, "overlap": manifest.overlap,
                   "model_version_id": version.id, "package_sha256": version.package_sha256}
     return ResultIdentity(user_id, source_sha256, version.weight_sha256, parameters, pipeline_version="rs-runner/v1")
-
-
-def image_snapshot(image) -> dict:
-    return {
-        "id": image.id, "name": image.image_name,
-        "capture_date": image.capture_date.isoformat() if image.capture_date is not None else None,
-        "satellite": image.satellite,
-        "resolution": format(Decimal(str(image.resolution)).quantize(Decimal("0.0001")), "f")
-        if image.resolution is not None else None,
-    }
 
 
 @dataclass(frozen=True)

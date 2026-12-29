@@ -11,6 +11,7 @@ from crud.identification import results as classification_crud
 from crud.image import records as image_crud
 from schemas.change.contracts import REPORT_UNITS
 from schemas.change.status import SUCCEEDED
+from schemas.image.resolution import read_resolution
 from services.change.artifacts import MAX_VISUAL_EDGE, read_artifact_legend, read_artifact_visualization, resolve_saved_artifact
 from services.change.errors import ChangeResultError
 from services.resource.heavy_tasks import HeavyTaskSlot, heavy_tasks
@@ -50,6 +51,15 @@ def _resolve_area(snapshot, classification):
     if _valid_area(classification_area):
         return classification_area
     return None
+
+
+def _format_image_resolution(image) -> str | None:
+    horizontal, vertical = read_resolution(image.resolution, image.resolution_x, image.resolution_y)
+    if horizontal is None or vertical is None:
+        return None
+    axes = (horizontal,) if horizontal == vertical else (horizontal, vertical)
+    resolution = " × ".join(format(value, ".4f").rstrip("0").rstrip(".") for value in axes)
+    return f"{resolution} 米/像素"
 
 
 def _validate_image_identity(snapshot, classification, period):
@@ -180,14 +190,13 @@ async def _build_change_report(db, result_id, user_id, unit, slot: HeavyTaskSlot
             except (OSError, RasterioError, ValueError):
                 missing.append({"period": name, "resource": "mask"})
                 continue
-            resolution = None if image.resolution is None else f"{format(image.resolution, 'f').rstrip('0').rstrip('.')} m"
             report[name] = {
                 "original_png": original,
                 "classification_png": classified,
                 "name": image.image_name,
                 "capture_date": image.capture_date.isoformat() if image.capture_date is not None else None,
                 "satellite": image.satellite,
-                "resolution": resolution,
+                "resolution": _format_image_resolution(image),
                 "crs": format_crs_label(classification.crs),
                 "size": f"{classification.raster_width} × {classification.raster_height}",
             }

@@ -12,7 +12,9 @@ from schemas.change.contracts import ChangePeriodProgress
 from schemas.change.errors import IDENTIFICATION_EXECUTION_FAILED, INVALID_CHANGE_AREA
 from schemas.change.status import FAILED, PROCESSING, SUCCEEDED
 from services.change.errors import ChangeResultError, deleted_submission, unbound_submission_error
+from services.change.inputs import submitted_image_snapshot
 from services.change.recovery import is_checking
+from services.image.snapshots import normalize_image_snapshot
 from services.identification.artifacts import ArtifactCheck, check_artifacts
 from services.inference.errors import FAILURE_MESSAGES, inference_failure_message
 from services.inference.progress import wait_reason
@@ -40,8 +42,8 @@ def _normalize_snapshot(snapshot):
     if not isinstance(image, dict):
         return normalized
     normalized_source = dict(source)
-    normalized_image = dict(image)
-    fields = ("capture_date", "satellite", "resolution", "raster_resolution", "crs", "width", "height")
+    normalized_image = normalize_image_snapshot(image)
+    fields = ("capture_date", "satellite", "raster_resolution", "crs", "width", "height")
     for field in fields:
         normalized_image.setdefault(field, None)
     normalized_source["image"] = normalized_image
@@ -255,10 +257,7 @@ async def _live_periods(
                 if metadata is not None:
                     original_model = row.submitted_inputs.get("model", {})
                     data["result_source"] = {
-                        "image": {"id": row.submitted_inputs[f"{period}_image_id"], **{
-                            key: metadata[key] for key in ("name", "capture_date", "satellite", "resolution")
-                            if key in metadata
-                        }},
+                        "image": submitted_image_snapshot(row.submitted_inputs[f"{period}_image_id"], metadata),
                         "model": {key: original_model[key] for key in ("id", "name", "version", "version_id")
                                   if key in original_model},
                     }

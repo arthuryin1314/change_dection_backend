@@ -34,8 +34,8 @@ def test_same_pixels_share_one_job_and_keep_both_selected_images(inference_env):
     alias.write_bytes(env.source.read_bytes())
     with env.connection.cursor() as cursor:
         cursor.execute(
-            "INSERT INTO images (user_id, image_name, img_path, capture_date) "
-            "VALUES (%s, '同内容登记', %s, '2025-01-02') RETURNING id",
+            "INSERT INTO images (user_id, image_name, img_path, capture_date, resolution_x, resolution_y) "
+            "VALUES (%s, '同内容登记', %s, '2025-01-02', 0.8, 1.2) RETURNING id",
             (env.user.id, str(alias)),
         )
         alias_id = cursor.fetchone()[0]
@@ -57,6 +57,7 @@ def test_same_pixels_share_one_job_and_keep_both_selected_images(inference_env):
     assert by_id[first]["source"]["image"]["id"] == env.image_id
     assert by_id[second_id]["source"]["image"] == {
         "id": alias_id, "name": "同内容登记", "capture_date": "2025-01-02", "satellite": None, "resolution": None,
+        "resolution_x": "0.8000", "resolution_y": "1.2000",
     }
     assert env.client.post(RESULTS, json=payload).json()["data"]["result_id"] == second_id
 

@@ -1,5 +1,7 @@
 import os
 
+import pytest
+
 os.environ.setdefault(
     "DATABASE_URL",
     "postgresql+asyncpg://user:pass@localhost/test",
@@ -8,7 +10,13 @@ os.environ.setdefault(
 from services.change.orchestration import _resolved_period
 
 
-def test_reused_classification_keeps_names_from_change_submission():
+@pytest.mark.parametrize(("submitted_resolution", "expected_resolution"), [
+    ({"resolution": "10.0000"},
+     {"resolution": "10.0000", "resolution_x": "10.0000", "resolution_y": "10.0000"}),
+    ({"resolution": None, "resolution_x": "0.8000", "resolution_y": "1.2000"},
+     {"resolution": None, "resolution_x": "0.8000", "resolution_y": "1.2000"}),
+])
+def test_reused_classification_keeps_metadata_from_change_submission(submitted_resolution, expected_resolution):
     from datetime import datetime, timezone
     from types import SimpleNamespace
 
@@ -49,7 +57,7 @@ def test_reused_classification_keeps_names_from_change_submission():
                 "name": "变化提交时影像名",
                 "capture_date": "2024-05-01",
                 "satellite": "Sentinel-2",
-                "resolution": "10.0000",
+                **submitted_resolution,
             },
         },
     }
@@ -65,7 +73,7 @@ def test_reused_classification_keeps_names_from_change_submission():
             "name": "变化提交时影像名",
             "capture_date": "2024-05-01",
             "satellite": "Sentinel-2",
-            "resolution": "10.0000",
+            **expected_resolution,
             "raster_resolution": [10.0, 10.0],
             "crs": "EPSG:4528",
             "width": 100,
@@ -120,6 +128,8 @@ def test_versioned_submission_without_image_snapshot_metadata_uses_the_result_gr
     assert image["capture_date"] is None
     assert image["satellite"] is None
     assert image["resolution"] is None
+    assert image["resolution_x"] is None
+    assert image["resolution_y"] is None
     assert image["raster_resolution"] is None
     assert image["crs"] == "EPSG:4528"
     assert image["width"] == 100

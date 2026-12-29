@@ -302,7 +302,7 @@ def _stored_result(tmp_path, *, status=SUCCEEDED, grid=None):
         user_id=7,
         source_image_id=1,
         source_snapshot={
-            "image": {"id": 1, "name": "计算时影像"},
+            "image": {"id": 1, "name": "计算时影像", "resolution": None, "resolution_x": None, "resolution_y": None},
             "model": {"id": 11, "name": "计算时模型"},
         },
         identity_sha256="c" * 64,
@@ -380,6 +380,22 @@ def test_history_lists_saved_results_and_reads_detail_without_writing(tmp_path):
     assert detail.json()["data"]["render_status"] == "AVAILABLE"
     assert db.committed is False
     assert db.flushed is False
+
+
+def test_identification_history_legacy_resolution_remains_equal_on_both_axes(tmp_path, monkeypatch):
+    client, _ = _make_client()
+    row = _stored_result(tmp_path)
+    row.source_snapshot["image"] = {"id": 1, "name": "计算时影像", "resolution": "0.8000"}
+    monkeypatch.setattr(crud_results, "get_succeeded_history_by_id", AsyncMock(return_value=row))
+
+    response = client.get(f"/api/identification-results/history/{row.id}")
+
+    assert response.status_code == 200
+    assert response.json()["data"]["source"]["image"] == {
+        "id": 1, "name": "计算时影像", "resolution": "0.8000",
+        "resolution_x": "0.8000", "resolution_y": "0.8000",
+    }
+    assert "resolution_x" not in row.source_snapshot["image"]
 
 
 def test_retired_model_history_keeps_saved_result_and_cannot_repair(tmp_path):

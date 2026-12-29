@@ -616,6 +616,25 @@ def test_history_detail_returns_optional_grid_without_writing(model_available):
     assert db.commits == 0
 
 
+def test_change_history_keeps_saved_horizontal_and_vertical_resolution(monkeypatch):
+    client, _ = _client()
+    row = _succeeded()
+    row.before_snapshot["source"] = {"image": {"id": 1, "resolution": "0.8000"}}
+    row.after_snapshot["source"] = {"image": {"id": 2, "raster_resolution": [1.0, 1.0]}}
+    monkeypatch.setattr(crud_results, "get_succeeded_history_by_id", AsyncMock(return_value=row))
+    monkeypatch.setattr(crud_results, "get_history_model_availability", AsyncMock(return_value={row.id: True}))
+
+    response = client.get(f"/api/change-results/history/{row.id}")
+
+    assert response.status_code == 200
+    data = response.json()["data"]
+    before = data["before"]["source"]["image"]
+    after = data["after"]["source"]["image"]
+    assert (before["resolution"], before["resolution_x"], before["resolution_y"]) == ("0.8000", "0.8000", "0.8000")
+    assert (after["resolution"], after["resolution_x"], after["resolution_y"]) == (None, None, None)
+    assert after["raster_resolution"] == [1.0, 1.0]
+
+
 def test_history_hides_old_area_diagnostic_without_losing_saved_comparison(monkeypatch):
     client, _ = _client()
     row = _succeeded()

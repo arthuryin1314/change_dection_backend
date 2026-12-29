@@ -166,6 +166,11 @@ def test_comparison_reuses_production_classification_and_saves_spatial_swap_and_
     cached = env.client.post("/api/identification-results", json={"image_id": images["before_image_id"], "model_id": model_id})
     assert cached.status_code == 202, cached.text
     assert asyncio.run(worker.run_once())
+    with env.connection.cursor() as cursor:
+        cursor.execute(
+            "UPDATE images SET resolution=NULL, resolution_x=0.8, resolution_y=1.2 WHERE id=%s",
+            (images["before_image_id"],),
+        )
 
     request = {"request_id": str(uuid4()), "model_id": model_id, **images}
     for invalid, status, reason in (
@@ -196,7 +201,7 @@ def test_comparison_reuses_production_classification_and_saves_spatial_swap_and_
     assert initial_periods["after"]["task_status"] == "QUEUED"
     with env.connection.cursor() as cursor:
         cursor.execute(
-            "UPDATE images SET image_name='修改后的影像名称', resolution=2 WHERE id=%s",
+            "UPDATE images SET image_name='修改后的影像名称', resolution=2, resolution_x=2, resolution_y=2 WHERE id=%s",
             (images["before_image_id"],),
         )
     deadline = time.monotonic() + 8
@@ -210,6 +215,8 @@ def test_comparison_reuses_production_classification_and_saves_spatial_swap_and_
     time.sleep(0.3)
     still_queued = env.client.get(f"{RESULTS}/{request['request_id']}")
     assert still_queued.status_code == 202, still_queued.text
+    before_progress = still_queued.json()["data"]["periods"]["before"]["result_source"]["image"]
+    assert (before_progress["resolution_x"], before_progress["resolution_y"]) == ("0.8000", "1.2000")
     assert asyncio.run(worker.run_once())
     assert not asyncio.run(worker.run_once())
     env.user.is_admin = False
@@ -218,7 +225,8 @@ def test_comparison_reuses_production_classification_and_saves_spatial_swap_and_
     assert saved["before"]["source"]["model"]["version_id"] == model["version_id"]
     assert saved["before"]["source"]["image"]["name"] == "真实影像"
     assert saved["before"]["source"]["image"]["capture_date"] == "2025-01-01"
-    assert saved["before"]["source"]["image"]["resolution"] == "0.8000"
+    before = saved["before"]["source"]["image"]
+    assert (before["resolution"], before["resolution_x"], before["resolution_y"]) == (None, "0.8000", "1.2000")
     assert saved["after"]["source"]["image"]["capture_date"] == "2025-01-01"
     matrix = np.asarray(saved["matrix_m2"])
     assert matrix.shape == (6, 6)

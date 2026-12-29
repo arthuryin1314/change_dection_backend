@@ -2,6 +2,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import TypedDict
 
+from services.image.snapshots import normalize_image_snapshot
+
 
 class SourceReference(TypedDict):
     id: int
@@ -16,6 +18,11 @@ class VersionedModelReference(SourceReference):
 class ResultSourceSnapshot(TypedDict):
     image: SourceReference
     model: VersionedModelReference
+
+
+def submitted_image_snapshot(image_id: int, metadata: dict) -> dict:
+    fields = ("name", "capture_date", "satellite", "resolution", "resolution_x", "resolution_y")
+    return normalize_image_snapshot({"id": image_id, **{key: metadata.get(key) for key in fields}})
 
 
 @dataclass(frozen=True)

@@ -26,8 +26,9 @@ from services.change.orchestration import schedule_change_orchestration
 from services.change.results import get_current_submission, serialize_request
 from services.image.errors import WorkflowConflictError, WorkflowInputError, WorkflowInputFileMissingError, WorkflowNotFoundError
 from services.image.inputs import PreparedInput, lock_inputs, prepare_inputs
+from services.image.snapshots import image_snapshot
 from services.identification.errors import IdentificationConflictError, IdentificationInvalidError, IdentificationNotFoundError
-from services.identification.submissions import ClassificationPreparation, image_snapshot, prepare_classifications
+from services.identification.submissions import ClassificationPreparation, prepare_classifications
 from schemas.change.versions import (
     CALCULATION_VERSION as ANALYSIS_CALCULATION_VERSION,
     GRID_POLICY_VERSION as ANALYSIS_GRID_POLICY_VERSION,

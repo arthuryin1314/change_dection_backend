@@ -16,6 +16,7 @@ from models.classification_results import ClassificationResult
 from models.inference_jobs import InferenceJob
 from models.system_models import SystemModel, SystemModelVersion
 from schemas.identification.status import SUCCEEDED
+from services.image.snapshots import normalize_image_snapshot
 from services.identification.artifacts import check_artifacts
 from services.identification.errors import IdentificationNotFoundError
 from services.inference.errors import identification_failure_detail, inference_failure_message
@@ -54,6 +55,7 @@ def _serialize_source_for_user(
     source = row.source_snapshot
     if source is None:
         return None, False
+    image_snapshot = normalize_image_snapshot(source["image"])
     model_snapshot = source["model"]
     registry_model = "version_id" in model_snapshot
     model_available = (
@@ -71,8 +73,8 @@ def _serialize_source_for_user(
                 if key not in model_snapshot:
                     model_snapshot[key] = getattr(version, key)
     else:
-        return source, model_available
-    return {"image": dict(source["image"]), "model": model_snapshot}, model_available
+        return {**source, "image": image_snapshot}, model_available
+    return {"image": image_snapshot, "model": model_snapshot}, model_available
 
 
 def _serialize_result_for_user(
