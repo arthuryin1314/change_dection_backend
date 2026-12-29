@@ -25,12 +25,13 @@ from services.image.errors import (
     IMAGE_NOT_FOUND_MESSAGE, UPLOAD_NOT_FOUND_MESSAGE,
     UploadBusyError, WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError,
 )
+from services.image.source_metadata import ImageSource, read_image_source
 from services.resource import cleanup, recovery
 from services.resource.heavy_tasks import HeavyTaskSlot, heavy_tasks
 from utils.content_hash import FileIdentity
 from utils.gis.geoserver import build_wms_url, publish_geotiff_layer
 from utils.gis.raster import (
-    InvalidRasterGeoreferenceError, MissingRasterCrsError, get_tif_bbox_wgs84, virtual_tif_from_chunks,
+    InvalidRasterGeoreferenceError, MissingRasterCrsError, virtual_tif_from_chunks,
 )
 
 
@@ -75,9 +76,9 @@ def _stream_tif_chunks(meta: dict, chunk_paths: list[Path], output: BinaryIO | N
     return content_digest.hexdigest()
 
 
-def _upload_bbox(tif_source: Path | str) -> list[float]:
+def _read_upload_tif(tif_source: Path | str) -> ImageSource:
     try:
-        return get_tif_bbox_wgs84(tif_source)
+        return read_image_source(tif_source)
     except MissingRasterCrsError as exc:
         raise WorkflowInputError("影像缺少坐标系，请补齐坐标系后重新导出 GeoTIFF 上传", field="imageFile") from exc
     except InvalidRasterGeoreferenceError as exc:
@@ -90,7 +91,7 @@ def _upload_bbox(tif_source: Path | str) -> list[float]:
         raise WorkflowInputError("影像文件无法打开，请重新导出 GeoTIFF 后上传", field="imageFile") from exc
 
 
-def _merge_tif(meta: dict, chunk_paths: list[Path]) -> tuple[Path, list[float], content.VerifiedContent]:
+def _merge_tif(meta: dict, chunk_paths: list[Path]) -> tuple[Path, ImageSource, content.VerifiedContent]:
     final_path = storage.IMAGE_DIR / f"{uuid4().hex}_{_safe_name(meta['file_name'], 'imageFile')}"
     temp_path = final_path.with_suffix(final_path.suffix + ".tmp")
     final_path.parent.mkdir(parents=True, exist_ok=True)
@@ -101,7 +102,7 @@ def _merge_tif(meta: dict, chunk_paths: list[Path]) -> tuple[Path, list[float], 
         identity = FileIdentity.from_stat(final_path.stat())
         return (
             final_path,
-            _upload_bbox(final_path),
+            _read_upload_tif(final_path),
             content.capture_content(final_path, content_sha256, identity),
         )
     except Exception:
@@ -113,7 +114,7 @@ def _validate_upload_without_writing(meta: dict, chunk_paths: list[Path]) -> Non
     _safe_name(meta["file_name"], "imageFile")
     _stream_tif_chunks(meta, chunk_paths)
     with virtual_tif_from_chunks(chunk_paths) as tif_source:
-        _upload_bbox(tif_source)
+        _read_upload_tif(tif_source)
 
 
 def _version_layer_name(image_id: int) -> str:
@@ -167,7 +168,7 @@ async def _create_image(
                 # Keep upload errors ahead of the date error without writing any assets.
                 await slot.run_sync(_validate_upload_without_writing, meta, chunk_paths)
                 raise
-            tif_path, bbox, verified = await slot.run_sync(_merge_tif, meta, chunk_paths)
+            tif_path, image_source, verified = await slot.run_sync(_merge_tif, meta, chunk_paths)
             image = await crud_images.create_image(
                 db=db,
                 user_id=user_id,
@@ -178,8 +179,8 @@ async def _create_image(
                 image_type=image_type or None,
                 region_code=region_code or None,
                 img_path=str(tif_path),
-                bbox=bbox,
-                content_fields=verified.fields(),
+                bbox=image_source.bbox,
+                content_fields={**verified.fields(), "source_metadata": image_source.source_metadata},
             )
             layer_name = _version_layer_name(image.id)
             wms_url = await publish_geotiff_layer(tif_path, layer_name)
@@ -289,11 +290,12 @@ async def _edit_image(
             if upload_id and meta:
                 assert slot is not None
                 chunk_paths = upload_sessions.require_uploaded_chunks(upload_id, meta["total_chunks"])
-                tif_path, bbox, verified = await slot.run_sync(_merge_tif, meta, chunk_paths)
+                tif_path, image_source, verified = await slot.run_sync(_merge_tif, meta, chunk_paths)
                 updates.update(
                     img_path=str(tif_path),
-                    bbox=bbox,
+                    bbox=image_source.bbox,
                     legacy_layer_name=None,
+                    source_metadata=image_source.source_metadata,
                     **verified.fields(),
                 )
             if updates:

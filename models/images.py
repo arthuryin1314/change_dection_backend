@@ -31,4 +31,5 @@ class Image(Base):
     content_file_identity: Mapped[dict[str, int] | None] = mapped_column(JSON, nullable=True)
     content_mask_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
     content_mask_identity: Mapped[dict[str, int] | None] = mapped_column(JSON, nullable=True)
+    source_metadata: Mapped[dict[str, str | float | None] | None] = mapped_column(JSON(none_as_null=True))
     upload_time   = Column(DateTime, default=datetime.now)

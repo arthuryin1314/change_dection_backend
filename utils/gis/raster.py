@@ -10,7 +10,7 @@ import rasterio
 from rasterio._err import CPLE_BaseError
 from rasterio.crs import CRS
 from rasterio.errors import CRSError, NotGeoreferencedWarning
-from rasterio.io import MemoryFile
+from rasterio.io import DatasetReader, MemoryFile
 from rasterio.transform import Affine
 from rasterio.warp import transform_bounds
 
@@ -42,25 +42,33 @@ def virtual_tif_from_chunks(chunk_paths: Sequence[Path]) -> Iterator[str]:
         yield f"/vsisparse/{configuration.name}"
 
 
+def open_internal_geotiff(tif_path: Path | str) -> DatasetReader:
+    return rasterio.open(str(tif_path), driver="GTiff", GEOREF_SOURCES="INTERNAL")
+
+
 def get_tif_bbox_wgs84(tif_path: Path | str) -> list[float]:
-    """用 rasterio 读取 GeoTIFF 空间范围，返回 WGS84 的 [minLon, minLat, maxLon, maxLat]。"""
-    with rasterio.open(str(tif_path), driver="GTiff", GEOREF_SOURCES="INTERNAL") as dataset:
-        crs = dataset.crs
-        if crs is None:
-            raise MissingRasterCrsError(f"TIF 文件缺少坐标系信息: {tif_path}")
-        transform = dataset.transform
-        if transform == Affine.identity():
-            # GDAL falls back to identity when no affine grid is stored. RPCs and GCPs can mask the warning.
-            with _identity_transform_read_lock:
-                with warnings.catch_warnings(
-                    record=True, action="always", category=NotGeoreferencedWarning,
-                ) as notes:
-                    dataset.read_transform()
-            if dataset.rpcs is not None or dataset.gcps[0] or any(
-                note.filename == __file__ and isinstance(note.message, NotGeoreferencedWarning) for note in notes
-            ):
-                raise InvalidRasterGeoreferenceError("影像缺少像素定位信息")
-        bounds = dataset.bounds
+    with open_internal_geotiff(tif_path) as dataset:
+        return get_raster_bbox_wgs84(dataset)
+
+
+def get_raster_bbox_wgs84(dataset: DatasetReader) -> list[float]:
+    """核对空间信息并返回 WGS84 的 [minLon, minLat, maxLon, maxLat]。"""
+    crs = dataset.crs
+    if crs is None:
+        raise MissingRasterCrsError(f"TIF 文件缺少坐标系信息: {dataset.name}")
+    transform = dataset.transform
+    if transform == Affine.identity():
+        # GDAL falls back to identity when no affine grid is stored. RPCs and GCPs can mask the warning.
+        with _identity_transform_read_lock:
+            with warnings.catch_warnings(
+                record=True, action="always", category=NotGeoreferencedWarning,
+            ) as notes:
+                dataset.read_transform()
+        if dataset.rpcs is not None or dataset.gcps[0] or any(
+            note.filename == __file__ and isinstance(note.message, NotGeoreferencedWarning) for note in notes
+        ):
+            raise InvalidRasterGeoreferenceError("影像缺少像素定位信息")
+    bounds = dataset.bounds
     determinant = transform.determinant
     if determinant == 0 or not isfinite(determinant) or not all(map(isfinite, transform)):
         raise InvalidRasterGeoreferenceError("影像的像素定位变换无效")

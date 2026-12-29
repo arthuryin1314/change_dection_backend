@@ -58,3 +58,37 @@ def test_image_metadata_migration_preserves_legacy_reads_and_refuses_lossy_rollb
         cursor.execute(downgrade)
         cursor.execute("SELECT resolution, to_jsonb(images) ? 'resolution_x' FROM images ORDER BY id")
         assert cursor.fetchall() == [(Decimal("0.8"), False), (None, False)]
+
+
+def test_source_metadata_migration_leaves_existing_images_unknown():
+    migrations = Path(__file__).resolve().parents[2] / "migrations"
+    migration = "033_image_source_metadata.sql"
+    upgrade = (migrations / migration).read_text(encoding="utf-8")
+    downgrade = (migrations / "rollback" / migration).read_text(encoding="utf-8")
+    database_url = os.environ["DATABASE_URL"].replace("postgresql+asyncpg://", "postgresql://", 1)
+    with closing(psycopg2.connect(database_url)) as connection, connection.cursor() as cursor:
+        connection.autocommit = True
+        cursor.execute("""
+            CREATE TEMP TABLE images (id INTEGER PRIMARY KEY, resolution_x NUMERIC, resolution_y NUMERIC);
+            INSERT INTO images VALUES (1, 0.8, 1.2);
+        """)
+        cursor.execute(upgrade)
+        cursor.execute("SELECT resolution_x, resolution_y, source_metadata IS NULL FROM images")
+        assert cursor.fetchone() == (Decimal("0.8"), Decimal("1.2"), True)
+
+        cursor.execute("""
+            INSERT INTO images VALUES (2, 2.1, 3.2, '{"resolution_x":2.1234567,"resolution_y":3.2345678}');
+        """)
+        cursor.execute(upgrade)
+        cursor.execute("SELECT source_metadata FROM images WHERE id = 2")
+        assert cursor.fetchone() == ({"resolution_x": 2.1234567, "resolution_y": 3.2345678},)
+
+        cursor.execute(downgrade)
+        cursor.execute("SELECT to_jsonb(images) ? 'source_metadata' FROM images WHERE id = 2")
+        assert cursor.fetchone() == (False,)
+        cursor.execute(upgrade)
+        cursor.execute("SELECT id, resolution_x, resolution_y, source_metadata IS NULL FROM images ORDER BY id")
+        assert cursor.fetchall() == [
+            (1, Decimal("0.8"), Decimal("1.2"), True),
+            (2, Decimal("2.1"), Decimal("3.2"), True),
+        ]

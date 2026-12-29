@@ -27,6 +27,7 @@ from crud.image import records as crud_images
 from router.image import routes as images
 from services.image import lifecycle as workflow
 from services.image.content import VerifiedContent
+from services.image.source_metadata import ImageSource
 from services.image import storage, upload_sessions
 from services.resource import cleanup
 from services.resource.heavy_tasks import heavy_tasks
@@ -41,6 +42,7 @@ pytestmark = pytest.mark.http
 
 
 NEW_CONTENT_HASH = VerifiedContent("b" * 64, FileIdentity(1, 2, 3, 10, 456), None, None)
+SOURCE_READINGS = ImageSource([1, 2, 3, 4], {})
 
 
 async def _override_db():
@@ -1017,7 +1019,7 @@ def test_merge_tif_calculates_sha256_while_joining_chunks():
         with (
             patch.object(upload_sessions, "TMP_UPLOAD_DIR", temp_root),
             patch.object(storage, "IMAGE_DIR", image_dir),
-            patch.object(workflow, "get_tif_bbox_wgs84", return_value=[1, 2, 3, 4]),
+            patch.object(workflow, "read_image_source", return_value=SOURCE_READINGS),
         ):
             session = upload_sessions.begin_upload_session(
                 7,
@@ -1034,10 +1036,10 @@ def test_merge_tif_calculates_sha256_while_joining_chunks():
             meta = upload_sessions.load_session(upload_id)
 
             chunk_paths = upload_sessions.require_uploaded_chunks(upload_id, meta["total_chunks"])
-            path, bbox, content_hash = workflow._merge_tif(meta, chunk_paths)
+            path, image_source, content_hash = workflow._merge_tif(meta, chunk_paths)
 
         assert path.read_bytes() == payload
-        assert bbox == [1, 2, 3, 4]
+        assert image_source.bbox == [1, 2, 3, 4]
         assert content_hash.sha256 == hashlib.sha256(payload).hexdigest()
         assert content_hash.raster_identity.size == len(payload)
         assert content_hash.raster_identity.mtime_ns == path.stat().st_mtime_ns
@@ -1253,7 +1255,7 @@ def test_edit_persists_old_resource_cleanup_before_commit(image_replacement_file
             patch.object(
                 workflow,
                 "_merge_tif",
-                return_value=(new_tif, [1, 2, 3, 4], NEW_CONTENT_HASH),
+                return_value=(new_tif, SOURCE_READINGS, NEW_CONTENT_HASH),
             ),
             patch.object(workflow, "publish_geotiff_layer", new=AsyncMock(return_value="new-wms")),
             patch.object(cleanup, "delete_geotiff_layer", new=AsyncMock()) as delete_layer,
@@ -1310,7 +1312,7 @@ def test_create_does_not_compensate_resources_after_commit_succeeds():
         image = _image()
         with (
             patch.object(workflow, "_merge_tif", return_value=(
-                workflow.storage.IMAGE_DIR / "new.tif", [1, 2, 3, 4], NEW_CONTENT_HASH,
+                workflow.storage.IMAGE_DIR / "new.tif", SOURCE_READINGS, NEW_CONTENT_HASH,
             )),
             patch.object(crud_images, "create_image", new=AsyncMock(return_value=image)),
             patch.object(crud_images, "update_image_fields", new=AsyncMock()),

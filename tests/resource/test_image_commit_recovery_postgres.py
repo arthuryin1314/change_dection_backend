@@ -9,7 +9,10 @@ from decimal import Decimal
 from io import BytesIO
 from pathlib import Path
 
+import numpy as np
 import pytest
+import rasterio
+from rasterio.transform import Affine, from_origin
 from sqlalchemy import select
 
 from crud.image import records as crud_images
@@ -18,10 +21,12 @@ from models.users import User
 from services.image import lifecycle
 from services.image import storage, upload_sessions
 from services.image.errors import WorkflowConflictError
+from services.image.source_metadata import ImageSource
 from services.resource import cleanup, recovery
 from tests.support.accounts import VERIFIED_PHONE, authorization, login
 from tests.support.boundaries import add_legacy_attachment, create_legacy_attachments, legacy_attachments_for
 from tests.support.postgres import POSTGRES_MARKS
+from tests.support.rasters import write_raster
 
 
 pytestmark = POSTGRES_MARKS
@@ -35,7 +40,7 @@ def legacy_account_database(account_database):
 
 
 @pytest.fixture
-def image_storage(monkeypatch, tmp_path):
+def real_image_storage(monkeypatch, tmp_path):
     images = tmp_path / "images"
     boundaries = tmp_path / "boundaries"
     journals = tmp_path / "operations"
@@ -56,8 +61,13 @@ def image_storage(monkeypatch, tmp_path):
 
     monkeypatch.setattr(cleanup, "delete_geotiff_layer", delete_layer)
     monkeypatch.setattr(lifecycle, "publish_geotiff_layer", publish_layer)
-    monkeypatch.setattr(lifecycle, "get_tif_bbox_wgs84", lambda path: [1, 2, 3, 4])
     return images, boundaries, journals, layers
+
+
+@pytest.fixture
+def image_storage(monkeypatch, real_image_storage):
+    monkeypatch.setattr(lifecycle, "read_image_source", lambda path: ImageSource([1, 2, 3, 4], {}))
+    return real_image_storage
 
 
 async def _owner(sessions):
@@ -282,6 +292,72 @@ def test_optional_metadata_can_be_empty_and_same_bytes_replacement_changes_versi
     catalog = client.get("/api/images", headers=headers).json()["data"]["items"]
     selection = next(record for record in catalog if record["id"] == original["id"])
     assert selection["content_version"] == replacement["content_version"]
+
+
+def test_original_tiff_readings_follow_the_file_and_confirmed_metadata_remains_editable(
+    account_database, real_image_storage, tmp_path,
+):
+    client, _, _, sessions = account_database
+    user = login(client, VERIFIED_PHONE)
+    headers = authorization(user)
+    user_id = user["userInfo"]["id"]
+    pixels = np.zeros((1, 2, 3), dtype=np.uint8)
+    source = write_raster(
+        tmp_path / "projected.tif", pixels, crs="EPSG:32651",
+        transform=Affine(0, -1.23456789, 500000, 0.8123456, 0, 3200000),
+    )
+    with rasterio.open(source, "r+") as dataset:
+        dataset.update_tags(ACQUISITION_DATETIME="2025-06-15T09:30:00+08:00", TIFFTAG_DATETIME="2026:02:03 10:20:30")
+    upload_id = asyncio.run(_upload(user_id, source.read_bytes()))
+    created = client.post("/api/images", headers=headers, files={
+        "uploadId": (None, upload_id), "imageName": (None, "原影像"), "captureDate": (None, "2025-06-18"),
+        "resolutionX": (None, "0.8"), "resolutionY": (None, "1.2"),
+    })
+    assert created.status_code == 200, created.text
+    original = created.json()["data"]
+    assert (original["resolution_x"], original["resolution_y"], original["capture_date"]) == ("0.8", "1.2", "2025-06-18")
+
+    async def source_readings():
+        async with sessions() as db:
+            image = await crud_images.get_image_by_id(db, original["id"], user_id)
+            return image.source_metadata
+
+    projected = {
+        "resolution_x": 0.8123456, "resolution_y": 1.23456789, "resolution_unit": "metre",
+        "resolution_meters_per_unit": 1.0, "resolution_source": "geotiff_affine",
+        "capture_date": "2025-06-15", "capture_date_source": "ACQUISITION_DATETIME",
+    }
+    assert asyncio.run(source_readings()) == projected
+
+    endpoint = f"/api/images/{original['id']}"
+    edited = client.put(endpoint, headers=headers, files={
+        "captureDate": (None, "2025-06-19"), "resolutionX": (None, "1.3"), "resolutionY": (None, "2.1"),
+    })
+    assert edited.status_code == 200, edited.text
+    updated = edited.json()["data"]
+    assert (updated["resolution_x"], updated["resolution_y"], updated["capture_date"]) == ("1.3", "2.1", "2025-06-19")
+    assert updated["content_version"] == original["content_version"]
+    assert asyncio.run(source_readings()) == projected
+
+    replacement = write_raster(
+        tmp_path / "geographic.tif", pixels, crs="EPSG:4326", transform=from_origin(120, 31, 0.00001, 0.00005),
+    )
+    with rasterio.open(replacement, "r+") as dataset:
+        dataset.update_tags(TIFFTAG_DATETIME="2025:06:19 09:30:00")
+    upload_id = asyncio.run(_upload(user_id, replacement.read_bytes()))
+    replaced = client.put(endpoint, headers=headers, files={
+        "uploadId": (None, upload_id), "captureDate": (None, "2025-07-14"),
+        "resolutionX": (None, "1.0"), "resolutionY": (None, "5.6"),
+    })
+    assert replaced.status_code == 200, replaced.text
+    current = replaced.json()["data"]
+    assert (current["resolution_x"], current["resolution_y"], current["capture_date"]) == ("1.0", "5.6", "2025-07-14")
+    assert current["content_version"] != original["content_version"]
+    assert asyncio.run(source_readings()) == {
+        "resolution_x": 0.00001, "resolution_y": 0.00005, "resolution_unit": "degree",
+        "resolution_meters_per_unit": None, "resolution_source": "geotiff_affine",
+        "capture_date": None, "capture_date_source": None,
+    }
 
 
 def test_create_with_lost_commit_confirmation_preserves_current_assets(
@@ -765,7 +841,7 @@ def test_failed_tiff_write_retries_files_that_cannot_be_removed_immediately(
 
         with monkeypatch.context() as fault:
             fault.setattr(os, "unlink", occupied)
-            fault.setattr(lifecycle, "get_tif_bbox_wgs84", unreadable_tiff)
+            fault.setattr(lifecycle, "read_image_source", unreadable_tiff)
             async with sessions() as db:
                 with pytest.raises(OSError, match="cannot read TIFF bounds"):
                     await lifecycle.create_image(
