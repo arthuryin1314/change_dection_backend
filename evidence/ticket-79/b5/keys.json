@@ -1,0 +1,78 @@
+{
+  "browser": "159.0.8154.113",
+  "errors": [],
+  "staleIgnored": true,
+  "keyboardSelected": "429004",
+  "newDivision": {
+    "id": 8,
+    "image_name": "B5键盘选区",
+    "satellite": null,
+    "image_type": null,
+    "region_code": "429004",
+    "region_name": "湖北省仙桃市",
+    "content_version": "86747d8716fb44a5bd01be589972d374"
+  },
+  "replace": {
+    "id": 8,
+    "image_name": "replacement",
+    "satellite": null,
+    "image_type": null,
+    "region_code": "429004",
+    "region_name": "湖北省仙桃市",
+    "content_version": "d7b1eea4b1e74b8b83d6e03afe894e2d"
+  },
+  "numericProject": {
+    "id": 5,
+    "image_name": "A1-u003-before",
+    "satellite": "A1 synthetic",
+    "image_type": "RGB",
+    "region_code": "429004",
+    "region_name": null,
+    "content_version": "0b11e6f84aca4ea2843239d8a518f8d5"
+  },
+  "duplicateValues": [
+    {
+      "value": "429004",
+      "label": "429004",
+      "source": "personal",
+      "version": null,
+      "provider": null,
+      "updated_at": null
+    },
+    {
+      "value": "429004",
+      "label": "湖北省仙桃市",
+      "source": "personal",
+      "version": "2099-12-31",
+      "provider": "B5 隔离验收副本",
+      "updated_at": "2099-12-31"
+    }
+  ],
+  "sameCodeSwitched": {
+    "id": 8,
+    "image_name": "replacement",
+    "satellite": null,
+    "image_type": null,
+    "region_code": "429004",
+    "region_name": null,
+    "content_version": "d7b1eea4b1e74b8b83d6e03afe894e2d"
+  },
+  "changedMind": {
+    "id": 8,
+    "image_name": "replacement",
+    "satellite": null,
+    "image_type": null,
+    "region_code": "429004",
+    "region_name": null,
+    "content_version": "d7b1eea4b1e74b8b83d6e03afe894e2d"
+  },
+  "clearButton": {
+    "id": 8,
+    "image_name": "replacement",
+    "satellite": null,
+    "image_type": null,
+    "region_code": null,
+    "region_name": null,
+    "content_version": "d7b1eea4b1e74b8b83d6e03afe894e2d"
+  }
+}

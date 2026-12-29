@@ -1,0 +1,345 @@
+{
+  "browser": "159.0.8154.113",
+  "errors": [],
+  "anonymous": 401,
+  "official": {
+    "110112": {
+      "value": "110112",
+      "label": "北京市通州区",
+      "source": "division",
+      "version": "2025-12-31",
+      "provider": "民政部中国·国家地名信息库",
+      "updated_at": "2026-12-29"
+    },
+    "320000": {
+      "value": "320000",
+      "label": "江苏省",
+      "source": "division",
+      "version": "2025-12-31",
+      "provider": "民政部中国·国家地名信息库",
+      "updated_at": "2026-12-29"
+    },
+    "320600": {
+      "value": "320600",
+      "label": "江苏省南通市",
+      "source": "division",
+      "version": "2025-12-31",
+      "provider": "民政部中国·国家地名信息库",
+      "updated_at": "2026-12-29"
+    },
+    "320612": {
+      "value": "320612",
+      "label": "江苏省南通市通州区",
+      "source": "division",
+      "version": "2025-12-31",
+      "provider": "民政部中国·国家地名信息库",
+      "updated_at": "2026-12-29"
+    },
+    "429004": {
+      "value": "429004",
+      "label": "湖北省仙桃市",
+      "source": "division",
+      "version": "2025-12-31",
+      "provider": "民政部中国·国家地名信息库",
+      "updated_at": "2026-12-29"
+    }
+  },
+  "queryRecovery": {
+    "retained": true,
+    "initial": [
+      {
+        "value": "高分一号",
+        "label": "高分一号",
+        "source": "builtin",
+        "version": null,
+        "provider": null,
+        "updated_at": null
+      },
+      {
+        "value": "高分二号",
+        "label": "高分二号",
+        "source": "builtin",
+        "version": null,
+        "provider": null,
+        "updated_at": null
+      }
+    ],
+    "initialType": [
+      {
+        "value": "多光谱",
+        "label": "多光谱",
+        "source": "builtin",
+        "version": null,
+        "provider": null,
+        "updated_at": null
+      }
+    ]
+  },
+  "cancelled": true,
+  "failed": {
+    "http": 422,
+    "personal": 0
+  },
+  "recovered": {
+    "id": 7,
+    "image_name": "B5-个人",
+    "satellite": "B5-卫星甲",
+    "image_type": "B5-多光谱甲",
+    "region_code": "NT-001",
+    "region_name": null,
+    "content_version": "590d5437f8374a8a9dafffb4f6d3af3a"
+  },
+  "repeat": {
+    "id": 7,
+    "image_name": "B5-个人",
+    "satellite": "B5-卫星甲",
+    "image_type": "B5-多光谱甲",
+    "region_code": "NT-001",
+    "region_name": null,
+    "content_version": "590d5437f8374a8a9dafffb4f6d3af3a"
+  },
+  "edge": {
+    "version": "159.0.4402.78",
+    "matches": [
+      {
+        "value": "B5-卫星甲",
+        "label": "B5-卫星甲",
+        "source": "personal",
+        "version": null,
+        "provider": null,
+        "updated_at": null
+      },
+      {
+        "value": "B5-多光谱甲",
+        "label": "B5-多光谱甲",
+        "source": "personal",
+        "version": null,
+        "provider": null,
+        "updated_at": null
+      },
+      {
+        "value": "NT-001",
+        "label": "NT-001",
+        "source": "personal",
+        "version": null,
+        "provider": null,
+        "updated_at": null
+      }
+    ]
+  },
+  "officialSaved": {
+    "id": 1,
+    "image_name": "A1-u001-before",
+    "satellite": "A1 synthetic",
+    "image_type": "RGB",
+    "region_code": "320612",
+    "region_name": "江苏省南通市通州区",
+    "content_version": "97066d64b9f244a6b93956a94e93e336"
+  },
+  "oldPDF": "77fe1fbdf1cee845212e4ee2d9bed4e085159a50c5c3fffca219001488a51512",
+  "auditBefore": {
+    "counts": [
+      [
+        "2025-12-31",
+        1,
+        34
+      ],
+      [
+        "2025-12-31",
+        2,
+        333
+      ],
+      [
+        "2025-12-31",
+        3,
+        2845
+      ]
+    ],
+    "preferences": [
+      [
+        "imageType",
+        "B5-多光谱甲",
+        false,
+        1
+      ],
+      [
+        "imageType",
+        "RGB",
+        false,
+        1
+      ],
+      [
+        "regionCode",
+        "320612",
+        true,
+        1
+      ],
+      [
+        "regionCode",
+        "NT-001",
+        false,
+        1
+      ],
+      [
+        "satellite",
+        "A1 synthetic",
+        false,
+        1
+      ],
+      [
+        "satellite",
+        "B5-卫星甲",
+        false,
+        1
+      ]
+    ],
+    "stored": [
+      [
+        "A1-u001-before",
+        "320612",
+        "江苏省南通市通州区",
+        "97066d64b9f244a6b93956a94e93e336"
+      ],
+      [
+        "B5-个人",
+        "NT-001",
+        null,
+        "590d5437f8374a8a9dafffb4f6d3af3a"
+      ]
+    ],
+    "customInPublic": false
+  },
+  "auditAfter": {
+    "counts": [
+      [
+        "2025-12-31",
+        1,
+        34
+      ],
+      [
+        "2025-12-31",
+        2,
+        333
+      ],
+      [
+        "2025-12-31",
+        3,
+        2845
+      ],
+      [
+        "2099-12-31",
+        1,
+        34
+      ],
+      [
+        "2099-12-31",
+        2,
+        333
+      ],
+      [
+        "2099-12-31",
+        3,
+        2845
+      ]
+    ],
+    "preferences": [
+      [
+        "imageType",
+        "B5-多光谱甲",
+        false,
+        1
+      ],
+      [
+        "imageType",
+        "RGB",
+        false,
+        1
+      ],
+      [
+        "regionCode",
+        "320612",
+        true,
+        1
+      ],
+      [
+        "regionCode",
+        "NT-001",
+        false,
+        1
+      ],
+      [
+        "satellite",
+        "A1 synthetic",
+        false,
+        1
+      ],
+      [
+        "satellite",
+        "B5-卫星甲",
+        false,
+        1
+      ]
+    ],
+    "stored": [
+      [
+        "A1-u001-before",
+        "320612",
+        "江苏省南通市通州区",
+        "97066d64b9f244a6b93956a94e93e336"
+      ],
+      [
+        "B5-个人",
+        "NT-001",
+        null,
+        "590d5437f8374a8a9dafffb4f6d3af3a"
+      ]
+    ],
+    "customInPublic": false
+  },
+  "newCandidates": [
+    {
+      "value": "320612",
+      "label": "江苏省南通市验收新区",
+      "source": "personal",
+      "version": "2099-12-31",
+      "provider": "B5 隔离验收副本",
+      "updated_at": "2099-12-31"
+    }
+  ],
+  "newPDF": "ee8c844eef5bc9e15340262b952196e481beacb4cb3c04fd832c09aa88c80a37",
+  "report": {
+    "chars": 1090,
+    "sha256": "4107c0be6a5d4ca9f18baf8a63e303ddefe58920f8711b538e31706b777647ad",
+    "matched": true
+  },
+  "editedUnrelated": {
+    "id": 1,
+    "image_name": "A1-u001-before",
+    "satellite": "B5-更新卫星",
+    "image_type": "RGB",
+    "region_code": "320612",
+    "region_name": "江苏省南通市通州区",
+    "content_version": "97066d64b9f244a6b93956a94e93e336"
+  },
+  "cleared": {
+    "id": 7,
+    "image_name": "B5-个人",
+    "satellite": null,
+    "image_type": null,
+    "region_code": null,
+    "region_name": null,
+    "content_version": "590d5437f8374a8a9dafffb4f6d3af3a"
+  },
+  "isolation": [
+    {
+      "role": "乙",
+      "privateValues": 0,
+      "ownerImage": false
+    },
+    {
+      "role": "管理员",
+      "privateValues": 0,
+      "ownerImage": false
+    }
+  ]
+}
