@@ -5,16 +5,10 @@ ALTER TABLE images
     ADD COLUMN IF NOT EXISTS content_sha256_size BIGINT,
     ADD COLUMN IF NOT EXISTS content_sha256_mtime_ns BIGINT;
 
-ALTER TABLE model_library
-    ADD COLUMN IF NOT EXISTS weight_content_sha256 VARCHAR(64),
-    ADD COLUMN IF NOT EXISTS weight_content_sha256_size BIGINT,
-    ADD COLUMN IF NOT EXISTS weight_content_sha256_mtime_ns BIGINT;
-
 CREATE TABLE IF NOT EXISTS classification_results (
     id VARCHAR(32) PRIMARY KEY,
     user_id BIGINT NOT NULL REFERENCES user_info(id) ON DELETE CASCADE,
     source_image_id INTEGER REFERENCES images(id) ON DELETE SET NULL,
-    source_model_id INTEGER REFERENCES model_library(id) ON DELETE SET NULL,
     identity_sha256 VARCHAR(64) NOT NULL,
     image_content_sha256 VARCHAR(64) NOT NULL,
     weight_content_sha256 VARCHAR(64) NOT NULL,
@@ -44,6 +38,16 @@ CREATE TABLE IF NOT EXISTS classification_results (
 );
 
 DO $$ BEGIN
+    -- The old model catalog is present only when upgrading a legacy schema.
+    IF to_regclass(format('%I.model_library', current_schema())) IS NOT NULL THEN
+        ALTER TABLE model_library
+            ADD COLUMN IF NOT EXISTS weight_content_sha256 VARCHAR(64),
+            ADD COLUMN IF NOT EXISTS weight_content_sha256_size BIGINT,
+            ADD COLUMN IF NOT EXISTS weight_content_sha256_mtime_ns BIGINT;
+        ALTER TABLE classification_results
+            ADD COLUMN IF NOT EXISTS source_model_id INTEGER REFERENCES model_library(id) ON DELETE SET NULL;
+    END IF;
+
     IF NOT EXISTS (
         SELECT 1 FROM pg_attribute WHERE attrelid = 'classification_results'::regclass
             AND attname = 'inference_job_id' AND NOT attisdropped

@@ -6,7 +6,6 @@ CREATE TABLE IF NOT EXISTS change_results (
     user_id BIGINT NOT NULL REFERENCES user_info(id) ON DELETE CASCADE,
     before_image_id INTEGER REFERENCES images(id) ON DELETE SET NULL,
     after_image_id INTEGER REFERENCES images(id) ON DELETE SET NULL,
-    source_model_id INTEGER REFERENCES model_library(id) ON DELETE SET NULL,
     before_result_id VARCHAR(32) REFERENCES classification_results(id) ON DELETE SET NULL,
     after_result_id VARCHAR(32) REFERENCES classification_results(id) ON DELETE SET NULL,
     before_identity_sha256 VARCHAR(64) NOT NULL,
@@ -36,6 +35,13 @@ CREATE TABLE IF NOT EXISTS change_results (
     CONSTRAINT uq_change_results_user_request UNIQUE (user_id, request_id),
     CONSTRAINT ck_change_results_status CHECK (status IN ('PROCESSING', 'SUCCEEDED', 'FAILED'))
 );
+
+DO $$ BEGIN
+    IF to_regclass(format('%I.model_library', current_schema())) IS NOT NULL THEN
+        ALTER TABLE change_results
+            ADD COLUMN IF NOT EXISTS source_model_id INTEGER REFERENCES model_library(id) ON DELETE SET NULL;
+    END IF;
+END $$;
 
 CREATE INDEX IF NOT EXISTS ix_change_results_user_status
     ON change_results (user_id, status);

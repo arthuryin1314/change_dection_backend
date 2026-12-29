@@ -54,11 +54,7 @@ BEGIN
     END IF;
 END $$;
 
--- Detach references explicitly before clearing legacy models. Keep result
--- rows, frozen names/hashes, masks, areas and change snapshots intact.
--- Do not use TRUNCATE CASCADE: it would delete the result tables as well.
-UPDATE classification_results SET source_model_id = NULL WHERE source_model_id IS NOT NULL;
-UPDATE change_results SET source_model_id = NULL WHERE source_model_id IS NOT NULL;
-DELETE FROM model_library;
+-- Keep any surviving legacy data when replaying the migration series.
+-- Migration 029 retires the old schema only after confirming it is empty.
 
 COMMIT;

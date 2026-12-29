@@ -9,6 +9,7 @@ ALTER TABLE change_results
     ADD COLUMN IF NOT EXISTS submitted_inputs JSON,
     ADD COLUMN IF NOT EXISTS frozen_inputs JSON;
 
+-- Read the old model ID when the column exists, including on pre-catalog upgrades.
 UPDATE change_results
 SET phase = COALESCE(
         phase,
@@ -22,9 +23,10 @@ SET phase = COALESCE(
         json_build_object(
             'before_image_id', before_image_id,
             'after_image_id', after_image_id,
-            'model_id', source_model_id
+            'model_id', row_to_json(change_results)->'source_model_id'
         )
-    );
+    )
+WHERE phase IS NULL OR submitted_inputs IS NULL;
 
 ALTER TABLE change_results
     ALTER COLUMN phase SET NOT NULL,
@@ -62,19 +64,23 @@ INSERT INTO change_requests (
     created_at
 )
 SELECT
-    user_id,
-    request_id,
+    result.user_id,
+    result.request_id,
     'legacy:' || md5(
         concat_ws(
             ':',
-            COALESCE(before_image_id::text, ''),
-            COALESCE(after_image_id::text, ''),
-            COALESCE(source_model_id::text, '')
+            COALESCE(result.before_image_id::text, ''),
+            COALESCE(result.after_image_id::text, ''),
+            COALESCE(row_to_json(result)->>'source_model_id', '')
         )
     ),
-    id,
-    created_at
-FROM change_results
+    result.id,
+    result.created_at
+FROM change_results AS result
+WHERE NOT EXISTS (
+    SELECT FROM change_requests AS request
+    WHERE request.user_id = result.user_id AND request.request_id = result.request_id
+)
 ON CONFLICT (user_id, request_id) DO NOTHING;
 
 CREATE INDEX IF NOT EXISTS ix_change_requests_result

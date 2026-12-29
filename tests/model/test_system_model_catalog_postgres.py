@@ -10,15 +10,19 @@ from tests.support.postgres import POSTGRES_MARKS
 pytestmark = POSTGRES_MARKS
 
 
-def test_migration_clears_only_legacy_catalog_and_preserves_history(catalog):
+def test_catalog_migration_keeps_legacy_data_available_for_the_retirement_guard(catalog):
     connection, _, _ = catalog
     with connection.cursor() as cursor:
-        cursor.execute("SELECT count(*) FROM model_library")
-        assert cursor.fetchone() == (0,)
+        retirement = CATALOG_MIGRATION.with_name("029_retire_legacy_model_uploads.sql")
+        with pytest.raises(psycopg2.errors.RaiseException, match="model_library"):
+            cursor.execute(retirement.read_text(encoding="utf-8"))
+        cursor.execute("ROLLBACK")
+        cursor.execute("SELECT id, model_name FROM model_library")
+        assert cursor.fetchone() == (10, "旧模型")
         cursor.execute("SELECT source_model_id, source_snapshot, classes_path FROM classification_results")
-        assert cursor.fetchone() == (None, {"model": {"id": 10, "name": "历史模型名称"}}, "retained.tif")
+        assert cursor.fetchone() == (10, {"model": {"id": 10, "name": "历史模型名称"}}, "retained.tif")
         cursor.execute("SELECT source_model_id, before_snapshot, after_snapshot FROM change_results")
-        assert cursor.fetchone() == (None, {"identity_sha256": "before"}, {"identity_sha256": "after"})
+        assert cursor.fetchone() == (10, {"identity_sha256": "before"}, {"identity_sha256": "after"})
         cursor.execute("SELECT is_admin FROM user_info ORDER BY id")
         assert cursor.fetchall() == [(False,), (False,)]
         cursor.execute("SELECT count(*) FROM system_models")
