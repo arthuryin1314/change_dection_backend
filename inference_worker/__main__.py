@@ -19,7 +19,6 @@ async def serve(args):
     # Standalone workers do not import the Web application's model registry.
     from models import users as user_metadata  # noqa: F401
     from models import images as image_metadata  # noqa: F401
-    from models import ml_models as legacy_model_metadata  # noqa: F401
     from inference_worker.heartbeat import worker_heartbeat
     from inference_worker.worker import InferenceWorker
     from model_worker.config import WorkerConfig

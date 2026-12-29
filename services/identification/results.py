@@ -1,8 +1,5 @@
 import asyncio
 import math
-import os
-from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
 from pyproj import CRS
@@ -13,78 +10,19 @@ from rasterio.warp import transform_bounds
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.identification import results as crud_results
-from crud.image import records as crud_images
 from crud.inference import jobs as crud_jobs
 from crud.model import catalog as crud_catalog
-from crud.model import legacy as crud_ml_models
 from models.classification_results import ClassificationResult
 from models.inference_jobs import InferenceJob
 from models.system_models import SystemModel, SystemModelVersion
-from schemas.identification.status import FAILED, PROCESSING, SUCCEEDED
-from services.identification.artifacts import ArtifactCheck, check_artifacts
-from services.identification.errors import (
-    IdentificationInvalidError,
-    IdentificationNotFoundError,
-)
-from services.identification.identity import ResultIdentity
-from services.image.errors import IMAGE_FILE_UNAVAILABLE_MESSAGE, IMAGE_NOT_FOUND_MESSAGE
+from schemas.identification.status import SUCCEEDED
+from services.identification.artifacts import check_artifacts
+from services.identification.errors import IdentificationNotFoundError
 from services.inference.errors import identification_failure_detail, inference_failure_message
 from services.inference.progress import get_wait_reason
 from services.model.availability import assess_version
-from schemas.model.classification import inference_parameters, ordered_class_definitions
-from utils.content_hash import ContentHash, resolve_content_sha256
+from schemas.model.classification import ordered_class_definitions
 from utils.web.errors import CLASSIFICATION_AREA_ERROR_MESSAGE
-
-
-@dataclass(frozen=True)
-class ContentHashSource:
-    path: str
-    cached_sha256: str | None
-    cached_size: int | None
-    cached_mtime_ns: int | None
-
-
-@dataclass(frozen=True)
-class IdentificationResolution:
-    status: str
-    row: ClassificationResult | None = None
-    reason: str | None = None
-    artifact_check: ArtifactCheck | None = None
-
-
-def _validate_sources(image, model) -> None:
-    if not image.img_path or not os.path.isfile(image.img_path):
-        raise IdentificationInvalidError(IMAGE_FILE_UNAVAILABLE_MESSAGE)
-    suffix = Path(model.weight_file_path).suffix.lower()
-    if (
-        model.model_type != "semantic_segmentation"
-        or model.framework != "PyTorch"
-        or suffix not in {".pth", ".pt"}
-        or not os.path.isfile(model.weight_file_path)
-    ):
-        raise IdentificationInvalidError("这个模型无法用于地物识别，请换一个可用模型")
-
-
-async def _calculate_content_hashes(
-    image: ContentHashSource,
-    model: ContentHashSource,
-) -> tuple[ContentHash, ContentHash]:
-    return await asyncio.gather(
-        asyncio.to_thread(
-            resolve_content_sha256,
-            image.path,
-            cached_sha256=image.cached_sha256,
-            cached_size=image.cached_size,
-            cached_mtime_ns=image.cached_mtime_ns,
-        ),
-        asyncio.to_thread(
-            resolve_content_sha256,
-            model.path,
-            cached_sha256=model.cached_sha256,
-            cached_size=model.cached_size,
-            cached_mtime_ns=model.cached_mtime_ns,
-        ),
-    )
 
 
 def _iso(value):
@@ -114,13 +52,13 @@ def _serialize_source_for_user(
     row: ClassificationResult, is_admin: bool, model: SystemModel | None, version: SystemModelVersion | None,
 ) -> tuple[dict | None, bool]:
     source = row.source_snapshot
-    model_available = row.source_model_id is not None
     if source is None:
-        return None, model_available
+        return None, False
     model_snapshot = source["model"]
     registry_model = "version_id" in model_snapshot
-    if registry_model:
-        model_available = model is not None and assess_version(model, version, "land-cover").status == "CURRENT"
+    model_available = (
+        registry_model and model is not None and assess_version(model, version, "land-cover").status == "CURRENT"
+    )
     if not is_admin:
         model_snapshot = {
             key: value for key, value in model_snapshot.items() if key in ("id", "name", "version_id", "version")
@@ -141,9 +79,7 @@ def _serialize_result_for_user(
     row: ClassificationResult, is_admin: bool, model: SystemModel | None, version: SystemModelVersion | None,
 ) -> dict:
     source, model_available = _serialize_source_for_user(row, is_admin, model, version)
-    source_model_id = row.source_model_id
-    if source is not None and "version_id" in source["model"]:
-        source_model_id = source["model"]["id"]
+    source_model_id = source["model"]["id"] if source is not None and "version_id" in source["model"] else None
     status = row.status
     data: dict[str, Any] = {
         "result_id": row.id,
@@ -255,88 +191,6 @@ async def get_history(db: AsyncSession, result_id: str, user_id: int, is_admin: 
         else:
             if artifacts.status == "AVAILABLE":
                 data["render_grid"] = {"crs": "EPSG:3857", "bounds": list(bounds)}
-    return data
-
-
-async def resolve_identification_for_change(
-    db: AsyncSession,
-    *,
-    user_id: int,
-    image_id: int,
-    model_id: int,
-) -> IdentificationResolution:
-    image = await crud_images.get_image_by_id(db, image_id, user_id)
-    if image is None:
-        raise IdentificationNotFoundError(IMAGE_NOT_FOUND_MESSAGE)
-    model = await crud_ml_models.get_ml_model_by_id(db, model_id, user_id)
-    if model is None:
-        raise IdentificationNotFoundError("未找到所选模型，请重新选择模型")
-    _validate_sources(image, model)
-
-    image_source = ContentHashSource(
-        path=image.img_path,
-        cached_sha256=image.content_sha256,
-        cached_size=image.content_sha256_size,
-        cached_mtime_ns=image.content_sha256_mtime_ns,
-    )
-    model_source = ContentHashSource(
-        path=model.weight_file_path,
-        cached_sha256=model.weight_content_sha256,
-        cached_size=model.weight_content_sha256_size,
-        cached_mtime_ns=model.weight_content_sha256_mtime_ns,
-    )
-    source_image_id = image.id
-    source_model_id = model.id
-    await db.rollback()
-    image_hash, weight_hash = await _calculate_content_hashes(
-        image_source,
-        model_source,
-    )
-    identity = ResultIdentity(
-        user_id=user_id,
-        image_content_sha256=image_hash.sha256,
-        weight_content_sha256=weight_hash.sha256,
-        inference_parameters=inference_parameters(),
-    )
-    row = await crud_results.get_result_by_identity(db, user_id, identity.sha256(), image_id=image_id)
-    if row is None:
-        previous = await crud_results.get_latest_by_sources(
-            db,
-            user_id,
-            source_image_id,
-            source_model_id,
-        )
-        reason = "VERSION_MISMATCH" if previous is not None else "MISSING"
-        return IdentificationResolution(status="MISSING", reason=reason)
-
-    if row.status == PROCESSING:
-        return IdentificationResolution(status=PROCESSING, row=row, reason=PROCESSING)
-    if row.status == FAILED:
-        return IdentificationResolution(status=FAILED, row=row, reason=row.failure_detail)
-    artifacts = await asyncio.to_thread(check_artifacts, row)
-    status = SUCCEEDED if artifacts.status == "AVAILABLE" else "UNAVAILABLE"
-    return IdentificationResolution(status=status, row=row, artifact_check=artifacts)
-
-
-async def resolve_result(
-    db: AsyncSession,
-    *,
-    user_id: int,
-    image_id: int,
-    model_id: int,
-    is_admin: bool,
-) -> dict:
-    resolution = await resolve_identification_for_change(
-        db, user_id=user_id, image_id=image_id, model_id=model_id,
-    )
-    data: dict[str, object] = {"status": resolution.status}
-    if resolution.status == FAILED:
-        data["failure_detail"] = identification_failure_detail(resolution.reason)
-    if resolution.artifact_check is not None:
-        data["artifact_check"] = resolution.artifact_check.to_dict()
-    if resolution.row is not None and resolution.artifact_check is not None:
-        model, version = await _load_registry_source(db, resolution.row)
-        data["result"] = _serialize_result_for_user(resolution.row, is_admin, model, version)
     return data
 
 

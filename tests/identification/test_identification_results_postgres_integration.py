@@ -171,9 +171,7 @@ def test_repeat_submission_reads_missing_area_outside_the_model_lock(inference_e
     assert not asyncio.run(executor.run_once())
 
 
-def _seed_legacy_result(env, *, status):
-    weight = env.root / "legacy.pth"
-    weight.write_bytes(b"historical weight")
+def _seed_legacy_result(env, *, status, model_id=11):
     result_id = uuid4().hex
     with rasterio.open(env.source, "r+") as source:
         source.crs = "EPSG:4326"
@@ -181,7 +179,7 @@ def _seed_legacy_result(env, *, status):
     identity = ResultIdentity(
         user_id=env.user.id,
         image_content_sha256=hashlib.sha256(env.source.read_bytes()).hexdigest(),
-        weight_content_sha256=hashlib.sha256(weight.read_bytes()).hexdigest(),
+        weight_content_sha256=hashlib.sha256(b"historical weight").hexdigest(),
         inference_parameters=inference_parameters(),
     )
     with rasterio.open(env.source) as source:
@@ -189,34 +187,28 @@ def _seed_legacy_result(env, *, status):
         valid = (source.read_masks(1) > 0).astype(np.uint8)
         bounds = source.bounds
     files = write_classification_result(env.root / "results", result_id, grid, valid, valid)
+    snapshot = {
+        "image": {"id": env.image_id, "name": "计算时影像"},
+        "model": {"id": model_id, "name": "旧识别模型"},
+    }
     with env.connection.cursor() as cursor:
         cursor.execute(
             """
-            INSERT INTO model_library
-                (user_id, model_name, model_type, framework, weight_file_path, model_file_path)
-            VALUES (%s, '旧识别模型', 'semantic_segmentation', 'PyTorch', %s, %s)
-            RETURNING id
-            """,
-            (env.user.id, str(weight), str(weight.with_suffix(".py"))),
-        )
-        model_id = cursor.fetchone()[0]
-        cursor.execute(
-            """
             INSERT INTO classification_results (
-                id, user_id, source_image_id, source_model_id, status, identity_sha256,
+                id, user_id, source_image_id, source_snapshot, status, identity_sha256,
                 image_content_sha256, weight_content_sha256, inference_parameters,
                 classification_scheme_version, pipeline_version, grid_policy_version,
                 started_at, heartbeat_at, lease_expires_at, lease_owner, created_at,
                 completed_at, classes_path, valid_mask_path, crs, transform, raster_width,
                 raster_height, resolution, bounds
             ) VALUES (
-                %s, %s, %s, %s, %s, %s, %s, %s, %s::json, %s, %s, %s,
+                %s, %s, %s, %s::json, %s, %s, %s, %s, %s::json, %s, %s, %s,
                 NOW() - INTERVAL '1 day', NOW() - INTERVAL '1 day', NOW() - INTERVAL '1 day',
                 'legacy-test', NOW(), CASE WHEN %s = 'SUCCEEDED' THEN NOW() END,
                 %s, %s, %s, %s::json, %s, %s, %s::json, %s::json
             )
             """,
-            (result_id, env.user.id, env.image_id, model_id, status, identity.sha256(),
+            (result_id, env.user.id, env.image_id, json.dumps(snapshot), status, identity.sha256(),
              identity.image_content_sha256, identity.weight_content_sha256,
              json.dumps(dict(identity.inference_parameters)), identity.classification_scheme_version,
              identity.pipeline_version, identity.grid_policy_version, status,
@@ -224,7 +216,7 @@ def _seed_legacy_result(env, *, status):
              json.dumps(list(grid.transform)[:6]), grid.width, grid.height,
              json.dumps([grid.transform.a, -grid.transform.e]), json.dumps(list(bounds))),
         )
-    return result_id, model_id, weight
+    return result_id
 
 
 def test_postgres_identification_history_bounds_model_queries_per_page(inference_env):
@@ -291,19 +283,20 @@ def test_postgres_identification_history_bounds_model_queries_per_page(inference
         event.remove(engine, "before_cursor_execute", count_model_queries)
 
 
-def test_postgres_resolve_scopes_legacy_identity_and_never_creates_results(inference_env):  # noqa: F811
+def test_postgres_retired_model_history_is_owner_scoped_and_keeps_exports(inference_env):
     env = inference_env
-    result_id, model_id, weight = _seed_legacy_result(env, status="SUCCEEDED")
+    model_id = register(env)["model_id"]
+    result_id = _seed_legacy_result(env, status="SUCCEEDED", model_id=model_id)
     params = {"image_id": env.image_id, "model_id": model_id}
-    resolved = env.client.get(RESULTS + "/resolve", params=params)
-    assert resolved.status_code == 200, resolved.text
-    assert resolved.json()["data"]["status"] == "SUCCEEDED"
-    result = resolved.json()["data"]["result"]
-    assert result["result_id"] == result_id
+    assert env.client.get(RESULTS + "/resolve", params=params).status_code == 404
 
     detail = env.client.get(f"{RESULTS}/{result_id}")
     assert detail.status_code == 200, detail.text
-    assert "task_status" not in detail.json()["data"]
+    result = detail.json()["data"]
+    assert "task_status" not in result
+    assert result["source_model_id"] is None
+    assert result["model_available"] is False
+    assert result["source"]["model"] == {"id": model_id, "name": "旧识别模型"}
     history = env.client.get(f"{RESULTS}/history/{result_id}")
     assert history.status_code == 200, history.text
     assert history.json()["data"]["render_status"] == "AVAILABLE"
@@ -312,10 +305,8 @@ def test_postgres_resolve_scopes_legacy_identity_and_never_creates_results(infer
     assert areas.json()["data"]["class_area_m2"][1] > 0
     assert env.client.get(f"{RESULTS}/{result_id}/vector", params={"format": "gpkg"}).status_code == 200
 
-    weight.write_bytes(b"changed historical model contents")
-    missing = env.client.get(RESULTS + "/resolve", params=params)
-    assert missing.status_code == 200, missing.text
-    assert missing.json()["data"] == {"status": "MISSING"}
+    repair = env.client.post(RESULTS, json={**params, "repair_result_id": result_id})
+    assert repair.status_code == 409, repair.text
     assert env.client.get(f"{RESULTS}/history").json()["data"]["total"] == 1
     with env.connection.cursor() as cursor:
         cursor.execute(
@@ -323,16 +314,18 @@ def test_postgres_resolve_scopes_legacy_identity_and_never_creates_results(infer
         )
         assert cursor.fetchone() == (1, 0)
 
-    env.user.id += 1_000_000
-    assert env.client.get(RESULTS + "/resolve", params=params).status_code == 404
-    assert env.client.get(f"{RESULTS}/{result_id}").status_code == 404
-    assert env.client.get(f"{RESULTS}/history/{result_id}").status_code == 404
-    assert env.client.get(f"{RESULTS}/{result_id}/vector", params={"format": "gpkg"}).status_code == 404
+    switch_owner(env)
+    for is_admin in (False, True):
+        env.user.is_admin = is_admin
+        assert env.client.get(f"{RESULTS}/history").json()["data"]["total"] == 0
+        assert env.client.get(f"{RESULTS}/{result_id}").status_code == 404
+        assert env.client.get(f"{RESULTS}/history/{result_id}").status_code == 404
+        assert env.client.get(f"{RESULTS}/{result_id}/vector", params={"format": "gpkg"}).status_code == 404
 
 
 def test_postgres_startup_recovery_only_expires_legacy_processing_without_a_job(inference_env):  # noqa: F811
     env = inference_env
-    legacy_id, _, _ = _seed_legacy_result(env, status="PROCESSING")
+    legacy_id = _seed_legacy_result(env, status="PROCESSING")
     queued_id = submit(env, register(env))
     before_expiry = datetime.now(timezone.utc)
     expires_at = before_expiry + timedelta(minutes=1)
@@ -379,7 +372,7 @@ def test_postgres_area_scan_blocks_account_closure_without_queuing_inference(inf
 
     env = inference_env
     monkeypatch.setattr(storage, "IMAGE_DIR", env.root)
-    result_id, _, _ = _seed_legacy_result(env, status="SUCCEEDED")
+    result_id = _seed_legacy_result(env, status="SUCCEEDED")
     result = env.client.get(f"{RESULTS}/{result_id}").json()["data"]
     scan_started, resume = Event(), Event()
     summarize = raster.summarize_classification_area_m2
@@ -412,7 +405,7 @@ def test_area_scan_does_not_write_after_the_mask_is_repaired(inference_env, monk
     from services.identification import raster
 
     env = inference_env
-    result_id, _, _ = _seed_legacy_result(env, status="SUCCEEDED")
+    result_id = _seed_legacy_result(env, status="SUCCEEDED")
     route = f"{RESULTS}/{result_id}"
     result = env.client.get(route).json()["data"]
     scan_finished, resume = Event(), Event()

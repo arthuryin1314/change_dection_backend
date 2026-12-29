@@ -11,7 +11,6 @@ from schemas.identification.contracts import (
     IdentificationPage,
     IdentificationPageSize,
     IdentificationResultId,
-    IdentificationSourceId,
     IdentificationVectorFormat,
     RenderBBox,
     RenderClasses,
@@ -19,7 +18,7 @@ from schemas.identification.contracts import (
     RenderSRS,
     render_class_selection,
 )
-from schemas.identification.status import FAILED, PROCESSING, SUCCEEDED
+from schemas.identification.status import SUCCEEDED
 from services.identification import raster, results
 from services.identification.errors import IdentificationError
 from services.inference.queue import QueuedInferenceRuntime, get_inference_runtime
@@ -28,15 +27,6 @@ from utils.web.response import api_response
 
 
 router = APIRouter(prefix="/api/identification-results", tags=["identification-results"])
-
-
-_RESOLUTION_MESSAGES = {
-    "MISSING": "暂未找到匹配的识别结果，请核对所选影像和模型",
-    PROCESSING: "正在处理识别结果",
-    FAILED: "地物识别失败，请查看任务的失败原因",
-    "UNAVAILABLE": "暂时无法读取识别结果文件，请联系开发人员",
-    SUCCEEDED: "查询成功",
-}
 
 
 @router.post("")
@@ -78,22 +68,6 @@ async def get_identification_history(
     except IdentificationError as exc:
         raise_http_error(exc)
     return api_response(200, "查询成功", data)
-
-
-@router.get("/resolve")
-async def resolve_identification_result(
-    image_id: IdentificationSourceId,
-    model_id: IdentificationSourceId,
-    db: AsyncSession = Depends(get_db),
-    current_user=Depends(get_current_user),
-):
-    try:
-        data = await results.resolve_result(
-            db, user_id=current_user.id, image_id=image_id, model_id=model_id, is_admin=current_user.is_admin,
-        )
-    except IdentificationError as exc:
-        raise_http_error(exc)
-    return api_response(200, _RESOLUTION_MESSAGES[data["status"]], data)
 
 
 @router.post("/{result_id}/areas")

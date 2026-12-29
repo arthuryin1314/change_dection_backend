@@ -12,7 +12,6 @@ from sqlalchemy import select
 
 from config.db_config import AsyncSessionLocal
 from models.images import Image
-from models.ml_models import MLModel
 import models.users  # noqa: F401  # register user_info for ORM foreign keys
 from utils.content_hash import resolve_content_sha256
 
@@ -27,9 +26,8 @@ async def _hash(path, sha256, size, mtime_ns):
     )
 
 
-async def backfill() -> tuple[int, int]:
+async def backfill() -> int:
     image_count = 0
-    model_count = 0
     async with AsyncSessionLocal() as session:
         images = list((await session.scalars(select(Image))).all())
         for image in images:
@@ -46,23 +44,10 @@ async def backfill() -> tuple[int, int]:
             image.content_sha256_mtime_ns = content_hash.mtime_ns
             image_count += 1
 
-        models = list((await session.scalars(select(MLModel))).all())
-        for model in models:
-            content_hash = await _hash(
-                model.weight_file_path,
-                model.weight_content_sha256,
-                model.weight_content_sha256_size,
-                model.weight_content_sha256_mtime_ns,
-            )
-            model.weight_content_sha256 = content_hash.sha256
-            model.weight_content_sha256_size = content_hash.size
-            model.weight_content_sha256_mtime_ns = content_hash.mtime_ns
-            model_count += 1
-
         await session.commit()
-    return image_count, model_count
+    return image_count
 
 
 if __name__ == "__main__":
-    images, models = asyncio.run(backfill())
-    print(f"content hashes ready: images={images}, models={models}")
+    images = asyncio.run(backfill())
+    print(f"content hashes ready: images={images}")

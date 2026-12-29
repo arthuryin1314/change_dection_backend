@@ -48,11 +48,6 @@ class ClassificationResult(Base):
         ForeignKey("images.id", ondelete="SET NULL"),
         nullable=True,
     )
-    source_model_id = Column(
-        Integer,
-        ForeignKey("model_library.id", ondelete="SET NULL"),
-        nullable=True,
-    )
     source_snapshot: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     identity_sha256 = Column(String(64), nullable=False)
     image_content_sha256 = Column(String(64), nullable=False)

@@ -8,7 +8,6 @@ from fastapi import FastAPI
 from httpx import AsyncClient
 from config.db_config import AsyncSessionLocal, async_engine
 from models.Base import Base
-from models import ml_models as ml_model_metadata
 from models import classification_results as classification_result_metadata
 from models import change_results as change_result_metadata
 from models import inference_jobs as inference_job_metadata

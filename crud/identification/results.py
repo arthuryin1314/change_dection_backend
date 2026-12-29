@@ -34,19 +34,6 @@ async def list_owned_classification_results(
     ).order_by(ClassificationResult.id))).all()
 
 
-async def get_result_by_identity(
-    db: AsyncSession,
-    user_id: int,
-    identity_sha256: str,
-    *,
-    image_id: int | None = None,
-) -> ClassificationResult | None:
-    query = select(ClassificationResult).filter_by(user_id=user_id, identity_sha256=identity_sha256)
-    if image_id is not None:
-        query = query.filter_by(source_image_id=image_id)
-    return await db.scalar(query.order_by(ClassificationResult.created_at.desc(), ClassificationResult.id.desc()).limit(1))
-
-
 async def records_for_computation(db: AsyncSession, user_id: int, identity_sha256: str) -> list[ClassificationResult]:
     rows = await db.scalars(select(ClassificationResult).filter_by(user_id=user_id, identity_sha256=identity_sha256)
                             .order_by(ClassificationResult.created_at.desc(), ClassificationResult.id.desc())
@@ -89,25 +76,6 @@ async def get_succeeded_history_by_id(
     return await get_for_user(db, ClassificationResult, result_id, user_id)
 
 
-async def get_latest_by_sources(
-    db: AsyncSession,
-    user_id: int,
-    source_image_id: int,
-    source_model_id: int,
-) -> ClassificationResult | None:
-    result = await db.execute(
-        select(ClassificationResult)
-        .where(
-            ClassificationResult.user_id == user_id,
-            ClassificationResult.source_image_id == source_image_id,
-            ClassificationResult.source_model_id == source_model_id,
-        )
-        .order_by(ClassificationResult.created_at.desc())
-        .limit(1)
-    )
-    return result.scalar_one_or_none()
-
-
 async def lock_classification_staging(db: AsyncSession, user_id: int) -> None:
     # Keep staging in period order from overlapping history's sorted batch deletion.
     await db.execute(select(func.pg_advisory_xact_lock(
@@ -132,7 +100,7 @@ def add_result_record(
     now: datetime,
 ) -> ClassificationResult:
     row = ClassificationResult(
-        id=result_id, user_id=user_id, source_image_id=image_id, source_model_id=None,
+        id=result_id, user_id=user_id, source_image_id=image_id,
         source_snapshot=source_snapshot, identity_sha256=identity_sha256, image_content_sha256=image_content_sha256,
         weight_content_sha256=weight_content_sha256, inference_parameters=inference_parameters,
         classification_scheme_version=classification_scheme_version, pipeline_version=pipeline_version,

@@ -1,5 +1,4 @@
 import asyncio
-import hashlib
 import io
 import os
 import threading
@@ -29,14 +28,11 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from config.db_config import get_db
-from crud.model import legacy as crud_ml_models
 from crud.identification import results as crud_results
 from crud.image import records as crud_images
 from router.identification import results as identification_results
 from services.identification import raster, results, vector_export
 from schemas.identification.status import PROCESSING, SUCCEEDED
-from services.identification.identity import ResultIdentity
-from schemas.model.classification import inference_parameters
 from utils.gis.classification_result_lock import classification_raster_read_lock
 from utils.gis.classification_storage import RasterGrid, write_classification_result
 from utils.security.get_user_by_token import get_current_user
@@ -64,6 +60,19 @@ class FakeDatabase:
 
     async def rollback(self):
         self.rolled_back = True
+
+
+class ExpiringCurrentUser:
+    is_admin = True
+
+    def __init__(self, db):
+        self.db = db
+
+    @property
+    def id(self):
+        if self.db.rolled_back:
+            raise RuntimeError("current_user was accessed after rollback")
+        return 7
 
 
 @pytest.fixture(autouse=True)
@@ -174,18 +183,6 @@ def test_interrupted_classification_keeps_the_same_next_step_for_legacy_and_curr
     assert response.json()["data"]["failure_detail"] == "地物识别已中断，可以重新提交识别任务"
 
 
-class ExpiringCurrentUser:
-    is_admin = True
-    def __init__(self, db):
-        self.db = db
-
-    @property
-    def id(self):
-        if self.db.rolled_back:
-            raise RuntimeError("current_user was accessed after rollback")
-        return 7
-
-
 @pytest.mark.parametrize("file_format, media_type", [
     ("gpkg", "application/geopackage+sqlite3"), ("shp", "application/zip"),
 ])
@@ -286,32 +283,6 @@ def test_identification_vector_download_requires_own_saved_raster(tmp_path):
         assert response.json()["detail"] == "找不到生成矢量文件所需的分类图或有效区域文件。请重新进行地物识别后再导出。"
 
 
-def _sources(tmp_path):
-    weight_path = tmp_path / "fixture.pth"
-    weight_path.write_bytes(b"fake weight for source identity")
-    image = SimpleNamespace(
-        id=1,
-        user_id=7,
-        image_name="计算时影像",
-        img_path=__file__,
-        content_sha256="a" * 64,
-        content_sha256_size=os.path.getsize(__file__),
-        content_sha256_mtime_ns=os.stat(__file__).st_mtime_ns,
-    )
-    model = SimpleNamespace(
-        id=11,
-        user_id=7,
-        model_name="计算时模型",
-        model_type="semantic_segmentation",
-        framework="PyTorch",
-        weight_file_path=str(weight_path),
-        weight_content_sha256="b" * 64,
-        weight_content_sha256_size=weight_path.stat().st_size,
-        weight_content_sha256_mtime_ns=weight_path.stat().st_mtime_ns,
-    )
-    return image, model
-
-
 def _stored_result(tmp_path, *, status=SUCCEEDED, grid=None):
     grid = grid if grid is not None else RasterGrid(
         width=2,
@@ -330,7 +301,6 @@ def _stored_result(tmp_path, *, status=SUCCEEDED, grid=None):
         id="result-1",
         user_id=7,
         source_image_id=1,
-        source_model_id=11,
         source_snapshot={
             "image": {"id": 1, "name": "计算时影像"},
             "model": {"id": 11, "name": "计算时模型"},
@@ -362,65 +332,15 @@ def _stored_result(tmp_path, *, status=SUCCEEDED, grid=None):
     )
 
 
-def test_resolve_returns_complete_identity_match_without_writing_database(tmp_path):
-    client, db = _make_client()
-    image, model = _sources(tmp_path)
-    row = _stored_result(tmp_path)
-    lookup = AsyncMock(return_value=row)
+def test_retired_resolution_endpoint_is_absent():
+    client, _ = _make_client()
 
-    with patch.object(
-        crud_images,
-        "get_image_by_id",
-        new=AsyncMock(return_value=image),
-    ), patch.object(
-        crud_ml_models,
-        "get_ml_model_by_id",
-        new=AsyncMock(return_value=model),
-    ), patch.object(
-        crud_results,
-        "get_result_by_identity",
-        new=lookup,
-    ):
-        response = client.get(
-            "/api/identification-results/resolve",
-            params={"image_id": 1, "model_id": 11},
-        )
+    paths = client.get("/openapi.json").json()["paths"]
 
-    assert response.status_code == 200
-    data = response.json()["data"]
-    assert data["status"] == "SUCCEEDED"
-    assert data["result"]["result_id"] == "result-1"
-    assert data["result"]["class_area_m2"] == [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
-    assert db.flushed is False
-    assert db.committed is False
-
-
-@pytest.mark.parametrize(
-    ("other_source", "detail"), [
-        ("image", "未找到所选影像，请刷新影像列表后重新选择"),
-        ("model", "未找到所选模型，请重新选择模型"),
-    ],
-)
-def test_resolve_hides_sources_owned_by_another_user(tmp_path, other_source, detail):
-    client, db = _make_client(current_user=SimpleNamespace(id=8, is_admin=True))
-    image, model = _sources(tmp_path)
-    with patch.object(
-        crud_images,
-        "get_image_by_id",
-        new=AsyncMock(return_value=None if other_source == "image" else image),
-    ) as get_image, patch.object(
-        crud_ml_models,
-        "get_ml_model_by_id",
-        new=AsyncMock(return_value=None if other_source == "model" else model),
-    ) as get_model:
+    assert "/api/identification-results/resolve" not in paths
+    with patch.object(crud_results, "get_result_by_id", new=AsyncMock(return_value=None)):
         response = client.get("/api/identification-results/resolve", params={"image_id": 1, "model_id": 11})
-
     assert response.status_code == 404
-    assert response.json()["detail"] == detail
-    get_image.assert_awaited_once_with(db, 1, 8)
-    if other_source == "model":
-        get_model.assert_awaited_once_with(db, 11, 8)
-    assert not db.committed
 
 
 def test_history_lists_saved_results_and_reads_detail_without_writing(tmp_path):
@@ -445,7 +365,7 @@ def test_history_lists_saved_results_and_reads_detail_without_writing(tmp_path):
     assert listing.json()["data"] == {
         "items": [{
             "result_id": "result-1",
-            "model_available": True,
+            "model_available": False,
             "source": row.source_snapshot,
             "completed_at": "2026-09-06T00:00:00+00:00",
             "area_status": "SUCCEEDED",
@@ -455,44 +375,34 @@ def test_history_lists_saved_results_and_reads_detail_without_writing(tmp_path):
         "page_size": 20,
     }
     assert detail.status_code == 200
+    assert detail.json()["data"]["source_model_id"] is None
     assert detail.json()["data"]["source"] == row.source_snapshot
     assert detail.json()["data"]["render_status"] == "AVAILABLE"
     assert db.committed is False
     assert db.flushed is False
 
 
-def test_history_with_removed_model_keeps_saved_result_and_cannot_rerun(tmp_path):
-    from services.inference import queue
-    from services.identification import submissions
-    from utils.web.exception_handler import register_exception_handlers
-
-    client, db = _make_client()
-    register_exception_handlers(client.app)
+def test_retired_model_history_keeps_saved_result_and_cannot_repair(tmp_path):
+    client, db = _make_client(app_handlers=True)
     row = _stored_result(tmp_path)
-    row.source_model_id = None
-    image, _ = _sources(tmp_path)
-    image.boundary_files = []
+    image = SimpleNamespace(img_path=row.classes_path, content_sha256=row.image_content_sha256)
     with patch.object(crud_results, "list_succeeded_history", new=AsyncMock(return_value=([row], 1))), patch.object(
         crud_results, "get_succeeded_history_by_id", new=AsyncMock(return_value=row),
     ), patch.object(
         crud_images, "get_image_by_id", new=AsyncMock(return_value=image),
     ), patch.object(
-        queue, "get_user_by_id", new=AsyncMock(return_value=SimpleNamespace(id=7)),
-    ), patch.object(
-        submissions, "get_model_and_version", new=AsyncMock(return_value=(None, None)),
-    ), patch.object(
-        queue, "get_model_and_version", new=AsyncMock(return_value=(None, None)),
+        crud_results, "get_result_by_id", new=AsyncMock(return_value=row),
     ):
         listing = client.get("/api/identification-results/history").json()["data"]
         detail = client.get("/api/identification-results/history/result-1").json()["data"]
-        retry = client.post("/api/identification-results", json={"image_id": 1, "model_id": 11})
+        repair = client.post("/api/identification-results", json={"image_id": 1, "model_id": 11, "repair_result_id": row.id})
     assert listing["items"][0]["model_available"] is False
     assert detail["model_available"] is False
     assert detail["source"] == row.source_snapshot
     assert detail["class_area_m2"] == [1, 2, 3, 4, 5, 6]
     assert detail["render_status"] == "AVAILABLE"
-    assert retry.status_code == 404
-    assert retry.json()["message"] == "未找到所选模型，请重新选择模型"
+    assert repair.status_code == 409
+    assert repair.json()["message"] == "无法核实原识别使用的影像和模型版本，请核对历史资料"
     assert db.committed is False
 
 
@@ -523,69 +433,6 @@ def test_history_detail_preserves_statistics_when_saved_rasters_cannot_render(tm
     assert data["class_area_m2"] == row.class_area_m2
     assert str(path) not in response.text
     assert db.committed is False
-
-
-def test_resolve_missing_identity_does_not_write(tmp_path):
-    client, db = _make_client()
-    image, model = _sources(tmp_path)
-
-    with patch.object(
-        crud_images,
-        "get_image_by_id",
-        new=AsyncMock(return_value=image),
-    ), patch.object(
-        crud_ml_models,
-        "get_ml_model_by_id",
-        new=AsyncMock(return_value=model),
-    ), patch.object(
-        crud_results,
-        "get_result_by_identity",
-        new=AsyncMock(return_value=None),
-    ), patch.object(
-        crud_results,
-        "get_latest_by_sources",
-        new=AsyncMock(return_value=None),
-    ):
-        response = client.get(
-            "/api/identification-results/resolve",
-            params={"image_id": 1, "model_id": 11},
-        )
-
-    assert response.status_code == 200
-    assert response.json()["data"] == {"status": "MISSING"}
-    assert db.flushed is False
-    assert db.committed is False
-
-
-def test_resolve_snapshots_current_user_before_releasing_read_transaction(tmp_path):
-    db = FakeDatabase()
-    client, _ = _make_client(db, ExpiringCurrentUser(db))
-    image, model = _sources(tmp_path)
-
-    with patch.object(
-        crud_images,
-        "get_image_by_id",
-        new=AsyncMock(return_value=image),
-    ), patch.object(
-        crud_ml_models,
-        "get_ml_model_by_id",
-        new=AsyncMock(return_value=model),
-    ), patch.object(
-        crud_results,
-        "get_result_by_identity",
-        new=AsyncMock(return_value=None),
-    ), patch.object(
-        crud_results,
-        "get_latest_by_sources",
-        new=AsyncMock(return_value=None),
-    ):
-        response = client.get(
-            "/api/identification-results/resolve",
-            params={"image_id": 1, "model_id": 11},
-        )
-
-    assert response.status_code == 200
-    assert response.json()["data"] == {"status": "MISSING"}
 
 
 def test_area_request_computes_saved_grid_and_commits_complete_summary(tmp_path):
@@ -952,39 +799,6 @@ def test_render_maps_busy_file_lock_to_retryable_409(tmp_path, busy_step):
     assert response.json()["message"] == "分类图已保存，暂时无法在地图上显示。请稍后重新加载分类图，无需重新识别"
 
 
-def test_resolve_unavailable_result_does_not_invalidate_or_write(tmp_path):
-    client, db = _make_client()
-    image, model = _sources(tmp_path)
-    row = _stored_result(tmp_path)
-    Path(row.valid_mask_path).unlink()
-
-    with patch.object(
-        crud_images,
-        "get_image_by_id",
-        new=AsyncMock(return_value=image),
-    ), patch.object(
-        crud_ml_models,
-        "get_ml_model_by_id",
-        new=AsyncMock(return_value=model),
-    ), patch.object(
-        crud_results,
-        "get_result_by_identity",
-        new=AsyncMock(return_value=row),
-    ):
-        response = client.get(
-            "/api/identification-results/resolve",
-            params={"image_id": 1, "model_id": 11},
-        )
-
-    assert response.status_code == 200
-    data = response.json()["data"]
-    assert data["status"] == "UNAVAILABLE"
-    assert data["artifact_check"] == {"status": "MISSING", "missing": ["valid_mask.tif"]}
-    assert data["result"]["class_area_m2"] == row.class_area_m2
-    assert db.flushed is False
-    assert db.committed is False
-
-
 def test_area_failure_is_persisted_without_invalidating_classification(tmp_path):
     client, db = _make_client(app_handlers=True)
     row = _stored_result(tmp_path)
@@ -1092,149 +906,6 @@ def test_area_request_rejects_stale_identity_before_scanning(tmp_path):
     assert response.status_code == 409
     assert db.rolled_back is False
     summarize.assert_not_called()
-
-
-def test_resolve_recomputes_changed_source_hash_without_persisting_cache(tmp_path):
-    client, db = _make_client()
-    image, model = _sources(tmp_path)
-    changed_source = tmp_path / "changed-source.tif"
-    changed_source.write_bytes(b"changed-image-content")
-    image.img_path = str(changed_source)
-    image.content_sha256_size = 0
-    lookup = AsyncMock(return_value=None)
-
-    expected_identity = ResultIdentity(
-        user_id=7,
-        image_content_sha256=hashlib.sha256(b"changed-image-content").hexdigest(),
-        weight_content_sha256="b" * 64,
-        inference_parameters=inference_parameters(),
-    ).sha256()
-
-    with patch.object(
-        crud_images,
-        "get_image_by_id",
-        new=AsyncMock(return_value=image),
-    ), patch.object(
-        crud_ml_models,
-        "get_ml_model_by_id",
-        new=AsyncMock(return_value=model),
-    ), patch.object(
-        crud_results,
-        "get_result_by_identity",
-        new=lookup,
-    ), patch.object(
-        crud_results,
-        "get_latest_by_sources",
-        new=AsyncMock(return_value=None),
-    ):
-        response = client.get(
-            "/api/identification-results/resolve",
-            params={"image_id": 1, "model_id": 11},
-        )
-
-    assert response.status_code == 200
-    assert response.json()["data"] == {"status": "MISSING"}
-    lookup.assert_awaited_once_with(db, 7, expected_identity, image_id=1)
-    assert db.flushed is False
-    assert db.committed is False
-
-
-@pytest.mark.parametrize(
-    ("status", "failure_detail", "expected"),
-    (
-        (PROCESSING, None, {"status": PROCESSING}),
-        ("FAILED", "模型推理失败", {"status": "FAILED", "failure_detail": "系统无法正常运行模型，请联系开发人员"}),
-    ),
-)
-def test_resolve_exposes_matching_unready_status_without_writing(
-    tmp_path,
-    status,
-    failure_detail,
-    expected,
-):
-    client, db = _make_client()
-    image, model = _sources(tmp_path)
-    row = _stored_result(tmp_path, status=status)
-    row.failure_detail = failure_detail
-
-    with patch.object(
-        crud_images,
-        "get_image_by_id",
-        new=AsyncMock(return_value=image),
-    ), patch.object(
-        crud_ml_models,
-        "get_ml_model_by_id",
-        new=AsyncMock(return_value=model),
-    ), patch.object(
-        crud_results,
-        "get_result_by_identity",
-        new=AsyncMock(return_value=row),
-    ):
-        response = client.get(
-            "/api/identification-results/resolve",
-            params={"image_id": 1, "model_id": 11},
-        )
-
-    assert response.status_code == 200
-    assert response.json()["data"] == expected
-    assert db.flushed is False
-    assert db.committed is False
-
-
-def test_change_resolver_distinguishes_previous_source_version(tmp_path):
-    image, model = _sources(tmp_path)
-    db = FakeDatabase()
-    old = SimpleNamespace(id="old-version")
-
-    with patch.object(
-        crud_images,
-        "get_image_by_id",
-        new=AsyncMock(return_value=image),
-    ), patch.object(
-        crud_ml_models,
-        "get_ml_model_by_id",
-        new=AsyncMock(return_value=model),
-    ), patch.object(
-        crud_results,
-        "get_result_by_identity",
-        new=AsyncMock(return_value=None),
-    ), patch.object(
-        crud_results,
-        "get_latest_by_sources",
-        new=AsyncMock(return_value=old),
-    ):
-        resolution = asyncio.run(
-            results.resolve_identification_for_change(
-                db,
-                user_id=7,
-                image_id=1,
-                model_id=11,
-            )
-        )
-
-    assert resolution.status == "MISSING"
-    assert resolution.reason == "VERSION_MISMATCH"
-
-
-def test_resolve_reports_busy_result_without_suggesting_a_new_submission(tmp_path):
-    from services.identification.artifacts import ArtifactCheck
-
-    client, _ = _make_client(app_handlers=True)
-    row = _stored_result(tmp_path)
-    with patch.object(
-        results,
-        "resolve_identification_for_change",
-        new=AsyncMock(return_value=results.IdentificationResolution(
-            "UNAVAILABLE", row, artifact_check=ArtifactCheck("BUSY"),
-        )),
-    ):
-        response = client.get(
-            "/api/identification-results/resolve",
-            params={"image_id": 1, "model_id": 11},
-        )
-
-    assert response.status_code == 200
-    assert response.json()["data"]["artifact_check"] == {"status": "BUSY", "missing": []}
 
 
 @pytest.mark.parametrize("crs,transform", [

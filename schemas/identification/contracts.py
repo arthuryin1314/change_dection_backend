@@ -64,7 +64,6 @@ class SegmentRequest(BaseModel):
 IdentificationResultId = Annotated[str, Path()]
 IdentificationPage = Annotated[int, Query(ge=1)]
 IdentificationPageSize = Annotated[int, Query(ge=1, le=100)]
-IdentificationSourceId = Annotated[int, Query(gt=0)]
 IdentificationIdentity = Annotated[str, Query(min_length=64, max_length=64, pattern=r"^[0-9a-f]{64}$")]
 RenderBBox = Annotated[str, Query()]
 RenderSize = Annotated[int, Query(ge=1, le=4096)]

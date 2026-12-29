@@ -5,12 +5,10 @@ from sqlalchemy import CheckConstraint
 from models.classification_results import ClassificationResult
 
 
-def test_source_foreign_keys_do_not_delete_content_results():
+def test_retired_model_relationship_is_absent_and_image_can_be_deleted():
+    assert "source_model_id" not in ClassificationResult.__table__.columns
     image_fk = next(iter(ClassificationResult.source_image_id.property.columns)).foreign_keys
-    model_fk = next(iter(ClassificationResult.source_model_id.property.columns)).foreign_keys
-
     assert {foreign_key.ondelete for foreign_key in image_fk} == {"SET NULL"}
-    assert {foreign_key.ondelete for foreign_key in model_fk} == {"SET NULL"}
 
 
 def test_area_columns_and_migration_share_the_same_storage_contract():

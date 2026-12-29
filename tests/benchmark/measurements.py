@@ -15,7 +15,7 @@ import httpx
 PROBE_PATH = "/api/users/info"
 ZIP_CONCURRENCY = 2
 REQUEST_HEADER = "x-baseline-request"
-_MODEL_TABLE = re.compile(r"\b(?:system_models|system_model_versions|model_library)\b", re.IGNORECASE)
+_MODEL_TABLE = re.compile(r"\b(?:system_models|system_model_versions)\b", re.IGNORECASE)
 _request_trace: ContextVar["RequestTrace | None"] = ContextVar("request_trace", default=None)
 
 
