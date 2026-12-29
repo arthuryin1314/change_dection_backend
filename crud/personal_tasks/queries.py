@@ -186,15 +186,15 @@ async def snapshots(
         .outerjoin(after_queue, after_queue.c.id == after_job.id)
         .outerjoin(Image, and_(Image.id == first_image_id, Image.user_id == task.user_id))
         .outerjoin(last_image, and_(last_image.id == last_image_id, last_image.user_id == task.user_id))
-        .outerjoin(SystemModel, SystemModel.id == model_id)
-        .outerjoin(SystemModelVersion, SystemModelVersion.id == version_id)
+        .outerjoin(SystemModelVersion, and_(SystemModelVersion.id == version_id, SystemModelVersion.model_id == model_id))
+        .outerjoin(SystemModel, SystemModel.id == SystemModelVersion.model_id)
         .options(
-            load_only(identification.status, identification.source_image_id, identification.source_model_id,
+            load_only(identification.status, identification.source_image_id,
                       identification.source_snapshot, identification.failure_detail, identification.heartbeat_at,
                       identification.completed_at),
             load_only(binary.inputs, binary.model),
             load_only(change.request_id, change.status, change.before_image_id, change.after_image_id,
-                      change.source_model_id, change.submitted_inputs, change.before_result_id, change.after_result_id,
+                      change.submitted_inputs, change.before_result_id, change.after_result_id,
                       change.before_identity_sha256, change.after_identity_sha256, change.phase, change.heartbeat_at,
                       change.completed_at, change.error_code, change.error_http_status, change.error_message,
                       change.error_data, change.lease_owner),

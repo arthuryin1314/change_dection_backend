@@ -18,7 +18,6 @@ class ResolvedPeriod:
     id: str
     identity_sha256: str
     source_image_id: int
-    source_model_id: int | None
     source_snapshot: ResultSourceSnapshot
     image_content_sha256: str
     weight_content_sha256: str
@@ -40,7 +39,6 @@ class ResolvedPeriod:
             id=row.id,
             identity_sha256=row.identity_sha256,
             source_image_id=source_snapshot["image"]["id"],
-            source_model_id=row.source_model_id,
             source_snapshot=source_snapshot,
             image_content_sha256=row.image_content_sha256,
             weight_content_sha256=row.weight_content_sha256,
@@ -59,11 +57,12 @@ class ResolvedPeriod:
 
     @property
     def snapshot(self) -> dict:
+        model = self.source_snapshot["model"]
         snapshot = {
             "result_id": self.id,
             "identity_sha256": self.identity_sha256,
             "source_image_id": self.source_image_id,
-            "source_model_id": self.source_model_id,
+            "source_model_id": model["id"] if "version_id" in model else None,
             "source": self.source_snapshot,
             "image_content_sha256": self.image_content_sha256,
             "weight_content_sha256": self.weight_content_sha256,
@@ -81,11 +80,9 @@ class ResolvedPeriod:
             ),
             "area_failure_detail": self.area_failure_detail,
         }
-        model = self.source_snapshot["model"]
         if "version_id" in model:
             # The business snapshots are also read by ordinary accounts.
             # The immutable asset hashes stay on the underlying classification result.
-            snapshot["source_model_id"] = model["id"]
             snapshot.pop("weight_content_sha256")
             snapshot["inference_parameters"] = {
                 key: value for key, value in self.inference_parameters.items() if key != "package_sha256"

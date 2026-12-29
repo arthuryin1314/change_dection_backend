@@ -52,11 +52,11 @@ def history_model_available_clause():
         SystemModel.model_type == "land-cover",
         current_version_metadata_ready(),
     )
-    return ChangeResult.source_model_id.is_not(None) | registered.exists()
+    return registered.exists()
 
 
 async def get_history_model_availability(db: AsyncSession, rows: Sequence[ChangeResult]) -> dict[int, bool]:
-    available = {row.id: row.source_model_id is not None for row in rows}
+    available = {row.id: False for row in rows}
     registered_ids = [row.id for row in rows if "version_id" in row.submitted_inputs.get("model", {})]
     if registered_ids:
         registered = await db.execute(
@@ -282,7 +282,6 @@ async def try_insert_processing_result(
     request_id: str,
     preparation_key: str,
     submitted_inputs: dict,
-    source_model_id: int | None,
     user_id: int,
     owner: str,
     now: datetime,
@@ -298,7 +297,6 @@ async def try_insert_processing_result(
             user_id=user_id,
             before_image_id=submitted_inputs["before_image_id"],
             after_image_id=submitted_inputs["after_image_id"],
-            source_model_id=source_model_id,
             before_result_id=before_result_id,
             after_result_id=after_result_id,
             before_identity_sha256=before_identity_sha256,

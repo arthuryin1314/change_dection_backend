@@ -58,7 +58,6 @@ class ChangeResult(Base):
     )
     before_image_id = Column(Integer, ForeignKey("images.id", ondelete="SET NULL"))
     after_image_id = Column(Integer, ForeignKey("images.id", ondelete="SET NULL"))
-    source_model_id = Column(Integer, ForeignKey("model_library.id", ondelete="SET NULL"))
     before_result_id: Mapped[str | None] = mapped_column(String(32), ForeignKey("classification_results.id", ondelete="SET NULL"))
     after_result_id: Mapped[str | None] = mapped_column(String(32), ForeignKey("classification_results.id", ondelete="SET NULL"))
     before_identity_sha256: Mapped[str | None] = mapped_column(String(64))

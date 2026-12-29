@@ -129,7 +129,6 @@ def _row(**overrides):
         "completed_at": None,
         "before_image_id": 1,
         "after_image_id": 2,
-        "source_model_id": 11,
         "before_result_id": None,
         "before_identity_sha256": None,
         "after_result_id": None,
@@ -371,32 +370,8 @@ def test_post_replay_upgrades_matching_legacy_request_fingerprint():
         change_result_id=41,
         request_fingerprint="legacy:0123456789abcdef0123456789abcdef",
     )
-    with patch.object(
-        crud_results,
-        "has_request_record",
-        new=AsyncMock(return_value=True),
-    ), patch.object(
-        crud_results,
-        "get_bound_submission",
-        new=AsyncMock(return_value=(binding, _succeeded())),
-    ):
-        response = client.post("/api/change-results", json=_payload())
-
-    assert response.status_code == 202
-    assert binding.request_fingerprint == submissions._request_fingerprint(
-        CreateChangeResultRequest(**_payload())
-    )
-    assert database.commits == 1
-
-
-def test_post_rejects_legacy_request_id_for_different_selection():
-    client, database = _client()
-    binding = _binding(
-        change_result_id=41,
-        request_fingerprint="legacy:0123456789abcdef0123456789abcdef",
-    )
     row = _succeeded()
-    row.after_image_id = 99
+    row.submitted_inputs = _legacy_submitted()
     with patch.object(
         crud_results,
         "has_request_record",
@@ -407,6 +382,34 @@ def test_post_rejects_legacy_request_id_for_different_selection():
         new=AsyncMock(return_value=(binding, row)),
     ):
         response = client.post("/api/change-results", json=_payload())
+
+    assert response.status_code == 202
+    assert response.json()["data"]["inputs"]["model_id"] is None
+    assert binding.request_fingerprint == submissions._request_fingerprint(
+        CreateChangeResultRequest(**_payload())
+    )
+    assert database.commits == 1
+
+
+@pytest.mark.parametrize("changed_input", [{"after_image_id": 99}, {"model_id": 99}])
+def test_post_rejects_legacy_request_id_for_different_selection(changed_input):
+    client, database = _client()
+    binding = _binding(
+        change_result_id=41,
+        request_fingerprint="legacy:0123456789abcdef0123456789abcdef",
+    )
+    row = _succeeded()
+    row.submitted_inputs = _legacy_submitted()
+    with patch.object(
+        crud_results,
+        "has_request_record",
+        new=AsyncMock(return_value=True),
+    ), patch.object(
+        crud_results,
+        "get_bound_submission",
+        new=AsyncMock(return_value=(binding, row)),
+    ):
+        response = client.post("/api/change-results", json=_payload() | changed_input)
 
     assert response.status_code == 409
     assert response.json()["data"]["error_code"] == "REQUEST_ID_CONFLICT"
@@ -453,7 +456,7 @@ def test_get_processing_includes_selection_and_period_progress():
     assert data["inputs"] == {
         "before_image_id": 1,
         "after_image_id": 2,
-        "model_id": 11,
+        "model_id": None,
     }
     assert data["periods"]["before"]["status"] == "SUCCEEDED"
     assert data["periods"]["after"]["status"] == "PROCESSING"
@@ -518,7 +521,6 @@ def test_history_lists_complete_and_legacy_results_without_writing():
     legacy = _succeeded()
     legacy.id = 40
     legacy.calculated_at = None
-    legacy.source_model_id = None
     legacy.submitted_inputs = _legacy_submitted()
 
     with patch.object(
@@ -583,11 +585,12 @@ def test_history_detail_rejects_incomplete_legacy_result_before_serializing():
     assert db.commits == 0
 
 
-@pytest.mark.parametrize("model_id", [11, None])
-def test_history_detail_returns_optional_grid_without_writing(model_id):
+@pytest.mark.parametrize("model_available", [True, False])
+def test_history_detail_returns_optional_grid_without_writing(model_available):
     client, db = _client()
     row = _succeeded()
-    row.source_model_id = model_id
+    if not model_available:
+        row.submitted_inputs = _legacy_submitted()
 
     with patch.object(
         crud_results,
@@ -597,13 +600,13 @@ def test_history_detail_returns_optional_grid_without_writing(model_id):
     ), patch.object(
         crud_results,
         "get_history_model_availability",
-        new=AsyncMock(return_value={row.id: model_id is not None}),
+        new=AsyncMock(return_value={row.id: model_available}),
     ):
         response = client.get("/api/change-results/history/41")
 
     assert response.status_code == 200
     assert response.json()["data"]["result_id"] == 41
-    assert response.json()["data"]["model_available"] is (model_id is not None)
+    assert response.json()["data"]["model_available"] is model_available
     assert response.json()["data"]["matrix_m2"] == row.matrix_m2
     assert response.json()["data"]["before"] == row.before_snapshot
     assert response.json()["data"]["after"] == row.after_snapshot

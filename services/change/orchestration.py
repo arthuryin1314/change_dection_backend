@@ -91,7 +91,7 @@ def _change_source_snapshot(row, submitted: dict, period: str) -> ResultSourceSn
             "height": row.raster_height,
         },
         "model": {
-            "id": submitted["model_id"],
+            "id": model["id"] if "version_id" in model else submitted["model_id"],
             "name": model_meta.get("name"),
             **{key: model_meta[key] for key in ("version", "version_id") if key in model_meta},
         },

@@ -92,7 +92,7 @@ def serialize_result(row, request_id: str, periods: dict | None = None) -> dict:
         "inputs": {
             "before_image_id": row.submitted_inputs.get("before_image_id", row.before_image_id),
             "after_image_id": row.submitted_inputs.get("after_image_id", row.after_image_id),
-            "model_id": model["id"] if "version_id" in model else row.source_model_id,
+            "model_id": model["id"] if "version_id" in model else None,
         },
         "periods": periods if periods is not None else {
             "before": period_status(row, "before"),

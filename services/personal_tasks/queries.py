@@ -82,7 +82,7 @@ def _target(snapshot: TaskSnapshot) -> TaskTarget | None:
         model = (identification.source_snapshot or {}).get("model", {})
         return TaskTarget(
             kind="identification", id=identification.id, image_id=cast(int | None, identification.source_image_id),
-            model_id=model.get("id", identification.source_model_id), model_name=model.get("name"),
+            model_id=model["id"] if "version_id" in model else None, model_name=model.get("name"),
             model_version=model.get("version"),
         )
     if binary is not None and snapshot.job is not None:
@@ -97,7 +97,7 @@ def _target(snapshot: TaskSnapshot) -> TaskTarget | None:
         return TaskTarget(
             kind="classification_change", id=change.request_id, result_id=str(change.id),
             before_image_id=cast(int | None, change.before_image_id), after_image_id=cast(int | None, change.after_image_id),
-            model_id=model.get("id", change.source_model_id), model_name=model.get("name"), model_version=model.get("version"),
+            model_id=model["id"] if "version_id" in model else None, model_name=model.get("name"), model_version=model.get("version"),
             before_sha256=cast(str, snapshot.before.image_content_sha256) if snapshot.before is not None else None,
             after_sha256=cast(str, snapshot.after.image_content_sha256) if snapshot.after is not None else None,
         )

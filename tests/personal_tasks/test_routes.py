@@ -3,6 +3,7 @@ from time import perf_counter
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
+from psycopg2.extras import Json
 import pytest
 from sqlalchemy import event
 
@@ -54,6 +55,7 @@ def test_owner_can_query_real_queue_and_view_detail(inference_env, monkeypatch):
     assert (page["total"], page["active_count"]) == (3, 3)
     tasks = {item["kind"]: item for item in page["items"]}
     first_task, second_task = tasks["identification"], tasks["binary_change"]
+    assert first_task["target"]["model_id"] == identification["model_id"]
     assert (first_task["kind"], first_task["queue_position"], first_task["wait_reason"]) == (
         "identification", 1, "WORKER_OFFLINE",
     )
@@ -61,6 +63,7 @@ def test_owner_can_query_real_queue_and_view_detail(inference_env, monkeypatch):
         "binary_change", 2, "WORKER_OFFLINE",
     )
     comparison_task = tasks["classification_change"]
+    assert comparison_task["target"]["model_id"] == identification["model_id"]
     assert comparison_task["title"] == "真实影像 → 后期"
     assert comparison_task["target"]["before_sha256"] == second_task["target"]["before_sha256"]
     assert comparison_task["target"]["after_sha256"] == second_task["target"]["after_sha256"]
@@ -110,6 +113,24 @@ def test_owner_can_query_real_queue_and_view_detail(inference_env, monkeypatch):
     asyncio.run(checkpoint(False))
     failed = _data(env.client.get(first_path))
     assert (failed["status"], failed["phase"]) == ("FAILED", "INFERENCING")
+
+    # A removed personal model may have the same number as a current system model.
+    legacy_model = Json({"id": binary["model_id"], "name": "旧个人模型"})
+    with env.connection.cursor() as cursor:
+        cursor.execute("""
+            UPDATE classification_results SET source_snapshot = jsonb_set(source_snapshot::jsonb, '{model}', %s::jsonb)
+            WHERE id = %s
+        """, (legacy_model, first.json()["data"]["result_id"]))
+        cursor.execute("""
+            UPDATE change_results SET submitted_inputs = jsonb_set(submitted_inputs::jsonb, '{model}', %s::jsonb)
+            WHERE id = %s
+        """, (legacy_model, comparison_task["target"]["result_id"]))
+    legacy_tasks = {item["kind"]: item for item in _data(env.client.get("/api/tasks"))["items"]}
+    for kind in ("identification", "classification_change"):
+        target = legacy_tasks[kind]["target"]
+        assert target["model_id"] is None
+        assert target["model_name"] == "旧个人模型"
+    assert legacy_tasks["identification"]["retry_unavailable_reason"] == "找不到任务使用的模型版本，请核对后选择可用模型。"
 
     switch_owner(env)
     env.user.is_admin = True

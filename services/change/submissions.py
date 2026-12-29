@@ -173,7 +173,6 @@ async def claim_submission(
         request_id=request_id,
         preparation_key=preparation_key,
         submitted_inputs=submitted_inputs,
-        source_model_id=None if "version_id" in submitted_inputs.get("model", {}) else submitted_inputs["model_id"],
         user_id=user_id,
         owner=owner,
         now=now,
@@ -374,7 +373,7 @@ async def _lock_and_replay_submission(
                 binding.request_fingerprint.startswith("legacy:")
                 and row.before_image_id == payload.before_image_id
                 and row.after_image_id == payload.after_image_id
-                and row.source_model_id == payload.model_id
+                and row.submitted_inputs.get("model_id") == payload.model_id
             ):
                 raise _request_conflict(request_id)
             crud_results.set_request_fingerprint(binding, fingerprint)
@@ -487,7 +486,7 @@ async def retry_change_result(
             raise ChangeResultError(409, "原任务使用的模型版本已不可用。请选择可用的模型后重新检测。")
         retry_payload = CreateChangeResultRequest(
             request_id=payload.request_id, before_image_id=submitted["before_image_id"],
-            after_image_id=submitted["after_image_id"], model_id=submitted["model_id"],
+            after_image_id=submitted["after_image_id"], model_id=submitted["model"]["id"],
         )
         retry = _RetrySource(
             request_id=original_request_id, result_id=row.id, submitted_inputs=submitted,

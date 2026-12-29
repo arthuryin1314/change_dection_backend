@@ -48,15 +48,6 @@ def _seed():
                 (f"change-{suffix}", f"8{suffix[:10]}", "not-a-login-secret"),
             )
             user_id = cursor.fetchone()[0]
-            cursor.execute(
-                """
-                INSERT INTO model_library (user_id, model_name, model_type, framework, weight_file_path, model_file_path)
-                VALUES (%s, 'legacy fixture', 'semantic_segmentation', 'PyTorch', 'model.pth', 'model.py')
-                RETURNING id
-                """,
-                (user_id,),
-            )
-            model_id = cursor.fetchone()[0]
             image_ids = []
             for period in ("before", "after"):
                 cursor.execute(
@@ -65,7 +56,7 @@ def _seed():
                 )
                 image_ids.append(cursor.fetchone()[0])
         connection.commit()
-        return {"user_id": user_id, "model_id": model_id,
+        return {"user_id": user_id,
                 "before_image_id": image_ids[0], "after_image_id": image_ids[1]}
     finally:
         connection.close()
@@ -207,7 +198,7 @@ def test_postgres_full_identity_collision_rebinds_requests_to_one_winner():
     submitted = {
         "before_image_id": seeded["before_image_id"],
         "after_image_id": seeded["after_image_id"],
-        "model_id": seeded["model_id"],
+        "model_id": 11,
     }
 
     async def scenario():
@@ -301,7 +292,7 @@ def test_postgres_old_progress_query_never_publishes_failure():
                 submitted_inputs={
                     "before_image_id": seeded["before_image_id"],
                     "after_image_id": seeded["after_image_id"],
-                    "model_id": seeded["model_id"],
+                    "model_id": 11,
                 },
                 user_id=seeded["user_id"],
                 owner=uuid4().hex,
@@ -334,7 +325,7 @@ def test_postgres_stale_scan_preserves_requests_with_a_persisted_heartbeat(monke
     submitted = {
         "before_image_id": seeded["before_image_id"],
         "after_image_id": seeded["after_image_id"],
-        "model_id": seeded["model_id"],
+        "model_id": 11,
     }
     monkeypatch.setattr(change_orchestration, "STALE_SCAN_INTERVAL_SECONDS", 0.01)
 

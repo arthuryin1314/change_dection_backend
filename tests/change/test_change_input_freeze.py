@@ -17,7 +17,6 @@ def test_reused_classification_keeps_names_from_change_submission():
         id="classification-result",
         identity_sha256="3" * 64,
         source_image_id=11,
-        source_model_id=22,
         resolution=[10.0, 10.0],
         crs="EPSG:4528",
         raster_width=100,
@@ -58,6 +57,7 @@ def test_reused_classification_keeps_names_from_change_submission():
 
     period = _resolved_period(row, submitted, "before")
 
+    assert period.snapshot["source_model_id"] is None
     assert period.snapshot["source"] == {
         "image": {
             "id": 11,
@@ -83,7 +83,6 @@ def test_legacy_submitted_inputs_without_snapshot_metadata_are_safe():
         id="classification-result",
         identity_sha256="3" * 64,
         source_image_id=11,
-        source_model_id=22,
         source_snapshot=None,
         image_content_sha256="1" * 64,
         weight_content_sha256="2" * 64,
