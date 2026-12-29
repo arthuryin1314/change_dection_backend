@@ -1,0 +1,378 @@
+{
+  "gpu": {
+    "jobStatus": "SUCCEEDED",
+    "gpuCount": 1,
+    "oneJobTwoDistinctResults": true,
+    "verifiedOutput": "e9eb36dc45b0168c71e2805ee7e86a8a667159198495a89c7fc0aa4aaf0bf80b"
+  },
+  "scope": "Disposable PostgreSQL/PostGIS, two temporary administrators, isolated GeoServer and generated GeoTIFFs",
+  "browser": "159.0.8154.113",
+  "fieldErrors": [
+    {
+      "axis": "横向",
+      "value": "0",
+      "message": "请输入大于 0 的横向分辨率数字，最多 4 位小数。"
+    },
+    {
+      "axis": "横向",
+      "value": "-1",
+      "message": "请输入大于 0 的横向分辨率数字，最多 4 位小数。"
+    },
+    {
+      "axis": "横向",
+      "value": "0.12345",
+      "message": "请输入大于 0 的横向分辨率数字，最多 4 位小数。"
+    },
+    {
+      "axis": "横向",
+      "value": "1米",
+      "message": "请输入大于 0 的横向分辨率数字，最多 4 位小数。"
+    },
+    {
+      "axis": "纵向",
+      "value": "0",
+      "message": "请输入大于 0 的纵向分辨率数字，最多 4 位小数。"
+    },
+    {
+      "axis": "纵向",
+      "value": "-1",
+      "message": "请输入大于 0 的纵向分辨率数字，最多 4 位小数。"
+    },
+    {
+      "axis": "纵向",
+      "value": "0.12345",
+      "message": "请输入大于 0 的纵向分辨率数字，最多 4 位小数。"
+    },
+    {
+      "axis": "纵向",
+      "value": "1米",
+      "message": "请输入大于 0 的纵向分辨率数字，最多 4 位小数。"
+    }
+  ],
+  "uploadsDuringInvalidInput": 0,
+  "regionError": "区域代码最多 20 个字符，请缩短后再保存。",
+  "crsError": "影像缺少坐标系，请补齐坐标系后重新导出 GeoTIFF 上传",
+  "writes": [
+    {
+      "method": "PUT",
+      "status": 200,
+      "version": "c924cf423f4d44ffb00c9247008213a7",
+      "axes": [
+        "0.8123",
+        "0.8123"
+      ],
+      "optional": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "method": "POST",
+      "status": 422,
+      "version": null,
+      "axes": [
+        null,
+        null
+      ],
+      "optional": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "method": "POST",
+      "status": 200,
+      "version": "255ba12de5164ab38f355286be006380",
+      "axes": [
+        "0.8",
+        "1.2"
+      ],
+      "optional": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "method": "PUT",
+      "status": 200,
+      "version": "255ba12de5164ab38f355286be006380",
+      "axes": [
+        "0.8",
+        "1.2"
+      ],
+      "optional": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "method": "PUT",
+      "status": 200,
+      "version": "f2a9ddd4714e426a85c2a0e7aeb13c9a",
+      "axes": [
+        "0.8",
+        "1.2"
+      ],
+      "optional": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "method": "POST",
+      "status": 200,
+      "version": "ebc7b8577f564a0b92216be91847abe0",
+      "axes": [
+        "10",
+        "10"
+      ],
+      "optional": [
+        null,
+        null,
+        null
+      ]
+    }
+  ],
+  "legacy": {
+    "before": {
+      "version": "c924cf423f4d44ffb00c9247008213a7",
+      "axes": [
+        "0.8000",
+        "0.8000"
+      ],
+      "layer": "320600_A1-u001-before_1"
+    },
+    "after": {
+      "id": 1,
+      "image_name": "B3-Legacy",
+      "content_version": "c924cf423f4d44ffb00c9247008213a7",
+      "sha256": "48e044a0b6bc50f4fda03d2d79348f64c3419f71d479e5073436038e56caa13a",
+      "crs": "EPSG:4326",
+      "size": [
+        64,
+        64
+      ],
+      "transform": [
+        1e-05,
+        0,
+        120.9,
+        0,
+        -1e-05,
+        32
+      ],
+      "bbox": [
+        120.9,
+        31.99936,
+        120.90064000000001,
+        32
+      ],
+      "resolution_x": "0.8123",
+      "resolution_y": "0.8123"
+    },
+    "layerPreserved": true,
+    "sameOriginalSha256": true,
+    "unchangedBbox": true
+  },
+  "unknown": {
+    "version": null,
+    "axes": [
+      null,
+      null
+    ]
+  },
+  "republished": {
+    "version": "255ba12de5164ab38f355286be006380",
+    "layerChanged": true
+  },
+  "beforeReplacement": {
+    "id": 5,
+    "image_name": "B3-Alpha",
+    "content_version": "255ba12de5164ab38f355286be006380",
+    "sha256": "260ba1c4175a226e0bb5d5021eb6bd607611860f6330780739b9905c25792122",
+    "crs": "EPSG:4326",
+    "size": [
+      64,
+      64
+    ],
+    "transform": [
+      1e-05,
+      0,
+      120.9,
+      0,
+      -1e-05,
+      32
+    ],
+    "bbox": [
+      120.9,
+      31.99936,
+      120.90064,
+      32
+    ],
+    "resolution_x": "0.8",
+    "resolution_y": "1.2"
+  },
+  "afterReplacement": {
+    "id": 5,
+    "image_name": "B3-Updated",
+    "content_version": "f2a9ddd4714e426a85c2a0e7aeb13c9a",
+    "sha256": "83cb9da2ba42f8419fc1a75b5f0d2a492cb0a339c9589578a6818a5bfd2783d2",
+    "crs": "EPSG:4326",
+    "size": [
+      64,
+      64
+    ],
+    "transform": [
+      1e-05,
+      0,
+      120.9,
+      0,
+      -1e-05,
+      32
+    ],
+    "bbox": [
+      120.9,
+      31.99936,
+      120.90064,
+      32
+    ],
+    "resolution_x": "0.8",
+    "resolution_y": "1.2"
+  },
+  "wmsPngResponses": 202,
+  "otherAdministratorReadAndEditDenied": true,
+  "comparison": {
+    "status": 202,
+    "sameOriginalBytes": true,
+    "historySources": "变化前\n影像\nB3-Updated\n影像编号\n5\n拍摄日期\n2025-02-01\n影像分辨率\n0.8 × 1.2 米/像素\n模型\nDeepLab Xception\n当时使用的版本\n1.0.0\n打开源影像\n技术详情（供排查问题使用）\n变化后\n影像\nB3-Same\n影像编号\n6\n拍摄日期\n2025-02-01\n影像分辨率\n10 米/像素\n模型\nDeepLab Xception\n当时使用的版本\n1.0.0\n打开源影像\n技术详情（供排查问题使用）",
+    "historyPreview": "历史结果源影像\n\nB3-Updated · 分辨率 0.8 × 1.2 米/像素\n\n拖动地图查看位置，用右侧按钮缩放或恢复全图。关闭预览可返回原页面。\n\n关闭预览",
+    "pdfText": [
+      "0.8 × 1.2 米/像素",
+      "10 米/像素"
+    ],
+    "pdfSha256": "b622aa310b7777bdc754d4a9978ed983eea132c9b2c54f422e87a39b55e47405"
+  },
+  "selection": {
+    "sameVersion": "B3-Rename",
+    "notification": "“B3-Rename”的原图已替换，请重新选择。",
+    "reset": "请选择影像",
+    "reselected": "B3-Rename"
+  },
+  "first": {
+    "writes": [
+      {
+        "method": "PUT",
+        "fields": [
+          "imageName",
+          "resolutionX",
+          "resolutionY",
+          "captureDate",
+          "satellite",
+          "imageType",
+          "regionCode"
+        ],
+        "status": 200,
+        "id": 3,
+        "version": "52a9ec66ec5d4591af10149bb5a3551f",
+        "axes": [
+          "0.8000",
+          "0.8000"
+        ],
+        "optional": [
+          "A1 synthetic",
+          "RGB",
+          "320602"
+        ]
+      },
+      {
+        "method": "PUT",
+        "fields": [
+          "imageName",
+          "resolutionX",
+          "resolutionY",
+          "captureDate",
+          "satellite",
+          "imageType",
+          "regionCode",
+          "uploadId"
+        ],
+        "status": 200,
+        "id": 3,
+        "version": "8529d0db2e7b4ff99db2ea66484eaf07",
+        "axes": [
+          "0.8000",
+          "0.8000"
+        ],
+        "optional": [
+          "A1 synthetic",
+          "RGB",
+          "320602"
+        ]
+      }
+    ],
+    "firstVersion": null,
+    "sameVersion": "B3-Rename",
+    "extensionError": "请选择 .tif 或 .tiff 影像文件。",
+    "notification": "“B3-Rename”的原图已替换，请重新选择。",
+    "reset": "请选择影像",
+    "reselected": "B3-Rename"
+  },
+  "precision": {
+    "writes": [
+      {
+        "method": "POST",
+        "fields": [
+          "imageName",
+          "resolutionX",
+          "resolutionY",
+          "captureDate",
+          "satellite",
+          "imageType",
+          "regionCode",
+          "uploadId"
+        ],
+        "status": 200,
+        "id": 7,
+        "version": "bb8ecc91863e476fa6a0b83eb1840d26",
+        "axes": [
+          "10000000000000.0001",
+          "10000000000000.0002"
+        ],
+        "optional": [
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "method": "PUT",
+        "fields": [
+          "imageName",
+          "resolutionX",
+          "resolutionY",
+          "captureDate",
+          "satellite",
+          "imageType",
+          "regionCode"
+        ],
+        "status": 200,
+        "id": 7,
+        "version": "bb8ecc91863e476fa6a0b83eb1840d26",
+        "axes": [
+          "10000000000000.0001",
+          "10000000000000.0002"
+        ],
+        "optional": [
+          null,
+          null,
+          null
+        ]
+      }
+    ],
+    "text": "B3-Exact-Updated\n\t\n10000000000000.0001 × 10000000000000.0002 米/像素\n\t\n2025-02-01\n\t\n\t\n\t\n\t\n6d6c053e88d341378b7e866b2211f535_valid1.tif\n\t\n编辑\n影像预览\n删除"
+  }
+}
