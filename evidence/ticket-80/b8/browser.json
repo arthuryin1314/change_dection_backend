@@ -1,0 +1,273 @@
+{
+  "summary": {
+    "statusCounts": {
+      "200": 73,
+      "401": 2,
+      "404": 11,
+      "409": 2,
+      "502": 8
+    },
+    "successfulTiles": {
+      "count": 50,
+      "medianMs": 6.801,
+      "p95Ms": 10.179,
+      "maxMs": 28.36,
+      "sqlQueriesPerRequest": [
+        2
+      ]
+    },
+    "successfulViewport": {
+      "count": 23,
+      "medianMs": 6.639,
+      "p95Ms": 7.708,
+      "maxMs": 7.737,
+      "sqlQueriesPerRequest": [
+        2
+      ]
+    },
+    "browserTileResponsesBefore": {
+      "preview": 46,
+      "compare0": 37,
+      "compare1": 37
+    },
+    "browserTileResponsesAfter": {
+      "preview": 9,
+      "compare0": 7,
+      "compare1": 7
+    }
+  },
+  "scenarios": {
+    "main": {
+      "browser": "159.0.8154.113",
+      "mode": "main",
+      "errors": [],
+      "preview": 1314,
+      "compare0": 984,
+      "compare1": 542,
+      "identify": 1054,
+      "result": true,
+      "paths": [
+        "/api/images/1/map",
+        "/api/images/2/map"
+      ],
+      "access": {
+        "owner": {
+          "status": 200,
+          "png": true
+        },
+        "loggedOut": {
+          "status": 401,
+          "png": false
+        },
+        "revoked": {
+          "status": 401,
+          "png": false
+        },
+        "other": {
+          "preview": {
+            "status": 404,
+            "png": false
+          },
+          "compare0": {
+            "status": 404,
+            "png": false
+          },
+          "compare1": {
+            "status": 404,
+            "png": false
+          },
+          "identify": {
+            "status": 404,
+            "png": false
+          },
+          "zoom": {
+            "status": 404,
+            "png": false
+          }
+        },
+        "admin": {
+          "preview": {
+            "status": 404,
+            "png": false
+          },
+          "compare0": {
+            "status": 404,
+            "png": false
+          },
+          "compare1": {
+            "status": 404,
+            "png": false
+          },
+          "identify": {
+            "status": 404,
+            "png": false
+          },
+          "zoom": {
+            "status": 404,
+            "png": false
+          }
+        }
+      },
+      "ok": true,
+      "mapResponses": {
+        "preview": {
+          "200": 9
+        },
+        "compare0": {
+          "200": 7
+        },
+        "compare1": {
+          "200": 7
+        },
+        "identify": {
+          "200": 1
+        },
+        "zoom": {
+          "200": 8
+        }
+      }
+    },
+    "delay": {
+      "browser": "159.0.8154.113",
+      "mode": "delay",
+      "errors": [],
+      "switched": 2111,
+      "lateOnSwitch": [
+        {
+          "path": "/api/images/1/map",
+          "reason": "net::ERR_ABORTED"
+        }
+      ],
+      "lateOnLogout": [
+        {
+          "path": "/api/images/1/map",
+          "reason": "net::ERR_ABORTED"
+        }
+      ],
+      "ok": true,
+      "mapResponses": {
+        "lateBeforeSwitch": {
+          "200": 1
+        }
+      }
+    },
+    "republish": {
+      "browser": "159.0.8154.113",
+      "mode": "republish",
+      "errors": [],
+      "identify": 1041,
+      "result": true,
+      "old": {
+        "status": 409,
+        "png": false
+      },
+      "new": {
+        "status": 200,
+        "png": true
+      },
+      "unchangedContent": true,
+      "resultRetained": true,
+      "created": 1,
+      "ok": true,
+      "mapResponses": {
+        "identify": {
+          "200": 1
+        },
+        "zoom": {
+          "200": 8
+        },
+        "reissued": {
+          "200": 1
+        }
+      }
+    },
+    "replace": {
+      "browser": "159.0.8154.113",
+      "mode": "replace",
+      "errors": [],
+      "before": 1319,
+      "replaced": {
+        "status": 409,
+        "png": false
+      },
+      "fresh": 1360,
+      "deleted": {
+        "status": 404,
+        "png": false
+      },
+      "unaffected": 1535,
+      "otherImage": {
+        "status": 200,
+        "png": true
+      },
+      "ok": true,
+      "mapResponses": {
+        "before": {
+          "200": 8
+        },
+        "fresh": {
+          "200": 8
+        },
+        "unaffected": {
+          "200": 8
+        }
+      }
+    },
+    "recover": {
+      "browser": "159.0.8154.113",
+      "mode": "recover",
+      "errors": [],
+      "error": "这张影像暂时无法显示。所选影像仍保留。请点“重试预览”。\n\n重试预览",
+      "restored": 724,
+      "ok": true,
+      "mapResponses": {
+        "unavailable": {
+          "502": 8
+        },
+        "retry": {
+          "200": 1
+        }
+      }
+    }
+  },
+  "geoserver": {
+    "/b8_private/wms backend": {
+      "status": 200,
+      "png": true,
+      "size": 1962
+    },
+    "/b8_private/wms anonymous": {
+      "status": 404,
+      "png": false,
+      "size": 460
+    },
+    "/wms backend": {
+      "status": 200,
+      "png": true,
+      "size": 1962
+    },
+    "/wms anonymous": {
+      "status": 200,
+      "png": false,
+      "size": 372
+    },
+    "/gwc/service/wmts backend": {
+      "status": 200,
+      "png": true,
+      "size": 1484
+    },
+    "/gwc/service/wmts anonymous": {
+      "status": 400,
+      "png": false,
+      "size": 333
+    },
+    "vite /b8_private/wms": {
+      "status": 404,
+      "png": false
+    },
+    "vite /gwc/service/wmts": {
+      "status": 404,
+      "png": false
+    }
+  }
+}
