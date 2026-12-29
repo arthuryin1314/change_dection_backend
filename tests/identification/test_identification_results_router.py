@@ -302,7 +302,7 @@ def _stored_result(tmp_path, *, status=SUCCEEDED, grid=None):
         user_id=7,
         source_image_id=1,
         source_snapshot={
-            "image": {"id": 1, "name": "计算时影像", "resolution": None, "resolution_x": None, "resolution_y": None},
+            "image": {"id": 1, "name": "计算时影像"},
             "model": {"id": 11, "name": "计算时模型"},
         },
         identity_sha256="c" * 64,
@@ -382,18 +382,19 @@ def test_history_lists_saved_results_and_reads_detail_without_writing(tmp_path):
     assert db.flushed is False
 
 
-def test_identification_history_legacy_resolution_remains_equal_on_both_axes(tmp_path, monkeypatch):
+@pytest.mark.parametrize(("saved_resolution", "expected"), [("0.8000", "0.8000"), ("NaN", None)])
+def test_identification_history_reads_old_resolution_on_both_axes(tmp_path, monkeypatch, saved_resolution, expected):
     client, _ = _make_client()
     row = _stored_result(tmp_path)
-    row.source_snapshot["image"] = {"id": 1, "name": "计算时影像", "resolution": "0.8000"}
+    row.source_snapshot["image"]["resolution"] = saved_resolution
     monkeypatch.setattr(crud_results, "get_succeeded_history_by_id", AsyncMock(return_value=row))
 
     response = client.get(f"/api/identification-results/history/{row.id}")
 
     assert response.status_code == 200
     assert response.json()["data"]["source"]["image"] == {
-        "id": 1, "name": "计算时影像", "resolution": "0.8000",
-        "resolution_x": "0.8000", "resolution_y": "0.8000",
+        "id": 1, "name": "计算时影像", "resolution": expected,
+        "resolution_x": expected, "resolution_y": expected,
     }
     assert "resolution_x" not in row.source_snapshot["image"]
 

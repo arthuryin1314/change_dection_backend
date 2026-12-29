@@ -55,7 +55,12 @@ def _serialize_source_for_user(
     source = row.source_snapshot
     if source is None:
         return None, False
-    image_snapshot = normalize_image_snapshot(source["image"])
+    image = source["image"]
+    image_snapshot = (
+        normalize_image_snapshot(image)
+        if any(key in image for key in ("resolution", "resolution_x", "resolution_y"))
+        else dict(image)
+    )
     model_snapshot = source["model"]
     registry_model = "version_id" in model_snapshot
     model_available = (
