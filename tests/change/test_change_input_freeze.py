@@ -27,7 +27,7 @@ def test_reused_classification_keeps_names_from_change_submission():
         },
         image_content_sha256="1" * 64,
         weight_content_sha256="2" * 64,
-        inference_parameters={"tile_size": 256, "overlap": 32},
+        inference_parameters={"tile_size": 256, "overlap": 32, "package_sha256": "4" * 64},
         classification_scheme_version="land-cover-test",
         pipeline_version="pipeline-test",
         grid_policy_version="grid-test",
@@ -43,7 +43,7 @@ def test_reused_classification_keeps_names_from_change_submission():
         "before_image_id": 11,
         "model_id": 22,
         "before": {"name": "变化提交时影像名"},
-        "model": {"name": "变化提交时模型名"},
+        "model": {"id": 22, "name": "变化提交时模型名", "version": "1.0", "version_id": 50},
         "snapshot_metadata": {
             "before": {
                 "name": "变化提交时影像名",
@@ -51,13 +51,14 @@ def test_reused_classification_keeps_names_from_change_submission():
                 "satellite": "Sentinel-2",
                 "resolution": "10.0000",
             },
-            "model": {"name": "变化提交时模型名"},
         },
     }
 
     period = _resolved_period(row, submitted, "before")
 
-    assert period.snapshot["source_model_id"] is None
+    assert period.snapshot["source_model_id"] == 22
+    assert "weight_content_sha256" not in period.snapshot
+    assert period.snapshot["inference_parameters"] == {"tile_size": 256, "overlap": 32}
     assert period.snapshot["source"] == {
         "image": {
             "id": 11,
@@ -70,11 +71,11 @@ def test_reused_classification_keeps_names_from_change_submission():
             "width": 100,
             "height": 80,
         },
-        "model": {"id": 22, "name": "变化提交时模型名"},
+        "model": {"id": 22, "name": "变化提交时模型名", "version": "1.0", "version_id": 50},
     }
 
 
-def test_legacy_submitted_inputs_without_snapshot_metadata_are_safe():
+def test_versioned_submission_without_image_snapshot_metadata_uses_the_result_grid():
     from datetime import datetime, timezone
     from types import SimpleNamespace
 
@@ -109,7 +110,7 @@ def test_legacy_submitted_inputs_without_snapshot_metadata_are_safe():
             "before_image_id": 11,
             "model_id": 22,
             "before": {"name": "legacy"},
-            "model": {"name": "legacy"},
+            "model": {"id": 22, "name": "版本化模型", "version": "1.0", "version_id": 50},
         },
         "before",
     )

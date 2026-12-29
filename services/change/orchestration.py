@@ -76,8 +76,7 @@ def _orchestration_identity(
 def _change_source_snapshot(row, submitted: dict, period: str) -> ResultSourceSnapshot:
     metadata = submitted.get("snapshot_metadata") or {}
     image_meta = metadata.get(period) or {}
-    model = submitted.get("model", {})
-    model_meta = model if "version_id" in model else (metadata.get("model") or {})
+    model = submitted["model"]
     return cast(ResultSourceSnapshot, {
         "image": {
             "id": submitted[f"{period}_image_id"],
@@ -90,11 +89,7 @@ def _change_source_snapshot(row, submitted: dict, period: str) -> ResultSourceSn
             "width": row.raster_width,
             "height": row.raster_height,
         },
-        "model": {
-            "id": model["id"] if "version_id" in model else submitted["model_id"],
-            "name": model_meta.get("name"),
-            **{key: model_meta[key] for key in ("version", "version_id") if key in model_meta},
-        },
+        "model": {key: model[key] for key in ("id", "name", "version", "version_id")},
     })
 
 

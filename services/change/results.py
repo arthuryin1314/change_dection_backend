@@ -31,6 +31,9 @@ def _normalize_snapshot(snapshot):
     if snapshot.get("area_failure_detail") is not None:
         normalized["area_failure_detail"] = CLASSIFICATION_AREA_ERROR_MESSAGE
     source = snapshot.get("source")
+    if "source_model_id" in snapshot:
+        model = source.get("model") if isinstance(source, dict) else None
+        normalized["source_model_id"] = model["id"] if isinstance(model, dict) and "version_id" in model else None
     if not isinstance(source, dict):
         return normalized
     image = source.get("image")
@@ -369,7 +372,8 @@ async def get_request_response(db: AsyncSession, request_id: str, user_id: int) 
         return 202, "变化分析处理中", data
     if row.status == FAILED:
         failure = data["error_data"]
-        failure.update(request_id=request_id, result_id=row.id, status=row.status, phase=row.phase, error_code=row.error_code)
+        failure.update(request_id=request_id, result_id=row.id, status=row.status, phase=row.phase,
+                       error_code=row.error_code, inputs=data["inputs"])
         assert row.error_http_status is not None and row.error_message is not None
         return row.error_http_status, data["error_message"], failure
     return 200, "变化分析完成", data

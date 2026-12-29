@@ -8,9 +8,14 @@ class SourceReference(TypedDict):
     name: str | None
 
 
+class VersionedModelReference(SourceReference):
+    version: str
+    version_id: int
+
+
 class ResultSourceSnapshot(TypedDict):
     image: SourceReference
-    model: SourceReference
+    model: VersionedModelReference
 
 
 @dataclass(frozen=True)
@@ -20,7 +25,6 @@ class ResolvedPeriod:
     source_image_id: int
     source_snapshot: ResultSourceSnapshot
     image_content_sha256: str
-    weight_content_sha256: str
     inference_parameters: dict
     classification_scheme_version: str
     pipeline_version: str
@@ -41,7 +45,6 @@ class ResolvedPeriod:
             source_image_id=source_snapshot["image"]["id"],
             source_snapshot=source_snapshot,
             image_content_sha256=row.image_content_sha256,
-            weight_content_sha256=row.weight_content_sha256,
             inference_parameters=dict(row.inference_parameters),
             classification_scheme_version=row.classification_scheme_version,
             pipeline_version=row.pipeline_version,
@@ -57,16 +60,16 @@ class ResolvedPeriod:
 
     @property
     def snapshot(self) -> dict:
-        model = self.source_snapshot["model"]
-        snapshot = {
+        return {
             "result_id": self.id,
             "identity_sha256": self.identity_sha256,
             "source_image_id": self.source_image_id,
-            "source_model_id": model["id"] if "version_id" in model else None,
+            "source_model_id": self.source_snapshot["model"]["id"],
             "source": self.source_snapshot,
             "image_content_sha256": self.image_content_sha256,
-            "weight_content_sha256": self.weight_content_sha256,
-            "inference_parameters": self.inference_parameters,
+            "inference_parameters": {
+                key: value for key, value in self.inference_parameters.items() if key != "package_sha256"
+            },
             "classification_scheme_version": self.classification_scheme_version,
             "pipeline_version": self.pipeline_version,
             "grid_policy_version": self.grid_policy_version,
@@ -80,14 +83,6 @@ class ResolvedPeriod:
             ),
             "area_failure_detail": self.area_failure_detail,
         }
-        if "version_id" in model:
-            # The business snapshots are also read by ordinary accounts.
-            # The immutable asset hashes stay on the underlying classification result.
-            snapshot.pop("weight_content_sha256")
-            snapshot["inference_parameters"] = {
-                key: value for key, value in self.inference_parameters.items() if key != "package_sha256"
-            }
-        return snapshot
 
 
 @dataclass(frozen=True)

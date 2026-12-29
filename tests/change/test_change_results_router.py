@@ -355,6 +355,7 @@ def test_query_confirmed_internal_failure_preserves_task_and_hides_diagnostics(m
     assert body["data"]["status"] == "FAILED"
     assert body["data"]["request_id"] == REQUEST_ID
     assert body["data"]["result_id"] == 41
+    assert body["data"]["inputs"] == {"before_image_id": 1, "after_image_id": 2, "model_id": 11}
     assert body["data"]["trace_id"] == "trace-123"
     assert body["data"]["actions"] == ["retry"]
     if reason_code == "INVALID_CHANGE_AREA":
@@ -630,6 +631,27 @@ def test_history_hides_old_area_diagnostic_without_losing_saved_comparison(monke
     assert data["before"]["area_status"] == "FAILED"
     assert data["before"]["area_failure_detail"] == "分类图已保存，面积统计失败。无需重新识别，请联系开发人员"
     assert "/private/" not in response.text
+
+
+def test_history_keeps_legacy_model_name_without_exposing_a_selectable_model_id(monkeypatch):
+    client, _ = _client()
+    row = _succeeded()
+    row.submitted_inputs = _legacy_submitted()
+    row.before_snapshot.update(
+        source_model_id=11,
+        source={"image": {"id": 1, "name": "历史影像"}, "model": {"id": 11, "name": "旧个人模型"}},
+    )
+    monkeypatch.setattr(crud_results, "get_succeeded_history_by_id", AsyncMock(return_value=row))
+    monkeypatch.setattr(crud_results, "get_history_model_availability", AsyncMock(return_value={row.id: False}))
+
+    response = client.get("/api/change-results/history/41")
+
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["inputs"]["model_id"] is None
+    assert data["before"]["source_model_id"] is None
+    assert data["before"]["source"]["model"]["name"] == "旧个人模型"
+    assert row.before_snapshot["source_model_id"] == 11
 
 
 def test_preparation_key_ignores_snapshot_metadata_and_keeps_json_scalars_stable():
