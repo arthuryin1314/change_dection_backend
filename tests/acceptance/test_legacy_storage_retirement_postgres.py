@@ -200,7 +200,7 @@ def test_token_retirement_preserves_expired_rows_when_the_table_has_external_dep
     assert cursor.fetchall() == [(1, 17)]
 
 
-def test_fresh_orm_and_migrations_keep_legacy_detection_and_token_tables_absent(retirement_schema):
+def test_fresh_orm_and_replayed_migrations_keep_legacy_storage_absent(retirement_schema):
     from main import app  # noqa: F401 - imports the application's model metadata
     from models.Base import Base
 
@@ -214,14 +214,23 @@ def test_fresh_orm_and_migrations_keep_legacy_detection_and_token_tables_absent(
     finally:
         engine.dispose()
 
-    def assert_legacy_tables_absent():
+    def assert_legacy_schema_absent():
         cursor.execute("""
             SELECT table_name FROM information_schema.tables WHERE table_schema = %s
-              AND table_name IN ('detection_tasks', 'analysis_results', 'usertoken')
+              AND table_name IN ('model_info', 'model_library', 'detection_tasks', 'analysis_results', 'usertoken')
+        """, (target,))
+        assert cursor.fetchall() == []
+        cursor.execute("""
+            SELECT table_name FROM information_schema.columns WHERE table_schema = %s
+              AND (table_name, column_name) IN (('classification_results', 'source_model_id'),
+                                                ('change_results', 'source_model_id'),
+                                                ('detection_tasks', 'model_id'))
         """, (target,))
         assert cursor.fetchall() == []
 
-    assert_legacy_tables_absent()
-    for migration in sorted(MIGRATIONS.glob("*.sql")):
-        cursor.execute(migration.read_text(encoding="utf-8"))
-    assert_legacy_tables_absent()
+    assert_legacy_schema_absent()
+    migrations = sorted(MIGRATIONS.glob("*.sql"))
+    for _ in range(2):
+        for migration in migrations:
+            cursor.execute(migration.read_text(encoding="utf-8"))
+        assert_legacy_schema_absent()

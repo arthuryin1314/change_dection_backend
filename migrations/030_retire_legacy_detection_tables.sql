@@ -9,7 +9,7 @@ DECLARE
     relation text;
     has_data boolean;
 BEGIN
-    FOREACH table_name IN ARRAY ARRAY['detection_tasks', 'analysis_results'] LOOP
+    FOREACH table_name IN ARRAY ARRAY['analysis_results', 'detection_tasks'] LOOP
         relation := format('%I.%I', target_schema, table_name);
         IF to_regclass(relation) IS NULL THEN
             CONTINUE;
@@ -21,10 +21,9 @@ BEGIN
         IF has_data THEN
             RAISE EXCEPTION '% 仍有旧检测数据，取消退役', relation;
         END IF;
-    END LOOP;
 
-    EXECUTE format('DROP TABLE IF EXISTS %I.analysis_results RESTRICT', target_schema);
-    EXECUTE format('DROP TABLE IF EXISTS %I.detection_tasks RESTRICT', target_schema);
+        EXECUTE format('DROP TABLE %s RESTRICT', relation);
+    END LOOP;
 END
 $retire$;
 

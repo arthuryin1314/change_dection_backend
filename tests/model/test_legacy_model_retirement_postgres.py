@@ -6,7 +6,6 @@ from uuid import uuid4
 import psycopg2
 from psycopg2 import sql
 import pytest
-from sqlalchemy import create_engine
 
 from tests.support.postgres import POSTGRES_MARKS
 
@@ -156,40 +155,3 @@ def test_retirement_rolls_back_when_another_object_depends_on_the_legacy_schema(
     assert cursor.fetchall() == []
     cursor.execute("SELECT id FROM custom_model_view")
     assert cursor.fetchall() == []
-
-
-def test_fresh_orm_and_replayed_migrations_keep_legacy_model_storage_absent(retirement_schema):
-    from main import app  # noqa: F401 - imports the application's model metadata
-    from models.Base import Base
-
-    cursor, schema = retirement_schema
-    cursor.execute(sql.SQL("SET search_path TO {}, public").format(sql.Identifier(schema)))
-    engine = create_engine(
-        os.environ["DATABASE_URL"].replace("postgresql+asyncpg://", "postgresql+psycopg2://", 1),
-        connect_args={"options": f"-csearch_path={schema},public"},
-    )
-    try:
-        Base.metadata.create_all(engine, checkfirst=False)
-    finally:
-        engine.dispose()
-
-    def assert_legacy_schema_absent():
-        cursor.execute("""
-            SELECT table_name FROM information_schema.tables
-            WHERE table_schema = current_schema() AND table_name IN ('model_info', 'model_library')
-        """)
-        assert cursor.fetchall() == []
-        cursor.execute("""
-            SELECT table_name FROM information_schema.columns WHERE table_schema = current_schema()
-              AND (table_name, column_name) IN (('classification_results', 'source_model_id'),
-                                                ('change_results', 'source_model_id'),
-                                                ('detection_tasks', 'model_id'))
-        """)
-        assert cursor.fetchall() == []
-
-    assert_legacy_schema_absent()
-    migrations = sorted(MIGRATIONS.glob("*.sql"))
-    for _ in range(2):
-        for migration in migrations:
-            cursor.execute(migration.read_text(encoding="utf-8"))
-        assert_legacy_schema_absent()
