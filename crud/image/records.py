@@ -8,29 +8,29 @@ from models.images import Image
 from datetime import datetime
 from typing import List, Optional, Any, Dict
 
+from schemas.image.resolution import Resolution, resolution_fields
+
 
 async def create_image(
     db: AsyncSession,
     user_id: int,
     image_name: str,
-    resolution: float,
+    resolution: Resolution,
     capture_date,
-    satellite: str,
-    image_type: str,
-    region_code: str,
+    satellite: str | None,
+    image_type: str | None,
+    region_code: str | None,
     img_path: str,
     bbox: Optional[List[float]] = None,
     layer_name: Optional[str] = None,
     wms_url: Optional[str] = None,
-    content_sha256: Optional[str] = None,
-    content_sha256_size: Optional[int] = None,
-    content_sha256_mtime_ns: Optional[int] = None,
+    *, content_fields: dict[str, Any],
 ) -> Image:
     """创建新的影像记录"""
     db_image = Image(
         user_id=user_id,
         image_name=image_name,
-        resolution=resolution,
+        **resolution_fields(resolution),
         capture_date=capture_date,
         satellite=satellite,
         image_type=image_type,
@@ -39,10 +39,8 @@ async def create_image(
         bbox=bbox,
         layer_name=layer_name,
         wms_url=wms_url,
-        content_sha256=content_sha256,
-        content_sha256_size=content_sha256_size,
-        content_sha256_mtime_ns=content_sha256_mtime_ns,
-        upload_time=datetime.now()
+        upload_time=datetime.now(),
+        **content_fields,
     )
     db.add(db_image)
     await db.flush()

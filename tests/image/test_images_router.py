@@ -3,6 +3,7 @@ import hashlib
 import os
 import time
 from datetime import date, datetime
+from decimal import Decimal
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -12,6 +13,7 @@ from uuid import uuid4
 
 import numpy as np
 import pytest
+import rasterio
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from httpx import ASGITransport, AsyncClient
@@ -24,20 +26,21 @@ from config.db_config import get_db
 from crud.image import records as crud_images
 from router.image import routes as images
 from services.image import lifecycle as workflow
+from services.image.content import VerifiedContent
 from services.image import storage, upload_sessions
 from services.resource import cleanup
 from services.resource.heavy_tasks import heavy_tasks
 from tests.support.rasters import write_raster
 from utils.gis import geoserver
 from utils.security.get_user_by_token import get_current_user
-from utils.content_hash import ContentHash
+from utils.content_hash import FileIdentity
 from utils.web.exception_handler import register_exception_handlers
 
 
 pytestmark = pytest.mark.http
 
 
-NEW_CONTENT_HASH = ContentHash("b" * 64, 10, 456)
+NEW_CONTENT_HASH = VerifiedContent("b" * 64, FileIdentity(1, 2, 3, 10, 456), None, None)
 
 
 async def _override_db():
@@ -62,6 +65,8 @@ def _image(image_id: int = 1, image_name: str = "河流影像") -> SimpleNamespa
         id=image_id,
         image_name=image_name,
         resolution=10.0,
+        resolution_x=None,
+        resolution_y=None,
         capture_date=date(2026, 8, 29),
         satellite="高分一号",
         image_type="多光谱",
@@ -70,8 +75,13 @@ def _image(image_id: int = 1, image_name: str = "河流影像") -> SimpleNamespa
         content_sha256="a" * 64,
         content_sha256_size=4,
         content_sha256_mtime_ns=123,
+        content_version=None,
+        content_file_identity=None,
+        content_mask_identity=None,
+        content_mask_sha256=None,
         bbox=[120.0, 30.0, 121.0, 31.0],
         layer_name="river",
+        legacy_layer_name=None,
         wms_url="http://example.com/river",
         boundary_files=[],
         upload_time=datetime(2026, 8, 29, 12, 0, 0),
@@ -340,20 +350,43 @@ def test_get_image_keeps_the_image_record_contract():
     assert response.json()["data"]["image_name"] == "河流影像"
 
 
-@pytest.mark.parametrize("saved_layer,saved_url,expected_layer,expected_url", [
-    (None, None, "330100_河流_影像_1",
+@pytest.mark.parametrize("stored,expected", [
+    ((10, None, None), (10, 10, 10)),
+    ((None, None, None), (None, None, None)),
+    ((Decimal("NaN"), None, None), (None, None, None)),
+    ((None, 0.8, 1.2), (None, 0.8, 1.2)),
+])
+def test_catalog_and_detail_read_the_same_resolution_and_public_filename(monkeypatch, stored, expected):
+    image = _image()
+    image.resolution, image.resolution_x, image.resolution_y = stored
+    image.img_path = r"E:\data\uploads\images\river.tif"
+    monkeypatch.setattr(crud_images, "query_images", AsyncMock(return_value=([image], 1)))
+    monkeypatch.setattr(crud_images, "get_image_by_id", AsyncMock(return_value=image))
+
+    with _make_client() as client:
+        catalog = client.get("/api/images").json()["data"]["items"][0]
+        detail = client.get("/api/images/1").json()["data"]
+
+    for data in (catalog, detail):
+        assert (data["resolution"], data["resolution_x"], data["resolution_y"]) == expected
+        assert data["img_path"] == "river.tif"
+
+
+@pytest.mark.parametrize("saved_layer,legacy_layer,saved_url,expected_layer,expected_url", [
+    (None, "330100_河流_影像_1", None, "330100_河流_影像_1",
      "http://example.com/geoserver/ws/wms?service=WMS&version=1.1.0&request=GetMap"
-     "&layers=ws:330100_河流_影像_1&format=image/png"),
-    ("stored-layer", None, "stored-layer", None),
-    (None, "http://example.com/saved", None, "http://example.com/saved"),
+     "&layers=ws:330100_%E6%B2%B3%E6%B5%81_%E5%BD%B1%E5%83%8F_1&format=image/png"),
+    ("stored-layer", None, None, "stored-layer", None),
+    (None, None, None, None, None),
+    (None, None, "http://example.com/saved", None, "http://example.com/saved"),
 ])
 def test_get_image_keeps_existing_and_legacy_layer_urls(
-    monkeypatch, saved_layer, saved_url, expected_layer, expected_url,
+    monkeypatch, saved_layer, legacy_layer, saved_url, expected_layer, expected_url,
 ):
     monkeypatch.setattr(geoserver, "GEOSERVER_URL", "http://example.com/geoserver")
     monkeypatch.setattr(geoserver, "GEOSERVER_WORKSPACE", "ws")
     image = _image(image_name="河流 影像")
-    image.layer_name, image.wms_url = saved_layer, saved_url
+    image.layer_name, image.legacy_layer_name, image.wms_url = saved_layer, legacy_layer, saved_url
     monkeypatch.setattr(crud_images, "get_image_by_id", AsyncMock(return_value=image))
 
     response = _make_client().get("/api/images/1")
@@ -363,9 +396,22 @@ def test_get_image_keeps_existing_and_legacy_layer_urls(
     assert (data["layer_name"], data["wms_url"]) == (expected_layer, expected_url)
 
 
-def test_get_image_accepts_the_saved_content_version():
+def test_get_image_accepts_the_saved_content_version(tmp_path, monkeypatch):
     client = _make_client()
     image = _image(image_id=9)
+    monkeypatch.setattr(storage, "IMAGE_DIR", tmp_path)
+    path = write_raster(
+        tmp_path / "original.tif", np.zeros((1, 2, 2), dtype=np.uint8),
+        crs="EPSG:32650", transform=from_origin(500000, 3300000, 0.8, 1.2),
+    )
+    image.img_path = str(path)
+    image.content_sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
+
+    async def persist(_db, row, updates):
+        vars(row).update(updates)
+        return row
+
+    monkeypatch.setattr(crud_images, "update_image_fields", persist)
 
     with patch.object(
         crud_images,
@@ -378,6 +424,20 @@ def test_get_image_accepts_the_saved_content_version():
         )
 
     assert response.status_code == 200
+
+
+def test_get_image_rejects_a_saved_digest_when_source_cannot_be_verified(monkeypatch):
+    image = _image(image_id=9)
+    image.img_path = None
+    monkeypatch.setattr(crud_images, "get_image_by_id", AsyncMock(return_value=image))
+
+    with _make_client() as client:
+        historical = client.get("/api/images/9", params={"expected_sha256": image.content_sha256})
+        details = client.get("/api/images/9")
+
+    assert historical.status_code == 409
+    assert details.status_code == 200
+    assert details.json()["data"]["content_version"] is None
 
 
 def test_get_image_rejects_a_replaced_historical_content_version():
@@ -395,6 +455,69 @@ def test_get_image_rejects_a_replaced_historical_content_version():
 
     assert response.status_code == 409
     assert response.json()["message"] == "找不到检测时使用的原图版本，无法预览当时的影像。请返回历史记录查看已有结果。"
+
+
+def test_legacy_version_is_verified_from_original_and_mask_before_catalog_exposes_it(tmp_path, monkeypatch):
+    image_dir = tmp_path / "images"
+    image_dir.mkdir()
+    monkeypatch.setattr(storage, "IMAGE_DIR", image_dir)
+    original = write_raster(
+        image_dir / "original.tif", np.zeros((1, 2, 2), dtype=np.uint8),
+        crs="EPSG:32650", transform=from_origin(500000, 3300000, 0.8, 1.2),
+    )
+    image = _image()
+    image.img_path = str(original)
+    image.content_sha256 = hashlib.sha256(original.read_bytes()).hexdigest()
+    monkeypatch.setattr(crud_images, "get_image_by_id", AsyncMock(return_value=image))
+    monkeypatch.setattr(crud_images, "query_images", AsyncMock(return_value=([image], 1)))
+
+    async def persist(_db, row, updates):
+        vars(row).update(updates)
+        return row
+
+    monkeypatch.setattr(crud_images, "update_image_fields", persist)
+    client = _make_client()
+
+    def catalog_version():
+        return client.get("/api/images").json()["data"]["items"][0]["content_version"]
+
+    def detail_version():
+        return client.get("/api/images/1").json()["data"]["content_version"]
+
+    assert catalog_version() is None
+    version = detail_version()
+    assert version and catalog_version() == version
+
+    stamp = original.stat()
+    os.utime(original, ns=(stamp.st_atime_ns, stamp.st_mtime_ns - 10_000_000))
+    assert catalog_version() is None
+    assert detail_version() == version
+
+    with rasterio.Env(GDAL_TIFF_INTERNAL_MASK=False), rasterio.open(original, "r+") as dataset:
+        dataset.write_mask(np.array([[255, 255], [0, 255]], dtype=np.uint8))
+    mask = original.with_name("original.tif.msk")
+    assert mask.is_file()
+    assert catalog_version() is None
+    masked_version = detail_version()
+    assert masked_version and masked_version != version
+    assert catalog_version() == masked_version
+
+    original_digest = image.content_sha256
+    other = write_raster(
+        image_dir / "other.tif", np.ones((1, 2, 2), dtype=np.uint8),
+        crs="EPSG:32650", transform=from_origin(500000, 3300000, 0.8, 1.2),
+    )
+    stamp = original.stat()
+    os.utime(other, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    other.replace(original)
+    assert catalog_version() is None
+    assert detail_version() is None
+    assert image.content_sha256 == original_digest
+
+    original.unlink()
+    assert catalog_version() is None
+    assert detail_version() is None
+    assert image.content_sha256 is not None
 
 
 def test_get_image_returns_404_when_the_record_is_missing():
@@ -738,6 +861,41 @@ def test_edit_image_accepts_metadata_without_a_new_tif():
     assert edit.await_args.args[-1] is None
 
 
+@pytest.mark.parametrize("horizontal,vertical,expected_field", [
+    (".8", "1.2", None),
+    ("10", "10", None),
+    ("0.8123", "1.2", None),
+    ("10000000", "1.2", None),
+    ("0", "1.2", "resolutionX"),
+    ("0.8", "-1.2", "resolutionY"),
+    ("0.81234", "1.2", "resolutionX"),
+    ("0.8", "1.2 m", "resolutionY"),
+    ("0.8", "", "resolutionY"),
+    ("0.8", None, "resolutionY"),
+])
+def test_edit_validates_and_persists_horizontal_and_vertical_resolution(monkeypatch, horizontal, vertical, expected_field):
+    image = _image()
+    monkeypatch.setattr(crud_images, "get_image_by_id", AsyncMock(return_value=image))
+
+    async def persist(_db, row, updates):
+        vars(row).update(updates)
+        return row
+
+    monkeypatch.setattr(crud_images, "update_image_fields", persist)
+    fields = {"resolutionX": (None, horizontal)}
+    if vertical is not None:
+        fields["resolutionY"] = (None, vertical)
+    response = _make_client().put("/api/images/1", files=fields)
+    data = response.json()["data"]
+
+    if expected_field:
+        assert response.status_code == 422
+        assert data["field"] == expected_field
+    else:
+        assert response.status_code == 200
+        assert (data["resolution_x"], data["resolution_y"]) == (float(horizontal), float(vertical))
+
+
 @pytest.mark.parametrize("image_exists,upload_id,expected_status,expected_detail", [
     (False, "../outside", 404, "未找到要编辑的影像，请刷新影像列表核对"),
     (True, "../outside", 422, "无法识别这次上传，请重新选择影像文件"),
@@ -768,7 +926,37 @@ def test_chunk_requires_the_file_before_validating_the_upload_id():
     assert invalid.json()["data"]["field"] == "uploadId"
 
 
-def test_replacing_a_legacy_tiff_without_region_requires_the_code(tmp_path, monkeypatch):
+def test_clear_optional_fields_preserves_the_legacy_layer_after_rename(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    image = _image()
+    image.legacy_layer_name = "330100_河流影像_1"
+    image.layer_name = image.wms_url = None
+    monkeypatch.setattr(crud_images, "get_image_by_id", AsyncMock(return_value=image))
+
+    async def persist(_db, row, updates):
+        vars(row).update(updates)
+        return row
+
+    monkeypatch.setattr(crud_images, "update_image_fields", persist)
+    client = _make_client()
+    before = client.get("/api/images/1").json()["data"]
+
+    renamed = client.put("/api/images/1", files={"imageName": (None, "新影像")}).json()["data"]
+    assert renamed["region_code"] == "330100"
+    assert renamed["satellite"] == "高分一号"
+    assert renamed["image_type"] == "多光谱"
+    assert renamed["layer_name"] == before["layer_name"] == "330100_河流影像_1"
+    assert renamed["wms_url"] == before["wms_url"]
+
+    cleared = client.put("/api/images/1", files={field: (None, "") for field in (
+        "regionCode", "satellite", "imageType",
+    )}).json()["data"]
+    assert (cleared["region_code"], cleared["satellite"], cleared["image_type"]) == (None, None, None)
+    assert cleared["layer_name"] == before["layer_name"]
+    assert cleared["wms_url"] == before["wms_url"]
+
+
+def test_replacing_a_legacy_tiff_without_region_reaches_file_validation(tmp_path, monkeypatch):
     monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", tmp_path / "tmp")
     image = _image()
     image.region_code = None
@@ -781,8 +969,7 @@ def test_replacing_a_legacy_tiff_without_region_requires_the_code(tmp_path, monk
     response = client.put("/api/images/1", files={"uploadId": (None, session["upload_id"])})
 
     assert response.status_code == 422
-    assert response.json()["message"] == "请填写区域代码后再替换影像文件。"
-    assert response.json()["data"] == {"error_code": "INVALID_FIELD", "field": "regionCode"}
+    assert response.json()["data"]["field"] == "imageFile"
 
 
 def test_create_rejects_a_tif_whose_backend_md5_does_not_match():
@@ -844,8 +1031,8 @@ def test_merge_tif_calculates_sha256_while_joining_chunks():
         assert path.read_bytes() == payload
         assert bbox == [1, 2, 3, 4]
         assert content_hash.sha256 == hashlib.sha256(payload).hexdigest()
-        assert content_hash.size == len(payload)
-        assert content_hash.mtime_ns == path.stat().st_mtime_ns
+        assert content_hash.raster_identity.size == len(payload)
+        assert content_hash.raster_identity.mtime_ns == path.stat().st_mtime_ns
 
 
 def test_missing_upload_session_returns_404_instead_of_500():
@@ -923,7 +1110,7 @@ def test_create_recovers_a_committed_result_from_a_completing_session():
                 7,
                 upload_id,
                 "河流影像",
-                10,
+                (Decimal("10"), Decimal("10")),
                 lambda: date(2026, 8, 29),
                 "高分一号",
                 "多光谱",
@@ -1078,8 +1265,8 @@ def test_edit_persists_old_resource_cleanup_before_commit(image_replacement_file
 
         db.commit.assert_awaited_once()
         assert image.content_sha256 == NEW_CONTENT_HASH.sha256
-        assert image.content_sha256_size == NEW_CONTENT_HASH.size
-        assert image.content_sha256_mtime_ns == NEW_CONTENT_HASH.mtime_ns
+        assert image.content_sha256_size == NEW_CONTENT_HASH.raster_identity.size
+        assert image.content_sha256_mtime_ns == NEW_CONTENT_HASH.raster_identity.mtime_ns
         assert not old_tif.exists()
         assert all(path.read_bytes() == b"stored asset" for path in (new_tif, *boundaries))
         delete_layer.assert_awaited_once_with("old-layer")
@@ -1133,7 +1320,7 @@ def test_create_does_not_compensate_resources_after_commit_succeeds():
                 7,
                 session["upload_id"],
                 "河流影像",
-                10,
+                (Decimal("10"), Decimal("10")),
                 lambda: date(2026, 8, 29),
                 "高分一号",
                 "多光谱",

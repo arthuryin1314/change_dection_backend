@@ -5,6 +5,7 @@ import os
 import time
 from contextlib import asynccontextmanager
 from datetime import date
+from decimal import Decimal
 from io import BytesIO
 from pathlib import Path
 
@@ -24,6 +25,7 @@ from tests.support.postgres import POSTGRES_MARKS
 
 
 pytestmark = POSTGRES_MARKS
+RESOLUTION = (Decimal("10"), Decimal("10"))
 
 
 @pytest.fixture(name="account_database")
@@ -83,8 +85,7 @@ async def _prepare_image(sessions, user_id, storage, *, has_boundary=True):
         return image.id, [image_path, *files]
 
 
-async def _upload(user_id):
-    raster = b"uploaded raster"
+async def _upload(user_id, raster=b"uploaded raster"):
     session = upload_sessions.begin_upload_session(
         user_id, file_name="new.tif", file_size=len(raster), chunk_size=len(raster),
         total_chunks=1, file_hash=hashlib.md5(raster).hexdigest(),
@@ -236,6 +237,53 @@ def test_delete_with_lost_commit_confirmation_keeps_recoverable_cleanup(
     asyncio.run(exercise())
 
 
+def test_optional_metadata_can_be_empty_and_same_bytes_replacement_changes_version(
+    account_database, image_storage,
+):
+    client, _, _, sessions = account_database
+    images, _, _, layers = image_storage
+    user = login(client, VERIFIED_PHONE)
+    headers = authorization(user)
+    user_id = user["userInfo"]["id"]
+    raster = b"same uploaded raster"
+    upload_id = asyncio.run(_upload(user_id, raster))
+    created = client.post("/api/images", headers=headers, files={
+        "uploadId": (None, upload_id), "imageName": (None, "原影像"), "captureDate": (None, "2026-01-01"),
+        "resolutionX": (None, "0.8"), "resolutionY": (None, "1.2"),
+    })
+    assert created.status_code == 200, created.text
+    original = created.json()["data"]
+    assert (original["satellite"], original["image_type"], original["region_code"]) == (None, None, None)
+    assert (original["resolution"], original["resolution_x"], original["resolution_y"]) == (None, 0.8, 1.2)
+    assert original["content_version"]
+    assert original["layer_name"].startswith(f"image_{original['id']}_")
+
+    endpoint = f"/api/images/{original['id']}"
+    edited = client.put(endpoint, headers=headers, files={
+        "imageName": (None, "更正名称"), "resolutionX": (None, "0.8123"), "resolutionY": (None, "1.2"),
+    })
+    assert edited.status_code == 200, edited.text
+    updated_details = client.get(endpoint, headers=headers).json()["data"]
+    assert updated_details["content_version"] == original["content_version"]
+    assert updated_details["layer_name"] == original["layer_name"]
+    assert (images / original["img_path"]).read_bytes() == raster
+    assert updated_details["resolution_x"] == 0.8123
+
+    replacement_id = asyncio.run(_upload(user_id, raster))
+    replaced = client.put(endpoint, headers=headers, files={"uploadId": (None, replacement_id)})
+    assert replaced.status_code == 200, replaced.text
+    replacement = replaced.json()["data"]
+    assert replacement["content_version"] and replacement["content_version"] != original["content_version"]
+    assert replacement["layer_name"] != original["layer_name"]
+    assert replacement["img_path"] != original["img_path"]
+    assert replacement["region_code"] is None
+    assert layers == {replacement["layer_name"]}
+    assert [path.read_bytes() for path in images.glob("*.tif")] == [raster]
+    catalog = client.get("/api/images", headers=headers).json()["data"]["items"]
+    selection = next(record for record in catalog if record["id"] == original["id"])
+    assert selection["content_version"] == replacement["content_version"]
+
+
 def test_create_with_lost_commit_confirmation_preserves_current_assets(
     account_database, image_storage, monkeypatch,
 ):
@@ -245,7 +293,7 @@ def test_create_with_lost_commit_confirmation_preserves_current_assets(
         images, boundaries, _, layers = image_storage
         user_id = await _owner(sessions)
         upload_id = await _upload(user_id)
-        args = (user_id, upload_id, "river", 10, lambda: date(2026, 1, 1), "satellite", "tif", "3206")
+        args = (user_id, upload_id, "river", RESOLUTION, lambda: date(2026, 1, 1), "satellite", "tif", "3206")
         async with sessions() as db:
             _lose_confirmation(monkeypatch, db)
             with pytest.raises(OSError, match="commit confirmation lost"):
@@ -327,7 +375,7 @@ def test_expiry_and_recovery_defer_an_inflight_upload_then_retry_rollback_cleanu
                 monkeypatch.setattr(db, "commit", rollback_in_commit)
                 with pytest.raises(OSError, match="commit interrupted before sending"):
                     await lifecycle.create_image(
-                        db, user_id, upload_id, "river", 10, lambda: date(2026, 1, 1), "satellite", "tif", "3206",
+                        db, user_id, upload_id, "river", RESOLUTION, lambda: date(2026, 1, 1), "satellite", "tif", "3206",
                     )
 
         request = asyncio.create_task(insert_then_rollback())
@@ -656,7 +704,7 @@ def test_superseded_upload_cannot_reapply_an_older_tiff(
         async def complete_first_upload(db):
             if operation == "create":
                 return await lifecycle.create_image(
-                    db, user_id, upload_id, "river", 10, lambda: date(2026, 1, 1), "satellite", "tif", "3206",
+                    db, user_id, upload_id, "river", RESOLUTION, lambda: date(2026, 1, 1), "satellite", "tif", "3206",
                 )
             assert image_id is not None
             return await lifecycle.edit_image(
@@ -721,7 +769,7 @@ def test_failed_tiff_write_retries_files_that_cannot_be_removed_immediately(
             async with sessions() as db:
                 with pytest.raises(OSError, match="cannot read TIFF bounds"):
                     await lifecycle.create_image(
-                        db, user_id, upload_id, "river", 10, lambda: date(2026, 1, 1),
+                        db, user_id, upload_id, "river", RESOLUTION, lambda: date(2026, 1, 1),
                         "satellite", "tif", "3206",
                     )
             assert list(journals.glob("*.json"))

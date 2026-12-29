@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import logging
 import re
@@ -7,7 +8,8 @@ from dataclasses import dataclass
 from datetime import date
 from functools import partial
 from pathlib import Path
-from typing import BinaryIO, cast
+from typing import Any, BinaryIO, cast
+from urllib.parse import quote
 from uuid import UUID, uuid4
 
 from rasterio.errors import RasterioIOError
@@ -16,15 +18,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from crud.image import records as crud_images
 from crud.resource.cleanup import try_asset_record_lock
 from models.images import Image
+from schemas.image.resolution import Resolution, resolution_fields
 from schemas.image.upload_id import UploadId, parse_upload_id
-from services.image import storage, upload_sessions
+from services.image import content, storage, upload_sessions
 from services.image.errors import (
     IMAGE_NOT_FOUND_MESSAGE, UPLOAD_NOT_FOUND_MESSAGE,
     UploadBusyError, WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError,
 )
 from services.resource import cleanup, recovery
 from services.resource.heavy_tasks import HeavyTaskSlot, heavy_tasks
-from utils.content_hash import ContentHash
+from utils.content_hash import FileIdentity
 from utils.gis.geoserver import build_wms_url, publish_geotiff_layer
 from utils.gis.raster import (
     InvalidRasterGeoreferenceError, MissingRasterCrsError, get_tif_bbox_wgs84, virtual_tif_from_chunks,
@@ -53,10 +56,6 @@ def _safe_name(value: str, field: str) -> str:
     if not name:
         raise WorkflowInputError("名称中请至少填写一个汉字、英文字母或数字", field=field)
     return name[:128]
-
-
-def _safe_prefix(region_code: str, image_name: str) -> str:
-    return f"{_safe_name(region_code, 'regionCode')}_{_safe_name(image_name, 'imageName')}"
 
 
 def _stream_tif_chunks(meta: dict, chunk_paths: list[Path], output: BinaryIO | None = None) -> str:
@@ -91,7 +90,7 @@ def _upload_bbox(tif_source: Path | str) -> list[float]:
         raise WorkflowInputError("影像文件无法打开，请重新导出 GeoTIFF 后上传", field="imageFile") from exc
 
 
-def _merge_tif(meta: dict, chunk_paths: list[Path]) -> tuple[Path, list[float], ContentHash]:
+def _merge_tif(meta: dict, chunk_paths: list[Path]) -> tuple[Path, list[float], content.VerifiedContent]:
     final_path = storage.IMAGE_DIR / f"{uuid4().hex}_{_safe_name(meta['file_name'], 'imageFile')}"
     temp_path = final_path.with_suffix(final_path.suffix + ".tmp")
     final_path.parent.mkdir(parents=True, exist_ok=True)
@@ -99,11 +98,11 @@ def _merge_tif(meta: dict, chunk_paths: list[Path]) -> tuple[Path, list[float], 
         with temp_path.open("wb") as output:
             content_sha256 = _stream_tif_chunks(meta, chunk_paths, output)
         temp_path.replace(final_path)
-        stat = final_path.stat()
+        identity = FileIdentity.from_stat(final_path.stat())
         return (
             final_path,
             _upload_bbox(final_path),
-            ContentHash(content_sha256, stat.st_size, stat.st_mtime_ns),
+            content.capture_content(final_path, content_sha256, identity),
         )
     except Exception:
         cleanup.cleanup_failed_file_write(meta["user_id"], image_paths=(temp_path, final_path))
@@ -117,8 +116,8 @@ def _validate_upload_without_writing(meta: dict, chunk_paths: list[Path]) -> Non
         _upload_bbox(tif_source)
 
 
-def _version_layer_name(region_code: str, image_name: str, image_id: int) -> str:
-    return f"{_safe_prefix(region_code, image_name)}_{image_id}_{uuid4().hex}"
+def _version_layer_name(image_id: int) -> str:
+    return f"image_{image_id}_{uuid4().hex}"
 
 
 async def create_image(
@@ -126,11 +125,11 @@ async def create_image(
     user_id: int,
     upload_id: UploadId,
     image_name: str,
-    resolution: float,
+    resolution: Resolution,
     parse_date: Callable[[], date],
-    satellite: str,
-    image_type: str,
-    region_code: str,
+    satellite: str | None,
+    image_type: str | None,
+    region_code: str | None,
     *, task_id: UUID | None = None,
 ):
     if upload_sessions.load_session(upload_id).get("user_id") != user_id:
@@ -145,8 +144,8 @@ async def create_image(
 
 
 async def _create_image(
-    db, user_id: int, upload_id: UploadId, image_name: str, resolution: float,
-    parse_date: Callable[[], date], satellite: str, image_type: str, region_code: str,
+    db, user_id: int, upload_id: UploadId, image_name: str, resolution: Resolution,
+    parse_date: Callable[[], date], satellite: str | None, image_type: str | None, region_code: str | None,
     slot: HeavyTaskSlot,
 ):
     if not await try_asset_record_lock(db, upload_id):
@@ -167,25 +166,22 @@ async def _create_image(
             except ValueError:
                 # Keep upload errors ahead of the date error without writing any assets.
                 await slot.run_sync(_validate_upload_without_writing, meta, chunk_paths)
-                _safe_prefix(region_code, image_name)
                 raise
-            tif_path, bbox, content_hash = await slot.run_sync(_merge_tif, meta, chunk_paths)
+            tif_path, bbox, verified = await slot.run_sync(_merge_tif, meta, chunk_paths)
             image = await crud_images.create_image(
                 db=db,
                 user_id=user_id,
                 image_name=image_name,
                 resolution=resolution,
                 capture_date=capture_date,
-                satellite=satellite,
-                image_type=image_type,
-                region_code=region_code,
+                satellite=satellite or None,
+                image_type=image_type or None,
+                region_code=region_code or None,
                 img_path=str(tif_path),
                 bbox=bbox,
-                content_sha256=content_hash.sha256,
-                content_sha256_size=content_hash.size,
-                content_sha256_mtime_ns=content_hash.mtime_ns,
+                content_fields=verified.fields(),
             )
-            layer_name = _version_layer_name(region_code, image_name, image.id)
+            layer_name = _version_layer_name(image.id)
             wms_url = await publish_geotiff_layer(tif_path, layer_name)
             await crud_images.update_image_fields(
                 db,
@@ -228,7 +224,7 @@ async def edit_image(
     image_id: int,
     raw_upload_id: str | None,
     image_name: str | None,
-    resolution: float | None,
+    resolution: Resolution | None,
     parse_date: Callable[[], date | None],
     satellite: str | None,
     image_type: str | None,
@@ -248,16 +244,16 @@ async def edit_image(
 
 async def _edit_image(
     db, user_id: int, image_id: int, raw_upload_id: str | None, image_name: str | None,
-    resolution: float | None, parse_date: Callable[[], date | None], satellite: str | None,
+    resolution: Resolution | None, parse_date: Callable[[], date | None], satellite: str | None,
     image_type: str | None, region_code: str | None,
     *, slot: HeavyTaskSlot | None = None,
 ):
     image = await crud_images.get_image_by_id(db, image_id, user_id, lock=True)
     if not image:
         raise WorkflowNotFoundError("未找到要编辑的影像，请刷新影像列表核对")
-    if image.img_path:
-        cleanup.validate_permanent_asset_paths([cast(str, image.img_path)])
     upload_id = parse_upload_id(raw_upload_id) if raw_upload_id else None
+    if upload_id and image.img_path:
+        cleanup.validate_permanent_asset_paths([cast(str, image.img_path)])
     if upload_id and not await try_asset_record_lock(db, upload_id):
         raise UploadBusyError(upload_id)
     context = upload_sessions.lock_upload_session(upload_id) if upload_id else nullcontext()
@@ -279,35 +275,31 @@ async def _edit_image(
         commit_started = False
         try:
             capture_date = parse_date()
-            updates = {
+            updates: dict[str, Any] = {
                 key: value for key, value in {
                     "image_name": image_name,
-                    "resolution": resolution,
                     "capture_date": capture_date,
-                    "satellite": satellite,
-                    "image_type": image_type,
-                    "region_code": region_code,
                 }.items() if value is not None
             }
-            final_name = image_name or image.image_name
-            final_region = region_code or image.region_code
-            if upload_id and not final_region:
-                raise WorkflowInputError("请填写区域代码后再替换影像文件。", field="regionCode")
+            for field, value in (("satellite", satellite), ("image_type", image_type), ("region_code", region_code)):
+                if value is not None:
+                    updates[field] = value or None
+            if resolution is not None:
+                updates.update(resolution_fields(resolution))
             if upload_id and meta:
                 assert slot is not None
                 chunk_paths = upload_sessions.require_uploaded_chunks(upload_id, meta["total_chunks"])
-                tif_path, bbox, content_hash = await slot.run_sync(_merge_tif, meta, chunk_paths)
+                tif_path, bbox, verified = await slot.run_sync(_merge_tif, meta, chunk_paths)
                 updates.update(
                     img_path=str(tif_path),
                     bbox=bbox,
-                    content_sha256=content_hash.sha256,
-                    content_sha256_size=content_hash.size,
-                    content_sha256_mtime_ns=content_hash.mtime_ns,
+                    legacy_layer_name=None,
+                    **verified.fields(),
                 )
             if updates:
                 await crud_images.update_image_fields(db, image, updates)
             if tif_path:
-                new_layer = _version_layer_name(final_region, final_name, image.id)
+                new_layer = _version_layer_name(image.id)
                 wms_url = await publish_geotiff_layer(tif_path, new_layer)
                 await crud_images.update_image_fields(
                     db,
@@ -395,14 +387,15 @@ async def delete_image(db, user_id: int, image_id: int) -> bool:
 
 
 def image_layer_info(image) -> dict:
-    layer_name = getattr(image, "layer_name", None)
-    wms_url = getattr(image, "wms_url", None)
-    if layer_name or wms_url:
-        return {"layer_name": layer_name, "wms_url": wms_url}
-    if not image.region_code or not image.image_name:
-        return {"layer_name": None, "wms_url": None}
-    layer_name = f"{image.region_code}_{image.image_name}_{image.id}".replace(" ", "_")
-    return {"layer_name": layer_name, "wms_url": build_wms_url(layer_name)}
+    if not image.layer_name and not image.wms_url and image.legacy_layer_name:
+        return {
+            "layer_name": image.legacy_layer_name,
+            "wms_url": build_wms_url(quote(image.legacy_layer_name, safe="")),
+        }
+    return {
+        "layer_name": image.layer_name,
+        "wms_url": image.wms_url,
+    }
 
 
 async def get_image(db, user_id: int, image_id: int, expected_sha256: str | None):
@@ -410,6 +403,13 @@ async def get_image(db, user_id: int, image_id: int, expected_sha256: str | None
     original_unavailable = "找不到检测时使用的原图版本，无法预览当时的影像。请返回历史记录查看已有结果。"
     if not image:
         raise WorkflowNotFoundError(IMAGE_NOT_FOUND_MESSAGE if expected_sha256 is None else original_unavailable)
-    if expected_sha256 is not None and image.content_sha256 != expected_sha256:
+    if expected_sha256 is not None and image.content_sha256 not in (None, expected_sha256):
+        raise WorkflowConflictError(original_unavailable)
+    image = await content.verify_image(db, image, user_id)
+    if not image:
+        raise WorkflowNotFoundError(IMAGE_NOT_FOUND_MESSAGE if expected_sha256 is None else original_unavailable)
+    if expected_sha256 is not None and (
+        image.content_sha256 != expected_sha256 or await asyncio.to_thread(content.current_version, image) is None
+    ):
         raise WorkflowConflictError(original_unavailable)
     return image

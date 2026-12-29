@@ -2,7 +2,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import date, datetime
-from typing import Annotated, BinaryIO, List, Optional
+from typing import Annotated, BinaryIO, List, Optional, overload
 
 from fastapi import Form, Query, Request
 from fastapi.exceptions import RequestValidationError
@@ -11,6 +11,7 @@ from starlette.datastructures import UploadFile as ParsedUploadFile
 from starlette.exceptions import HTTPException
 from starlette.formparsers import MultiPartException
 
+from schemas.image.resolution import ImageFieldError, Resolution, parse_resolution
 from utils.date_parser import parse_capture_date
 
 
@@ -57,30 +58,75 @@ async def read_upload_chunk(request: Request) -> AsyncIterator[BinaryIO]:
 @dataclass
 class ImageCreateForm:
     upload_id: Annotated[str, Form(alias="uploadId", media_type="multipart/form-data")]
-    image_name: Annotated[str, Form(alias="imageName")]
-    resolution: Annotated[float, Form()]
+    image_name: Annotated[str, Form(alias="imageName", max_length=255)]
     capture_date: Annotated[str, Form(alias="captureDate")]
-    satellite: Annotated[str, Form()]
-    image_type: Annotated[str, Form(alias="imageType")]
-    region_code: Annotated[str, Form(alias="regionCode")]
+    resolution: Annotated[str | None, Form()] = None
+    resolution_x: Annotated[str | None, Form(alias="resolutionX")] = None
+    resolution_y: Annotated[str | None, Form(alias="resolutionY")] = None
+    satellite: Annotated[str | None, Form(max_length=200)] = None
+    image_type: Annotated[str | None, Form(alias="imageType", max_length=50)] = None
+    region_code: Annotated[str | None, Form(alias="regionCode", max_length=20)] = None
 
     def parse_capture_date(self) -> date:
         return parse_capture_date(self.capture_date)
+
+    def parse_resolution(self) -> Resolution:
+        result = parse_resolution(self.resolution, self.resolution_x, self.resolution_y, required=True)
+        assert result is not None
+        return result
 
 
 @dataclass
 class ImageEditForm:
     image_id: int
     upload_id: Annotated[str | None, Form(alias="uploadId", media_type="multipart/form-data")] = None
-    image_name: Annotated[str | None, Form(alias="imageName")] = None
-    resolution: Annotated[float | None, Form()] = None
+    image_name: Annotated[str | None, Form(alias="imageName", max_length=255)] = None
+    resolution: Annotated[str | None, Form()] = None
+    resolution_x: Annotated[str | None, Form(alias="resolutionX")] = None
+    resolution_y: Annotated[str | None, Form(alias="resolutionY")] = None
     capture_date: Annotated[str | None, Form(alias="captureDate")] = None
-    satellite: Annotated[str | None, Form()] = None
-    image_type: Annotated[str | None, Form(alias="imageType")] = None
-    region_code: Annotated[str | None, Form(alias="regionCode")] = None
+    satellite: Annotated[str | None, Form(max_length=200)] = None
+    image_type: Annotated[str | None, Form(alias="imageType", max_length=50)] = None
+    region_code: Annotated[str | None, Form(alias="regionCode", max_length=20)] = None
 
     def parse_capture_date(self) -> date | None:
-        return parse_capture_date(self.capture_date) if self.capture_date else None
+        return parse_capture_date(self.capture_date) if self.capture_date is not None else None
+
+    def parse_resolution(self) -> Resolution | None:
+        return parse_resolution(self.resolution, self.resolution_x, self.resolution_y, required=False)
+
+
+async def read_explicit_empty_fields(request: Request, form: ImageCreateForm | ImageEditForm) -> None:
+    # FastAPI interprets empty Form strings as missing. Preserve the client's intent for edits.
+    supplied = await request.form()
+    for attribute, field in (
+        ("image_name", "imageName"), ("capture_date", "captureDate"),
+        ("resolution", "resolution"), ("resolution_x", "resolutionX"), ("resolution_y", "resolutionY"),
+        ("satellite", "satellite"), ("image_type", "imageType"), ("region_code", "regionCode"),
+    ):
+        if supplied.get(field) == "":
+            setattr(form, attribute, "")
+    for attribute in ("satellite", "image_type", "region_code"):
+        value = getattr(form, attribute)
+        if value is not None:
+            setattr(form, attribute, value.strip())
+
+
+@overload
+def parse_image_name(raw: str) -> str: ...
+
+
+@overload
+def parse_image_name(raw: None) -> None: ...
+
+
+def parse_image_name(raw: str | None) -> str | None:
+    if raw is None:
+        return None
+    name = raw.strip()
+    if not name:
+        raise ImageFieldError("imageName", "请填写影像名称")
+    return name
 
 
 class ImageResponse(BaseModel):
@@ -90,6 +136,9 @@ class ImageResponse(BaseModel):
     id: int
     image_name: str
     resolution: Optional[float]
+    resolution_x: Optional[float]
+    resolution_y: Optional[float]
+    content_version: str | None
     capture_date: Optional[date]
     satellite: Optional[str]
     image_type: Optional[str]

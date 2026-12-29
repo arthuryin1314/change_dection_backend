@@ -1,3 +1,4 @@
+import asyncio
 from pathlib import Path
 from typing import NoReturn, Optional
 
@@ -21,11 +22,14 @@ from schemas.image.contracts import (
     UploadSessionData,
     UploadSessionRequest,
     UploadSessionResponse,
+    parse_image_name,
+    read_explicit_empty_fields,
     read_upload_chunk,
 )
 from schemas.image.upload_id import UploadIdError, parse_upload_id
+from schemas.image.resolution import ImageFieldError, read_resolution
 from schemas.resource.heavy_tasks import HeavyTaskId
-from services.image import lifecycle, upload_sessions
+from services.image import content, lifecycle, upload_sessions
 from services.image.errors import WorkflowConflictError, WorkflowError, WorkflowNotFoundError
 from utils.date_parser import CaptureDateError
 from utils.security.get_user_by_token import get_current_user
@@ -36,7 +40,7 @@ from utils.web.response import success_response
 router = APIRouter(prefix="/api/images", tags=["images"])
 
 
-def _raise_http_error(exc: WorkflowError | UploadIdError | CaptureDateError) -> NoReturn:
+def _raise_http_error(exc: WorkflowError | UploadIdError | CaptureDateError | ImageFieldError) -> NoReturn:
     if isinstance(exc, WorkflowNotFoundError):
         status_code = 404
     elif isinstance(exc, WorkflowConflictError):
@@ -47,6 +51,8 @@ def _raise_http_error(exc: WorkflowError | UploadIdError | CaptureDateError) -> 
         data = {"field": "uploadId"}
     elif isinstance(exc, CaptureDateError):
         data = {"field": "captureDate"}
+    elif isinstance(exc, ImageFieldError):
+        data = {"field": exc.field}
     else:
         data = exc.data
     raise HTTPException(status_code, detail={"message": str(exc), "data": data}) from exc
@@ -59,20 +65,18 @@ def _session_data(session: dict) -> dict:
 def _to_public_path(path_value: Optional[str]) -> Optional[str]:
     if not path_value:
         return None
-    normalized = str(path_value).replace("\\", "/")
-    marker_index = normalized.lower().find("/uploads/")
-    if marker_index >= 0:
-        return normalized[marker_index + 1 :]
-    if normalized.lower().startswith("uploads/"):
-        return normalized
-    return Path(normalized).name
+    return Path(path_value.replace("\\", "/")).name
 
 
 def _serialize_image(image) -> dict:
+    resolution_x, resolution_y = read_resolution(image.resolution, image.resolution_x, image.resolution_y)
     return {
         "id": image.id,
         "image_name": image.image_name,
-        "resolution": image.resolution,
+        "resolution": resolution_x if resolution_x == resolution_y else None,
+        "resolution_x": resolution_x,
+        "resolution_y": resolution_y,
+        "content_version": content.current_version(image),
         "capture_date": image.capture_date,
         "satellite": image.satellite,
         "image_type": image.image_type,
@@ -84,8 +88,12 @@ def _serialize_image(image) -> dict:
     }
 
 
-def _image_data(image) -> dict:
-    return ImageResponse.model_validate(_serialize_image(image)).model_dump(mode="json")
+async def _image_data(image) -> dict:
+    return ImageResponse.model_validate(await asyncio.to_thread(_serialize_image, image)).model_dump(mode="json")
+
+
+def _serialize_catalog(items) -> list[ImageResponse]:
+    return [ImageResponse.model_validate(_serialize_image(image)) for image in items]
 
 
 @router.post("/uploads", response_model=UploadSessionResponse, summary="初始化或恢复影像上传")
@@ -139,21 +147,22 @@ async def create_image(
     heavy_task_id: HeavyTaskId = None,
 ):
     try:
+        await read_explicit_empty_fields(request, form)
         image = await while_connected(request, lifecycle.create_image(
             db,
             current_user.id,
             parse_upload_id(form.upload_id),
-            form.image_name,
-            form.resolution,
+            parse_image_name(form.image_name),
+            form.parse_resolution(),
             form.parse_capture_date,
             form.satellite,
             form.image_type,
             form.region_code,
             task_id=heavy_task_id,
         ))
-    except (WorkflowError, UploadIdError, CaptureDateError) as exc:
+    except (WorkflowError, UploadIdError, CaptureDateError, ImageFieldError) as exc:
         _raise_http_error(exc)
-    return success_response(message="影像创建成功", data=_image_data(image))
+    return success_response(message="影像创建成功", data=await _image_data(image))
 
 
 @router.get("", response_model=ImagePageResponse, summary="查询影像目录")
@@ -166,7 +175,7 @@ async def query_images(
 ):
     items, total = await crud_images.query_images(db, current_user.id, page, page_size, keyword)
     data = ImagePageData(
-        items=[_serialize_image(image) for image in items],
+        items=await asyncio.to_thread(_serialize_catalog, items),
         total=total,
         page=page,
         page_size=page_size,
@@ -187,13 +196,14 @@ async def edit_image(
     heavy_task_id: HeavyTaskId = None,
 ):
     try:
+        await read_explicit_empty_fields(request, form)
         edit = lifecycle.edit_image(
             db,
             current_user.id,
             form.image_id,
             form.upload_id,
-            form.image_name,
-            form.resolution,
+            parse_image_name(form.image_name),
+            form.parse_resolution(),
             form.parse_capture_date,
             form.satellite,
             form.image_type,
@@ -201,9 +211,9 @@ async def edit_image(
             task_id=heavy_task_id,
         )
         image = await while_connected(request, edit) if form.upload_id else await edit
-    except (WorkflowError, UploadIdError, CaptureDateError) as exc:
+    except (WorkflowError, UploadIdError, CaptureDateError, ImageFieldError) as exc:
         _raise_http_error(exc)
-    return success_response(message="影像编辑成功", data=_image_data(image))
+    return success_response(message="影像编辑成功", data=await _image_data(image))
 
 
 @router.get("/{image_id}", response_model=ImageRecordResponse, summary="根据ID获取影像")
@@ -217,7 +227,7 @@ async def get_image(
         image = await lifecycle.get_image(db, current_user.id, image_id, expected_sha256)
     except (WorkflowNotFoundError, WorkflowConflictError) as exc:
         _raise_http_error(exc)
-    return success_response(message="已获取影像资料", data=_image_data(image))
+    return success_response(message="已获取影像资料", data=await _image_data(image))
 
 
 @router.delete("/delete/{image_id}", summary="删除影像")
