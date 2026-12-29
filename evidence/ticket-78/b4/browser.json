@@ -1,0 +1,484 @@
+{
+  "upload": {
+    "browser": "159.0.8154.113",
+    "errors": [],
+    "timeline": [
+      {
+        "ms": 559,
+        "phase": "选图 degrees.tif"
+      },
+      {
+        "ms": 2673,
+        "phase": "选图 tiny.tif"
+      },
+      {
+        "ms": 4107,
+        "phase": "选图 missing.tif"
+      },
+      {
+        "ms": 5550,
+        "phase": "选图 equal.tif"
+      },
+      {
+        "ms": 6980,
+        "phase": "选图 replacement.tif"
+      },
+      {
+        "ms": 8949,
+        "phase": "选图 unreadable.tif"
+      },
+      {
+        "ms": 10385,
+        "phase": "选图 replacement.tif"
+      },
+      {
+        "ms": 11263,
+        "phase": "选图 nt.2025.tiff"
+      },
+      {
+        "ms": 13201,
+        "phase": "确认上传"
+      },
+      {
+        "ms": 13326,
+        "phase": "确认上传",
+        "method": "POST",
+        "path": "/api/images/uploads"
+      },
+      {
+        "ms": 13343,
+        "phase": "确认上传",
+        "method": "PUT",
+        "path": "/api/images/uploads/<id>/chunks/0"
+      },
+      {
+        "ms": 13343,
+        "phase": "确认上传",
+        "method": "PUT",
+        "path": "/api/images/uploads/<id>/chunks/1"
+      },
+      {
+        "ms": 13396,
+        "phase": "确认上传",
+        "method": "POST",
+        "path": "/api/images"
+      },
+      {
+        "ms": 15037,
+        "phase": "确认"
+      },
+      {
+        "ms": 15079,
+        "phase": "确认",
+        "method": "PUT",
+        "path": "/api/images/5"
+      },
+      {
+        "ms": 17506,
+        "phase": "选图 replacement.tif"
+      },
+      {
+        "ms": 17993,
+        "phase": "确认替换原图"
+      },
+      {
+        "ms": 18045,
+        "phase": "确认替换原图",
+        "method": "POST",
+        "path": "/api/images/uploads"
+      },
+      {
+        "ms": 18062,
+        "phase": "确认替换原图",
+        "method": "PUT",
+        "path": "/api/images/uploads/<id>/chunks/0"
+      },
+      {
+        "ms": 18077,
+        "phase": "确认替换原图",
+        "method": "PUT",
+        "path": "/api/images/5"
+      },
+      {
+        "ms": 19337,
+        "phase": "选图 unreadable.tif"
+      },
+      {
+        "ms": 19890,
+        "phase": "确认上传无效文件",
+        "method": "POST",
+        "path": "/api/images/uploads"
+      },
+      {
+        "ms": 19907,
+        "phase": "确认上传无效文件",
+        "method": "PUT",
+        "path": "/api/images/uploads/<id>/chunks/0"
+      },
+      {
+        "ms": 19916,
+        "phase": "确认上传无效文件",
+        "method": "POST",
+        "path": "/api/images"
+      },
+      {
+        "ms": 21427,
+        "phase": "选图 equal.tif"
+      },
+      {
+        "ms": 21913,
+        "phase": "确认上传"
+      },
+      {
+        "ms": 21957,
+        "phase": "确认上传",
+        "method": "POST",
+        "path": "/api/images/uploads"
+      },
+      {
+        "ms": 21968,
+        "phase": "确认上传",
+        "method": "PUT",
+        "path": "/api/images/uploads/<id>/chunks/0"
+      },
+      {
+        "ms": 21978,
+        "phase": "确认上传",
+        "method": "POST",
+        "path": "/api/images"
+      }
+    ],
+    "degrees": {
+      "fields": [
+        "degrees",
+        "",
+        "",
+        ""
+      ],
+      "text": "上传影像 遥感影像（必填） 选择 TIFF 影像 degrees.tif 请核对下方资料，确认后才开始上传。 影像名称（必填） 建议名称来自文件名，可修改。 横向分辨率（必填） 原图像素大小 0.00001 度/像素。请核对后填写米/像素。 分别填写横向和纵向分辨率 纵向分辨率（必填） 原图像素大小 0.00002 度/像素。请核对后填写米/像素。 拍摄日期（必填） 未从文件确认拍摄日期，请核对后填写。 卫星名称（选填） 影像类型（选填） 区域代码（选填） 确认上传 取消"
+    },
+    "tiny": {
+      "fields": [
+        "tiny",
+        "",
+        "0.8124",
+        ""
+      ],
+      "text": "上传影像 遥感影像（必填） 选择 TIFF 影像 tiny.tif 请核对下方资料，确认后才开始上传。 影像名称（必填） 建议名称来自文件名，可修改。 横向分辨率（必填） 原图像素大小 0.000031 米/像素。四舍五入到 4 位小数后为 0，请填写有效值。 分别填写横向和纵向分辨率 纵向分辨率（必填） 原图像素大小 0.81235 米/像素。建议值 0.8124 米/像素。 拍摄日期（必填） 未从文件确认拍摄日期，请核对后填写。 卫星名称（选填） 影像类型（选填） 区域代码（选填） 确认上传 取消"
+    },
+    "missing": {
+      "fields": [
+        "missing",
+        "",
+        "",
+        ""
+      ],
+      "text": "上传影像 遥感影像（必填） 选择 TIFF 影像 missing.tif 影像缺少坐标系，请补齐坐标系后重新导出 GeoTIFF，再选择文件。 影像名称（必填） 建议名称来自文件名，可修改。 横向分辨率（必填） 原图像素大小 1 单位未知。请核对后填写米/像素。 分别填写横向和纵向分辨率 纵向分辨率（必填） 原图像素大小 1 单位未知。请核对后填写米/像素。 拍摄日期（必填） 未从文件确认拍摄日期，请核对后填写。 卫星名称（选填） 影像类型（选填） 区域代码（选填） 确认上传 取消"
+    },
+    "secondFile": {
+      "fields": [
+        "replacement",
+        "0.8",
+        "1.2",
+        "2025-07-23"
+      ],
+      "text": "上传影像 遥感影像（必填） 选择 TIFF 影像 replacement.tif 请核对下方资料，确认后才开始上传。 影像名称（必填） 建议名称来自文件名，可修改。 横向分辨率（必填） 原图像素大小 0.8 米/像素。 分别填写横向和纵向分辨率 纵向分辨率（必填） 原图像素大小 1.2 米/像素。 拍摄日期（必填） 原图拍摄日期 2025-07-23（影像采集日期标签，ACQUISITION_DATE）。 卫星名称（选填） 影像类型（选填） 区域代码（选填） 确认上传 取消"
+    },
+    "lateFirstFile": {
+      "fields": [
+        "replacement",
+        "0.8",
+        "1.2",
+        "2025-07-23"
+      ],
+      "text": "上传影像 遥感影像（必填） 选择 TIFF 影像 replacement.tif 请核对下方资料，确认后才开始上传。 影像名称（必填） 建议名称来自文件名，可修改。 横向分辨率（必填） 原图像素大小 0.8 米/像素。 分别填写横向和纵向分辨率 纵向分辨率（必填） 原图像素大小 1.2 米/像素。 拍摄日期（必填） 原图拍摄日期 2025-07-23（影像采集日期标签，ACQUISITION_DATE）。 卫星名称（选填） 影像类型（选填） 区域代码（选填） 确认上传 取消"
+    },
+    "unreadable": {
+      "fields": [
+        "保留手填名称",
+        "2.5",
+        "",
+        ""
+      ],
+      "text": "上传影像 遥感影像（必填） 选择 TIFF 影像 unreadable.tif 网页暂时无法读取文件头，请核对并填写资料。提交后服务器会检查原图。 影像名称（必填） 建议名称来自文件名，可修改。 横向分辨率（必填） 未从文件读到可靠的像素大小。请填写大于 0 的米/像素数值，最多 4 位小数。 分别填写横向和纵向分辨率 纵向分辨率（必填） 未从文件读到可靠的像素大小。请填写大于 0 的米/像素数值，最多 4 位小数。 拍摄日期（必填） 未从文件确认拍摄日期，请核对后填写。 卫星名称（选填） 影像类型（选填） 区域代码（选填） 确认上传 取消"
+    },
+    "recovered": {
+      "fields": [
+        "保留手填名称",
+        "2.5",
+        "1.2",
+        "2025-07-23"
+      ],
+      "text": "上传影像 遥感影像（必填） 选择 TIFF 影像 replacement.tif 请核对下方资料，确认后才开始上传。 影像名称（必填） 建议名称来自文件名，可修改。 横向分辨率（必填） 原图像素大小 0.8 米/像素。 分别填写横向和纵向分辨率 纵向分辨率（必填） 原图像素大小 1.2 米/像素。 拍摄日期（必填） 原图拍摄日期 2025-07-23（影像采集日期标签，ACQUISITION_DATE）。 卫星名称（选填） 影像类型（选填） 区域代码（选填） 确认上传 取消"
+    },
+    "prefill": {
+      "fields": [
+        "nt.2025",
+        "0.8123",
+        "1.2",
+        "2025-07-19"
+      ],
+      "text": "上传影像 遥感影像（必填） 选择 TIFF 影像 nt.2025.tiff 请核对下方资料，确认后才开始上传。 影像名称（必填） 建议名称来自文件名，可修改。 横向分辨率（必填） 原图像素大小 0.81234567 米/像素。建议值 0.8123 米/像素。 分别填写横向和纵向分辨率 纵向分辨率（必填） 原图像素大小 1.2 米/像素。 拍摄日期（必填） 原图拍摄日期 2025-07-19（影像采集日期标签，ACQUISITION_DATE）。 卫星名称（选填） 影像类型（选填） 区域代码（选填） 确认上传 取消"
+    },
+    "headerReads": [
+      {
+        "file": "nt.2025.tiff",
+        "offset": 0,
+        "bytes": 1024
+      },
+      {
+        "file": "nt.2025.tiff",
+        "offset": 8,
+        "bytes": 1024
+      },
+      {
+        "file": "nt.2025.tiff",
+        "offset": 1772,
+        "bytes": 6
+      },
+      {
+        "file": "nt.2025.tiff",
+        "offset": 1880,
+        "bytes": 24
+      },
+      {
+        "file": "nt.2025.tiff",
+        "offset": 1904,
+        "bytes": 48
+      },
+      {
+        "file": "nt.2025.tiff",
+        "offset": 1952,
+        "bytes": 64
+      },
+      {
+        "file": "nt.2025.tiff",
+        "offset": 2016,
+        "bytes": 30
+      },
+      {
+        "file": "nt.2025.tiff",
+        "offset": 1798,
+        "bytes": 82
+      }
+    ],
+    "manual": {
+      "fields": [
+        "nt.2025",
+        "1",
+        "1",
+        "2025-07-19"
+      ],
+      "text": "上传影像 遥感影像（必填） 选择 TIFF 影像 nt.2025.tiff 请核对下方资料，确认后才开始上传。 影像名称（必填） 建议名称来自文件名，可修改。 横向分辨率（必填） 原图像素大小 0.81234567 米/像素。建议值 0.8123 米/像素。 分别填写横向和纵向分辨率 纵向分辨率（必填） 原图像素大小 1.2 米/像素。 拍摄日期（必填） 原图拍摄日期 2025-07-19（影像采集日期标签，ACQUISITION_DATE）。 卫星名称（选填） 影像类型（选填） 区域代码（选填） 确认上传 取消"
+    },
+    "created": {
+      "name": "nt.2025",
+      "date": "2025-07-19",
+      "x": "1",
+      "y": "1",
+      "original": {
+        "resolution_x": 0.81234567,
+        "resolution_y": 1.2,
+        "resolution_unit": "metre",
+        "resolution_meters_per_unit": 1,
+        "resolution_source": "geotiff_affine",
+        "capture_date": "2025-07-19",
+        "capture_date_source": "ACQUISITION_DATE"
+      },
+      "version": "e948823519714a3196e60fdd9447ab41",
+      "bbox": [
+        121.093002,
+        32.049774,
+        121.111075,
+        32.072198
+      ]
+    },
+    "direct": {
+      "status": 422,
+      "message": "影像缺少坐标系，请补齐坐标系后重新导出 GeoTIFF 上传"
+    },
+    "edited": {
+      "name": "nt.2025",
+      "date": "2025-07-19",
+      "x": "1.5",
+      "y": "1.5",
+      "original": {
+        "resolution_x": 0.81234567,
+        "resolution_y": 1.2,
+        "resolution_unit": "metre",
+        "resolution_meters_per_unit": 1,
+        "resolution_source": "geotiff_affine",
+        "capture_date": "2025-07-19",
+        "capture_date_source": "ACQUISITION_DATE"
+      },
+      "version": "e948823519714a3196e60fdd9447ab41",
+      "bbox": [
+        121.093002,
+        32.049774,
+        121.111075,
+        32.072198
+      ]
+    },
+    "replacement": {
+      "fields": [
+        "replacement",
+        "0.8",
+        "1.2",
+        "2025-07-23"
+      ],
+      "text": "编辑影像 替换原图（选填） 选择 TIFF 影像 replacement.tif 请核对下方资料，确认后才开始上传。 影像名称（必填） 建议名称来自文件名，可修改。 横向分辨率（必填） 原图像素大小 0.8 米/像素。 分别填写横向和纵向分辨率 纵向分辨率（必填） 原图像素大小 1.2 米/像素。 拍摄日期（必填） 原图拍摄日期 2025-07-23（影像采集日期标签，ACQUISITION_DATE）。 卫星名称（选填） 影像类型（选填） 区域代码（选填） 确认替换原图 取消"
+    },
+    "replaced": {
+      "name": "replacement",
+      "date": "2025-07-23",
+      "x": "0.8",
+      "y": "1.2",
+      "original": {
+        "resolution_x": 0.8,
+        "resolution_y": 1.2,
+        "resolution_unit": "metre",
+        "resolution_meters_per_unit": 1,
+        "resolution_source": "geotiff_affine",
+        "capture_date": "2025-07-23",
+        "capture_date_source": "ACQUISITION_DATE"
+      },
+      "version": "ca969845834845f0b222b1d2f7147573",
+      "bbox": [
+        121.093002,
+        32.070549,
+        121.094115,
+        32.07195
+      ]
+    },
+    "invalidUpload": {
+      "fields": [
+        "异常恢复",
+        "3.1",
+        "4.2",
+        "2024-06-10"
+      ],
+      "text": "上传影像 遥感影像（必填） 选择 TIFF 影像 unreadable.tif 网页暂时无法读取文件头，请核对并填写资料。提交后服务器会检查原图。 影像文件无法打开，请重新导出 GeoTIFF 后上传 影像名称（必填） 建议名称来自文件名，可修改。 横向分辨率（必填） 未从文件读到可靠的像素大小。请填写大于 0 的米/像素数值，最多 4 位小数。 分别填写横向和纵向分辨率 纵向分辨率（必填） 未从文件读到可靠的像素大小。请填写大于 0 的米/像素数值，最多 4 位小数。 拍摄日期（必填） 未从文件确认拍摄日期，请核对后填写。 卫星名称（选填） 影像类型（选填） 区域代码（选填） 确认上传 取消"
+    },
+    "retryFields": {
+      "fields": [
+        "异常恢复",
+        "3.1",
+        "4.2",
+        "2024-06-10"
+      ],
+      "text": "上传影像 遥感影像（必填） 选择 TIFF 影像 equal.tif 请核对下方资料，确认后才开始上传。 影像名称（必填） 建议名称来自文件名，可修改。 横向分辨率（必填） 原图像素大小 10 米/像素。 分别填写横向和纵向分辨率 纵向分辨率（必填） 原图像素大小 10 米/像素。 拍摄日期（必填） 原图拍摄日期 2025-01-03（影像采集日期标签，ACQUISITION_DATE）。 卫星名称（选填） 影像类型（选填） 区域代码（选填） 确认上传 取消"
+    },
+    "retry": {
+      "name": "异常恢复",
+      "date": "2024-06-10",
+      "x": "3.1",
+      "y": "4.2",
+      "original": {
+        "resolution_x": 10,
+        "resolution_y": 10,
+        "resolution_unit": "metre",
+        "resolution_meters_per_unit": 1,
+        "resolution_source": "geotiff_affine",
+        "capture_date": "2025-01-03",
+        "capture_date_source": "ACQUISITION_DATE"
+      },
+      "version": "292952071f1f47cc99dc2175b932a91e",
+      "bbox": [
+        121.093002,
+        32.066163,
+        121.099898,
+        32.072036
+      ]
+    },
+    "hiddenFromSecondAccount": true
+  },
+  "review": {
+    "browser": "159.0.8154.113",
+    "errors": [],
+    "timeline": [
+      {
+        "ms": 5633,
+        "phase": "选图 photo-exif.tif"
+      },
+      {
+        "ms": 8784,
+        "phase": "选图 nt.2025.tiff"
+      },
+      {
+        "ms": 10832,
+        "phase": "确认"
+      },
+      {
+        "ms": 10871,
+        "phase": "确认",
+        "method": "PUT",
+        "path": "/api/images/5"
+      }
+    ],
+    "localSamples": [
+      {
+        "sample": "custom",
+        "size": 10287220712,
+        "read": 6006,
+        "horizontal": "0.8",
+        "vertical": null
+      },
+      {
+        "sample": "utm",
+        "size": 224297098,
+        "read": 2202,
+        "horizontal": "15",
+        "vertical": null
+      }
+    ],
+    "photo": {
+      "fields": [
+        "photo-exif",
+        "0.6",
+        null,
+        "2023-03-14"
+      ],
+      "text": "上传影像 遥感影像（必填） 选择 TIFF 影像 photo-exif.tif 请核对下方资料，确认后才开始上传。 影像名称（必填） 建议名称来自文件名，可修改。 分辨率（必填） 原图像素大小 0.6 米/像素。 分别填写横向和纵向分辨率 拍摄日期（必填） 原图拍摄日期 2023-03-14（原始拍摄时间标签，EXIF DateTimeOriginal）。 卫星名称（选填） 影像类型（选填） 区域代码（选填） 确认上传 取消"
+    },
+    "oldRecord": {
+      "fields": [
+        "replacement",
+        "0.8",
+        "1.2",
+        "2025-07-23"
+      ],
+      "text": "编辑影像 替换原图（选填） 选择 TIFF 影像 460999dc026048888dc0b61699d05b95_replacement.tif 只改资料时直接保存即可。需要替换原图时，先移除列表中的文件，再选择新文件。 影像名称（必填） 横向分辨率（必填） 米/像素，大于 0，最多 4 位小数。例如 0.8。 分别填写横向和纵向分辨率 纵向分辨率（必填） 米/像素，大于 0，最多 4 位小数。例如 1.2。 拍摄日期（必填） 卫星名称（选填） 影像类型（选填） 区域代码（选填） 确认 取消"
+    },
+    "cancelReplacement": {
+      "fields": [
+        "replacement",
+        "0.8",
+        "1.2",
+        "2025-07-23"
+      ],
+      "text": "编辑影像 替换原图（选填） 选择 TIFF 影像 只改资料时直接保存即可。需要替换原图时，先移除列表中的文件，再选择新文件。 影像名称（必填） 横向分辨率（必填） 米/像素，大于 0，最多 4 位小数。例如 0.8。 分别填写横向和纵向分辨率 纵向分辨率（必填） 米/像素，大于 0，最多 4 位小数。例如 1.2。 拍摄日期（必填） 卫星名称（选填） 影像类型（选填） 区域代码（选填） 确认 取消"
+    },
+    "renamed": {
+      "name": "原图保留",
+      "date": "2025-07-23",
+      "x": "0.8",
+      "y": "1.2",
+      "original": {
+        "resolution_x": 0.8,
+        "resolution_y": 1.2,
+        "resolution_unit": "metre",
+        "resolution_meters_per_unit": 1,
+        "resolution_source": "geotiff_affine",
+        "capture_date": "2025-07-23",
+        "capture_date_source": "ACQUISITION_DATE"
+      },
+      "version": "ca969845834845f0b222b1d2f7147573",
+      "bbox": [
+        121.093002,
+        32.070549,
+        121.094115,
+        32.07195
+      ]
+    }
+  }
+}
