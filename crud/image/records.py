@@ -24,7 +24,7 @@ async def create_image(
     bbox: Optional[List[float]] = None,
     layer_name: Optional[str] = None,
     wms_url: Optional[str] = None,
-    *, content_fields: dict[str, Any],
+    *, content_fields: dict[str, Any], region_name: str | None = None,
 ) -> Image:
     """创建新的影像记录"""
     db_image = Image(
@@ -35,6 +35,7 @@ async def create_image(
         satellite=satellite,
         image_type=image_type,
         region_code=region_code,
+        region_name=region_name,
         img_path=img_path,
         bbox=bbox,
         layer_name=layer_name,

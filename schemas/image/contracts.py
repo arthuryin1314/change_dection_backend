@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Annotated, BinaryIO, List, Optional, overload
+from typing import Annotated, BinaryIO, List, Literal, Optional, overload
 
 from fastapi import Form, Query, Request
 from fastapi.exceptions import RequestValidationError
@@ -25,6 +25,8 @@ UPLOAD_CHUNK_BODY = {"requestBody": {
 ImagePageNumber = Annotated[int, Query(ge=1)]
 ImagePageSize = Annotated[int, Query(ge=1, le=100, alias="pageSize")]
 ImageKeyword = Annotated[str | None, Query(max_length=100)]
+ImageSuggestionField = Literal["satellite", "imageType", "regionCode"]
+ImageSuggestionQuery = Annotated[str, Query(max_length=200)]
 ExpectedImageSha256 = Annotated[str | None, Query(min_length=64, max_length=64, pattern=r"^[0-9a-f]{64}$")]
 
 
@@ -67,6 +69,7 @@ class ImageCreateForm:
     satellite: Annotated[str | None, Form(max_length=200)] = None
     image_type: Annotated[str | None, Form(alias="imageType", max_length=50)] = None
     region_code: Annotated[str | None, Form(alias="regionCode", max_length=20)] = None
+    region_version: Annotated[str | None, Form(alias="regionVersion", max_length=32)] = None
 
     def parse_capture_date(self) -> date:
         return parse_capture_date(self.capture_date)
@@ -89,6 +92,7 @@ class ImageEditForm:
     satellite: Annotated[str | None, Form(max_length=200)] = None
     image_type: Annotated[str | None, Form(alias="imageType", max_length=50)] = None
     region_code: Annotated[str | None, Form(alias="regionCode", max_length=20)] = None
+    region_version: Annotated[str | None, Form(alias="regionVersion", max_length=32)] = None
 
     def parse_capture_date(self) -> date | None:
         return parse_capture_date(self.capture_date) if self.capture_date is not None else None
@@ -104,6 +108,7 @@ async def read_explicit_empty_fields(request: Request, form: ImageCreateForm | I
         ("image_name", "imageName"), ("capture_date", "captureDate"),
         ("resolution", "resolution"), ("resolution_x", "resolutionX"), ("resolution_y", "resolutionY"),
         ("satellite", "satellite"), ("image_type", "imageType"), ("region_code", "regionCode"),
+        ("region_version", "regionVersion"),
     ):
         if supplied.get(field) == "":
             setattr(form, attribute, "")
@@ -149,6 +154,7 @@ class ImageResponse(BaseModel):
     satellite: Optional[str]
     image_type: Optional[str]
     region_code: Optional[str]
+    region_name: str | None
     img_path: Optional[str]
     bbox: Optional[list[float]] = None
     layer_name: Optional[str] = None
@@ -174,6 +180,25 @@ class ImageRecordResponse(BaseModel):
     code: int
     message: str
     data: ImageResponse
+
+
+class ImageSuggestion(BaseModel):
+    value: str
+    label: str
+    source: Literal["builtin", "personal", "division"]
+    version: str | None = None
+    provider: str | None = None
+    updated_at: date | None = None
+
+
+class ImageSuggestionData(BaseModel):
+    items: list[ImageSuggestion]
+
+
+class ImageSuggestionResponse(BaseModel):
+    code: int
+    message: str
+    data: ImageSuggestionData
 
 
 class UploadSessionRequest(BaseModel):

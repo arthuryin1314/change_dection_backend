@@ -46,7 +46,7 @@ SOURCE_READINGS = ImageSource([1, 2, 3, 4], {})
 
 
 async def _override_db():
-    yield SimpleNamespace(commit=AsyncMock(), rollback=AsyncMock(), scalar=AsyncMock(return_value=True))
+    yield SimpleNamespace(commit=AsyncMock(), rollback=AsyncMock(), scalar=AsyncMock(return_value=True), execute=AsyncMock())
 
 
 def _override_user():
@@ -62,6 +62,22 @@ def _make_client() -> TestClient:
     return TestClient(app, raise_server_exceptions=False)
 
 
+def test_metadata_suggestions_search_builtin_satellite_options():
+    client = _make_client()
+
+    async def empty_suggestions_db():
+        yield SimpleNamespace(execute=AsyncMock(return_value=[]))
+
+    client.app.dependency_overrides[get_db] = empty_suggestions_db
+    response = client.get("/api/images/suggestions", params={"field": "satellite", "q": "高分二"})
+
+    assert response.status_code == 200
+    assert response.json()["data"]["items"] == [{
+        "value": "高分二号", "label": "高分二号", "source": "builtin",
+        "version": None, "provider": None, "updated_at": None,
+    }]
+
+
 def _image(image_id: int = 1, image_name: str = "河流影像") -> SimpleNamespace:
     return SimpleNamespace(
         id=image_id,
@@ -73,6 +89,7 @@ def _image(image_id: int = 1, image_name: str = "河流影像") -> SimpleNamespa
         satellite="高分一号",
         image_type="多光谱",
         region_code="330100",
+        region_name=None,
         img_path="uploads/images/river.tif",
         content_sha256="a" * 64,
         content_sha256_size=4,
@@ -1308,6 +1325,7 @@ def test_create_does_not_compensate_resources_after_commit_succeeds():
             commit=AsyncMock(side_effect=commit_after_intent_is_durable),
             rollback=AsyncMock(),
             scalar=AsyncMock(return_value=True),
+            execute=AsyncMock(),
         )
         image = _image()
         with (

@@ -18,6 +18,10 @@ from schemas.image.contracts import (
     ImagePageSize,
     ImageRecordResponse,
     ImageResponse,
+    ImageSuggestionData,
+    ImageSuggestionField,
+    ImageSuggestionQuery,
+    ImageSuggestionResponse,
     UPLOAD_CHUNK_BODY,
     UploadSessionData,
     UploadSessionRequest,
@@ -29,7 +33,7 @@ from schemas.image.contracts import (
 from schemas.image.upload_id import UploadIdError, parse_upload_id
 from schemas.image.resolution import ImageFieldError, read_resolution
 from schemas.resource.heavy_tasks import HeavyTaskId
-from services.image import content, lifecycle, upload_sessions
+from services.image import content, lifecycle, suggestions, upload_sessions
 from services.image.errors import WorkflowConflictError, WorkflowError, WorkflowNotFoundError
 from utils.date_parser import CaptureDateError
 from utils.security.get_user_by_token import get_current_user
@@ -81,6 +85,7 @@ def _serialize_image(image) -> dict:
         "satellite": image.satellite,
         "image_type": image.image_type,
         "region_code": image.region_code,
+        "region_name": image.region_name,
         "img_path": _to_public_path(getattr(image, "img_path", None)),
         "bbox": getattr(image, "bbox", None),
         **lifecycle.image_layer_info(image),
@@ -158,6 +163,7 @@ async def create_image(
             form.satellite,
             form.image_type,
             form.region_code,
+            region_version=form.region_version,
             task_id=heavy_task_id,
         ))
     except (WorkflowError, UploadIdError, CaptureDateError, ImageFieldError) as exc:
@@ -187,6 +193,17 @@ async def query_images(
     )
 
 
+@router.get("/suggestions", response_model=ImageSuggestionResponse, summary="搜索影像资料候选值")
+async def query_suggestions(
+    field: ImageSuggestionField,
+    q: ImageSuggestionQuery = "",
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    items = await suggestions.search(db, current_user.id, field, q)
+    return success_response(data=ImageSuggestionData(items=items).model_dump(mode="json"))
+
+
 @router.put("/{image_id}", response_model=ImageRecordResponse, summary="编辑影像")
 async def edit_image(
     request: Request,
@@ -208,6 +225,7 @@ async def edit_image(
             form.satellite,
             form.image_type,
             form.region_code,
+            region_version=form.region_version,
             task_id=heavy_task_id,
         )
         image = await while_connected(request, edit) if form.upload_id else await edit

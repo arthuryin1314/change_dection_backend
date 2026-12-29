@@ -32,6 +32,11 @@ async def lock_user_admin_status(db: AsyncSession, user_id: int) -> bool | None:
     return await db.scalar(select(User.is_admin).where(User.id == user_id).with_for_update())
 
 
+async def keep_user_for_owned_write(db: AsyncSession, user_id: int) -> bool:
+    statement = select(User.id).where(User.id == user_id).with_for_update(read=True, key_share=True)
+    return await db.scalar(statement) is not None
+
+
 async def get_user_versions(db: AsyncSession, user_id: int) -> tuple[int, int] | None:
     result = await db.execute(select(User.token_version, User.phone_binding_version).where(User.id == user_id))
     versions = result.one_or_none()

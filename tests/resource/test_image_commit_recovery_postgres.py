@@ -720,7 +720,8 @@ def test_rewritten_legacy_upload_cleans_old_tiff_and_retains_old_boundary(accoun
 def test_edit_failure_before_commit_compensates_only_uncommitted_assets(
     account_database, image_storage, monkeypatch, failure,
 ):
-    _, _, _, sessions = account_database
+    client, _, _, sessions = account_database
+    headers = authorization(login(client, VERIFIED_PHONE))
 
     async def exercise():
         images, boundaries, journals, layers = image_storage
@@ -743,7 +744,7 @@ def test_edit_failure_before_commit_compensates_only_uncommitted_assets(
             with pytest.raises(OSError, match="publication interrupted|commit interrupted before sending"):
                 await lifecycle.edit_image(
                     db, user_id, image_id, upload_id, None, None, lambda: None, None,
-                    None, None,
+                    None, "NT-ROLLBACK",
                 )
         if failure == "commit":
             assert upload_sessions.load_session(upload_id)["status"] == "completing"
@@ -752,6 +753,7 @@ def test_edit_failure_before_commit_compensates_only_uncommitted_assets(
             image = await crud_images.get_image_by_id(db, image_id, user_id)
             assert image is not None
             assert image.img_path == str(original_assets[0])
+            assert image.region_code == "3206"
         assert list(images.glob("*.tif")) == original_assets[:1]
         assert set(boundaries.rglob("*")) == set(original_assets[1:])
         assert layers == {"original-layer"}
@@ -759,6 +761,9 @@ def test_edit_failure_before_commit_compensates_only_uncommitted_assets(
         assert upload_sessions.load_session(upload_id)["status"] == "uploading"
 
     asyncio.run(exercise())
+    response = client.get("/api/images/suggestions", headers=headers, params={"field": "regionCode", "q": "NT-ROLLBACK"})
+    assert response.status_code == 200
+    assert response.json()["data"]["items"] == []
 
 
 @pytest.mark.parametrize("operation", ["create", "edit"])

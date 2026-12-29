@@ -2,8 +2,10 @@ import os
 from contextlib import closing
 from decimal import Decimal
 from pathlib import Path
+from uuid import uuid4
 
 import psycopg2
+from psycopg2 import sql
 import pytest
 
 from tests.support.postgres import POSTGRES_MARKS
@@ -92,3 +94,51 @@ def test_source_metadata_migration_leaves_existing_images_unknown():
             (1, Decimal("0.8"), Decimal("1.2"), True),
             (2, Decimal("2.1"), Decimal("3.2"), True),
         ]
+
+
+def test_image_suggestions_migration_can_upgrade_and_restore_a_legacy_schema():
+    migrations = Path(__file__).resolve().parents[2] / "migrations"
+    migration = "034_image_metadata_suggestions.sql"
+    upgrade = (migrations / migration).read_text(encoding="utf-8")
+    downgrade = (migrations / "rollback" / migration).read_text(encoding="utf-8")
+    database_url = os.environ["DATABASE_URL"].replace("postgresql+asyncpg://", "postgresql://", 1)
+    schema = sql.Identifier(f"image_suggestions_{uuid4().hex}")
+    with closing(psycopg2.connect(database_url)) as connection, connection.cursor() as cursor:
+        connection.autocommit = True
+        cursor.execute(sql.SQL("CREATE SCHEMA {}").format(schema))
+        try:
+            cursor.execute(sql.SQL("SET search_path TO {}").format(schema))
+            cursor.execute("""
+                CREATE TABLE user_info (id INTEGER PRIMARY KEY);
+                INSERT INTO user_info VALUES (1);
+                CREATE TABLE images (id INTEGER PRIMARY KEY, region_code VARCHAR(20));
+                INSERT INTO images VALUES (1, '320612'), (2, 'NT-001'), (3, NULL);
+            """)
+            cursor.execute(upgrade)
+            cursor.execute("SELECT region_code, region_name FROM images ORDER BY id")
+            unknown = [("320612", None), ("NT-001", None), (None, None)]
+            assert cursor.fetchall() == unknown
+
+            cursor.execute("""
+                UPDATE images SET region_name = '江苏省南通市通州区' WHERE id = 1;
+                INSERT INTO image_metadata_preferences(user_id, field, value, is_division)
+                VALUES (1, 'regionCode', 'NT-001', false);
+            """)
+            cursor.execute(upgrade)
+            cursor.execute("SELECT region_name FROM images WHERE id = 1")
+            assert cursor.fetchone() == ("江苏省南通市通州区",)
+            cursor.execute("SELECT value FROM image_metadata_preferences WHERE user_id = 1")
+            assert cursor.fetchone() == ("NT-001",)
+
+            cursor.execute(downgrade)
+            cursor.execute("SELECT region_code, to_jsonb(images) ? 'region_name' FROM images ORDER BY id")
+            assert cursor.fetchall() == [(code, False) for code, _ in unknown]
+            cursor.execute("SELECT to_regclass('image_metadata_preferences'), to_regclass('administrative_divisions')")
+            assert cursor.fetchone() == (None, None)
+
+            cursor.execute(upgrade)
+            cursor.execute("SELECT region_code, region_name FROM images ORDER BY id")
+            assert cursor.fetchall() == unknown
+        finally:
+            cursor.execute("ROLLBACK")
+            cursor.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(schema))

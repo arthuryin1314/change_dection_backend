@@ -18,6 +18,7 @@ from utils.web.cors import register_cors
 from utils.web.exception_handler import register_exception_handlers
 from router.image import routes as images
 from router.history import routes as history
+from services.administrative_division.catalog import initialize_divisions
 from services.resource import recovery
 from services.image import upload_sessions
 from router.identification import segment
@@ -43,6 +44,8 @@ from datetime import datetime, timezone
 async def lifespan(app: FastAPI):
     async with async_engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+    async with AsyncSessionLocal.begin() as db:
+        await initialize_divisions(db)
 
     await recover_expired_processing_results(
         AsyncSessionLocal,

@@ -15,12 +15,15 @@ from uuid import UUID, uuid4
 from rasterio.errors import RasterioIOError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from crud.accounts.users import keep_user_for_owned_write
 from crud.image import records as crud_images
+from crud.image.suggestions import remember_preferences
 from crud.resource.cleanup import try_asset_record_lock
 from models.images import Image
 from schemas.image.resolution import Resolution, resolution_fields
 from schemas.image.upload_id import UploadId, parse_upload_id
 from services.image import content, storage, upload_sessions
+from services.image.suggestions import resolve_region_name
 from services.image.errors import (
     IMAGE_NOT_FOUND_MESSAGE, UPLOAD_NOT_FOUND_MESSAGE,
     UploadBusyError, WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError,
@@ -131,7 +134,7 @@ async def create_image(
     satellite: str | None,
     image_type: str | None,
     region_code: str | None,
-    *, task_id: UUID | None = None,
+    *, region_version: str | None = None, task_id: UUID | None = None,
 ):
     if upload_sessions.load_session(upload_id).get("user_id") != user_id:
         raise WorkflowNotFoundError(UPLOAD_NOT_FOUND_MESSAGE)
@@ -140,14 +143,14 @@ async def create_image(
     async with heavy_tasks.slot("disk", user_id, task_id) as slot:
         return await slot.complete(_create_image(
             db, user_id, upload_id, image_name, resolution, parse_date,
-            satellite, image_type, region_code, slot,
+            satellite, image_type, region_code, region_version, slot,
         ))
 
 
 async def _create_image(
     db, user_id: int, upload_id: UploadId, image_name: str, resolution: Resolution,
     parse_date: Callable[[], date], satellite: str | None, image_type: str | None, region_code: str | None,
-    slot: HeavyTaskSlot,
+    region_version: str | None, slot: HeavyTaskSlot,
 ):
     if not await try_asset_record_lock(db, upload_id):
         raise UploadBusyError(upload_id)
@@ -168,6 +171,7 @@ async def _create_image(
                 # Keep upload errors ahead of the date error without writing any assets.
                 await slot.run_sync(_validate_upload_without_writing, meta, chunk_paths)
                 raise
+            region_name = await resolve_region_name(db, region_code, region_version)
             tif_path, image_source, verified = await slot.run_sync(_merge_tif, meta, chunk_paths)
             image = await crud_images.create_image(
                 db=db,
@@ -178,6 +182,7 @@ async def _create_image(
                 satellite=satellite or None,
                 image_type=image_type or None,
                 region_code=region_code or None,
+                region_name=region_name,
                 img_path=str(tif_path),
                 bbox=image_source.bbox,
                 content_fields={**verified.fields(), "source_metadata": image_source.source_metadata},
@@ -188,6 +193,9 @@ async def _create_image(
                 db,
                 image,
                 {"layer_name": layer_name, "wms_url": wms_url},
+            )
+            await remember_preferences(
+                db, user_id, satellite, image_type, region_code, official_region=region_name is not None,
             )
             meta.update(
                 status="completing",
@@ -230,11 +238,11 @@ async def edit_image(
     satellite: str | None,
     image_type: str | None,
     region_code: str | None,
-    *, task_id: UUID | None = None,
+    *, region_version: str | None = None, task_id: UUID | None = None,
 ):
     edit = partial(
         _edit_image, db, user_id, image_id, raw_upload_id, image_name, resolution,
-        parse_date, satellite, image_type, region_code,
+        parse_date, satellite, image_type, region_code, region_version=region_version,
     )
     if not raw_upload_id:
         return await edit()
@@ -247,8 +255,11 @@ async def _edit_image(
     db, user_id: int, image_id: int, raw_upload_id: str | None, image_name: str | None,
     resolution: Resolution | None, parse_date: Callable[[], date | None], satellite: str | None,
     image_type: str | None, region_code: str | None,
-    *, slot: HeavyTaskSlot | None = None,
+    *, region_version: str | None = None, slot: HeavyTaskSlot | None = None,
 ):
+    # Match account closure's owner-before-image lock order when inserting an owned preference.
+    if (satellite or image_type or region_code) and not await keep_user_for_owned_write(db, user_id):
+        raise WorkflowNotFoundError("未找到当前账号，请重新登录")
     image = await crud_images.get_image_by_id(db, image_id, user_id, lock=True)
     if not image:
         raise WorkflowNotFoundError("未找到要编辑的影像，请刷新影像列表核对")
@@ -285,6 +296,11 @@ async def _edit_image(
             for field, value in (("satellite", satellite), ("image_type", image_type), ("region_code", region_code)):
                 if value is not None:
                     updates[field] = value or None
+            # Older clients resend the current code without its version while editing other fields.
+            region_name = image.region_name
+            if region_version or (region_code is not None and (region_version == "" or region_code != image.region_code)):
+                region_name = await resolve_region_name(db, region_code, region_version)
+                updates["region_name"] = region_name
             if resolution is not None:
                 updates.update(resolution_fields(resolution))
             if upload_id and meta:
@@ -308,6 +324,9 @@ async def _edit_image(
                     image,
                     {"layer_name": new_layer, "wms_url": wms_url},
                 )
+            await remember_preferences(
+                db, user_id, satellite, image_type, region_code, official_region=region_name is not None,
+            )
             if upload_id and meta:
                 meta.update(
                     status="completing",
