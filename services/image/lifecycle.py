@@ -9,7 +9,6 @@ from datetime import date
 from functools import partial
 from pathlib import Path
 from typing import Any, BinaryIO, cast
-from urllib.parse import quote
 from uuid import UUID, uuid4
 
 from rasterio.errors import RasterioIOError
@@ -32,7 +31,7 @@ from services.image.source_metadata import ImageSource, read_image_source
 from services.resource import cleanup, recovery
 from services.resource.heavy_tasks import HeavyTaskSlot, heavy_tasks
 from utils.content_hash import FileIdentity
-from utils.gis.geoserver import build_wms_url, publish_geotiff_layer
+from utils.gis.geoserver import publish_geotiff_layer
 from utils.gis.raster import (
     InvalidRasterGeoreferenceError, MissingRasterCrsError, virtual_tif_from_chunks,
 )
@@ -405,18 +404,6 @@ async def delete_image(db, user_id: int, image_id: int) -> bool:
     except Exception:
         logger.exception("影像已删除，资产清理待恢复 operation_id=%s", operation_id)
     return True
-
-
-def image_layer_info(image) -> dict:
-    if not image.layer_name and not image.wms_url and image.legacy_layer_name:
-        return {
-            "layer_name": image.legacy_layer_name,
-            "wms_url": build_wms_url(quote(image.legacy_layer_name, safe="")),
-        }
-    return {
-        "layer_name": image.layer_name,
-        "wms_url": image.wms_url,
-    }
 
 
 async def get_image(db, user_id: int, image_id: int, expected_sha256: str | None):

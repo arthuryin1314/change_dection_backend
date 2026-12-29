@@ -5,7 +5,7 @@ import asyncio
 from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
-from httpx import AsyncClient
+from httpx import AsyncClient, Timeout
 from config.db_config import AsyncSessionLocal, async_engine
 from models.Base import Base
 from models import classification_results as classification_result_metadata
@@ -52,8 +52,13 @@ async def lifespan(app: FastAPI):
         now=datetime.now(timezone.utc),
     )
     await recovery.recover_cleanup_operations(AsyncSessionLocal)
-    async with login_threads(app), AsyncClient() as sms_http:
+    async with (
+        login_threads(app),
+        AsyncClient() as sms_http,
+        AsyncClient(timeout=Timeout(10.0, connect=3.0), trust_env=False) as map_http,
+    ):
         app.state.sms_verification = SmsVerificationService(AsyncSessionLocal, sms_http)
+        app.state.geoserver_map_http = map_http
         upload_sessions.start_tmp_cleanup_task()
         recovery.start_cleanup_task(AsyncSessionLocal)
         notification_cleanup = asyncio.create_task(run_retention_cleanup(AsyncSessionLocal))

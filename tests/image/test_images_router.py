@@ -32,7 +32,6 @@ from services.image import storage, upload_sessions
 from services.resource import cleanup
 from services.resource.heavy_tasks import heavy_tasks
 from tests.support.rasters import write_raster
-from utils.gis import geoserver
 from utils.security.get_user_by_token import get_current_user
 from utils.content_hash import FileIdentity
 from utils.web.exception_handler import register_exception_handlers
@@ -397,18 +396,15 @@ def test_catalog_and_detail_read_the_same_resolution_and_public_filename(monkeyp
 
 
 @pytest.mark.parametrize("saved_layer,legacy_layer,saved_url,expected_layer,expected_url", [
-    (None, "330100_河流_影像_1", None, "330100_河流_影像_1",
-     "http://example.com/geoserver/ws/wms?service=WMS&version=1.1.0&request=GetMap"
-     "&layers=ws:330100_%E6%B2%B3%E6%B5%81_%E5%BD%B1%E5%83%8F_1&format=image/png"),
-    ("stored-layer", None, None, "stored-layer", None),
+    (None, "330100_河流_影像_1", None, "330100_河流_影像_1", "/api/images/1/map"),
+    ("stored-layer", None, "http://example.com/wms", "stored-layer", "/api/images/1/map"),
+    ("stored-layer", None, None, "stored-layer", "/api/images/1/map"),
     (None, None, None, None, None),
-    (None, None, "http://example.com/saved", None, "http://example.com/saved"),
+    (None, None, "http://example.com/saved", None, None),
 ])
-def test_get_image_keeps_existing_and_legacy_layer_urls(
+def test_get_image_exposes_only_protected_map_urls_for_mapped_layers(
     monkeypatch, saved_layer, legacy_layer, saved_url, expected_layer, expected_url,
 ):
-    monkeypatch.setattr(geoserver, "GEOSERVER_URL", "http://example.com/geoserver")
-    monkeypatch.setattr(geoserver, "GEOSERVER_WORKSPACE", "ws")
     image = _image(image_name="河流 影像")
     image.layer_name, image.legacy_layer_name, image.wms_url = saved_layer, legacy_layer, saved_url
     monkeypatch.setattr(crud_images, "get_image_by_id", AsyncMock(return_value=image))

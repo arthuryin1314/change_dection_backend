@@ -1,17 +1,21 @@
 import asyncio
+import logging
 from pathlib import Path
-from typing import NoReturn, Optional
+from typing import Annotated, NoReturn, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.db_config import get_db
 from crud.image import records as crud_images
+from models.users import User
 from schemas.image.contracts import (
     ExpectedImageSha256,
     ImageCreateForm,
     ImageEditForm,
     ImageKeyword,
+    ImageMapQuery,
     ImagePageData,
     ImagePageNumber,
     ImagePageResponse,
@@ -33,18 +37,24 @@ from schemas.image.contracts import (
 from schemas.image.upload_id import UploadIdError, parse_upload_id
 from schemas.image.resolution import ImageFieldError, read_resolution
 from schemas.resource.heavy_tasks import HeavyTaskId
-from services.image import content, lifecycle, suggestions, upload_sessions
+from services.image import content, lifecycle, map as image_map, suggestions, upload_sessions
 from services.image.errors import WorkflowConflictError, WorkflowError, WorkflowNotFoundError
 from utils.date_parser import CaptureDateError
+from utils.gis.geoserver import MapRenderError
 from utils.security.get_user_by_token import get_current_user
 from utils.web.disconnect import while_connected
-from utils.web.response import success_response
+from utils.web.response import error_response, success_response
 
 
 router = APIRouter(prefix="/api/images", tags=["images"])
+logger = logging.getLogger(__name__)
+MAP_HEADERS = {"Cache-Control": "private, no-store"}
 
 
-def _raise_http_error(exc: WorkflowError | UploadIdError | CaptureDateError | ImageFieldError) -> NoReturn:
+def _raise_http_error(
+    exc: WorkflowError | UploadIdError | CaptureDateError | ImageFieldError,
+    *, headers: dict[str, str] | None = None,
+) -> NoReturn:
     if isinstance(exc, WorkflowNotFoundError):
         status_code = 404
     elif isinstance(exc, WorkflowConflictError):
@@ -59,7 +69,7 @@ def _raise_http_error(exc: WorkflowError | UploadIdError | CaptureDateError | Im
         data = {"field": exc.field}
     else:
         data = exc.data
-    raise HTTPException(status_code, detail={"message": str(exc), "data": data}) from exc
+    raise HTTPException(status_code, detail={"message": str(exc), "data": data}, headers=headers) from exc
 
 
 def _session_data(session: dict) -> dict:
@@ -74,6 +84,7 @@ def _to_public_path(path_value: Optional[str]) -> Optional[str]:
 
 def _serialize_image(image) -> dict:
     resolution_x, resolution_y = read_resolution(image.resolution, image.resolution_x, image.resolution_y)
+    layer_name = image_map.current_layer_name(image)
     return {
         "id": image.id,
         "image_name": image.image_name,
@@ -88,7 +99,8 @@ def _serialize_image(image) -> dict:
         "region_name": image.region_name,
         "img_path": _to_public_path(getattr(image, "img_path", None)),
         "bbox": getattr(image, "bbox", None),
-        **lifecycle.image_layer_info(image),
+        "layer_name": layer_name,
+        "wms_url": f"/api/images/{image.id}/map" if layer_name else None,
         "upload_time": image.upload_time,
     }
 
@@ -246,6 +258,31 @@ async def get_image(
     except (WorkflowNotFoundError, WorkflowConflictError) as exc:
         _raise_http_error(exc)
     return success_response(message="已获取影像资料", data=await _image_data(image))
+
+
+@router.get(
+    "/{image_id}/map", summary="获取本人影像的地图图片", response_class=Response,
+    responses={200: {"content": {"image/png": {"schema": {"type": "string", "format": "binary"}}}}},
+)
+async def get_image_map(
+    image_id: int,
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+    query: Annotated[ImageMapQuery, Depends()],
+) -> Response:
+    http: AsyncClient = request.app.state.geoserver_map_http
+    try:
+        png = await image_map.render_map(
+            db, current_user.id, image_id, http, layer_name=query.layer_name, content_version=query.content_version,
+            bbox=query.parse_bbox(), width=query.width, height=query.height,
+        )
+    except (WorkflowNotFoundError, WorkflowConflictError, ImageFieldError) as exc:
+        _raise_http_error(exc, headers=MAP_HEADERS)
+    except MapRenderError:
+        logger.exception("地图图片渲染失败 image_id=%s", image_id)
+        return error_response(502, "地图服务暂时无法加载这张影像，请稍后重试", headers=MAP_HEADERS)
+    return Response(png, media_type="image/png", headers=MAP_HEADERS)
 
 
 @router.delete("/delete/{image_id}", summary="删除影像")

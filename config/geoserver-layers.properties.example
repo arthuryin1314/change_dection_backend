@@ -1,0 +1,5 @@
+# Merge the workspace read rule into GeoServer's security/layers.properties.
+# Replace change-detection with GEOSERVER_WORKSPACE and assign the role only to the service account.
+# Keep the existing rules for unrelated workspaces.
+mode=HIDE
+change-detection.*.r=ROLE_MAP_BACKEND

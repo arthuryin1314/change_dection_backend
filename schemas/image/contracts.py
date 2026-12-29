@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
+from math import isfinite
 from typing import Annotated, BinaryIO, List, Literal, Optional, overload
 
 from fastapi import Form, Query, Request
@@ -28,6 +29,25 @@ ImageKeyword = Annotated[str | None, Query(max_length=100)]
 ImageSuggestionField = Literal["satellite", "imageType", "regionCode"]
 ImageSuggestionQuery = Annotated[str, Query(max_length=200)]
 ExpectedImageSha256 = Annotated[str | None, Query(min_length=64, max_length=64, pattern=r"^[0-9a-f]{64}$")]
+
+
+@dataclass
+class ImageMapQuery:
+    layer_name: Annotated[str, Query(min_length=1, max_length=512, pattern=r"^[^,:%\x00-\x1f\x7f]+$")]
+    bbox: Annotated[str, Query(min_length=1, max_length=180)]
+    width: Annotated[int, Query(ge=1, le=2048)]
+    height: Annotated[int, Query(ge=1, le=2048)]
+    content_version: Annotated[str | None, Query(min_length=32, max_length=32, pattern=r"^[0-9a-f]{32}$")] = None
+
+    def parse_bbox(self) -> tuple[float, float, float, float]:
+        message = "地图范围格式不正确，请刷新地图后重试"
+        try:
+            west, south, east, north = map(float, self.bbox.split(","))
+        except ValueError as exc:
+            raise ImageFieldError("bbox", message) from exc
+        if not all(map(isfinite, (west, south, east, north))) or not (west < east and south < north):
+            raise ImageFieldError("bbox", message)
+        return west, south, east, north
 
 
 @asynccontextmanager

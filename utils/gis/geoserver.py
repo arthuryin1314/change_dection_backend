@@ -5,24 +5,18 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 
-GEOSERVER_URL =os.environ.get('GEOSERVER_URL')
-GEOSERVER_USER =os.environ.get('GEOSERVER_USER')
-GEOSERVER_PASSWORD =os.environ.get('GEOSERVER_PASSWORD')
-GEOSERVER_WORKSPACE =os.environ.get('GEOSERVER_WORKSPACE')
-
-# 统一校验所有必填环境变量
-_required_env_vars = {
-    "GEOSERVER_URL": GEOSERVER_URL,
-    "GEOSERVER_USER": GEOSERVER_USER,
-    "GEOSERVER_PASSWORD": GEOSERVER_PASSWORD,
-    "GEOSERVER_WORKSPACE": GEOSERVER_WORKSPACE,
-}
-missing_env_vars = [name for name, value in _required_env_vars.items() if not value]
+_required_env_vars = ("GEOSERVER_URL", "GEOSERVER_USER", "GEOSERVER_PASSWORD", "GEOSERVER_WORKSPACE")
+missing_env_vars = [name for name in _required_env_vars if not os.environ.get(name)]
 if missing_env_vars:
     raise RuntimeError(
         "以下 GeoServer 环境变量必须通过环境变量设置且不能为空: "
         + ", ".join(missing_env_vars)
     )
+
+GEOSERVER_URL = os.environ["GEOSERVER_URL"].rstrip("/")
+GEOSERVER_USER = os.environ["GEOSERVER_USER"]
+GEOSERVER_PASSWORD = os.environ["GEOSERVER_PASSWORD"]
+GEOSERVER_WORKSPACE = os.environ["GEOSERVER_WORKSPACE"]
 
 _AUTH     = (GEOSERVER_USER, GEOSERVER_PASSWORD)
 _XML_HDR  = {"Content-Type": "application/xml"}
@@ -191,6 +185,45 @@ def build_wms_url(layer_name: str) -> str:
         f"&layers={GEOSERVER_WORKSPACE}:{layer_name}"
         f"&format=image/png"
     )
+
+
+class MapRenderError(RuntimeError):
+    pass
+
+
+async def render_wms_png(
+    http: httpx.AsyncClient,
+    layer: str,
+    bbox: tuple[float, float, float, float],
+    width: int,
+    height: int,
+) -> bytes:
+    try:
+        response = await http.get(
+            f"{GEOSERVER_URL}/{GEOSERVER_WORKSPACE}/wms",
+            auth=_AUTH,
+            follow_redirects=False,
+            params={
+                "service": "WMS",
+                "version": "1.1.1",
+                "request": "GetMap",
+                "layers": f"{GEOSERVER_WORKSPACE}:{layer}",
+                "styles": "",
+                "srs": "EPSG:3857",
+                "bbox": ",".join(map(str, bbox)),
+                "width": width,
+                "height": height,
+                "format": "image/png",
+                "transparent": "TRUE",
+                "exceptions": "application/vnd.ogc.se_xml",
+            },
+        )
+    except httpx.RequestError as exc:
+        raise MapRenderError("GeoServer GetMap request failed") from exc
+    media_type = response.headers.get("content-type", "").partition(";")[0].strip().lower()
+    if response.status_code != 200 or media_type != "image/png" or not response.content.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise MapRenderError(f"GeoServer GetMap did not return a PNG (status {response.status_code})")
+    return response.content
 
 
 async def delete_geotiff_layer(layer_name: str) -> None:
