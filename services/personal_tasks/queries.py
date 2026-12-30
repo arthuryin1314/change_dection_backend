@@ -30,11 +30,14 @@ from services.change.inputs import comparison_input_unavailable
 from services.change.recovery import is_checking
 from services.identification.retry_options import CLEANUP_PENDING, failed_identification_options
 from services.change.results import apply_period_source, live_period_status, public_period_failure, retry_unavailable_reason
+from services.exports.presentation import to_item as export_item
+from services.exports.requests import current_item as current_export_item
 from services.inference.errors import FAILURE_MESSAGES, identification_failure_detail, inference_failure_message
 from services.inference.progress import wait_reason
 from services.model.availability import assess_version, inspect_version
 from services.model.storage import get_model_asset_store
 from services.model.task_versions import public_model_snapshot, task_model_versions
+from services.personal_tasks.exports import export_title
 
 
 _FAILED = ("FAILED", "TIMEOUT")
@@ -210,6 +213,17 @@ def _originals_available(paths: tuple[str, ...]) -> bool:
 
 def _item(snapshot: TaskSnapshot) -> TaskItem:
     status = snapshot.status
+    if snapshot.export is not None:
+        item = export_item(snapshot.export, snapshot.observed_at)
+        return TaskItem(
+            id=snapshot.task.id, kind="vector_export", status=status, title=export_title(snapshot.export),
+            created_at=snapshot.task.created_at, updated_at=snapshot.export.updated_at,
+            revision=int(snapshot.observed_at.timestamp()) * 1_000_000 + snapshot.observed_at.microsecond,
+            current_attempt_no=snapshot.attempt.attempt_no, phase=item.status.upper(), periods=None,
+            queue_position=None, wait_reason=None, target=None, export_item=item,
+            failure_reason=(snapshot.attempt.failure or {}).get("message"), retry_unavailable_reason=None,
+            legacy_unverified=snapshot.task.legacy_unverified,
+        )
     change, job = snapshot.change, snapshot.job
     phase: str = status
     reason: InferenceWaitReason | None = None
@@ -287,6 +301,9 @@ async def get_detail(db: AsyncSession, user_id: int, task_id: int) -> TaskDetail
         return None
     snapshot = snapshots[0]
     item = _item(snapshot)
+    if snapshot.export is not None:
+        item.export_item = await current_export_item(snapshot.export, snapshot.observed_at)
+        item.phase = item.export_item.status.upper()
     assert snapshot.attempts is not None
     attempts = []
     for attempt in snapshot.attempts:
@@ -340,7 +357,7 @@ async def get_detail(db: AsyncSession, user_id: int, task_id: int) -> TaskDetail
             item.target.current_model = ComparisonModelVersion.model_validate(current)
         item.input_unavailable_reason = options["input_unavailable_reason"]
         item.retry_unavailable_reason = options["retry_unavailable_reason"]
-    elif item.status == "FAILED" and item.retry_unavailable_reason is None:
+    elif item.kind != "vector_export" and item.status == "FAILED" and item.retry_unavailable_reason is None:
         paths = tuple(path for path in (snapshot.image_path, snapshot.after_path) if path)
         model, version = snapshot.model, snapshot.version
         assert model is not None and version is not None

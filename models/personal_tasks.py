@@ -9,10 +9,11 @@ from sqlalchemy.orm import Mapped, mapped_column
 from models.Base import Base
 
 
-TaskKind = Literal["identification", "binary_change", "classification_change"]
+TaskKind = Literal["identification", "binary_change", "classification_change", "vector_export"]
 AttemptStatus = Literal["PROCESSING", "SUCCEEDED", "FAILED", "TIMEOUT"]
 TASK_TITLES: dict[TaskKind, str] = {
     "identification": "地物识别", "binary_change": "二值变化检测", "classification_change": "地物分类对比",
+    "vector_export": "矢量导出",
 }
 
 
@@ -20,7 +21,8 @@ class PersonalTask(Base):
     __tablename__ = "personal_tasks"
     __table_args__ = (
         CheckConstraint(
-            "kind IN ('identification', 'binary_change', 'classification_change')", name="ck_personal_task_kind",
+            "kind IN ('identification', 'binary_change', 'classification_change', 'vector_export')",
+            name="ck_personal_task_kind",
         ),
         Index("ix_personal_tasks_owner_created", "user_id", "created_at", "id"),
     )

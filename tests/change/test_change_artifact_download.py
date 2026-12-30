@@ -38,7 +38,6 @@ DOWNLOAD_URLS = [
     "/api/change-results/history/41/download.zip",
 ]
 ARTIFACT_FILENAMES = ("transition.tif", "visualization.png", "legend.json")
-VECTOR_URL = "/api/change-results/history/41/vector?format=gpkg"
 
 
 @pytest.fixture
@@ -256,9 +255,6 @@ def test_each_download_checks_its_own_artifacts(download_case, filename, damage)
                 else:
                     assert artifact.status_code == 200
                     assert artifact.content == (directory / candidate).read_bytes()
-        vector = client.get(VECTOR_URL)
-    expected = 200 if filename != "transition.tif" else (409 if damage == "missing" else 422)
-    assert vector.status_code == expected
     assert not list(directory.parent.glob(".change-result-*.zip"))
     assert not list(temporary.iterdir())
 
@@ -275,7 +271,6 @@ def test_current_and_history_downloads_require_owner_and_known_artifact_name(dow
                 assert client.get(f"{prefix}/artifacts/{filename}").status_code == 404
             app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=7)
         app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=8)
-        assert client.get(VECTOR_URL).status_code == 404
 
 
 def test_current_and_history_downloads_remain_available_when_only_matrix_is_missing(download_case):

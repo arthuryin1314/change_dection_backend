@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 from models.personal_tasks import AttemptStatus, TaskKind
 from schemas.change.contracts import ChangePeriodFailure, ComparisonModelVersion, PeriodSource, PeriodTaskStatus
+from schemas.exports.contracts import ExportItem
 from schemas.inference.progress import InferenceWaitReason
 
 
@@ -71,6 +72,7 @@ class TaskItem(BaseModel):
     queue_position: int | None
     wait_reason: InferenceWaitReason | None
     target: TaskTarget | None
+    export_item: ExportItem | None = None
     failure_reason: str | None
     retry_unavailable_reason: str | None
     input_unavailable_reason: str | None = None

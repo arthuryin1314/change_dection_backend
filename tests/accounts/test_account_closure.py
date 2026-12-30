@@ -34,6 +34,8 @@ def _stubs(monkeypatch, *, user=True, cleanup=False):
     monkeypatch.setattr(
         account_closure, "has_processing_comparison", AsyncMock(return_value=False),
     )
+    monkeypatch.setattr(account_closure, "has_active_exports", AsyncMock(return_value=False))
+    monkeypatch.setattr(account_closure, "invalidate_user", AsyncMock())
     monkeypatch.setattr(
         account_closure, "has_pending_map_publications", AsyncMock(return_value=False),
     )

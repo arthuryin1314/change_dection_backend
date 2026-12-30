@@ -1,7 +1,12 @@
 import asyncio
+from datetime import datetime, timedelta, timezone
+from hashlib import sha256
 from time import perf_counter
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 from uuid import uuid4
 
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from psycopg2.extras import Json
 import pytest
@@ -27,6 +32,128 @@ def test_personal_task_list_and_detail_require_an_account():
 def _data(response):
     assert response.status_code == 200, response.text
     return response.json()["data"]
+
+
+def test_task_list_accepts_vector_export_filter(monkeypatch):
+    from router.personal_tasks import routes
+    from schemas.personal_tasks.contracts import TaskList
+
+    app = FastAPI()
+    app.include_router(routes.router)
+    app.dependency_overrides[routes.get_current_user] = lambda: SimpleNamespace(id=7)
+    db = object()
+    app.dependency_overrides[routes.get_db] = lambda: db
+    get_page = AsyncMock(return_value=TaskList(items=[], total=0, active_count=0))
+    monkeypatch.setattr(routes.queries, "get_page", get_page)
+
+    with TestClient(app) as client:
+        assert _data(client.get("/api/tasks?kind=vector_export&status=active")) == {
+            "items": [], "total": 0, "active_count": 0,
+        }
+    get_page.assert_awaited_once_with(db, 7, page=1, limit=20, kind="vector_export", status="active")
+
+
+@pytest.mark.postgres
+@pytest.mark.parametrize("inference_env", ["orm"], indirect=True)
+def test_vector_task_and_message_follow_result_deletion(inference_env, monkeypatch):
+    from crud.accounts.users import get_user_by_id
+    from models.classification_results import ClassificationResult
+    from models.exports import VectorExport
+    from services.exports.artifacts import product
+    from services.personal_tasks.exports import accept_export_task, record_export_outcome
+
+    env = inference_env
+    result_id = uuid4().hex
+    monkeypatch.setenv("VECTOR_EXPORT_DIR", str(env.root / "vector-exports"))
+
+    async def seed_exports():
+        now = datetime.now(timezone.utc)
+        async with env.sessions.begin() as db:
+            await get_user_by_id(db, env.user.id, lock=True)
+            db.add(ClassificationResult(
+                id=result_id, user_id=env.user.id, identity_sha256="a" * 64,
+                image_content_sha256="b" * 64, weight_content_sha256="c" * 64,
+                inference_parameters={}, classification_scheme_version="1", pipeline_version="1",
+                grid_policy_version="1", status="SUCCEEDED", lease_owner="test",
+                started_at=now, heartbeat_at=now, completed_at=now,
+            ))
+            old_id = await accept_export_task(db, user_id=env.user.id, now=now)
+            queued_id = await accept_export_task(db, user_id=env.user.id, now=now)
+            ready_id = await accept_export_task(db, user_id=env.user.id, now=now)
+            old = VectorExport(
+                task_id=old_id, user_id=env.user.id, source="identification", result_id=result_id, format="gpkg",
+                status="failed", reason="矢量文件生成失败，请重新生成。", created_at=now, updated_at=now,
+                source_key="0" * 64,
+            )
+            queued = VectorExport(
+                task_id=queued_id, user_id=env.user.id, source="identification", result_id=result_id, format="shp",
+                status="queued", created_at=now, updated_at=now, source_key="0" * 64,
+            )
+            ready = VectorExport(
+                task_id=ready_id, user_id=env.user.id, source="identification", result_id=result_id, format="gpkg",
+                status="ready", source_name="真实影像", created_at=now, updated_at=now,
+                expires_at=now + timedelta(hours=24), size_bytes=4096, source_key="0" * 64,
+            )
+            db.add_all([old, queued, ready])
+            await db.flush()
+            ready_file = product(ready.id, ready.format)
+            ready_file.parent.mkdir(parents=True)
+            contents = bytes(4096)
+            ready_file.write_bytes(contents)
+            ready.content_sha256 = sha256(contents).hexdigest()
+            ready.content_mtime_ns = ready_file.stat().st_mtime_ns
+            await record_export_outcome(db, old, now)
+            await record_export_outcome(db, ready, now)
+            await record_export_outcome(db, ready, now)
+            return old_id, queued_id, ready_id, ready_file
+
+    old_id, queued_id, ready_id, ready_file = asyncio.run(seed_exports())
+    queued_path, ready_path = f"/api/tasks/{queued_id}", f"/api/tasks/{ready_id}"
+    page = _data(env.client.get("/api/tasks?kind=vector_export&status=active"))
+    (queued,) = page["items"]
+    assert page["total"] == page["active_count"] == 1
+    assert (queued["id"], queued["status"], queued["export_item"]["status"]) == (queued_id, "QUEUED", "queued")
+    assert queued["title"] == f"地物识别 · 矢量导出 · 成果 #{result_id[:8]}… · Shapefile"
+    ready = _data(env.client.get(ready_path))
+    assert ready["target"] is None
+    assert (ready["status"], ready["export_item"]["status"], ready["export_item"]["size_bytes"]) == (
+        "SUCCEEDED", "ready", 4096,
+    )
+    assert [attempt["status"] for attempt in ready["attempts"]] == ["SUCCEEDED"]
+    assert ready["title"] == "地物识别 · 矢量导出 · 真实影像 · GeoPackage"
+    blocked = env.client.delete("/api/users/deleteUser")
+    assert blocked.status_code == 409 and "矢量导出" in blocked.json()["message"]
+
+    success, old_message = _data(env.client.get("/api/notifications"))["items"]
+    assert (success["operation_type"], success["outcome"]) == ("vector_export", "success")
+    opened = _data(env.client.post(f"/api/notifications/{success['id']}/open"))
+    assert opened["target"] == {"status": "available", "task_id": ready_id}
+    ready_file.unlink()
+    missing = _data(env.client.get(ready_path))["export_item"]
+    assert (missing["status"], missing["reason"]) == ("unavailable", "已生成的矢量文件不可用，请重新生成。")
+
+    history = "/api/identification-results/history/delete"
+    preview = _data(env.client.post(f"{history}-preview", json={"result_ids": [result_id]}))
+    deleted = _data(env.client.post(f"{history}-confirm", json={"confirmation_token": preview["confirmation_token"]}))
+    assert deleted["deleted_ids"] == [result_id]
+    assert _data(env.client.get(ready_path))["export_item"]["status"] == "unavailable"
+    historical = _data(env.client.get(f"/api/tasks/{old_id}"))
+    assert historical["export_item"]["status"] == "unavailable"
+    assert "已删除" in historical["export_item"]["reason"]
+    failed = _data(env.client.get(queued_path))
+    assert (failed["status"], failed["export_item"]["status"]) == ("FAILED", "unavailable")
+    assert "已删除" in failed["failure_reason"]
+    assert env.client.post(f"{queued_path}/removal-preview").status_code == 409
+    failure, existing, earlier = _data(env.client.get("/api/notifications"))["items"]
+    assert existing["id"] == success["id"]
+    assert earlier["id"] == old_message["id"]
+    assert (failure["operation_type"], failure["outcome"]) == ("vector_export", "failed")
+    opened = _data(env.client.post(f"/api/notifications/{failure['id']}/open"))
+    assert opened["target"] == {"status": "available", "task_id": queued_id}
+
+    switch_owner(env)
+    assert env.client.get(ready_path).status_code == env.client.get(queued_path).status_code == 404
+    assert env.client.post(f"/api/notifications/{success['id']}/open").status_code == 404
 
 
 @pytest.mark.postgres

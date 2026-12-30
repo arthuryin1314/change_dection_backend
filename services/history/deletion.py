@@ -9,13 +9,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from crud.accounts.users import get_user_by_id
 from crud.binary_change.requests import mark_deleted as retire_binary_requests
 from crud.change import results as comparison_crud
+from crud.exports.records import invalidate_results
 from crud.identification.requests import mark_deleted as retire_identification_requests
 from crud.identification.results import lock_classification_staging
 from crud.history import deletion as history_crud
 from models.binary_change_results import BinaryChangeResult
 from models.change_results import ChangeResult
 from models.classification_results import ClassificationResult
+from schemas.exports.contracts import ExportSource
 from schemas.history.contracts import HistoryDeletionKind
+from services.personal_tasks.exports import record_export_outcome
 from services.resource import cleanup, recovery
 from utils.security.jwt_utils import create_history_deletion_token, verify_history_deletion_token
 
@@ -105,10 +108,12 @@ async def confirm_history_deletion(
             )
             failed_identifications = [row for row in previous if row.id not in protected]
     identification = [(row.id, row.classes_path, row.valid_mask_path) for row in (*identification_rows, *failed_identifications)]
-    binary_ids = [row.id for _, row in candidates if isinstance(row, BinaryChangeResult)]
-    binary_tasks = await history_crud.tasks_ending_at(db, user_id, "binary_change", binary_ids) if binary_ids else set()
+    binary_result_ids = [row.id for _, row in candidates if isinstance(row, BinaryChangeResult)]
+    binary_tasks = await history_crud.tasks_ending_at(
+        db, user_id, "binary_change", binary_result_ids,
+    ) if binary_result_ids else set()
     failed_binary = await history_crud.exclusive_failed_binary_results(db, user_id, binary_tasks) if binary_tasks else ()
-    binary_ids.extend(row.id for row in failed_binary)
+    binary_ids = [*binary_result_ids, *(row.id for row in failed_binary)]
     operation_id = await cleanup.prepare_history_cleanup(
         db, user_id,
         identification_artifacts=identification,
@@ -116,7 +121,15 @@ async def confirm_history_deletion(
         binary_result_ids=tuple(binary_ids),
     )
     deleted_ids = [result_id for result_id, _ in candidates]
+    export_sources: tuple[tuple[ExportSource, Sequence[str | int]], ...] = (
+        ("identification", [row.id for row in identification_rows]),
+        ("classification_change", comparison_ids),
+        ("binary_change", binary_result_ids),
+    )
     try:
+        for source, ids in export_sources:
+            for export in await invalidate_results(db, user_id, source, ids):
+                await record_export_outcome(db, export, export.updated_at)
         if identification:
             identification_ids = [result_id for result_id, _, _ in identification]
             await history_crud.keep_shared_identification_jobs(db, user_id, identification_ids)

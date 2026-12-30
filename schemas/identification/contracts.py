@@ -5,7 +5,6 @@ from uuid import UUID
 from fastapi import Path, Query
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from utils.gis.raster_vector_export import VectorFormat
 
 
 _SRS_RE = re.compile(r"^EPSG:\d{4,6}$", re.IGNORECASE)
@@ -90,7 +89,6 @@ RenderBBox = Annotated[str, Query()]
 RenderSize = Annotated[int, Query(ge=1, le=4096)]
 RenderSRS = Annotated[str, Query()]
 RenderClasses = Annotated[list[int] | None, Query()]
-IdentificationVectorFormat = Annotated[VectorFormat, Query()]
 
 
 def render_class_selection(classes: list[int] | None) -> list[int]:

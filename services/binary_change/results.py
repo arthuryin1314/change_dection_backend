@@ -1,13 +1,9 @@
 import asyncio
-import logging
-from collections.abc import Callable
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from uuid import UUID
 
 from rasterio.errors import RasterioError
 from sqlalchemy.ext.asyncio import AsyncSession
-from starlette.concurrency import run_in_threadpool
 
 from crud.binary_change import tasks as task_crud
 from models.binary_change_results import BinaryAreaSummary, BinaryArtifactMetadata, BinaryChangeResult
@@ -19,13 +15,9 @@ from services.binary_change.artifacts import (
 from services.binary_change.errors import BinaryTaskError
 from services.binary_change.report import BinaryReportSourceError, build_binary_change_report
 from services.binary_change.tasks import binary_model_versions, get_task, serialize_history_task
-from services.binary_change.vector_export import export_binary_change_vector
 from services.resource.heavy_tasks import heavy_tasks
-from utils.gis.raster_vector_export import VectorFormat
 
 
-logger = logging.getLogger(__name__)
-_vector_export_semaphore = asyncio.Semaphore(1)
 _RASTER_MESSAGES = {
     "temporarily_unreadable": "暂时无法读取二值检测结果文件，请稍后重新检查",
     "pending_verification": "二值检测结果文件待核对，请重新检查",
@@ -109,35 +101,6 @@ async def get_raster_path(db: AsyncSession, user_id: int, task_id: str) -> Path:
     row, _ = await _get_completed_task(db, user_id, task_id)
     path, _ = await _require_raster(row)
     return path
-
-
-async def export_vector(
-    db: AsyncSession, user_id: int, task_id: str, file_format: VectorFormat,
-) -> tuple[Path, Callable[[], None]]:
-    row, _ = await _get_completed_task(db, user_id, task_id)
-    raster_path, _ = await _require_raster(row)
-    artifact = row.artifact
-    await db.rollback()
-
-    def make_download() -> tuple[Path, Callable[[], None]]:
-        temporary = TemporaryDirectory(prefix="binary-change-vector-")
-        try:
-            path = export_binary_change_vector(raster_path, Path(temporary.name), file_format)
-        except Exception:
-            temporary.cleanup()
-            raise
-        return path, temporary.cleanup
-
-    try:
-        async with _vector_export_semaphore:
-            return await run_in_threadpool(make_download)
-    except Exception as exc:
-        if isinstance(exc, (OSError, RasterioError)):
-            inspection = await asyncio.to_thread(inspect_binary_artifact, raster_path, artifact)
-            if inspection.status != "available":
-                raise _raster_error(inspection.status) from exc
-        logger.exception("二值变化矢量导出失败 task=%s", task_id)
-        raise BinaryTaskError(422, "矢量文件导出失败，请稍后再点“导出矢量”。如果仍无法导出，请联系开发人员。") from exc
 
 
 async def get_report(

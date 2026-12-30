@@ -1,5 +1,5 @@
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 import time
@@ -12,6 +12,7 @@ from models.Base import Base
 from models.binary_change_results import BinaryChangeResult
 from models.change_results import ChangeRequest, ChangeResult
 from models.classification_results import ClassificationResult
+from models.exports import VectorExport
 from models.images import Image
 from models.inference_jobs import InferenceJob
 from models.system_models import SystemModelVersion
@@ -47,6 +48,7 @@ def closure_env(account_database, monkeypatch, tmp_path):
             connection = await db.connection()
             await connection.run_sync(Base.metadata.create_all, tables=[
                 BinaryChangeResult.__table__, ChangeResult.__table__, ChangeRequest.__table__, InferenceJob.__table__,
+                VectorExport.__table__,
             ], checkfirst=False)
 
     asyncio.run(create_task_tables())
@@ -88,6 +90,35 @@ def test_processing_identification_prevents_closure_and_keeps_the_session(closur
     assert rejected.json() == {
         "code": 401, "message": "请重新登录后继续操作", "data": {"error_code": "AUTH_REQUIRED"},
     }
+
+
+def test_closure_invalidates_only_the_closed_accounts_vector_files(closure_env):
+    client, sessions, user_id, headers, _ = closure_env
+
+    async def seed_completed_exports():
+        now = datetime.now(timezone.utc)
+        async with sessions.begin() as db:
+            other_id = await db.scalar(select(User.id).where(User.is_admin))
+            db.add_all([
+                VectorExport(
+                    user_id=owner, task_id=owner, source="identification", result_id="a" * 32, format="gpkg",
+                    status="ready", source_name="私有影像", source_key="0" * 64, size_bytes=4096,
+                    created_at=now, updated_at=now, expires_at=now + timedelta(hours=24),
+                )
+                for owner in (user_id, other_id)
+            ])
+            return other_id
+
+    other_id = asyncio.run(seed_completed_exports())
+    closed = client.delete("/api/users/deleteUser", headers=headers)
+    assert closed.status_code == 200, closed.text
+
+    async def statuses():
+        async with sessions() as db:
+            rows = await db.scalars(select(VectorExport).where(VectorExport.user_id.in_((user_id, other_id))))
+            return {row.user_id: row.status for row in rows}
+
+    assert asyncio.run(statuses()) == {user_id: "unavailable", other_id: "ready"}
 
 
 def test_closure_cleans_all_owned_results_after_source_image_is_gone(closure_env, tmp_path):

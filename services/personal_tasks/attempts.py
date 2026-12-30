@@ -15,13 +15,13 @@ from services.notifications.operations import finish_operation, register_operati
 async def accept_task(
     db: AsyncSession, *, user_id: int, kind: TaskKind, business_id: str,
     inference_job_id: str | None = None, task: PersonalTask | None = None,
-    status: Literal["PROCESSING", "SUCCEEDED"] = "PROCESSING", notify: bool = True,
+    status: Literal["PROCESSING", "SUCCEEDED"] = "PROCESSING", notify: bool = True, now: datetime | None = None,
 ) -> PersonalTaskAttempt:
     # The submission transaction already holds the initiating account lock.
     operation_id = await register_operation(db, operation_type=kind, initiator_id=user_id) if notify else None
     attempt = await attempts.add_attempt(
         db, user_id=user_id, kind=kind, business_id=business_id, inference_job_id=inference_job_id,
-        task=task, operation_id=operation_id, status=status, now=datetime.now(timezone.utc),
+        task=task, operation_id=operation_id, status=status, now=now if now is not None else datetime.now(timezone.utc),
     )
     return attempt
 
@@ -34,8 +34,8 @@ async def record_inference_outcome(db: AsyncSession, job: InferenceJob) -> None:
         failure = {"code": code, "message": inference_failure_message(code, binary=job.binary_result_id is not None)}
     rows = await attempts.fetch_pending_attempts(db, inference_job_id=job.id)
     for attempt, task in rows:
-        await _finish_attempt(db, attempt, task, cast(AttemptStatus, job.status),
-                              job.finished_at or datetime.now(timezone.utc), failure)
+        await finish_attempt(db, attempt, task, cast(AttemptStatus, job.status),
+                             job.finished_at or datetime.now(timezone.utc), failure)
 
 
 async def record_comparison_outcome(
@@ -43,12 +43,12 @@ async def record_comparison_outcome(
 ) -> None:
     rows = await attempts.fetch_pending_attempts(db, comparison_id=result_id)
     for attempt, task in rows:
-        await _finish_attempt(db, attempt, task, "SUCCEEDED" if failure is None else "FAILED", now, failure)
+        await finish_attempt(db, attempt, task, "SUCCEEDED" if failure is None else "FAILED", now, failure)
 
 
-async def _finish_attempt(
+async def finish_attempt(
     db: AsyncSession, attempt: PersonalTaskAttempt, task: PersonalTask, status: AttemptStatus,
-    finished_at: datetime, failure: dict | None,
+    finished_at: datetime, failure: dict | None, *, title: str | None = None,
 ) -> None:
     attempts.finish_attempt(attempt, status, finished_at, failure)
     if attempt.operation_id is None:
@@ -57,7 +57,7 @@ async def _finish_attempt(
     await finish_operation(
         db, operation_type=task.kind, operation_id=attempt.operation_id, verified_initiator_id=task.user_id,
         outcome="success" if success else "failed",
-        title=f"{TASK_TITLES[task.kind]}任务 #{task.id} {'已完成' if success else '失败'}",
+        title=title if title is not None else f"{TASK_TITLES[task.kind]}任务 #{task.id} {'已完成' if success else '失败'}",
         reason=failure["message"] if failure is not None else None, target_id=task.id,
     )
 

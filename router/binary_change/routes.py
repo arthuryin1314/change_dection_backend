@@ -4,12 +4,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
-from starlette.background import BackgroundTask
 
 from config.db_config import get_db
 from models.users import User
 from schemas.binary_change.contracts import (
-    BinaryHistoryPage, BinaryHistoryPageSize, BinaryReportUnit, BinaryRequestId, BinaryTaskId, BinaryVectorFormat,
+    BinaryHistoryPage, BinaryHistoryPageSize, BinaryReportUnit, BinaryRequestId, BinaryTaskId,
     CreateBinaryChangeTask, RetryBinaryChangeTask,
 )
 from schemas.resource.heavy_tasks import HeavyTaskId
@@ -127,21 +126,9 @@ async def download_raster(task_id: BinaryTaskId, db: Database, current_user: Cur
     return FileResponse(path, media_type="image/tiff", filename=f"binary-change-{task_id}.tif")
 
 
-@router.get("/{task_id}/result/vector", response_class=FileResponse)
-async def download_vector(
-    task_id: BinaryTaskId, db: Database, current_user: CurrentUser, format: BinaryVectorFormat,
-) -> FileResponse:
-    try:
-        path, cleanup = await results.export_vector(db, current_user.id, task_id, format)
-    except BinaryTaskError as exc:
-        raise _http_error(exc) from exc
-    return FileResponse(
-        path,
-        media_type="application/geopackage+sqlite3" if format == "gpkg" else "application/zip",
-        filename=f"binary-change-{task_id}{path.suffix}",
-        headers={"Cache-Control": "no-store"},
-        background=BackgroundTask(cleanup),
-    )
+@router.get("/{task_id}/result/vector", deprecated=True)
+async def retired_vector_export(task_id: BinaryTaskId, current_user: CurrentUser):
+    raise HTTPException(410, "矢量导出已改为后台生成，请刷新页面后重新导出。")
 
 
 @router.get("/{task_id}/result/report.pdf", response_class=Response,

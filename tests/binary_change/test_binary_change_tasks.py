@@ -37,6 +37,7 @@ from tests.support.binary_change import BinaryContainers, TASKS, consumer, pair,
 from tests.support.worker_fixtures import GPU_IMAGE, gpu_config
 from tests.support.inference import switch_owner, wait_for_blocked_request
 from tests.support.postgres import POSTGRES_MARKS
+from tests.support.vector_exports import VECTOR_URL, download_product, process_export, vector_request
 
 
 pytestmark = POSTGRES_MARKS
@@ -391,7 +392,7 @@ def test_saved_binary_vector_keeps_hole_and_diagonal_single_pixels(
     labels[0, 5] = labels[1, 6] = 1
     labels[5, :] = 255
     task_id = seed_saved_binary_result(env, labels, "EPSG:6933", from_origin(100000, 3100000, 100, 100))
-    response = env.client.get(f"{TASKS}/{task_id}/result/vector", params={"format": file_format})
+    response = download_product(env, vector_request("binary_change", task_id, file_format))
     assert response.status_code == 200, response.text
     assert response.headers["content-type"] == mime_type
     filename = f"binary-change-{task_id}.{suffix}"
@@ -426,9 +427,8 @@ def test_saved_binary_vector_matches_ticket75_reference(inference_env, tmp_path,
     env = inference_env
     with rasterio.open(REFERENCE.with_name(RESULTS[variant])) as raster:
         task_id = seed_saved_binary_result(env, raster.read(1), raster.crs.to_string(), raster.transform)
-    url = f"{TASKS}/{task_id}/result/vector"
     for file_format, extension in (("gpkg", "gpkg"), ("shp", "zip")):
-        response = env.client.get(url, params={"format": file_format})
+        response = download_product(env, vector_request("binary_change", task_id, file_format))
         assert response.status_code == 200, response.text
         path = tmp_path / f"download.{extension}"
         path.write_bytes(response.content)
@@ -438,34 +438,29 @@ def test_saved_binary_vector_matches_ticket75_reference(inference_env, tmp_path,
 def test_binary_vector_requires_owner_and_completed_saved_raster(inference_env):
     env = inference_env
     pending = submit(env, {**pair(env), "model_id": register_binary(env)["model_id"]})
-    pending_url = f"{TASKS}/{pending['task_id']}/result/vector?format=gpkg"
-    response = env.client.get(pending_url)
+    params = vector_request("binary_change", pending["task_id"])
+    response = env.client.post(VECTOR_URL, json=params)
     assert response.status_code == 404
-    assert response.json()["data"] == {
-        "error_code": "RESULT_NOT_READY", "status": "QUEUED", "actions": ["check_status"],
-    }
 
     task_id = seed_saved_binary_result(env, np.ones((2, 2), dtype=np.uint8), "EPSG:6933",
                                        from_origin(100000, 3100000, 100, 100))
-    vector_url = f"{TASKS}/{task_id}/result/vector"
-    assert env.client.get(vector_url, params={"format": "geojson"}).status_code == 422
+    params = vector_request("binary_change", task_id)
+    assert env.client.post(VECTOR_URL, json={**params, "format": "geojson"}).status_code == 422
     (env.binary_root / task_id / "binary.tif").unlink()
     unified = env.client.get(f"{CHANGE_HISTORY}/unified?mode=binary").json()["data"]["items"]
     assert [(item["result_id"], item["result_status"]) for item in unified] == [(task_id, "AVAILABLE")]
-    for url in (vector_url + "?format=gpkg", vector_url + "?format=shp"):
-        response = env.client.get(url)
-        assert response.status_code == 409
-        assert response.json()["data"]["raster_status"] == "missing"
+    for file_format in ("gpkg", "shp"):
+        row = process_export(env, vector_request("binary_change", task_id, file_format))
+        assert row["status"] == "failed"
+        assert row["reason"] == "缺少原始结果栅格，无法导出矢量。"
     assert result(env, task_id)["raster_status"] == "missing"
     for suffix in ("/preview", "/raster", "/report.pdf"):
         response = env.client.get(f"{TASKS}/{task_id}/result{suffix}")
         assert response.status_code == 409
         assert response.json()["data"]["raster_status"] == "missing"
     switch_owner(env)
-    for file_format in ("gpkg", "shp"):
-        response = env.client.get(vector_url, params={"format": file_format})
-        assert response.status_code == 404
-        assert response.json()["message"] == "暂未找到这次二值检测任务，请稍后到“变化历史”核对，先不要重复提交"
+    assert env.client.post(VECTOR_URL, json=params).status_code == 404
+    assert env.client.get(VECTOR_URL, params=params).status_code == 404
 
 
 @pytest.mark.parametrize("changed_label", [1, 0])

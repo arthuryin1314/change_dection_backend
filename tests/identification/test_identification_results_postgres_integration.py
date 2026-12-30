@@ -21,6 +21,7 @@ from tests.support.postgres import POSTGRES_MARKS
 from tests.support.inference import Containers, pause_input_preparation, register, submit, switch_owner, worker
 from schemas.model.classification import inference_parameters
 from utils.gis.classification_storage import RasterGrid, write_classification_result
+from tests.support.vector_exports import VECTOR_URL, download_product, vector_request
 
 
 pytestmark = POSTGRES_MARKS
@@ -363,7 +364,7 @@ def test_postgres_retired_model_history_is_owner_scoped_and_keeps_exports(infere
     areas = env.client.post(f"{RESULTS}/{result_id}/areas", params={"identity_sha256": result["identity_sha256"]})
     assert areas.status_code == 200, areas.text
     assert areas.json()["data"]["class_area_m2"][1] > 0
-    assert env.client.get(f"{RESULTS}/{result_id}/vector", params={"format": "gpkg"}).status_code == 200
+    assert download_product(env, vector_request("identification", result_id)).status_code == 200
 
     repair = env.client.post(RESULTS, json={**params, "repair_result_id": result_id})
     assert repair.status_code == 409, repair.text
@@ -380,7 +381,7 @@ def test_postgres_retired_model_history_is_owner_scoped_and_keeps_exports(infere
         assert env.client.get(f"{RESULTS}/history").json()["data"]["total"] == 0
         assert env.client.get(f"{RESULTS}/{result_id}").status_code == 404
         assert env.client.get(f"{RESULTS}/history/{result_id}").status_code == 404
-        assert env.client.get(f"{RESULTS}/{result_id}/vector", params={"format": "gpkg"}).status_code == 404
+        assert env.client.get(VECTOR_URL, params=vector_request("identification", result_id)).status_code == 404
 
 
 def test_postgres_startup_recovery_only_expires_legacy_processing_without_a_job(inference_env):  # noqa: F811

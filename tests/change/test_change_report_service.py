@@ -33,6 +33,8 @@ from utils.gis.classification_area import summarize_classification_area_m2
 from utils.gis.classification_storage import RasterGrid, write_classification_result
 from utils.web.exception_handler import register_exception_handlers
 from utils.security.get_user_by_token import get_current_user
+from services.change.vector_export import export_classification_change_vector
+from utils.gis.classification_storage import saved_raster_grid
 
 
 pytestmark = pytest.mark.http
@@ -351,10 +353,7 @@ def test_known_area_matrix_vectors_and_report_units_share_the_same_saved_result(
         assert dataset.transform == Affine(100, 0, 100, 0, -100, 200)
         assert (dataset.height, dataset.width, dataset.nodata) == (2, 3, 255)
         np.testing.assert_array_equal(dataset.read(1), [[1, 255, 255], [24, 255, 255]])
-    vector = client.get(f"{url}/vector?format=gpkg")
-    assert vector.status_code == 200
-    gpkg = tmp_path / "known.gpkg"
-    gpkg.write_bytes(vector.content)
+    gpkg = export_classification_change_vector(directory / "transition.tif", tmp_path, "gpkg", saved_raster_grid(row))
     with fiona.open(gpkg) as layer:
         assert layer.crs.to_epsg() == 6933
         expected = {
@@ -431,12 +430,13 @@ def test_invalid_transition_report_resources_fail_report_and_download(known_spat
     assert client.get(f"{url}/artifacts/{artifact_name}").status_code == 404
     assert client.get(f"{url}/download.zip").status_code == 404
     assert client.get(f"{url}/artifacts/transition.tif").status_code == 200
-    assert client.get(f"{url}/vector?format=gpkg").status_code == 200
+    assert export_classification_change_vector(directory / "transition.tif", directory, "gpkg",
+                                               saved_raster_grid(row)).exists()
 
 
 @pytest.mark.parametrize("defect", ["truncated", "shifted", "wrong_nodata"])
 def test_invalid_transition_rasters_cannot_be_downloaded_or_exported(known_spatial_case, defect):
-    client, _, _, directory = known_spatial_case
+    client, row, _, directory = known_spatial_case
     path = directory / "transition.tif"
     if defect == "truncated":
         path.write_bytes(path.read_bytes()[:-8])
@@ -449,7 +449,8 @@ def test_invalid_transition_rasters_cannot_be_downloaded_or_exported(known_spati
     url = "/api/change-results/history/150"
     assert client.get(f"{url}/artifacts/transition.tif").status_code == 404
     assert client.get(f"{url}/download.zip").status_code == 404
-    assert client.get(f"{url}/vector?format=gpkg").status_code == 422
+    with pytest.raises((ValueError, rasterio.errors.RasterioError)):
+        export_classification_change_vector(path, directory, "gpkg", saved_raster_grid(row))
     assert client.get(f"{url}/report.pdf").status_code == 200
 
 

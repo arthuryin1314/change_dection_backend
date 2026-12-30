@@ -4,12 +4,10 @@ import io
 import os
 import threading
 from datetime import datetime, timezone
-from functools import partial
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from time import monotonic, sleep
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import AsyncMock, patch
 from zipfile import ZipFile
 
 import fiona
@@ -34,6 +32,8 @@ from crud.image import records as crud_images
 from models.images import Image as ImageRecord
 from router.identification import results as identification_results
 from services.identification import raster, results, vector_export
+from services.exports import artifacts
+from services.exports.sources import MissingSourceRaster, UnavailableSourceRaster
 from schemas.identification.status import PROCESSING, SUCCEEDED
 from utils.gis.classification_result_lock import classification_raster_read_lock
 from utils.gis.classification_storage import RasterGrid, write_classification_result
@@ -98,56 +98,29 @@ def _make_client(db=None, current_user=None, *, app_handlers=False):
     return TestClient(app), database
 
 
-def test_vector_export_internal_failure_keeps_saved_result_and_trace(tmp_path, monkeypatch, caplog):
-    client, _ = _make_client(app_handlers=True)
-    row = _stored_result(tmp_path)
-    monkeypatch.setattr(crud_results, "get_succeeded_history_by_id", AsyncMock(return_value=row))
-    monkeypatch.setattr(raster, "export_identification_vector", Mock(
-        side_effect=OSError("private export directory unavailable"),
-    ))
-
-    response = client.get("/api/identification-results/result-1/vector?format=gpkg")
-
-    assert response.status_code == 500
-    assert response.json()["message"] == "系统暂时无法导出识别结果的矢量文件，请联系开发人员"
-    assert response.json()["data"]["reason_code"] == "IDENTIFICATION_VECTOR_EXPORT_INTERNAL_ERROR"
-    assert response.json()["data"]["status"] == SUCCEEDED
-    assert response.json()["data"]["trace_id"] in caplog.text
-    assert "private export directory" not in response.text
-
-
 def test_vector_polygonization_runs_outside_the_web_process(tmp_path, monkeypatch):
-    client, _ = _make_client()
     row = _stored_result(tmp_path)
-    monkeypatch.setattr(crud_results, "get_succeeded_history_by_id", AsyncMock(return_value=row))
-    monkeypatch.setattr(raster, "TemporaryDirectory", partial(TemporaryDirectory, dir=tmp_path))
+    source = vector_export.IdentificationVectorSource("source", None, Path(row.classes_path), Path(row.valid_mask_path))
+    monkeypatch.setenv("VECTOR_EXPORT_DIR", str(tmp_path / "vector"))
 
     def reject_web_polygonization(*_args):
         raise AssertionError("carrying out polygonization in the Web process")
 
     monkeypatch.setattr(vector_export, "raster_polygons", reject_web_polygonization)
-    response = client.get("/api/identification-results/result-1/vector?format=gpkg")
-
-    assert response.status_code == 200, response.text
-    assert not list(tmp_path.glob("identification-vector-*"))
-    path = tmp_path / "download.gpkg"
-    path.write_bytes(response.content)
-    with fiona.open(path) as layer:
+    artifacts.build(source, 1, "gpkg")
+    assert not list(artifacts.directory(1).glob(".staging-*"))
+    with fiona.open(artifacts.product(1, "gpkg")) as layer:
         assert {feature.properties["class_name"] for feature in layer} == {"其他／背景", "水系"}
 
 
-def test_vector_reports_invalid_raster_and_cleans_up_download_directory(tmp_path, monkeypatch):
-    client, _ = _make_client()
+def test_vector_reports_invalid_raster_and_cleans_staging(tmp_path, monkeypatch):
     row = _stored_result(tmp_path)
     Path(row.classes_path).write_bytes(b"unreadable raster")
-    monkeypatch.setattr(crud_results, "get_succeeded_history_by_id", AsyncMock(return_value=row))
-    monkeypatch.setattr(raster, "TemporaryDirectory", partial(TemporaryDirectory, dir=tmp_path))
-
-    response = client.get("/api/identification-results/result-1/vector?format=gpkg")
-
-    assert response.status_code == 422, response.text
-    assert response.json()["detail"]["data"]["error_code"] == "ARTIFACT_UNAVAILABLE"
-    assert not list(tmp_path.glob("identification-vector-*"))
+    source = vector_export.IdentificationVectorSource("source", None, Path(row.classes_path), Path(row.valid_mask_path))
+    monkeypatch.setenv("VECTOR_EXPORT_DIR", str(tmp_path / "vector"))
+    with pytest.raises(UnavailableSourceRaster, match="地物识别结果栅格暂不可读"):
+        artifacts.build(source, 1, "gpkg")
+    assert not list(artifacts.directory(1).iterdir())
 
 
 def test_saved_identification_failure_uses_plain_language_and_keeps_failure_code(tmp_path, monkeypatch):
@@ -186,18 +159,16 @@ def test_interrupted_classification_keeps_the_same_next_step_for_legacy_and_curr
     assert response.json()["data"]["failure_detail"] == "地物识别已中断，可以重新提交识别任务"
 
 
-@pytest.mark.parametrize("file_format, media_type", [
-    ("gpkg", "application/geopackage+sqlite3"), ("shp", "application/zip"),
-])
+@pytest.mark.parametrize("file_format", ["gpkg", "shp"])
 @pytest.mark.parametrize("crs, transform", [
     ("EPSG:4326", Affine(0.01, 0, 120, 0, -0.01, 32)),
     ("EPSG:2227", Affine(100, 0, 6550000, 0, -100, 1950000)),
     ("EPSG:4807", Affine(0.01, 0, 2, 0, -0.01, 50)),
 ])
 def test_identification_vector_download_preserves_saved_pixels_and_crs(
-    tmp_path, file_format, media_type, crs, transform,
+    tmp_path, monkeypatch, file_format, crs, transform,
 ):
-    client, db = _make_client()
+    monkeypatch.setenv("VECTOR_EXPORT_DIR", str(tmp_path / "vector"))
     result_id = "a" * 32
     classes = np.zeros((6, 8), dtype=np.uint8)
     classes[0, :2] = 1
@@ -212,25 +183,13 @@ def test_identification_vector_download_preserves_saved_pixels_and_crs(
     )
     source_paths = (stored.classes_path, stored.valid_mask_path)
     original_bytes = [path.read_bytes() for path in source_paths]
-    lookup = AsyncMock(return_value=SimpleNamespace(
-        classes_path=str(stored.classes_path), valid_mask_path=str(stored.valid_mask_path),
-    ))
-    with patch.object(crud_results, "get_succeeded_history_by_id", lookup):
-        response = client.get(f"/api/identification-results/{result_id}/vector", params={"format": file_format})
-
-    assert response.status_code == 200, response.text
-    assert response.headers["content-type"] == media_type
-    assert response.headers["content-disposition"].startswith("attachment;")
-    suffix = "gpkg" if file_format == "gpkg" else "zip"
-    assert f"identification-{result_id}.{suffix}" in response.headers["content-disposition"]
-    lookup.assert_awaited_once_with(db, result_id, 7)
+    source = vector_export.IdentificationVectorSource("source", None, *source_paths)
+    artifacts.build(source, 1, file_format)
     assert [path.read_bytes() for path in source_paths] == original_bytes
 
-    vector_path = tmp_path / "download.gpkg"
-    if file_format == "gpkg":
-        vector_path.write_bytes(response.content)
-    else:
-        with ZipFile(io.BytesIO(response.content)) as archive:
+    vector_path = artifacts.product(1, file_format)
+    if file_format == "shp":
+        with ZipFile(vector_path) as archive:
             assert {Path(name).suffix for name in archive.namelist()} == {".shp", ".shx", ".dbf", ".prj", ".cpg"}
             assert all(Path(name).name == name for name in archive.namelist())
             archive.extractall(tmp_path)
@@ -268,22 +227,13 @@ def test_identification_vector_download_preserves_saved_pixels_and_crs(
     assert observed == expected
 
 
-def test_identification_vector_download_requires_own_saved_raster(tmp_path):
-    client, _ = _make_client()
-    result_id = "b" * 32
-    url = f"/api/identification-results/{result_id}/vector?format=gpkg"
-
-    with patch.object(crud_results, "get_succeeded_history_by_id", new=AsyncMock(return_value=None)):
-        response = client.get(url)
-    assert response.status_code == 404
-
-    for classes_path in (None, str(tmp_path / "missing.tif")):
-        old = SimpleNamespace(classes_path=classes_path, valid_mask_path=str(tmp_path / "valid.tif"),
-                              crs="EPSG:4326", transform=[1, 0, 120, 0, -1, 32], raster_width=1, raster_height=1)
-        with patch.object(crud_results, "get_succeeded_history_by_id", new=AsyncMock(return_value=old)):
-            response = client.get(url)
-        assert response.status_code == 409
-        assert response.json()["detail"] == "找不到生成矢量文件所需的分类图或有效区域文件。请重新进行地物识别后再导出。"
+def test_identification_vector_source_requires_saved_raster(tmp_path, monkeypatch):
+    monkeypatch.setenv("VECTOR_EXPORT_DIR", str(tmp_path / "vector"))
+    for classes_path in (None, tmp_path / "missing.tif"):
+        source = vector_export.IdentificationVectorSource("source", None, classes_path, tmp_path / "valid.tif")
+        with pytest.raises(MissingSourceRaster):
+            artifacts.build(source, 1, "gpkg")
+        assert not artifacts.product(1, "gpkg").exists()
 
 
 def _stored_result(tmp_path, *, status=SUCCEEDED, grid=None):
@@ -728,7 +678,13 @@ def _hold_vector_export_in_worker(classes_path, valid_mask_path, directory, file
         return vector_export._export_identification_vector(classes_path, valid_mask_path, directory, file_format)
 
 
-def test_existing_maps_render_while_area_and_vector_export_keep_reading(tmp_path):
+class _HeldIdentificationSource(vector_export.IdentificationVectorSource):
+    def generate(self, stage, file_format):
+        return _hold_vector_export_in_worker(self.classes, self.valid_mask, stage, file_format)
+
+
+def test_existing_maps_render_while_area_and_vector_export_keep_reading(tmp_path, monkeypatch):
+    monkeypatch.setenv("VECTOR_EXPORT_DIR", str(tmp_path / "vector"))
     rows = {period: _stored_result(tmp_path / period) for period in ("before", "after")}
     for period, row in rows.items():
         row.id = period
@@ -770,11 +726,13 @@ def test_existing_maps_render_while_area_and_vector_export_keep_reading(tmp_path
             crud_results, "mark_area_succeeded", new=save,
         ), patch.object(
             classification_area, "_summarize_classification_area_m2_unlocked", new=hold_area_scan,
-        ), patch.object(vector_export, "_export_identification_vector", new=_hold_vector_export_in_worker):
+        ):
             async with AsyncClient(transport=ASGITransport(app=client.app, raise_app_exceptions=False), base_url="http://test") as http:
                 params = {"bbox": "110,29.99,110.02,30", "width": 2, "height": 1, "classes": [0, 1]}
                 area = asyncio.create_task(http.post("/api/identification-results/before/areas", params={"identity_sha256": "c" * 64}))
-                export = asyncio.create_task(http.get("/api/identification-results/before/vector?format=gpkg"))
+                source = _HeldIdentificationSource("source", None, Path(rows["before"].classes_path),
+                                                   Path(rows["before"].valid_mask_path))
+                export = asyncio.create_task(asyncio.to_thread(artifacts.build, source, 1, "gpkg"))
                 try:
                     assert await asyncio.to_thread(area_reading.wait, 2)
                     await asyncio.wait_for(wait_for_export(), timeout=6)
@@ -789,7 +747,7 @@ def test_existing_maps_render_while_area_and_vector_export_keep_reading(tmp_path
                     release.set()
                     export_release.touch()
                     assert (await area).status_code == 200
-                    assert (await export).status_code == 200
+                    assert (await export).size > 0
                     history = await http.get("/api/identification-results/before/render", params=params)
                     assert history.status_code == 200
                     cached_area = await http.post("/api/identification-results/before/areas", params={"identity_sha256": "c" * 64})

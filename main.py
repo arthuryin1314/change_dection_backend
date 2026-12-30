@@ -28,9 +28,11 @@ from router.personal_tasks import routes as personal_task_routes
 from router.identification import results as identification_results
 from router.change import routes as change_results
 from router.binary_change import routes as binary_change_tasks
+from router.exports import routes as export_routes  # noqa: E402
 from router.resource import routes as resource_routes  # noqa: E402  # Wait for database settings from load_dotenv().
 from services.identification.lifecycle import recover_expired_processing_results
 from services.notifications.retention import run_retention_cleanup
+from services.exports.lifecycle import VectorExportLifecycle  # noqa: E402
 from services.sms.verification import SmsVerificationService
 from services.change.orchestration import (
     scan_stale_changes,
@@ -59,6 +61,10 @@ async def lifespan(app: FastAPI):
     ):
         app.state.sms_verification = SmsVerificationService(AsyncSessionLocal, sms_http)
         app.state.geoserver_map_http = map_http
+        app.state.vector_exports = VectorExportLifecycle(AsyncSessionLocal)
+        await app.state.vector_exports.recover()
+        export_worker = asyncio.create_task(app.state.vector_exports.run_queue())
+        export_cleanup = asyncio.create_task(app.state.vector_exports.run_cleanup())
         upload_sessions.start_tmp_cleanup_task(AsyncSessionLocal)
         recovery.start_cleanup_task(AsyncSessionLocal)
         notification_cleanup = asyncio.create_task(run_retention_cleanup(AsyncSessionLocal))
@@ -67,6 +73,9 @@ async def lifespan(app: FastAPI):
             start_stale_scan()
             yield
         finally:
+            export_worker.cancel()
+            export_cleanup.cancel()
+            await asyncio.gather(export_worker, export_cleanup, return_exceptions=True)
             notification_cleanup.cancel()
             with suppress(asyncio.CancelledError):
                 await notification_cleanup
@@ -88,5 +97,6 @@ app.include_router(history.router)
 app.include_router(identification_results.router)
 app.include_router(change_results.router)
 app.include_router(binary_change_tasks.router)
+app.include_router(export_routes.router)
 app.include_router(resource_routes.router)
 register_exception_handlers(app)

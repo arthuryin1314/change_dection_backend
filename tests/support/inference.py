@@ -68,12 +68,14 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
     from router.identification import segment
     from router.change import routes as change_results
     from router.binary_change import routes as binary_change_tasks
+    from router.exports import routes as vector_exports
     from router.model import routes as model_routes
     from router.accounts import routes as accounts
     from router.history import routes as history
     from router.notifications import routes as notifications
     from router.personal_tasks import routes as personal_tasks
     from services.image import upload_sessions
+    from services.exports.lifecycle import VectorExportLifecycle
     from services.resource import cleanup
     from utils.security.get_user_by_token import get_current_user
     from services.model.storage import LocalModelAssetStore, get_model_asset_store
@@ -126,14 +128,15 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
     register_exception_handlers(application)
     for router in (model_routes.router, history.router, identification_results.router, segment.router,
                    binary_change_tasks.router, change_results.router, accounts.router,
-                   personal_tasks.router, notifications.router):
+                   personal_tasks.router, notifications.router, vector_exports.router):
         application.include_router(router)
+    application.state.vector_exports = VectorExportLifecycle(sessions)
 
     async def db():
         async with sessions() as session:
             yield session
 
-    user = SimpleNamespace(id=user_id, is_admin=True)
+    user = SimpleNamespace(id=user_id, is_admin=True, token_version=0)
     store = LocalModelAssetStore(tmp_path / "assets")
     monkeypatch.setenv("MODEL_ASSET_DIR", str(store.root))
     application.dependency_overrides[get_db] = db
@@ -144,6 +147,7 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
     monkeypatch.setenv("CHANGE_RESULT_ARTIFACT_DIR", str(artifact_root))
     monkeypatch.setattr(cleanup, "OPERATION_DIR", tmp_path / "operations")
     monkeypatch.setenv("CLASSIFICATION_RESULT_DIR", str(tmp_path / "results"))
+    monkeypatch.setenv("VECTOR_EXPORT_DIR", str(tmp_path / "vector_exports"))
     try:
         with TestClient(application) as client:
             yield SimpleNamespace(connection=connection, client=client, sessions=sessions, store=store,

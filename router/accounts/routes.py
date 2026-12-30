@@ -45,6 +45,7 @@ from services.sms.verification import (
 from utils.security.get_user_by_token import get_current_user
 from utils.web.exception import internal_error_response
 from utils.web.response import api_response, success_response
+from router.exports.browser import set_browser_session
 
 router = APIRouter(prefix=ACCOUNTS_PREFIX, tags=['users'])
 
@@ -197,10 +198,12 @@ async def register_user(
     except AccountError as exc:
         return account_error_response(request, exc)
 
-    return success_response(message='注册成功', data={
+    response = success_response(message='注册成功', data={
         'token': token,
         'userInfo': user_profile(user),
     })
+    set_browser_session(response, request.url.scheme == "https")
+    return response
 
 
 router.include_router(login_router)

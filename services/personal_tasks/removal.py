@@ -167,7 +167,7 @@ async def _plan(db: AsyncSession, user_id: int, task_id: int, *, lock: bool) -> 
     if not attempts:
         raise _not_found()
     task, current_attempt = attempts[-1]
-    if current_attempt.status == "SUCCEEDED":
+    if task.kind == "vector_export" or current_attempt.status == "SUCCEEDED":
         raise _not_removable()
     business_ids = {attempt.business_id for _, attempt in attempts}
     plan = RemovalPlan(task)

@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.db_config import get_db
 from router.accounts.responses import account_error_response, user_profile
+from router.exports.browser import set_browser_session
 from schemas.accounts.users import UserLoginRequest
 from services.accounts import credentials
 from services.accounts.errors import AccountError
@@ -40,7 +41,9 @@ async def login_user(
         )
     except AccountError as exc:
         return account_error_response(request, exc)
-    return success_response(message='登录成功', data={
+    response = success_response(message='登录成功', data={
         'token': token,
         'userInfo': user_profile(user),
     })
+    set_browser_session(response, request.url.scheme == "https")
+    return response

@@ -4,14 +4,12 @@ from uuid import UUID
 from fastapi import Path, Query
 from pydantic import BaseModel, Field, PositiveInt, model_validator
 
-from utils.gis.raster_vector_export import VectorFormat
 
 
 BinaryTaskId = Annotated[str, Path()]
 BinaryRequestId = Annotated[UUID, Path()]
 BinaryHistoryPage = Annotated[int, Query(ge=1)]
 BinaryHistoryPageSize = Annotated[int, Query(ge=1, le=100)]
-BinaryVectorFormat = Annotated[VectorFormat, Query()]
 BinaryReportUnit = Annotated[Literal["m2", "ha", "km2"], Query()]
 
 

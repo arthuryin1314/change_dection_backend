@@ -5,13 +5,11 @@ from fastapi import Path, Query
 from pydantic import BaseModel, Field
 
 from schemas.inference.progress import InferenceWaitReason
-from utils.gis.raster_vector_export import VectorFormat
 
 
 ChangeRequestId = Annotated[UUID, Path()]
 ChangeResultId = Annotated[int, Path()]
 ChangeArtifactName = Annotated[str, Path()]
-ChangeVectorFormat = Annotated[VectorFormat, Query()]
 ReportUnitQuery = Annotated[str, Query()]
 REPORT_UNITS = ("m2", "ha", "km2")
 PeriodSource = Literal["REUSED", "CREATED", "WAITING"]

@@ -167,7 +167,7 @@ def test_binary_report_names_missing_original_and_other_outputs_remain_available
     assert report.json()["data"]["error_code"] == "REPORT_ITEMS_MISSING"
     assert report.json()["data"]["status"] == "SUCCEEDED"
     assert str(original) not in report.text
-    for suffix in ("", "/preview", "/raster", "/vector?format=gpkg"):
+    for suffix in ("", "/preview", "/raster"):
         response = client.get(f"{RESULT_URL}{suffix}")
         assert response.status_code == 200, response.text if response.is_error else None
 
@@ -216,7 +216,7 @@ def test_binary_history_returns_completed_task_and_unknown_stats_when_raster_is_
     assert report.json()["data"]["status"] == "SUCCEEDED"
     assert report.json()["data"]["error_code"] == "REPORT_ITEMS_MISSING"
     assert report.json()["data"]["raster_status"] == raster_status
-    for suffix in ("/preview", "/raster", "/vector?format=gpkg"):
+    for suffix in ("/preview", "/raster"):
         response = client.get(f"{RESULT_URL}{suffix}")
         assert response.status_code == 409
         assert response.json()["data"]["error_code"] == "ARTIFACT_UNAVAILABLE"
@@ -249,7 +249,7 @@ def test_saved_binary_result_remains_available_during_later_execution(binary_res
 def test_binary_current_and_history_result_endpoints_check_owner_before_files(binary_result):
     client, _, _, _ = binary_result
     client.app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=8)
-    for suffix in ("", "/preview", "/raster", "/vector?format=gpkg", "/report.pdf"):
+    for suffix in ("", "/preview", "/raster", "/report.pdf"):
         response = client.get(f"{RESULT_URL}{suffix}")
         assert response.status_code == 404
         assert response.json()["data"] == {"error_code": "NOT_FOUND"}

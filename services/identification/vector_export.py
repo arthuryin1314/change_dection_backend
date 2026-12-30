@@ -1,11 +1,13 @@
-from concurrent.futures import ProcessPoolExecutor
-from multiprocessing import get_context
+from dataclasses import dataclass
 from pathlib import Path
 
 import rasterio
 from pyproj import CRS
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from crud.identification import results
 from schemas.model.classification import CLASS_NAMES
+from services.exports.sources import MissingSourceRaster, UnavailableSourceRaster, fingerprint
 from utils.gis.classification_result_lock import classification_raster_read_lock
 from utils.gis.classification_storage import RasterGrid, crs_matches_grid
 from utils.gis.gdal_cache import bounded_gdal_cache
@@ -20,12 +22,36 @@ class InvalidIdentificationRasterError(ValueError):
     pass
 
 
-def export_identification_vector(
-    classes_path: Path, valid_mask_path: Path, directory: Path, file_format: VectorFormat,
-) -> Path:
-    # GDAL polygonization can hold the GIL. Spawn without inheriting the Web process's open GDAL state.
-    with ProcessPoolExecutor(max_workers=1, mp_context=get_context("spawn")) as process:
-        return process.submit(_export_identification_vector, classes_path, valid_mask_path, directory, file_format).result()
+@dataclass(frozen=True)
+class IdentificationVectorSource:
+    fingerprint: str
+    name: str | None
+    classes: Path | None
+    valid_mask: Path | None
+
+    def generate(self, stage: Path, file_format: VectorFormat) -> Path:
+        if self.classes is None or self.valid_mask is None:
+            raise MissingSourceRaster
+        try:
+            return _export_identification_vector(self.classes, self.valid_mask, stage, file_format)
+        except MissingIdentificationRasterError as exc:
+            raise MissingSourceRaster from exc
+        except (InvalidIdentificationRasterError, rasterio.errors.RasterioError) as exc:
+            raise UnavailableSourceRaster("地物识别结果栅格暂不可读，请检查原结果后重试。") from exc
+
+
+async def get_vector_source(db: AsyncSession, user_id: int, result_id: str) -> IdentificationVectorSource | None:
+    row = await results.get_succeeded_history_by_id(db, result_id, user_id)
+    if row is None:
+        return None
+    image = (row.source_snapshot or {}).get("image") or {}
+    return IdentificationVectorSource(
+        fingerprint(row.identity_sha256, row.classes_path, row.valid_mask_path,
+                    row.completed_at.isoformat() if row.completed_at is not None else None),
+        image.get("name"),
+        Path(row.classes_path) if row.classes_path is not None else None,
+        Path(row.valid_mask_path) if row.valid_mask_path is not None else None,
+    )
 
 
 def _export_identification_vector(

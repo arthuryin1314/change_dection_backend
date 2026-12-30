@@ -1,9 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response
-from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
-from starlette.background import BackgroundTask
 
 from config.db_config import get_db
 from router.identification.errors import raise_http_error
@@ -14,7 +12,6 @@ from schemas.identification.contracts import (
     IdentificationPageSize,
     IdentificationRequestId,
     IdentificationResultId,
-    IdentificationVectorFormat,
     RenderBBox,
     RenderClasses,
     RenderSize,
@@ -155,20 +152,6 @@ async def render_identification_result(
     return Response(content=image, media_type="image/png")
 
 
-@router.get("/{result_id}/vector", response_class=FileResponse)
-async def download_identification_vector(
-    result_id: IdentificationResultId,
-    format: IdentificationVectorFormat,
-    db: AsyncSession = Depends(get_db),
-    current_user=Depends(get_current_user),
-) -> FileResponse:
-    try:
-        path, temporary = await raster.export_vector(db, result_id, current_user.id, format)
-    except IdentificationError as exc:
-        raise_http_error(exc)
-    return FileResponse(
-        path,
-        media_type="application/geopackage+sqlite3" if format == "gpkg" else "application/zip",
-        filename=f"identification-{result_id}{path.suffix}",
-        background=BackgroundTask(temporary.cleanup),
-    )
+@router.get("/{result_id}/vector", deprecated=True)
+async def retired_vector_export(result_id: IdentificationResultId, current_user=Depends(get_current_user)):
+    raise HTTPException(410, "矢量导出已改为后台生成，请刷新页面后重新导出。")

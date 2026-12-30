@@ -3,7 +3,6 @@ import logging
 from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
 from pyproj.exceptions import CRSError as ProjectionError
@@ -21,20 +20,15 @@ from services.identification.errors import (
     IdentificationInvalidError,
     IdentificationNotFoundError,
 )
-from services.identification.vector_export import (
-    InvalidIdentificationRasterError, MissingIdentificationRasterError, export_identification_vector,
-)
 from utils.gis.classification_area import summarize_classification_area_m2, validate_class_area_m2
 from utils.gis.classification_render import RenderBoundsError, render_classification_png
 from utils.gis.classification_result_lock import classification_raster_read_lock
 from utils.gis.classification_storage import is_stored_classification_reusable
-from utils.gis.raster_vector_export import VectorFormat
 
 
 logger = logging.getLogger(__name__)
 # Bound each operation's allocations without queuing viewport reads behind whole-image work.
 _area_scan_slots = asyncio.Semaphore(1)
-_vector_export_slots = asyncio.Semaphore(1)
 classification_render_slots = asyncio.Semaphore(2)
 
 
@@ -216,42 +210,3 @@ async def _unavailable_render(row) -> IdentificationConflictError:
     return IdentificationConflictError("暂时无法读取已保存的分类图，请打开识别记录核对文件。", status=SUCCEEDED,
                                        error_code="ARTIFACT_UNAVAILABLE", actions=["check_status"],
                                        artifact_check=artifacts.to_dict())
-
-
-async def export_vector(
-    db: AsyncSession, result_id: str, user_id: int, file_format: VectorFormat,
-) -> tuple[Path, TemporaryDirectory]:
-    missing_raster = "找不到生成矢量文件所需的分类图或有效区域文件。请重新进行地物识别后再导出。"
-    await db.rollback()
-
-    async with _vector_export_slots:
-        row = await crud_results.get_succeeded_history_by_id(db, result_id, user_id)
-        if row is None:
-            raise IdentificationNotFoundError("识别结果不存在或无权访问")
-        if row.classes_path is None or row.valid_mask_path is None:
-            raise IdentificationConflictError(missing_raster)
-        classes_path, valid_mask_path = Path(row.classes_path), Path(row.valid_mask_path)
-        await db.rollback()
-
-        def make_download() -> tuple[Path, TemporaryDirectory]:
-            temporary = TemporaryDirectory(prefix="identification-vector-")
-            try:
-                path = export_identification_vector(classes_path, valid_mask_path, Path(temporary.name), file_format)
-                return path, temporary
-            except Exception:
-                temporary.cleanup()
-                raise
-
-        try:
-            return await run_in_threadpool(make_download)
-        except MissingIdentificationRasterError as exc:
-            raise IdentificationConflictError(missing_raster) from exc
-        except TimeoutError as exc:
-            raise IdentificationBusyError("分类图已保存，暂时无法读取。请稍后重新导出矢量文件，无需重新识别", status=SUCCEEDED) from exc
-        except (InvalidIdentificationRasterError, RasterioError, ProjectionError) as exc:
-            raise IdentificationInvalidError("系统无法读取分类结果文件，暂时无法导出矢量文件。请联系开发人员", status=SUCCEEDED,
-                                             error_code="ARTIFACT_UNAVAILABLE", actions=["check_result"]) from exc
-        except Exception as exc:
-            raise IdentificationInternalError(
-                "识别矢量导出失败", status=SUCCEEDED, reason_code="IDENTIFICATION_VECTOR_EXPORT_INTERNAL_ERROR",
-            ) from exc

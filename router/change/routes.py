@@ -1,5 +1,3 @@
-from typing import Annotated
-
 from anyio import CancelScope
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import FileResponse
@@ -9,12 +7,10 @@ from starlette.types import Receive, Scope, Send
 
 from config.db_config import get_db
 from router.identification.errors import raise_http_error
-from models.users import User
 from schemas.change.contracts import (
     ChangeArtifactName,
     ChangeRequestId,
     ChangeResultId,
-    ChangeVectorFormat,
     CreateChangeResultRequest,
     ReportUnitQuery,
     RetryChangeResultRequest,
@@ -134,18 +130,9 @@ async def download_change_history_artifacts(
     return _GeneratedDownloadResponse(download)
 
 
-@router.get("/history/{result_id}/vector", response_class=FileResponse)
-async def download_classification_change_vector(
-    result_id: ChangeResultId,
-    format: ChangeVectorFormat,
-    db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_user)],
-) -> FileResponse:
-    try:
-        download = await downloads.export_vector(db, result_id, current_user.id, format)
-    except ChangeResultError as exc:
-        raise _http_error(exc) from exc
-    return _GeneratedDownloadResponse(download)
+@router.get("/history/{result_id}/vector", deprecated=True)
+async def retired_vector_export(result_id: ChangeResultId, current_user=Depends(get_current_user)):
+    raise HTTPException(410, "矢量导出已改为后台生成，请刷新页面后重新导出。")
 
 
 @router.post("")

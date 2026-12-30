@@ -1,5 +1,4 @@
 import asyncio
-import logging
 import os
 import tempfile
 import zipfile
@@ -14,7 +13,6 @@ from rasterio.errors import RasterioError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
-from crud.change import results as crud_results
 from schemas.change.status import SUCCEEDED
 from services.change.artifacts import (
     ARTIFACT_FILES,
@@ -25,14 +23,7 @@ from services.change.artifacts import (
 )
 from services.change.errors import ChangeResultError
 from services.change.storage import artifact_root
-from services.change.vector_export import export_classification_change_vector
 from utils.gis.classification_storage import RasterGrid, saved_raster_grid
-from utils.gis.raster_vector_export import VectorFormat
-
-
-logger = logging.getLogger(__name__)
-# GDAL polygonization can hold large allocations for each result.
-_vector_export_semaphore = asyncio.Semaphore(1)
 
 
 @dataclass(frozen=True)
@@ -137,47 +128,3 @@ def _remove_download_archive(path: str) -> None:
         os.unlink(path)
     except FileNotFoundError:
         pass
-
-
-async def export_vector(
-    db: AsyncSession,
-    result_id: int,
-    user_id: int,
-    file_format: VectorFormat,
-) -> GeneratedDownload:
-    row = await crud_results.get_succeeded_history_by_id(db, result_id, user_id)
-    if row is None:
-        raise ChangeResultError(404, "变化结果不存在或无权访问")
-
-    missing_raster = "找不到导出矢量所需的变化图。请在原对比结果中核对是否保存了变化图。"
-    metadata = row.artifact_metadata
-    grid = saved_raster_grid(row)
-    await db.rollback()
-
-    def make_download() -> GeneratedDownload:
-        try:
-            raster_path = resolve_saved_artifact(result_id, metadata, "transition_geotiff")
-        except ChangeResultError as exc:
-            raise ChangeResultError(409, missing_raster) from exc
-
-        temporary = tempfile.TemporaryDirectory(prefix="classification-change-vector-")
-        try:
-            path = export_classification_change_vector(raster_path, Path(temporary.name), file_format, grid)
-            return GeneratedDownload(
-                path,
-                media_type="application/geopackage+sqlite3" if file_format == "gpkg" else "application/zip",
-                filename=f"classification-change-{result_id}{path.suffix}",
-                cleanup=temporary.cleanup,
-            )
-        except Exception:
-            temporary.cleanup()
-            raise
-
-    try:
-        async with _vector_export_semaphore:
-            return await run_in_threadpool(make_download)
-    except ChangeResultError:
-        raise
-    except Exception as exc:
-        logger.exception("分类对比矢量导出失败 result=%s", result_id)
-        raise ChangeResultError(422, "矢量文件导出失败，请稍后再点“导出矢量”。如果仍无法导出，请联系开发人员。") from exc
