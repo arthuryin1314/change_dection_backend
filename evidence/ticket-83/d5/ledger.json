@@ -1,0 +1,1473 @@
+{
+  "runId": "cabd65d4e1c9447d9581b78eba1acfa8",
+  "cases": {
+    "task": {
+      "requests": [
+        {
+          "user_id": 2,
+          "request_id": "3a6568e5-8d29-4c90-a2fd-5ddc95aa3f27",
+          "retry_of_request_id": null,
+          "change_result_id": 1,
+          "before_source": "CREATED",
+          "after_source": "CREATED",
+          "created_at": "2026-12-30 05:45:01.911311+00:00",
+          "selection": {
+            "before_image_content_version": "1c140106856243149487e99aa415ab45",
+            "after_image_content_version": "52b004fd75a846b396092ffdd69640c8",
+            "selected_model_version_id": 1,
+            "selected_model_version": "1.0.1"
+          }
+        },
+        {
+          "user_id": 2,
+          "request_id": "a6284d4b-fd42-40b3-a8c9-9874ef2b1d94",
+          "retry_of_request_id": "3a6568e5-8d29-4c90-a2fd-5ddc95aa3f27",
+          "change_result_id": 2,
+          "before_source": "REUSED",
+          "after_source": "CREATED",
+          "created_at": "2026-12-30 05:45:06.219015+00:00",
+          "selection": {
+            "before_image_content_version": "1c140106856243149487e99aa415ab45",
+            "after_image_content_version": "52b004fd75a846b396092ffdd69640c8",
+            "selected_model_version_id": 1,
+            "selected_model_version": "1.0.1"
+          }
+        }
+      ],
+      "results": [
+        {
+          "user_id": 2,
+          "id": 1,
+          "status": "FAILED",
+          "phase": "FAILED",
+          "version": "1.0.1",
+          "b": "3",
+          "a": "4",
+          "before_result_id": null,
+          "after_result_id": null
+        },
+        {
+          "user_id": 2,
+          "id": 2,
+          "status": "SUCCEEDED",
+          "phase": "SUCCEEDED",
+          "version": "1.0.1",
+          "b": "3",
+          "a": "4",
+          "before_result_id": "a0b53b3085864e1eb16369599eed9a7a",
+          "after_result_id": "550d1b6e21d5442caebcd9c72d055a28"
+        }
+      ],
+      "tasks": [
+        {
+          "user_id": 2,
+          "id": 1,
+          "current_attempt_no": 2,
+          "attempt_no": 1,
+          "business_id": "1",
+          "operation_id": "46b9f204-573a-444e-ad46-042029fc2e9f",
+          "status": "FAILED",
+          "started_at": "2026-12-30 05:45:01.913910+00:00",
+          "finished_at": "2026-12-30 05:45:03.000952+00:00",
+          "failure": {
+            "code": "IDENTIFICATION_EXECUTION_FAILED",
+            "message": "地物识别失败，无法继续对比，请查看两期分类进度中的失败信息",
+            "periods": {
+              "after": {
+                "code": "WORKER_ERROR",
+                "message": "系统无法正常运行模型，请联系开发人员"
+              }
+            }
+          }
+        },
+        {
+          "user_id": 2,
+          "id": 1,
+          "current_attempt_no": 2,
+          "attempt_no": 2,
+          "business_id": "2",
+          "operation_id": "d3fececa-4e57-442a-9ec8-e997a17c85fa",
+          "status": "SUCCEEDED",
+          "started_at": "2026-12-30 05:45:06.223527+00:00",
+          "finished_at": "2026-12-30 05:45:07.346044+00:00",
+          "failure": null
+        }
+      ],
+      "jobs": [
+        {
+          "user_id": 2,
+          "id": "dc48c7a27fc44ba3acd6838b37ef3d04",
+          "source_image_id": 3,
+          "result_id": "a0b53b3085864e1eb16369599eed9a7a",
+          "version_id": 1,
+          "status": "SUCCEEDED",
+          "created_at": "2026-12-30 05:45:01.851177+00:00",
+          "started_at": "2026-12-30 05:45:02.061442+00:00",
+          "finished_at": "2026-12-30 05:45:02.138473+00:00"
+        },
+        {
+          "user_id": 2,
+          "id": "0e8972d612364e1289100278d748ef01",
+          "source_image_id": 4,
+          "result_id": "064773a62df04411abcd6c832336a008",
+          "version_id": null,
+          "status": "FAILED",
+          "created_at": "2026-12-30 05:45:01.851177+00:00",
+          "started_at": "2026-12-30 05:45:01.976765+00:00",
+          "finished_at": "2026-12-30 05:45:02.030044+00:00"
+        },
+        {
+          "user_id": 2,
+          "id": "eb973c9fc6404d0e9d92fb10a6641cc5",
+          "source_image_id": 4,
+          "result_id": "550d1b6e21d5442caebcd9c72d055a28",
+          "version_id": 1,
+          "status": "SUCCEEDED",
+          "created_at": "2026-12-30 05:45:06.186414+00:00",
+          "started_at": "2026-12-30 05:45:06.271752+00:00",
+          "finished_at": "2026-12-30 05:45:06.341442+00:00"
+        }
+      ],
+      "notices": [
+        {
+          "initiator_id": 2,
+          "operation_id": "46b9f204-573a-444e-ad46-042029fc2e9f",
+          "outcome": "failed",
+          "recipient_id": 2,
+          "target_id": 1,
+          "notice": "failed"
+        },
+        {
+          "initiator_id": 2,
+          "operation_id": "d3fececa-4e57-442a-9ec8-e997a17c85fa",
+          "outcome": "success",
+          "recipient_id": 2,
+          "target_id": 1,
+          "notice": "success"
+        }
+      ]
+    },
+    "relogin": {
+      "requests": [
+        {
+          "user_id": 3,
+          "request_id": "cc9ecb93-cc3a-47d5-935d-cd015af52ca2",
+          "retry_of_request_id": null,
+          "change_result_id": 3,
+          "before_source": "CREATED",
+          "after_source": "CREATED",
+          "created_at": "2026-12-30 05:45:10.945753+00:00",
+          "selection": {
+            "before_image_content_version": "218fb569e5fb4bedafe4323f2e3d7a09",
+            "after_image_content_version": "202dfd51ad0a42459df92f49d0db2c97",
+            "selected_model_version_id": 1,
+            "selected_model_version": "1.0.1"
+          }
+        }
+      ],
+      "results": [
+        {
+          "user_id": 3,
+          "id": 3,
+          "status": "SUCCEEDED",
+          "phase": "SUCCEEDED",
+          "version": "1.0.1",
+          "b": "5",
+          "a": "6",
+          "before_result_id": "21ec775266684dc598a24f1db2bd122b",
+          "after_result_id": "baf5968c0d0941a59cd16da082b97fe5"
+        }
+      ],
+      "tasks": [
+        {
+          "user_id": 3,
+          "id": 2,
+          "current_attempt_no": 1,
+          "attempt_no": 1,
+          "business_id": "3",
+          "operation_id": "310ef69a-2b97-495d-a985-1a95f4813b3c",
+          "status": "SUCCEEDED",
+          "started_at": "2026-12-30 05:45:10.949204+00:00",
+          "finished_at": "2026-12-30 05:45:14.250642+00:00",
+          "failure": null
+        }
+      ],
+      "jobs": [
+        {
+          "user_id": 3,
+          "id": "ba2e65d9259644109db6c4bb3cf6b73a",
+          "source_image_id": 5,
+          "result_id": "21ec775266684dc598a24f1db2bd122b",
+          "version_id": 1,
+          "status": "SUCCEEDED",
+          "created_at": "2026-12-30 05:45:10.914509+00:00",
+          "started_at": "2026-12-30 05:45:13.620591+00:00",
+          "finished_at": "2026-12-30 05:45:13.673976+00:00"
+        },
+        {
+          "user_id": 3,
+          "id": "8f780376aebc45598731a8d640e422db",
+          "source_image_id": 6,
+          "result_id": "baf5968c0d0941a59cd16da082b97fe5",
+          "version_id": 1,
+          "status": "SUCCEEDED",
+          "created_at": "2026-12-30 05:45:10.914509+00:00",
+          "started_at": "2026-12-30 05:45:10.980336+00:00",
+          "finished_at": "2026-12-30 05:45:13.601919+00:00"
+        }
+      ],
+      "notices": [
+        {
+          "initiator_id": 3,
+          "operation_id": "310ef69a-2b97-495d-a985-1a95f4813b3c",
+          "outcome": "success",
+          "recipient_id": 3,
+          "target_id": 2,
+          "notice": "success"
+        }
+      ]
+    },
+    "retry": {
+      "requests": [
+        {
+          "user_id": 4,
+          "request_id": "f208e0db-99bc-4ac8-afff-fea65f6fd97a",
+          "retry_of_request_id": null,
+          "change_result_id": 4,
+          "before_source": "CREATED",
+          "after_source": "CREATED",
+          "created_at": "2026-12-30 05:45:17.973285+00:00",
+          "selection": {
+            "before_image_content_version": "bedf2d1910de47089c060b95a2e5a064",
+            "after_image_content_version": "6d0471928f4f41c0a4c8905c3a24cb00",
+            "selected_model_version_id": 1,
+            "selected_model_version": "1.0.1"
+          }
+        },
+        {
+          "user_id": 4,
+          "request_id": "b3b94506-546e-4423-8225-9fc0589c6509",
+          "retry_of_request_id": "f208e0db-99bc-4ac8-afff-fea65f6fd97a",
+          "change_result_id": 5,
+          "before_source": "REUSED",
+          "after_source": "CREATED",
+          "created_at": "2026-12-30 05:45:23.262859+00:00",
+          "selection": {
+            "before_image_content_version": "bedf2d1910de47089c060b95a2e5a064",
+            "after_image_content_version": "6d0471928f4f41c0a4c8905c3a24cb00",
+            "selected_model_version_id": 1,
+            "selected_model_version": "1.0.1"
+          }
+        }
+      ],
+      "results": [
+        {
+          "user_id": 4,
+          "id": 4,
+          "status": "FAILED",
+          "phase": "FAILED",
+          "version": "1.0.1",
+          "b": "7",
+          "a": "8",
+          "before_result_id": null,
+          "after_result_id": null
+        },
+        {
+          "user_id": 4,
+          "id": 5,
+          "status": "SUCCEEDED",
+          "phase": "SUCCEEDED",
+          "version": "1.0.1",
+          "b": "7",
+          "a": "8",
+          "before_result_id": "b3ad671fd67245ce8ace24bb4dd8ed97",
+          "after_result_id": "db9d41d672d44fc594f6dd4bcd5ff902"
+        }
+      ],
+      "tasks": [
+        {
+          "user_id": 4,
+          "id": 3,
+          "current_attempt_no": 2,
+          "attempt_no": 1,
+          "business_id": "4",
+          "operation_id": "8bd31771-f01b-45c1-81ca-90da5e6119b9",
+          "status": "FAILED",
+          "started_at": "2026-12-30 05:45:17.975742+00:00",
+          "finished_at": "2026-12-30 05:45:19.013404+00:00",
+          "failure": {
+            "code": "IDENTIFICATION_EXECUTION_FAILED",
+            "message": "地物识别失败，无法继续对比，请查看两期分类进度中的失败信息",
+            "periods": {
+              "after": {
+                "code": "WORKER_ERROR",
+                "message": "系统无法正常运行模型，请联系开发人员"
+              }
+            }
+          }
+        },
+        {
+          "user_id": 4,
+          "id": 3,
+          "current_attempt_no": 2,
+          "attempt_no": 2,
+          "business_id": "5",
+          "operation_id": "fea656c7-9d1f-456a-9e23-2ddb42137289",
+          "status": "SUCCEEDED",
+          "started_at": "2026-12-30 05:45:23.265857+00:00",
+          "finished_at": "2026-12-30 05:45:24.368947+00:00",
+          "failure": null
+        }
+      ],
+      "jobs": [
+        {
+          "user_id": 4,
+          "id": "d43e6d774b8b4f57a53267318fd01565",
+          "source_image_id": 7,
+          "result_id": "b3ad671fd67245ce8ace24bb4dd8ed97",
+          "version_id": 1,
+          "status": "SUCCEEDED",
+          "created_at": "2026-12-30 05:45:17.936816+00:00",
+          "started_at": "2026-12-30 05:45:18.091061+00:00",
+          "finished_at": "2026-12-30 05:45:18.152470+00:00"
+        },
+        {
+          "user_id": 4,
+          "id": "62d45a1bdae949fa98cdd6860b78d3e2",
+          "source_image_id": 8,
+          "result_id": "98b15ac406794239945d3decfc649db0",
+          "version_id": null,
+          "status": "FAILED",
+          "created_at": "2026-12-30 05:45:17.936816+00:00",
+          "started_at": "2026-12-30 05:45:18.025661+00:00",
+          "finished_at": "2026-12-30 05:45:18.056700+00:00"
+        },
+        {
+          "user_id": 4,
+          "id": "5a99afecd86e4d9691280d25056a3d0b",
+          "source_image_id": 8,
+          "result_id": "db9d41d672d44fc594f6dd4bcd5ff902",
+          "version_id": 1,
+          "status": "SUCCEEDED",
+          "created_at": "2026-12-30 05:45:23.231097+00:00",
+          "started_at": "2026-12-30 05:45:23.311042+00:00",
+          "finished_at": "2026-12-30 05:45:23.385647+00:00"
+        }
+      ],
+      "notices": [
+        {
+          "initiator_id": 4,
+          "operation_id": "8bd31771-f01b-45c1-81ca-90da5e6119b9",
+          "outcome": "failed",
+          "recipient_id": 4,
+          "target_id": 3,
+          "notice": "failed"
+        },
+        {
+          "initiator_id": 4,
+          "operation_id": "fea656c7-9d1f-456a-9e23-2ddb42137289",
+          "outcome": "success",
+          "recipient_id": 4,
+          "target_id": 3,
+          "notice": "success"
+        }
+      ],
+      "inputChecks": [
+        {
+          "id": 4,
+          "user_id": 4,
+          "source": {
+            "before": {
+              "sha256": "d42d4287fa02318aac36d4406e41d6e4babdf4efee311c2bfe38b927b26bfd9a",
+              "mask_sha256": null
+            },
+            "after": {
+              "sha256": "f81a35356ea06dca4afb5017f9a0171690d3bddf71d1edb641058fd251601265",
+              "mask_sha256": null
+            }
+          },
+          "before": {
+            "result_id": "b3ad671fd67245ce8ace24bb4dd8ed97",
+            "identity_sha256": "e91d7dea6e040c130ba24e09fd9df443c1f4348ba6add76e38ea9955d1dcdb86"
+          },
+          "after": {
+            "result_id": "98b15ac406794239945d3decfc649db0",
+            "identity_sha256": "589bcfc78ac1b2046d622c57cbbbb5c03cc492232270f5535446fefb5c0fd56d"
+          }
+        },
+        {
+          "id": 5,
+          "user_id": 4,
+          "source": {
+            "before": {
+              "sha256": "d42d4287fa02318aac36d4406e41d6e4babdf4efee311c2bfe38b927b26bfd9a",
+              "mask_sha256": null
+            },
+            "after": {
+              "sha256": "f81a35356ea06dca4afb5017f9a0171690d3bddf71d1edb641058fd251601265",
+              "mask_sha256": null
+            }
+          },
+          "before": {
+            "result_id": "b3ad671fd67245ce8ace24bb4dd8ed97",
+            "identity_sha256": "e91d7dea6e040c130ba24e09fd9df443c1f4348ba6add76e38ea9955d1dcdb86"
+          },
+          "after": {
+            "result_id": "db9d41d672d44fc594f6dd4bcd5ff902",
+            "identity_sha256": "589bcfc78ac1b2046d622c57cbbbb5c03cc492232270f5535446fefb5c0fd56d"
+          }
+        }
+      ]
+    },
+    "new": {
+      "requests": [
+        {
+          "user_id": 5,
+          "request_id": "de954982-8d0a-4f78-beba-ed94bcfdc0ec",
+          "retry_of_request_id": null,
+          "change_result_id": 6,
+          "before_source": "CREATED",
+          "after_source": "CREATED",
+          "created_at": "2026-12-30 05:45:27.834572+00:00",
+          "selection": {
+            "before_image_content_version": "6fa53cd054e7439893ee023c11e508aa",
+            "after_image_content_version": "07c02f67cb4d46bdaaa185c19c330510",
+            "selected_model_version_id": 1,
+            "selected_model_version": "1.0.1"
+          }
+        },
+        {
+          "user_id": 5,
+          "request_id": "2ca732af-16d2-47c6-9423-6e5aa8e924fa",
+          "retry_of_request_id": null,
+          "change_result_id": 7,
+          "before_source": "CREATED",
+          "after_source": "CREATED",
+          "created_at": "2026-12-30 05:45:33.098771+00:00",
+          "selection": {
+            "before_image_content_version": "6fa53cd054e7439893ee023c11e508aa",
+            "after_image_content_version": "07c02f67cb4d46bdaaa185c19c330510",
+            "selected_model_version_id": 2,
+            "selected_model_version": "1.0.2"
+          }
+        }
+      ],
+      "results": [
+        {
+          "user_id": 5,
+          "id": 6,
+          "status": "FAILED",
+          "phase": "FAILED",
+          "version": "1.0.1",
+          "b": "9",
+          "a": "10",
+          "before_result_id": null,
+          "after_result_id": null
+        },
+        {
+          "user_id": 5,
+          "id": 7,
+          "status": "SUCCEEDED",
+          "phase": "SUCCEEDED",
+          "version": "1.0.2",
+          "b": "9",
+          "a": "10",
+          "before_result_id": "218fde7aedba430a865684dbb4bf5dff",
+          "after_result_id": "992c41cd151a48528168c714b1172bba"
+        }
+      ],
+      "tasks": [
+        {
+          "user_id": 5,
+          "id": 4,
+          "current_attempt_no": 1,
+          "attempt_no": 1,
+          "business_id": "6",
+          "operation_id": "a0be57cb-4135-4ff3-b3b4-935c4376e4a4",
+          "status": "FAILED",
+          "started_at": "2026-12-30 05:45:27.837080+00:00",
+          "finished_at": "2026-12-30 05:45:28.906802+00:00",
+          "failure": {
+            "code": "IDENTIFICATION_EXECUTION_FAILED",
+            "message": "地物识别失败，无法继续对比，请查看两期分类进度中的失败信息",
+            "periods": {
+              "after": {
+                "code": "WORKER_ERROR",
+                "message": "系统无法正常运行模型，请联系开发人员"
+              }
+            }
+          }
+        },
+        {
+          "user_id": 5,
+          "id": 5,
+          "current_attempt_no": 1,
+          "attempt_no": 1,
+          "business_id": "7",
+          "operation_id": "bac5a248-7e19-46af-9b7f-ffb8e744f443",
+          "status": "SUCCEEDED",
+          "started_at": "2026-12-30 05:45:33.099815+00:00",
+          "finished_at": "2026-12-30 05:45:34.181768+00:00",
+          "failure": null
+        }
+      ],
+      "jobs": [
+        {
+          "user_id": 5,
+          "id": "6e293d06f09146f2a5a240ded1c53c02",
+          "source_image_id": 10,
+          "result_id": "af17951fcee24a31b42baac2f7971555",
+          "version_id": null,
+          "status": "FAILED",
+          "created_at": "2026-12-30 05:45:27.814487+00:00",
+          "started_at": "2026-12-30 05:45:27.964527+00:00",
+          "finished_at": "2026-12-30 05:45:27.985963+00:00"
+        },
+        {
+          "user_id": 5,
+          "id": "6cdf8478526e4d6c98a12f2ceed20edc",
+          "source_image_id": 9,
+          "result_id": "8848031524864f73ae2b66d57200f4e6",
+          "version_id": 1,
+          "status": "SUCCEEDED",
+          "created_at": "2026-12-30 05:45:27.814487+00:00",
+          "started_at": "2026-12-30 05:45:27.875911+00:00",
+          "finished_at": "2026-12-30 05:45:27.944014+00:00"
+        },
+        {
+          "user_id": 5,
+          "id": "5b1745dad9aa4c2e91ad529ec39c2639",
+          "source_image_id": 9,
+          "result_id": "218fde7aedba430a865684dbb4bf5dff",
+          "version_id": 2,
+          "status": "SUCCEEDED",
+          "created_at": "2026-12-30 05:45:33.076244+00:00",
+          "started_at": "2026-12-30 05:45:33.140584+00:00",
+          "finished_at": "2026-12-30 05:45:33.203175+00:00"
+        },
+        {
+          "user_id": 5,
+          "id": "e67c53d8bc694dbc9165fb9aab1ada74",
+          "source_image_id": 10,
+          "result_id": "992c41cd151a48528168c714b1172bba",
+          "version_id": 2,
+          "status": "SUCCEEDED",
+          "created_at": "2026-12-30 05:45:33.076244+00:00",
+          "started_at": "2026-12-30 05:45:33.222549+00:00",
+          "finished_at": "2026-12-30 05:45:33.268678+00:00"
+        }
+      ],
+      "notices": [
+        {
+          "initiator_id": 5,
+          "operation_id": "a0be57cb-4135-4ff3-b3b4-935c4376e4a4",
+          "outcome": "failed",
+          "recipient_id": 5,
+          "target_id": 4,
+          "notice": "failed"
+        },
+        {
+          "initiator_id": 5,
+          "operation_id": "bac5a248-7e19-46af-9b7f-ffb8e744f443",
+          "outcome": "success",
+          "recipient_id": 5,
+          "target_id": 5,
+          "notice": "success"
+        }
+      ]
+    },
+    "same": {
+      "requests": [
+        {
+          "user_id": 6,
+          "request_id": "29ed5dcf-abab-4389-9740-18cca9914ff0",
+          "retry_of_request_id": null,
+          "change_result_id": 8,
+          "before_source": "CREATED",
+          "after_source": "CREATED",
+          "created_at": "2026-12-30 05:45:37.840218+00:00",
+          "selection": {
+            "before_image_content_version": "05f08de75be7406ab1a459f512451d96",
+            "after_image_content_version": "0c3597a7d2044f09b488599968c2b7bf",
+            "selected_model_version_id": 1,
+            "selected_model_version": "1.0.1"
+          }
+        },
+        {
+          "user_id": 6,
+          "request_id": "671c4727-ecb0-44eb-a735-ebdf07c5061d",
+          "retry_of_request_id": null,
+          "change_result_id": 9,
+          "before_source": "REUSED",
+          "after_source": "CREATED",
+          "created_at": "2026-12-30 05:45:42.937168+00:00",
+          "selection": {
+            "before_image_content_version": "05f08de75be7406ab1a459f512451d96",
+            "after_image_content_version": "0c3597a7d2044f09b488599968c2b7bf",
+            "selected_model_version_id": 1,
+            "selected_model_version": "1.0.1"
+          }
+        }
+      ],
+      "results": [
+        {
+          "user_id": 6,
+          "id": 8,
+          "status": "FAILED",
+          "phase": "FAILED",
+          "version": "1.0.1",
+          "b": "11",
+          "a": "12",
+          "before_result_id": null,
+          "after_result_id": null
+        },
+        {
+          "user_id": 6,
+          "id": 9,
+          "status": "SUCCEEDED",
+          "phase": "SUCCEEDED",
+          "version": "1.0.1",
+          "b": "11",
+          "a": "12",
+          "before_result_id": "9f88d1e69c9740de86827502deb74070",
+          "after_result_id": "a1a550f32c6041d890ae6af3314f38c4"
+        }
+      ],
+      "tasks": [
+        {
+          "user_id": 6,
+          "id": 6,
+          "current_attempt_no": 1,
+          "attempt_no": 1,
+          "business_id": "8",
+          "operation_id": "76f8312b-3a90-4a67-ab53-fec2bc5256ec",
+          "status": "FAILED",
+          "started_at": "2026-12-30 05:45:37.842219+00:00",
+          "finished_at": "2026-12-30 05:45:38.902108+00:00",
+          "failure": {
+            "code": "IDENTIFICATION_EXECUTION_FAILED",
+            "message": "地物识别失败，无法继续对比，请查看两期分类进度中的失败信息",
+            "periods": {
+              "after": {
+                "code": "WORKER_ERROR",
+                "message": "系统无法正常运行模型，请联系开发人员"
+              }
+            }
+          }
+        },
+        {
+          "user_id": 6,
+          "id": 7,
+          "current_attempt_no": 1,
+          "attempt_no": 1,
+          "business_id": "9",
+          "operation_id": "d02e5158-220f-4022-85a9-3e64421fdb0e",
+          "status": "SUCCEEDED",
+          "started_at": "2026-12-30 05:45:42.938675+00:00",
+          "finished_at": "2026-12-30 05:45:44.061604+00:00",
+          "failure": null
+        }
+      ],
+      "jobs": [
+        {
+          "user_id": 6,
+          "id": "f5666899b4a942a2a7f65a326c5e306b",
+          "source_image_id": 11,
+          "result_id": "9f88d1e69c9740de86827502deb74070",
+          "version_id": 1,
+          "status": "SUCCEEDED",
+          "created_at": "2026-12-30 05:45:37.816597+00:00",
+          "started_at": "2026-12-30 05:45:37.938517+00:00",
+          "finished_at": "2026-12-30 05:45:37.994107+00:00"
+        },
+        {
+          "user_id": 6,
+          "id": "5bfe1799f89840f382697fc8f9bf5c72",
+          "source_image_id": 12,
+          "result_id": "d752702b46c14e4299639637531a80ea",
+          "version_id": null,
+          "status": "FAILED",
+          "created_at": "2026-12-30 05:45:37.816597+00:00",
+          "started_at": "2026-12-30 05:45:37.879003+00:00",
+          "finished_at": "2026-12-30 05:45:37.917710+00:00"
+        },
+        {
+          "user_id": 6,
+          "id": "da380b45a14245b095a2c31d7aad4fda",
+          "source_image_id": 12,
+          "result_id": "a1a550f32c6041d890ae6af3314f38c4",
+          "version_id": 1,
+          "status": "SUCCEEDED",
+          "created_at": "2026-12-30 05:45:42.914069+00:00",
+          "started_at": "2026-12-30 05:45:42.963837+00:00",
+          "finished_at": "2026-12-30 05:45:43.048485+00:00"
+        }
+      ],
+      "notices": [
+        {
+          "initiator_id": 6,
+          "operation_id": "76f8312b-3a90-4a67-ab53-fec2bc5256ec",
+          "outcome": "failed",
+          "recipient_id": 6,
+          "target_id": 6,
+          "notice": "failed"
+        },
+        {
+          "initiator_id": 6,
+          "operation_id": "d02e5158-220f-4022-85a9-3e64421fdb0e",
+          "outcome": "success",
+          "recipient_id": 6,
+          "target_id": 7,
+          "notice": "success"
+        }
+      ]
+    },
+    "disable": {
+      "requests": [
+        {
+          "user_id": 7,
+          "request_id": "9400342e-e5ef-41c4-85ca-315ac6fe15dd",
+          "retry_of_request_id": null,
+          "change_result_id": 10,
+          "before_source": "CREATED",
+          "after_source": "CREATED",
+          "created_at": "2026-12-30 05:45:47.398157+00:00",
+          "selection": {
+            "before_image_content_version": "4653e5ca8bdf4e9abdc71ae276b03124",
+            "after_image_content_version": "7d0ce45d589f44a084c4c95ff84f4b06",
+            "selected_model_version_id": 1,
+            "selected_model_version": "1.0.1"
+          }
+        },
+        {
+          "user_id": 7,
+          "request_id": "decd46bd-68cf-45fb-8d1b-349c3f6f07a6",
+          "retry_of_request_id": "9400342e-e5ef-41c4-85ca-315ac6fe15dd",
+          "change_result_id": null,
+          "before_source": null,
+          "after_source": null,
+          "created_at": "2026-12-30 05:45:50.263226+00:00",
+          "selection": {
+            "rejection": {
+              "error_code": "MODEL_VERSION_OFFLINE",
+              "message": "原任务使用的模型版本已停用。可联系管理员恢复，或使用可用版本新建任务。"
+            }
+          }
+        },
+        {
+          "user_id": 7,
+          "request_id": "bfdd20dd-b52b-4f03-ae0b-ffbcee6833b4",
+          "retry_of_request_id": "9400342e-e5ef-41c4-85ca-315ac6fe15dd",
+          "change_result_id": 11,
+          "before_source": "REUSED",
+          "after_source": "CREATED",
+          "created_at": "2026-12-30 05:45:54.154247+00:00",
+          "selection": {
+            "before_image_content_version": "4653e5ca8bdf4e9abdc71ae276b03124",
+            "after_image_content_version": "7d0ce45d589f44a084c4c95ff84f4b06",
+            "selected_model_version_id": 1,
+            "selected_model_version": "1.0.1"
+          }
+        }
+      ],
+      "results": [
+        {
+          "user_id": 7,
+          "id": 10,
+          "status": "FAILED",
+          "phase": "FAILED",
+          "version": "1.0.1",
+          "b": "13",
+          "a": "14",
+          "before_result_id": null,
+          "after_result_id": null
+        },
+        {
+          "user_id": 7,
+          "id": 11,
+          "status": "SUCCEEDED",
+          "phase": "SUCCEEDED",
+          "version": "1.0.1",
+          "b": "13",
+          "a": "14",
+          "before_result_id": "2739704b90f04b46937cc799db6e57b6",
+          "after_result_id": "be77c65296314d5a8c89d22467699abc"
+        }
+      ],
+      "tasks": [
+        {
+          "user_id": 7,
+          "id": 8,
+          "current_attempt_no": 2,
+          "attempt_no": 1,
+          "business_id": "10",
+          "operation_id": "c5f94c70-3a21-45ed-8886-059bcce57f34",
+          "status": "FAILED",
+          "started_at": "2026-12-30 05:45:47.400158+00:00",
+          "finished_at": "2026-12-30 05:45:48.440760+00:00",
+          "failure": {
+            "code": "IDENTIFICATION_EXECUTION_FAILED",
+            "message": "地物识别失败，无法继续对比，请查看两期分类进度中的失败信息",
+            "periods": {
+              "after": {
+                "code": "WORKER_ERROR",
+                "message": "系统无法正常运行模型，请联系开发人员"
+              }
+            }
+          }
+        },
+        {
+          "user_id": 7,
+          "id": 8,
+          "current_attempt_no": 2,
+          "attempt_no": 2,
+          "business_id": "11",
+          "operation_id": "e6c0fd01-eb14-4524-84e2-6c74cd67a31c",
+          "status": "SUCCEEDED",
+          "started_at": "2026-12-30 05:45:54.156535+00:00",
+          "finished_at": "2026-12-30 05:45:55.243265+00:00",
+          "failure": null
+        }
+      ],
+      "jobs": [
+        {
+          "user_id": 7,
+          "id": "52af05cde4fb4d8080954486ee5a099d",
+          "source_image_id": 13,
+          "result_id": "2739704b90f04b46937cc799db6e57b6",
+          "version_id": 1,
+          "status": "SUCCEEDED",
+          "created_at": "2026-12-30 05:45:47.377669+00:00",
+          "started_at": "2026-12-30 05:45:47.492827+00:00",
+          "finished_at": "2026-12-30 05:45:47.544455+00:00"
+        },
+        {
+          "user_id": 7,
+          "id": "508f72acf3fe4429bf306c9565f7042f",
+          "source_image_id": 14,
+          "result_id": "dfb8e27105a84875bb6d3f1421c310fe",
+          "version_id": null,
+          "status": "FAILED",
+          "created_at": "2026-12-30 05:45:47.377669+00:00",
+          "started_at": "2026-12-30 05:45:47.435824+00:00",
+          "finished_at": "2026-12-30 05:45:47.463190+00:00"
+        },
+        {
+          "user_id": 7,
+          "id": "dda7c687e17f4abfae574b2c7a3d38c7",
+          "source_image_id": 14,
+          "result_id": "be77c65296314d5a8c89d22467699abc",
+          "version_id": 1,
+          "status": "SUCCEEDED",
+          "created_at": "2026-12-30 05:45:54.129319+00:00",
+          "started_at": "2026-12-30 05:45:54.204832+00:00",
+          "finished_at": "2026-12-30 05:45:54.284825+00:00"
+        }
+      ],
+      "notices": [
+        {
+          "initiator_id": 7,
+          "operation_id": "c5f94c70-3a21-45ed-8886-059bcce57f34",
+          "outcome": "failed",
+          "recipient_id": 7,
+          "target_id": 8,
+          "notice": "failed"
+        },
+        {
+          "initiator_id": 7,
+          "operation_id": "e6c0fd01-eb14-4524-84e2-6c74cd67a31c",
+          "outcome": "success",
+          "recipient_id": 7,
+          "target_id": 8,
+          "notice": "success"
+        }
+      ]
+    },
+    "switch": {
+      "requests": [
+        {
+          "user_id": 8,
+          "request_id": "62e655d8-aa53-4fa4-99b9-ed320ea5c8d0",
+          "retry_of_request_id": null,
+          "change_result_id": 12,
+          "before_source": "CREATED",
+          "after_source": "CREATED",
+          "created_at": "2026-12-30 05:45:58.762442+00:00",
+          "selection": {
+            "before_image_content_version": "16100e9bebbc49b2b177d6df51a3e753",
+            "after_image_content_version": "6b4eb541e69c425f846235e162449ab2",
+            "selected_model_version_id": 1,
+            "selected_model_version": "1.0.1"
+          }
+        }
+      ],
+      "results": [
+        {
+          "user_id": 8,
+          "id": 12,
+          "status": "SUCCEEDED",
+          "phase": "SUCCEEDED",
+          "version": "1.0.2",
+          "b": "15",
+          "a": "16",
+          "before_result_id": "3bd547b76eda43b5ae503a6926f4c59a",
+          "after_result_id": "092cf0011dd84b6eac3d3d84550825af"
+        }
+      ],
+      "tasks": [
+        {
+          "user_id": 8,
+          "id": 9,
+          "current_attempt_no": 1,
+          "attempt_no": 1,
+          "business_id": "12",
+          "operation_id": "bae61a3b-3046-4ff5-add3-841857b3e8e3",
+          "status": "SUCCEEDED",
+          "started_at": "2026-12-30 05:45:58.764444+00:00",
+          "finished_at": "2026-12-30 05:46:02.949767+00:00",
+          "failure": null
+        }
+      ],
+      "jobs": [
+        {
+          "user_id": 8,
+          "id": "31b36e0198794cf0a5bb5fa236734f85",
+          "source_image_id": 15,
+          "result_id": "3bd547b76eda43b5ae503a6926f4c59a",
+          "version_id": 2,
+          "status": "SUCCEEDED",
+          "created_at": "2026-12-30 05:45:58.741911+00:00",
+          "started_at": "2026-12-30 05:45:58.809874+00:00",
+          "finished_at": "2026-12-30 05:46:02.318203+00:00"
+        },
+        {
+          "user_id": 8,
+          "id": "406ee1c1c06c4e13b4ccb85690318752",
+          "source_image_id": 16,
+          "result_id": "092cf0011dd84b6eac3d3d84550825af",
+          "version_id": 2,
+          "status": "SUCCEEDED",
+          "created_at": "2026-12-30 05:45:58.741911+00:00",
+          "started_at": "2026-12-30 05:46:02.337034+00:00",
+          "finished_at": "2026-12-30 05:46:02.386033+00:00"
+        }
+      ],
+      "notices": [
+        {
+          "initiator_id": 8,
+          "operation_id": "bae61a3b-3046-4ff5-add3-841857b3e8e3",
+          "outcome": "success",
+          "recipient_id": 8,
+          "target_id": 9,
+          "notice": "success"
+        }
+      ],
+      "inputChecks": [
+        {
+          "id": 12,
+          "user_id": 8,
+          "source": {
+            "before": {
+              "sha256": "631a00786067ab665661b6e79b98b49d7fb19f23b5c289f667ca2e2b67f49723",
+              "mask_sha256": null
+            },
+            "after": {
+              "sha256": "729366e3dbc875e3973abb49031fd80793f2a62cdaad1e224cff7510ad8bb3db",
+              "mask_sha256": null
+            }
+          },
+          "before": {
+            "result_id": "3bd547b76eda43b5ae503a6926f4c59a",
+            "identity_sha256": "db6aaec41863ca67995031f06d6847767f7217d009c9b19a5ad8f5861ad8c830"
+          },
+          "after": {
+            "result_id": "092cf0011dd84b6eac3d3d84550825af",
+            "identity_sha256": "ca76a6c6c908832a85a74e0446da67fb086273a3b3112d40f64b543989fa5e01"
+          }
+        }
+      ]
+    },
+    "tabs": {
+      "requests": [
+        {
+          "user_id": 9,
+          "request_id": "195db8a1-0ff4-4b0c-a27e-af0838bab911",
+          "retry_of_request_id": null,
+          "change_result_id": 13,
+          "before_source": "CREATED",
+          "after_source": "CREATED",
+          "created_at": "2026-12-30 05:46:08.373975+00:00",
+          "selection": {
+            "before_image_content_version": "41e2fc27443749eaa51285f333dc54aa",
+            "after_image_content_version": "a7615978564c4b849234691671a50268",
+            "selected_model_version_id": 1,
+            "selected_model_version": "1.0.1"
+          }
+        },
+        {
+          "user_id": 9,
+          "request_id": "4c69daff-599b-446c-a2a0-5db6929d5f4f",
+          "retry_of_request_id": null,
+          "change_result_id": 14,
+          "before_source": "WAITING",
+          "after_source": "WAITING",
+          "created_at": "2026-12-30 05:46:08.504236+00:00",
+          "selection": {
+            "before_image_content_version": "a7615978564c4b849234691671a50268",
+            "after_image_content_version": "41e2fc27443749eaa51285f333dc54aa",
+            "selected_model_version_id": 1,
+            "selected_model_version": "1.0.1"
+          }
+        }
+      ],
+      "results": [
+        {
+          "user_id": 9,
+          "id": 13,
+          "status": "SUCCEEDED",
+          "phase": "SUCCEEDED",
+          "version": "1.0.1",
+          "b": "17",
+          "a": "18",
+          "before_result_id": "500883e2cf3d40ab99cd0871db3150e1",
+          "after_result_id": "afddf652c07d44cb8bc4f2f796c7cd9f"
+        },
+        {
+          "user_id": 9,
+          "id": 14,
+          "status": "SUCCEEDED",
+          "phase": "SUCCEEDED",
+          "version": "1.0.1",
+          "b": "18",
+          "a": "17",
+          "before_result_id": "afddf652c07d44cb8bc4f2f796c7cd9f",
+          "after_result_id": "500883e2cf3d40ab99cd0871db3150e1"
+        }
+      ],
+      "tasks": [
+        {
+          "user_id": 9,
+          "id": 10,
+          "current_attempt_no": 1,
+          "attempt_no": 1,
+          "business_id": "13",
+          "operation_id": "d1274339-bcb3-49f6-b555-aa8dcc87118d",
+          "status": "SUCCEEDED",
+          "started_at": "2026-12-30 05:46:08.374975+00:00",
+          "finished_at": "2026-12-30 05:46:15.542736+00:00",
+          "failure": null
+        },
+        {
+          "user_id": 9,
+          "id": 11,
+          "current_attempt_no": 1,
+          "attempt_no": 1,
+          "business_id": "14",
+          "operation_id": "eda5ccca-e411-452f-a639-a955b8b4434c",
+          "status": "SUCCEEDED",
+          "started_at": "2026-12-30 05:46:08.506826+00:00",
+          "finished_at": "2026-12-30 05:46:15.681789+00:00",
+          "failure": null
+        }
+      ],
+      "jobs": [
+        {
+          "user_id": 9,
+          "id": "ef3c0e531427449580437491f36d6134",
+          "source_image_id": 18,
+          "result_id": "afddf652c07d44cb8bc4f2f796c7cd9f",
+          "version_id": 1,
+          "status": "SUCCEEDED",
+          "created_at": "2026-12-30 05:46:08.346321+00:00",
+          "started_at": "2026-12-30 05:46:08.417839+00:00",
+          "finished_at": "2026-12-30 05:46:14.994754+00:00"
+        },
+        {
+          "user_id": 9,
+          "id": "f65e727471104809909d8a04a48e0a81",
+          "source_image_id": 17,
+          "result_id": "500883e2cf3d40ab99cd0871db3150e1",
+          "version_id": 1,
+          "status": "SUCCEEDED",
+          "created_at": "2026-12-30 05:46:08.346321+00:00",
+          "started_at": "2026-12-30 05:46:15.012332+00:00",
+          "finished_at": "2026-12-30 05:46:15.063273+00:00"
+        }
+      ],
+      "notices": [
+        {
+          "initiator_id": 9,
+          "operation_id": "d1274339-bcb3-49f6-b555-aa8dcc87118d",
+          "outcome": "success",
+          "recipient_id": 9,
+          "target_id": 10,
+          "notice": "success"
+        },
+        {
+          "initiator_id": 9,
+          "operation_id": "eda5ccca-e411-452f-a639-a955b8b4434c",
+          "outcome": "success",
+          "recipient_id": 9,
+          "target_id": 11,
+          "notice": "success"
+        }
+      ]
+    },
+    "concurrency": {
+      "requests": [
+        {
+          "user_id": 10,
+          "request_id": "0528521f-3175-4ba2-bda5-d8c925cd067e",
+          "retry_of_request_id": null,
+          "change_result_id": 17,
+          "before_source": "CREATED",
+          "after_source": "CREATED",
+          "created_at": "2026-12-30 05:47:06.106183+00:00",
+          "selection": {
+            "before_image_content_version": "fa16cf059a44471891a84707cd3afe8f",
+            "after_image_content_version": "5bf9e0d8dffd47939f5eacf1b322dd96",
+            "selected_model_version_id": 1,
+            "selected_model_version": "1.0.1"
+          }
+        },
+        {
+          "user_id": 10,
+          "request_id": "d54b8ca7-5c70-4562-a0c7-42468a3761c7",
+          "retry_of_request_id": null,
+          "change_result_id": 17,
+          "before_source": "WAITING",
+          "after_source": "WAITING",
+          "created_at": "2026-12-30 05:47:06.170755+00:00",
+          "selection": {
+            "before_image_content_version": "fa16cf059a44471891a84707cd3afe8f",
+            "after_image_content_version": "5bf9e0d8dffd47939f5eacf1b322dd96",
+            "selected_model_version_id": 1,
+            "selected_model_version": "1.0.1"
+          }
+        },
+        {
+          "user_id": 10,
+          "request_id": "5f4631de-ab6c-49ee-813d-5d8b75d0d4ce",
+          "retry_of_request_id": null,
+          "change_result_id": null,
+          "before_source": null,
+          "after_source": null,
+          "created_at": "2026-12-30 05:47:07.379844+00:00",
+          "selection": {
+            "rejection": {
+              "error_code": "INPUT_CONTENT_CHANGED",
+              "message": "影像原图已更新，请核对最新资料后重新提交任务"
+            }
+          }
+        },
+        {
+          "user_id": 10,
+          "request_id": "67f8317d-0d96-43d3-b74b-900c20adb5a3",
+          "retry_of_request_id": null,
+          "change_result_id": null,
+          "before_source": null,
+          "after_source": null,
+          "created_at": "2026-12-30 05:47:07.431593+00:00",
+          "selection": {
+            "rejection": {
+              "error_code": "INPUT_CONTENT_CHANGED",
+              "message": "影像原图已更新，请核对最新资料后重新提交任务"
+            }
+          }
+        },
+        {
+          "user_id": 10,
+          "request_id": "bc237e6e-1aec-4ecd-98c8-9c7c13e252be",
+          "retry_of_request_id": null,
+          "change_result_id": null,
+          "before_source": null,
+          "after_source": null,
+          "created_at": "2026-12-30 05:47:07.484026+00:00",
+          "selection": {
+            "rejection": {
+              "error_code": "INPUT_MASK_CHANGED",
+              "message": "影像有效区域掩膜已更新，请核对最新资料后重新提交任务"
+            }
+          }
+        },
+        {
+          "user_id": 10,
+          "request_id": "a1b9a041-d820-4e69-bdeb-10714ff52b57",
+          "retry_of_request_id": null,
+          "change_result_id": 17,
+          "before_source": "REUSED",
+          "after_source": "REUSED",
+          "created_at": "2026-12-30 05:47:07.576884+00:00",
+          "selection": {
+            "before_image_content_version": "fa16cf059a44471891a84707cd3afe8f",
+            "after_image_content_version": "5bf9e0d8dffd47939f5eacf1b322dd96",
+            "selected_model_version_id": 1,
+            "selected_model_version": "1.0.1",
+            "disposition": "REUSED"
+          }
+        }
+      ],
+      "results": [
+        {
+          "user_id": 10,
+          "id": 17,
+          "status": "SUCCEEDED",
+          "phase": "SUCCEEDED",
+          "version": "1.0.1",
+          "b": "19",
+          "a": "20",
+          "before_result_id": "24ede185457645cc934d6ec67e099afd",
+          "after_result_id": "6f2b2fb2f3304f2e99e261757ec6cbe6"
+        }
+      ],
+      "tasks": [
+        {
+          "user_id": 10,
+          "id": 14,
+          "current_attempt_no": 1,
+          "attempt_no": 1,
+          "business_id": "17",
+          "operation_id": "52455620-0b69-45e7-b774-b2e6e08012f6",
+          "status": "SUCCEEDED",
+          "started_at": "2026-12-30 05:47:06.107186+00:00",
+          "finished_at": "2026-12-30 05:47:07.291313+00:00",
+          "failure": null
+        }
+      ],
+      "jobs": [
+        {
+          "user_id": 10,
+          "id": "61ba7eae62004299b2b760d39d8f6edf",
+          "source_image_id": 20,
+          "result_id": "6f2b2fb2f3304f2e99e261757ec6cbe6",
+          "version_id": 1,
+          "status": "SUCCEEDED",
+          "created_at": "2026-12-30 05:47:06.085956+00:00",
+          "started_at": "2026-12-30 05:47:06.155717+00:00",
+          "finished_at": "2026-12-30 05:47:06.238609+00:00"
+        },
+        {
+          "user_id": 10,
+          "id": "dbf6ab0f1dac49108a5640c0df29b7a1",
+          "source_image_id": 19,
+          "result_id": "24ede185457645cc934d6ec67e099afd",
+          "version_id": 1,
+          "status": "SUCCEEDED",
+          "created_at": "2026-12-30 05:47:06.085956+00:00",
+          "started_at": "2026-12-30 05:47:06.254076+00:00",
+          "finished_at": "2026-12-30 05:47:06.298537+00:00"
+        }
+      ],
+      "notices": [
+        {
+          "initiator_id": 10,
+          "operation_id": "52455620-0b69-45e7-b774-b2e6e08012f6",
+          "outcome": "success",
+          "recipient_id": 10,
+          "target_id": 14,
+          "notice": "success"
+        }
+      ],
+      "inputChecks": [
+        {
+          "id": 17,
+          "user_id": 10,
+          "source": {
+            "before": {
+              "sha256": "664da84de3f77d5fb49bd90f2efc750ac91050ee253e4b8cd04ec76773878134",
+              "mask_sha256": null
+            },
+            "after": {
+              "sha256": "cb0afe5455fc4fbc5d7f95310d0a6580e7d9613d1c0cadb13041e4034ab37a67",
+              "mask_sha256": null
+            }
+          },
+          "before": {
+            "result_id": "24ede185457645cc934d6ec67e099afd",
+            "identity_sha256": "3370170b39a60cff50e6aaa2ba03aec63e682269f801044b7cc85eb17a1c5103"
+          },
+          "after": {
+            "result_id": "6f2b2fb2f3304f2e99e261757ec6cbe6",
+            "identity_sha256": "e41239d2abc3b620677e17f9b96d18228634cf7135afeb3b467b25e4ec3ea594"
+          }
+        }
+      ]
+    },
+    "late": {
+      "requests": [
+        {
+          "user_id": 11,
+          "request_id": "375c5a46-df80-4899-b5a1-56497ff30cf3",
+          "retry_of_request_id": null,
+          "change_result_id": 15,
+          "before_source": "CREATED",
+          "after_source": "CREATED",
+          "created_at": "2026-12-30 05:46:32.808358+00:00",
+          "selection": {
+            "before_image_content_version": "773a38149b244f589238d13d5359f698",
+            "after_image_content_version": "ec7870e78bec45a1a2b5ff09f328ac81",
+            "selected_model_version_id": 1,
+            "selected_model_version": "1.0.1"
+          }
+        }
+      ],
+      "results": [
+        {
+          "user_id": 11,
+          "id": 15,
+          "status": "SUCCEEDED",
+          "phase": "SUCCEEDED",
+          "version": "1.0.1",
+          "b": "21",
+          "a": "22",
+          "before_result_id": "2f1b5ed1ca1d4d55b508857775548ee4",
+          "after_result_id": "153caf03196049e5ac6240fb59b04c1d"
+        }
+      ],
+      "tasks": [
+        {
+          "user_id": 11,
+          "id": 12,
+          "current_attempt_no": 1,
+          "attempt_no": 1,
+          "business_id": "15",
+          "operation_id": "31d2092a-0fa4-4731-ba16-250f69e7840b",
+          "status": "SUCCEEDED",
+          "started_at": "2026-12-30 05:46:32.809360+00:00",
+          "finished_at": "2026-12-30 05:46:33.895156+00:00",
+          "failure": null
+        }
+      ],
+      "jobs": [
+        {
+          "user_id": 11,
+          "id": "90881f0ae8954b6e92d8abfd70208ce7",
+          "source_image_id": 21,
+          "result_id": "2f1b5ed1ca1d4d55b508857775548ee4",
+          "version_id": 1,
+          "status": "SUCCEEDED",
+          "created_at": "2026-12-30 05:46:32.789596+00:00",
+          "started_at": "2026-12-30 05:46:32.882672+00:00",
+          "finished_at": "2026-12-30 05:46:32.922026+00:00"
+        },
+        {
+          "user_id": 11,
+          "id": "f61e91c6bdd14616b4697d2fcc27cb50",
+          "source_image_id": 22,
+          "result_id": "153caf03196049e5ac6240fb59b04c1d",
+          "version_id": 1,
+          "status": "SUCCEEDED",
+          "created_at": "2026-12-30 05:46:32.789596+00:00",
+          "started_at": "2026-12-30 05:46:32.938559+00:00",
+          "finished_at": "2026-12-30 05:46:32.981244+00:00"
+        }
+      ],
+      "notices": [
+        {
+          "initiator_id": 11,
+          "operation_id": "31d2092a-0fa4-4731-ba16-250f69e7840b",
+          "outcome": "success",
+          "recipient_id": 11,
+          "target_id": 12,
+          "notice": "success"
+        }
+      ]
+    },
+    "reuse": {
+      "requests": [
+        {
+          "user_id": 12,
+          "request_id": "66ae3f28-e1d0-43b6-b007-2d2eac52fa61",
+          "retry_of_request_id": null,
+          "change_result_id": 16,
+          "before_source": "CREATED",
+          "after_source": "CREATED",
+          "created_at": "2026-12-30 05:46:40.668686+00:00",
+          "selection": {
+            "before_image_content_version": "9ba6a04593314b438cf26d47a738de50",
+            "after_image_content_version": "e2c67fe0f2004a1998d67080facf9275",
+            "selected_model_version_id": 1,
+            "selected_model_version": "1.0.1"
+          }
+        },
+        {
+          "user_id": 12,
+          "request_id": "eb0fc5bd-6713-464e-a298-e2ed84eb7489",
+          "retry_of_request_id": null,
+          "change_result_id": 16,
+          "before_source": "REUSED",
+          "after_source": "REUSED",
+          "created_at": "2026-12-30 05:46:42.897121+00:00",
+          "selection": {
+            "before_image_content_version": "9ba6a04593314b438cf26d47a738de50",
+            "after_image_content_version": "e2c67fe0f2004a1998d67080facf9275",
+            "selected_model_version_id": 1,
+            "selected_model_version": "1.0.1",
+            "disposition": "REUSED"
+          }
+        }
+      ],
+      "results": [
+        {
+          "user_id": 12,
+          "id": 16,
+          "status": "SUCCEEDED",
+          "phase": "SUCCEEDED",
+          "version": "1.0.1",
+          "b": "23",
+          "a": "24",
+          "before_result_id": "bd00834d8af8455ebdc24f5998dc7678",
+          "after_result_id": "95e65a5bbc094b2899acdab4b7d7bd66"
+        }
+      ],
+      "tasks": [
+        {
+          "user_id": 12,
+          "id": 13,
+          "current_attempt_no": 1,
+          "attempt_no": 1,
+          "business_id": "16",
+          "operation_id": "2fb2a6ff-0691-4272-ad7a-0239173bd9b8",
+          "status": "SUCCEEDED",
+          "started_at": "2026-12-30 05:46:40.669685+00:00",
+          "finished_at": "2026-12-30 05:46:41.774626+00:00",
+          "failure": null
+        }
+      ],
+      "jobs": [
+        {
+          "user_id": 12,
+          "id": "c07869cb64204ff99cff51aeacd21ec5",
+          "source_image_id": 24,
+          "result_id": "95e65a5bbc094b2899acdab4b7d7bd66",
+          "version_id": 1,
+          "status": "SUCCEEDED",
+          "created_at": "2026-12-30 05:46:40.646472+00:00",
+          "started_at": "2026-12-30 05:46:40.802240+00:00",
+          "finished_at": "2026-12-30 05:46:40.860907+00:00"
+        },
+        {
+          "user_id": 12,
+          "id": "6c9bd9038db644c5b109654b7d84b6d1",
+          "source_image_id": 23,
+          "result_id": "bd00834d8af8455ebdc24f5998dc7678",
+          "version_id": 1,
+          "status": "SUCCEEDED",
+          "created_at": "2026-12-30 05:46:40.646472+00:00",
+          "started_at": "2026-12-30 05:46:40.693942+00:00",
+          "finished_at": "2026-12-30 05:46:40.777945+00:00"
+        }
+      ],
+      "notices": [
+        {
+          "initiator_id": 12,
+          "operation_id": "2fb2a6ff-0691-4272-ad7a-0239173bd9b8",
+          "outcome": "success",
+          "recipient_id": 12,
+          "target_id": 13,
+          "notice": "success"
+        }
+      ]
+    }
+  }
+}

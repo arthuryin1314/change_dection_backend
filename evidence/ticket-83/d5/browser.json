@@ -1,0 +1,544 @@
+{
+  "runId": "cabd65d4e1c9447d9581b78eba1acfa8",
+  "cases": {
+    "task": {
+      "user": 2,
+      "tasks": 1,
+      "attempts": 2,
+      "executions": [
+        [
+          2,
+          "1.0.1"
+        ],
+        [
+          1,
+          "1.0.1"
+        ],
+        [
+          2,
+          "1.0.1"
+        ]
+      ],
+      "receipts": 2,
+      "notifications": 2,
+      "submissions": [
+        "3a6568e5-8d29-4c90-a2fd-5ddc95aa3f27",
+        "a6284d4b-fd42-40b3-a8c9-9874ef2b1d94"
+      ],
+      "responses": [
+        "u002 POST /api/change-results 202",
+        "u002 GET /api/change-results/3a6568e5-8d29-4c90-a2fd-5ddc95aa3f27 422",
+        "u002 GET /api/change-results/3a6568e5-8d29-4c90-a2fd-5ddc95aa3f27 422",
+        "u002 POST /api/change-results/3a6568e5-8d29-4c90-a2fd-5ddc95aa3f27/retry 202",
+        "u002 GET /api/change-results/a6284d4b-fd42-40b3-a8c9-9874ef2b1d94 200"
+      ],
+      "observations": {}
+    },
+    "relogin": {
+      "user": 3,
+      "tasks": 1,
+      "attempts": 1,
+      "executions": [
+        [
+          2,
+          "1.0.1"
+        ],
+        [
+          1,
+          "1.0.1"
+        ]
+      ],
+      "receipts": 1,
+      "notifications": 1,
+      "submissions": [
+        "cc9ecb93-cc3a-47d5-935d-cd015af52ca2"
+      ],
+      "responses": [
+        "u003 POST /api/change-results 202",
+        "u003 GET /api/change-results/cc9ecb93-cc3a-47d5-935d-cd015af52ca2 202",
+        "u003 GET /api/change-results/cc9ecb93-cc3a-47d5-935d-cd015af52ca2 200"
+      ],
+      "observations": {}
+    },
+    "retry": {
+      "user": 4,
+      "tasks": 1,
+      "attempts": 2,
+      "executions": [
+        [
+          2,
+          "1.0.1"
+        ],
+        [
+          1,
+          "1.0.1"
+        ],
+        [
+          2,
+          "1.0.1"
+        ]
+      ],
+      "receipts": 2,
+      "notifications": 2,
+      "submissions": [
+        "f208e0db-99bc-4ac8-afff-fea65f6fd97a",
+        "b3b94506-546e-4423-8225-9fc0589c6509"
+      ],
+      "responses": [
+        "u004 POST /api/change-results 202",
+        "u004 GET /api/change-results/f208e0db-99bc-4ac8-afff-fea65f6fd97a 422",
+        "u004 GET /api/change-results/f208e0db-99bc-4ac8-afff-fea65f6fd97a 422",
+        "u004 POST /api/change-results/f208e0db-99bc-4ac8-afff-fea65f6fd97a/retry 202",
+        "u004 GET /api/change-results/b3b94506-546e-4423-8225-9fc0589c6509 200"
+      ],
+      "observations": {}
+    },
+    "new": {
+      "user": 5,
+      "tasks": 2,
+      "attempts": 2,
+      "executions": [
+        [
+          1,
+          "1.0.1"
+        ],
+        [
+          2,
+          "1.0.1"
+        ],
+        [
+          1,
+          "1.0.2"
+        ],
+        [
+          2,
+          "1.0.2"
+        ]
+      ],
+      "receipts": 2,
+      "notifications": 2,
+      "submissions": [
+        "de954982-8d0a-4f78-beba-ed94bcfdc0ec",
+        "2ca732af-16d2-47c6-9423-6e5aa8e924fa"
+      ],
+      "responses": [
+        "u005 POST /api/change-results 202",
+        "u005 GET /api/change-results/de954982-8d0a-4f78-beba-ed94bcfdc0ec 422",
+        "u005 GET /api/change-results/de954982-8d0a-4f78-beba-ed94bcfdc0ec 422",
+        "u005 POST /api/change-results 202",
+        "u005 GET /api/change-results/2ca732af-16d2-47c6-9423-6e5aa8e924fa 200"
+      ],
+      "observations": {}
+    },
+    "same": {
+      "user": 6,
+      "tasks": 2,
+      "attempts": 2,
+      "executions": [
+        [
+          2,
+          "1.0.1"
+        ],
+        [
+          1,
+          "1.0.1"
+        ],
+        [
+          2,
+          "1.0.1"
+        ]
+      ],
+      "receipts": 2,
+      "notifications": 2,
+      "submissions": [
+        "29ed5dcf-abab-4389-9740-18cca9914ff0",
+        "671c4727-ecb0-44eb-a735-ebdf07c5061d"
+      ],
+      "responses": [
+        "u006 POST /api/change-results 202",
+        "u006 GET /api/change-results/29ed5dcf-abab-4389-9740-18cca9914ff0 422",
+        "u006 GET /api/change-results/29ed5dcf-abab-4389-9740-18cca9914ff0 422",
+        "u006 POST /api/change-results 202",
+        "u006 GET /api/change-results/671c4727-ecb0-44eb-a735-ebdf07c5061d 200"
+      ],
+      "observations": {}
+    },
+    "disable": {
+      "user": 7,
+      "tasks": 1,
+      "attempts": 2,
+      "executions": [
+        [
+          2,
+          "1.0.1"
+        ],
+        [
+          1,
+          "1.0.1"
+        ],
+        [
+          2,
+          "1.0.1"
+        ]
+      ],
+      "receipts": 3,
+      "notifications": 2,
+      "submissions": [
+        "9400342e-e5ef-41c4-85ca-315ac6fe15dd",
+        "decd46bd-68cf-45fb-8d1b-349c3f6f07a6",
+        "bfdd20dd-b52b-4f03-ae0b-ffbcee6833b4"
+      ],
+      "responses": [
+        "u007 POST /api/change-results 202",
+        "u007 GET /api/change-results/9400342e-e5ef-41c4-85ca-315ac6fe15dd 422",
+        "u007 POST /api/change-results/9400342e-e5ef-41c4-85ca-315ac6fe15dd/retry 409",
+        "u007 GET /api/change-results/9400342e-e5ef-41c4-85ca-315ac6fe15dd 422",
+        "u007 GET /api/change-results/9400342e-e5ef-41c4-85ca-315ac6fe15dd 422",
+        "u007 POST /api/change-results/9400342e-e5ef-41c4-85ca-315ac6fe15dd/retry 202",
+        "u007 GET /api/change-results/bfdd20dd-b52b-4f03-ae0b-ffbcee6833b4 200"
+      ],
+      "observations": {
+        "offline": 1
+      }
+    },
+    "switch": {
+      "user": 8,
+      "tasks": 1,
+      "attempts": 1,
+      "executions": [
+        [
+          1,
+          "1.0.2"
+        ],
+        [
+          2,
+          "1.0.2"
+        ]
+      ],
+      "receipts": 1,
+      "notifications": 1,
+      "submissions": [
+        "62e655d8-aa53-4fa4-99b9-ed320ea5c8d0"
+      ],
+      "responses": [
+        "u008 POST /api/change-results 202",
+        "u008 GET /api/change-results/62e655d8-aa53-4fa4-99b9-ed320ea5c8d0 202",
+        "u008 GET /api/change-results/62e655d8-aa53-4fa4-99b9-ed320ea5c8d0 200"
+      ],
+      "observations": {}
+    },
+    "tabs": {
+      "user": 9,
+      "tasks": 2,
+      "attempts": 2,
+      "executions": [
+        [
+          2,
+          "1.0.1"
+        ],
+        [
+          1,
+          "1.0.1"
+        ]
+      ],
+      "receipts": 2,
+      "notifications": 2,
+      "submissions": [
+        "195db8a1-0ff4-4b0c-a27e-af0838bab911",
+        "4c69daff-599b-446c-a2a0-5db6929d5f4f"
+      ],
+      "responses": [
+        "reverse POST /api/change-results 202",
+        "u009 GET /api/change-results/195db8a1-0ff4-4b0c-a27e-af0838bab911 202",
+        "reverse GET /api/change-results/4c69daff-599b-446c-a2a0-5db6929d5f4f 202",
+        "u009 GET /api/change-results/195db8a1-0ff4-4b0c-a27e-af0838bab911 200",
+        "reverse GET /api/change-results/4c69daff-599b-446c-a2a0-5db6929d5f4f 200"
+      ],
+      "observations": {
+        "crossUser": 404
+      }
+    },
+    "late": {
+      "submissions": [
+        "375c5a46-df80-4899-b5a1-56497ff30cf3"
+      ],
+      "responses": [
+        "u011 GET /api/change-results/375c5a46-df80-4899-b5a1-56497ff30cf3 404",
+        "u011 GET /api/change-results/375c5a46-df80-4899-b5a1-56497ff30cf3 404",
+        "u011 GET /api/change-results/375c5a46-df80-4899-b5a1-56497ff30cf3 202",
+        "u011 GET /api/change-results/375c5a46-df80-4899-b5a1-56497ff30cf3 200",
+        "u011 GET /api/change-results/375c5a46-df80-4899-b5a1-56497ff30cf3 200"
+      ],
+      "observations": {
+        "lateRecovered": "375c5a46-df80-4899-b5a1-56497ff30cf3"
+      }
+    },
+    "reuse": {
+      "submissions": [
+        "66ae3f28-e1d0-43b6-b007-2d2eac52fa61",
+        "eb0fc5bd-6713-464e-a298-e2ed84eb7489"
+      ],
+      "responses": [
+        "u012 POST /api/change-results 202",
+        "u012 GET /api/change-results/66ae3f28-e1d0-43b6-b007-2d2eac52fa61 200",
+        "u012 POST /api/change-results 202",
+        "u012 GET /api/change-results/eb0fc5bd-6713-464e-a298-e2ed84eb7489 200"
+      ],
+      "observations": {}
+    },
+    "history": {
+      "submissions": [],
+      "responses": [],
+      "observations": {
+        "retained": [
+          "地物分类对比 · A1 合成地物模型 · 1.0.1 · 非当前版本，仍可用于原任务重试",
+          "A1 合成地物模型 · 1.0.1 · 非当前版本，仍可用于原任务重试",
+          "当时使用的版本",
+          "1.0.1",
+          "当时使用的版本",
+          "1.0.1"
+        ],
+        "offline": [
+          "地物分类对比 · A1 合成地物模型 · 1.0.1 · 原版本已停用",
+          "A1 合成地物模型 · 1.0.1 · 原版本已停用",
+          "当时使用的版本",
+          "1.0.1",
+          "当时使用的版本",
+          "1.0.1"
+        ]
+      }
+    },
+    "tasknew": {
+      "submissions": [
+        "7e80190f-265b-49be-be4b-208428b2ef86",
+        "44e1b8bc-1a73-4a89-8740-c7df535dac90"
+      ],
+      "responses": [
+        "u001 POST /api/change-results 202",
+        "u001 GET /api/change-results/7e80190f-265b-49be-be4b-208428b2ef86 422",
+        "u001 GET /api/change-results/7e80190f-265b-49be-be4b-208428b2ef86 422",
+        "u001 POST /api/change-results 202",
+        "u001 GET /api/change-results/44e1b8bc-1a73-4a89-8740-c7df535dac90 202",
+        "u001 GET /api/change-results/44e1b8bc-1a73-4a89-8740-c7df535dac90 200",
+        "u001 GET /api/change-results/44e1b8bc-1a73-4a89-8740-c7df535dac90 200"
+      ],
+      "observations": {
+        "newAfterReload": "task=16",
+        "afterRemoval": [
+          410,
+          200
+        ]
+      }
+    }
+  },
+  "small": {
+    "original_ms": 1.4,
+    "mask_ms": 0.12,
+    "result_ms": 5.15,
+    "account_lock_ms": 8.43,
+    "commit_ms": 8.13,
+    "total_ms": 99.31,
+    "http_ms": 106.32,
+    "display_ms": 175,
+    "query_ms": 206,
+    "original_reads": 0,
+    "source_identity_check_ms": 5.659,
+    "source_identity_recheck_ms": 3.822,
+    "model_version_resolution_ms": 3.179,
+    "transaction_commit_ms": 4.294,
+    "locked_recheck_to_commit_ms": 40.541,
+    "dimensions": [
+      [
+        64,
+        64
+      ],
+      [
+        64,
+        64
+      ]
+    ]
+  },
+  "whole": {
+    "original_ms": 0.73,
+    "mask_ms": 0.11,
+    "result_ms": 6.53,
+    "account_lock_ms": 9.18,
+    "commit_ms": 6.5,
+    "total_ms": 92.31,
+    "http_ms": 113.7,
+    "display_ms": 176,
+    "query_ms": 203,
+    "original_reads": 0,
+    "source_identity_check_ms": 4.445,
+    "source_identity_recheck_ms": 3.951,
+    "model_version_resolution_ms": 3.233,
+    "transaction_commit_ms": 2.971,
+    "locked_recheck_to_commit_ms": 34.969,
+    "runId": "22bcd436294247ef85806a1b1047c218",
+    "dimensions": [
+      [
+        22649,
+        21141
+      ],
+      [
+        28311,
+        26426
+      ]
+    ],
+    "bytes": [
+      1445073721,
+      2261866770
+    ]
+  },
+  "whole_repeat": {
+    "original_ms": 0.61,
+    "mask_ms": 0.14,
+    "result_ms": 5.07,
+    "account_lock_ms": 11.19,
+    "commit_ms": 2.51,
+    "total_ms": 83.43,
+    "http_ms": 89.77,
+    "display_ms": 158,
+    "query_ms": 184,
+    "original_reads": 0,
+    "source_identity_check_ms": 4.13,
+    "source_identity_recheck_ms": 4.561,
+    "model_version_resolution_ms": 4.503,
+    "transaction_commit_ms": 2.465,
+    "locked_recheck_to_commit_ms": 30.428
+  },
+  "whole_receipts": [
+    {
+      "user_id": 1,
+      "request_id": "86bb5604-9fcc-45f3-b2db-530b0a26ae8f",
+      "retry_of_request_id": null,
+      "change_result_id": 1,
+      "before_source": "CREATED",
+      "after_source": "CREATED",
+      "created_at": "2026-12-30 05:46:27.494114+00:00",
+      "selection": {
+        "before_image_content_version": "eceb6b7ca5954c35b97a39d9ef5de39a",
+        "after_image_content_version": "f56da1f83c074343b7b6b80ca2f58dd0",
+        "selected_model_version_id": 1,
+        "selected_model_version": "1.0.1"
+      }
+    },
+    {
+      "user_id": 1,
+      "request_id": "bfae5438-6ec6-4579-932a-648c5a8c6251",
+      "retry_of_request_id": null,
+      "change_result_id": 1,
+      "before_source": "WAITING",
+      "after_source": "WAITING",
+      "created_at": "2026-12-30 05:49:55.422511+00:00",
+      "selection": {
+        "before_image_content_version": "eceb6b7ca5954c35b97a39d9ef5de39a",
+        "after_image_content_version": "f56da1f83c074343b7b6b80ca2f58dd0",
+        "selected_model_version_id": 1,
+        "selected_model_version": "1.0.1"
+      }
+    }
+  ],
+  "integrity": {
+    "runId": "cabd65d4e1c9447d9581b78eba1acfa8",
+    "payload": {
+      "model_id": 1,
+      "request_id": "0528521f-3175-4ba2-bda5-d8c925cd067e",
+      "before_image_id": 19,
+      "before_image_content_version": "fa16cf059a44471891a84707cd3afe8f",
+      "after_image_id": 20,
+      "after_image_content_version": "5bf9e0d8dffd47939f5eacf1b322dd96",
+      "selected_model_version_id": 1
+    },
+    "overlap": [
+      [
+        202,
+        17,
+        14
+      ],
+      [
+        202,
+        17,
+        14
+      ],
+      [
+        202,
+        17,
+        14
+      ]
+    ],
+    "successful_result": 17,
+    "replace": {
+      "unchangedSize": 13090,
+      "unchangedMtimeNs": 1798609482768970100,
+      "sha256": "c8fc029a09f19e4895cd332d97dc737d723981caebe53034828f99a7173f8c82",
+      "replay": 202,
+      "new": 409,
+      "error": "INPUT_CONTENT_CHANGED"
+    },
+    "overwrite": {
+      "unchangedSize": 13090,
+      "unchangedMtimeNs": 1798609482768970100,
+      "sha256": "c8fc029a09f19e4895cd332d97dc737d723981caebe53034828f99a7173f8c82",
+      "replay": 202,
+      "new": 409,
+      "error": "INPUT_CONTENT_CHANGED"
+    },
+    "mask": {
+      "unchangedSize": 13090,
+      "unchangedMtimeNs": 1798609482768970100,
+      "sha256": "664da84de3f77d5fb49bd90f2efc750ac91050ee253e4b8cd04ec76773878134",
+      "replay": 202,
+      "new": 409,
+      "error": "INPUT_MASK_CHANGED"
+    },
+    "afterRestore": 17
+  },
+  "separateRemoval": {
+    "tasks": [
+      {
+        "user_id": 1,
+        "id": 16,
+        "current_attempt_no": 1,
+        "attempt_no": 1,
+        "business_id": "20",
+        "operation_id": "5da305f1-0b86-49e5-891c-a6a5109f7bac",
+        "status": "SUCCEEDED",
+        "started_at": "2026-12-30 05:48:07.363333+00:00",
+        "finished_at": "2026-12-30 05:48:08.481379+00:00",
+        "failure": null
+      }
+    ],
+    "notices": [
+      {
+        "initiator_id": 1,
+        "operation_id": "5fd8c2aa-a027-4a57-b89a-45dc5a7e86c6",
+        "outcome": "failed",
+        "recipient_id": 1,
+        "target_id": 15,
+        "notice": "failed"
+      },
+      {
+        "initiator_id": 1,
+        "operation_id": "5da305f1-0b86-49e5-891c-a6a5109f7bac",
+        "outcome": "success",
+        "recipient_id": 1,
+        "target_id": 16,
+        "notice": "success"
+      }
+    ],
+    "results": [
+      {
+        "user_id": 1,
+        "id": 20,
+        "status": "SUCCEEDED",
+        "phase": "SUCCEEDED",
+        "version": "1.0.2",
+        "b": "1",
+        "a": "2",
+        "before_result_id": "e953a8b33a7541b89b7d5cad63ec5f36",
+        "after_result_id": "2614f494259146ceb7f9541dbd1651b8"
+      }
+    ]
+  }
+}
