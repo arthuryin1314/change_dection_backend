@@ -1,6 +1,7 @@
 """Classification comparison through the production queue and saved-history APIs."""
 
 import asyncio
+import os
 from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 from pathlib import Path
@@ -588,11 +589,11 @@ def test_comparison_retry_preserves_both_original_periods(comparison_env, code, 
     assert replay.json()["data"]["periods"]["before"]["task_status"] == status
     assert replay.json()["data"]["periods"]["after"] == failed["periods"]["after"]
     assert replay.json()["data"]["error_data"]["periods"]["before"]["status"] == status
-    assert _result(env, request_id, status_code=422) == failed
+    assert _result(env, request_id, status_code=422) == {**failed, "latest_request_id": retry_id}
     runtime.failure = None
     assert asyncio.run(worker.run_once())
     assert _result(env, retry_id)["status"] == "SUCCEEDED"
-    assert _result(env, request_id, status_code=422) == failed
+    assert _result(env, request_id, status_code=422) == {**failed, "latest_request_id": retry_id}
 
 
 def test_comparison_period_migration_rolls_back_without_losing_legacy_binding(comparison_env):
@@ -804,7 +805,7 @@ def test_comparison_retry_keeps_the_original_version_after_a_production_switch(c
     cached = env.client.post("/api/identification-results", json={"image_id": images["before_image_id"], "model_id": model_id})
     assert cached.status_code == 202, cached.text
     assert asyncio.run(worker.run_once())
-    request = {"request_id": str(uuid4()), "model_id": model_id, **images}
+    request = {"request_id": str(uuid4()), "model_id": model_id, "selected_model_version_id": model["version_id"], **images}
     created = env.client.post(RESULTS, json=request)
     assert created.status_code == 202, created.text
     runtime.failure = "INFERENCE_FAILED"
@@ -831,12 +832,26 @@ def test_comparison_retry_keeps_the_original_version_after_a_production_switch(c
     if not change_image:
         weight = _stored_weight(env, model["version_id"])
         original = weight.read_bytes()
+        stamp = weight.stat()
         weight.write_bytes(bytes([original[0] ^ 1]) + original[1:])
+        os.utime(weight, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+        unavailable = env.client.get(f"{RESULTS}/{request['request_id']}").json()["data"]
+        assert unavailable["model"]["status"] == "UNAVAILABLE"
+        assert unavailable["retry_unavailable_reason"]
         with_corrupt_weight = env.client.post(f"{RESULTS}/{request['request_id']}/retry", json={"request_id": str(uuid4())})
         assert with_corrupt_weight.status_code == 409, with_corrupt_weight.text
         assert with_corrupt_weight.json()["data"]["error_code"] == "MODEL_VERSION_UNAVAILABLE"
         assert not asyncio.run(worker.run_once())
         weight.write_bytes(original)
+        path = f"/api/models/{model_id}/versions/{model['version_id']}"
+        assert env.client.post(f"{path}/offline").status_code == 200
+        rejected = env.client.post(f"{RESULTS}/{request['request_id']}/retry", json={"request_id": str(uuid4())})
+        assert rejected.status_code == 409, rejected.text
+        assert rejected.json()["data"]["error_code"] == "MODEL_VERSION_OFFLINE"
+        assert not asyncio.run(worker.run_once())
+        assert env.client.post(f"{path}/restore").status_code == 200
+        assert env.client.post(f"/api/models/{model_id}/versions/{version_id}/production").status_code == 200
+        assert not asyncio.run(worker.run_once())
     retry_id = str(uuid4())
     if change_image:
         with rasterio.open(env.source, "r+") as source:
@@ -850,6 +865,12 @@ def test_comparison_retry_keeps_the_original_version_after_a_production_switch(c
         assert not asyncio.run(worker.run_once())
         return
     assert retried.status_code == 202, retried.text
+    original_receipt = env.client.get(f"{RESULTS}/{request['request_id']}").json()["data"]
+    assert original_receipt["status"] == "FAILED"
+    assert original_receipt["latest_request_id"] == retry_id
+    assert original_receipt["task_id"] == retried.json()["data"]["task_id"]
+    assert original_receipt["model"]["status"] == "RETAINED"
+    assert original_receipt["current_model"]["version_id"] == version_id
     assert asyncio.run(worker.run_once())
     assert not asyncio.run(worker.run_once())
     saved = _result(env, retry_id)
@@ -860,8 +881,10 @@ def test_comparison_retry_keeps_the_original_version_after_a_production_switch(c
     for path in (f"{RESULTS}/history", f"{RESULTS}/history/unified"):
         item, = env.client.get(path).json()["data"]["items"]
         assert item["model_available"] is False
+        assert item["model"]["status"] == "RETAINED"
     detail = env.client.get(f"{RESULTS}/history/{saved['result_id']}").json()["data"]
     assert detail["model_available"] is False
+    assert detail["model"]["status"] == "RETAINED"
     assert detail["after"]["source"]["model"]["version_id"] == model["version_id"]
 
     with rasterio.open(env.source, "r+") as source:
@@ -877,11 +900,13 @@ def test_comparison_retry_keeps_the_original_version_after_a_production_switch(c
     retired = env.client.post(f"/api/models/{model_id}/versions/{model['version_id']}/offline")
     assert retired.status_code == 200, retired.text
     env.user.is_admin = False
-    rejected = env.client.post(f"{RESULTS}/{request['request_id']}/retry", json={"request_id": str(uuid4())})
+    stale_retry_id = str(uuid4())
+    rejected = env.client.post(f"{RESULTS}/{request['request_id']}/retry", json={"request_id": stale_retry_id})
     assert rejected.status_code == 409, rejected.text
-    assert rejected.json()["data"]["error_code"] == "MODEL_VERSION_OFFLINE"
-    assert "原任务使用的模型版本已停用" in rejected.json()["message"]
+    assert rejected.json()["data"]["error_code"] == "CHANGE_RESULT_NOT_RETRYABLE"
+    assert rejected.json()["data"]["latest_request_id"] == retry_id
     assert rejected.json()["data"]["submission_status"] == "not_accepted"
+    assert env.client.get(f"{RESULTS}/{stale_retry_id}").json()["data"] == rejected.json()["data"]
     assert not asyncio.run(worker.run_once())
 
     env.user.is_admin = True
@@ -1121,6 +1146,101 @@ def _complete_comparison(env):
     return payload, _result(env, payload["request_id"])["result_id"]
 
 
+def test_complete_comparison_is_reused_in_the_acceptance_response(comparison_env):
+    env = comparison_env
+    payload, saved_id = _complete_comparison(env)
+    duplicate = {**payload, "request_id": str(uuid4())}
+    accepted = env.client.post(RESULTS, json=duplicate)
+    assert accepted.status_code == 202, accepted.text
+    result = accepted.json()["data"]
+    assert result["status"] == "SUCCEEDED"
+    assert result["disposition"] == "REUSED"
+    assert result["canonical_request_id"] == payload["request_id"]
+    assert result["result_id"] == saved_id
+    assert result["periods"]["before"]["source"] == "REUSED"
+    assert result["periods"]["after"]["source"] == "REUSED"
+    assert env.client.get(f"{RESULTS}/{duplicate['request_id']}").json()["data"] == result
+    tasks = env.client.get("/api/tasks?kind=classification_change").json()["data"]
+    assert tasks["total"] == 1
+    messages = env.client.get("/api/notifications").json()["data"]["items"]
+    assert len([item for item in messages if item["operation_type"] == "classification_change"]) == 1
+
+
+def test_comparison_selection_upgrade_preserves_bindings_and_rollback_preserves_results(comparison_env, monkeypatch):
+    from services.change import submissions
+
+    env = comparison_env
+    monkeypatch.setattr(submissions, "schedule_change_orchestration", lambda *_: None)
+    model = register(env)
+    payload = {**pair(env), "model_id": model["model_id"], "request_id": str(uuid4())}
+    original = env.client.post(RESULTS, json=payload)
+    assert original.status_code == 202, original.text
+    rollback = Path("migrations/rollback/037_change_request_selection.sql").read_text(encoding="utf-8")
+    upgrade = Path("migrations/037_change_request_selection.sql").read_text(encoding="utf-8")
+    with env.connection.cursor() as cursor:
+        cursor.execute(rollback)
+        cursor.execute("SELECT request_id, change_result_id FROM change_requests WHERE request_id=%s", (payload["request_id"],))
+        assert cursor.fetchone() == (payload["request_id"], original.json()["data"]["result_id"])
+        cursor.execute(upgrade)
+    alias = {**payload, "request_id": str(uuid4()), "selected_model_version_id": model["version_id"]}
+    merged = env.client.post(RESULTS, json=alias)
+    assert merged.status_code == 202, merged.text
+    assert merged.json()["data"]["result_id"] == original.json()["data"]["result_id"]
+    receipt = env.client.get(f"{RESULTS}/{alias['request_id']}").json()["data"]
+    assert receipt["inputs"]["selected_model_version_id"] == model["version_id"]
+    assert "selected_model_version_id" not in env.client.get(f"{RESULTS}/{payload['request_id']}").json()["data"]["inputs"]
+    conflict = env.client.post(RESULTS, json={**alias, "selected_model_version_id": model["version_id"] + 1})
+    assert conflict.status_code == 409, conflict.text
+    assert conflict.json()["data"]["error_code"] == "REQUEST_ID_CONFLICT"
+
+
+def test_reusing_completed_comparison_keeps_the_original_failed_task_separate(comparison_env):
+    env = comparison_env
+    payload = {**pair(env), "model_id": register(env)["model_id"], "request_id": str(uuid4())}
+    failed_id = payload["request_id"]
+    first = env.client.post(RESULTS, json=payload)
+    assert first.status_code == 202, first.text
+    runtime = ComparisonContainers()
+    worker = InferenceWorker(env.sessions, env.store, runtime, env.root / "jobs", env.root / "results")
+    assert asyncio.run(worker.run_once())
+    runtime.failure = "NONZERO_EXIT"
+    assert asyncio.run(worker.run_once())
+    failed = _result(env, failed_id, status_code=422)
+
+    winning_id = str(uuid4())
+    second = env.client.post(RESULTS, json={**payload, "request_id": winning_id})
+    assert second.status_code == 202, second.text
+    assert second.json()["data"]["task_id"] != failed["task_id"]
+    runtime.failure = None
+    assert asyncio.run(worker.run_once())
+    assert not asyncio.run(worker.run_once())
+    winning = _result(env, winning_id)
+
+    retry_id = str(uuid4())
+    retry_path = f"{RESULTS}/{failed_id}/retry"
+    reused = env.client.post(retry_path, json={"request_id": retry_id})
+    assert reused.status_code == 202, reused.text
+    receipt = reused.json()["data"]
+    assert (receipt["disposition"], receipt["task_id"], receipt["canonical_request_id"]) == (
+        "REUSED", winning["task_id"], winning_id,
+    )
+    assert env.client.post(retry_path, json={"request_id": retry_id}).json()["data"] == receipt
+    tasks = env.client.get("/api/tasks?kind=classification_change").json()["data"]
+    assert {task["id"]: task["status"] for task in tasks["items"]} == {
+        failed["task_id"]: "FAILED", winning["task_id"]: "SUCCEEDED",
+    }
+    messages = env.client.get("/api/notifications").json()["data"]["items"]
+    assert len([item for item in messages if item["operation_type"] == "classification_change"]) == 2
+
+    preview = env.client.post(f"{RESULTS}/history/delete-preview", json={"result_ids": [winning["result_id"]]})
+    assert preview.status_code == 200, preview.text
+    removed = env.client.post(f"{RESULTS}/history/delete-confirm", json={"confirmation_token": preview.json()["data"]["confirmation_token"]})
+    assert removed.status_code == 200, removed.text
+    assert env.client.get(f"{RESULTS}/{winning_id}").status_code == 410
+    assert env.client.get(f"{RESULTS}/{retry_id}").status_code == 410
+    assert _result(env, failed_id, status_code=422)["task_id"] == failed["task_id"]
+
+
 def test_comparison_waits_for_rebuilding_a_missing_classification_before_reusing_history(comparison_env):
     env = comparison_env
     payload, saved_id = _complete_comparison(env)
@@ -1179,7 +1299,12 @@ def test_comparison_request_cannot_bind_to_row_being_merged(comparison_env, monk
     scheduled = []
     monkeypatch.setattr(submissions, "schedule_change_orchestration", lambda *args: scheduled.append(args))
     merging_id, arriving_id = str(uuid4()), str(uuid4())
-    accepted = env.client.post(RESULTS, json={**payload, "request_id": merging_id})
+    async def candidate_not_yet_verified(*args):
+        return None
+
+    with monkeypatch.context() as unavailable:
+        unavailable.setattr(submissions, "prepare_saved_reuse", candidate_not_yet_verified)
+        accepted = env.client.post(RESULTS, json={**payload, "request_id": merging_id})
     assert accepted.status_code == 202, accepted.text
     [orchestration] = scheduled
 

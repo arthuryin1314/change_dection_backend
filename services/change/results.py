@@ -7,17 +7,20 @@ from crud.change import results as crud_results
 from crud.inference import jobs as crud_jobs
 from crud.inference.jobs import ClassificationProgress
 from crud.inference.worker_status import get_availability
+from crud.personal_tasks.attempts import latest_comparison_attempt
 from models.change_results import ChangeRequest, ChangeResult
 from schemas.change.contracts import ChangePeriodProgress
 from schemas.change.errors import IDENTIFICATION_EXECUTION_FAILED, INVALID_CHANGE_AREA
 from schemas.change.status import FAILED, PROCESSING, SUCCEEDED
 from services.change.errors import ChangeResultError, deleted_submission, unbound_submission_error
-from services.change.inputs import submitted_image_snapshot
+from services.change.inputs import comparison_input_unavailable, submitted_image_snapshot
+from services.change.model_versions import comparison_versions, failed_comparison_versions
 from services.change.recovery import is_checking
 from services.image.snapshots import normalize_image_snapshot
 from services.identification.artifacts import ArtifactCheck, check_artifacts
 from services.inference.errors import FAILURE_MESSAGES, inference_failure_message
 from services.inference.progress import wait_reason
+from services.model.availability import VersionDecision
 from schemas.model.classification import ordered_class_definitions
 from utils.web.errors import CLASSIFICATION_AREA_ERROR_MESSAGE, INTERNAL_ERROR_MESSAGE
 
@@ -98,6 +101,7 @@ def serialize_result(row, request_id: str, periods: dict | None = None) -> dict:
             "before_image_id": row.submitted_inputs.get("before_image_id", row.before_image_id),
             "after_image_id": row.submitted_inputs.get("after_image_id", row.after_image_id),
             "model_id": model["id"] if "version_id" in model else None,
+            **row.submitted_inputs.get("content_versions", {}),
         },
         "periods": periods if periods is not None else {
             "before": period_status(row, "before"),
@@ -179,14 +183,28 @@ def _history_result_status(row) -> str:
     return "AVAILABLE"
 
 
-def _serialize_history_item(row, model_available: bool) -> dict:
+def _history_model_reference(row: ChangeResult) -> dict:
+    model = row.submitted_inputs.get("model", {})
+    if "version_id" in model or model.get("name"):
+        return model
+    for snapshot in (row.before_snapshot, row.after_snapshot):
+        if isinstance(snapshot, dict):
+            source = snapshot.get("source")
+            if isinstance(source, dict) and isinstance(source.get("model"), dict):
+                recorded = source["model"]
+                return {"name": recorded.get("name"), "version": recorded.get("version")}
+    return model
+
+
+def _serialize_history_item(row, model: dict) -> dict:
     return {
         "result_id": row.id,
         "request_id": row.request_id,
         "completed_at": format_timestamp(row.completed_at),
         "calculated_at": format_timestamp(row.calculated_at),
         "result_status": _history_result_status(row),
-        "model_available": model_available,
+        "model_available": model["status"] == "CURRENT",
+        "model": model,
         "before": _normalize_snapshot(row.before_snapshot),
         "after": _normalize_snapshot(row.after_snapshot),
     }
@@ -345,11 +363,35 @@ async def serialize_request(
         fields = {key: value for key, value in data.items() if value is not None or key == "identity_sha256"}
         periods[period] = ChangePeriodProgress.model_validate(fields).model_dump(exclude_unset=True)
     data = serialize_result(row, request_id, periods)
+    selection = binding.selection if binding is not None and binding.selection is not None else {}
+    data["canonical_request_id"] = row.request_id
+    if row.request_id == request_id:
+        data["disposition"] = "ACCEPTED"
+    else:
+        data["disposition"] = selection.get("disposition", "MERGED")
+    latest = await latest_comparison_attempt(db, row.user_id, row.id)
+    data["task_id"] = latest[0] if latest is not None else None
+    data["latest_request_id"] = latest[2] if latest is not None and latest[1] != row.id else request_id
+    reference = row.submitted_inputs.get("model", {})
+    if row.status == FAILED:
+        model, current_model, decision = await failed_comparison_versions(db, reference)
+        data.update(model=model, current_model=current_model, retry_unavailable_reason=retry_unavailable_reason(row, decision))
+    else:
+        [model] = await comparison_versions(db, [reference])
+        data["model"] = model
+    data["inputs"].update({key: value for key, value in selection.items() if key != "disposition"})
     if row.status == PROCESSING:
         data["checking"] = is_checking(row, stale=row.heartbeat_at <= datetime.now(timezone.utc) - crud_results.STALE_AFTER)
     elif row.status == SUCCEEDED:
         await _append_snapshot_artifacts(db, row, data)
     return data
+
+
+def retry_unavailable_reason(row: ChangeResult, decision: VersionDecision | None) -> str | None:
+    if decision is None or (row.error_data or {}).get("retryable") is False:
+        return "原任务已无法继续，请核对影像和模型后新建任务。"
+    rejection = decision.rejection_for("retry_original")
+    return rejection.message if rejection is not None else None
 
 
 async def _append_snapshot_artifacts(db: AsyncSession, row: ChangeResult, data: dict) -> None:
@@ -370,11 +412,20 @@ async def get_request_response(db: AsyncSession, request_id: str, user_id: int) 
     if row.status == PROCESSING:
         return 202, "变化分析处理中", data
     if row.status == FAILED:
+        status = row.error_http_status
+        assert status is not None and row.error_message is not None
         failure = data["error_data"]
         failure.update(request_id=request_id, result_id=row.id, status=row.status, phase=row.phase,
-                       error_code=row.error_code, inputs=data["inputs"])
-        assert row.error_http_status is not None and row.error_message is not None
-        return row.error_http_status, data["error_message"], failure
+                       error_code=row.error_code)
+        failure.update({key: data[key] for key in (
+            "inputs", "task_id", "latest_request_id", "model", "current_model", "retry_unavailable_reason",
+            "disposition", "canonical_request_id",
+        )})
+        if failure["latest_request_id"] == request_id:
+            unavailable = await comparison_input_unavailable(db, user_id, row.submitted_inputs)
+            if unavailable is not None:
+                failure.update(input_unavailable_reason=unavailable, retry_unavailable_reason=unavailable)
+        return status, data["error_message"], failure
     return 200, "变化分析完成", data
 
 
@@ -385,9 +436,9 @@ async def list_history(db: AsyncSession, user_id: int, page: int, page_size: int
         offset=(page - 1) * page_size,
         limit=page_size,
     )
-    model_availability = await crud_results.get_history_model_availability(db, rows)
+    models = await comparison_versions(db, [_history_model_reference(row) for row in rows])
     return {
-        "items": [_serialize_history_item(row, model_availability[row.id]) for row in rows],
+        "items": [_serialize_history_item(row, model) for row, model in zip(rows, models, strict=True)],
         "total": total,
         "page": page,
         "page_size": page_size,
@@ -406,8 +457,8 @@ async def get_history(db: AsyncSession, result_id: int, user_id: int) -> dict:
         )
     data = serialize_result(row, row.request_id)
     await _append_snapshot_artifacts(db, row, data)
-    model_availability = await crud_results.get_history_model_availability(db, [row])
-    data["model_available"] = model_availability[row.id]
+    [model] = await comparison_versions(db, [_history_model_reference(row)])
+    data.update(model=model, model_available=model["status"] == "CURRENT")
     return data
 
 

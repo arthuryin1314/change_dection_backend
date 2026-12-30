@@ -28,22 +28,19 @@ from tests.support.worker_fixtures import GPU_IMAGE, gpu_package
 
 
 def pause_first_input_read(monkeypatch, source: Path) -> tuple[Event, Event]:
+    from services.image import inputs
+
     paused, resume = Event(), Event()
-    open_file = Path.open
+    prepare = inputs._prepare_input
 
-    @contextmanager
-    def pause_after_read(path, mode, *args, **kwargs):
-        with open_file(path, mode, *args, **kwargs) as stream:
-            yield stream
-        paused.set()
-        assert resume.wait(10)
+    def pause_after_check(*args, **kwargs):
+        prepared = prepare(*args, **kwargs)
+        if prepared.path == source.resolve() and not paused.is_set():
+            paused.set()
+            assert resume.wait(10)
+        return prepared
 
-    def open_input(path, mode="r", *args, **kwargs):
-        if path == source and mode == "rb" and not paused.is_set():
-            return pause_after_read(path, mode, *args, **kwargs)
-        return open_file(path, mode, *args, **kwargs)
-
-    monkeypatch.setattr(Path, "open", open_input)
+    monkeypatch.setattr(inputs, "_prepare_input", pause_after_check)
     return paused, resume
 
 

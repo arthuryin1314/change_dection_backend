@@ -2,9 +2,11 @@ from collections.abc import Sequence
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import and_, select
+from sqlalchemy import String, and_, cast, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
+from models.change_results import ChangeResult
 from models.classification_results import ClassificationResult
 from models.personal_tasks import AttemptStatus, PersonalTask, PersonalTaskAttempt, TaskKind
 
@@ -29,6 +31,18 @@ async def find_task_for_result(db: AsyncSession, user_id: int, kind: TaskKind, b
     return await db.scalar(select(PersonalTask).join(PersonalTaskAttempt).where(
         PersonalTask.user_id == user_id, PersonalTask.kind == kind, PersonalTaskAttempt.business_id == business_id,
     ).limit(1))
+
+
+async def latest_comparison_attempt(db: AsyncSession, user_id: int, result_id: int) -> tuple[int, int, str] | None:
+    current = aliased(PersonalTaskAttempt)
+    query = (select(PersonalTask.id, ChangeResult.id.label("result_id"), ChangeResult.request_id)
+             .join(PersonalTaskAttempt, PersonalTaskAttempt.task_id == PersonalTask.id)
+             .join(current, and_(current.task_id == PersonalTask.id, current.attempt_no == PersonalTask.current_attempt_no))
+             .join(ChangeResult, and_(cast(ChangeResult.id, String) == current.business_id, ChangeResult.user_id == user_id))
+             .where(PersonalTask.user_id == user_id, PersonalTask.kind == "classification_change",
+                    PersonalTaskAttempt.business_id == str(result_id)))
+    matched = (await db.execute(query)).one_or_none()
+    return (matched.id, matched.result_id, matched.request_id) if matched is not None else None
 
 
 async def find_identification_retry(db: AsyncSession, row: ClassificationResult) -> PersonalTask | None:

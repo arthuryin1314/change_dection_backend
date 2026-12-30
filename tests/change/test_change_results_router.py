@@ -52,7 +52,9 @@ class FakeDatabase:
 def available_submission_account(monkeypatch):
     monkeypatch.setattr(submissions, "get_user_by_id", AsyncMock(return_value=SimpleNamespace(id=7)))
     monkeypatch.setattr(submissions, "prepare_inputs", AsyncMock(return_value=()))
-    monkeypatch.setattr(submissions, "prepare_classifications", AsyncMock())
+    monkeypatch.setattr(submissions, "prepare_classifications", AsyncMock(return_value=SimpleNamespace(
+        identities=(), artifact_check_ms=0,
+    )))
     monkeypatch.setattr(crud_results, "has_request_record", AsyncMock(return_value=False))
     monkeypatch.setattr(crud_results, "has_merged_request", AsyncMock(return_value=False))
     monkeypatch.setattr(crud_results, "get_bound_submission", AsyncMock(return_value=None))
@@ -60,6 +62,14 @@ def available_submission_account(monkeypatch):
     monkeypatch.setattr(crud_results, "try_insert_request_binding", AsyncMock())
     monkeypatch.setattr(results.crud_jobs, "get_classification_progress", AsyncMock(return_value={}))
     monkeypatch.setattr(results, "get_availability", AsyncMock(return_value="ONLINE"))
+    monkeypatch.setattr(results, "latest_comparison_attempt", AsyncMock(return_value=None))
+    monkeypatch.setattr(submissions, "latest_comparison_attempt", AsyncMock(return_value=None))
+    from crud.model import catalog
+    from services.model.availability import VersionDecision
+
+    monkeypatch.setattr(catalog, "get_models_and_versions", AsyncMock(return_value=({}, {})))
+    monkeypatch.setattr(catalog, "get_model_and_version", AsyncMock(return_value=(None, None)))
+    monkeypatch.setattr("services.change.model_versions.inspect_version", AsyncMock(return_value=VersionDecision("CURRENT")))
 
 
 def _client(user_id=7):
@@ -111,7 +121,7 @@ def _legacy_submitted():
 
 
 def _binding(**values):
-    fields = {"before_source": None, "after_source": None, "retry_of_request_id": None}
+    fields = {"before_source": None, "after_source": None, "retry_of_request_id": None, "selection": None}
     return SimpleNamespace(**(fields | values))
 
 
@@ -529,10 +539,6 @@ def test_history_lists_complete_and_legacy_results_without_writing():
         "list_succeeded_history",
         new=AsyncMock(return_value=([complete, legacy], 2)),
         create=True,
-    ), patch.object(
-        crud_results,
-        "get_history_model_availability",
-        new=AsyncMock(return_value={complete.id: True, legacy.id: False}),
     ):
         response = client.get("/api/change-results/history")
 
@@ -546,6 +552,7 @@ def test_history_lists_complete_and_legacy_results_without_writing():
                 "calculated_at": "2026-09-10T00:00:00+00:00",
                 "result_status": "AVAILABLE",
                 "model_available": True,
+                "model": {"id": 11, "name": "分类模型", "version": "1.0.0", "version_id": 31, "status": "CURRENT"},
                 "before": complete.before_snapshot,
                 "after": complete.after_snapshot,
             },
@@ -556,6 +563,7 @@ def test_history_lists_complete_and_legacy_results_without_writing():
                 "calculated_at": None,
                 "result_status": "INCOMPLETE",
                 "model_available": False,
+                "model": {"id": None, "name": None, "version": None, "version_id": None, "status": "LEGACY_UNVERIFIED"},
                 "before": legacy.before_snapshot,
                 "after": legacy.after_snapshot,
             },
@@ -598,10 +606,6 @@ def test_history_detail_returns_optional_grid_without_writing(model_available):
         "get_succeeded_history_by_id",
         new=AsyncMock(return_value=row),
         create=True,
-    ), patch.object(
-        crud_results,
-        "get_history_model_availability",
-        new=AsyncMock(return_value={row.id: model_available}),
     ):
         response = client.get("/api/change-results/history/41")
 
@@ -622,7 +626,6 @@ def test_change_history_keeps_saved_horizontal_and_vertical_resolution(monkeypat
     row.before_snapshot["source"] = {"image": {"id": 1, "resolution": "0.8000"}}
     row.after_snapshot["source"] = {"image": {"id": 2, "raster_resolution": [1.0, 1.0]}}
     monkeypatch.setattr(crud_results, "get_succeeded_history_by_id", AsyncMock(return_value=row))
-    monkeypatch.setattr(crud_results, "get_history_model_availability", AsyncMock(return_value={row.id: True}))
 
     response = client.get(f"/api/change-results/history/{row.id}")
 
@@ -640,7 +643,6 @@ def test_history_hides_old_area_diagnostic_without_losing_saved_comparison(monke
     row = _succeeded()
     row.before_snapshot.update(area_status="FAILED", area_failure_detail="Traceback in /private/area")
     monkeypatch.setattr(crud_results, "get_succeeded_history_by_id", AsyncMock(return_value=row))
-    monkeypatch.setattr(crud_results, "get_history_model_availability", AsyncMock(return_value={row.id: True}))
 
     response = client.get("/api/change-results/history/41")
 
@@ -661,7 +663,6 @@ def test_history_keeps_legacy_model_name_without_exposing_a_selectable_model_id(
         source={"image": {"id": 1, "name": "历史影像"}, "model": {"id": 11, "name": "旧个人模型"}},
     )
     monkeypatch.setattr(crud_results, "get_succeeded_history_by_id", AsyncMock(return_value=row))
-    monkeypatch.setattr(crud_results, "get_history_model_availability", AsyncMock(return_value={row.id: False}))
 
     response = client.get("/api/change-results/history/41")
 
@@ -670,6 +671,7 @@ def test_history_keeps_legacy_model_name_without_exposing_a_selectable_model_id(
     assert data["inputs"]["model_id"] is None
     assert data["before"]["source_model_id"] is None
     assert data["before"]["source"]["model"]["name"] == "旧个人模型"
+    assert data["model"]["name"] == "旧个人模型" and data["model"]["status"] == "LEGACY_UNVERIFIED"
     assert row.before_snapshot["source_model_id"] == 11
 
 

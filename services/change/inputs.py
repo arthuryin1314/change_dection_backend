@@ -1,7 +1,13 @@
 from dataclasses import dataclass
 from datetime import datetime
+import hashlib
+import json
 from typing import TypedDict
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from services.image.errors import WorkflowError
+from services.image.inputs import prepare_inputs
 from services.image.snapshots import normalize_image_snapshot
 
 
@@ -23,6 +29,33 @@ class ResultSourceSnapshot(TypedDict):
 def submitted_image_snapshot(image_id: int, metadata: dict) -> dict:
     fields = ("name", "capture_date", "satellite", "resolution", "resolution_x", "resolution_y")
     return normalize_image_snapshot({"id": image_id, **{key: metadata.get(key) for key in fields}})
+
+
+def comparison_identity(before: str, after: str, contract: dict, before_image_id: int, after_image_id: int) -> str:
+    payload = {
+        **contract, "before_identity_sha256": before, "after_identity_sha256": after,
+        "before_image_id": before_image_id, "after_image_id": after_image_id,
+    }
+    canonical = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+async def comparison_input_unavailable(db: AsyncSession, user_id: int, submitted: dict) -> str | None:
+    original = submitted.get("source_contents")
+    if original is None:
+        return None
+    versions = submitted.get("content_versions", {})
+    try:
+        sources = await prepare_inputs(
+            db, user_id, (submitted["before_image_id"], submitted["after_image_id"]), include_mask=True,
+            expected_content_versions=(versions.get("before_image_content_version"), versions.get("after_image_content_version")),
+        )
+    except WorkflowError as exc:
+        return str(exc)
+    for period, source in zip(("before", "after"), sources, strict=True):
+        if original[period] != {"sha256": source.sha256, "mask_sha256": source.mask_sha256}:
+            return "原任务使用的影像或有效区域已更新，请重新选择影像。"
+    return None
 
 
 @dataclass(frozen=True)

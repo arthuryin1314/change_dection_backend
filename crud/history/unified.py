@@ -1,7 +1,6 @@
-from sqlalchemy import BigInteger, cast, func, literal, select, union_all
+from sqlalchemy import BigInteger, JSON, cast, func, literal, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from crud.change.results import history_model_available_clause
 from models.binary_change_results import BinaryChangeResult
 from models.change_results import ChangeResult
 from models.inference_jobs import InferenceJob
@@ -23,7 +22,7 @@ async def list_unified_history(
             ChangeResult.before_snapshot["source"]["model"]["name"].as_string(),
             ChangeResult.after_snapshot["source"]["model"]["name"].as_string(),
         ).label("model_name"),
-        history_model_available_clause().label("model_available"),
+        ChangeResult.submitted_inputs["model"].label("model"),
         (ChangeResult.calculated_at.is_not(None)
          & func.json_typeof(ChangeResult.matrix_m2).is_distinct_from("null")
          & ChangeResult.matrix_m2.is_not(None)).label("available"),
@@ -36,7 +35,7 @@ async def list_unified_history(
         BinaryChangeResult.inputs[0].label("before"),
         BinaryChangeResult.inputs[1].label("after"),
         BinaryChangeResult.model["name"].as_string().label("model_name"),
-        literal(True).label("model_available"),
+        cast(literal(None), JSON).label("model"),
         # A saved artifact has a checksum. Result reads validate the file itself.
         BinaryChangeResult.artifact["sha256"].as_string().is_not(None).label("available"),
     ).join(InferenceJob, InferenceJob.binary_result_id == BinaryChangeResult.id).where(

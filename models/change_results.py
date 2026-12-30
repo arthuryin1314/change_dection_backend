@@ -143,6 +143,7 @@ class ChangeRequest(Base):
     retry_of_request_id: Mapped[str | None] = mapped_column(String(36))
     before_source: Mapped[str | None] = mapped_column(String(16))
     after_source: Mapped[str | None] = mapped_column(String(16))
+    selection: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
     created_at = Column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),

@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 from datetime import datetime, timedelta
 
-from sqlalchemy import ColumnElement, String, cast, delete, exists, or_, select, text, update
+from sqlalchemy import ColumnElement, String, cast, delete, exists, func, or_, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.dialects.postgresql import insert
@@ -9,9 +9,7 @@ from sqlalchemy.orm import aliased
 
 from models.change_results import ChangeRequest, ChangeResult, DELETED_REQUEST_FINGERPRINT
 from models.classification_results import ClassificationResult
-from models.system_models import SystemModel, SystemModelVersion
 from crud.history.succeeded import get_for_user, list_for_user
-from crud.model.catalog import current_version_metadata_ready
 from schemas.change.status import FAILED, PROCESSING, SUCCEEDED
 from schemas.change.versions import CALCULATION_VERSION, GRID_POLICY_VERSION
 from schemas.identification.status import (
@@ -39,31 +37,6 @@ async def lock_classification_sources(db: AsyncSession, user_id: int, result_ids
     ).order_by(ClassificationResult.id).with_for_update(read=True, key_share=True))
     if set(current) != ids:
         raise ClassificationSourceUnavailable()
-
-
-def history_model_available_clause():
-    model = ChangeResult.submitted_inputs["model"]
-    registered = select(SystemModelVersion.id).join(
-        SystemModel, SystemModel.production_version_id == SystemModelVersion.id,
-    ).where(
-        SystemModel.id == model["id"].as_integer(),
-        SystemModelVersion.id == model["version_id"].as_integer(),
-        SystemModelVersion.model_id == SystemModel.id,
-        SystemModel.model_type == "land-cover",
-        current_version_metadata_ready(),
-    )
-    return registered.exists()
-
-
-async def get_history_model_availability(db: AsyncSession, rows: Sequence[ChangeResult]) -> dict[int, bool]:
-    available = {row.id: False for row in rows}
-    registered_ids = [row.id for row in rows if "version_id" in row.submitted_inputs.get("model", {})]
-    if registered_ids:
-        registered = await db.execute(
-            select(ChangeResult.id, history_model_available_clause()).where(ChangeResult.id.in_(registered_ids))
-        )
-        available.update({result_id: current for result_id, current in registered})
-    return available
 
 
 async def get_by_request(db: AsyncSession, request_id: str, user_id: int) -> ChangeResult | None:
@@ -183,7 +156,7 @@ async def mark_submissions_deleted(
             retry_can_retire & ChangeRequest.retry_of_request_id.in_(retired_requests)
         ),
     ).values(change_result_id=None, request_fingerprint=DELETED_REQUEST_FINGERPRINT, retry_of_request_id=None,
-             before_source=None, after_source=None, unaccepted_inputs_sha256=None))
+             before_source=None, after_source=None, unaccepted_inputs_sha256=None, selection=None))
 
 
 async def related_failed_attempts(db: AsyncSession, user_id: int, result_ids: Sequence[int]) -> Sequence[int]:
@@ -194,6 +167,8 @@ async def related_failed_attempts(db: AsyncSession, user_id: int, result_ids: Se
             FROM change_requests child
             JOIN change_requests parent ON parent.user_id = child.user_id
                 AND parent.request_id = child.retry_of_request_id
+            JOIN change_results attempt ON attempt.id = child.change_result_id
+                AND attempt.user_id = child.user_id AND attempt.request_id = child.request_id
             WHERE child.user_id = :user_id
                 AND child.change_result_id IS NOT NULL AND parent.change_result_id IS NOT NULL
             UNION
@@ -269,11 +244,11 @@ def bind_resubmitted_request(binding: ChangeRequest, result_id: int, period_sour
     binding.before_source, binding.after_source = period_sources
 
 
-async def disable_resubmission(db: AsyncSession, user_id: int, request_id: str) -> None:
+async def disable_resubmission(db: AsyncSession, user_id: int, request_id: str, rejection: dict | None = None) -> None:
     await db.execute(update(ChangeRequest).where(
         ChangeRequest.user_id == user_id, ChangeRequest.request_id == request_id,
         ChangeRequest.change_result_id.is_(None), ChangeRequest.unaccepted_inputs_sha256.is_not(None),
-    ).values(unaccepted_inputs_sha256=None))
+    ).values(unaccepted_inputs_sha256=None, selection={"rejection": rejection} if rejection is not None else None))
 
 
 async def try_insert_processing_result(
@@ -332,6 +307,24 @@ async def get_processing_result(db: AsyncSession, user_id: int, preparation_key:
     return active.scalar_one_or_none()
 
 
+async def get_reuse_candidate(db: AsyncSession, user_id: int, identity: str) -> ChangeResult | None:
+    return await db.scalar(select(ChangeResult).where(
+        ChangeResult.user_id == user_id, ChangeResult.orchestration_identity_sha256 == identity,
+        ChangeResult.status == SUCCEEDED, ChangeResult.calculated_at.is_not(None),
+        func.json_typeof(ChangeResult.matrix_m2) == "array",
+    ).order_by(ChangeResult.completed_at.desc()).limit(1))
+
+
+async def lock_direct_reuse(
+    db: AsyncSession, user_id: int, result_id: int, identity: str, before_id: str, after_id: str,
+) -> ChangeResult | None:
+    return await db.scalar(select(ChangeResult).where(
+        ChangeResult.id == result_id, ChangeResult.user_id == user_id, ChangeResult.status == SUCCEEDED,
+        ChangeResult.orchestration_identity_sha256 == identity,
+        ChangeResult.before_result_id == before_id, ChangeResult.after_result_id == after_id,
+    ).with_for_update(read=True, key_share=True))
+
+
 async def try_insert_request_binding(
     db: AsyncSession,
     *,
@@ -343,6 +336,7 @@ async def try_insert_request_binding(
     before_source: str | None,
     after_source: str | None,
     unaccepted_inputs_sha256: str | None = None,
+    selection: dict | None = None,
 ) -> ChangeRequest | None:
     binding_statement = (
         insert(ChangeRequest)
@@ -354,6 +348,7 @@ async def try_insert_request_binding(
             retry_of_request_id=retry_of_request_id,
             before_source=before_source,
             after_source=after_source,
+            selection=selection,
             unaccepted_inputs_sha256=unaccepted_inputs_sha256,
         )
         .on_conflict_do_nothing(index_elements=["user_id", "request_id"])
@@ -406,6 +401,7 @@ async def reuse_succeeded_result(
     result_id: int,
     user_id: int,
     owner: str,
+    candidate_id: int,
     orchestration_identity_sha256: str,
     before: ClassificationResult,
     after: ClassificationResult,
@@ -414,9 +410,11 @@ async def reuse_succeeded_result(
     winner_id = await db.scalar(
         select(ChangeResult.id)
         .where(
+            ChangeResult.id == candidate_id,
             ChangeResult.user_id == user_id,
             ChangeResult.orchestration_identity_sha256 == orchestration_identity_sha256,
             ChangeResult.status == SUCCEEDED,
+            ChangeResult.calculated_at.is_not(None), func.json_typeof(ChangeResult.matrix_m2) == "array",
             _same_classification_artifacts(user_id, ChangeResult.before_result_id, before),
             _same_classification_artifacts(user_id, ChangeResult.after_result_id, after),
         )

@@ -18,6 +18,14 @@ PeriodSource = Literal["REUSED", "CREATED", "WAITING"]
 PeriodTaskStatus = Literal["QUEUED", "RUNNING", "SUCCEEDED", "FAILED", "TIMEOUT"]
 
 
+class ComparisonModelVersion(BaseModel):
+    id: int | None
+    name: str | None
+    version: str | None
+    version_id: int | None
+    status: Literal["CURRENT", "RETAINED", "OFFLINE", "MISSING", "UNAVAILABLE", "LEGACY_UNVERIFIED"]
+
+
 class ChangePeriodFailure(BaseModel):
     code: str
     message: str
@@ -41,9 +49,13 @@ class ChangePeriodProgress(BaseModel):
 
 class CreateChangeResultRequest(BaseModel):
     request_id: UUID
-    before_image_id: int = Field(..., gt=0)
-    after_image_id: int = Field(..., gt=0)
-    model_id: int = Field(..., gt=0)
+    before_image_id: Annotated[int, Field(gt=0)]
+    after_image_id: Annotated[int, Field(gt=0)]
+    model_id: Annotated[int, Field(gt=0)]
+    before_image_content_version: Annotated[str | None, Field(pattern=r"^[0-9a-f]{32}$")] = None
+    after_image_content_version: Annotated[str | None, Field(pattern=r"^[0-9a-f]{32}$")] = None
+    selected_model_version_id: Annotated[int | None, Field(gt=0, le=2**31 - 1)] = None
+    selected_model_version: Annotated[str | None, Field(min_length=1, max_length=100)] = None
 
 
 class RetryChangeResultRequest(BaseModel):

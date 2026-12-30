@@ -155,7 +155,8 @@ async def snapshots(
         SystemModelVersion.package_sha256, SystemModelVersion.storage_key, SystemModelVersion.manifest,
     )
     if task_id is not None:
-        version_columns = (*version_columns, SystemModelVersion.asset_index, SystemModelVersion.manifest_sha256)
+        version_columns = (*version_columns, SystemModelVersion.version, SystemModelVersion.asset_index,
+                           SystemModelVersion.manifest_sha256)
 
     query = (
         select(
@@ -198,7 +199,7 @@ async def snapshots(
                       change.before_identity_sha256, change.after_identity_sha256, change.phase, change.heartbeat_at,
                       change.completed_at, change.error_code, change.error_http_status, change.error_message,
                       change.error_data, change.lease_owner),
-            load_only(ChangeRequest.before_source, ChangeRequest.after_source),
+            load_only(ChangeRequest.before_source, ChangeRequest.after_source, ChangeRequest.selection),
             load_only(job.status, job.execution_stage, job.last_execution_stage, job.failure,
                       job.progress_updated_at, job.finished_at),
             load_only(before.status, before.heartbeat_at, before.image_content_sha256),
@@ -207,7 +208,7 @@ async def snapshots(
                       before_job.failure, before_job.progress_updated_at),
             load_only(after_job.status, after_job.execution_stage, after_job.last_execution_stage,
                       after_job.failure, after_job.progress_updated_at),
-            load_only(SystemModel.model_type, SystemModel.production_version_id),
+            load_only(SystemModel.model_type, SystemModel.model_name, SystemModel.production_version_id),
             load_only(*version_columns),
         ).order_by(page.c.created_at.desc(), page.c.id.desc())
     )

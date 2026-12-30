@@ -5,7 +5,7 @@ from fastapi import Path, Query
 from pydantic import BaseModel, Field
 
 from models.personal_tasks import AttemptStatus, TaskKind
-from schemas.change.contracts import ChangePeriodFailure, PeriodSource, PeriodTaskStatus
+from schemas.change.contracts import ChangePeriodFailure, ComparisonModelVersion, PeriodSource, PeriodTaskStatus
 from schemas.inference.progress import InferenceWaitReason
 
 
@@ -28,6 +28,12 @@ class TaskTarget(BaseModel):
     after_sha256: str | None = None
     model_name: str | None = None
     model_version: str | None = None
+    model: ComparisonModelVersion | None = None
+    current_model: ComparisonModelVersion | None = None
+    before_image_content_version: str | None = None
+    after_image_content_version: str | None = None
+    selected_model_version_id: int | None = None
+    selected_model_version: str | None = None
 
 
 class TaskPeriodProgress(BaseModel):
@@ -62,6 +68,7 @@ class TaskItem(BaseModel):
     target: TaskTarget | None
     failure_reason: str | None
     retry_unavailable_reason: str | None
+    input_unavailable_reason: str | None = None
     legacy_unverified: bool
 
 

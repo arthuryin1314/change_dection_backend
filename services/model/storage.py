@@ -61,7 +61,7 @@ def _verify_asset(stream: BinaryIO, sha256: str, signature: FileIdentity, *, for
     digest = hashlib.sha256()
     while chunk := stream.read(CHUNK_SIZE):
         digest.update(chunk)
-    if digest.hexdigest() != sha256 or FileIdentity.from_stat(os.fstat(stream.fileno())) != signature:
+    if digest.hexdigest() != sha256 or FileIdentity.from_stream(stream) != signature:
         raise InvalidModelAssets("该版本的模型文件发生变化。请重新上传新版本并验证。")
     with _verified_assets_lock:
         _verified_assets[cache_key] = None
@@ -94,7 +94,7 @@ def check_model_version_assets(
     try:
         for path, asset in assets.items():
             with store.open_asset(storage_key, asset["sha256"]) as stream:
-                signature = FileIdentity.from_stat(os.fstat(stream.fileno()))
+                signature = FileIdentity.from_stream(stream)
                 if signature.size != asset["size"]:
                     raise InvalidModelAssets("该版本的模型文件发生变化。请重新上传新版本并验证。")
                 _verify_asset(stream, asset["sha256"], signature, force=force_recheck)
@@ -157,7 +157,7 @@ class LocalModelAssetStore:
         return self.asset_path(key, sha256).open("rb")
 
     def asset_signature(self, key: str, sha256: str) -> FileIdentity:
-        return FileIdentity.from_stat(self.asset_path(key, sha256).stat())
+        return FileIdentity.from_path(self.asset_path(key, sha256))
 
     def remove(self, key: str) -> None:
         directory = self._directory(key)

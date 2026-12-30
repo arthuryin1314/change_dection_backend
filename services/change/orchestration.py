@@ -14,12 +14,13 @@ from config.db_config import AsyncSessionLocal
 from crud.change import results as change_crud
 from crud.notifications.operations import lock_recipient
 from models.change_results import ChangeResult
-from services.change.inputs import ResolvedChangeInputs, ResolvedPeriod, ResultSourceSnapshot, submitted_image_snapshot
+from services.change.inputs import ResolvedChangeInputs, ResolvedPeriod, ResultSourceSnapshot, comparison_identity, submitted_image_snapshot
 from services.change.recovery import (
     PERIODS, IdentificationExecutionError, InputVersionError, RecoveryPending,
     set_checking, track_verification, verify_classification_periods,
 )
 from services.change.results import snapshot_failure_periods
+from services.change.reuse import prepare_saved_reuse
 from services.identification.artifacts import check_artifacts
 from services.personal_tasks.attempts import discard_merged_comparison, record_comparison_outcome
 from schemas.change.status import FAILED, PROCESSING, SUCCEEDED
@@ -52,25 +53,6 @@ _stale_scan_task: asyncio.Task | None = None
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
-
-
-def _orchestration_identity(
-    before_identity_sha256: str,
-    after_identity_sha256: str,
-    contract: dict,
-) -> str:
-    payload = {
-        "before_identity_sha256": before_identity_sha256,
-        "after_identity_sha256": after_identity_sha256,
-        **contract,
-    }
-    canonical = json.dumps(
-        payload,
-        ensure_ascii=False,
-        sort_keys=True,
-        separators=(",", ":"),
-    )
-    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 def _change_source_snapshot(row, submitted: dict, period: str) -> ResultSourceSnapshot:
@@ -220,12 +202,11 @@ async def _execute_registry(row: ChangeResult, user_id: int, owner: str) -> None
         raise InputVersionError("提交时未保存两期识别结果和模型版本")
     # Different source records can share one cached classification. Keep both
     # selected records in the comparison identity so its snapshots stay correct.
-    contract = {
-        **contract, "before_image_id": submitted["before_image_id"], "after_image_id": submitted["after_image_id"],
-    }
     before_identity = submitted["before"]["identity_sha256"]
     after_identity = submitted["after"]["identity_sha256"]
-    orchestration_identity = _orchestration_identity(before_identity, after_identity, contract)
+    orchestration_identity = comparison_identity(
+        before_identity, after_identity, contract, submitted["before_image_id"], submitted["after_image_id"],
+    )
     if row.orchestration_identity_sha256 is None:
         async with AsyncSessionLocal() as db:
             winner = await set_frozen_identity(
@@ -274,17 +255,18 @@ async def _execute_registry(row: ChangeResult, user_id: int, owner: str) -> None
         if artifacts.status != "AVAILABLE":
             raise RecoveryPending(f"暂不能核实原{period}期识别文件: {artifacts.status}")
     async with AsyncSessionLocal() as db:
-        if not await lock_recipient(db, user_id):
-            return
-        reused = await change_crud.reuse_succeeded_result(
-            db, result_id=result_id, user_id=user_id, owner=owner,
-            orchestration_identity_sha256=orchestration_identity,
-            before=period_results["before"], after=period_results["after"], now=_now(),
-        )
-        if reused:
-            await discard_merged_comparison(db, user_id, result_id)
-            await db.commit()
-            return
+        saved = await prepare_saved_reuse(db, user_id, orchestration_identity)
+        if saved is not None:
+            if not await lock_recipient(db, user_id):
+                return
+            if await asyncio.to_thread(saved.matches) and await change_crud.reuse_succeeded_result(
+                db, result_id=result_id, user_id=user_id, owner=owner, candidate_id=saved.id,
+                orchestration_identity_sha256=orchestration_identity,
+                before=period_results["before"], after=period_results["after"], now=_now(),
+            ):
+                await discard_merged_comparison(db, user_id, result_id)
+                await db.commit()
+                return
     await _publish_result(result_id, user_id, owner, submitted, period_results, current.phase)
 
 

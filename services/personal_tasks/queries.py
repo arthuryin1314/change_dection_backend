@@ -13,6 +13,7 @@ from models.change_results import ChangeResult
 from models.classification_results import ClassificationResult
 from models.inference_jobs import InferenceJob
 from models.personal_tasks import TASK_TITLES
+from schemas.change.contracts import ComparisonModelVersion
 from schemas.change.errors import IDENTIFICATION_EXECUTION_FAILED, INPUT_VERSION_UNAVAILABLE
 from schemas.inference.progress import InferenceWaitReason
 from schemas.model.contracts import ModelType
@@ -21,8 +22,10 @@ from schemas.personal_tasks.contracts import (
     AttemptStatus, TaskAttempt, TaskDetail, TaskItem, TaskKind, TaskList, TaskPeriodProgress, TaskPeriods, TaskStatusFilter,
     TaskTarget,
 )
+from services.change.inputs import comparison_input_unavailable
 from services.change.recovery import is_checking
-from services.change.results import apply_period_source, live_period_status, public_period_failure
+from services.change.model_versions import comparison_model, failed_comparison_versions
+from services.change.results import apply_period_source, live_period_status, public_period_failure, retry_unavailable_reason
 from services.inference.errors import FAILURE_MESSAGES, identification_failure_detail, inference_failure_message
 from services.inference.progress import wait_reason
 from services.model.availability import assess_version, inspect_version
@@ -94,10 +97,16 @@ def _target(snapshot: TaskSnapshot) -> TaskTarget | None:
         )
     if change is not None:
         model = change.submitted_inputs.get("model", {})
+        status = (assess_version(snapshot.model, snapshot.version, "land-cover", exact=True).status
+                  if "version_id" in model else "LEGACY_UNVERIFIED")
+        selection = change.submitted_inputs.get("content_versions", {})
+        if snapshot.binding is not None and snapshot.binding.selection is not None:
+            selection = snapshot.binding.selection
         return TaskTarget(
             kind="classification_change", id=change.request_id, result_id=str(change.id),
             before_image_id=cast(int | None, change.before_image_id), after_image_id=cast(int | None, change.after_image_id),
             model_id=model["id"] if "version_id" in model else None, model_name=model.get("name"), model_version=model.get("version"),
+            model=ComparisonModelVersion.model_validate(comparison_model(model, status)), **selection,
             before_sha256=cast(str, snapshot.before.image_content_sha256) if snapshot.before is not None else None,
             after_sha256=cast(str, snapshot.after.image_content_sha256) if snapshot.after is not None else None,
         )
@@ -271,7 +280,18 @@ async def get_detail(db: AsyncSession, user_id: int, task_id: int) -> TaskDetail
             number=attempt["number"], status=status, started_at=attempt["started_at"], finished_at=finished_at,
             failure_reason=item.failure_reason if current else _failure_reason(item.kind, attempt["failure"], status),
         ))
-    if item.status == "FAILED" and item.retry_unavailable_reason is None:
+    if item.status == "FAILED" and snapshot.change is not None and item.target is not None:
+        original, current, decision = await failed_comparison_versions(db, snapshot.change.submitted_inputs.get("model", {}))
+        item.target.model = ComparisonModelVersion.model_validate(original)
+        item.target.current_model = ComparisonModelVersion.model_validate(current) if current is not None else None
+        unavailable = retry_unavailable_reason(snapshot.change, decision)
+        paths = tuple(path for path in (snapshot.image_path, snapshot.after_path) if path)
+        if len(paths) != 2 or not await asyncio.to_thread(_originals_available, paths):
+            item.input_unavailable_reason = _ORIGINAL_UNAVAILABLE
+        else:
+            item.input_unavailable_reason = await comparison_input_unavailable(db, user_id, snapshot.change.submitted_inputs)
+        item.retry_unavailable_reason = item.input_unavailable_reason or unavailable
+    elif item.status == "FAILED" and item.retry_unavailable_reason is None:
         paths = tuple(path for path in (snapshot.image_path, snapshot.after_path) if path)
         model, version = snapshot.model, snapshot.version
         assert model is not None and version is not None

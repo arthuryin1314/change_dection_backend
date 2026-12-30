@@ -1,7 +1,10 @@
+import asyncio
 import hashlib
 import json
+import logging
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from time import perf_counter
 from uuid import uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from crud.accounts.users import get_user_by_id
 from crud.change import results as crud_results
 from crud.identification.results import lock_classification_staging
-from crud.personal_tasks.attempts import find_task_for_result
+from crud.personal_tasks.attempts import find_task_for_result, latest_comparison_attempt
 from models.change_results import ChangeRequest, ChangeResult, DELETED_REQUEST_FINGERPRINT
 from schemas.change.contracts import CreateChangeResultRequest, RetryChangeResultRequest
 from schemas.change.status import FAILED
@@ -22,8 +25,10 @@ from schemas.change.errors import (
 from services.change.errors import (
     ChangeResultError, deleted_submission, submission_rejection, temporarily_rejected_submission, unbound_submission_error,
 )
+from services.change.inputs import comparison_identity
 from services.change.orchestration import schedule_change_orchestration
 from services.change.results import get_current_submission, serialize_request
+from services.change.reuse import VerifiedComparison, prepare_saved_reuse
 from services.image.errors import WorkflowConflictError, WorkflowInputError, WorkflowInputFileMissingError, WorkflowNotFoundError
 from services.image.inputs import PreparedInput, lock_inputs, prepare_inputs
 from services.image.snapshots import image_snapshot
@@ -35,6 +40,9 @@ from schemas.change.versions import (
 )
 from services.inference.queue import QueuedInferenceRuntime
 from services.personal_tasks.attempts import accept_task
+
+
+logger = logging.getLogger(__name__)
 
 
 def _now() -> datetime:
@@ -52,13 +60,7 @@ def _canonical_sha256(payload: dict) -> str:
 
 
 def _request_fingerprint(payload: CreateChangeResultRequest) -> str:
-    return _canonical_sha256(
-        {
-            "before_image_id": payload.before_image_id,
-            "after_image_id": payload.after_image_id,
-            "model_id": payload.model_id,
-        }
-    )
+    return _canonical_sha256(payload.model_dump(exclude={"request_id"}, exclude_none=True))
 
 
 async def _submitted_registry_inputs(
@@ -70,7 +72,7 @@ async def _submitted_registry_inputs(
     except WorkflowNotFoundError as exc:
         raise _InvalidSubmissionInputs(404, str(exc)) from exc
     except WorkflowConflictError as exc:
-        raise ChangeResultError(409, str(exc)) from exc
+        raise _InvalidSubmissionInputs(409, str(exc), error_code=exc.data.get("error_code", INPUT_VERSION_UNAVAILABLE)) from exc
     try:
         model, version = await runtime.resolve_model(
             db, model_id, preparation, version_id=version_id, action="retry_original" if version_id is not None else "new_task",
@@ -89,6 +91,10 @@ async def _submitted_registry_inputs(
         "before_image_id": before.id,
         "after_image_id": after.id,
         "model_id": model.id,
+        "content_versions": {f"{period}_image_content_version": source.content_version
+                             for period, source in zip(("before", "after"), prepared, strict=True)},
+        "source_contents": {period: {"sha256": source.sha256, "mask_sha256": source.mask_sha256}
+                            for period, source in zip(("before", "after"), prepared, strict=True)},
         "snapshot_metadata": {"before": image_snapshot(before), "after": image_snapshot(after)},
         "before": {"result_id": before_result.id, "identity_sha256": before_result.identity_sha256},
         "after": {"result_id": after_result.id, "identity_sha256": after_result.identity_sha256},
@@ -107,7 +113,7 @@ def _preparation_key(user_id: int, submitted: dict) -> str:
     inputs = {
         key: value
         for key, value in submitted.items()
-        if key != "snapshot_metadata"
+        if key not in ("snapshot_metadata", "content_versions", "source_contents")
     }
     return _canonical_sha256({"user_id": user_id, "inputs": inputs})
 
@@ -125,8 +131,8 @@ class _PreparationRace(Exception):
 
 
 class _InvalidSubmissionInputs(ChangeResultError):
-    def __init__(self, status: int, message: str, *, error_code: str = INPUT_VERSION_UNAVAILABLE):
-        super().__init__(status, message, {"error_code": error_code})
+    def __init__(self, status: int, message: str, *, error_code: str = INPUT_VERSION_UNAVAILABLE, **data):
+        super().__init__(status, message, {"error_code": error_code, **data})
 
 
 @dataclass(frozen=True)
@@ -157,6 +163,8 @@ async def claim_submission(
     after_result_id: str | None = None,
     after_identity_sha256: str | None = None,
     unaccepted_input_hash: str | None = None,
+    selection: dict | None = None,
+    reused: ChangeResult | None = None,
 ) -> SubmissionClaim:
     binding = await crud_results.get_request_binding(db, request_id, user_id)
     if binding is not None:
@@ -169,26 +177,25 @@ async def claim_submission(
     await crud_results.lock_classification_sources(
         db, user_id, (*staged_ids, before_result_id, after_result_id), staged=True,
     )
-    created = await crud_results.try_insert_processing_result(
-        db,
-        request_id=request_id,
-        preparation_key=preparation_key,
-        submitted_inputs=submitted_inputs,
-        user_id=user_id,
-        owner=owner,
-        now=now,
-        before_result_id=before_result_id,
-        before_identity_sha256=before_identity_sha256,
-        after_result_id=after_result_id,
-        after_identity_sha256=after_identity_sha256,
-    )
-    row = created if created is not None else await crud_results.get_processing_result(db, user_id, preparation_key)
+    created = None
+    row = reused
+    if row is None:
+        created = await crud_results.try_insert_processing_result(
+            db, request_id=request_id, preparation_key=preparation_key, submitted_inputs=submitted_inputs,
+            user_id=user_id, owner=owner, now=now, before_result_id=before_result_id,
+            before_identity_sha256=before_identity_sha256, after_result_id=after_result_id,
+            after_identity_sha256=after_identity_sha256,
+        )
+        row = created if created is not None else await crud_results.get_processing_result(db, user_id, preparation_key)
     if row is None:
         # The competing result may finish between the insert conflict and this lookup.
         raise _PreparationRace
 
+    if reused is not None:
+        selection = {**(selection or {}), "disposition": "REUSED"}
     if binding is not None:
         crud_results.bind_resubmitted_request(binding, row.id, period_sources)
+        binding.selection = selection
         return SubmissionClaim(row=row, binding=binding, should_start=created is not None)
 
     binding = await crud_results.try_insert_request_binding(
@@ -200,6 +207,7 @@ async def claim_submission(
         retry_of_request_id=retry_of_request_id,
         before_source=period_sources[0],
         after_source=period_sources[1],
+        selection=selection,
     )
     if binding is None:
         binding = await crud_results.get_request_binding(db, request_id, user_id)
@@ -220,23 +228,23 @@ async def _existing_claim(db: AsyncSession, binding, request_fingerprint: str) -
 
 async def _claim(
     db: AsyncSession,
-    *,
-    request_id: str,
-    request_fingerprint: str,
     user_id: int,
-    model_id: int,
+    payload: CreateChangeResultRequest,
     prepared: tuple[PreparedInput, ...],
     preparation: ClassificationPreparation,
     runtime: QueuedInferenceRuntime,
+    *,
     unaccepted_input_hash: str | None,
     retry: _RetrySource | None,
-) -> dict:
+    saved: VerifiedComparison | None,
+) -> tuple[dict, float]:
+    request_id = str(payload.request_id)
     owner = f"{uuid4().hex}"
     try:
         async with db.begin_nested():
             version_id = retry.submitted_inputs["model"]["version_id"] if retry is not None else None
             submitted, period_sources = await _submitted_registry_inputs(
-                db, user_id, model_id, prepared, runtime, preparation, version_id=version_id,
+                db, user_id, payload.model_id, prepared, runtime, preparation, version_id=version_id,
             )
             staged_hash = _canonical_sha256({
                 "model_version_id": submitted["model"]["version_id"],
@@ -252,11 +260,26 @@ async def _claim(
                 if any(submitted[period]["identity_sha256"] != original_inputs[period]["identity_sha256"]
                        for period in ("before", "after")):
                     raise _InvalidSubmissionInputs(409, "原任务使用的影像已更新。请核对更新后的影像，再开始新的检测。")
-                submitted = {**original_inputs, "before": submitted["before"], "after": submitted["after"]}
+                submitted = {**original_inputs, "content_versions": submitted["content_versions"],
+                             "source_contents": submitted["source_contents"],
+                             "before": submitted["before"], "after": submitted["after"]}
+            selection = dict(submitted.get("content_versions", {}))
+            selected_version_id = version_id if retry is not None else payload.selected_model_version_id
+            if selected_version_id is not None:
+                selection["selected_model_version_id"] = selected_version_id
+                if selected_version_id == submitted["model"]["version_id"]:
+                    selection["selected_model_version"] = submitted["model"]["version"]
+                elif payload.selected_model_version is not None:
+                    selection["selected_model_version"] = payload.selected_model_version
+            reused = None
+            if saved is not None and period_sources == ("REUSED", "REUSED") and await asyncio.to_thread(saved.matches):
+                reused = await crud_results.lock_direct_reuse(
+                    db, user_id, saved.id, saved.identity, submitted["before"]["result_id"], submitted["after"]["result_id"],
+                )
             claim = await claim_submission(
                 db,
                 request_id=request_id,
-                request_fingerprint=request_fingerprint,
+                request_fingerprint=_request_fingerprint(payload),
                 preparation_key=_preparation_key(user_id, submitted),
                 submitted_inputs=submitted,
                 user_id=user_id,
@@ -269,18 +292,25 @@ async def _claim(
                 after_result_id=retry.after_result_id if retry is not None else None,
                 after_identity_sha256=retry.after_identity_sha256 if retry is not None else None,
                 unaccepted_input_hash=unaccepted_input_hash,
+                selection=selection,
+                reused=reused,
             )
     except _PreparationRace:
         # The savepoint rolls back staged jobs while the account lock protects the rejection record.
         if unaccepted_input_hash is None:
             await crud_results.try_insert_request_binding(
-                db, user_id=user_id, request_id=request_id, request_fingerprint=request_fingerprint,
+                db, user_id=user_id, request_id=request_id, request_fingerprint=_request_fingerprint(payload),
                 change_result_id=None, retry_of_request_id=retry.request_id if retry is not None else None,
                 before_source=None, after_source=None,
                 unaccepted_inputs_sha256=staged_hash,
             )
+            rejection = temporarily_rejected_submission(request_id)
+        else:
+            message = "这次变化分析补交后仍未受理，请核对任务状态后手动重新发起。"
+            await crud_results.disable_resubmission(db, user_id, request_id, {"message": message})
+            rejection = ChangeResultError(409, message, {"error_code": INPUT_VERSION_UNAVAILABLE})
         await db.commit()
-        raise temporarily_rejected_submission(request_id)
+        raise rejection
     except crud_results.ClassificationSourceUnavailable as exc:
         raise ChangeResultError(409, str(exc), {"request_id": request_id, "error_code": INPUT_VERSION_UNAVAILABLE}) from exc
     except IdentificationNotFoundError as exc:
@@ -291,19 +321,21 @@ async def _claim(
         raise _InvalidSubmissionInputs(422, str(exc)) from exc
     if claim.request_conflict:
         raise _request_conflict(request_id)
+    persisting = perf_counter()
     if claim.should_start:
         task = None
         if retry is not None:
             task = await find_task_for_result(db, user_id, "classification_change", str(retry.result_id))
         await accept_task(db, user_id=user_id, kind="classification_change", business_id=str(claim.row.id), task=task)
     await db.commit()
+    persisted_ms = (perf_counter() - persisting) * 1000
     if claim.should_start:
         schedule_change_orchestration(
             claim.row.id,
             user_id,
             claim.row.lease_owner,
         )
-    return await serialize_request(db, claim.row, request_id, claim.binding)
+    return await serialize_request(db, claim.row, request_id, claim.binding), persisted_ms
 
 
 def _request_conflict(request_id: str) -> ChangeResultError:
@@ -319,7 +351,10 @@ async def _prepare_change_inputs(
     if payload.before_image_id == payload.after_image_id:
         raise _InvalidSubmissionInputs(422, "请选择两条不同的影像记录")
     try:
-        return await prepare_inputs(db, user_id, (payload.before_image_id, payload.after_image_id))
+        return await prepare_inputs(
+            db, user_id, (payload.before_image_id, payload.after_image_id), include_mask=True,
+            expected_content_versions=(payload.before_image_content_version, payload.after_image_content_version),
+        )
     except WorkflowNotFoundError as exc:
         raise _InvalidSubmissionInputs(404, str(exc)) from exc
     except WorkflowInputFileMissingError as exc:
@@ -327,7 +362,7 @@ async def _prepare_change_inputs(
     except WorkflowInputError as exc:
         raise ChangeResultError(422, str(exc)) from exc
     except WorkflowConflictError as exc:
-        raise ChangeResultError(409, str(exc)) from exc
+        raise _InvalidSubmissionInputs(409, str(exc), error_code=exc.data.get("error_code", INPUT_VERSION_UNAVAILABLE)) from exc
 
 
 async def _lock_and_replay_submission(
@@ -386,42 +421,69 @@ async def _prepare_and_claim(
     db: AsyncSession, user_id: int, payload: CreateChangeResultRequest, runtime: QueuedInferenceRuntime,
     *, retry: _RetrySource | None = None,
 ) -> dict:
+    admission_started = perf_counter()
     request_id = str(payload.request_id)
     retry_of_request_id = retry.request_id if retry is not None else None
+    saved = None
+    comparison_check_ms = 0.0
     try:
         prepared: tuple[PreparedInput, ...] | ChangeResultError = await _prepare_change_inputs(db, user_id, payload)
         version_id = retry.submitted_inputs["model"]["version_id"] if retry is not None else None
         preparation = await prepare_classifications(db, user_id, payload.model_id, prepared, version_id=version_id)
+        if len(preparation.identities) == 2:
+            before, after = preparation.identities
+            contract = retry.submitted_inputs.get("analysis_contract", {}) if retry is not None else {
+                "calculation_version": ANALYSIS_CALCULATION_VERSION, "grid_policy_version": ANALYSIS_GRID_POLICY_VERSION,
+            }
+            identity = comparison_identity(before, after, contract, payload.before_image_id, payload.after_image_id)
+            checking = perf_counter()
+            saved = await prepare_saved_reuse(db, user_id, identity)
+            comparison_check_ms = (perf_counter() - checking) * 1000
     except ChangeResultError as exc:
         prepared = exc
+    locking = perf_counter()
     replay, pending_hash = await _lock_and_replay_submission(
         db, user_id, request_id, payload=payload, retry_of_request_id=retry_of_request_id,
     )
     if replay is not None:
         return replay
-    if retry_of_request_id is not None:
-        _, current = await crud_results.get_request_submission(db, retry_of_request_id, user_id, refresh=True)
-        if current is None:
-            raise deleted_submission(request_id)
-    request_fingerprint = _request_fingerprint(payload)
+    lock_ms = (perf_counter() - locking) * 1000
     try:
+        if retry is not None:
+            _, current = await crud_results.get_request_submission(db, retry.request_id, user_id, refresh=True)
+            if current is None:
+                raise deleted_submission(request_id)
+            if current.id != retry.result_id or current.status != FAILED:
+                raise _InvalidSubmissionInputs(409, "原任务状态已变化，请先查看最新进度。", error_code=CHANGE_RESULT_NOT_RETRYABLE)
+            latest = await latest_comparison_attempt(db, user_id, current.id)
+            if latest is not None and latest[1] != current.id:
+                raise _InvalidSubmissionInputs(
+                    409, "原任务已有后续尝试，请先查看最新进度。", error_code=CHANGE_RESULT_NOT_RETRYABLE,
+                    task_id=latest[0], latest_request_id=latest[2],
+                )
         if isinstance(prepared, ChangeResultError):
             raise prepared
-        return await _claim(
-            db, request_id=request_id, request_fingerprint=request_fingerprint,
-            user_id=user_id, model_id=payload.model_id, prepared=prepared, preparation=preparation, runtime=runtime,
-            unaccepted_input_hash=pending_hash, retry=retry,
+        data, persisted_ms = await _claim(
+            db, user_id, payload, prepared, preparation, runtime, unaccepted_input_hash=pending_hash, retry=retry, saved=saved,
         )
-    except _InvalidSubmissionInputs:
+    except _InvalidSubmissionInputs as exc:
+        rejection = {**(exc.data or {}), "message": str(exc)}
         if pending_hash is not None:
-            await crud_results.disable_resubmission(db, user_id, request_id)
+            await crud_results.disable_resubmission(db, user_id, request_id, rejection)
         else:
             await crud_results.try_insert_request_binding(
-                db, user_id=user_id, request_id=request_id, request_fingerprint=request_fingerprint,
+                db, user_id=user_id, request_id=request_id, request_fingerprint=_request_fingerprint(payload),
                 change_result_id=None, retry_of_request_id=retry_of_request_id, before_source=None, after_source=None,
+                selection={"rejection": rejection},
             )
         await db.commit()
         raise
+    logger.info(
+        "分类对比受理 request_id=%s original_ms=%.2f mask_ms=%.2f result_ms=%.2f account_lock_ms=%.2f commit_ms=%.2f total_ms=%.2f",
+        request_id, sum(item.raster_check_ms for item in prepared), sum(item.mask_check_ms for item in prepared),
+        preparation.artifact_check_ms + comparison_check_ms, lock_ms, persisted_ms, (perf_counter() - admission_started) * 1000,
+    )
+    return data
 
 
 async def create_change_result(
@@ -476,6 +538,10 @@ async def retry_change_result(
                 409, "只有失败的变化分析任务才能重试，请先查看原任务的状态",
                 {"request_id": original_request_id, "error_code": CHANGE_RESULT_NOT_RETRYABLE},
             )
+        if (row.error_data or {}).get("retryable") is False:
+            raise ChangeResultError(409, "原任务已无法继续，请核对影像和模型后新建任务。", {
+                "error_code": CHANGE_RESULT_NOT_RETRYABLE,
+            })
         submitted = dict(row.submitted_inputs)
         if "before" not in submitted or "after" not in submitted or "model" not in submitted:
             raise ChangeResultError(
@@ -485,9 +551,16 @@ async def retry_change_result(
         version_id = submitted["model"].get("version_id")
         if version_id is None:
             raise ChangeResultError(409, "原任务使用的模型版本已不可用。请选择可用的模型后重新检测。")
+        if submitted.get("analysis_contract") != {
+            "calculation_version": ANALYSIS_CALCULATION_VERSION, "grid_policy_version": ANALYSIS_GRID_POLICY_VERSION,
+        }:
+            raise ChangeResultError(409, "原任务使用的分析规则已不可用，请核对资料后新建任务。", {
+                "error_code": CHANGE_RESULT_NOT_RETRYABLE,
+            })
         retry_payload = CreateChangeResultRequest(
             request_id=payload.request_id, before_image_id=submitted["before_image_id"],
             after_image_id=submitted["after_image_id"], model_id=submitted["model"]["id"],
+            **submitted.get("content_versions", {}),
         )
         retry = _RetrySource(
             request_id=original_request_id, result_id=row.id, submitted_inputs=submitted,
