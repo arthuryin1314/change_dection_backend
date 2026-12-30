@@ -31,7 +31,7 @@ from services.change.recovery import is_checking
 from services.identification.retry_options import CLEANUP_PENDING, failed_identification_options
 from services.change.results import apply_period_source, live_period_status, public_period_failure, retry_unavailable_reason
 from services.exports.presentation import to_item as export_item
-from services.exports.requests import current_item as current_export_item
+from services.exports.requests import detail_from_record as export_detail
 from services.inference.errors import FAILURE_MESSAGES, identification_failure_detail, inference_failure_message
 from services.inference.progress import wait_reason
 from services.model.availability import assess_version, inspect_version
@@ -302,7 +302,7 @@ async def get_detail(db: AsyncSession, user_id: int, task_id: int) -> TaskDetail
     snapshot = snapshots[0]
     item = _item(snapshot)
     if snapshot.export is not None:
-        item.export_item = await current_export_item(snapshot.export, snapshot.observed_at)
+        item.export_item = await export_detail(db, snapshot.export, snapshot.observed_at)
         item.phase = item.export_item.status.upper()
     assert snapshot.attempts is not None
     attempts = []

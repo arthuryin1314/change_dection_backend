@@ -8,9 +8,9 @@ from starlette.types import Receive, Scope, Send
 
 from config.db_config import get_db
 from models.users import User
-from router.exports.browser import BROWSER_COOKIE, set_browser_session
 from schemas.exports.contracts import VectorExportRequest
 from services.exports import artifacts, downloads, requests
+from utils.security.browser_session import BROWSER_COOKIE
 from utils.security.get_user_by_token import get_current_user
 from utils.web.response import api_response
 
@@ -70,8 +70,7 @@ async def get_export(export_id: ExportId, db: Database, user: CurrentUser):
 
 @router.post("/{export_id}/download")
 async def authorize_download(export_id: ExportId, db: Database, user: CurrentUser, request: Request):
-    existing_session = request.cookies.get(BROWSER_COOKIE)
-    browser_session = existing_session or token_urlsafe(32)
+    browser_session = request.cookies.get(BROWSER_COOKIE)
     claim = token_urlsafe(18)
     try:
         token = await downloads.issue(db, user, export_id, browser_session, claim)
@@ -80,8 +79,6 @@ async def authorize_download(export_id: ExportId, db: Database, user: CurrentUse
     path = f"/api/exports/{export_id}/download/file/{claim}"
     response = api_response(200, "可以下载", {"url": path}, headers=NO_STORE)
     secure = request.url.scheme == "https"
-    if existing_session is None:
-        set_browser_session(response, secure, browser_session)
     response.set_cookie("vector_download", token, max_age=downloads.GRANT_SECONDS, path=path,
                         httponly=True, samesite="strict", secure=secure)
     return response

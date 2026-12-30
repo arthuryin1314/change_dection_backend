@@ -1,3 +1,4 @@
+import logging
 import os
 import shutil
 from concurrent.futures import ProcessPoolExecutor
@@ -19,6 +20,7 @@ from utils.content_hash import ContentHash, resolve_stable_content_sha256
 
 MISSING_PRODUCT = "已生成的矢量文件不可用，请重新生成。"
 SOURCE_CHANGED = "原结果已更新，请重新生成矢量文件。"
+logger = logging.getLogger(__name__)
 _SOURCE_LOADERS = {
     "identification": identification_source,
     "classification_change": classification_change_source,
@@ -64,9 +66,18 @@ def build(source: VectorSource, export_id: int, file_format: ExportFormat) -> Co
     with ProcessPoolExecutor(max_workers=1, mp_context=get_context("spawn")) as process:
         if final_path.is_file():
             try:
-                return process.submit(_verify_product, final_path, file_format).result()
+                content = process.submit(_verify_product, final_path, file_format).result()
             except (OSError, ValueError, BadZipFile, fiona.errors.FionaError):
                 pass
+            else:
+                for staging in final_path.parent.glob(".staging-*"):
+                    try:
+                        shutil.rmtree(staging)
+                    except FileNotFoundError:
+                        pass
+                    except OSError as exc:
+                        logger.warning("恢复时清理矢量暂存文件失败 export_id=%s errno=%s", export_id, exc.errno)
+                return content
         remove(export_id)
         final_path.parent.mkdir(parents=True)
         with TemporaryDirectory(prefix=".staging-", dir=final_path.parent) as stage:

@@ -42,10 +42,10 @@ from services.sms.verification import (
     SmsVerificationService,
     source_from_request,
 )
+from utils.security.browser_session import rotate_browser_session
 from utils.security.get_user_by_token import get_current_user
 from utils.web.exception import internal_error_response
 from utils.web.response import api_response, success_response
-from router.exports.browser import set_browser_session
 
 router = APIRouter(prefix=ACCOUNTS_PREFIX, tags=['users'])
 
@@ -202,7 +202,7 @@ async def register_user(
         'token': token,
         'userInfo': user_profile(user),
     })
-    set_browser_session(response, request.url.scheme == "https")
+    rotate_browser_session(response, secure=request.url.scheme == "https")
     return response
 
 

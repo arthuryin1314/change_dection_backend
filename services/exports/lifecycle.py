@@ -15,7 +15,7 @@ from services.resource.heavy_tasks import heavy_tasks
 from utils.content_hash import ContentHash
 
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger(f"uvicorn.error.{__name__}")
 RETENTION = timedelta(hours=24)
 _WORKER_POLL_SECONDS = 3
 _CLEANUP_SECONDS = 60
@@ -127,14 +127,16 @@ class VectorExportLifecycle:
                 continue
             try:
                 await asyncio.to_thread(artifacts.remove, export_id)
-            except OSError:
-                logger.exception("清理矢量导出文件失败 export_id=%s", export_id)
+            except OSError as exc:
+                logger.error("清理矢量导出文件失败 export_id=%s errno=%s", export_id, exc.errno)
             else:
                 cleaned.append(export_id)
         async with self.sessions.begin() as db:
             if cleaned:
                 await exports.record_cleaned(db, cleaned, datetime.now(timezone.utc))
             await exports.remove_orphan_records(db)
+        for export_id in cleaned:
+            logger.info("矢量导出文件已清理 export_id=%s", export_id)
 
     async def run_queue(self) -> None:
         while True:

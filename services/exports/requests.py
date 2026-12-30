@@ -37,10 +37,14 @@ async def get_owned(db: AsyncSession, user_id: int, export_id: int, *, lock: boo
 
 async def detail(db: AsyncSession, user_id: int, export_id: int) -> ExportItem:
     row = await get_owned(db, user_id, export_id)
-    item = await current_item(row, datetime.now(timezone.utc))
+    return await detail_from_record(db, row, datetime.now(timezone.utc))
+
+
+async def detail_from_record(db: AsyncSession, row: VectorExport, now: datetime) -> ExportItem:
+    item = await current_item(row, now)
     if item.status in (*exports.ACTIVE_STATUSES, "ready"):
         try:
-            source = await artifacts.get_source(db, user_id, row.source, row.result_id)
+            source = await artifacts.get_source(db, row.user_id, row.source, row.result_id)
         except artifacts.ExportError:
             item.status, item.reason = "unavailable", exports.SOURCE_DELETED
         else:

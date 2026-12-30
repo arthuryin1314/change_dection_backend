@@ -60,6 +60,7 @@ def test_vector_task_and_message_follow_result_deletion(inference_env, monkeypat
     from models.classification_results import ClassificationResult
     from models.exports import VectorExport
     from services.exports.artifacts import product
+    from services.identification.vector_export import get_vector_source
     from services.personal_tasks.exports import accept_export_task, record_export_outcome
 
     env = inference_env
@@ -77,22 +78,24 @@ def test_vector_task_and_message_follow_result_deletion(inference_env, monkeypat
                 grid_policy_version="1", status="SUCCEEDED", lease_owner="test",
                 started_at=now, heartbeat_at=now, completed_at=now,
             ))
+            source = await get_vector_source(db, env.user.id, result_id)
+            assert source is not None
             old_id = await accept_export_task(db, user_id=env.user.id, now=now)
             queued_id = await accept_export_task(db, user_id=env.user.id, now=now)
             ready_id = await accept_export_task(db, user_id=env.user.id, now=now)
             old = VectorExport(
                 task_id=old_id, user_id=env.user.id, source="identification", result_id=result_id, format="gpkg",
                 status="failed", reason="矢量文件生成失败，请重新生成。", created_at=now, updated_at=now,
-                source_key="0" * 64,
+                source_key=source.fingerprint,
             )
             queued = VectorExport(
                 task_id=queued_id, user_id=env.user.id, source="identification", result_id=result_id, format="shp",
-                status="queued", created_at=now, updated_at=now, source_key="0" * 64,
+                status="queued", created_at=now, updated_at=now, source_key=source.fingerprint,
             )
             ready = VectorExport(
                 task_id=ready_id, user_id=env.user.id, source="identification", result_id=result_id, format="gpkg",
                 status="ready", source_name="真实影像", created_at=now, updated_at=now,
-                expires_at=now + timedelta(hours=24), size_bytes=4096, source_key="0" * 64,
+                expires_at=now + timedelta(hours=24), size_bytes=4096, source_key=source.fingerprint,
             )
             db.add_all([old, queued, ready])
             await db.flush()

@@ -8,10 +8,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.db_config import get_db
 from router.accounts.responses import account_error_response, user_profile
-from router.exports.browser import set_browser_session
 from schemas.accounts.users import UserLoginRequest
 from services.accounts import credentials
 from services.accounts.errors import AccountError
+from utils.security.browser_session import rotate_browser_session
 from utils.web.response import success_response
 
 
@@ -45,5 +45,5 @@ async def login_user(
         'token': token,
         'userInfo': user_profile(user),
     })
-    set_browser_session(response, request.url.scheme == "https")
+    rotate_browser_session(response, secure=request.url.scheme == "https")
     return response

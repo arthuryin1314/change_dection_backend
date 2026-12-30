@@ -9,6 +9,7 @@ from rasterio.transform import from_origin
 from tests.support.binary_change import BinaryContainers, consumer, pair, register_binary, submit
 from tests.support.inference import switch_owner
 from tests.support.postgres import POSTGRES_MARKS
+from tests.support.vector_exports import process_export, vector_request
 
 
 pytestmark = POSTGRES_MARKS
@@ -134,10 +135,14 @@ def test_unified_history_paginates_across_modes_and_keeps_legacy_detail(inferenc
     assert missing["valid_area_m2"] == pytest.approx(610_000, abs=0.1)
     assert missing["changed_area_m2"] == pytest.approx(610_000, abs=0.1)
     assert missing["change_ratio"] == 1.0
-    for suffix in ("preview", "raster", "vector?format=gpkg", "report.pdf"):
+    for suffix in ("preview", "raster", "report.pdf"):
         response = env.client.get(f"{binary_url}/result/{suffix}")
         assert response.status_code == 409, response.text
         assert response.json()["data"]["raster_status"] == "missing"
+    assert env.client.get(f"{binary_url}/result/vector?format=gpkg").status_code == 410
+    vector = process_export(env, vector_request("binary_change", binary))
+    assert vector["status"] == "failed"
+    assert vector["reason"] == "缺少原始结果栅格，无法导出矢量。"
 
     raster.write_bytes(raster_bytes)
     with env.connection.cursor() as cursor:

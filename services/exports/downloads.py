@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.users import User
 from services.exports import artifacts, requests
+from services.resource.heavy_tasks import heavy_tasks
 from utils.content_hash import FileIdentity, resolve_stable_content_sha256
 
 
@@ -21,7 +22,7 @@ class DownloadGrant:
     export_id: int
     user_id: int
     token_version: int
-    browser_session: str
+    browser_session: str | None
     claim: str
     expires_at: float
     identity: FileIdentity
@@ -48,7 +49,7 @@ def prune_grants() -> None:
 
 
 async def issue(
-    db: AsyncSession, user: User, export_id: int, browser_session: str, claim: str,
+    db: AsyncSession, user: User, export_id: int, browser_session: str | None, claim: str,
 ) -> str:
     user_id, token_version = user.id, user.token_version
     file = await _ready_file(db, user_id, export_id)
@@ -57,7 +58,8 @@ async def issue(
     # Hash incrementally outside the database transaction. A same-size modification
     # cannot receive a grant, even if the file's displayed timestamp is unchanged.
     try:
-        digest, identity = await asyncio.to_thread(resolve_stable_content_sha256, file.path)
+        async with heavy_tasks.slot("disk", user_id) as slot:
+            digest, identity = await slot.run_sync(resolve_stable_content_sha256, file.path)
     except OSError as exc:
         raise artifacts.ExportError(409, artifacts.MISSING_PRODUCT) from exc
 
