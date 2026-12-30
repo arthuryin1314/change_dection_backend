@@ -1,0 +1,887 @@
+{
+  "frontendRevision": "a08e170152a64c68a53f6d4503519c54d1b2f5e3",
+  "backendRevision": "cfa7155a97de1dd95c90e24b106862d04a7d6ae6",
+  "runId": "7ed9b8fc14c04a9da36685d633bab847",
+  "chromeVersion": "159.0.8154.113",
+  "actualAuthentication": true,
+  "actualMapService": true,
+  "frontendIndexSha256": "b633d4d9283a9c79f9ec0ded7ef8f183c472c8f61b9583418f5cc1f9219cf086",
+  "cases": {
+    "pause": {
+      "elapsedMs": 4420,
+      "file": "acceptance.tif",
+      "started": {
+        "uploadId": "f5e315d8c3af43cb928cab0551022424",
+        "uploadedChunks": [
+          0,
+          1,
+          2
+        ],
+        "totalChunks": 6,
+        "uploadedBytes": 31457280,
+        "fileSize": 52693812,
+        "expiresAt": "2026-12-31T09:18:24.006157Z",
+        "status": "uploading",
+        "purpose": "create",
+        "targetImageId": null,
+        "resultImageId": null,
+        "resultContentVersion": null
+      },
+      "startedUI": {
+        "text": "已传 31.46 MB / 52.69 MB",
+        "exact": "31,457,280 B / 52,693,812 B",
+        "percentage": 59,
+        "expiresAt": "2026-12-31T09:18:24.006157Z"
+      },
+      "replay": {
+        "uploadId": "f5e315d8c3af43cb928cab0551022424",
+        "uploadedChunks": [
+          0,
+          1,
+          2
+        ],
+        "totalChunks": 6,
+        "uploadedBytes": 31457280,
+        "fileSize": 52693812,
+        "expiresAt": "2026-12-31T09:18:24.370131Z",
+        "status": "uploading",
+        "purpose": "create",
+        "targetImageId": null,
+        "resultImageId": null,
+        "resultContentVersion": null
+      },
+      "paused": {
+        "uploadId": "f5e315d8c3af43cb928cab0551022424",
+        "uploadedChunks": [
+          0,
+          1,
+          2
+        ],
+        "totalChunks": 6,
+        "uploadedBytes": 31457280,
+        "fileSize": 52693812,
+        "expiresAt": "2026-12-31T09:18:24.370131Z",
+        "status": "paused",
+        "purpose": "create",
+        "targetImageId": null,
+        "resultImageId": null,
+        "resultContentVersion": null
+      },
+      "browserPause": {
+        "text": "已传 31.46 MB / 52.69 MB",
+        "exact": "31,457,280 B / 52,693,812 B",
+        "percentage": 59,
+        "expiresAt": "2026-12-31T09:18:24.370131Z"
+      },
+      "complete": {
+        "uploadId": "f5e315d8c3af43cb928cab0551022424",
+        "uploadedChunks": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "totalChunks": 6,
+        "uploadedBytes": 52693812,
+        "fileSize": 52693812,
+        "expiresAt": "2026-12-31T09:18:26.345919Z",
+        "status": "awaiting_confirmation",
+        "purpose": "create",
+        "targetImageId": null,
+        "resultImageId": null,
+        "resultContentVersion": null
+      },
+      "confirmedUI": {
+        "text": "已传 52.69 MB / 52.69 MB",
+        "exact": "52,693,812 B / 52,693,812 B",
+        "percentage": 100,
+        "expiresAt": "2026-12-31T09:18:26.345919Z"
+      },
+      "resumedTraffic": {
+        "distinctMissingParts": [
+          3,
+          4,
+          5
+        ],
+        "actualRequests": [
+          5,
+          3,
+          4
+        ],
+        "multipartBytes": 21237111,
+        "filePayloadBytes": 21236532
+      },
+      "result": {
+        "result": {
+          "uploadId": "f5e315d8c3af43cb928cab0551022424",
+          "uploadedChunks": [],
+          "totalChunks": 6,
+          "uploadedBytes": 52693812,
+          "fileSize": 52693812,
+          "expiresAt": null,
+          "status": "saved",
+          "purpose": "create",
+          "targetImageId": null,
+          "resultImageId": 5,
+          "resultContentVersion": "37738825e3ba4f7ca85dffd7e0d6aa25",
+          "resultState": "current"
+        },
+        "size": 52693812,
+        "sha256": "5c345b12dbe7ffb036c7a1c0a0777446df6cb7b09d984f2b64cc647ca609d23a",
+        "mapLayerPublished": true
+      }
+    },
+    "offline": {
+      "elapsedMs": 2465,
+      "file": "acceptance.tif",
+      "started": {
+        "uploadId": "f879972a06f248608965ba4882decef9",
+        "uploadedChunks": [
+          0,
+          1,
+          2
+        ],
+        "totalChunks": 6,
+        "uploadedBytes": 31457280,
+        "fileSize": 52693812,
+        "expiresAt": "2026-12-31T09:18:28.392672Z",
+        "status": "uploading",
+        "purpose": "create",
+        "targetImageId": null,
+        "resultImageId": null,
+        "resultContentVersion": null
+      },
+      "startedUI": {
+        "text": "已传 31.46 MB / 52.69 MB",
+        "exact": "31,457,280 B / 52,693,812 B",
+        "percentage": 59,
+        "expiresAt": "2026-12-31T09:18:28.392672Z"
+      },
+      "disconnected": {
+        "navigatorOnline": false,
+        "confirmed": [
+          0,
+          1,
+          2
+        ]
+      },
+      "complete": {
+        "uploadId": "f879972a06f248608965ba4882decef9",
+        "uploadedChunks": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "totalChunks": 6,
+        "uploadedBytes": 52693812,
+        "fileSize": 52693812,
+        "expiresAt": "2026-12-31T09:18:29.265241Z",
+        "status": "awaiting_confirmation",
+        "purpose": "create",
+        "targetImageId": null,
+        "resultImageId": null,
+        "resultContentVersion": null
+      },
+      "confirmedUI": {
+        "text": "已传 52.69 MB / 52.69 MB",
+        "exact": "52,693,812 B / 52,693,812 B",
+        "percentage": 100,
+        "expiresAt": "2026-12-31T09:18:29.265241Z"
+      },
+      "resumedTraffic": {
+        "distinctMissingParts": [
+          3,
+          4,
+          5
+        ],
+        "actualRequests": [
+          5,
+          3,
+          4
+        ],
+        "multipartBytes": 21237111,
+        "filePayloadBytes": 21236532
+      },
+      "result": {
+        "result": {
+          "uploadId": "f879972a06f248608965ba4882decef9",
+          "uploadedChunks": [],
+          "totalChunks": 6,
+          "uploadedBytes": 52693812,
+          "fileSize": 52693812,
+          "expiresAt": null,
+          "status": "saved",
+          "purpose": "create",
+          "targetImageId": null,
+          "resultImageId": 6,
+          "resultContentVersion": "53827db12007414fa50c2da58289facd",
+          "resultState": "current"
+        },
+        "size": 52693812,
+        "sha256": "5c345b12dbe7ffb036c7a1c0a0777446df6cb7b09d984f2b64cc647ca609d23a",
+        "mapLayerPublished": true
+      }
+    },
+    "cancel": {
+      "elapsedMs": 7476,
+      "started": {
+        "uploadId": "3c64dab0f74f43c98dca8b88d8f36ade",
+        "uploadedChunks": [
+          0,
+          1,
+          2
+        ],
+        "totalChunks": 6,
+        "uploadedBytes": 31457280,
+        "fileSize": 52693812,
+        "expiresAt": "2026-12-31T09:18:30.822579Z",
+        "status": "uploading",
+        "purpose": "create",
+        "targetImageId": null,
+        "resultImageId": null,
+        "resultContentVersion": null
+      },
+      "startedUI": {
+        "text": "已传 31.46 MB / 52.69 MB",
+        "exact": "31,457,280 B / 52,693,812 B",
+        "percentage": 59,
+        "expiresAt": "2026-12-31T09:18:30.822579Z"
+      },
+      "secondInitial": {
+        "text": "已传 31.46 MB / 52.69 MB",
+        "exact": "31,457,280 B / 52,693,812 B",
+        "percentage": 59,
+        "expiresAt": "2026-12-31T09:18:30.822579Z"
+      },
+      "firstPaused": {
+        "text": "已传 31.46 MB / 52.69 MB",
+        "exact": "31,457,280 B / 52,693,812 B",
+        "percentage": 59,
+        "expiresAt": "2026-12-31T09:18:30.822579Z"
+      },
+      "secondPaused": {
+        "text": "已传 31.46 MB / 52.69 MB",
+        "exact": "31,457,280 B / 52,693,812 B",
+        "percentage": 59,
+        "expiresAt": "2026-12-31T09:18:30.822579Z"
+      },
+      "paused": {
+        "uploadId": "3c64dab0f74f43c98dca8b88d8f36ade",
+        "uploadedChunks": [
+          0,
+          1,
+          2
+        ],
+        "totalChunks": 6,
+        "uploadedBytes": 31457280,
+        "fileSize": 52693812,
+        "expiresAt": "2026-12-31T09:18:30.822579Z",
+        "status": "paused",
+        "purpose": "create",
+        "targetImageId": null,
+        "resultImageId": null,
+        "resultContentVersion": null
+      },
+      "confirmedFromSecondTab": {
+        "uploadId": "3c64dab0f74f43c98dca8b88d8f36ade",
+        "uploadedChunks": [],
+        "totalChunks": 6,
+        "uploadedBytes": 0,
+        "fileSize": 52693812,
+        "expiresAt": null,
+        "status": "cancelled",
+        "purpose": "create",
+        "targetImageId": null,
+        "resultImageId": null,
+        "resultContentVersion": null
+      },
+      "cancelledReceipt": {
+        "uploadId": "3c64dab0f74f43c98dca8b88d8f36ade",
+        "uploadedChunks": [],
+        "totalChunks": 6,
+        "uploadedBytes": 0,
+        "fileSize": 52693812,
+        "expiresAt": null,
+        "status": "cancelled",
+        "purpose": "create",
+        "targetImageId": null,
+        "resultImageId": null,
+        "resultContentVersion": null
+      },
+      "pausedFiles": {
+        "files": 5,
+        "fragments": 3
+      },
+      "capturedBefore": {
+        "files": 4,
+        "fragments": 3
+      },
+      "capturedAfter": {
+        "files": 0,
+        "fragments": 0
+      },
+      "currentInbox": {
+        "before": 0,
+        "after": 0
+      },
+      "unrelated": {
+        "receipt": {
+          "uploadId": "5abe759c7fa647c6bce1484132837a26",
+          "uploadedChunks": [
+            0
+          ],
+          "totalChunks": 6,
+          "uploadedBytes": 10485760,
+          "fileSize": 52693812,
+          "expiresAt": "2026-12-31T09:18:31.799200Z",
+          "status": "uploading",
+          "purpose": "create",
+          "targetImageId": null,
+          "resultImageId": null,
+          "resultContentVersion": null
+        },
+        "before": {
+          "files": 2,
+          "fragments": 1
+        },
+        "after": {
+          "files": 2,
+          "fragments": 1
+        }
+      },
+      "video": {
+        "file": "B7 cancel.webm",
+        "frames": 19,
+        "bytes": 77870,
+        "sha256": "7cab808e5c1efa6f9f6611bb3e3a7f3d40d2e583c4a732dba6813748a06b1ad8"
+      }
+    },
+    "expiry": {
+      "elapsedMs": 2796,
+      "expired": {
+        "uploadId": "a70ac5d419ae46b9992faad4f6f3b5f3",
+        "uploadedChunks": [],
+        "totalChunks": 6,
+        "uploadedBytes": 0,
+        "fileSize": 52693812,
+        "expiresAt": null,
+        "status": "expired",
+        "purpose": "create",
+        "targetImageId": null,
+        "resultImageId": null,
+        "resultContentVersion": null
+      },
+      "keptName": "B7 expiry",
+      "keptCaptureDate": "2025-06-01",
+      "newId": "62b92d293d684685b96a6a0b299b875c",
+      "freshParts": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "answer": {
+        "result": {
+          "uploadId": "62b92d293d684685b96a6a0b299b875c",
+          "uploadedChunks": [],
+          "totalChunks": 6,
+          "uploadedBytes": 52693812,
+          "fileSize": 52693812,
+          "expiresAt": null,
+          "status": "saved",
+          "purpose": "create",
+          "targetImageId": null,
+          "resultImageId": 7,
+          "resultContentVersion": "d7d6a888f67d4ba09c836d96148fd15b",
+          "resultState": "current"
+        },
+        "size": 52693812,
+        "sha256": "65be6bea3b3cae7e904bcbc0841c1267a5b6ee5254b6fec23ec007cecf29ac4c",
+        "mapLayerPublished": true
+      }
+    },
+    "identity": {
+      "elapsedMs": 4653,
+      "originalId": "80b5fa27e7ff4a8ba5091e5866d8a29a",
+      "sameNameAndSize": true,
+      "sourceBindingConflicts": [
+        409,
+        409
+      ],
+      "foreignStatus": [
+        404,
+        404,
+        404,
+        404
+      ],
+      "independentSameNumber": "uploading",
+      "result": {
+        "result": {
+          "uploadId": "80b5fa27e7ff4a8ba5091e5866d8a29a",
+          "uploadedChunks": [],
+          "totalChunks": 6,
+          "uploadedBytes": 52693812,
+          "fileSize": 52693812,
+          "expiresAt": null,
+          "status": "saved",
+          "purpose": "create",
+          "targetImageId": null,
+          "resultImageId": 8,
+          "resultContentVersion": "469dc76b815c45cfbe583edf5d6993fe",
+          "resultState": "current"
+        },
+        "size": 52693812,
+        "sha256": "5c345b12dbe7ffb036c7a1c0a0777446df6cb7b09d984f2b64cc647ca609d23a",
+        "mapLayerPublished": true
+      },
+      "resumedTraffic": {
+        "distinctMissingParts": [
+          3,
+          4,
+          5
+        ],
+        "actualRequests": [
+          3,
+          4,
+          5
+        ],
+        "multipartBytes": 21237111,
+        "filePayloadBytes": 21236532
+      }
+    },
+    "inFlight": {
+      "elapsedMs": 1980,
+      "before": {
+        "files": 4,
+        "fragments": 3
+      },
+      "during": {
+        "files": 4,
+        "fragments": 3
+      },
+      "after": {
+        "files": 0,
+        "fragments": 0
+      },
+      "confirmedWithWriter": {
+        "uploadId": "2e254c1e375f407cb2a69764c75a5716",
+        "uploadedChunks": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "totalChunks": 6,
+        "uploadedBytes": 41943040,
+        "fileSize": 52693812,
+        "expiresAt": "2026-12-31T09:18:46.525528Z",
+        "status": "uploading",
+        "purpose": "create",
+        "targetImageId": null,
+        "resultImageId": null,
+        "resultContentVersion": null
+      },
+      "cancelled": {
+        "uploadId": "2e254c1e375f407cb2a69764c75a5716",
+        "uploadedChunks": [],
+        "totalChunks": 6,
+        "uploadedBytes": 0,
+        "fileSize": 52693812,
+        "expiresAt": null,
+        "status": "cancelled",
+        "purpose": "create",
+        "targetImageId": null,
+        "resultImageId": null,
+        "resultContentVersion": null
+      }
+    },
+    "handoff": {
+      "elapsedMs": 2780,
+      "ready": {
+        "uploadId": "3f792790f2204961ab692e54cf656d76",
+        "uploadedChunks": [
+          0,
+          1
+        ],
+        "totalChunks": 2,
+        "uploadedBytes": 15939444,
+        "fileSize": 15939444,
+        "expiresAt": "2026-12-31T09:18:47.599384Z",
+        "status": "awaiting_confirmation",
+        "purpose": "create",
+        "targetImageId": null,
+        "resultImageId": null,
+        "resultContentVersion": null
+      },
+      "claimed": {
+        "uploadId": "3f792790f2204961ab692e54cf656d76",
+        "uploadedChunks": [
+          0,
+          1
+        ],
+        "totalChunks": 2,
+        "uploadedBytes": 15939444,
+        "fileSize": 15939444,
+        "expiresAt": "2026-12-31T09:18:47.599384Z",
+        "status": "processing",
+        "purpose": "create",
+        "targetImageId": null,
+        "resultImageId": null,
+        "resultContentVersion": null
+      },
+      "cancellation": {
+        "uploadId": "3f792790f2204961ab692e54cf656d76",
+        "uploadedChunks": [
+          0,
+          1
+        ],
+        "totalChunks": 2,
+        "uploadedBytes": 15939444,
+        "fileSize": 15939444,
+        "expiresAt": "2026-12-31T09:18:47.599384Z",
+        "status": "processing",
+        "purpose": "create",
+        "targetImageId": null,
+        "resultImageId": null,
+        "resultContentVersion": null
+      },
+      "result": {
+        "result": {
+          "uploadId": "3f792790f2204961ab692e54cf656d76",
+          "uploadedChunks": [],
+          "totalChunks": 2,
+          "uploadedBytes": 15939444,
+          "fileSize": 15939444,
+          "expiresAt": null,
+          "status": "saved",
+          "purpose": "create",
+          "targetImageId": null,
+          "resultImageId": 9,
+          "resultContentVersion": "6a07bc9d66574d63b79b8addb5a44d62",
+          "resultState": "current"
+        },
+        "size": 15939444,
+        "sha256": "3caf7acb3e5be4cc83c2fd9fc72dbed33e9e6acb948a83771c715ec3907c728a",
+        "mapLayerPublished": true
+      },
+      "priorResult": {
+        "uploadId": "3f792790f2204961ab692e54cf656d76",
+        "uploadedChunks": [],
+        "totalChunks": 2,
+        "uploadedBytes": 15939444,
+        "fileSize": 15939444,
+        "expiresAt": null,
+        "status": "saved",
+        "purpose": "create",
+        "targetImageId": null,
+        "resultImageId": 9,
+        "resultContentVersion": "6a07bc9d66574d63b79b8addb5a44d62",
+        "resultState": "current"
+      }
+    },
+    "lostReply": {
+      "elapsedMs": 1588,
+      "upstreamStatus": 200,
+      "result": {
+        "result": {
+          "uploadId": "40eb22b1f01c45d99cca020dd9a9c3ad",
+          "uploadedChunks": [],
+          "totalChunks": 2,
+          "uploadedBytes": 15939444,
+          "fileSize": 15939444,
+          "expiresAt": null,
+          "status": "saved",
+          "purpose": "create",
+          "targetImageId": null,
+          "resultImageId": 10,
+          "resultContentVersion": "97d433cbed4e412a9a0bea521dec140f",
+          "resultState": "current"
+        },
+        "size": 15939444,
+        "sha256": "3caf7acb3e5be4cc83c2fd9fc72dbed33e9e6acb948a83771c715ec3907c728a",
+        "mapLayerPublished": true
+      },
+      "verifiedReceipt": {
+        "uploadId": "40eb22b1f01c45d99cca020dd9a9c3ad",
+        "uploadedChunks": [],
+        "totalChunks": 2,
+        "uploadedBytes": 15939444,
+        "fileSize": 15939444,
+        "expiresAt": null,
+        "status": "saved",
+        "purpose": "create",
+        "targetImageId": null,
+        "resultImageId": 10,
+        "resultContentVersion": "97d433cbed4e412a9a0bea521dec140f",
+        "resultState": "current"
+      },
+      "browserSaveRequests": 1
+    },
+    "lostCancelReply": {
+      "elapsedMs": 4125,
+      "serverAccepted": {
+        "uploadId": "98b2c5b3ba284b4b93c06c57f61141fd",
+        "uploadedChunks": [],
+        "totalChunks": 6,
+        "uploadedBytes": 0,
+        "fileSize": 52693812,
+        "expiresAt": null,
+        "status": "cancelled",
+        "purpose": "create",
+        "targetImageId": null,
+        "resultImageId": null,
+        "resultContentVersion": null
+      },
+      "checkedSameUpload": {
+        "uploadId": "98b2c5b3ba284b4b93c06c57f61141fd",
+        "uploadedChunks": [],
+        "totalChunks": 6,
+        "uploadedBytes": 0,
+        "fileSize": 52693812,
+        "expiresAt": null,
+        "status": "cancelled",
+        "purpose": "create",
+        "targetImageId": null,
+        "resultImageId": null,
+        "resultContentVersion": null
+      },
+      "recoveryQueries": 1,
+      "browserReportedUnknownBeforeQuery": true
+    },
+    "replace": {
+      "elapsedMs": 8501,
+      "cancelledNewUploadId": "7bd6c92a291143fbba6030be8ec5cff1",
+      "sameOriginalBytes": true,
+      "replacementTarget": 1,
+      "replacementAfterOtherCancel": {
+        "uploadId": "3c76de2d88674df4aa8f7563b3bba168",
+        "uploadedChunks": [
+          0,
+          1,
+          2
+        ],
+        "totalChunks": 6,
+        "uploadedBytes": 31457280,
+        "fileSize": 52693812,
+        "expiresAt": "2026-12-31T09:18:58.741248Z",
+        "status": "uploading",
+        "purpose": "replace",
+        "targetImageId": 1,
+        "resultImageId": null,
+        "resultContentVersion": null
+      },
+      "result": {
+        "result": {
+          "uploadId": "3c76de2d88674df4aa8f7563b3bba168",
+          "uploadedChunks": [],
+          "totalChunks": 6,
+          "uploadedBytes": 52693812,
+          "fileSize": 52693812,
+          "expiresAt": null,
+          "status": "saved",
+          "purpose": "replace",
+          "targetImageId": 1,
+          "resultImageId": 1,
+          "resultContentVersion": "4bae8172d39740a2aa72a70d72930b44",
+          "resultState": "current"
+        },
+        "size": 52693812,
+        "sha256": "5c345b12dbe7ffb036c7a1c0a0777446df6cb7b09d984f2b64cc647ca609d23a",
+        "mapLayerPublished": true
+      }
+    }
+  },
+  "buildManifest": {
+    "favicon.ico": "db74ab0b78338c1f778f8398c45f4103c99aea0e845a3118a7750b4eeafd3445",
+    "index.html": "b633d4d9283a9c79f9ec0ded7ef8f183c472c8f61b9583418f5cc1f9219cf086",
+    "weixing.png": "5cfdcb29565666f52ee5cb0cd8c3d4938ac62b87ae345832aaaa7fac2955732d",
+    "assets/AreaUnitSelect-BSkBFUhz.css": "c052e3c30fc7f8be0dbd432155db840c1c8d51b1bdb0ac2746e767919b0dce2e",
+    "assets/AreaUnitSelect-gljV9Ev-.js": "7805859a4c1aa0ed779a89ba81c531589289ad02e0d9fec50722a1978acb1b8e",
+    "assets/BinaryChangeResultDetail-CP7mTWNG.css": "ef3d1a3ad28ddc132b9d144487d7eef35b8ed643699bac27be67212210d30fd9",
+    "assets/BinaryChangeResultDetail-D_3yvHek.js": "2e4fda922e3d1be2eb8d5455275539c72cc82184cea9ed9b667a96cab22a8430",
+    "assets/ChangeReportPreview-Dz9PK84K.css": "5b619b7a765638689dde68d4f083de30622373aacd4724a7546e57d69c9cccab",
+    "assets/ChangeReportPreview-h1N_h3_F.js": "349d2f1ea4f7ae212a387489b995ff21e70d2e41224f38bdb0de429b62745261",
+    "assets/ChangeResultVisualization-BtXLxZ2n.js": "07a366cc8cc7ecd2311fdb5ad075f2e1cedb3415243848bbe26930e7ee4aca3f",
+    "assets/ChangeResultVisualization-fMFXtjOg.css": "f8a3d0e4c782d204796afa46625cc3c1f4d101c84faf2d7f5059d19154f0f756",
+    "assets/classificationColors-gXN9c__F.js": "e355f3ef49642d2c4aeb7ce0914f46be2bdfd9299a0c10f63cc49c7e291b7e4c",
+    "assets/classificationRender-C0ATROaR.js": "ccf003ca9c47c7b4e31fe07db4c27849f006cf4b41ab52ebe48dfaa352066e71",
+    "assets/deflate-B-vEF2b7.js": "bee2bef89537af37b93a0f5a3bc8449eac304bea443fea519cfe763129d1b040",
+    "assets/geotiff-CBXsEuT0.js": "9131031b966777741b1aa48e234dabfcd55552809fd594416f3048ad01a10851",
+    "assets/identificationArtifacts-BGaxrjyd.css": "cdd2630089c0815689a7c8c87a7bbe5ed8b01fa29d94f7f075bdce1581c75492",
+    "assets/identificationArtifacts-C1T1DCgB.js": "660a2f6400873209537083387909f80f9f3c667bf07ef0d8aae3dbc44c5dfe5b",
+    "assets/ImageSelectionTable-BsL2Z0j6.js": "be33b931e57c6c259a80a8da96d083adee3a93e96c8f65eae23611a44aa740a5",
+    "assets/ImageSelectionTable-NLwlKykW.css": "822a70ef1956a08d960d4015f291296f0ed41eae86d16316b04d32b4581e459b",
+    "assets/index-2jZ-W4ha.js": "1b92800be211364f065848d2c3edfcb6a0399722c466b3e6729d92f151f526a2",
+    "assets/index-BcluZUYg.js": "52e9a849d677cac965d5cb4e52cccdc55d6c1eac4401b96e8d8a7e61a41996f6",
+    "assets/index-BDMHsE-S.css": "87c497e4bad35aa73c7907340ac6bf33aeb36e3f07b59ee6e8a80690dad0fe32",
+    "assets/index-BLfuFSNW.js": "911960fcf8c93b50f48a026b71cd7c3c1c0a14e4a1a31f380e5e5df8dfe7b6e1",
+    "assets/index-BNqE9mCz.css": "48b06092afee02b6be7cfbd0f1f1afb9d4c12e3966532ca15f88331d0b30973e",
+    "assets/index-BOdQiFRL.js": "6b5bfd1c74a230a3733fc1ff07e954027e50637b7bd749e52ea62f17b7b8deda",
+    "assets/index-CFNO-O5g.css": "11995294ac854d51d2ff23182fab0b117b79de04099b8205e06c0067997f522b",
+    "assets/index-Ch3gUoQW.css": "72a4c720d041769a6ab0f39e03e5a435eba021d71023fbb7f7aab3a49a7dd07b",
+    "assets/index-CVH6HXBQ.js": "2d22970e9d4e0dc30eb751692f732d2098d995da6cad6da58f8ba58b62f239f7",
+    "assets/index-C_-Xu-bi.js": "c13176b09af0f25388fb43c96a90aaf2cb23674f3ee24441df3f8bb88547cf82",
+    "assets/index-D5IDDqxw.js": "ba4cfef109c5653553f7173f06ce7b95edf2a202d9120297678116269112c148",
+    "assets/index-D6WTteC-.css": "2f0de57505b101f8c0640e4ed6629367f07eaa73d2ff0c48d10b4349906cd125",
+    "assets/index-DB4z8jkq.css": "c6dcc22c0859ef82cef775dba499ad7709ccbd645bb472c67a5be50250b6e958",
+    "assets/index-DhEwnA9f.js": "5fcb5b1718cd6db71e591079200090340ce076825b692d9ec4ad6cc51bae3ddf",
+    "assets/index-DhYFcUaL.js": "2f47904f1e9ef8caba941a71cbdb8e8bd213cc512db4878a297a4b89a000b344",
+    "assets/index-DJIvz48X.js": "da3aeaf9f7f1822ab1b2a501f6aaf366fc09fb4021716a6f34a70ec65142c52b",
+    "assets/index-DjoCRg3n.css": "a977c3cb8861aa8dd8fa97159b6ef00d39bcddd44ae10b085cc682c0b3052d3d",
+    "assets/index-DkdppoCF.css": "337d331ece169422e46d3462f9abb504238b4a8d94ca1b1f2f7d324fe197ff39",
+    "assets/index-DNoD3d7S.js": "e5ec6c0ac5d926b829cd7a7b974040e8519a314120a8386a6116ed26c459d7fe",
+    "assets/index-DPY8HamM.js": "f06793971b756dd81b4c7f6b77c57da6b7ac3fc873f3138c31da18013e07f964",
+    "assets/index-Drrdhq55.css": "d516a5864b02ef54627f0b5849d139fc3da3e822de9d9c518b1bb90837d25015",
+    "assets/index-D_M-OWby.js": "fe49234565a1a48a9af9520ae2787c0014d49b2d57f2c687d8d4ed0beef00a4e",
+    "assets/index-FQRPjqu3.css": "07f23e828df02d79239fc27ea31d6bf6796331d49b89ba4e876ca33ee0e788c0",
+    "assets/index-N_Y8QoOA.js": "4cc9e9f8999a113f2779a869e53700680d5f9ef8a5accfc29dbbd9b13b0ce779",
+    "assets/index-Osri5bxa.css": "ac9f0d2358afb7115aa77b58cd627e02ca6b2afd256f0e70e69ff78b5b0cb989",
+    "assets/index-vIJZb2ll.css": "f800194a802c5fa2cddf5c732c99e0fe7399ae1d306a99b97beecdaa0b41c323",
+    "assets/index-wIAMZlGd.js": "d73ca079d2d3a6325ae0c11a5f4756a5b4f00294e2a3740977a255017e7e666f",
+    "assets/index-XYUoguvS.css": "b9c1383cec43f9c1793ea60e4f67d6b0ebd4673abca94ba2e9bbcb5839873348",
+    "assets/jpeg-BInQECqS.js": "96b57639dc94147b4f5f18f562a1564aa23f3f64ae1c91e4c92c91123c552444",
+    "assets/lerc-T_tRuMZb.js": "340a486ba050a12fbc741b51f7a8666f54005e6fee2b932487e97b2d78423d2b",
+    "assets/lzw-Dg7rrO0s.js": "463eed3dd286fd97c9dac33ee47c90118250873cf3a45071de9818de3404a14e",
+    "assets/ModelInputRequirements-CqaJi7uB.css": "95c5bca192fc8b1b6946cc4a88107ea9f9b6c6656eedf04b5de1a0f8fee081e0",
+    "assets/ModelInputRequirements-D24osxwu.js": "2b4eda8f552d1a56acfb462e8ceb500558ab32d7f47d35e5306ab893ab48c73e",
+    "assets/packbits-XSJB0rnw.js": "596a685750db36766e9ea846fdf1a59850216c39974ace1a0de546811e86d03c",
+    "assets/pako.esm-Cram60i4.js": "6e747ee8172cfffe92f375a1129301b0577fa0000f17e85bc0c4439a88024c94",
+    "assets/phonePrefill-BEslIqcE.js": "f35ff3495a3fd8280a095bf2395514ce8256db97da1dc5976160faf112f60555",
+    "assets/raw-CuitaYHd.js": "ca3bc581a722b9144d84eed40be5579348b3f694ed241004f056ca3c0651c2af",
+    "assets/useClassificationDisplay-DBQuO1YP.css": "67d1ebb937135be42287e90ab6c885f08556fb67d43aeb8f9c576112d0e95588",
+    "assets/useClassificationDisplay-S8ZBcXX-.js": "81e09926bccace0b60d3cac9045b3bebd1a4fee28d65193fe1c4b9f929444d10",
+    "assets/useHistoryImagePreview-4sP77zJI.css": "e858c9791f61f4224a109a8c66a402d896e7b90eb863e8ca3e16402b732359e9",
+    "assets/useHistoryImagePreview-CJuWmWhz.js": "26e0a2182216335908f60ffb5209733446a7863011cedc5c7268825f27275797",
+    "assets/useOriginalTask-CIavhsSh.css": "b49ee871778fcd096a2da163bb3cad9d64c0c0c05c46957b6b7a19186a529a20",
+    "assets/useOriginalTask-D9iFJ8UF.js": "9347fb5e166d1069f5ca8967436cfec54ae8e7188f61949314d21e611d84012f",
+    "assets/vectorExport-fVA1QQiI.css": "a65eeb8346dabf6ef575d057f6542ec1e2c6703e1d55f5ead78433e0e71eecbc",
+    "assets/vectorExport-QSnKRA8c.js": "e78c0491b4a6fc3203e072479ed9fc35fc1543677d0d4d1e0504ad51f7b9ae81",
+    "assets/webimage-CzgxN-lV.js": "9470ec2bb88ea34a4862dcb4691497c88f41e6b0d371f5f093bfc6d38b6e10c8",
+    "assets/zstd-BJh5gzh5.js": "0d3f2f10cc57f2a3f4072a2d389669abaa445e4149bd713eb411c94f9b7a7e3a",
+    "assets/地球图-NSD7IJKe.jpeg": "da7a1ef7b7b5e7d6bc8459c257a32ad9a95cee0e83bf2451b26e0e55a5ec1129",
+    "model-package-examples/lcd-net-1.1.0.zip": "b046f010311e8fab61d933ff4fc29231802d3407e4dcd130a74aae3e512f3077"
+  },
+  "browserControlRequests": [
+    {
+      "tab": "A",
+      "method": "POST",
+      "path": "/api/images/uploads/f5e315d8c3af43cb928cab0551022424/pause",
+      "sentAt": 1798622304411,
+      "status": 200,
+      "trace": "7ed9b8fc14c04a9da36685d633bab847/u001/upload/1/14",
+      "responseAt": 1798622304431
+    },
+    {
+      "tab": "A",
+      "method": "POST",
+      "path": "/api/images/uploads/f5e315d8c3af43cb928cab0551022424/resume",
+      "sentAt": 1798622305918,
+      "status": 200,
+      "trace": "7ed9b8fc14c04a9da36685d633bab847/u001/upload/1/22",
+      "responseAt": 1798622305940
+    },
+    {
+      "tab": "B",
+      "method": "POST",
+      "path": "/api/images/uploads/3c64dab0f74f43c98dca8b88d8f36ade/pause",
+      "sentAt": 1798622311832,
+      "status": 200,
+      "trace": "7ed9b8fc14c04a9da36685d633bab847/u001/upload/1/76",
+      "responseAt": 1798622311851
+    },
+    {
+      "tab": "A",
+      "method": "POST",
+      "path": "/api/images/uploads/3c64dab0f74f43c98dca8b88d8f36ade/resume",
+      "sentAt": 1798622313651,
+      "status": 200,
+      "trace": "7ed9b8fc14c04a9da36685d633bab847/u001/upload/1/83",
+      "responseAt": 1798622313682
+    },
+    {
+      "tab": "B",
+      "method": "DELETE",
+      "path": "/api/images/uploads/3c64dab0f74f43c98dca8b88d8f36ade",
+      "sentAt": 1798622315771,
+      "status": 200,
+      "trace": "7ed9b8fc14c04a9da36685d633bab847/u001/upload/1/90",
+      "responseAt": 1798622315786
+    },
+    {
+      "tab": "A",
+      "method": "POST",
+      "path": "/api/images/uploads/a70ac5d419ae46b9992faad4f6f3b5f3/pause",
+      "sentAt": 1798622318648,
+      "status": 200,
+      "trace": "7ed9b8fc14c04a9da36685d633bab847/u001/upload/1/107",
+      "responseAt": 1798622318670
+    },
+    {
+      "tab": "A",
+      "method": "POST",
+      "path": "/api/images/uploads/80b5fa27e7ff4a8ba5091e5866d8a29a/pause",
+      "sentAt": 1798622321535,
+      "status": 200,
+      "trace": "7ed9b8fc14c04a9da36685d633bab847/u001/upload/1/136",
+      "responseAt": 1798622321561
+    },
+    {
+      "tab": "A",
+      "method": "POST",
+      "path": "/api/images/uploads/80b5fa27e7ff4a8ba5091e5866d8a29a/resume",
+      "sentAt": 1798622324101,
+      "status": 200,
+      "trace": "7ed9b8fc14c04a9da36685d633bab847/u001/upload/1/158",
+      "responseAt": 1798622324116
+    },
+    {
+      "tab": "A",
+      "method": "DELETE",
+      "path": "/api/images/uploads/2e254c1e375f407cb2a69764c75a5716",
+      "sentAt": 1798622326502,
+      "status": 200,
+      "trace": "7ed9b8fc14c04a9da36685d633bab847/u001/upload/1/180",
+      "responseAt": 1798622326539
+    },
+    {
+      "tab": "B",
+      "method": "DELETE",
+      "path": "/api/images/uploads/3f792790f2204961ab692e54cf656d76",
+      "sentAt": 1798622328886,
+      "status": 200,
+      "trace": "7ed9b8fc14c04a9da36685d633bab847/u001/upload/1/193",
+      "responseAt": 1798622329014
+    },
+    {
+      "tab": "A",
+      "method": "DELETE",
+      "path": "/api/images/uploads/98b2c5b3ba284b4b93c06c57f61141fd",
+      "sentAt": 1798622332592,
+      "error": "net::ERR_CONNECTION_RESET"
+    },
+    {
+      "tab": "A",
+      "method": "DELETE",
+      "path": "/api/images/uploads/7bd6c92a291143fbba6030be8ec5cff1",
+      "sentAt": 1798622343051,
+      "status": 200,
+      "trace": "7ed9b8fc14c04a9da36685d633bab847/u001/upload/1/257",
+      "responseAt": 1798622343114
+    }
+  ],
+  "observedBrowserRequests": 177,
+  "cleanup": {
+    "databaseAssetsCredentialsRemoved": true,
+    "geoDataRemoved": true,
+    "samplesRemoved": true,
+    "portsFree": true
+  },
+  "localRun": ".local-87/acceptance/run-small-1798622283764248900"
+}
