@@ -22,7 +22,7 @@ from rs_runner import INFERENCE_STARTED_MARKER, PAIRED_INPUT_FAILURES, input_cou
 from rs_runner.alignment import (
     ALIGNMENT_CHECKS, ALIGNMENT_VALIDATION_FAILED, after_validity_on_first_grid, band_validity,
 )
-from schemas.model.manifest import package_path
+from schemas.model.manifest import ModelManifest, package_path
 from utils.gis.classification_storage import RasterGrid, crs_matches_grid
 
 
@@ -239,15 +239,20 @@ class DockerRuntime:
                 '请结合“查看排查信息”中的错误详情定位原因。',
             )
 
-    def validate(self, manifest, image_digest, workspace, name, *, source_path=None, source_paths=None,
-                 cleanup_on_exit=True, on_inference_started: Callable[[], None] | None = None,
-                 on_container_created: Callable[[str], None] | None = None,
-                 on_output_check_started: Callable[[], None] | None = None):
+    def check_resource_policy(self, manifest: ModelManifest) -> None:
         config = self.config
         resources = manifest.resources
         if (resources.cpu_cores > config.max_cpu_cores or resources.memory_mb > config.max_memory_mb
                 or resources.gpu_count > config.max_gpu_count):
             raise RuntimeFailure("RESOURCE_POLICY", "模型申请的资源超出平台上限。请核对 manifest.yml 中 resources 的 cpu_cores、memory_mb 和 gpu_count。")
+
+    def validate(self, manifest, image_digest, workspace, name, *, source_path=None, source_paths=None,
+                 cleanup_on_exit=True, on_inference_started: Callable[[], None] | None = None,
+                 on_container_created: Callable[[str], None] | None = None,
+                 on_output_check_started: Callable[[], None] | None = None):
+        self.check_resource_policy(manifest)
+        config = self.config
+        resources = manifest.resources
         profile = self.prepared_profiles[image_digest]
         input_dir, output_dir, runtime = workspace / "input", workspace / "output", workspace / "runtime"
         for directory in (input_dir, output_dir, runtime):

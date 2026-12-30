@@ -5,9 +5,12 @@ from pathlib import Path
 import pytest
 import psycopg2
 
+from model_worker.config import WorkerConfig
+from model_worker.runtime import DockerRuntime
 from tests.support.model_catalog import upload
 from tests.support.model_package_fixtures import valid_manifest
 from tests.support.postgres import POSTGRES_MARKS, schema_sessions
+from tests.support.worker_fixtures import gpu_config
 
 pytestmark = POSTGRES_MARKS
 
@@ -172,6 +175,57 @@ def test_build_attempt_reference_is_enforced_after_both_initialization_paths(upl
             cursor.execute("INSERT INTO model_build_attempts (version_id, stage, container_name) VALUES (-1, 'BUILDING', 'orphan')")
 
 
+class ValidationContainers(DockerRuntime):
+    """Control Docker and GPU discovery while retaining the configured resource policy."""
+
+    device = "GPU-validation-progress"
+    eligible = False
+
+    def prepare(self, *args):
+        return "sha256:" + "a" * 64, "runtime ready"
+
+    def gpu_candidates(self, *args):
+        return [self.device] if self.eligible else []
+
+    def validate(self, *args, on_output_check_started):
+        on_output_check_started()
+        return {"gpu_count": 1}, "validated"
+
+    def cleanup(self, name):
+        pass
+
+
+def test_gpu_request_above_platform_limit_fails_and_next_version_runs(uploads):
+    from model_worker.gpu_queue import GpuPool
+    from model_worker.worker import BuildWorker
+
+    connection, client, _, store = uploads
+    over_limit = valid_manifest(cuda="12.8", resources={"cpu_cores": 2, "memory_mb": 4096, "gpu_count": 2})
+    allowed = valid_manifest(cuda="12.8", resources={"cpu_cores": 2, "memory_mb": 4096, "gpu_count": 1})
+    first = upload(client, over_limit, model_name="超出 GPU 上限").json()["data"]
+    next_model = upload(client, allowed, model_name="一张 GPU 的模型").json()["data"]
+    first_path = f'/api/models/{first["model_id"]}/versions/{first["version_id"]}'
+    next_path = f'/api/models/{next_model["model_id"]}/versions/{next_model["version_id"]}'
+    runtime = ValidationContainers(WorkerConfig.model_validate({**gpu_config(), "max_gpu_count": 1}))
+    runtime.eligible = True
+    engine, sessions = schema_sessions(connection)
+
+    async def process():
+        worker = BuildWorker(sessions, store, runtime, store.root.parent / "jobs", gpu_pool=GpuPool(sessions))
+        try:
+            assert await asyncio.wait_for(worker.run_once(), timeout=3)
+            assert await asyncio.wait_for(worker.run_once(), timeout=3)
+        finally:
+            await engine.dispose()
+
+    asyncio.run(process())
+    failed = client.get(first_path).json()["data"]["validation_progress"]
+    assert (failed["phase"], failed["state"], failed["failure"]["code"]) == ("PREPARING", "FAILED", "RESOURCE_POLICY")
+    assert "上传新版本" in failed["failure"]["next_action"]
+    assert [step["phase"] for step in failed["steps"]] == ["PREPARING"]
+    assert client.get(next_path).json()["data"]["validation_progress"]["state"] == "COMPLETED"
+
+
 def test_validation_waits_for_eligible_and_unoccupied_gpu_then_continues(uploads):
     from model_worker.gpu_queue import GpuPool
     from model_worker.worker import BuildWorker
@@ -180,23 +234,6 @@ def test_validation_waits_for_eligible_and_unoccupied_gpu_then_continues(uploads
     manifest = valid_manifest(cuda="12.8", resources={"cpu_cores": 2, "memory_mb": 4096, "gpu_count": 1})
     accepted = upload(client, manifest, model_name="GPU 等待模型").json()["data"]
     path = f'/api/models/{accepted["model_id"]}/versions/{accepted["version_id"]}'
-    device = "GPU-validation-progress"
-
-    class Containers:
-        eligible = False
-
-        def prepare(self, *args):
-            return "sha256:" + "a" * 64, "runtime ready"
-
-        def gpu_candidates(self, *args):
-            return [device] if self.eligible else []
-
-        def validate(self, *args, on_output_check_started):
-            on_output_check_started()
-            return {"gpu_count": 1}, "validated"
-
-        def cleanup(self, name):
-            pass
 
     async def wait_for_gpu(code):
         async with asyncio.timeout(6):
@@ -208,7 +245,8 @@ def test_validation_waits_for_eligible_and_unoccupied_gpu_then_continues(uploads
                     return progress
                 await asyncio.sleep(0.05)
 
-    runtime = Containers()
+    runtime = ValidationContainers(WorkerConfig.model_validate(gpu_config()))
+    device = runtime.device
     engine, sessions = schema_sessions(connection)
 
     async def process():

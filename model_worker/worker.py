@@ -53,6 +53,7 @@ class BuildWorker:
                 if self.gpu_pool is None:
                     result, logs = await test_run()
                 else:
+                    self.runtime.check_resource_policy(manifest)
                     gpu_count = manifest.resources.gpu_count
                     while True:
                         candidates = await run_blocking(self.runtime.gpu_candidates, manifest, digest) if gpu_count else []

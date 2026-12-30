@@ -106,6 +106,8 @@ def summarize_attempt(
             next_action = "请先联系开发人员恢复原模型文件，再重新验证。若修改了模型包内容，请上传新版本。"
         elif code == "IMAGE_CHANGED":
             next_action = "请联系开发人员恢复原运行镜像，再重新验证。"
+        elif code == "RESOURCE_POLICY":
+            next_action = "请降低模型包的资源申请并上传新版本。若需保留原申请，请联系开发人员核对平台配额，调整后可重新验证原包。"
         elif can_retry:
             next_action = "处理失败原因后可点“重新验证”，使用原模型包继续。"
         else:
