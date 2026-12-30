@@ -1,0 +1,82 @@
+{
+  "utc": "2026-12-30T07:55:35.699860+00:00",
+  "scope": "E volume, warm file cache, sequential, buffered writes including close, single run per arm. Logical throughput, excludes HTTP, DB, map and independent SHA-256 readback.",
+  "images": [
+    {
+      "name": "2024_cut.tif",
+      "bytes": 1445073721,
+      "sha256": "f9c9e1c14fba564418be5b69d30a8f6ae124076aa15467eb4079b4caf120c0cc",
+      "chunkBytes": 10485760,
+      "timings": {
+        "source_md5": {
+          "ms": 1334.49,
+          "MiB_per_s": 1032.7
+        },
+        "source_sha256": {
+          "ms": 684.28,
+          "MiB_per_s": 2013.97
+        },
+        "write_parts_from_source": {
+          "ms": 671.57,
+          "MiB_per_s": 2052.11
+        },
+        "merge_copy": {
+          "ms": 632.83,
+          "MiB_per_s": 2177.74
+        },
+        "merge_md5_sha256": {
+          "ms": 2327.95,
+          "MiB_per_s": 591.99
+        },
+        "merge_tree_sha256_and_sha256": {
+          "ms": 1723.62,
+          "MiB_per_s": 799.56
+        },
+        "merge_sha256": {
+          "ms": 1166.09,
+          "MiB_per_s": 1181.84
+        }
+      },
+      "md5": "daf2f677fe6104915d9f94e6ee968a5e",
+      "chunk_sha256_root": "2a3d2e87e31cdee965a92cd4c9861c93ad7d564d0bf2f4d569efcd5cae0bddfb"
+    },
+    {
+      "name": "2025_cut.tif",
+      "bytes": 2261866770,
+      "sha256": "b8782ac548e55076bb693f0b219b8811f091de5d28321dc834706c57e049cb31",
+      "chunkBytes": 10485760,
+      "timings": {
+        "source_md5": {
+          "ms": 2101.47,
+          "MiB_per_s": 1026.46
+        },
+        "source_sha256": {
+          "ms": 1066.98,
+          "MiB_per_s": 2021.68
+        },
+        "write_parts_from_source": {
+          "ms": 1066.49,
+          "MiB_per_s": 2022.61
+        },
+        "merge_copy": {
+          "ms": 985.18,
+          "MiB_per_s": 2189.53
+        },
+        "merge_md5_sha256": {
+          "ms": 3676.11,
+          "MiB_per_s": 586.79
+        },
+        "merge_tree_sha256_and_sha256": {
+          "ms": 2598.58,
+          "MiB_per_s": 830.1
+        },
+        "merge_sha256": {
+          "ms": 1869.3,
+          "MiB_per_s": 1153.95
+        }
+      },
+      "md5": "a6251734c1e05130a87ce1cb92cdb6e5",
+      "chunk_sha256_root": "d53566bb4c9a5ec33176a37f0a98bed893bd0c35d05ed175ef49c92b13f00c07"
+    }
+  ]
+}

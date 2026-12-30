@@ -1,0 +1,161 @@
+{
+  "frontendIndexSha256": "f2f432510e25cf455498de2e428bd1548a0a3ded23871c4cd016f2ecd1cf3523",
+  "javascriptAssets": [
+    {
+      "name": "AreaUnitSelect-6dplqPVF.js",
+      "sha256": "52a51f0dc7023b44a549011a1df4ea3a39907c2b63e0a01fa666de6b6775a4cd"
+    },
+    {
+      "name": "BinaryChangeResultDetail-D7dbazrC.js",
+      "sha256": "6fb321d16e9cbccf903cd0c9a592a1c7f4a7ae04b6fe35979dc1f3e31ef9adf4"
+    },
+    {
+      "name": "ChangeReportPreview-C1mw6yhD.js",
+      "sha256": "ef6010f3748eacf9b27f2bcd8908155dbc71fb078054d6883679373ebad0b5d1"
+    },
+    {
+      "name": "ChangeResultVisualization-nOMrSMdq.js",
+      "sha256": "6305b3af61609bc46ce1b7c80da2cf9d4999565a36232c522584d101a2848ec9"
+    },
+    {
+      "name": "classificationColors-gXN9c__F.js",
+      "sha256": "e355f3ef49642d2c4aeb7ce0914f46be2bdfd9299a0c10f63cc49c7e291b7e4c"
+    },
+    {
+      "name": "classificationRender-BEdl4NMG.js",
+      "sha256": "9a7924459744c2c39be95e40808dcd31d78d685dd1b8fec9b560f355c70d9d8f"
+    },
+    {
+      "name": "deflate-CmDKQ6zs.js",
+      "sha256": "1a16126e77eb8e36e368e5daea73187c92be18af54a79dedd2f08728ffd03f08"
+    },
+    {
+      "name": "geotiff-BB8aGuZq.js",
+      "sha256": "ce65b4edd8c7345c4cdd11795c2ac927de9ea70871356a6ccb8cce1018d2b286"
+    },
+    {
+      "name": "identificationArtifacts-b-xdPJ0j.js",
+      "sha256": "15e8222d6dd2037749c9c2fb8a54094c237b8a5f7e81386feaa2e2f37d7df144"
+    },
+    {
+      "name": "ImageSelectionTable-CDcT8Nz6.js",
+      "sha256": "f75b959eb71710f37385735b6bab175396868784c1743b7f2be200a7a1b0eb9e"
+    },
+    {
+      "name": "index-8h4qn1Xu.js",
+      "sha256": "7bb5326826a57140f9db783a624b00cb201bc5fec9324451f3ebc706e584b9de"
+    },
+    {
+      "name": "index-BDG-2wfn.js",
+      "sha256": "3bafd8a391ef3080634104674b7f6ea95c73bda8cbe244f0fbc7fd204e6e1948"
+    },
+    {
+      "name": "index-BisEt8ct.js",
+      "sha256": "e03c544014ce4d3dbf8fe91231c6cd50c5c3ceff32f528efdeeafb73bc6542bf"
+    },
+    {
+      "name": "index-BLY8rUT4.js",
+      "sha256": "c594cc9ab2ecb6211e6dbe3c3e218006a76a7dc75582c4c2f73d2826fe80bd2c"
+    },
+    {
+      "name": "index-BnbPfCBx.js",
+      "sha256": "1115ae01e11acddf5355d7486ecb20b7f7fbabcaae2922088f6ab1309390df55"
+    },
+    {
+      "name": "index-BPaHnwBP.js",
+      "sha256": "4914d6fe3afc383420d0dd4f40310daf830042afa6feed35e2e1567ef0cdeeeb"
+    },
+    {
+      "name": "index-CqVzPGm-.js",
+      "sha256": "b757d732b0b935d5fc3502fb9ee8200a0c162b5f1d016dad4a4469496a7b4c9f"
+    },
+    {
+      "name": "index-CsGAlBAQ.js",
+      "sha256": "710afe91ecd712bb1b46d960450becec338675ee0caa4840ccb5fd622285fedc"
+    },
+    {
+      "name": "index-Dd7TGEQk.js",
+      "sha256": "36c9be204dac95b54191ec9172f8091abaeec7381542e63c039567b436eb53a0"
+    },
+    {
+      "name": "index-DDflI4xF.js",
+      "sha256": "940daa5f14e7cf9e833d860694ddcfc138365f30421e78a2db7c62ee252ca4ab"
+    },
+    {
+      "name": "index-De0T9IrQ.js",
+      "sha256": "2f21f48f019e1052f5cd58bda3fef881f754ec47bbf9d451cd0c2d90bb41ab47"
+    },
+    {
+      "name": "index-Dgowp6iW.js",
+      "sha256": "d9409919f394238879018805fd3c99c2b22d7fe4d00e502cab9d028b7f2f5e82"
+    },
+    {
+      "name": "index-DJTE1mLw.js",
+      "sha256": "61315b70569aa46ef0e9b6c09da0a07043d6146a39d8bdf67d556f577683d8eb"
+    },
+    {
+      "name": "index-EiqR1vrZ.js",
+      "sha256": "37250e3089287d00dfe5ea817721938ae8fad9c43c58f6be1b9b37eedd35f844"
+    },
+    {
+      "name": "index-I-m_j-nw.js",
+      "sha256": "739f1314afe30bf5c535be1e7c65ed9f60c6adccf608a44df143c8827a4d2ecd"
+    },
+    {
+      "name": "jpeg-DAVJb9Xz.js",
+      "sha256": "455c3ae756d41247e1abb83f072b768cefdc95d1bba2023962661fd044214bcc"
+    },
+    {
+      "name": "lerc-UanSdEbe.js",
+      "sha256": "33e4a4c79b490585bb88a822eaf160d5b018ecf02a89742686b7cdbfeefdc528"
+    },
+    {
+      "name": "lzw-zh0k9iwC.js",
+      "sha256": "447c6cc002cec9ffe9d59650fae4dd444bd8f6561cf329f6264b74e855da2f70"
+    },
+    {
+      "name": "ModelInputRequirements-BwFeFClw.js",
+      "sha256": "7503b6d8a2d9bb63947e16afce712b46841a1d3fcb947a3f0bd7cd83ced3a449"
+    },
+    {
+      "name": "packbits-BQOlcyvi.js",
+      "sha256": "de388e52f42db249e86551726ba3a2695d58edcaa3539b5723b7259477b78917"
+    },
+    {
+      "name": "pako.esm-Cram60i4.js",
+      "sha256": "6e747ee8172cfffe92f375a1129301b0577fa0000f17e85bc0c4439a88024c94"
+    },
+    {
+      "name": "phonePrefill-BEslIqcE.js",
+      "sha256": "f35ff3495a3fd8280a095bf2395514ce8256db97da1dc5976160faf112f60555"
+    },
+    {
+      "name": "raw-v8eDCicB.js",
+      "sha256": "2f88427b3a7e8d7936491fd97c5898a352a6f41d793a678051866b0dcbbeda67"
+    },
+    {
+      "name": "useClassificationDisplay-Z_YH5kHO.js",
+      "sha256": "38b7d10bad485fd8c378a513b338be9e85259f7ce56a644c727cf25579d759e7"
+    },
+    {
+      "name": "useHistoryImagePreview-B2PPCMQn.js",
+      "sha256": "d0431211d813e469310b360285fab4c4a4220a786e4b2d61f447a222121c0481"
+    },
+    {
+      "name": "useOriginalTask-CihuwYIr.js",
+      "sha256": "e94cac948b8f0ceea8cc0a31fae1cb2a07b72deabd26db5a224e6270fef1396c"
+    },
+    {
+      "name": "vectorExport-CwUQbfxY.js",
+      "sha256": "488f4fac1745f78e1045200b67ffbe30f7c77ce4ea7b9253e0b3eeeab651f084"
+    },
+    {
+      "name": "webimage-CvPoHaRY.js",
+      "sha256": "0458aa92e8aca01ee4cc72475f61bc057583b92591e90e6a238b3046e2409e0a"
+    },
+    {
+      "name": "zstd-DQm4ulbS.js",
+      "sha256": "d9e7b8d7fde035d0431bfb696f9126f73b5a17127ea0258292eaa2eb9e5d8b03"
+    }
+  ]
+}

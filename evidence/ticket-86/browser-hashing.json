@@ -1,0 +1,22 @@
+{
+  "chrome": "159.0.8154.113",
+  "measurement": "One warm-cache read per algorithm, 10 MiB slices, includes file reads. SHA-256 of ordered concatenated raw slice SHA-256 digests requires Web Crypto; not the whole-file SHA-256.",
+  "images": [
+    {
+      "name": "2024_cut.tif",
+      "bytes": 1445073721,
+      "md5": "daf2f677fe6104915d9f94e6ee968a5e",
+      "md5_ms": 8355,
+      "chunk_sha256_root": "2a3d2e87e31cdee965a92cd4c9861c93ad7d564d0bf2f4d569efcd5cae0bddfb",
+      "chunk_sha256_root_ms": 1479
+    },
+    {
+      "name": "2025_cut.tif",
+      "bytes": 2261866770,
+      "md5": "a6251734c1e05130a87ce1cb92cdb6e5",
+      "md5_ms": 13024,
+      "chunk_sha256_root": "d53566bb4c9a5ec33176a37f0a98bed893bd0c35d05ed175ef49c92b13f00c07",
+      "chunk_sha256_root_ms": 2380
+    }
+  ]
+}

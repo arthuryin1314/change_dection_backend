@@ -1,0 +1,1205 @@
+{
+  "mode": "small",
+  "runId": "77346ac9b57a4113957331d29182b138",
+  "cases": {
+    "lostSaved": {
+      "uploadId": "7c1af54744bb41ecad4bf32fad59c23b",
+      "upstreamSaveStatus": 200,
+      "browserResponseDropped": true,
+      "immediate": {
+        "uploadId": "7c1af54744bb41ecad4bf32fad59c23b",
+        "uploadedChunks": [],
+        "totalChunks": 2,
+        "status": "saved",
+        "purpose": "create",
+        "targetImageId": null,
+        "resultImageId": 5,
+        "resultContentVersion": "3214abaddc554ec99670e1b5cae73f55",
+        "resultState": "current"
+      },
+      "afterExpiry": {
+        "uploadId": "7c1af54744bb41ecad4bf32fad59c23b",
+        "uploadedChunks": [],
+        "totalChunks": 2,
+        "status": "saved",
+        "purpose": "create",
+        "targetImageId": null,
+        "resultImageId": 5,
+        "resultContentVersion": "3214abaddc554ec99670e1b5cae73f55",
+        "resultState": "current"
+      },
+      "ownedRowCount": 1,
+      "otherAccountStatus": 404,
+      "agedHours": 26,
+      "stagingRemoved": true,
+      "geoserverPreviewStatus": 200
+    },
+    "resumeAfterRelogin": {
+      "first": {
+        "uploadId": "9189bd3833d747b09401737cb3cfc866",
+        "uploadedChunks": [
+          0
+        ],
+        "totalChunks": 2,
+        "status": "uploading",
+        "purpose": "create",
+        "targetImageId": null,
+        "resultImageId": null,
+        "resultContentVersion": null
+      },
+      "success": {
+        "uploadId": "9189bd3833d747b09401737cb3cfc866",
+        "uploadedChunks": [],
+        "totalChunks": 2,
+        "status": "saved",
+        "purpose": "create",
+        "targetImageId": null,
+        "resultImageId": 6,
+        "resultContentVersion": "e886f0fe487d490e9e1df8c6d7e10402",
+        "resultState": "current"
+      },
+      "wrongFileRejectedBeforeStaging": true,
+      "otherAccountRecoveryHidden": true,
+      "missingChunkRequests": [
+        "/api/images/uploads/9189bd3833d747b09401737cb3cfc866/chunks/1"
+      ]
+    },
+    "receivedWithoutSave": {
+      "before": {
+        "uploadId": "0280350c473e4313b6d89aeda9ff019b",
+        "uploadedChunks": [
+          0,
+          1
+        ],
+        "totalChunks": 2,
+        "status": "awaiting_confirmation",
+        "purpose": "create",
+        "targetImageId": null,
+        "resultImageId": null,
+        "resultContentVersion": null
+      },
+      "after": {
+        "uploadId": "0280350c473e4313b6d89aeda9ff019b",
+        "uploadedChunks": [],
+        "totalChunks": 2,
+        "status": "saved",
+        "purpose": "create",
+        "targetImageId": null,
+        "resultImageId": 7,
+        "resultContentVersion": "f241aabca2a64ae69264e986d94eb34d",
+        "resultState": "current"
+      },
+      "noLocalFileOrResentParts": true
+    },
+    "expiredUnsaved": {
+      "agedHours": 26,
+      "stagingRemoved": true,
+      "original": {
+        "uploadId": "3c6024eef2d54d96a84f927208f6906a",
+        "uploadedChunks": [],
+        "totalChunks": 2,
+        "status": "expired",
+        "purpose": "create",
+        "targetImageId": null,
+        "resultImageId": null,
+        "resultContentVersion": null
+      },
+      "fresh": {
+        "uploadId": "a173c9a19b3640f3be63212d87ac1bd4",
+        "uploadedChunks": [],
+        "totalChunks": 2,
+        "status": "saved",
+        "purpose": "create",
+        "targetImageId": null,
+        "resultImageId": 8,
+        "resultContentVersion": "6aada1725fac4990ab8660a380328bc1",
+        "resultState": "current"
+      },
+      "retainedName": "B6 expired unsaved drafts retain metadata",
+      "retainedCaptureDate": "2025-06-01",
+      "usedOnlyNewParts": true
+    },
+    "cancelBeforeSave": {
+      "original": {
+        "uploadId": "6bf7417b3d6a451dbe60823353569bfd",
+        "uploadedChunks": [
+          0
+        ],
+        "totalChunks": 2,
+        "status": "uploading",
+        "purpose": "create",
+        "targetImageId": null,
+        "resultImageId": null,
+        "resultContentVersion": null
+      },
+      "cancelled": {
+        "uploadId": "6bf7417b3d6a451dbe60823353569bfd",
+        "uploadedChunks": [],
+        "totalChunks": 2,
+        "status": "cancelled",
+        "purpose": "create",
+        "targetImageId": null,
+        "resultImageId": null,
+        "resultContentVersion": null
+      },
+      "repeatedCancel": true
+    },
+    "cancelAfterHandover": {
+      "processing": {
+        "uploadId": "d9c380044c0d4ef895591d318d2e1c32",
+        "uploadedChunks": [
+          0,
+          1
+        ],
+        "totalChunks": 2,
+        "status": "processing",
+        "purpose": "create",
+        "targetImageId": null,
+        "resultImageId": null,
+        "resultContentVersion": null
+      },
+      "cancellation": {
+        "uploadId": "d9c380044c0d4ef895591d318d2e1c32",
+        "uploadedChunks": [
+          0,
+          1
+        ],
+        "totalChunks": 2,
+        "status": "processing",
+        "purpose": "create",
+        "targetImageId": null,
+        "resultImageId": null,
+        "resultContentVersion": null
+      },
+      "final": {
+        "uploadId": "d9c380044c0d4ef895591d318d2e1c32",
+        "uploadedChunks": [],
+        "totalChunks": 2,
+        "status": "saved",
+        "purpose": "create",
+        "targetImageId": null,
+        "resultImageId": 9,
+        "resultContentVersion": "9892e966429f4c14bc4804c415cf3829",
+        "resultState": "current"
+      },
+      "browserCancellationFromSecondTab": true
+    },
+    "parallelTargets": {
+      "results": [
+        {
+          "id": 10,
+          "name": "B6 parallel create first",
+          "date": "2024-01-08",
+          "version": "14d0c27fff69409eb07d19bf09a2f526",
+          "uploadId": "d19ea6d058f649e5b2ad213b4756d4d7",
+          "receipt": {
+            "uploadId": "d19ea6d058f649e5b2ad213b4756d4d7",
+            "uploadedChunks": [],
+            "totalChunks": 2,
+            "status": "saved",
+            "purpose": "create",
+            "targetImageId": null,
+            "resultImageId": 10,
+            "resultContentVersion": "14d0c27fff69409eb07d19bf09a2f526",
+            "resultState": "current"
+          }
+        },
+        {
+          "id": 11,
+          "name": "B6 parallel create second",
+          "date": "2024-02-08",
+          "version": "875107140e464fc78c79b34062f324bf",
+          "uploadId": "2fe97006972742acb0aab9277fc9eeb3",
+          "receipt": {
+            "uploadId": "2fe97006972742acb0aab9277fc9eeb3",
+            "uploadedChunks": [],
+            "totalChunks": 2,
+            "status": "saved",
+            "purpose": "create",
+            "targetImageId": null,
+            "resultImageId": 11,
+            "resultContentVersion": "875107140e464fc78c79b34062f324bf",
+            "resultState": "current"
+          }
+        },
+        {
+          "id": 1,
+          "name": "B6 parallel replace",
+          "date": "2024-03-08",
+          "version": "7c44ff1676cb49588d8194819d57e22b",
+          "uploadId": "19a59b9848ec4e5eb5c1e2ba9161665f",
+          "receipt": {
+            "uploadId": "19a59b9848ec4e5eb5c1e2ba9161665f",
+            "uploadedChunks": [],
+            "totalChunks": 2,
+            "status": "saved",
+            "purpose": "replace",
+            "targetImageId": 1,
+            "resultImageId": 1,
+            "resultContentVersion": "7c44ff1676cb49588d8194819d57e22b",
+            "resultState": "current"
+          }
+        }
+      ],
+      "repeatedSameImageId": 10,
+      "conflicts": [
+        409,
+        409,
+        409,
+        409
+      ],
+      "otherAccountQuery": 404,
+      "otherAccountCancel": 404,
+      "otherAccountChunk": 404,
+      "otherAccountReplaceTarget": 404,
+      "otherAccountSameNumberSeparateStatus": "cancelled"
+    },
+    "metadataOnly": {
+      "id": 1,
+      "version": "7c44ff1676cb49588d8194819d57e22b",
+      "newName": "B6 metadata only does not allocate an upload",
+      "uploadRequests": 0
+    },
+    "lostReplacement": {
+      "uploadId": "92d7c35423e64f5c93f6a2623667e2da",
+      "upstreamSaveStatus": 200,
+      "browserResponseDropped": true,
+      "immediate": {
+        "uploadId": "92d7c35423e64f5c93f6a2623667e2da",
+        "uploadedChunks": [],
+        "totalChunks": 2,
+        "status": "saved",
+        "purpose": "replace",
+        "targetImageId": 2,
+        "resultImageId": 2,
+        "resultContentVersion": "279d167fc0944d4d985a67a8d63b0520",
+        "resultState": "current"
+      },
+      "afterExpiry": {
+        "uploadId": "92d7c35423e64f5c93f6a2623667e2da",
+        "uploadedChunks": [],
+        "totalChunks": 2,
+        "status": "saved",
+        "purpose": "replace",
+        "targetImageId": 2,
+        "resultImageId": 2,
+        "resultContentVersion": "279d167fc0944d4d985a67a8d63b0520",
+        "resultState": "current"
+      },
+      "ownedRowCount": 1,
+      "otherAccountStatus": 404,
+      "agedHours": 26,
+      "stagingRemoved": true,
+      "geoserverPreviewStatus": 200
+    },
+    "savedImage_replaced": {
+      "receipt": {
+        "uploadId": "02ca4ef522ec46b78cf10b32c19ba88f",
+        "uploadedChunks": [],
+        "totalChunks": 2,
+        "status": "saved",
+        "purpose": "create",
+        "targetImageId": null,
+        "resultImageId": 12,
+        "resultContentVersion": "74f4f311633444ba9c186293aca0fef6",
+        "resultState": "replaced"
+      },
+      "preventedReplay": "UPLOAD_RESULT_CHANGED",
+      "shownInRecoveryDialog": true
+    },
+    "savedImage_deleted": {
+      "receipt": {
+        "uploadId": "efe9e16f3500429991a28dedc462af0c",
+        "uploadedChunks": [],
+        "totalChunks": 2,
+        "status": "saved",
+        "purpose": "create",
+        "targetImageId": null,
+        "resultImageId": 13,
+        "resultContentVersion": "4a3a89e06aaa43fea7a97fd4fbab33d4",
+        "resultState": "deleted"
+      },
+      "preventedReplay": "UPLOAD_RESULT_CHANGED",
+      "shownInRecoveryDialog": true
+    }
+  },
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/api/images",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/1",
+      "status": 200,
+      "sentEpochMs": 1798618396213.343,
+      "finishedEpochMs": 1798618396355.917
+    },
+    {
+      "method": "POST",
+      "path": "/api/images/uploads",
+      "initialization": {
+        "purpose": "create",
+        "uploadId": "7c1af54744bb41ecad4bf32fad59c23b",
+        "fileName": "three-band.tif",
+        "fileSize": 15939444,
+        "chunkSize": 10485760,
+        "totalChunks": 2,
+        "fileHash": "973f7b9274616ac484cf35d4063abcf02891e52c3b60ab09652f542026b61340",
+        "hashAlgorithm": "sha256-parts-v1"
+      },
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/4",
+      "status": 200,
+      "sentEpochMs": 1798618397447.537,
+      "finishedEpochMs": 1798618397464.3162
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/7c1af54744bb41ecad4bf32fad59c23b/chunks/1",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/5",
+      "status": 200,
+      "sentEpochMs": 1798618397654.258,
+      "finishedEpochMs": 1798618397948.092
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/7c1af54744bb41ecad4bf32fad59c23b/chunks/0",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/6",
+      "status": 200,
+      "sentEpochMs": 1798618397712.8643,
+      "finishedEpochMs": 1798618398025.4702
+    },
+    {
+      "method": "POST",
+      "path": "/api/images",
+      "error": "net::ERR_CONNECTION_RESET"
+    },
+    {
+      "method": "GET",
+      "path": "/api/images",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/11",
+      "status": 200,
+      "sentEpochMs": 1798618398551.505,
+      "finishedEpochMs": 1798618398571.223
+    },
+    {
+      "method": "GET",
+      "path": "/api/images/uploads/7c1af54744bb41ecad4bf32fad59c23b",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/12",
+      "status": 200,
+      "sentEpochMs": 1798618398625.4712,
+      "finishedEpochMs": 1798618398654.8462
+    },
+    {
+      "method": "GET",
+      "path": "/api/images",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/13",
+      "status": 200,
+      "sentEpochMs": 1798618398637.1172,
+      "finishedEpochMs": 1798618398648.5283
+    },
+    {
+      "method": "GET",
+      "path": "/api/images",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/15",
+      "status": 200,
+      "sentEpochMs": 1798618398833.22,
+      "finishedEpochMs": 1798618398847.4658
+    },
+    {
+      "method": "GET",
+      "path": "/api/images",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/23",
+      "status": 200,
+      "sentEpochMs": 1798618399420.252,
+      "finishedEpochMs": 1798618399437.668
+    },
+    {
+      "method": "POST",
+      "path": "/api/images/uploads",
+      "initialization": {
+        "purpose": "create",
+        "uploadId": "9189bd3833d747b09401737cb3cfc866",
+        "fileName": "three-band.tif",
+        "fileSize": 15939444,
+        "chunkSize": 10485760,
+        "totalChunks": 2,
+        "fileHash": "973f7b9274616ac484cf35d4063abcf02891e52c3b60ab09652f542026b61340",
+        "hashAlgorithm": "sha256-parts-v1"
+      },
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/25",
+      "status": 200,
+      "sentEpochMs": 1798618399884.53,
+      "finishedEpochMs": 1798618399897.6208
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/9189bd3833d747b09401737cb3cfc866/chunks/1",
+      "error": "net::ERR_CONNECTION_RESET"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/9189bd3833d747b09401737cb3cfc866/chunks/0",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/26",
+      "status": 200,
+      "sentEpochMs": 1798618400166.5498,
+      "finishedEpochMs": 1798618400531.838
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/9189bd3833d747b09401737cb3cfc866/chunks/1",
+      "error": "net::ERR_CONNECTION_RESET"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/9189bd3833d747b09401737cb3cfc866/chunks/1",
+      "error": "net::ERR_CONNECTION_RESET"
+    },
+    {
+      "method": "GET",
+      "path": "/api/images",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/28",
+      "status": 200,
+      "sentEpochMs": 1798618400410.711,
+      "finishedEpochMs": 1798618400427.166
+    },
+    {
+      "method": "GET",
+      "path": "/api/images",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/29",
+      "status": 200,
+      "sentEpochMs": 1798618401890.632,
+      "finishedEpochMs": 1798618401912.831
+    },
+    {
+      "method": "GET",
+      "path": "/api/images",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/31",
+      "status": 200,
+      "sentEpochMs": 1798618403417.985,
+      "finishedEpochMs": 1798618403440.408
+    },
+    {
+      "method": "GET",
+      "path": "/api/images/uploads/9189bd3833d747b09401737cb3cfc866",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/32",
+      "status": 200,
+      "sentEpochMs": 1798618403548.2817,
+      "finishedEpochMs": 1798618403576.4958
+    },
+    {
+      "method": "GET",
+      "path": "/api/images/uploads/9189bd3833d747b09401737cb3cfc866",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/33",
+      "status": 200,
+      "sentEpochMs": 1798618403658.864,
+      "finishedEpochMs": 1798618403671.325
+    },
+    {
+      "method": "GET",
+      "path": "/api/images/uploads/9189bd3833d747b09401737cb3cfc866",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/35",
+      "status": 200,
+      "sentEpochMs": 1798618403920.0288,
+      "finishedEpochMs": 1798618403932.6638
+    },
+    {
+      "method": "POST",
+      "path": "/api/images/uploads",
+      "initialization": {
+        "purpose": "create",
+        "uploadId": "9189bd3833d747b09401737cb3cfc866",
+        "fileName": "three-band.tif",
+        "fileSize": 15939444,
+        "chunkSize": 10485760,
+        "totalChunks": 2,
+        "fileHash": "973f7b9274616ac484cf35d4063abcf02891e52c3b60ab09652f542026b61340",
+        "hashAlgorithm": "sha256-parts-v1"
+      },
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/36",
+      "status": 200,
+      "sentEpochMs": 1798618403949.3928,
+      "finishedEpochMs": 1798618403957.8018
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/9189bd3833d747b09401737cb3cfc866/chunks/1",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/37",
+      "status": 200,
+      "sentEpochMs": 1798618404051.14,
+      "finishedEpochMs": 1798618404176.9338
+    },
+    {
+      "method": "POST",
+      "path": "/api/images",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/38",
+      "status": 200,
+      "sentEpochMs": 1798618404088.554,
+      "finishedEpochMs": 1798618404239.887
+    },
+    {
+      "method": "GET",
+      "path": "/api/images",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/39",
+      "status": 200,
+      "sentEpochMs": 1798618404241.6602,
+      "finishedEpochMs": 1798618404252.698
+    },
+    {
+      "method": "GET",
+      "path": "/api/images",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/41",
+      "status": 200,
+      "sentEpochMs": 1798618404356.84,
+      "finishedEpochMs": 1798618404382.954
+    },
+    {
+      "method": "POST",
+      "path": "/api/images/uploads",
+      "initialization": {
+        "purpose": "create",
+        "uploadId": "0280350c473e4313b6d89aeda9ff019b",
+        "fileName": "three-band.tif",
+        "fileSize": 15939444,
+        "chunkSize": 10485760,
+        "totalChunks": 2,
+        "fileHash": "973f7b9274616ac484cf35d4063abcf02891e52c3b60ab09652f542026b61340",
+        "hashAlgorithm": "sha256-parts-v1"
+      },
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/44",
+      "status": 200,
+      "sentEpochMs": 1798618405353.1108,
+      "finishedEpochMs": 1798618405365.959
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/0280350c473e4313b6d89aeda9ff019b/chunks/1",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/45",
+      "status": 200,
+      "sentEpochMs": 1798618405566.0303,
+      "finishedEpochMs": 1798618405853.4312
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/0280350c473e4313b6d89aeda9ff019b/chunks/0",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/46",
+      "status": 200,
+      "sentEpochMs": 1798618405619.6328,
+      "finishedEpochMs": 1798618405926.2888
+    },
+    {
+      "method": "POST",
+      "path": "/api/images",
+      "error": "net::ERR_CONNECTION_RESET"
+    },
+    {
+      "method": "GET",
+      "path": "/api/images",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/49",
+      "status": 200,
+      "sentEpochMs": 1798618405813.099,
+      "finishedEpochMs": 1798618405828.689
+    },
+    {
+      "method": "GET",
+      "path": "/api/images/uploads/0280350c473e4313b6d89aeda9ff019b",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/50",
+      "status": 200,
+      "sentEpochMs": 1798618405879.065,
+      "finishedEpochMs": 1798618405906.335
+    },
+    {
+      "method": "GET",
+      "path": "/api/images/uploads/0280350c473e4313b6d89aeda9ff019b",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/51",
+      "status": 200,
+      "sentEpochMs": 1798618405987.9119,
+      "finishedEpochMs": 1798618405998.7878
+    },
+    {
+      "method": "POST",
+      "path": "/api/images/uploads",
+      "initialization": {
+        "purpose": "create",
+        "uploadId": "0280350c473e4313b6d89aeda9ff019b",
+        "fileName": "three-band.tif",
+        "fileSize": 15939444,
+        "chunkSize": 10485760,
+        "totalChunks": 2,
+        "fileHash": "973f7b9274616ac484cf35d4063abcf02891e52c3b60ab09652f542026b61340",
+        "hashAlgorithm": "sha256-parts-v1"
+      },
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/52",
+      "status": 200,
+      "sentEpochMs": 1798618405997.908,
+      "finishedEpochMs": 1798618406005.372
+    },
+    {
+      "method": "POST",
+      "path": "/api/images",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/53",
+      "status": 200,
+      "sentEpochMs": 1798618406006.928,
+      "finishedEpochMs": 1798618406144.328
+    },
+    {
+      "method": "GET",
+      "path": "/api/images"
+    },
+    {
+      "method": "GET",
+      "path": "/api/images",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/56",
+      "status": 200,
+      "sentEpochMs": 1798618406264.852,
+      "finishedEpochMs": 1798618406279.0032
+    },
+    {
+      "method": "POST",
+      "path": "/api/images/uploads",
+      "initialization": {
+        "purpose": "create",
+        "uploadId": "3c6024eef2d54d96a84f927208f6906a",
+        "fileName": "three-band.tif",
+        "fileSize": 15939444,
+        "chunkSize": 10485760,
+        "totalChunks": 2,
+        "fileHash": "973f7b9274616ac484cf35d4063abcf02891e52c3b60ab09652f542026b61340",
+        "hashAlgorithm": "sha256-parts-v1"
+      },
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/58",
+      "status": 200,
+      "sentEpochMs": 1798618406707.274,
+      "finishedEpochMs": 1798618406726.025
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/3c6024eef2d54d96a84f927208f6906a/chunks/1",
+      "error": "net::ERR_CONNECTION_RESET"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/3c6024eef2d54d96a84f927208f6906a/chunks/0",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/59",
+      "status": 200,
+      "sentEpochMs": 1798618406986.898,
+      "finishedEpochMs": 1798618407347.2678
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/3c6024eef2d54d96a84f927208f6906a/chunks/1",
+      "error": "net::ERR_CONNECTION_RESET"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/3c6024eef2d54d96a84f927208f6906a/chunks/1",
+      "error": "net::ERR_CONNECTION_RESET"
+    },
+    {
+      "method": "GET",
+      "path": "/api/images",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/61",
+      "status": 200,
+      "sentEpochMs": 1798618407242.173,
+      "finishedEpochMs": 1798618407259.148
+    },
+    {
+      "method": "GET",
+      "path": "/api/images/uploads/3c6024eef2d54d96a84f927208f6906a",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/63",
+      "status": 200,
+      "sentEpochMs": 1798618407353.1562,
+      "finishedEpochMs": 1798618407380.5852
+    },
+    {
+      "method": "POST",
+      "path": "/api/images/uploads",
+      "initialization": {
+        "purpose": "create",
+        "uploadId": "a173c9a19b3640f3be63212d87ac1bd4",
+        "fileName": "three-band.tif",
+        "fileSize": 15939444,
+        "chunkSize": 10485760,
+        "totalChunks": 2,
+        "fileHash": "49923ed52aa4cc5b11803bece3b4d5c6568eb9b4ad149ffba1ccd1681b02396e",
+        "hashAlgorithm": "sha256-parts-v1"
+      },
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/64",
+      "status": 200,
+      "sentEpochMs": 1798618407761.9019,
+      "finishedEpochMs": 1798618407773.0579
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/a173c9a19b3640f3be63212d87ac1bd4/chunks/1",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/65",
+      "status": 200,
+      "sentEpochMs": 1798618407968.051,
+      "finishedEpochMs": 1798618408247.319
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/a173c9a19b3640f3be63212d87ac1bd4/chunks/0",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/66",
+      "status": 200,
+      "sentEpochMs": 1798618408020.269,
+      "finishedEpochMs": 1798618408319.8088
+    },
+    {
+      "method": "POST",
+      "path": "/api/images",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/67",
+      "status": 200,
+      "sentEpochMs": 1798618408077.2458,
+      "finishedEpochMs": 1798618408210.628
+    },
+    {
+      "method": "GET",
+      "path": "/api/images"
+    },
+    {
+      "method": "GET",
+      "path": "/api/images",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/70",
+      "status": 200,
+      "sentEpochMs": 1798618408334.77,
+      "finishedEpochMs": 1798618408351.625
+    },
+    {
+      "method": "POST",
+      "path": "/api/images/uploads",
+      "initialization": {
+        "purpose": "create",
+        "uploadId": "6bf7417b3d6a451dbe60823353569bfd",
+        "fileName": "three-band.tif",
+        "fileSize": 15939444,
+        "chunkSize": 10485760,
+        "totalChunks": 2,
+        "fileHash": "973f7b9274616ac484cf35d4063abcf02891e52c3b60ab09652f542026b61340",
+        "hashAlgorithm": "sha256-parts-v1"
+      },
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/72",
+      "status": 200,
+      "sentEpochMs": 1798618408830.821,
+      "finishedEpochMs": 1798618408843.011
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/6bf7417b3d6a451dbe60823353569bfd/chunks/1",
+      "error": "net::ERR_CONNECTION_RESET"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/6bf7417b3d6a451dbe60823353569bfd/chunks/0",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/73",
+      "status": 200,
+      "sentEpochMs": 1798618409127.611,
+      "finishedEpochMs": 1798618409512.292
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/6bf7417b3d6a451dbe60823353569bfd/chunks/1",
+      "error": "net::ERR_CONNECTION_RESET"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/6bf7417b3d6a451dbe60823353569bfd/chunks/1",
+      "error": "net::ERR_CONNECTION_RESET"
+    },
+    {
+      "method": "GET",
+      "path": "/api/images",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/75",
+      "status": 200,
+      "sentEpochMs": 1798618409377.1768,
+      "finishedEpochMs": 1798618409395.0867
+    },
+    {
+      "method": "GET",
+      "path": "/api/images/uploads/6bf7417b3d6a451dbe60823353569bfd",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/76",
+      "status": 200,
+      "sentEpochMs": 1798618409451.0388,
+      "finishedEpochMs": 1798618409478.761
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/images/uploads/6bf7417b3d6a451dbe60823353569bfd",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/77",
+      "status": 200,
+      "sentEpochMs": 1798618410259.828,
+      "finishedEpochMs": 1798618410276.285
+    },
+    {
+      "method": "GET",
+      "path": "/api/images",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/81",
+      "status": 200,
+      "sentEpochMs": 1798618410410.693,
+      "finishedEpochMs": 1798618410425.714
+    },
+    {
+      "method": "POST",
+      "path": "/api/images/uploads",
+      "initialization": {
+        "purpose": "create",
+        "uploadId": "d9c380044c0d4ef895591d318d2e1c32",
+        "fileName": "three-band.tif",
+        "fileSize": 15939444,
+        "chunkSize": 10485760,
+        "totalChunks": 2,
+        "fileHash": "973f7b9274616ac484cf35d4063abcf02891e52c3b60ab09652f542026b61340",
+        "hashAlgorithm": "sha256-parts-v1"
+      },
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/83",
+      "status": 200,
+      "sentEpochMs": 1798618410851.104,
+      "finishedEpochMs": 1798618410862.727
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d9c380044c0d4ef895591d318d2e1c32/chunks/1",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/84",
+      "status": 200,
+      "sentEpochMs": 1798618411051.186,
+      "finishedEpochMs": 1798618411327.8818
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d9c380044c0d4ef895591d318d2e1c32/chunks/0",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/85",
+      "status": 200,
+      "sentEpochMs": 1798618411109.486,
+      "finishedEpochMs": 1798618411405.518
+    },
+    {
+      "method": "POST",
+      "path": "/api/images",
+      "error": "net::ERR_CONNECTION_RESET"
+    },
+    {
+      "method": "GET",
+      "path": "/api/images",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/86",
+      "status": 200,
+      "sentEpochMs": 1798618411278.0872,
+      "finishedEpochMs": 1798618411298.6443
+    },
+    {
+      "method": "GET",
+      "path": "/api/images",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/87",
+      "status": 200,
+      "sentEpochMs": 1798618411487.4402,
+      "finishedEpochMs": 1798618411510.4062
+    },
+    {
+      "method": "GET",
+      "path": "/api/images/uploads/d9c380044c0d4ef895591d318d2e1c32",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/88",
+      "status": 200,
+      "sentEpochMs": 1798618411589.6208,
+      "finishedEpochMs": 1798618411630.4148
+    },
+    {
+      "method": "GET",
+      "path": "/api/images/uploads/d9c380044c0d4ef895591d318d2e1c32",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/89",
+      "status": 200,
+      "sentEpochMs": 1798618414644.0757,
+      "finishedEpochMs": 1798618414669.4187
+    },
+    {
+      "method": "GET",
+      "path": "/api/images/uploads/d9c380044c0d4ef895591d318d2e1c32",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/90",
+      "status": 200,
+      "sentEpochMs": 1798618418629.996,
+      "finishedEpochMs": 1798618418640.1072
+    },
+    {
+      "method": "POST",
+      "path": "/api/images/uploads",
+      "initialization": {
+        "purpose": "create",
+        "uploadId": "d9c380044c0d4ef895591d318d2e1c32",
+        "fileName": "three-band.tif",
+        "fileSize": 15939444,
+        "chunkSize": 10485760,
+        "totalChunks": 2,
+        "fileHash": "973f7b9274616ac484cf35d4063abcf02891e52c3b60ab09652f542026b61340",
+        "hashAlgorithm": "sha256-parts-v1"
+      },
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/91",
+      "status": 200,
+      "sentEpochMs": 1798618418691.55,
+      "finishedEpochMs": 1798618418699.664
+    },
+    {
+      "method": "POST",
+      "path": "/api/images",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/92",
+      "status": 200,
+      "sentEpochMs": 1798618418701.117,
+      "finishedEpochMs": 1798618418914.2988
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/images/uploads/d9c380044c0d4ef895591d318d2e1c32",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/94",
+      "status": 200,
+      "sentEpochMs": 1798618418745.2366,
+      "finishedEpochMs": 1798618418757.2188
+    },
+    {
+      "method": "GET",
+      "path": "/api/images",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/95",
+      "status": 200,
+      "sentEpochMs": 1798618418916.244,
+      "finishedEpochMs": 1798618418931.6428
+    },
+    {
+      "method": "GET",
+      "path": "/api/images",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/98",
+      "status": 200,
+      "sentEpochMs": 1798618419054.942,
+      "finishedEpochMs": 1798618419084.728
+    },
+    {
+      "method": "GET",
+      "path": "/api/images",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/133",
+      "status": 200,
+      "sentEpochMs": 1798618419970.276,
+      "finishedEpochMs": 1798618419989.1528
+    },
+    {
+      "method": "GET",
+      "path": "/api/images",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/136",
+      "status": 200,
+      "sentEpochMs": 1798618420390.8652,
+      "finishedEpochMs": 1798618420407.725
+    },
+    {
+      "method": "POST",
+      "path": "/api/images/uploads",
+      "initialization": {
+        "purpose": "replace",
+        "targetImageId": 2,
+        "uploadId": "92d7c35423e64f5c93f6a2623667e2da",
+        "fileName": "three-band.tif",
+        "fileSize": 15939444,
+        "chunkSize": 10485760,
+        "totalChunks": 2,
+        "fileHash": "973f7b9274616ac484cf35d4063abcf02891e52c3b60ab09652f542026b61340",
+        "hashAlgorithm": "sha256-parts-v1"
+      },
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/138",
+      "status": 200,
+      "sentEpochMs": 1798618422126.887,
+      "finishedEpochMs": 1798618422142.094
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/92d7c35423e64f5c93f6a2623667e2da/chunks/1",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/139",
+      "status": 200,
+      "sentEpochMs": 1798618422330.135,
+      "finishedEpochMs": 1798618422615.043
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/92d7c35423e64f5c93f6a2623667e2da/chunks/0",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/141",
+      "status": 200,
+      "sentEpochMs": 1798618422386.548,
+      "finishedEpochMs": 1798618422694.027
+    },
+    {
+      "method": "GET",
+      "path": "/api/images",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/146",
+      "status": 200,
+      "sentEpochMs": 1798618422771.5232,
+      "finishedEpochMs": 1798618422788.803
+    },
+    {
+      "method": "GET",
+      "path": "/api/images/uploads/92d7c35423e64f5c93f6a2623667e2da",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/147",
+      "status": 200,
+      "sentEpochMs": 1798618422840.319,
+      "finishedEpochMs": 1798618422867.949
+    },
+    {
+      "method": "GET",
+      "path": "/api/images",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/148",
+      "status": 200,
+      "sentEpochMs": 1798618422852.0771,
+      "finishedEpochMs": 1798618422864.314
+    },
+    {
+      "method": "GET",
+      "path": "/api/images",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/150",
+      "status": 200,
+      "sentEpochMs": 1798618423005.7158,
+      "finishedEpochMs": 1798618423024.7688
+    },
+    {
+      "method": "GET",
+      "path": "/api/images",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/152",
+      "status": 200,
+      "sentEpochMs": 1798618423231.4421,
+      "finishedEpochMs": 1798618423250.4502
+    },
+    {
+      "method": "POST",
+      "path": "/api/images/uploads",
+      "initialization": {
+        "purpose": "create",
+        "uploadId": "02ca4ef522ec46b78cf10b32c19ba88f",
+        "fileName": "three-band.tif",
+        "fileSize": 15939444,
+        "chunkSize": 10485760,
+        "totalChunks": 2,
+        "fileHash": "973f7b9274616ac484cf35d4063abcf02891e52c3b60ab09652f542026b61340",
+        "hashAlgorithm": "sha256-parts-v1"
+      },
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/154",
+      "status": 200,
+      "sentEpochMs": 1798618423669.769,
+      "finishedEpochMs": 1798618423681.236
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/02ca4ef522ec46b78cf10b32c19ba88f/chunks/1",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/155",
+      "status": 200,
+      "sentEpochMs": 1798618423873.934,
+      "finishedEpochMs": 1798618424155.456
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/02ca4ef522ec46b78cf10b32c19ba88f/chunks/0",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/156",
+      "status": 200,
+      "sentEpochMs": 1798618423930.7798,
+      "finishedEpochMs": 1798618424230.8228
+    },
+    {
+      "method": "POST",
+      "path": "/api/images",
+      "error": "net::ERR_CONNECTION_RESET"
+    },
+    {
+      "method": "GET",
+      "path": "/api/images",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/164",
+      "status": 200,
+      "sentEpochMs": 1798618424524.1572,
+      "finishedEpochMs": 1798618424546.0442
+    },
+    {
+      "method": "GET",
+      "path": "/api/images/uploads/02ca4ef522ec46b78cf10b32c19ba88f",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/165",
+      "status": 200,
+      "sentEpochMs": 1798618424588.697,
+      "finishedEpochMs": 1798618424618.651
+    },
+    {
+      "method": "GET",
+      "path": "/api/images"
+    },
+    {
+      "method": "GET",
+      "path": "/api/images",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/167",
+      "status": 200,
+      "sentEpochMs": 1798618424714.262,
+      "finishedEpochMs": 1798618424733.454
+    },
+    {
+      "method": "POST",
+      "path": "/api/images/uploads",
+      "initialization": {
+        "purpose": "create",
+        "uploadId": "efe9e16f3500429991a28dedc462af0c",
+        "fileName": "three-band.tif",
+        "fileSize": 15939444,
+        "chunkSize": 10485760,
+        "totalChunks": 2,
+        "fileHash": "973f7b9274616ac484cf35d4063abcf02891e52c3b60ab09652f542026b61340",
+        "hashAlgorithm": "sha256-parts-v1"
+      },
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/169",
+      "status": 200,
+      "sentEpochMs": 1798618425166.302,
+      "finishedEpochMs": 1798618425178.2158
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/efe9e16f3500429991a28dedc462af0c/chunks/1",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/170",
+      "status": 200,
+      "sentEpochMs": 1798618425386.186,
+      "finishedEpochMs": 1798618425691.6208
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/efe9e16f3500429991a28dedc462af0c/chunks/0",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/171",
+      "status": 200,
+      "sentEpochMs": 1798618425447.1648,
+      "finishedEpochMs": 1798618425771.7168
+    },
+    {
+      "method": "POST",
+      "path": "/api/images",
+      "error": "net::ERR_CONNECTION_RESET"
+    },
+    {
+      "method": "GET",
+      "path": "/api/images",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/176",
+      "status": 200,
+      "sentEpochMs": 1798618425848.486,
+      "finishedEpochMs": 1798618425876.288
+    },
+    {
+      "method": "GET",
+      "path": "/api/images/uploads/efe9e16f3500429991a28dedc462af0c",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/177",
+      "status": 200,
+      "sentEpochMs": 1798618425918.1301,
+      "finishedEpochMs": 1798618425946.9111
+    },
+    {
+      "method": "GET",
+      "path": "/api/images",
+      "id": "77346ac9b57a4113957331d29182b138/u001/upload/1/178",
+      "status": 200,
+      "sentEpochMs": 1798618425929.9912,
+      "finishedEpochMs": 1798618425941.8262
+    },
+    {
+      "method": "GET",
+      "path": "/api/images"
+    }
+  ],
+  "actualAuthentication": true,
+  "actualMapService": true,
+  "viteUpstreamKeepAlive": true,
+  "chromeVersion": "159.0.8154.113",
+  "frontendIndexSha256": "feb6e801476b4e65ffb3f13e30420e16b4eebf050089e67f93acb79d2de5dd72",
+  "frontendCommit": "bc1f1bb275c118b7135f8b2e27d877a20c335cc8",
+  "backendCommit": "d6582a60ccede30cb1d2dc457013b78928836c80",
+  "cleanup": {
+    "databaseAssetsCredentialsRemoved": true,
+    "isolatedGeoDataRemoved": true,
+    "portsFree": true
+  }
+}

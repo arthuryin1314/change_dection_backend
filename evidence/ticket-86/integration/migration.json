@@ -1,0 +1,29 @@
+{
+  "actualPostgres": true,
+  "migration": "040_image_upload_receipts.sql",
+  "empty": {
+    "columns": 15,
+    "validatedConstraints": 5
+  },
+  "upgrade": {
+    "oldImagesPreserved": 2,
+    "preexistingImagesAddedNoReceipts": true,
+    "repeatable": true
+  },
+  "identity": {
+    "sameNumberOtherAccount": true,
+    "sameAccountDuplicateRejected": true,
+    "incompleteSavedResultRejected": true,
+    "storedSha256PartsAndMd5": true
+  },
+  "recovery": {
+    "rollbackPreservedImages": true,
+    "restoredReceiptsFromIsolatedCopy": 2,
+    "resultRetainedAfterImageRemoval": true,
+    "accountDeletionCascades": true
+  },
+  "sqlSha256": "53e31d54b4673668113c9cfb58efe934d02ac999232b4e222d51b5ef7228fe6b",
+  "rollbackSqlSha256": "adac1f8caefd00efc01159dc6327093e264be0b7463151fe510f374527bd4138",
+  "isolatedDatabaseRemoved": true,
+  "passCount": 1
+}

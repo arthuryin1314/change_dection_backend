@@ -1,0 +1,1527 @@
+{
+  "mode": "large",
+  "runId": "64599129792c461d82eac6e670c7e984",
+  "cases": {
+    "large": {
+      "file": "2024_cut.tif",
+      "bytes": 1445073721,
+      "sourceSha": "f9c9e1c14fba564418be5b69d30a8f6ae124076aa15467eb4079b4caf120c0cc",
+      "savedSha": "f9c9e1c14fba564418be5b69d30a8f6ae124076aa15467eb4079b4caf120c0cc",
+      "imageId": 5,
+      "clickedEpochMs": 1798617899092.9,
+      "savedBrowserEpochMs": 1798617918314.2998,
+      "uploadFingerprint": "2a3d2e87e31cdee965a92cd4c9861c93ad7d564d0bf2f4d569efcd5cae0bddfb",
+      "uploadFingerprintAlgorithm": "sha256-parts-v1",
+      "identification": {
+        "status": 202,
+        "requestId": "b73858dfb3174e499ecadb749efd83a6",
+        "resultId": "6f259b536ed44d4db226b6154384adf8",
+        "browserSeenEpochMs": 1798617918421.4
+      },
+      "stagesAfterCollectionMs": {
+        "streamValidationStarted": 21.355,
+        "streamValidationFinished": 1793.689,
+        "rasterValidationFinished": 1848.881,
+        "mergeFinished": 1849.125,
+        "geoPublished": 2427.751,
+        "committed": 2439.603,
+        "saveResponseSent": 2584.543,
+        "identificationAccepted": 2713.429
+      },
+      "mergeMs": 1829.107,
+      "streamValidationAndWriteMs": 1772.334,
+      "effectiveMergeMiBPerSecond": 753.4439991926722,
+      "budgetMs": 5000,
+      "differenceMs": -2286.571,
+      "budgetMet": true,
+      "stageEvents": [
+        {
+          "runId": "64599129792c461d82eac6e670c7e984",
+          "event": "request_received",
+          "serverEpochMs": 1798617915704.662,
+          "serverMonotonicNs": 18328632629600,
+          "requestId": "64599129792c461d82eac6e670c7e984/u001/upload/1/142",
+          "account": "u001",
+          "business": "upload",
+          "attempt": "1",
+          "sequence": "142",
+          "kind": "http",
+          "method": "POST",
+          "path": "/api/images"
+        },
+        {
+          "runId": "64599129792c461d82eac6e670c7e984",
+          "event": "upload_body_received",
+          "serverEpochMs": 1798617915705.7166,
+          "serverMonotonicNs": 18328633675700,
+          "requestId": "64599129792c461d82eac6e670c7e984/u001/upload/1/142",
+          "account": "u001",
+          "business": "upload",
+          "attempt": "1",
+          "sequence": "142",
+          "kind": "http",
+          "method": "POST",
+          "path": "/api/images",
+          "bytes": 884
+        },
+        {
+          "runId": "64599129792c461d82eac6e670c7e984",
+          "event": "image_merge_started",
+          "serverEpochMs": 1798617915725.7654,
+          "serverMonotonicNs": 18328653693400,
+          "requestId": "64599129792c461d82eac6e670c7e984/u001/upload/1/142",
+          "account": "u001",
+          "business": "upload",
+          "attempt": "1",
+          "sequence": "142",
+          "kind": "http",
+          "method": "POST",
+          "path": "/api/images",
+          "chunkCount": 138
+        },
+        {
+          "runId": "64599129792c461d82eac6e670c7e984",
+          "event": "validate_stream_started",
+          "serverEpochMs": 1798617915727.3428,
+          "serverMonotonicNs": 18328655030500,
+          "requestId": "64599129792c461d82eac6e670c7e984/u001/upload/1/142",
+          "account": "u001",
+          "business": "upload",
+          "attempt": "1",
+          "sequence": "142",
+          "kind": "http",
+          "method": "POST",
+          "path": "/api/images",
+          "bytes": 1445073721,
+          "writes": true
+        },
+        {
+          "runId": "64599129792c461d82eac6e670c7e984",
+          "event": "validate_stream_finished",
+          "serverEpochMs": 1798617917499.6865,
+          "serverMonotonicNs": 18330427364600,
+          "requestId": "64599129792c461d82eac6e670c7e984/u001/upload/1/142",
+          "account": "u001",
+          "business": "upload",
+          "attempt": "1",
+          "sequence": "142",
+          "kind": "http",
+          "method": "POST",
+          "path": "/api/images",
+          "bytes": 1445073721,
+          "sha256": "f9c9e1c14fba564418be5b69d30a8f6ae124076aa15467eb4079b4caf120c0cc"
+        },
+        {
+          "runId": "64599129792c461d82eac6e670c7e984",
+          "event": "raster_validation_started",
+          "serverEpochMs": 1798617917500.6917,
+          "serverMonotonicNs": 18330428254500,
+          "requestId": "64599129792c461d82eac6e670c7e984/u001/upload/1/142",
+          "account": "u001",
+          "business": "upload",
+          "attempt": "1",
+          "sequence": "142",
+          "kind": "http",
+          "method": "POST",
+          "path": "/api/images"
+        },
+        {
+          "runId": "64599129792c461d82eac6e670c7e984",
+          "event": "raster_validation_finished",
+          "serverEpochMs": 1798617917554.9163,
+          "serverMonotonicNs": 18330482556300,
+          "requestId": "64599129792c461d82eac6e670c7e984/u001/upload/1/142",
+          "account": "u001",
+          "business": "upload",
+          "attempt": "1",
+          "sequence": "142",
+          "kind": "http",
+          "method": "POST",
+          "path": "/api/images"
+        },
+        {
+          "runId": "64599129792c461d82eac6e670c7e984",
+          "event": "image_merge_finished",
+          "serverEpochMs": 1798617917554.9163,
+          "serverMonotonicNs": 18330482800400,
+          "requestId": "64599129792c461d82eac6e670c7e984/u001/upload/1/142",
+          "account": "u001",
+          "business": "upload",
+          "attempt": "1",
+          "sequence": "142",
+          "kind": "http",
+          "method": "POST",
+          "path": "/api/images",
+          "sha256": "f9c9e1c14fba564418be5b69d30a8f6ae124076aa15467eb4079b4caf120c0cc",
+          "bytes": 1445073721
+        },
+        {
+          "runId": "64599129792c461d82eac6e670c7e984",
+          "event": "map_publish_started",
+          "serverEpochMs": 1798617917560.694,
+          "serverMonotonicNs": 18330488327200,
+          "requestId": "64599129792c461d82eac6e670c7e984/u001/upload/1/142",
+          "account": "u001",
+          "business": "upload",
+          "attempt": "1",
+          "sequence": "142",
+          "kind": "http",
+          "method": "POST",
+          "path": "/api/images"
+        },
+        {
+          "runId": "64599129792c461d82eac6e670c7e984",
+          "event": "map_publish_finished",
+          "serverEpochMs": 1798617918133.8044,
+          "serverMonotonicNs": 18331061426200,
+          "requestId": "64599129792c461d82eac6e670c7e984/u001/upload/1/142",
+          "account": "u001",
+          "business": "upload",
+          "attempt": "1",
+          "sequence": "142",
+          "kind": "http",
+          "method": "POST",
+          "path": "/api/images"
+        },
+        {
+          "runId": "64599129792c461d82eac6e670c7e984",
+          "event": "transaction_commit_started",
+          "serverEpochMs": 1798617918139.81,
+          "serverMonotonicNs": 18331067692600,
+          "requestId": "64599129792c461d82eac6e670c7e984/u001/upload/1/142",
+          "account": "u001",
+          "business": "upload",
+          "attempt": "1",
+          "sequence": "142",
+          "kind": "http",
+          "method": "POST",
+          "path": "/api/images",
+          "transaction": "service"
+        },
+        {
+          "runId": "64599129792c461d82eac6e670c7e984",
+          "event": "database_commit_started",
+          "serverEpochMs": 1798617918139.81,
+          "serverMonotonicNs": 18331067737400,
+          "requestId": "64599129792c461d82eac6e670c7e984/u001/upload/1/142",
+          "account": "u001",
+          "business": "upload",
+          "attempt": "1",
+          "sequence": "142",
+          "kind": "http",
+          "method": "POST",
+          "path": "/api/images"
+        },
+        {
+          "runId": "64599129792c461d82eac6e670c7e984",
+          "event": "database_commit_finished",
+          "serverEpochMs": 1798617918145.5134,
+          "serverMonotonicNs": 18331073279000,
+          "requestId": "64599129792c461d82eac6e670c7e984/u001/upload/1/142",
+          "account": "u001",
+          "business": "upload",
+          "attempt": "1",
+          "sequence": "142",
+          "kind": "http",
+          "method": "POST",
+          "path": "/api/images"
+        },
+        {
+          "runId": "64599129792c461d82eac6e670c7e984",
+          "event": "transaction_commit_finished",
+          "serverEpochMs": 1798617918145.5134,
+          "serverMonotonicNs": 18331073346000,
+          "requestId": "64599129792c461d82eac6e670c7e984/u001/upload/1/142",
+          "account": "u001",
+          "business": "upload",
+          "attempt": "1",
+          "sequence": "142",
+          "kind": "http",
+          "method": "POST",
+          "path": "/api/images",
+          "transaction": "service",
+          "durationNs": 5607500
+        },
+        {
+          "runId": "64599129792c461d82eac6e670c7e984",
+          "event": "response_started",
+          "serverEpochMs": 1798617918290.461,
+          "serverMonotonicNs": 18331218161200,
+          "requestId": "64599129792c461d82eac6e670c7e984/u001/upload/1/142",
+          "account": "u001",
+          "business": "upload",
+          "attempt": "1",
+          "sequence": "142",
+          "kind": "http",
+          "method": "POST",
+          "path": "/api/images",
+          "httpStatus": 200
+        },
+        {
+          "runId": "64599129792c461d82eac6e670c7e984",
+          "event": "response_sent",
+          "serverEpochMs": 1798617918290.461,
+          "serverMonotonicNs": 18331218218400,
+          "requestId": "64599129792c461d82eac6e670c7e984/u001/upload/1/142",
+          "account": "u001",
+          "business": "upload",
+          "attempt": "1",
+          "sequence": "142",
+          "kind": "http",
+          "method": "POST",
+          "path": "/api/images",
+          "httpStatus": 200,
+          "bytes": 545
+        }
+      ],
+      "chunkBodies": 138
+    }
+  },
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/api/images",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/1",
+      "status": 200,
+      "sentEpochMs": 1798617897331.015,
+      "finishedEpochMs": 1798617897465.013
+    },
+    {
+      "method": "POST",
+      "path": "/api/images/uploads",
+      "initialization": {
+        "purpose": "create",
+        "uploadId": "d0831fc6bbf44da6b9be0fedc00379d4",
+        "fileName": "2024_cut.tif",
+        "fileSize": 1445073721,
+        "chunkSize": 10485760,
+        "totalChunks": 138,
+        "fileHash": "2a3d2e87e31cdee965a92cd4c9861c93ad7d564d0bf2f4d569efcd5cae0bddfb",
+        "hashAlgorithm": "sha256-parts-v1"
+      },
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/3",
+      "status": 200,
+      "sentEpochMs": 1798617900780.1292,
+      "finishedEpochMs": 1798617900799.2122
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/0",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/4",
+      "status": 200,
+      "sentEpochMs": 1798617901063.9373,
+      "finishedEpochMs": 1798617901467.2693
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/1",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/5",
+      "status": 200,
+      "sentEpochMs": 1798617901064.033,
+      "finishedEpochMs": 1798617901455.3618
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/2",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/6",
+      "status": 200,
+      "sentEpochMs": 1798617901094.98,
+      "finishedEpochMs": 1798617901588.8801
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/3",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/7",
+      "status": 200,
+      "sentEpochMs": 1798617901372.0417,
+      "finishedEpochMs": 1798617901659.4688
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/4",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/8",
+      "status": 200,
+      "sentEpochMs": 1798617901459.33,
+      "finishedEpochMs": 1798617901830.497
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/5",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/9",
+      "status": 200,
+      "sentEpochMs": 1798617901486.487,
+      "finishedEpochMs": 1798617901766.492
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/6",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/10",
+      "status": 200,
+      "sentEpochMs": 1798617901610.009,
+      "finishedEpochMs": 1798617901811.5142
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/7",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/11",
+      "status": 200,
+      "sentEpochMs": 1798617901762.908,
+      "finishedEpochMs": 1798617902037.342
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/8",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/12",
+      "status": 200,
+      "sentEpochMs": 1798617901857.844,
+      "finishedEpochMs": 1798617902226.074
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/9",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/13",
+      "status": 200,
+      "sentEpochMs": 1798617901886.354,
+      "finishedEpochMs": 1798617902146.581
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/10",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/14",
+      "status": 200,
+      "sentEpochMs": 1798617901985.31,
+      "finishedEpochMs": 1798617902193.217
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/11",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/15",
+      "status": 200,
+      "sentEpochMs": 1798617902138.4312,
+      "finishedEpochMs": 1798617902411.7861
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/12",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/16",
+      "status": 200,
+      "sentEpochMs": 1798617902230.883,
+      "finishedEpochMs": 1798617902600.423
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/13",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/17",
+      "status": 200,
+      "sentEpochMs": 1798617902259.3333,
+      "finishedEpochMs": 1798617902516.7063
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/14",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/18",
+      "status": 200,
+      "sentEpochMs": 1798617902361.3708,
+      "finishedEpochMs": 1798617902567.759
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/15",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/19",
+      "status": 200,
+      "sentEpochMs": 1798617902510.2278,
+      "finishedEpochMs": 1798617902778.4028
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/16",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/20",
+      "status": 200,
+      "sentEpochMs": 1798617902601.7988,
+      "finishedEpochMs": 1798617902966.2478
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/17",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/21",
+      "status": 200,
+      "sentEpochMs": 1798617902700.382,
+      "finishedEpochMs": 1798617903079.841
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/18",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/22",
+      "status": 200,
+      "sentEpochMs": 1798617902729.8142,
+      "finishedEpochMs": 1798617902922.1863
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/19",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/23",
+      "status": 200,
+      "sentEpochMs": 1798617902825.04,
+      "finishedEpochMs": 1798617903024.899
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/20",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/24",
+      "status": 200,
+      "sentEpochMs": 1798617902933.7622,
+      "finishedEpochMs": 1798617903135.4902
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/21",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/25",
+      "status": 200,
+      "sentEpochMs": 1798617903080.45,
+      "finishedEpochMs": 1798617903431.534
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/22",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/26",
+      "status": 200,
+      "sentEpochMs": 1798617903181.4658,
+      "finishedEpochMs": 1798617903554.9229
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/23",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/27",
+      "status": 200,
+      "sentEpochMs": 1798617903210.438,
+      "finishedEpochMs": 1798617903486.5908
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/24",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/28",
+      "status": 200,
+      "sentEpochMs": 1798617903316.4172,
+      "finishedEpochMs": 1798617903522.4521
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/25",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/29",
+      "status": 200,
+      "sentEpochMs": 1798617903464.8948,
+      "finishedEpochMs": 1798617903742.502
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/26",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/30",
+      "status": 200,
+      "sentEpochMs": 1798617903563.3062,
+      "finishedEpochMs": 1798617903938.7842
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/27",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/31",
+      "status": 200,
+      "sentEpochMs": 1798617903663.376,
+      "finishedEpochMs": 1798617904036.636
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/28",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/32",
+      "status": 200,
+      "sentEpochMs": 1798617903695.1553,
+      "finishedEpochMs": 1798617903897.0364
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/29",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/33",
+      "status": 200,
+      "sentEpochMs": 1798617903802.714,
+      "finishedEpochMs": 1798617904019.0242
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/30",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/34",
+      "status": 200,
+      "sentEpochMs": 1798617903960.593,
+      "finishedEpochMs": 1798617904250.571
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/31",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/35",
+      "status": 200,
+      "sentEpochMs": 1798617904061.842,
+      "finishedEpochMs": 1798617904450.599
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/32",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/36",
+      "status": 200,
+      "sentEpochMs": 1798617904162.826,
+      "finishedEpochMs": 1798617904572.1748
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/33",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/37",
+      "status": 200,
+      "sentEpochMs": 1798617904267.705,
+      "finishedEpochMs": 1798617904604.623
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/34",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/38",
+      "status": 200,
+      "sentEpochMs": 1798617904302.6711,
+      "finishedEpochMs": 1798617904537.666
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/35",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/39",
+      "status": 200,
+      "sentEpochMs": 1798617904433.2793,
+      "finishedEpochMs": 1798617904660.099
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/36",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/40",
+      "status": 200,
+      "sentEpochMs": 1798617904605.3142,
+      "finishedEpochMs": 1798617904915.0452
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/37",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/41",
+      "status": 200,
+      "sentEpochMs": 1798617904715.811,
+      "finishedEpochMs": 1798617905129.051
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/38",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/42",
+      "status": 200,
+      "sentEpochMs": 1798617904821.7668,
+      "finishedEpochMs": 1798617905139.7947
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/39",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/43",
+      "status": 200,
+      "sentEpochMs": 1798617904927.548,
+      "finishedEpochMs": 1798617905241.201
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/40",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/44",
+      "status": 200,
+      "sentEpochMs": 1798617905034.8462,
+      "finishedEpochMs": 1798617905354.9343
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/41",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/45",
+      "status": 200,
+      "sentEpochMs": 1798617905146.525,
+      "finishedEpochMs": 1798617905467.815
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/42",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/46",
+      "status": 200,
+      "sentEpochMs": 1798617905253.4807,
+      "finishedEpochMs": 1798617905575.5918
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/43",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/47",
+      "status": 200,
+      "sentEpochMs": 1798617905361.082,
+      "finishedEpochMs": 1798617905679.413
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/44",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/48",
+      "status": 200,
+      "sentEpochMs": 1798617905469.7588,
+      "finishedEpochMs": 1798617905792.4377
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/45",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/49",
+      "status": 200,
+      "sentEpochMs": 1798617905580.2803,
+      "finishedEpochMs": 1798617905907.0542
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/46",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/50",
+      "status": 200,
+      "sentEpochMs": 1798617905693.1638,
+      "finishedEpochMs": 1798617906020.14
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/47",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/51",
+      "status": 200,
+      "sentEpochMs": 1798617905801.502,
+      "finishedEpochMs": 1798617906059.325
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/48",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/52",
+      "status": 200,
+      "sentEpochMs": 1798617905915.12,
+      "finishedEpochMs": 1798617906242.787
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/49",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/53",
+      "status": 200,
+      "sentEpochMs": 1798617906024.621,
+      "finishedEpochMs": 1798617906382.24
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/50",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/54",
+      "status": 200,
+      "sentEpochMs": 1798617906131.3062,
+      "finishedEpochMs": 1798617906485.2903
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/51",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/55",
+      "status": 200,
+      "sentEpochMs": 1798617906169.02,
+      "finishedEpochMs": 1798617906414.091
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/52",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/56",
+      "status": 200,
+      "sentEpochMs": 1798617906307.1848,
+      "finishedEpochMs": 1798617906541.4868
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/53",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/57",
+      "status": 200,
+      "sentEpochMs": 1798617906483.42,
+      "finishedEpochMs": 1798617906797.762
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/54",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/58",
+      "status": 200,
+      "sentEpochMs": 1798617906590.805,
+      "finishedEpochMs": 1798617907019.759
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/55",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/59",
+      "status": 200,
+      "sentEpochMs": 1798617906708.3462,
+      "finishedEpochMs": 1798617907129.271
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/56",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/60",
+      "status": 200,
+      "sentEpochMs": 1798617906826.0142,
+      "finishedEpochMs": 1798617907165.1501
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/57",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/61",
+      "status": 200,
+      "sentEpochMs": 1798617906934.576,
+      "finishedEpochMs": 1798617907268.028
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/58",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/62",
+      "status": 200,
+      "sentEpochMs": 1798617907046.154,
+      "finishedEpochMs": 1798617907414.6592
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/59",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/63",
+      "status": 200,
+      "sentEpochMs": 1798617907157.116,
+      "finishedEpochMs": 1798617907527.073
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/60",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/64",
+      "status": 200,
+      "sentEpochMs": 1798617907200.037,
+      "finishedEpochMs": 1798617907458.101
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/61",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/65",
+      "status": 200,
+      "sentEpochMs": 1798617907341.054,
+      "finishedEpochMs": 1798617907571.69
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/62",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/66",
+      "status": 200,
+      "sentEpochMs": 1798617907516.0771,
+      "finishedEpochMs": 1798617907827.3013
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/63",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/67",
+      "status": 200,
+      "sentEpochMs": 1798617907623.084,
+      "finishedEpochMs": 1798617908042.082
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/64",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/68",
+      "status": 200,
+      "sentEpochMs": 1798617907733.204,
+      "finishedEpochMs": 1798617908140.073
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/65",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/69",
+      "status": 200,
+      "sentEpochMs": 1798617907844.994,
+      "finishedEpochMs": 1798617908174.8499
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/66",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/70",
+      "status": 200,
+      "sentEpochMs": 1798617907957.8032,
+      "finishedEpochMs": 1798617908284.834
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/67",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/71",
+      "status": 200,
+      "sentEpochMs": 1798617908064.738,
+      "finishedEpochMs": 1798617908389.603
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/68",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/72",
+      "status": 200,
+      "sentEpochMs": 1798617908173.812,
+      "finishedEpochMs": 1798617908493.972
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/69",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/73",
+      "status": 200,
+      "sentEpochMs": 1798617908282.593,
+      "finishedEpochMs": 1798617908607.0872
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/70",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/74",
+      "status": 200,
+      "sentEpochMs": 1798617908393.039,
+      "finishedEpochMs": 1798617908718.486
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/71",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/75",
+      "status": 200,
+      "sentEpochMs": 1798617908503.206,
+      "finishedEpochMs": 1798617908830.277
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/72",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/76",
+      "status": 200,
+      "sentEpochMs": 1798617908614.124,
+      "finishedEpochMs": 1798617908946.088
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/73",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/77",
+      "status": 200,
+      "sentEpochMs": 1798617908729.2358,
+      "finishedEpochMs": 1798617909067.2368
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/74",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/78",
+      "status": 200,
+      "sentEpochMs": 1798617908761.8003,
+      "finishedEpochMs": 1798617908988.2822
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/75",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/79",
+      "status": 200,
+      "sentEpochMs": 1798617908874.532,
+      "finishedEpochMs": 1798617909105.733
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/76",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/80",
+      "status": 200,
+      "sentEpochMs": 1798617909039.376,
+      "finishedEpochMs": 1798617909332.405
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/77",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/81",
+      "status": 200,
+      "sentEpochMs": 1798617909141.6238,
+      "finishedEpochMs": 1798617909543.38
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/78",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/82",
+      "status": 200,
+      "sentEpochMs": 1798617909170.3333,
+      "finishedEpochMs": 1798617909381.341
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/79",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/83",
+      "status": 200,
+      "sentEpochMs": 1798617909284.9329,
+      "finishedEpochMs": 1798617909509.5107
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/80",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/84",
+      "status": 200,
+      "sentEpochMs": 1798617909443.934,
+      "finishedEpochMs": 1798617909738.509
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/81",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/85",
+      "status": 200,
+      "sentEpochMs": 1798617909470.376,
+      "finishedEpochMs": 1798617909792.9949
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/82",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/86",
+      "status": 200,
+      "sentEpochMs": 1798617909582.4358,
+      "finishedEpochMs": 1798617909857.1167
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/83",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/87",
+      "status": 200,
+      "sentEpochMs": 1798617909681.958,
+      "finishedEpochMs": 1798617909897.451
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/84",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/88",
+      "status": 200,
+      "sentEpochMs": 1798617909851.327,
+      "finishedEpochMs": 1798617910218.668
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/85",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/89",
+      "status": 200,
+      "sentEpochMs": 1798617909952.9949,
+      "finishedEpochMs": 1798617910362.7678
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/86",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/90",
+      "status": 200,
+      "sentEpochMs": 1798617909980.562,
+      "finishedEpochMs": 1798617910271.6719
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/87",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/91",
+      "status": 200,
+      "sentEpochMs": 1798617910093.724,
+      "finishedEpochMs": 1798617910319.07
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/88",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/92",
+      "status": 200,
+      "sentEpochMs": 1798617910258.624,
+      "finishedEpochMs": 1798617910569.1099
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/89",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/93",
+      "status": 200,
+      "sentEpochMs": 1798617910289.01,
+      "finishedEpochMs": 1798617910597.248
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/90",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/94",
+      "status": 200,
+      "sentEpochMs": 1798617910408.0742,
+      "finishedEpochMs": 1798617910712.32
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/91",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/95",
+      "status": 200,
+      "sentEpochMs": 1798617910565.928,
+      "finishedEpochMs": 1798617910853.6929
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/92",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/96",
+      "status": 200,
+      "sentEpochMs": 1798617910669.706,
+      "finishedEpochMs": 1798617911057.154
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/93",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/97",
+      "status": 200,
+      "sentEpochMs": 1798617910772.689,
+      "finishedEpochMs": 1798617911159.517
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/94",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/98",
+      "status": 200,
+      "sentEpochMs": 1798617910799.982,
+      "finishedEpochMs": 1798617911040.6729
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/95",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/99",
+      "status": 200,
+      "sentEpochMs": 1798617910915.0479,
+      "finishedEpochMs": 1798617911129.1738
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/96",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/100",
+      "status": 200,
+      "sentEpochMs": 1798617911020.446,
+      "finishedEpochMs": 1798617911236.898
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/97",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/101",
+      "status": 200,
+      "sentEpochMs": 1798617911185.604,
+      "finishedEpochMs": 1798617911549.707
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/98",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/102",
+      "status": 200,
+      "sentEpochMs": 1798617911282.1128,
+      "finishedEpochMs": 1798617911670.763
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/99",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/103",
+      "status": 200,
+      "sentEpochMs": 1798617911384.934,
+      "finishedEpochMs": 1798617911778.7122
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/100",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/104",
+      "status": 200,
+      "sentEpochMs": 1798617911408.183,
+      "finishedEpochMs": 1798617911623.2312
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/101",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/105",
+      "status": 200,
+      "sentEpochMs": 1798617911538.315,
+      "finishedEpochMs": 1798617911781.603
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/102",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/106",
+      "status": 200,
+      "sentEpochMs": 1798617911721.5461,
+      "finishedEpochMs": 1798617912042.7642
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/103",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/107",
+      "status": 200,
+      "sentEpochMs": 1798617911749.8442,
+      "finishedEpochMs": 1798617912097.2812
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/104",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/108",
+      "status": 200,
+      "sentEpochMs": 1798617911859.378,
+      "finishedEpochMs": 1798617912158.677
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/105",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/109",
+      "status": 200,
+      "sentEpochMs": 1798617911964.926,
+      "finishedEpochMs": 1798617912180.329
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/106",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/110",
+      "status": 200,
+      "sentEpochMs": 1798617912132.99,
+      "finishedEpochMs": 1798617912505.229
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/107",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/111",
+      "status": 200,
+      "sentEpochMs": 1798617912230.09,
+      "finishedEpochMs": 1798617912626.2192
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/108",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/112",
+      "status": 200,
+      "sentEpochMs": 1798617912338.641,
+      "finishedEpochMs": 1798617912766.989
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/109",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/113",
+      "status": 200,
+      "sentEpochMs": 1798617912365.8152,
+      "finishedEpochMs": 1798617912578.7341
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/110",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/114",
+      "status": 200,
+      "sentEpochMs": 1798617912478.3962,
+      "finishedEpochMs": 1798617912690.2073
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/111",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/115",
+      "status": 200,
+      "sentEpochMs": 1798617912581.614,
+      "finishedEpochMs": 1798617912803.445
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/112",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/116",
+      "status": 200,
+      "sentEpochMs": 1798617912751.313,
+      "finishedEpochMs": 1798617913124.1472
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/113",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/117",
+      "status": 200,
+      "sentEpochMs": 1798617912854.018,
+      "finishedEpochMs": 1798617913293.105
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/114",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/118",
+      "status": 200,
+      "sentEpochMs": 1798617912882.85,
+      "finishedEpochMs": 1798617913171.022
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/115",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/119",
+      "status": 200,
+      "sentEpochMs": 1798617913070.276,
+      "finishedEpochMs": 1798617913386.821
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/116",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/120",
+      "status": 200,
+      "sentEpochMs": 1798617913175.261,
+      "finishedEpochMs": 1798617913494.985
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/117",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/121",
+      "status": 200,
+      "sentEpochMs": 1798617913204.7378,
+      "finishedEpochMs": 1798617913493.077
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/118",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/122",
+      "status": 200,
+      "sentEpochMs": 1798617913323.96,
+      "finishedEpochMs": 1798617913566.25
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/119",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/123",
+      "status": 200,
+      "sentEpochMs": 1798617913512.2212,
+      "finishedEpochMs": 1798617913907.5952
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/120",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/124",
+      "status": 200,
+      "sentEpochMs": 1798617913547.473,
+      "finishedEpochMs": 1798617913941.719
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/121",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/125",
+      "status": 200,
+      "sentEpochMs": 1798617913692.066,
+      "finishedEpochMs": 1798617914086.261
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/122",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/126",
+      "status": 200,
+      "sentEpochMs": 1798617913907.0059,
+      "finishedEpochMs": 1798617914257.3938
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/123",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/127",
+      "status": 200,
+      "sentEpochMs": 1798617914014.887,
+      "finishedEpochMs": 1798617914481.479
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/124",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/128",
+      "status": 200,
+      "sentEpochMs": 1798617914053.0337,
+      "finishedEpochMs": 1798617914393.1768
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/125",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/129",
+      "status": 200,
+      "sentEpochMs": 1798617914200.411,
+      "finishedEpochMs": 1798617914449.117
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/126",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/130",
+      "status": 200,
+      "sentEpochMs": 1798617914378.32,
+      "finishedEpochMs": 1798617914692.7341
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/127",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/131",
+      "status": 200,
+      "sentEpochMs": 1798617914484.383,
+      "finishedEpochMs": 1798617914904.716
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/128",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/132",
+      "status": 200,
+      "sentEpochMs": 1798617914593.6292,
+      "finishedEpochMs": 1798617915006.854
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/129",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/133",
+      "status": 200,
+      "sentEpochMs": 1798617914629.107,
+      "finishedEpochMs": 1798617914856.921
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/130",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/134",
+      "status": 200,
+      "sentEpochMs": 1798617914746.2178,
+      "finishedEpochMs": 1798617914985.525
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/131",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/135",
+      "status": 200,
+      "sentEpochMs": 1798617914918.5562,
+      "finishedEpochMs": 1798617915224.7642
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/132",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/136",
+      "status": 200,
+      "sentEpochMs": 1798617914948.3508,
+      "finishedEpochMs": 1798617915282.5889
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/133",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/137",
+      "status": 200,
+      "sentEpochMs": 1798617915240.089,
+      "finishedEpochMs": 1798617915574.235
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/134",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/138",
+      "status": 200,
+      "sentEpochMs": 1798617915279.1401,
+      "finishedEpochMs": 1798617915583.852
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/135",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/139",
+      "status": 200,
+      "sentEpochMs": 1798617915284.718,
+      "finishedEpochMs": 1798617915710.406
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/136",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/140",
+      "status": 200,
+      "sentEpochMs": 1798617915590.65,
+      "finishedEpochMs": 1798617915911.862
+    },
+    {
+      "method": "PUT",
+      "path": "/api/images/uploads/d0831fc6bbf44da6b9be0fedc00379d4/chunks/137",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/141",
+      "status": 200,
+      "sentEpochMs": 1798617915622.837,
+      "finishedEpochMs": 1798617915941.5479
+    },
+    {
+      "method": "POST",
+      "path": "/api/images",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/142",
+      "status": 200,
+      "sentEpochMs": 1798617915703.687,
+      "finishedEpochMs": 1798617918295.0771
+    },
+    {
+      "method": "GET",
+      "path": "/api/images",
+      "id": "64599129792c461d82eac6e670c7e984/u001/upload/1/143",
+      "status": 200,
+      "sentEpochMs": 1798617918304.592,
+      "finishedEpochMs": 1798617918325.22
+    },
+    {
+      "method": "POST",
+      "path": "/api/identification-results",
+      "id": "64599129792c461d82eac6e670c7e984/u001/identification/1/144",
+      "status": 202,
+      "sentEpochMs": 1798617918321.841,
+      "finishedEpochMs": 1798617918421.4512
+    }
+  ],
+  "actualAuthentication": true,
+  "actualMapService": true,
+  "clock": {
+    "samples": [
+      {
+        "browserSentEpochMs": 1798617898629.4,
+        "browserReceivedEpochMs": 1798617898635.5,
+        "runId": "64599129792c461d82eac6e670c7e984",
+        "detailedTiming": true,
+        "serverReceivedEpochMs": 1798617898634.02,
+        "serverSentEpochMs": 1798617898634.02,
+        "serverMonotonicNs": 18311561571500,
+        "lowerOffsetMs": -1.48,
+        "upperOffsetMs": 4.62,
+        "offsetMs": 1.57,
+        "uncertaintyMs": 3.05
+      },
+      {
+        "browserSentEpochMs": 1798617898635.7998,
+        "browserReceivedEpochMs": 1798617898638.4,
+        "runId": "64599129792c461d82eac6e670c7e984",
+        "detailedTiming": true,
+        "serverReceivedEpochMs": 1798617898637.0203,
+        "serverSentEpochMs": 1798617898637.0203,
+        "serverMonotonicNs": 18311564964800,
+        "lowerOffsetMs": -1.38,
+        "upperOffsetMs": 1.22,
+        "offsetMs": -0.07999999999999996,
+        "uncertaintyMs": 1.2999999999999998
+      },
+      {
+        "browserSentEpochMs": 1798617898638.5,
+        "browserReceivedEpochMs": 1798617898641.2998,
+        "runId": "64599129792c461d82eac6e670c7e984",
+        "detailedTiming": true,
+        "serverReceivedEpochMs": 1798617898639.02,
+        "serverSentEpochMs": 1798617898639.02,
+        "serverMonotonicNs": 18311567830900,
+        "lowerOffsetMs": -2.28,
+        "upperOffsetMs": 0.52,
+        "offsetMs": -0.8799999999999999,
+        "uncertaintyMs": 1.4
+      },
+      {
+        "browserSentEpochMs": 1798617898641.4,
+        "browserReceivedEpochMs": 1798617898644.2,
+        "runId": "64599129792c461d82eac6e670c7e984",
+        "detailedTiming": true,
+        "serverReceivedEpochMs": 1798617898642.5327,
+        "serverSentEpochMs": 1798617898642.5327,
+        "serverMonotonicNs": 18311570878700,
+        "lowerOffsetMs": -1.667,
+        "upperOffsetMs": 1.133,
+        "offsetMs": -0.267,
+        "uncertaintyMs": 1.4
+      },
+      {
+        "browserSentEpochMs": 1798617898644.4,
+        "browserReceivedEpochMs": 1798617898646.7,
+        "runId": "64599129792c461d82eac6e670c7e984",
+        "detailedTiming": true,
+        "serverReceivedEpochMs": 1798617898645.5305,
+        "serverSentEpochMs": 1798617898645.5305,
+        "serverMonotonicNs": 18311573383600,
+        "lowerOffsetMs": -1.169,
+        "upperOffsetMs": 1.131,
+        "offsetMs": -0.019000000000000017,
+        "uncertaintyMs": 1.15
+      }
+    ],
+    "best": {
+      "browserSentEpochMs": 1798617898644.4,
+      "browserReceivedEpochMs": 1798617898646.7,
+      "runId": "64599129792c461d82eac6e670c7e984",
+      "detailedTiming": true,
+      "serverReceivedEpochMs": 1798617898645.5305,
+      "serverSentEpochMs": 1798617898645.5305,
+      "serverMonotonicNs": 18311573383600,
+      "lowerOffsetMs": -1.169,
+      "upperOffsetMs": 1.131,
+      "offsetMs": -0.019000000000000017,
+      "uncertaintyMs": 1.15
+    }
+  },
+  "cleanup": {
+    "databaseAssetsCredentialsRemoved": true,
+    "isolatedGeoDataRemoved": true,
+    "portsFree": true
+  },
+  "buildRole": "preliminary_before_result_state_updates",
+  "frontendIndexSha256": "f2f432510e25cf455498de2e428bd1548a0a3ded23871c4cd016f2ecd1cf3523"
+}
