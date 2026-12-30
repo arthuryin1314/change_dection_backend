@@ -10,7 +10,7 @@ from models.Base import Base
 
 
 TaskKind = Literal["identification", "binary_change", "classification_change", "vector_export"]
-AttemptStatus = Literal["PROCESSING", "SUCCEEDED", "FAILED", "TIMEOUT"]
+AttemptStatus = Literal["PROCESSING", "SUCCEEDED", "FAILED", "TIMEOUT", "CANCELLED"]
 TASK_TITLES: dict[TaskKind, str] = {
     "identification": "地物识别", "binary_change": "二值变化检测", "classification_change": "地物分类对比",
     "vector_export": "矢量导出",
@@ -38,7 +38,10 @@ class PersonalTask(Base):
 class PersonalTaskAttempt(Base):
     __tablename__ = "personal_task_attempts"
     __table_args__ = (
-        CheckConstraint("status IN ('PROCESSING', 'SUCCEEDED', 'FAILED', 'TIMEOUT')", name="ck_personal_attempt_status"),
+        CheckConstraint(
+            "status IN ('PROCESSING', 'SUCCEEDED', 'FAILED', 'TIMEOUT', 'CANCELLED')",
+            name="ck_personal_attempt_status",
+        ),
         Index("ix_personal_attempt_business", "business_id"),
         Index("ix_personal_attempt_active_job", "inference_job_id", postgresql_where=text("status = 'PROCESSING'")),
     )

@@ -23,7 +23,7 @@ class ClassificationResult(Base):
     __table_args__ = (
         Index("ix_classification_results_user_identity", "user_id", "identity_sha256"),
         CheckConstraint(
-            "status IN ('PROCESSING', 'SUCCEEDED', 'FAILED')",
+            "status IN ('PROCESSING', 'SUCCEEDED', 'FAILED', 'CANCELLED')",
             name="ck_classification_results_status",
         ),
         CheckConstraint(

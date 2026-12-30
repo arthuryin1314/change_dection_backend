@@ -45,3 +45,17 @@ def test_recording_recovered_success_preserves_model_version():
     assert job.status == "SUCCEEDED"
     assert job.finished_at is not None
     assert job.version_id == 42
+
+
+def test_cancelling_a_queued_job_releases_its_model_without_allowing_retry():
+    job = InferenceJob(status="QUEUED", version_id=42)
+    cancelled_at = datetime.now(timezone.utc)
+
+    job.cancel_queued(cancelled_at)
+
+    assert job.status == "CANCELLED"
+    assert job.started_at is None
+    assert job.finished_at == cancelled_at
+    assert job.version_id is None
+    assert not job.cleanup_pending
+    assert not job.can_retry

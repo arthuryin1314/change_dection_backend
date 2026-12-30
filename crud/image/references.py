@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from sqlalchemy import String, cast, func, literal, or_, select, true, union_all
+from sqlalchemy import String, case, cast, func, literal, or_, select, true, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.change.results import comparison_has_reference_owner
@@ -38,11 +38,11 @@ async def list_image_references(db: AsyncSession, image_id: int) -> list[ImageRe
     ).subquery()
     task, attempt = PersonalTask, PersonalTaskAttempt
     owner = (
-        select(task.id.label("task_id"), attempt.attempt_no)
+        select(task.id.label("task_id"), attempt.attempt_no, attempt.status)
         .join(attempt, attempt.task_id == task.id)
         .where(task.kind == candidates.c.kind, task.user_id == candidates.c.user_id,
                attempt.business_id == candidates.c.business_id)
-        .order_by(task.id, attempt.attempt_no.desc()).limit(1).lateral()
+        .lateral()
     )
     # A comparison's internal computation is part of its reference on the same image.
     # A published classification remains independently visible in history.
@@ -53,7 +53,8 @@ async def list_image_references(db: AsyncSession, image_id: int) -> list[ImageRe
             comparison.submitted_inputs["after"]["result_id"].as_string() == candidates.c.business_id),
     ).exists()
     rows = await db.execute(
-        select(candidates.c.kind, candidates.c.business_id, candidates.c.user_id, owner.c.task_id, candidates.c.status)
+        select(candidates.c.kind, candidates.c.business_id, candidates.c.user_id, owner.c.task_id,
+               case((owner.c.status == "CANCELLED", owner.c.status), else_=candidates.c.status))
         .select_from(candidates.outerjoin(owner, true()))
         .where(or_(candidates.c.kind != "identification", candidates.c.status == "SUCCEEDED",
                    owner.c.task_id.is_not(None), ~covered_by_comparison))

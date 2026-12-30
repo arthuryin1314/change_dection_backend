@@ -11,7 +11,10 @@ from models.Base import Base
 class InferenceJob(Base):
     __tablename__ = "inference_jobs"
     __table_args__ = (
-        CheckConstraint("status IN ('QUEUED', 'RUNNING', 'SUCCEEDED', 'FAILED', 'TIMEOUT')", name="ck_inference_jobs_status"),
+        CheckConstraint(
+            "status IN ('QUEUED', 'RUNNING', 'SUCCEEDED', 'FAILED', 'TIMEOUT', 'CANCELLED')",
+            name="ck_inference_jobs_status",
+        ),
         CheckConstraint(
             "execution_stage IN ('PREPARING', 'INFERENCING', 'RECOVERING')", name="ck_inference_jobs_execution_stage",
         ),
@@ -21,7 +24,8 @@ class InferenceJob(Base):
             name="ck_inference_jobs_single_target",
         ),
         CheckConstraint(
-            "version_id IS NOT NULL OR (status IN ('FAILED', 'TIMEOUT') AND finished_at IS NOT NULL)",
+            "(version_id IS NOT NULL OR (status IN ('FAILED', 'TIMEOUT', 'CANCELLED') AND finished_at IS NOT NULL)) "
+            "AND (status <> 'CANCELLED' OR (version_id IS NULL AND finished_at IS NOT NULL AND started_at IS NULL))",
             name="ck_inference_jobs_pinned_version",
         ),
     )
@@ -60,6 +64,16 @@ class InferenceJob(Base):
     @property
     def can_retry(self) -> bool:
         return self.has_failed and self.finished_at is not None
+
+    @property
+    def can_remove(self) -> bool:
+        return self.can_retry or self.status == "CANCELLED"
+
+    def cancel_queued(self, finished_at: datetime) -> None:
+        assert self.status == "QUEUED" and self.started_at is None
+        self.status = "CANCELLED"
+        self.finished_at = finished_at
+        self.version_id = None
 
     def record_success(self, *, cleaned: bool = True) -> None:
         self.status = "SUCCEEDED"

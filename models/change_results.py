@@ -28,7 +28,7 @@ class ChangeResult(Base):
     __table_args__ = (
         UniqueConstraint("user_id", "request_id", name="uq_change_results_user_request"),
         CheckConstraint(
-            "status IN ('PROCESSING', 'SUCCEEDED', 'FAILED')",
+            "status IN ('PROCESSING', 'SUCCEEDED', 'FAILED', 'CANCELLED')",
             name="ck_change_results_status",
         ),
         Index(

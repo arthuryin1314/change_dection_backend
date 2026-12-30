@@ -25,6 +25,7 @@ from utils.security.jwt_utils import sign_token, verify_signed_token
 
 
 _REMOVAL_TOKEN_TYPE = "task-removal"
+REMOVABLE_ATTEMPTS = ("FAILED", "TIMEOUT", "CANCELLED")
 
 
 class TaskRemovalError(Exception):
@@ -54,6 +55,13 @@ class RemovalPlan:
     comparison_ids: list[int] = field(default_factory=list)
 
 
+def _retain_classification(plan: RemovalPlan, record: ClassificationResult) -> None:
+    image = (record.source_snapshot or {}).get("image", {})
+    plan.retained_results.append(RetainedIdentificationResult(
+        id=record.id, name=image.get("name") or f"识别成果 #{record.id}",
+    ))
+
+
 async def _protected_classification_ids(db: AsyncSession, plan: RemovalPlan, result_ids: set[str]) -> set[str]:
     task = plan.task
     comparison_sources = await comparisons.list_classification_sources_in_use(
@@ -70,7 +78,7 @@ async def _binary_plan(
 ) -> set[int]:
     image_ids: set[int] = set()
     task = plan.task
-    current_failed = current.status in ("FAILED", "TIMEOUT")
+    current_removable = current.status in REMOVABLE_ATTEMPTS
     shared_ids = await task_crud.results_with_other_task(
         db, task.user_id, "binary_change", business_ids, except_task_id=task.id,
     )
@@ -80,16 +88,16 @@ async def _binary_plan(
             continue
         result, job = owned
         is_current = business_id == current.business_id
-        if is_current and result.succeeded_at is not None:
+        if is_current and result.succeeded_at is not None and current.status != "CANCELLED":
             raise _not_removable()
         if is_current:
-            current_failed = current_failed or job.can_retry
+            current_removable = current_removable or job.can_remove
         if result.succeeded_at is None and business_id not in shared_ids:
-            if not job.can_retry:
+            if not job.can_remove:
                 raise _not_removable()
             plan.binary_results.append(result)
         image_ids.update(int(source["id"]) for source in result.inputs)
-    if not current_failed:
+    if not current_removable:
         raise _not_removable()
     return image_ids
 
@@ -100,38 +108,34 @@ async def _comparison_plan(
     task = plan.task
     image_ids: set[int] = set()
     classification_ids: set[str] = set()
-    current_failed = current.status in ("FAILED", "TIMEOUT")
+    current_removable = current.status in REMOVABLE_ATTEMPTS
     rows = await comparisons.list_comparison_removal_rows(
         db, task.user_id, sorted(int(business_id) for business_id in business_ids), lock=lock,
     )
     for row in rows:
-        if row.status != "FAILED" or row.calculated_at is not None or row.matrix_m2 is not None:
+        if row.status not in ("FAILED", "CANCELLED") or row.calculated_at is not None or row.matrix_m2 is not None:
             raise _not_removable()
         if str(row.id) == current.business_id:
             if row.phase in ("MERGED", "STOPPING"):
                 raise _not_removable()
-            current_failed = True
+            current_removable = True
         plan.comparison_ids.append(row.id)
         if row.phase != "MERGED":
             image_ids.update(image_id for image_id in (row.before_image_id, row.after_image_id) if image_id is not None)
         for period, actual_id in (("before", row.before_result_id), ("after", row.after_result_id)):
             staged_id = row.submitted_inputs.get(period, {}).get("result_id")
             classification_ids.update(result_id for result_id in (actual_id, staged_id) if result_id is not None)
-    if not current_failed:
+    if not current_removable:
         raise _not_removable()
 
     records = await identifications.list_owned_classification_results(db, task.user_id, classification_ids)
     protected = await _protected_classification_ids(db, plan, classification_ids)
     for record in records:
         if record.status == "SUCCEEDED":
-            image = (record.source_snapshot or {}).get("image", {})
-            plan.retained_results.append(RetainedIdentificationResult(
-                id=record.id, name=image.get("name") or f"识别成果 #{record.id}",
-            ))
+            _retain_classification(plan, record)
         elif record.id not in protected:
             job = await get_classification_job(db, record.id, lock=lock)
-            failed = job.can_retry if job is not None else record.status == "FAILED"
-            if not failed:
+            if record.status != "CANCELLED" and not (job.can_remove if job is not None else record.status == "FAILED"):
                 # A job that succeeded after the result read needs a fresh preview of the saved result.
                 raise TaskRemovalError("TASK_REMOVAL_PENDING", "这条任务的单期识别仍在处理，请稍后重新预览。")
             plan.identification_results.append(record)
@@ -143,21 +147,29 @@ async def _identification_plan(
 ) -> set[int]:
     task = plan.task
     image_ids: set[int] = set()
-    current_failed = current.status in ("FAILED", "TIMEOUT")
+    current_removable = current.status in REMOVABLE_ATTEMPTS
     records = await identifications.list_owned_classification_results(db, task.user_id, business_ids)
     protected = await _protected_classification_ids(db, plan, business_ids)
     for record in records:
-        job = await get_classification_job(db, record.id, lock=lock)
-        failed = job.can_retry if job is not None else record.status == "FAILED"
-        if not failed or record.status == "SUCCEEDED":
-            raise _not_removable()
-        current_failed = current_failed or record.id == current.business_id
+        is_current = record.id == current.business_id
+        is_cancelled = is_current and current.status == "CANCELLED"
         image_id = cast(int | None, record.source_image_id)
         if image_id is not None:
             image_ids.add(image_id)
+        if record.status == "SUCCEEDED" and is_cancelled:
+            _retain_classification(plan, record)
+            continue
+        job = await get_classification_job(db, record.id, lock=lock)
+        removable = record.status == "CANCELLED" or (job.can_remove if job is not None else record.status == "FAILED")
+        if not removable or record.status == "SUCCEEDED":
+            # A shared job may still need its primary result row while running.
+            if is_cancelled and record.id in protected:
+                continue
+            raise _not_removable()
+        current_removable = current_removable or is_current
         if record.id not in protected:
             plan.identification_results.append(record)
-    if not current_failed:
+    if not current_removable:
         raise _not_removable()
     return image_ids
 
@@ -214,7 +226,7 @@ async def confirm_removal(db: AsyncSession, user_id: int, task_id: int, token: s
         raise TaskRemovalError("TASK_REMOVAL_PREVIEW_EXPIRED", "任务移除预览已失效，请重新预览")
     if plan.comparison_ids:
         await comparisons.mark_submissions_deleted(db, user_id, plan.comparison_ids, retire_redirected_retries=True)
-        await comparisons.delete_failed_attempts(db, user_id, plan.comparison_ids)
+        await comparisons.delete_removable_attempts(db, user_id, plan.comparison_ids)
     if plan.identification_results:
         await keep_shared_identification_jobs(db, user_id, [record.id for record in plan.identification_results])
     if plan.task.kind == "binary_change":

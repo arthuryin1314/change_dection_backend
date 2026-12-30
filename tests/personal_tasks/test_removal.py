@@ -38,6 +38,137 @@ def prioritize_queued_image(env, image_id):
         """, (image_id,))
 
 
+@pytest.mark.parametrize("finish_shared_work", [True, False])
+def test_cancelled_identification_of_a_distinct_image_releases_its_reference(inference_env, finish_shared_work):
+    env = inference_env
+    with env.connection.cursor() as cursor:
+        cursor.execute(
+            "INSERT INTO images (user_id,image_name,img_path) VALUES (%s,'相同内容的另一幅影像',%s) RETURNING id",
+            (env.user.id, str(env.source)),
+        )
+        other_image, = cursor.fetchone()
+    model_id = register(env)["model_id"]
+    for image_id in (env.image_id, other_image):
+        submitted = env.client.post("/api/identification-results", json={"image_id": image_id, "model_id": model_id})
+        assert submitted.status_code == 202, submitted.text
+    tasks = {task["target"]["image_id"]: task for task in data(env.client.get("/api/tasks"))["items"]}
+    cancelled = tasks[env.image_id]
+    other = tasks[other_image]
+    path = f"/api/tasks/{cancelled['id']}"
+    data(env.client.post(f"{path}/cancel", json={"expected_attempt_no": 1}))
+    assert [(ref.task_id, ref.status) for ref in references(env, env.image_id)] == [(cancelled["id"], "CANCELLED")]
+    preview = data(env.client.post(f"{path}/removal-preview"))
+    assert preview["images"] == [{"id": env.image_id, "name": "真实影像"}]
+    data(env.client.post(f"{path}/remove", json={"confirmation_token": preview["confirmation_token"]}))
+    assert env.client.get(path).status_code == 404
+    assert references(env, env.image_id) == []
+
+    other_path = f"/api/tasks/{other['id']}"
+    classification = worker(env, Containers())
+    if finish_shared_work:
+        assert asyncio.run(classification.run_once())
+        assert data(env.client.get(other_path))["status"] == "SUCCEEDED"
+    else:
+        data(env.client.post(f"{other_path}/cancel", json={"expected_attempt_no": 1}))
+        assert data(env.client.get(other_path))["status"] == "CANCELLED"
+    assert not asyncio.run(classification.run_once())
+    assert env.client.get(f"/api/identification-results/history/{cancelled['target']['id']}").status_code == 404
+    assert references(env, env.image_id) == []
+
+
+@pytest.mark.parametrize("finish_first", [True, False])
+def test_removed_cancelled_identification_preserves_comparisons_using_the_same_input(inference_env, monkeypatch, finish_first):
+    import rasterio
+    from rasterio.transform import from_origin
+    from services.change import orchestration, submissions
+
+    env = inference_env
+    scheduled = []
+    monkeypatch.setattr(submissions, "schedule_change_orchestration", lambda *args: scheduled.append(args))
+    monkeypatch.setattr(orchestration, "AsyncSessionLocal", env.sessions)
+    monkeypatch.setenv("CHANGE_INPUT_SNAPSHOT_DIR", str(env.root / "snapshots"))
+    with rasterio.open(env.source, "r+") as source:
+        source.crs = "EPSG:4326"
+        source.transform = from_origin(121, 32, 0.00001, 0.00001)
+    images = pair(env)
+    model_id = register(env)["model_id"]
+    identified = env.client.post("/api/identification-results", json={"image_id": env.image_id, "model_id": model_id})
+    assert identified.status_code == 202, identified.text
+    result_id = identified.json()["data"]["result_id"]
+    (task,) = data(env.client.get("/api/tasks"))["items"]
+    compared = env.client.post("/api/change-results", json={**images, "request_id": str(uuid4()), "model_id": model_id})
+    assert compared.status_code == 202, compared.text
+    comparison_id = compared.json()["data"]["result_id"]
+    task_path = f"/api/tasks/{task['id']}"
+    data(env.client.post(f"{task_path}/cancel", json={"expected_attempt_no": 1}))
+    assert [(ref.kind, ref.status) for ref in references(env, env.image_id)] == [
+        ("classification_change", "PROCESSING"), ("identification", "CANCELLED"),
+    ]
+
+    def complete_comparison():
+        classification = worker(env, Containers())
+        assert asyncio.run(classification.run_once())
+        assert asyncio.run(classification.run_once())
+        assert not asyncio.run(classification.run_once())
+        [run_args] = scheduled
+        asyncio.run(orchestration.run_change_orchestration(*run_args))
+
+    compare_history = "/api/change-results/history"
+    identification_history = "/api/identification-results/history"
+    if finish_first:
+        complete_comparison()
+        preview = data(env.client.post(f"{compare_history}/delete-preview", json={"result_ids": [comparison_id]}))
+        removed = data(env.client.post(f"{compare_history}/delete-confirm", json={"confirmation_token": preview["confirmation_token"]}))
+        assert removed["deleted_ids"] == [comparison_id]
+        blocked = data(env.client.post(f"{identification_history}/delete-preview", json={"result_ids": [result_id]}))
+        assert blocked["excluded"] == [{"result_id": result_id, "reason": "REFERENCED", "references": []}]
+
+    preview = data(env.client.post(f"{task_path}/removal-preview"))
+    assert preview["retained_results"] == ([{"id": result_id, "name": "真实影像"}] if finish_first else [])
+    data(env.client.post(f"{task_path}/remove", json={"confirmation_token": preview["confirmation_token"]}))
+    assert env.client.get(task_path).status_code == 404
+    if not finish_first:
+        complete_comparison()
+        saved = data(env.client.get(f"{compare_history}/{comparison_id}"))
+        assert saved["periods"]["before"]["result_id"] == result_id
+    else:
+        preview = data(env.client.post(f"{identification_history}/delete-preview", json={"result_ids": [result_id]}))
+        assert preview["deletable_ids"] == [result_id]
+    assert env.client.get(f"{identification_history}/{result_id}").status_code == 200
+
+
+@pytest.mark.parametrize("kind", ["binary_change", "classification_change"])
+def test_removing_a_cancelled_comparison_releases_both_original_images(inference_env, monkeypatch, kind):
+    from services.change import submissions
+
+    env = inference_env
+    images = pair(env)
+    if kind == "binary_change":
+        submit(env, {**images, "model_id": register_binary(env)["model_id"]})
+    else:
+        monkeypatch.setattr(submissions, "schedule_change_orchestration", lambda *_: None)
+        submitted = env.client.post("/api/change-results", json={
+            **images, "request_id": str(uuid4()), "model_id": register(env)["model_id"],
+        })
+        assert submitted.status_code == 202, submitted.text
+
+    (task,) = data(env.client.get("/api/tasks"))["items"]
+    path = f"/api/tasks/{task['id']}"
+    data(env.client.post(f"{path}/cancel", json={"expected_attempt_no": 1}))
+    for image_id in images.values():
+        assert [(ref.kind, ref.status) for ref in references(env, image_id)] == [(kind, "CANCELLED")]
+    preview = data(env.client.post(f"{path}/removal-preview"))
+    assert {image["id"] for image in preview["images"]} == set(images.values())
+    data(env.client.post(f"{path}/remove", json={"confirmation_token": preview["confirmation_token"]}))
+    assert env.client.get(path).status_code == 404
+    assert all(references(env, image_id) == [] for image_id in images.values())
+    (message,) = data(env.client.get("/api/notifications"))["items"]
+    opened = data(env.client.post(f"/api/notifications/{message['id']}/open"))
+    assert opened["item"]["outcome"] == "cancelled"
+    assert opened["target"]["status"] == "deleted"
+    assert env.source.is_file()
+
+
 def test_owner_can_remove_failed_binary_and_keep_original_images_and_old_message(inference_env):
     from utils.security.jwt_utils import create_access_token
 

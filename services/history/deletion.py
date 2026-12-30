@@ -60,14 +60,20 @@ async def _select_candidates(
         binary = await history_crud.list_owned_succeeded_binary(db, user_id, binary_ids, lock=lock)
         owned.update((f"binary:{row.id}", row) for row in binary)
     references = await _identification_references(db, user_id, owned) if owned and history == "identification" else {}
+    cancelled: set[str] = set()
+    if owned and history == "identification":
+        cancelled = await history_crud.cancelled_task_results(db, user_id, "identification", [str(key) for key in owned])
+    elif binary_ids:
+        cancelled = {f"binary:{result_id}" for result_id in
+                     await history_crud.cancelled_task_results(db, user_id, "binary_change", binary_ids)}
 
     candidates = []
     excluded: list[dict] = []
     for result_id in dict.fromkeys(result_ids):
         if result_id not in owned:
             excluded.append({"result_id": result_id, "reason": "NOT_AVAILABLE", "references": []})
-        elif result_id in references:
-            excluded.append({"result_id": result_id, "reason": "REFERENCED", "references": references[result_id]})
+        elif result_id in references or result_id in cancelled:
+            excluded.append({"result_id": result_id, "reason": "REFERENCED", "references": references.get(result_id, [])})
         else:
             candidates.append((result_id, owned[result_id]))
     return candidates, excluded
@@ -143,7 +149,7 @@ async def confirm_history_deletion(
         if comparison_ids:
             await comparison_crud.mark_submissions_deleted(db, user_id, (*comparison_ids, *failed_attempt_ids))
         if failed_attempt_ids:
-            await comparison_crud.delete_failed_attempts(db, user_id, failed_attempt_ids)
+            await comparison_crud.delete_removable_attempts(db, user_id, failed_attempt_ids)
         await history_crud.delete_results(db, (*(row for _, row in candidates), *failed_identifications, *failed_binary))
     except Exception:
         await db.rollback()

@@ -97,6 +97,16 @@ async def tasks_ending_at(
     return {task_id for (task_id,) in rows.all()}
 
 
+async def cancelled_task_results(
+    db: AsyncSession, user_id: int, kind: TaskKind, result_ids: Sequence[str],
+) -> set[str]:
+    task, attempt = PersonalTask, PersonalTaskAttempt
+    return set(await db.scalars(select(attempt.business_id).join(task).where(
+        task.user_id == user_id, task.kind == kind, attempt.attempt_no == task.current_attempt_no,
+        attempt.status == "CANCELLED", attempt.business_id.in_(result_ids),
+    )))
+
+
 async def exclusive_failed_identification_results(
     db: AsyncSession, user_id: int, task_ids: set[int],
 ) -> Sequence[ClassificationResult]:

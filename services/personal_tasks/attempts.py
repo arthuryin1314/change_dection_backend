@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from crud.notifications.operations import discard_pending_operation
 from crud.personal_tasks import attempts
 from models.inference_jobs import InferenceJob
+from models.notifications import NotificationOutcome
 from models.personal_tasks import AttemptStatus, PersonalTask, PersonalTaskAttempt, TASK_TITLES, TaskKind
 from services.inference.errors import inference_failure_message
 from services.notifications.operations import finish_operation, register_operation
@@ -53,11 +54,17 @@ async def finish_attempt(
     attempts.finish_attempt(attempt, status, finished_at, failure)
     if attempt.operation_id is None:
         return
-    success = status == "SUCCEEDED"
+    outcome: NotificationOutcome
+    if status == "CANCELLED":
+        outcome, description = "cancelled", "已取消"
+    elif status == "SUCCEEDED":
+        outcome, description = "success", "已完成"
+    else:
+        outcome, description = "failed", "失败"
     await finish_operation(
         db, operation_type=task.kind, operation_id=attempt.operation_id, verified_initiator_id=task.user_id,
-        outcome="success" if success else "failed",
-        title=title if title is not None else f"{TASK_TITLES[task.kind]}任务 #{task.id} {'已完成' if success else '失败'}",
+        outcome=outcome,
+        title=title if title is not None else f"{TASK_TITLES[task.kind]}任务 #{task.id} {description}",
         reason=failure["message"] if failure is not None else None, target_id=task.id,
     )
 
