@@ -8,7 +8,7 @@ from typing import Annotated, BinaryIO, List, Literal, Optional, overload
 
 from fastapi import Form, Query, Request
 from fastapi.exceptions import RequestValidationError
-from pydantic import BaseModel, Field, ConfigDict, PlainSerializer
+from pydantic import BaseModel, Field, ConfigDict, PlainSerializer, model_validator
 from starlette.datastructures import UploadFile as ParsedUploadFile
 from starlette.exceptions import HTTPException
 from starlette.formparsers import MultiPartException
@@ -225,21 +225,40 @@ class UploadSessionRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     file_name: str = Field(alias="fileName", min_length=1, max_length=128)
-    file_size: int = Field(alias="fileSize", gt=0)
-    chunk_size: int = Field(alias="chunkSize", gt=0)
-    total_chunks: int = Field(alias="totalChunks", gt=0)
+    file_size: int = Field(alias="fileSize", gt=0, le=2**63 - 1)
+    chunk_size: int = Field(alias="chunkSize", gt=0, le=2**63 - 1)
+    total_chunks: int = Field(alias="totalChunks", gt=0, le=2**31 - 1)
     file_hash: str = Field(
         alias="fileHash",
-        min_length=32,
-        max_length=32,
-        pattern=r"^[0-9a-fA-F]{32}$",
+        pattern=r"^(?:[0-9a-fA-F]{32}|[0-9a-fA-F]{64})$",
     )
+    upload_id: str | None = Field(default=None, alias="uploadId", pattern=r"^[0-9a-f]{32}$")
+    hash_algorithm: Literal["md5", "sha256-parts-v1"] | None = Field(default=None, alias="hashAlgorithm")
+    purpose: Literal["create", "replace"] | None = None
+    target_image_id: int | None = Field(default=None, alias="targetImageId", gt=0, le=2**31 - 1)
+
+    @model_validator(mode="after")
+    def validate_receipt_binding(self) -> "UploadSessionRequest":
+        if len(self.file_hash) != (64 if self.hash_algorithm == "sha256-parts-v1" else 32):
+            raise ValueError("文件指纹与指纹算法不匹配")
+        if any(value is not None for value in (self.upload_id, self.hash_algorithm, self.purpose, self.target_image_id)):
+            if self.upload_id is None or self.hash_algorithm is None or self.purpose is None:
+                raise ValueError("请提供上传编号、文件指纹算法和上传用途")
+            if (self.purpose == "replace") != (self.target_image_id is not None):
+                raise ValueError("替换影像时需要提供目标编号，新增影像不需要")
+        return self
 
 
 class UploadSessionData(BaseModel):
     upload_id: str = Field(serialization_alias="uploadId")
     uploaded_chunks: List[int] = Field(serialization_alias="uploadedChunks")
     total_chunks: int = Field(serialization_alias="totalChunks")
+    status: Literal["uploading", "awaiting_confirmation", "processing", "saved", "cancelled", "expired"] | None = None
+    purpose: Literal["create", "replace"] | None = None
+    target_image_id: int | None = Field(default=None, serialization_alias="targetImageId")
+    result_image_id: int | None = Field(default=None, serialization_alias="resultImageId")
+    result_content_version: str | None = Field(default=None, serialization_alias="resultContentVersion")
+    result_state: Literal["current", "replaced", "deleted"] | None = Field(default=None, serialization_alias="resultState")
 
 
 class UploadSessionResponse(BaseModel):

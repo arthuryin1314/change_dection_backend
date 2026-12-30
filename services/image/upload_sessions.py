@@ -5,15 +5,16 @@ import os
 import shutil
 import time
 from collections.abc import Iterator
-from contextlib import AbstractAsyncContextManager, contextmanager
+from contextlib import contextmanager
 from pathlib import Path
 from threading import Lock
 from typing import BinaryIO, cast
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.image import records as crud_images
+from crud.image.upload_receipts import get_receipt_for_storage
 from crud.resource.cleanup import try_asset_record_lock
 from models.images import Image
 from schemas.image.upload_id import UploadId, disk_upload_id, parse_upload_id
@@ -23,7 +24,6 @@ from services.image.errors import (
     UploadBusyError, WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError, WorkflowRecordCorruptError,
 )
 from services.resource import cleanup
-from services.resource.heavy_tasks import heavy_tasks
 
 
 TMP_UPLOAD_DIR = storage.UPLOAD_DIR / "tmp"
@@ -72,6 +72,13 @@ def load_session(upload_id: UploadId) -> dict:
     return meta
 
 
+def find_session(upload_id: UploadId) -> dict | None:
+    try:
+        return load_session(upload_id)
+    except WorkflowNotFoundError:
+        return None
+
+
 def _chunk_path(chunks_dir: Path, index: int) -> Path:
     return chunks_dir / f"{index}{_CHUNK_PART_SUFFIX}"
 
@@ -82,18 +89,42 @@ def _list_uploaded_chunks(chunks_dir: Path) -> list[int]:
     return sorted(int(path.stem) for path in chunks_dir.glob(f"*{_CHUNK_PART_SUFFIX}") if path.stem.isdigit())
 
 
-def require_uploaded_chunks(upload_id: UploadId, total_chunks: int) -> list[Path]:
+def uploaded_chunks(upload_id: UploadId) -> list[int]:
+    return _list_uploaded_chunks(session_dir(upload_id) / CHUNKS_DIR_NAME)
+
+
+def chunks_are_complete(parts: list[int], total_chunks: int) -> bool:
+    return len(parts) == total_chunks and all(index == part for index, part in enumerate(parts))
+
+
+def session_expired(upload_id: UploadId) -> bool:
+    try:
+        updated = (session_dir(upload_id) / SESSION_META_FILE).stat().st_mtime
+    except FileNotFoundError:
+        return True
+    return time.time() - updated > UPLOAD_TTL_SECONDS
+
+
+def discard_uploaded_chunks(upload_id: UploadId) -> None:
+    shutil.rmtree(session_dir(upload_id) / CHUNKS_DIR_NAME, ignore_errors=True)
+
+
+def require_uploaded_chunks(
+    upload_id: UploadId, total_chunks: int, *, public_upload_id: UploadId | None = None,
+) -> list[Path]:
     chunks_dir = session_dir(upload_id) / CHUNKS_DIR_NAME
-    required = list(range(total_chunks))
-    if _list_uploaded_chunks(chunks_dir) != required:
-        raise WorkflowInputError("影像还没传完，请继续上传原文件", field="imageFile", upload_id=upload_id)
-    return [_chunk_path(chunks_dir, index) for index in required]
+    parts = uploaded_chunks(upload_id)
+    if not chunks_are_complete(parts, total_chunks):
+        raise WorkflowInputError(
+            "影像还没传完，请继续上传原文件", field="imageFile", upload_id=public_upload_id or upload_id,
+        )
+    return [_chunk_path(chunks_dir, index) for index in parts]
 
 
 def _session_snapshot(upload_id: UploadId, meta: dict) -> dict:
     return {
         "upload_id": upload_id,
-        "uploaded_chunks": _list_uploaded_chunks(session_dir(upload_id) / CHUNKS_DIR_NAME),
+        "uploaded_chunks": uploaded_chunks(upload_id),
         "total_chunks": meta["total_chunks"],
     }
 
@@ -108,8 +139,7 @@ def begin_upload_session(
     file_hash: str,
 ) -> dict:
     TMP_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-    if total_chunks != (file_size + chunk_size - 1) // chunk_size:
-        raise WorkflowInputError("系统收到的文件大小与上传信息不符。请重新选择原影像上传。", field="totalChunks")
+    validate_chunk_layout(file_size, chunk_size, total_chunks)
 
     expected = {
         "user_id": user_id,
@@ -125,31 +155,30 @@ def begin_upload_session(
             meta = json.loads(meta_file.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             continue
-        if meta.get("status") == "uploading" and all(
+        if not meta.get("has_receipt") and meta.get("status") == "uploading" and all(
             meta.get(key) == value for key, value in expected.items()
         ):
             return _session_snapshot(upload_id, meta)
 
     upload_id = UploadId(uuid4().hex)
+    initialize_session(upload_id, expected)
+    return _session_snapshot(upload_id, expected)
+
+
+def validate_chunk_layout(file_size: int, chunk_size: int, total_chunks: int) -> None:
+    if total_chunks != (file_size + chunk_size - 1) // chunk_size:
+        raise WorkflowInputError("系统收到的文件大小与上传信息不符。请重新选择原影像上传。", field="totalChunks")
+
+
+def initialize_session(upload_id: UploadId, metadata: dict) -> None:
     chunks_dir = session_dir(upload_id) / CHUNKS_DIR_NAME
     chunks_dir.mkdir(parents=True)
-    meta = {**expected, "status": "uploading", "created_at": int(time.time())}
-    save_session(upload_id, meta)
-    return _session_snapshot(upload_id, meta)
+    save_session(upload_id, {**metadata, "status": "uploading", "created_at": int(time.time())})
 
 
-async def receive_upload_chunk(
-    db: AsyncSession, user_id: int, upload_id: str, chunk_index: int,
-    chunk: AbstractAsyncContextManager[BinaryIO], task_id: UUID | None,
+def save_upload_chunk(
+    user_id: int, upload_id: UploadId, chunk_index: int, chunk: BinaryIO, *, public_upload_id: UploadId | None = None,
 ) -> dict:
-    await db.rollback()
-    # The ASGI receive channel carries both the body and disconnect. Leave it unread while queued.
-    async with heavy_tasks.slot("upload", user_id, task_id) as slot:
-        async with chunk as source:
-            return await slot.run_sync(save_upload_chunk, user_id, parse_upload_id(upload_id), chunk_index, source)
-
-
-def save_upload_chunk(user_id: int, upload_id: UploadId, chunk_index: int, chunk: BinaryIO) -> dict:
     meta = load_session(upload_id)
     if meta.get("user_id") != user_id:
         raise WorkflowNotFoundError(UPLOAD_NOT_FOUND_MESSAGE)
@@ -170,13 +199,15 @@ def save_upload_chunk(user_id: int, upload_id: UploadId, chunk_index: int, chunk
         chunks_dir.mkdir(exist_ok=True)
         with temp_path.open("wb") as destination:
             while data := chunk.read(1024 * 1024):
-                destination.write(data)
                 written += len(data)
+                if written > expected_size:
+                    break
+                destination.write(data)
         if written != expected_size:
             raise WorkflowInputError("收到的影像内容不完整，请选择原文件继续上传", field="chunk")
         with _chunk_publish_lock:
             if has_completion_lock(upload_id):
-                raise UploadBusyError(upload_id)
+                raise UploadBusyError(public_upload_id or upload_id)
             # Verify the session still exists and refresh its age without rewriting the journal.
             os.utime(meta_file, None)
             temp_path.replace(part_path)
@@ -191,7 +222,7 @@ def save_upload_chunk(user_id: int, upload_id: UploadId, chunk_index: int, chunk
 
 
 @contextmanager
-def lock_upload_session(upload_id: UploadId):
+def lock_upload_session(upload_id: UploadId, *, public_upload_id: UploadId | None = None):
     directory = session_dir(upload_id)
     if not directory.is_dir():
         raise WorkflowNotFoundError(UPLOAD_NOT_FOUND_MESSAGE)
@@ -201,7 +232,7 @@ def lock_upload_session(upload_id: UploadId):
         with _chunk_publish_lock:
             descriptor = os.open(str(lock_path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
     except FileExistsError as exc:
-        raise UploadBusyError(upload_id) from exc
+        raise UploadBusyError(public_upload_id or upload_id) from exc
     except FileNotFoundError as exc:
         raise WorkflowNotFoundError(UPLOAD_NOT_FOUND_MESSAGE) from exc
     try:
@@ -342,6 +373,14 @@ async def recover_upload_session(db: AsyncSession, upload_id: UploadId) -> None:
         return
     meta = load_session(upload_id)
     meta["upload_id"] = upload_id
+    if meta.get("has_receipt"):
+        receipt = await get_receipt_for_storage(db, upload_id)
+        if receipt is not None and receipt.status == "saved":
+            # Compare against the durable commit, even after a later replacement or deletion.
+            await asyncio.to_thread(discard_uploaded_chunks, upload_id)
+            if meta["status"] in _UNRESOLVED_COMMIT_STATUSES:
+                meta["status"] = "completed"
+                save_session(upload_id, meta)
     if session_has_pending_assets(meta):
         if not (operation := meta.get("operation")):
             return

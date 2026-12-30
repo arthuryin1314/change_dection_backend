@@ -17,6 +17,14 @@ class WorkflowInputFileMissingError(WorkflowInputError):
     pass
 
 
+class UploadFileMismatchError(WorkflowInputError):
+    def __init__(self):
+        super().__init__(
+            "收到的影像和所选文件不一致，请重新选择并上传影像",
+            field="imageFile", error_code="UPLOAD_FILE_MISMATCH",
+        )
+
+
 class WorkflowNotFoundError(WorkflowError, LookupError):
     pass
 

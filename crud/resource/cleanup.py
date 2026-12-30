@@ -15,6 +15,10 @@ async def try_asset_record_lock(db: AsyncSession, record_id: str) -> bool:
     ))))
 
 
+async def lock_asset_record(db: AsyncSession, record_id: str) -> None:
+    await db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(f"image-asset:{record_id}", 0))))
+
+
 async def list_identification_artifacts(db: AsyncSession, user_id: int) -> Sequence[tuple[str, str | None, str | None]]:
     rows = await db.execute(select(
         ClassificationResult.id, ClassificationResult.classes_path, ClassificationResult.valid_mask_path,

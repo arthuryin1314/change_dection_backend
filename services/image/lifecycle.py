@@ -20,14 +20,15 @@ from crud.image.suggestions import remember_preferences
 from crud.resource.cleanup import try_asset_record_lock
 from models.images import Image
 from schemas.image.resolution import Resolution, resolution_fields
-from schemas.image.upload_id import UploadId, parse_upload_id
-from services.image import content, storage, upload_sessions
+from schemas.image.upload_id import UploadId, disk_upload_id, parse_upload_id
+from services.image import content, storage, upload_receipts, upload_sessions
 from services.image.suggestions import resolve_region_name
 from services.image.errors import (
     IMAGE_NOT_FOUND_MESSAGE, UPLOAD_NOT_FOUND_MESSAGE,
-    UploadBusyError, WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError,
+    UploadBusyError, UploadFileMismatchError, WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError,
 )
 from services.image.source_metadata import ImageSource, read_image_source
+from services.image.upload_receipts import SaveBinding
 from services.resource import cleanup, recovery
 from services.resource.heavy_tasks import HeavyTaskSlot, heavy_tasks
 from utils.content_hash import FileIdentity
@@ -62,19 +63,23 @@ def _safe_name(value: str, field: str) -> str:
 
 
 def _stream_tif_chunks(meta: dict, chunk_paths: list[Path], output: BinaryIO | None = None) -> str:
-    digest = hashlib.md5()
+    uses_part_hashes = meta.get("hash_algorithm") == "sha256-parts-v1"
+    digest = hashlib.sha256() if uses_part_hashes else hashlib.md5()
     content_digest = hashlib.sha256()
     size = 0
     for part_path in chunk_paths:
+        part_digest = hashlib.sha256() if uses_part_hashes else digest
         with part_path.open("rb") as source:
             while data := source.read(1024 * 1024):
                 if output is not None:
                     output.write(data)
-                digest.update(data)
+                part_digest.update(data)
                 content_digest.update(data)
                 size += len(data)
+        if uses_part_hashes:
+            digest.update(part_digest.digest())
     if size != meta["file_size"] or digest.hexdigest() != meta["file_hash"]:
-        raise WorkflowInputError("收到的影像和所选文件不一致，请重新选择并上传影像", field="imageFile")
+        raise UploadFileMismatchError()
     return content_digest.hexdigest()
 
 
@@ -135,35 +140,50 @@ async def create_image(
     region_code: str | None,
     *, region_version: str | None = None, task_id: UUID | None = None,
 ):
-    if upload_sessions.load_session(upload_id).get("user_id") != user_id:
-        raise WorkflowNotFoundError(UPLOAD_NOT_FOUND_MESSAGE)
+    receipt = await upload_receipts.resolve_receipt(db, user_id, upload_id)
+    binding = None
+    if receipt is not None:
+        binding = upload_receipts.bind_save(
+            receipt, None, image_name, resolution, satellite or None, image_type or None,
+            region_code or None, region_version or None,
+        )
+        if receipt.status == "saved":
+            return await upload_receipts.saved_image(db, receipt, binding.fingerprint(parse_date()))
     # Authentication and any other lookups finish before waiting for the disk.
     await db.rollback()
     async with heavy_tasks.slot("disk", user_id, task_id) as slot:
         return await slot.complete(_create_image(
-            db, user_id, upload_id, image_name, resolution, parse_date,
+            db, user_id, upload_id, binding, image_name, resolution, parse_date,
             satellite, image_type, region_code, region_version, slot,
         ))
 
 
 async def _create_image(
-    db, user_id: int, upload_id: UploadId, image_name: str, resolution: Resolution,
+    db, user_id: int, public_id: UploadId, binding: SaveBinding | None, image_name: str, resolution: Resolution,
     parse_date: Callable[[], date], satellite: str | None, image_type: str | None, region_code: str | None,
     region_version: str | None, slot: HeavyTaskSlot,
 ):
-    if not await try_asset_record_lock(db, upload_id):
-        raise UploadBusyError(upload_id)
-    with upload_sessions.lock_upload_session(upload_id):
+    upload_id = binding.storage_id if binding is not None else public_id
+    receipt = None
+    if binding is not None:
+        receipt = await upload_receipts.lock_for_save(db, user_id, binding)
+        if receipt.status == "saved":
+            return await upload_receipts.saved_image(db, receipt, binding.fingerprint(parse_date()))
+    elif not await try_asset_record_lock(db, upload_id):
+        raise UploadBusyError(public_id)
+    with upload_sessions.lock_upload_session(upload_id, public_upload_id=public_id):
         meta = upload_sessions.load_session(upload_id)
         meta["upload_id"] = upload_id
-        if completed := await upload_sessions.reconcile_upload_result(db, user_id, upload_id, meta, "create"):
-            return completed
+        if receipt is None:
+            completed = await upload_sessions.reconcile_upload_result(db, user_id, upload_id, meta, "create")
+            if completed is not None:
+                return completed
 
         tif_path = None
         layer_name = None
         commit_started = False
         try:
-            chunk_paths = upload_sessions.require_uploaded_chunks(upload_id, meta["total_chunks"])
+            chunk_paths = upload_sessions.require_uploaded_chunks(upload_id, meta["total_chunks"], public_upload_id=public_id)
             try:
                 capture_date = parse_date()
             except ValueError:
@@ -204,9 +224,13 @@ async def _create_image(
                 layer_name=layer_name,
             )
             await upload_sessions.save_prepared_assets(upload_id, meta)
+            if receipt is not None and binding is not None:
+                upload_receipts.mark_saved(receipt, image, binding.fingerprint(capture_date))
             commit_started = True
             await db.commit()
-        except Exception:
+        except Exception as exc:
+            if receipt is not None and isinstance(exc, UploadFileMismatchError):
+                upload_sessions.discard_uploaded_chunks(upload_id)
             await _rollback_image_write(
                 db, user_id,
                 compensation=(tif_path, layer_name) if not commit_started else None,
@@ -221,6 +245,8 @@ async def _create_image(
             if await try_asset_record_lock(db, upload_id):
                 meta["status"] = "completed"
                 upload_sessions.save_session(upload_id, meta)
+                if receipt is not None:
+                    upload_sessions.discard_uploaded_chunks(upload_id)
         except Exception:
             logger.exception("影像已提交，上传会话待恢复 upload_id=%s", upload_id)
         return result
@@ -239,9 +265,18 @@ async def edit_image(
     region_code: str | None,
     *, region_version: str | None = None, task_id: UUID | None = None,
 ):
+    binding = None
+    if raw_upload_id and (public_id := disk_upload_id(raw_upload_id.strip().lower())):
+        receipt = await upload_receipts.find_receipt(db, user_id, public_id)
+        if receipt is not None:
+            binding = upload_receipts.bind_save(
+                receipt, image_id, image_name, resolution, satellite, image_type, region_code, region_version,
+            )
+            if receipt.status == "saved":
+                return await upload_receipts.saved_image(db, receipt, binding.fingerprint(parse_date()))
     edit = partial(
         _edit_image, db, user_id, image_id, raw_upload_id, image_name, resolution,
-        parse_date, satellite, image_type, region_code, region_version=region_version,
+        parse_date, satellite, image_type, region_code, region_version=region_version, binding=binding,
     )
     if not raw_upload_id:
         return await edit()
@@ -254,30 +289,38 @@ async def _edit_image(
     db, user_id: int, image_id: int, raw_upload_id: str | None, image_name: str | None,
     resolution: Resolution | None, parse_date: Callable[[], date | None], satellite: str | None,
     image_type: str | None, region_code: str | None,
-    *, region_version: str | None = None, slot: HeavyTaskSlot | None = None,
+    *, region_version: str | None = None, slot: HeavyTaskSlot | None = None, binding: SaveBinding | None = None,
 ):
+    receipt = None
+    if binding is not None:
+        receipt = await upload_receipts.lock_for_save(db, user_id, binding)
+        if receipt.status == "saved":
+            return await upload_receipts.saved_image(db, receipt, binding.fingerprint(parse_date()))
     # Match account closure's owner-before-image lock order when inserting an owned preference.
-    if (satellite or image_type or region_code) and not await keep_user_for_owned_write(db, user_id):
+    elif (satellite or image_type or region_code) and not await keep_user_for_owned_write(db, user_id):
         raise WorkflowNotFoundError("未找到当前账号，请重新登录")
     image = await crud_images.get_image_by_id(db, image_id, user_id, lock=True)
     if not image:
         raise WorkflowNotFoundError("未找到要编辑的影像，请刷新影像列表核对")
-    upload_id = parse_upload_id(raw_upload_id) if raw_upload_id else None
+    public_id = parse_upload_id(raw_upload_id) if raw_upload_id else None
+    upload_id = binding.storage_id if binding is not None else public_id
     if upload_id and image.img_path:
         cleanup.validate_permanent_asset_paths([cast(str, image.img_path)])
-    if upload_id and not await try_asset_record_lock(db, upload_id):
+    if upload_id and binding is None and not await try_asset_record_lock(db, upload_id):
         raise UploadBusyError(upload_id)
-    context = upload_sessions.lock_upload_session(upload_id) if upload_id else nullcontext()
+    context = upload_sessions.lock_upload_session(upload_id, public_upload_id=public_id) if upload_id else nullcontext()
 
     with context:
         meta = None
         if upload_id:
             meta = upload_sessions.load_session(upload_id)
             meta["upload_id"] = upload_id
-            if meta.get("user_id") != user_id:
+            if meta.get("user_id") != user_id or (binding is None and meta.get("has_receipt")):
                 raise WorkflowNotFoundError(UPLOAD_NOT_FOUND_MESSAGE)
-            if completed := await upload_sessions.reconcile_upload_result(db, user_id, upload_id, meta, f"edit:{image_id}"):
-                return completed
+            if receipt is None:
+                completed = await upload_sessions.reconcile_upload_result(db, user_id, upload_id, meta, f"edit:{image_id}")
+                if completed is not None:
+                    return completed
 
         old_tif = image.img_path
         old_layer = image.layer_name
@@ -304,7 +347,9 @@ async def _edit_image(
                 updates.update(resolution_fields(resolution))
             if upload_id and meta:
                 assert slot is not None
-                chunk_paths = upload_sessions.require_uploaded_chunks(upload_id, meta["total_chunks"])
+                chunk_paths = upload_sessions.require_uploaded_chunks(
+                    upload_id, meta["total_chunks"], public_upload_id=public_id,
+                )
                 tif_path, image_source, verified = await slot.run_sync(_merge_tif, meta, chunk_paths)
                 updates.update(
                     img_path=str(tif_path),
@@ -337,9 +382,13 @@ async def _edit_image(
                     old_layer_name=old_layer,
                 )
                 await upload_sessions.save_prepared_assets(upload_id, meta)
+                if receipt is not None and binding is not None:
+                    upload_receipts.mark_saved(receipt, image, binding.fingerprint(capture_date))
             commit_started = True
             await db.commit()
-        except Exception:
+        except Exception as exc:
+            if binding is not None and isinstance(exc, UploadFileMismatchError):
+                upload_sessions.discard_uploaded_chunks(binding.storage_id)
             await _rollback_image_write(
                 db, user_id,
                 compensation=(tif_path, new_layer) if not commit_started else None,
@@ -358,6 +407,8 @@ async def _edit_image(
                 if durable_meta["status"] == "completing":
                     durable_meta["status"] = "completed"
                     upload_sessions.save_session(upload_id, durable_meta)
+                if receipt is not None:
+                    upload_sessions.discard_uploaded_chunks(upload_id)
                 await upload_sessions.reconcile_upload_result(db, user_id, upload_id, durable_meta, f"edit:{image_id}")
         except Exception:
             logger.exception("影像已提交，资产清理待恢复 image_id=%s", image_id)

@@ -37,18 +37,18 @@ from schemas.image.contracts import (
 from schemas.image.upload_id import UploadIdError, parse_upload_id
 from schemas.image.resolution import ImageFieldError, read_resolution
 from schemas.resource.heavy_tasks import HeavyTaskId
-from services.image import content, lifecycle, map as image_map, suggestions, upload_sessions
+from services.image import content, lifecycle, map as image_map, suggestions, upload_receipts, upload_sessions
 from services.image.errors import WorkflowConflictError, WorkflowError, WorkflowNotFoundError
 from utils.date_parser import CaptureDateError
 from utils.gis.geoserver import MapRenderError
 from utils.security.get_user_by_token import get_current_user
 from utils.web.disconnect import while_connected
-from utils.web.response import error_response, success_response
+from utils.web.response import api_response, error_response, success_response
 
 
 router = APIRouter(prefix="/api/images", tags=["images"])
 logger = logging.getLogger(__name__)
-MAP_HEADERS = {"Cache-Control": "private, no-store"}
+PRIVATE_NO_STORE = {"Cache-Control": "private, no-store"}
 
 
 def _raise_http_error(
@@ -73,7 +73,7 @@ def _raise_http_error(
 
 
 def _session_data(session: dict) -> dict:
-    return UploadSessionData.model_validate(session).model_dump(mode="json", by_alias=True)
+    return UploadSessionData.model_validate(session).model_dump(mode="json", by_alias=True, exclude_unset=True)
 
 
 def _to_public_path(path_value: Optional[str]) -> Optional[str]:
@@ -116,20 +116,52 @@ def _serialize_catalog(items) -> list[ImageResponse]:
 @router.post("/uploads", response_model=UploadSessionResponse, summary="初始化或恢复影像上传")
 async def begin_upload(
     payload: UploadSessionRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
     current_user=Depends(get_current_user),
 ):
     try:
-        session = upload_sessions.begin_upload_session(
-            current_user.id,
-            file_name=payload.file_name,
-            file_size=payload.file_size,
-            chunk_size=payload.chunk_size,
-            total_chunks=payload.total_chunks,
-            file_hash=payload.file_hash,
-        )
-    except WorkflowError as exc:
+        if payload.upload_id is None:
+            session = await asyncio.to_thread(
+                upload_sessions.begin_upload_session,
+                current_user.id,
+                file_name=payload.file_name,
+                file_size=payload.file_size,
+                chunk_size=payload.chunk_size,
+                total_chunks=payload.total_chunks,
+                file_hash=payload.file_hash,
+            )
+        else:
+            session = await upload_receipts.begin(db, current_user.id, parse_upload_id(payload.upload_id), payload)
+    except (WorkflowError, UploadIdError) as exc:
         _raise_http_error(exc)
     return success_response(message="已准备好，可以开始或继续上传影像", data=_session_data(session))
+
+
+@router.get("/uploads/{upload_id}", response_model=UploadSessionResponse, summary="查询影像上传回执")
+async def get_upload_receipt(
+    upload_id: str,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+):
+    try:
+        receipt = await upload_receipts.require_receipt(db, current_user.id, parse_upload_id(upload_id))
+        session = await upload_receipts.inspect(db, receipt)
+    except (WorkflowError, UploadIdError) as exc:
+        _raise_http_error(exc, headers=PRIVATE_NO_STORE)
+    return api_response(200, "已获取上传状态", _session_data(session), headers=PRIVATE_NO_STORE)
+
+
+@router.delete("/uploads/{upload_id}", response_model=UploadSessionResponse, summary="取消尚未接手的影像上传")
+async def cancel_upload(
+    upload_id: str,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+):
+    try:
+        session = await upload_receipts.cancel(db, current_user.id, parse_upload_id(upload_id))
+    except (WorkflowError, UploadIdError) as exc:
+        _raise_http_error(exc)
+    return success_response(message="已核对上传状态", data=_session_data(session))
 
 
 @router.put(
@@ -147,7 +179,7 @@ async def upload_chunk_part(
     heavy_task_id: HeavyTaskId = None,
 ):
     try:
-        session = await upload_sessions.receive_upload_chunk(
+        session = await upload_receipts.receive_chunk(
             db, current_user.id, upload_id, chunk_index, read_upload_chunk(request), heavy_task_id,
         )
     except (WorkflowError, UploadIdError) as exc:
@@ -278,11 +310,11 @@ async def get_image_map(
             bbox=query.parse_bbox(), width=query.width, height=query.height,
         )
     except (WorkflowNotFoundError, WorkflowConflictError, ImageFieldError) as exc:
-        _raise_http_error(exc, headers=MAP_HEADERS)
+        _raise_http_error(exc, headers=PRIVATE_NO_STORE)
     except MapRenderError:
         logger.exception("地图图片渲染失败 image_id=%s", image_id)
-        return error_response(502, "地图服务暂时无法加载这张影像，请稍后重试", headers=MAP_HEADERS)
-    return Response(png, media_type="image/png", headers=MAP_HEADERS)
+        return error_response(502, "地图服务暂时无法加载这张影像，请稍后重试", headers=PRIVATE_NO_STORE)
+    return Response(png, media_type="image/png", headers=PRIVATE_NO_STORE)
 
 
 @router.delete("/delete/{image_id}", summary="删除影像")

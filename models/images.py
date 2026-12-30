@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from sqlalchemy import (
     BigInteger, Boolean, CheckConstraint, Column, Date, DateTime, ForeignKey, Integer, JSON, Numeric, String, Text, func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -49,3 +50,38 @@ class ImageMetadataPreference(Base):
     value: Mapped[str] = mapped_column(String(200), primary_key=True)
     is_division: Mapped[bool] = mapped_column(Boolean, primary_key=True)
     last_used_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ImageUploadReceipt(Base):
+    __tablename__ = "image_upload_receipts"
+    __table_args__ = (
+        CheckConstraint(
+            "(purpose = 'create' AND target_image_id IS NULL) OR "
+            "(purpose = 'replace' AND target_image_id IS NOT NULL)",
+            name="ck_image_upload_receipt_purpose",
+        ),
+        CheckConstraint(
+            "(status = 'saved' AND result_image_id IS NOT NULL AND result_content_version IS NOT NULL "
+            "AND save_fingerprint IS NOT NULL) OR "
+            "(status IN ('open', 'cancelled', 'expired') AND result_image_id IS NULL "
+            "AND result_content_version IS NULL AND save_fingerprint IS NULL)",
+            name="ck_image_upload_receipt_result",
+        ),
+    )
+
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("user_info.id", ondelete="CASCADE"), primary_key=True)
+    upload_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    storage_id: Mapped[str] = mapped_column(String(32), unique=True)
+    file_name: Mapped[str] = mapped_column(String(128))
+    file_hash: Mapped[str] = mapped_column(String(64))
+    hash_algorithm: Mapped[str] = mapped_column(String(20))
+    file_size: Mapped[int] = mapped_column(BigInteger)
+    chunk_size: Mapped[int] = mapped_column(BigInteger)
+    total_chunks: Mapped[int] = mapped_column(Integer)
+    purpose: Mapped[str] = mapped_column(String(8))
+    # Keep the accepted target and result identity after a later image replacement or deletion.
+    target_image_id: Mapped[int | None] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(12), server_default=text("'open'"))
+    result_image_id: Mapped[int | None] = mapped_column(Integer)
+    result_content_version: Mapped[str | None] = mapped_column(String(32))
+    save_fingerprint: Mapped[str | None] = mapped_column(String(64))

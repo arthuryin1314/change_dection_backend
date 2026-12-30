@@ -45,7 +45,10 @@ SOURCE_READINGS = ImageSource([1, 2, 3, 4], {})
 
 
 async def _override_db():
-    yield SimpleNamespace(commit=AsyncMock(), rollback=AsyncMock(), scalar=AsyncMock(return_value=True), execute=AsyncMock())
+    yield SimpleNamespace(
+        commit=AsyncMock(), rollback=AsyncMock(), scalar=AsyncMock(return_value=True),
+        execute=AsyncMock(), get=AsyncMock(return_value=None),
+    )
 
 
 def _override_user():
