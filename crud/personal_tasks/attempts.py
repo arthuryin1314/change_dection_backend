@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import datetime
 from typing import NamedTuple
 from uuid import UUID
@@ -43,10 +43,13 @@ async def find_identification_attempt(
     ).order_by(PersonalTask.id, PersonalTaskAttempt.attempt_no.desc()).limit(1))
 
 
-async def cancelled_identification_results(db: AsyncSession, user_id: int, result_ids: set[str]) -> set[str]:
-    return set(await db.scalars(select(PersonalTaskAttempt.business_id).join(PersonalTask).where(
-        PersonalTask.user_id == user_id, PersonalTask.kind == "identification",
-        PersonalTaskAttempt.business_id.in_(result_ids), PersonalTaskAttempt.status == "CANCELLED",
+async def cancelled_task_results(
+    db: AsyncSession, user_id: int, kind: TaskKind, result_ids: Collection[str],
+) -> set[str]:
+    task, attempt = PersonalTask, PersonalTaskAttempt
+    return set(await db.scalars(select(attempt.business_id).join(task).where(
+        task.user_id == user_id, task.kind == kind, attempt.attempt_no == task.current_attempt_no,
+        attempt.status == "CANCELLED", attempt.business_id.in_(result_ids),
     )))
 
 

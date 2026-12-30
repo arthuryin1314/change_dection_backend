@@ -13,6 +13,7 @@ from crud.exports.records import invalidate_results
 from crud.identification.requests import mark_deleted as retire_identification_requests
 from crud.identification.results import lock_classification_staging
 from crud.history import deletion as history_crud
+from crud.personal_tasks.attempts import cancelled_task_results
 from models.binary_change_results import BinaryChangeResult
 from models.change_results import ChangeResult
 from models.classification_results import ClassificationResult
@@ -62,18 +63,20 @@ async def _select_candidates(
     references = await _identification_references(db, user_id, owned) if owned and history == "identification" else {}
     cancelled: set[str] = set()
     if owned and history == "identification":
-        cancelled = await history_crud.cancelled_task_results(db, user_id, "identification", [str(key) for key in owned])
+        cancelled = await cancelled_task_results(db, user_id, "identification", [str(key) for key in owned])
     elif binary_ids:
         cancelled = {f"binary:{result_id}" for result_id in
-                     await history_crud.cancelled_task_results(db, user_id, "binary_change", binary_ids)}
+                     await cancelled_task_results(db, user_id, "binary_change", binary_ids)}
 
     candidates = []
     excluded: list[dict] = []
     for result_id in dict.fromkeys(result_ids):
         if result_id not in owned:
             excluded.append({"result_id": result_id, "reason": "NOT_AVAILABLE", "references": []})
-        elif result_id in references or result_id in cancelled:
-            excluded.append({"result_id": result_id, "reason": "REFERENCED", "references": references.get(result_id, [])})
+        elif result_id in references:
+            excluded.append({"result_id": result_id, "reason": "REFERENCED", "references": references[result_id]})
+        elif result_id in cancelled:
+            excluded.append({"result_id": result_id, "reason": "CANCELLED_TASK", "references": []})
         else:
             candidates.append((result_id, owned[result_id]))
     return candidates, excluded

@@ -117,11 +117,14 @@ def test_removed_cancelled_identification_preserves_comparisons_using_the_same_i
     identification_history = "/api/identification-results/history"
     if finish_first:
         complete_comparison()
+        referenced = data(env.client.post(f"{identification_history}/delete-preview", json={"result_ids": [result_id]}))
+        assert [(item["reason"], [reference["result_id"] for reference in item["references"]])
+                for item in referenced["excluded"]] == [("REFERENCED", [comparison_id])]
         preview = data(env.client.post(f"{compare_history}/delete-preview", json={"result_ids": [comparison_id]}))
         removed = data(env.client.post(f"{compare_history}/delete-confirm", json={"confirmation_token": preview["confirmation_token"]}))
         assert removed["deleted_ids"] == [comparison_id]
         blocked = data(env.client.post(f"{identification_history}/delete-preview", json={"result_ids": [result_id]}))
-        assert blocked["excluded"] == [{"result_id": result_id, "reason": "REFERENCED", "references": []}]
+        assert blocked["excluded"] == [{"result_id": result_id, "reason": "CANCELLED_TASK", "references": []}]
 
     preview = data(env.client.post(f"{task_path}/removal-preview"))
     assert preview["retained_results"] == ([{"id": result_id, "name": "真实影像"}] if finish_first else [])

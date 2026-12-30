@@ -157,13 +157,26 @@ def test_cancelling_a_binary_retry_withdraws_only_its_use_of_the_shared_computat
     assert [message["outcome"] for message in messages] == ["cancelled", "failed"]
     original = env.client.get(f"{TASKS}/requests/{payload['request_id']}").json()["data"]
     assert (original["status"], original["can_cancel"]) == ("CANCELLED", False)
+    retained = env.client.get(f"{TASKS}/{other['task_id']}").json()["data"]
+    assert (retained["personal_task_id"], retained["status"], retained["can_cancel"]) == (other["personal_task_id"], "QUEUED", True)
+
+    runtime.failure = None
+    assert asyncio.run(worker.run_once())
+    result_id = f"binary:{other['task_id']}"
+    history = "/api/change-results/history/delete-preview"
+    blocked = env.client.post(history, json={"result_ids": [result_id]})
+    assert blocked.status_code == 200, blocked.text
+    assert blocked.json()["data"]["excluded"] == [{"result_id": result_id, "reason": "CANCELLED_TASK", "references": []}]
     preview = env.client.post(f"{task_path}/removal-preview")
     assert preview.status_code == 200, preview.text
     removed = env.client.post(f"{task_path}/remove", json={"confirmation_token": preview.json()["data"]["confirmation_token"]})
     assert removed.status_code == 200, removed.text
     assert env.client.get(task_path).status_code == 404
     retained = env.client.get(f"{TASKS}/{other['task_id']}").json()["data"]
-    assert (retained["personal_task_id"], retained["status"], retained["can_cancel"]) == (other["personal_task_id"], "QUEUED", True)
+    assert (retained["personal_task_id"], retained["status"]) == (other["personal_task_id"], "SUCCEEDED")
+    deletable = env.client.post(history, json={"result_ids": [result_id]})
+    assert deletable.status_code == 200, deletable.text
+    assert deletable.json()["data"]["deletable_ids"] == [result_id]
 
 
 @pytest.mark.postgres

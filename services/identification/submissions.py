@@ -14,7 +14,7 @@ from rasterio.errors import RasterioError
 from crud.identification import results as crud_results
 from crud.inference import jobs as crud_jobs
 from crud.model.catalog import get_model_and_version
-from crud.personal_tasks.attempts import cancelled_identification_results
+from crud.personal_tasks.attempts import cancelled_task_results
 from models.classification_results import ClassificationResult
 from models.inference_jobs import InferenceJob
 from schemas.identification.status import FAILED, PROCESSING, SUCCEEDED
@@ -138,7 +138,7 @@ async def stage_classification(
     if waiting_job is not None and waiting_job.status not in ("QUEUED", "RUNNING"):
         candidates = await crud_results.records_for_computation(db, user_id, identity.sha256())
         waiting_job = None
-    cancelled = await cancelled_identification_results(db, user_id, {record.id for record in candidates}) if (
+    cancelled = await cancelled_task_results(db, user_id, "identification", [record.id for record in candidates]) if (
         for_identification and candidates
     ) else set()
     if waiting_job is not None:
