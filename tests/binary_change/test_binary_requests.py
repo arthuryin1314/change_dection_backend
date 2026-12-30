@@ -1,10 +1,13 @@
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
 import pytest
 
 from model_worker.runtime import RuntimeFailure
-from tests.binary_change.test_binary_change_tasks import concurrent_submissions
+from tests.binary_change.test_binary_change_tasks import (
+    _confirm_deletion, _deletion_preview, concurrent_submissions, result, status,
+)
 from tests.support.binary_change import BinaryContainers, TASKS, consumer, pair, register_binary, submit
 from tests.support.inference import switch_owner
 from tests.support.postgres import POSTGRES_MARKS
@@ -163,3 +166,114 @@ def test_only_a_recorded_temporary_rejection_allows_numbered_resubmission(infere
     first_copy, second_copy = concurrent_submissions(env, delayed)
     assert first_copy["task_id"] != first["task_id"]
     assert first_copy["task_id"] == second_copy["task_id"]
+
+
+@pytest.mark.parametrize(("stage", "damage"), [("running", "missing"), ("completed", "corrupt")])
+def test_duplicate_submission_prefers_a_usable_matching_task_over_damaged_history(inference_env, stage, damage):
+    env = inference_env
+    body = {**pair(env), "model_id": register_binary(env)["model_id"]}
+    original = submit(env, {**body, "request_id": str(uuid4())})
+    runtime = BinaryContainers()
+    runtime.failure = "TIMEOUT"
+    worker = consumer(env, runtime)
+    assert asyncio.run(worker.run_once())
+
+    older_receipt = str(uuid4())
+    older_history = submit(env, {**body, "request_id": older_receipt})
+    older_id = older_history["task_id"]
+    runtime.failure = None
+    assert asyncio.run(worker.run_once())
+    damaged_raster = env.binary_root / older_id / "binary.tif"
+    if damage == "missing":
+        damaged_raster.unlink()
+    else:
+        damaged_raster.write_bytes(b"damaged binary raster")
+
+    retry = env.client.post(f'{TASKS}/{original["task_id"]}/retry', json={
+        "request_id": str(uuid4()), "personal_task_id": original["personal_task_id"], "expected_attempt_no": 1,
+    })
+    assert retry.status_code == 202, retry.text
+    retried_id = retry.json()["data"]["task_id"]
+    assert retried_id == original["task_id"]
+
+    merged_number = str(uuid4())
+    repeated = {**body, "request_id": merged_number}
+    if stage == "running":
+        runtime.started.clear()
+        runtime.release.clear()
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            running = executor.submit(asyncio.run, worker.run_once())
+            try:
+                assert runtime.started.wait(10)
+                reused = submit(env, repeated)
+                assert reused["status"] == "RUNNING"
+                assert reused["task_id"] == retried_id
+            finally:
+                runtime.release.set()
+            assert running.result(timeout=10)
+    else:
+        assert asyncio.run(worker.run_once())
+        reused = submit(env, repeated, 200)
+        assert reused["task_id"] == retried_id
+
+    older_lookup = f"{TASKS}/requests/{older_receipt}"
+    newer_lookup = f"{TASKS}/requests/{merged_number}"
+    assert env.client.get(older_lookup).json()["data"]["task_id"] == older_id
+    assert result(env, older_id)["raster_status"] == damage
+    assert result(env, retried_id)["raster_status"] == "available"
+    history_id = f"binary:{older_id}"
+    assert _confirm_deletion(env, _deletion_preview(env, history_id))["deleted_ids"] == [history_id]
+    assert env.client.get(older_lookup).status_code == 410
+    assert env.client.get(newer_lookup).json()["data"]["task_id"] == retried_id
+    assert status(env, retried_id)["status"] == "SUCCEEDED"
+    assert result(env, retried_id)["raster_status"] == "available"
+
+
+@pytest.mark.parametrize("native_task_retries_first", [False, True], ids=["merged-first", "native-first"])
+def test_old_shared_failure_stays_failed_when_another_task_succeeds(inference_env, native_task_retries_first):
+    env = inference_env
+    body = {**pair(env), "model_id": register_binary(env)["model_id"]}
+    original = submit(env, {**body, "request_id": str(uuid4())})
+    runtime = BinaryContainers()
+    runtime.failure = "TIMEOUT"
+    worker = consumer(env, runtime)
+    assert asyncio.run(worker.run_once())
+
+    native_number = str(uuid4())
+    native = submit(env, {**body, "request_id": native_number})
+    shared_id = native["task_id"]
+
+    def retry(result_id, personal_task_id, attempt_no, number):
+        response = env.client.post(f"{TASKS}/{result_id}/retry", json={
+            "request_id": number, "personal_task_id": personal_task_id, "expected_attempt_no": attempt_no,
+        })
+        assert response.status_code == 202, response.text
+        return response.json()["data"]
+
+    merged_number = str(uuid4())
+    assert retry(original["task_id"], original["personal_task_id"], 1, merged_number)["task_id"] == shared_id
+    assert asyncio.run(worker.run_once())
+
+    native_attempt = (native["personal_task_id"], 1, native_number)
+    merged_attempt = (original["personal_task_id"], 2, merged_number)
+    move_first, move_last = ((native_attempt, merged_attempt) if native_task_retries_first else
+                             (merged_attempt, native_attempt))
+    next_failure = retry(shared_id, move_first[0], move_first[1], str(uuid4()))
+    assert next_failure["task_id"] != shared_id
+    assert status(env, shared_id)["personal_task_id"] == move_last[0]
+    assert asyncio.run(worker.run_once())
+
+    independent_success = retry(shared_id, move_last[0], move_last[1], str(uuid4()))
+    assert independent_success["task_id"] != shared_id
+    runtime.failure = None
+    assert asyncio.run(worker.run_once())
+    earlier_lookup = f"{TASKS}/requests/{move_first[2]}"
+    earlier = env.client.get(earlier_lookup).json()["data"]
+    assert earlier["request_task_id"] == shared_id
+    assert earlier["history_task_id"] is None
+    assert earlier["history_succeeded"] is False
+    assert earlier["attempts"][move_first[1] - 1]["status"] == "TIMEOUT"
+
+    history_id = f'binary:{independent_success["task_id"]}'
+    assert _confirm_deletion(env, _deletion_preview(env, history_id))["deleted_ids"] == [history_id]
+    assert env.client.get(earlier_lookup).status_code == 200

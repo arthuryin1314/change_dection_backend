@@ -13,7 +13,7 @@ from starlette.concurrency import run_in_threadpool
 from crud.accounts.users import get_user_by_id
 from crud.binary_change import requests, tasks as task_crud
 from crud.model.catalog import get_model_and_version
-from crud.personal_tasks.attempts import get_current_attempt
+from crud.personal_tasks.attempts import get_current_attempt, results_with_other_task
 from models.binary_change_results import BinaryChangeRequest, BinaryChangeResult
 from models.inference_jobs import InferenceJob
 from models.personal_tasks import PersonalTask, PersonalTaskAttempt
@@ -269,8 +269,9 @@ async def _accept(
                                         inference_job_id=job.id, task=personal,
                                         status="SUCCEEDED" if row.succeeded_at is not None else "PROCESSING", notify=False)
     else:
-        shared = (original is not None and personal is not None and
-                  await task_crud.has_other_current_task(db, user_id, original.id, personal.id))
+        shared = (original is not None and personal is not None and await results_with_other_task(
+            db, user_id, "binary_change", {original.id}, except_task_id=personal.id,
+        ))
         if original is not None and not shared:
             target = await task_crud.get_for_owner(db, user_id, original.id, lock=True)
             assert target is not None
@@ -291,19 +292,25 @@ async def _accept(
 
 async def _find_match(matching: Sequence[BinaryTask], *, retry: bool) -> tuple[BinaryTask | None, InferenceJob | None]:
     active = blocker = None
+    completed = []
     for row, job in matching:
         if row.succeeded_at is not None:
-            if not retry:
-                return (row, job), None
-            # Only an available saved output can satisfy an explicit retry.
-            path = binary_artifact_path(binary_storage_root(), row.id)
-            inspection = await run_in_threadpool(inspect_binary_artifact, path, row.artifact)
-            if inspection.path is not None:
-                return (row, job), None
+            completed.append((row, job))
         elif job.status in ("QUEUED", "RUNNING") and active is None:
             active = (row, job)
         elif job.cleanup_pending and blocker is None:
             blocker = job
+    # Ordinary submission can return its only history without checking the file.
+    if not retry and len(completed) == 1 and active is None:
+        return completed[0], None
+    # When a choice matters, check newer saved outputs first and stop at the first usable one.
+    for row, job in reversed(completed):
+        path = binary_artifact_path(binary_storage_root(), row.id)
+        inspection = await run_in_threadpool(inspect_binary_artifact, path, row.artifact)
+        if inspection.path is not None:
+            return (row, job), None
+    if not retry and active is None and completed:
+        return completed[0], None
     return active, blocker
 
 

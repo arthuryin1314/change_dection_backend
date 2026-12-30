@@ -73,7 +73,7 @@ async def task_for_result(
         query = query.where(PersonalTask.id == personal_task_id)
     if current_only:
         query = query.where(is_current)
-    return await db.scalar(query.order_by(PersonalTaskAttempt.attempt_no, PersonalTask.id).limit(1)
+    return await db.scalar(query.order_by(is_current.desc(), PersonalTaskAttempt.attempt_no, PersonalTask.id).limit(1)
                            .execution_options(populate_existing=True))
 
 
@@ -83,13 +83,6 @@ async def latest_success_for_task(db: AsyncSession, user_id: int, personal_task_
     ).where(BinaryChangeResult.user_id == user_id, BinaryChangeResult.succeeded_at.is_not(None),
             PersonalTaskAttempt.task_id == personal_task_id)
         .order_by(PersonalTaskAttempt.attempt_no.desc()).limit(1))
-
-
-async def has_other_current_task(db: AsyncSession, user_id: int, result_id: str, personal_task_id: int) -> bool:
-    return await db.scalar(select(PersonalTask.id).join(PersonalTaskAttempt).where(
-        PersonalTask.user_id == user_id, PersonalTask.kind == "binary_change", PersonalTask.id != personal_task_id,
-        PersonalTaskAttempt.attempt_no == PersonalTask.current_attempt_no, PersonalTaskAttempt.business_id == result_id,
-    ).limit(1)) is not None
 
 
 def add_task(
