@@ -508,6 +508,13 @@ def test_legacy_version_is_verified_from_original_and_mask_before_catalog_expose
     version = detail_version()
     assert version and catalog_version() == version
 
+    # An old Windows stat recorded file creation time instead of NT ChangeTime.
+    saved_identity = image.content_file_identity.copy()
+    image.content_file_identity = {**saved_identity, "ctime_ns": 1}
+    assert catalog_version() is None
+    assert detail_version() == version
+    assert image.content_file_identity == saved_identity
+
     stamp = original.stat()
     os.utime(original, ns=(stamp.st_atime_ns, stamp.st_mtime_ns - 10_000_000))
     assert catalog_version() is None

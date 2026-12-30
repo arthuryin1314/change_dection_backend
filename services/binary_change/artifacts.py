@@ -133,7 +133,7 @@ def inspect_binary_artifact(
             return BinaryRasterInspection("corrupt")
         _check_raster(path, metadata)
         areas = summarize_binary_areas(path, digest) if read_areas else None
-        if FileIdentity.from_stat(path.stat()) != identity:
+        if FileIdentity.from_path(path) != identity:
             return BinaryRasterInspection("temporarily_unreadable")
     except OSError:
         return BinaryRasterInspection("temporarily_unreadable")

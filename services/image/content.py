@@ -60,7 +60,7 @@ def current_version(image: Image) -> str | None:
         return None
     try:
         path = _managed_path(str(image.img_path))
-        if asdict(FileIdentity.from_stat(path.stat())) != image.content_file_identity:
+        if asdict(FileIdentity.from_path(path)) != image.content_file_identity:
             return None
         mask_identity = optional_mask_identity(external_mask_path(path), follow_symlinks=False)
         if (asdict(mask_identity) if mask_identity is not None else None) != image.content_mask_identity:
@@ -72,7 +72,7 @@ def current_version(image: Image) -> str | None:
 
 def _verify_source(path: Path) -> VerifiedContent | None:
     try:
-        identity = FileIdentity.from_stat(path.stat())
+        identity = FileIdentity.from_path(path)
         get_tif_bbox_wgs84(path)
         sha256, read_identity = resolve_stable_content_sha256(path)
         if read_identity != identity:

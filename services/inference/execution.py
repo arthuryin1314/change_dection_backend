@@ -254,6 +254,7 @@ class InferenceExecution:
 
                 report = await self.worker.predict_classification(
                     manifest, digest, workspace, name, job.image_path, row.image_content_sha256,
+                    mask_sha256=row.inference_parameters.get("mask_sha256"),
                     on_inference_started=on_inference_started, **callbacks,
                 )
             inference_verified = True

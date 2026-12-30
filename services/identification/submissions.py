@@ -4,6 +4,7 @@ import asyncio
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
+from time import perf_counter
 from types import SimpleNamespace
 from typing import Literal
 from uuid import uuid4
@@ -26,10 +27,12 @@ from services.model.storage import VerifiedModelAssets
 from utils.gis.classification_area import summarize_classification_area_m2
 
 
-def classification_identity(user_id, source_sha256, version) -> ResultIdentity:
+def classification_identity(user_id, source_sha256, version, *, mask_sha256=None) -> ResultIdentity:
     manifest = ModelManifest.model_validate(version.manifest)
     parameters = {"tile_size": manifest.tile_size, "overlap": manifest.overlap,
                   "model_version_id": version.id, "package_sha256": version.package_sha256}
+    if mask_sha256 is not None:
+        parameters["mask_sha256"] = mask_sha256
     return ResultIdentity(user_id, source_sha256, version.weight_sha256, parameters, pipeline_version="rs-runner/v1")
 
 
@@ -44,6 +47,8 @@ class ClassificationPreparation:
     version_id: int | None
     model_assets: VerifiedModelAssets | None
     artifacts: dict[tuple[Path | None, Path | None], InspectedArtifacts]
+    artifact_check_ms: float
+    identities: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -61,11 +66,15 @@ async def prepare_classifications(db, user_id, model_id, sources, *, version_id=
         decision = assess_version(model, version, "land-cover", exact=version_id is not None)
         if decision.allowed_actions:
             selected_version_id = version.id
+    identities: tuple[str, ...] = ()
     candidates = {}
     if selected_version_id is not None:
-        for digest in {source.sha256 for source in sources}:
-            identity = classification_identity(user_id, digest, version)
-            for row in await crud_results.records_for_computation(db, user_id, identity.sha256()):
+        identities = tuple(
+            classification_identity(user_id, source.sha256, version, mask_sha256=source.mask_sha256).sha256()
+            for source in sources
+        )
+        for identity in dict.fromkeys(identities):
+            for row in await crud_results.records_for_computation(db, user_id, identity):
                 if row.status != SUCCEEDED:
                     continue
                 key = artifact_paths(row)
@@ -76,8 +85,11 @@ async def prepare_classifications(db, user_id, model_id, sources, *, version_id=
                         needs_area=row.area_status != SUCCEEDED,
                     )
     model_assets = await prepare_version_assets(db, model, version, "land-cover", exact=version_id is not None)
+    started = perf_counter()
     inspected = {paths: await asyncio.to_thread(_inspect, row) for paths, row in candidates.items()}
-    return ClassificationPreparation(selected_version_id, model_assets, inspected)
+    return ClassificationPreparation(
+        selected_version_id, model_assets, inspected, (perf_counter() - started) * 1000, identities,
+    )
 
 
 def _inspect(row) -> InspectedArtifacts:
@@ -111,7 +123,7 @@ def _recheck(row, preparation: ClassificationPreparation) -> InspectedArtifacts:
 async def stage_classification(
     db, image, model, version, user_id, source, preparation, *, repair_result_id=None,
 ) -> StagedClassification:
-    identity = classification_identity(user_id, source.sha256, version)
+    identity = classification_identity(user_id, source.sha256, version, mask_sha256=source.mask_sha256)
     candidates = await crud_results.records_for_computation(db, user_id, identity.sha256())
     selected = next((record for record in candidates if record.id == repair_result_id), None)
     if repair_result_id is not None and (selected is None or selected.status != SUCCEEDED or selected.source_image_id != image.id):

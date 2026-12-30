@@ -52,6 +52,77 @@ def _same_metadata_replacement(path):
     return replacement
 
 
+def test_prepared_source_reuses_verified_content_without_reading_bytes(inference_env, monkeypatch):
+    from services.image.content import capture_content
+    from services.image.inputs import prepare_inputs
+    from utils.content_hash import resolve_stable_content_sha256
+
+    env = inference_env
+    version = "a" * 32
+    mask = env.source.with_suffix(".tif.msk")
+    mask.write_bytes(b"original mask")
+    digest, identity = resolve_stable_content_sha256(env.source)
+    verified = capture_content(env.source, digest, identity)
+
+    async def prepare():
+        from crud.image.records import get_image_by_id, update_image_fields
+
+        async with env.sessions() as db:
+            image = await get_image_by_id(db, env.image_id, env.user.id)
+            await update_image_fields(db, image, verified.fields(version))
+            await db.commit()
+            with monkeypatch.context() as unchanged:
+                unchanged.setattr(Path, "open", lambda *a, **kw: pytest.fail("可信原件仍读了文件字节"))
+                (source,) = await prepare_inputs(db, env.user.id, (env.image_id,), include_mask=True)
+            assert source.content_version == version
+            assert source.sha256 == digest
+            assert source.mask_sha256 == verified.mask_sha256
+            assert source.raster_check_ms >= 0
+            assert source.mask_check_ms >= 0
+
+    asyncio.run(prepare())
+
+
+@pytest.mark.parametrize("change", ["atomic-raster", "in-place-raster", "in-place-mask"])
+def test_selected_version_detects_same_size_and_mtime_content_changes(inference_env, change):
+    from crud.image.records import get_image_by_id, update_image_fields
+    from services.image.content import capture_content
+    from services.image.inputs import prepare_inputs
+    from utils.content_hash import resolve_stable_content_sha256
+
+    env = inference_env
+    version = "a" * 32
+    mask = env.source.with_suffix(".tif.msk")
+    mask.write_bytes(b"original mask")
+    digest, identity = resolve_stable_content_sha256(env.source)
+    verified = capture_content(env.source, digest, identity)
+    is_mask = change.endswith("mask")
+    target = mask if is_mask else env.source
+
+    async def prepare():
+        async with env.sessions() as db:
+            image = await get_image_by_id(db, env.image_id, env.user.id)
+            await update_image_fields(db, image, verified.fields(version))
+            await db.commit()
+            previous = target.stat()
+            replacement = _same_metadata_replacement(target)
+            if change == "atomic-raster":
+                replacement.replace(target)
+            else:
+                target.write_bytes(replacement.read_bytes())
+                os.utime(target, ns=(previous.st_atime_ns, previous.st_mtime_ns))
+                assert target.stat().st_ino == previous.st_ino
+            assert target.stat().st_size == previous.st_size
+            assert target.stat().st_mtime_ns == previous.st_mtime_ns
+
+            with pytest.raises(WorkflowConflictError) as caught:
+                await prepare_inputs(db, env.user.id, (env.image_id,), include_mask=True,
+                                     expected_content_versions=(version,))
+            assert caught.value.data["error_code"] == ("INPUT_MASK_CHANGED" if is_mask else "INPUT_CONTENT_CHANGED")
+
+    asyncio.run(prepare())
+
+
 @pytest.mark.parametrize("change", ["replace-raster", "delete-image", "delete-raster", "add-mask", "replace-mask"])
 def test_task_input_is_revalidated_without_rereading_raster(inference_env, monkeypatch, change):
     from services.image.inputs import lock_inputs, prepare_inputs

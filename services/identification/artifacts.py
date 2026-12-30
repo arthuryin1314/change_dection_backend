@@ -37,7 +37,7 @@ def artifact_signatures(paths) -> tuple[FileIdentity | None, ...]:
     signatures = []
     for path in paths:
         try:
-            signatures.append(FileIdentity.from_stat(path.stat()) if path is not None else None)
+            signatures.append(FileIdentity.from_path(path) if path is not None else None)
         except FileNotFoundError:
             # An unavailable storage root is distinct from a missing file in a reachable store.
             path.parent.parent.stat()

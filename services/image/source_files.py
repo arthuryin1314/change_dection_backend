@@ -11,7 +11,7 @@ def optional_mask_identity(mask_path: Path | None, *, follow_symlinks: bool = Tr
     if mask_path is None:
         return None
     try:
-        return FileIdentity.from_stat(mask_path.stat(follow_symlinks=follow_symlinks))
+        return FileIdentity.from_path(mask_path, follow_symlinks=follow_symlinks)
     except FileNotFoundError:
         return None
 
@@ -19,7 +19,7 @@ def optional_mask_identity(mask_path: Path | None, *, follow_symlinks: bool = Tr
 def read_mask_sha256(mask_path: Path | None, expected_identity: FileIdentity | None) -> str | None:
     if mask_path is None or expected_identity is None:
         return None
-    digest, read_identity = resolve_stable_content_sha256(mask_path)
+    digest, read_identity = resolve_stable_content_sha256(mask_path, follow_symlinks=False)
     if read_identity != expected_identity:
         raise ContentChangedError()
     return digest
@@ -31,5 +31,5 @@ def source_files_match(
 ) -> bool:
     return (
         optional_mask_identity(mask_path, follow_symlinks=follow_mask_symlinks) == mask_identity
-        and FileIdentity.from_stat(raster_path.stat()) == raster_identity
+        and FileIdentity.from_path(raster_path) == raster_identity
     )

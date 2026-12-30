@@ -1,7 +1,7 @@
 import hashlib
 import os
 import stat
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
 
@@ -27,6 +27,22 @@ class FileIdentity:
             raise OSError("无法确认普通文件的身份")
         return cls(entry.st_dev, entry.st_ino, entry.st_ctime_ns, entry.st_size, entry.st_mtime_ns)
 
+    @classmethod
+    def from_path(cls, path: Path, *, follow_symlinks: bool = True) -> "FileIdentity":
+        if os.name == "nt":
+            from utils.windows_file_identity import path_identity
+
+            return cls(*path_identity(path, follow_symlinks=follow_symlinks))
+        return cls.from_stat(path.stat(follow_symlinks=follow_symlinks))
+
+    @classmethod
+    def from_stream(cls, stream: BinaryIO) -> "FileIdentity":
+        if os.name == "nt":
+            from utils.windows_file_identity import stream_identity
+
+            return cls(*stream_identity(stream))
+        return cls.from_stat(os.fstat(stream.fileno()))
+
 
 class ContentChangedError(OSError):
     pass
@@ -39,18 +55,15 @@ def _sha256(stream: BinaryIO) -> str:
     return digest.hexdigest()
 
 
-def resolve_stable_content_sha256(source: Path) -> tuple[str, FileIdentity]:
-    expected = FileIdentity.from_stat(source.stat())
+def resolve_stable_content_sha256(source: Path, *, follow_symlinks: bool = True) -> tuple[str, FileIdentity]:
+    expected = FileIdentity.from_path(source, follow_symlinks=follow_symlinks)
     with source.open("rb") as stream:
-        opened = FileIdentity.from_stat(os.fstat(stream.fileno()))
-        # Windows path stat may report creation time where fstat reports change time.
-        opened_as_path = replace(opened, ctime_ns=expected.ctime_ns) if os.name == "nt" else opened
-        if opened_as_path != expected:
+        if FileIdentity.from_stream(stream) != expected:
             raise ContentChangedError()
         digest = _sha256(stream)
-        if FileIdentity.from_stat(os.fstat(stream.fileno())) != opened:
+        if FileIdentity.from_stream(stream) != expected:
             raise ContentChangedError()
-    if FileIdentity.from_stat(source.stat()) != expected:
+    if FileIdentity.from_path(source, follow_symlinks=follow_symlinks) != expected:
         raise ContentChangedError()
     return digest, expected
 

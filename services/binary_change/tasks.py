@@ -106,7 +106,7 @@ async def submit_binary_task(
     except WorkflowInputError as exc:
         raise BinaryTaskError(422, str(exc)) from exc
     except WorkflowConflictError as exc:
-        raise BinaryTaskError(409, str(exc)) from exc
+        raise BinaryTaskError(409, str(exc), **exc.data) from exc
 
     inputs = [
         {

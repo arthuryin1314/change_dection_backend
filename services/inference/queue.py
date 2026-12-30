@@ -19,7 +19,7 @@ from utils.web.errors import InferenceUnavailableError
 class QueuedInferenceRuntime:
     async def submit(self, db, image_id, model_id, user_id, *, repair_result_id=None):
         try:
-            prepared = await prepare_inputs(db, user_id, (image_id,))
+            prepared = await prepare_inputs(db, user_id, (image_id,), include_mask=True)
             version_id = None
             if repair_result_id is not None:
                 original = await crud_results.get_result_by_id(db, repair_result_id, user_id)
@@ -39,7 +39,7 @@ class QueuedInferenceRuntime:
         except WorkflowInputError as exc:
             raise IdentificationInvalidError(str(exc)) from exc
         except WorkflowConflictError as exc:
-            raise IdentificationConflictError(str(exc)) from exc
+            raise IdentificationConflictError(str(exc), **exc.data) from exc
         model, version = await self.resolve_model(
             db, model_id, preparation, version_id=version_id, action="repair_original" if repair_result_id is not None else "new_task",
         )

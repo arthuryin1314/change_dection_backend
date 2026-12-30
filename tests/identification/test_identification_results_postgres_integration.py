@@ -62,6 +62,36 @@ def test_same_pixels_share_one_job_and_keep_both_selected_images(inference_env):
     assert env.client.post(RESULTS, json=payload).json()["data"]["result_id"] == second_id
 
 
+def test_single_period_result_reuse_includes_external_valid_mask(inference_env):
+    env = inference_env
+    with rasterio.open(env.source, "r+") as source:
+        source.crs = "EPSG:32651"
+    model = register(env)
+    first_id = submit(env, model)
+    executor = worker(env, Containers())
+    assert asyncio.run(executor.run_once())
+
+    original = env.source.read_bytes()
+    with rasterio.Env(GDAL_TIFF_INTERNAL_MASK=False), rasterio.open(env.source, "r+") as source:
+        valid = np.full(source.shape, 255, dtype=np.uint8)
+        valid[3, 4] = 0
+        source.write_mask(valid)
+    assert env.source.read_bytes() == original
+    assert env.source.with_suffix(".tif.msk").is_file()
+
+    new_id = submit(env, model)
+    assert new_id != first_id
+    assert submit(env, model) == new_id
+    assert asyncio.run(executor.run_once())
+    assert not asyncio.run(executor.run_once())
+    with rasterio.open(env.root / "results" / new_id / "valid_mask.tif") as mask:
+        assert mask.read(1)[3, 4] == 0
+        assert mask.read(1)[3, 5] == 1
+    reused = env.client.post(RESULTS, json={"image_id": env.image_id, "model_id": model["model_id"]})
+    assert reused.status_code == 200, reused.text
+    assert reused.json()["data"]["result_id"] == new_id
+
+
 def test_missing_mask_is_reported_without_rewriting_known_classification(inference_env, monkeypatch):
     env = inference_env
     with rasterio.open(env.source, "r+") as source:

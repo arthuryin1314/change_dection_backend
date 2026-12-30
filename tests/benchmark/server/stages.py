@@ -186,9 +186,9 @@ def observe_service_stages(events, worker, *, pool=None):
 
         return login
 
-    def note_original_read(path):
+    def note_original_read(path, *, follow_symlinks=True):
         with span('original_read', imageName=path.stem):
-            digest, identity = resolve_content(path)
+            digest, identity = resolve_content(path, follow_symlinks=follow_symlinks)
         events.emit('original_read_bytes', imageName=path.stem, bytes=identity.size, sha256=digest)
         return digest, identity
 

@@ -101,7 +101,7 @@ def _merge_tif(meta: dict, chunk_paths: list[Path]) -> tuple[Path, ImageSource, 
         with temp_path.open("wb") as output:
             content_sha256 = _stream_tif_chunks(meta, chunk_paths, output)
         temp_path.replace(final_path)
-        identity = FileIdentity.from_stat(final_path.stat())
+        identity = FileIdentity.from_path(final_path)
         return (
             final_path,
             _read_upload_tif(final_path),

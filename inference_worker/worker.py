@@ -11,6 +11,7 @@ from model_worker.runtime import RuntimeFailure, materialize_assets, run_blockin
 from rs_runner import INFERENCE_STARTED_MARKER
 from services.binary_change.artifacts import BinaryArtifactError, binary_artifact_path, persist_binary_artifact, reuse_binary_artifact
 from services.binary_change.artifacts import binary_storage_root as configured_binary_storage_root
+from services.image.source_files import external_mask_path
 from services.identification.generation import read_spatial_metadata
 from services.inference.errors import FAILURE_MESSAGES
 from services.inference.execution import InferenceExecution
@@ -82,14 +83,14 @@ class InferenceWorker:
 
     def _recover_report(self, job, row, manifest, workspace):
         if job.binary_result_id is None:
-            hashes = [(row.image_content_sha256, None)]
+            hashes = [(row.image_content_sha256, row.inference_parameters.get("mask_sha256"))]
         else:
             hashes = [(item["sha256"], item["mask_sha256"]) for item in row.inputs]
         for index, (expected, expected_mask) in enumerate(hashes):
             path = workspace / "input" / f"{index}.tif"
             if path.is_symlink() or resolve_content_sha256(path).sha256 != expected:
                 raise RuntimeFailure("INPUT_CHANGED", FAILURE_MESSAGES["INPUT_CHANGED"])
-            mask = path.with_suffix(".tif.msk")
+            mask = external_mask_path(path)
             if mask.is_symlink() or (mask.is_file() != (expected_mask is not None)):
                 raise RuntimeFailure("INPUT_CHANGED", FAILURE_MESSAGES["INPUT_CHANGED"])
             if expected_mask is not None and resolve_content_sha256(mask).sha256 != expected_mask:
@@ -124,12 +125,11 @@ class InferenceWorker:
         )
         return report
 
-    async def predict_classification(self, manifest, digest, workspace, name, image_path, sha256, **runtime_callbacks):
+    async def predict_classification(
+        self, manifest, digest, workspace, name, image_path, sha256, *, mask_sha256=None, **runtime_callbacks,
+    ):
         source = workspace / "source.tif"
-        await run_blocking(shutil.copyfile, image_path, source)
-        actual = await run_blocking(resolve_content_sha256, source)
-        if actual.sha256 != sha256:
-            raise RuntimeFailure("INPUT_CHANGED", FAILURE_MESSAGES["INPUT_CHANGED"])
+        await run_blocking(self._stage_input, Path(image_path), source, sha256, mask_sha256)
         report, _ = await run_blocking(
             self.runtime.validate, manifest, digest, workspace, name, source_path=source, cleanup_on_exit=False,
             **runtime_callbacks,
@@ -154,25 +154,27 @@ class InferenceWorker:
         return persist_binary_artifact(source, self.binary_storage_root, result_id, report=report,
                                        attempt_name=workspace.name)
 
-    @staticmethod
-    def _stage_binary_inputs(workspace, snapshots):
+    @classmethod
+    def _stage_binary_inputs(cls, workspace, snapshots):
         sources = []
         for index, snapshot in enumerate(snapshots):
-            path = Path(snapshot["path"])
             staged = workspace / f"source-{index}.tif"
-            files = [(path, staged, snapshot["sha256"])]
-            if snapshot["mask_sha256"] is not None:
-                files.append((path.with_name(path.name + ".msk"), staged.with_name(staged.name + ".msk"),
-                              snapshot["mask_sha256"]))
-            for original, target, sha256 in files:
-                try:
-                    shutil.copyfile(original, target)
-                except FileNotFoundError as error:
-                    raise RuntimeFailure("INPUT_CHANGED", FAILURE_MESSAGES["INPUT_CHANGED"]) from error
-                if resolve_content_sha256(target).sha256 != sha256:
-                    raise RuntimeFailure("INPUT_CHANGED", FAILURE_MESSAGES["INPUT_CHANGED"])
+            cls._stage_input(Path(snapshot["path"]), staged, snapshot["sha256"], snapshot["mask_sha256"])
             sources.append(staged)
         return tuple(sources)
+
+    @staticmethod
+    def _stage_input(path, staged, sha256, mask_sha256):
+        files = [(path, staged, sha256)]
+        if mask_sha256 is not None:
+            files.append((external_mask_path(path), external_mask_path(staged), mask_sha256))
+        for original, target, expected in files:
+            try:
+                shutil.copyfile(original, target)
+            except FileNotFoundError as error:
+                raise RuntimeFailure("INPUT_CHANGED", FAILURE_MESSAGES["INPUT_CHANGED"]) from error
+            if resolve_content_sha256(target).sha256 != expected:
+                raise RuntimeFailure("INPUT_CHANGED", FAILURE_MESSAGES["INPUT_CHANGED"])
 
     async def publish_classification(self, workspace, result_id, *, keep_classes=None, keep_valid_mask=None, known_areas=None):
         stored, metadata = await run_blocking(self._publish, workspace, result_id, keep_classes, keep_valid_mask)
