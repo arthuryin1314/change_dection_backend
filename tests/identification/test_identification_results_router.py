@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import io
 import os
 import threading
@@ -30,6 +31,7 @@ from PIL import Image
 from config.db_config import get_db
 from crud.identification import results as crud_results
 from crud.image import records as crud_images
+from models.images import Image as ImageRecord
 from router.identification import results as identification_results
 from services.identification import raster, results, vector_export
 from schemas.identification.status import PROCESSING, SUCCEEDED
@@ -402,7 +404,8 @@ def test_identification_history_reads_old_resolution_on_both_axes(tmp_path, monk
 def test_retired_model_history_keeps_saved_result_and_cannot_repair(tmp_path):
     client, db = _make_client(app_handlers=True)
     row = _stored_result(tmp_path)
-    image = SimpleNamespace(img_path=row.classes_path, content_sha256=row.image_content_sha256)
+    row.image_content_sha256 = hashlib.sha256(Path(row.classes_path).read_bytes()).hexdigest()
+    image = ImageRecord(img_path=row.classes_path, content_sha256=row.image_content_sha256)
     with patch.object(crud_results, "list_succeeded_history", new=AsyncMock(return_value=([row], 1))), patch.object(
         crud_results, "get_succeeded_history_by_id", new=AsyncMock(return_value=row),
     ), patch.object(
