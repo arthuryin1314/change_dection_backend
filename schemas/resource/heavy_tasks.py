@@ -6,7 +6,7 @@ from fastapi import Header
 from pydantic import BaseModel
 
 HeavyTaskId = Annotated[UUID | None, Header(alias="X-Heavy-Task-Id")]
-Resource = Literal["upload", "disk", "cpu"]
+Resource = Literal["upload", "disk", "cpu", "map"]
 Phase = Literal["waiting", "running"]
 
 

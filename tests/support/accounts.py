@@ -37,6 +37,7 @@ def account_database(isolated_postgres, request, monkeypatch):
     from models.Base import Base
     from models.administrative_divisions import AdministrativeDivision
     from models.classification_results import ClassificationResult
+    from models.image_map_publications import ImageMapPublication
     from models.images import Image, ImageMetadataPreference, ImageUploadReceipt
     from models.notifications import NotificationOperation, NotificationReminderProgress, OperationNotification
     from models.sms_verification import PasswordResetAuthorization, SmsSendCooldown, SmsVerification
@@ -46,6 +47,8 @@ def account_database(isolated_postgres, request, monkeypatch):
     from router.model import routes as model_routes
     from router.accounts import routes as accounts
     from router.image import routes as images
+    from router.notifications import routes as notification_routes
+    from services.image import map_publications
     from services.sms.verification import SmsVerificationService
     from utils.web.exception_handler import register_exception_handlers
     from utils.security.passwords import get_password_hash
@@ -67,7 +70,8 @@ def account_database(isolated_postgres, request, monkeypatch):
         tables = [
             SystemModel.__table__, SystemModelVersion.__table__, ModelBuildAttempt.__table__,
             ModelValidationOperation.__table__,
-            Image.__table__, ImageMetadataPreference.__table__, ImageUploadReceipt.__table__, AdministrativeDivision.__table__,
+            Image.__table__, ImageMetadataPreference.__table__, ImageUploadReceipt.__table__, ImageMapPublication.__table__,
+            AdministrativeDivision.__table__,
             ClassificationResult.__table__,
             NotificationOperation.__table__, OperationNotification.__table__, NotificationReminderProgress.__table__,
         ]
@@ -136,13 +140,17 @@ def account_database(isolated_postgres, request, monkeypatch):
     async def lifespan(app):
         async with httpx.AsyncClient(transport=httpx.MockTransport(pnvs)) as http:
             app.state.sms_verification = SmsVerificationService(sessions, http)
-            yield
+            try:
+                yield
+            finally:
+                await map_publications.stop()
 
     app = FastAPI(lifespan=lifespan)
     app.state.pnvs = pnvs
     app.include_router(accounts.router)
     app.include_router(model_routes.router)
     app.include_router(images.router)
+    app.include_router(notification_routes.router)
     app.include_router(identification_results.router)
     register_exception_handlers(app)
     app.dependency_overrides[get_db] = database

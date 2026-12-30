@@ -10,6 +10,7 @@ from crud.change.results import has_processing_comparison
 from crud.change.results import result_ids_for_owner as comparison_result_ids_for_owner
 from crud.identification.results import has_unfinished_classification, try_area_guard
 from crud.image import records as crud_images
+from crud.image.map_publications import has_pending as has_pending_map_publications
 from services.image import lifecycle, upload_sessions
 from services.image.errors import WorkflowConflictError
 from services.resource import cleanup, recovery
@@ -40,6 +41,8 @@ async def close_account(db: AsyncSession, user_id: int) -> dict[str, int]:
             raise AccountClosureBlockedError("单期地物识别任务还没有完全结束，暂时不能注销账号。请等任务结束后再试。")
         if await has_processing_comparison(db, user_id):
             raise AccountClosureBlockedError("地物分类对比任务还没有结束，暂时不能注销账号。请等任务结束后再试。")
+        if await has_pending_map_publications(db, user_id):
+            raise AccountClosureBlockedError("地图预览仍在处理，暂时不能注销账号。请在影像管理查看地图状态，等处理结束后再试。")
         if not await try_area_guard(db, user_id, scanning=False):
             raise AccountClosureBlockedError("地物识别的面积正在统计，暂时不能注销账号。请等统计结束后再试。")
 

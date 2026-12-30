@@ -27,9 +27,15 @@ _MAX_RETRIES = 3
 _BASE_RETRY_DELAY_SECONDS = 0.5
 
 
-async def _req(method: str, url: str, **kwargs) -> httpx.Response:
+class GeoServerRequestError(RuntimeError):
+    def __init__(self, message: str, *, status: int | None = None) -> None:
+        super().__init__(message)
+        self.retryable = status is None or status == 429 or status >= 500
+
+
+async def _req(method: str, url: str, *, retry_reads: bool = True, **kwargs) -> httpx.Response:
     method = method.upper()
-    can_retry = method in _RETRYABLE_METHODS
+    can_retry = retry_reads and method in _RETRYABLE_METHODS
     last_error: Exception | None = None
     last_response: httpx.Response | None = None
 
@@ -46,7 +52,7 @@ async def _req(method: str, url: str, **kwargs) -> httpx.Response:
                     break
 
                 return response
-            except (httpx.TimeoutException, httpx.ConnectError, httpx.NetworkError) as exc:
+            except httpx.RequestError as exc:
                 last_error = exc
                 if not can_retry or attempt >= _MAX_RETRIES - 1:
                     break
@@ -65,13 +71,14 @@ async def _req(method: str, url: str, **kwargs) -> httpx.Response:
     else:
         detail = ""
 
-    raise RuntimeError(
-        f"GeoServer 请求失败: {method} {url}{detail}"
+    raise GeoServerRequestError(
+        f"GeoServer 请求失败: {method} {url}{detail}",
+        status=last_response.status_code if last_response is not None else None,
     ) from last_error
 
 
 async def _ensure_workspace() -> None:
-    resp = await _req("GET", f"{GEOSERVER_URL}/rest/workspaces/{GEOSERVER_WORKSPACE}")
+    resp = await _req("GET", f"{GEOSERVER_URL}/rest/workspaces/{GEOSERVER_WORKSPACE}", retry_reads=False)
     if resp.status_code == 404:
         r = await _req(
             "POST",
@@ -79,7 +86,10 @@ async def _ensure_workspace() -> None:
             content=f"<workspace><name>{GEOSERVER_WORKSPACE}</name></workspace>",
             headers=_XML_HDR,
         )
-        r.raise_for_status()
+        if r.status_code not in (200, 201, 409):
+            raise GeoServerRequestError(f"创建工作区失败 [{r.status_code}]: {r.text}", status=r.status_code)
+    elif resp.status_code != 200:
+        raise GeoServerRequestError(f"查询工作区失败 [{resp.status_code}]: {resp.text}", status=resp.status_code)
 
 
 def _to_geoserver_path(tif_path: Path) -> str:
@@ -138,7 +148,7 @@ async def publish_geotiff_layer(tif_path: Path, layer_name: str) -> str:
     if resp.status_code == 409:
         pass
     elif resp.status_code not in (200, 201):
-        raise RuntimeError(f"创建 CoverageStore 失败 [{resp.status_code}]: {resp.text}")
+        raise GeoServerRequestError(f"创建 CoverageStore 失败 [{resp.status_code}]: {resp.text}", status=resp.status_code)
 
     # ── Step 2：发布 Coverage（图层） ──────────────────────────────────
     # GeoTIFF 的原生 coverage 名通常来自文件名（不含扩展名），
@@ -157,7 +167,7 @@ async def publish_geotiff_layer(tif_path: Path, layer_name: str) -> str:
         pass
     elif resp.status_code not in (200, 201):
         # 兼容部分 GeoServer 场景：不显式传 nativeName 再试一次
-        if "not supported" in resp.text.lower() or resp.status_code == 500:
+        if "not supported" in resp.text.lower():
             fallback_xml = _build_coverage_xml(layer_name=layer_name)
             retry = await _req(
                 "POST",
@@ -169,11 +179,11 @@ async def publish_geotiff_layer(tif_path: Path, layer_name: str) -> str:
             if retry.status_code in (200, 201, 409):
                 pass
             else:
-                raise RuntimeError(
-                    f"发布 Coverage 失败 [{retry.status_code}]: {retry.text}"
+                raise GeoServerRequestError(
+                    f"发布 Coverage 失败 [{retry.status_code}]: {retry.text}", status=retry.status_code,
                 )
         else:
-            raise RuntimeError(f"发布 Coverage 失败 [{resp.status_code}]: {resp.text}")
+            raise GeoServerRequestError(f"发布 Coverage 失败 [{resp.status_code}]: {resp.text}", status=resp.status_code)
 
     return build_wms_url(layer_name)
 

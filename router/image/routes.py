@@ -37,7 +37,7 @@ from schemas.image.contracts import (
 from schemas.image.upload_id import UploadIdError, parse_upload_id
 from schemas.image.resolution import ImageFieldError, read_resolution
 from schemas.resource.heavy_tasks import HeavyTaskId
-from services.image import content, lifecycle, map as image_map, suggestions, upload_receipts, upload_sessions
+from services.image import content, lifecycle, map as image_map, map_publications, suggestions, upload_receipts, upload_sessions
 from services.image.errors import WorkflowConflictError, WorkflowError, WorkflowNotFoundError
 from utils.date_parser import CaptureDateError
 from utils.gis.geoserver import MapRenderError
@@ -82,9 +82,10 @@ def _to_public_path(path_value: Optional[str]) -> Optional[str]:
     return Path(path_value.replace("\\", "/")).name
 
 
-def _serialize_image(image) -> dict:
+def _serialize_image(image, states: dict[int, tuple[str, str | None]]) -> dict:
     resolution_x, resolution_y = read_resolution(image.resolution, image.resolution_x, image.resolution_y)
     layer_name = image_map.current_layer_name(image)
+    map_status, map_error = ("ready", None) if layer_name else states.get(image.id, ("unavailable", None))
     return {
         "id": image.id,
         "image_name": image.image_name,
@@ -101,16 +102,19 @@ def _serialize_image(image) -> dict:
         "bbox": getattr(image, "bbox", None),
         "layer_name": layer_name,
         "wms_url": f"/api/images/{image.id}/map" if layer_name else None,
+        "map_status": map_status,
+        "map_error": map_error,
         "upload_time": image.upload_time,
     }
 
 
-async def _image_data(image) -> dict:
-    return ImageResponse.model_validate(await asyncio.to_thread(_serialize_image, image)).model_dump(mode="json")
+async def _image_data(db: AsyncSession, user_id: int, image) -> dict:
+    states = await map_publications.statuses(db, user_id, [image])
+    return ImageResponse.model_validate(await asyncio.to_thread(_serialize_image, image, states)).model_dump(mode="json")
 
 
-def _serialize_catalog(items) -> list[ImageResponse]:
-    return [ImageResponse.model_validate(_serialize_image(image)) for image in items]
+def _serialize_catalog(items, states: dict[int, tuple[str, str | None]]) -> list[ImageResponse]:
+    return [ImageResponse.model_validate(_serialize_image(image, states)) for image in items]
 
 
 @router.post("/uploads", response_model=UploadSessionResponse, summary="初始化或恢复影像上传")
@@ -221,11 +225,12 @@ async def create_image(
     form: ImageCreateForm = Depends(),
     heavy_task_id: HeavyTaskId = None,
 ):
+    user_id = current_user.id
     try:
         await read_explicit_empty_fields(request, form)
         image = await while_connected(request, lifecycle.create_image(
             db,
-            current_user.id,
+            user_id,
             parse_upload_id(form.upload_id),
             parse_image_name(form.image_name),
             form.parse_resolution(),
@@ -238,7 +243,7 @@ async def create_image(
         ))
     except (WorkflowError, UploadIdError, CaptureDateError, ImageFieldError) as exc:
         _raise_http_error(exc)
-    return success_response(message="影像创建成功", data=await _image_data(image))
+    return success_response(message="原图及影像资料已保存", data=await _image_data(db, user_id, image))
 
 
 @router.get("", response_model=ImagePageResponse, summary="查询影像目录")
@@ -250,8 +255,9 @@ async def query_images(
     current_user=Depends(get_current_user),
 ):
     items, total = await crud_images.query_images(db, current_user.id, page, page_size, keyword)
+    states = await map_publications.statuses(db, current_user.id, items)
     data = ImagePageData(
-        items=await asyncio.to_thread(_serialize_catalog, items),
+        items=await asyncio.to_thread(_serialize_catalog, items, states),
         total=total,
         page=page,
         page_size=page_size,
@@ -282,11 +288,12 @@ async def edit_image(
     form: ImageEditForm = Depends(),
     heavy_task_id: HeavyTaskId = None,
 ):
+    user_id = current_user.id
     try:
         await read_explicit_empty_fields(request, form)
         edit = lifecycle.edit_image(
             db,
-            current_user.id,
+            user_id,
             form.image_id,
             form.upload_id,
             parse_image_name(form.image_name),
@@ -301,7 +308,7 @@ async def edit_image(
         image = await while_connected(request, edit) if form.upload_id else await edit
     except (WorkflowError, UploadIdError, CaptureDateError, ImageFieldError) as exc:
         _raise_http_error(exc)
-    return success_response(message="影像编辑成功", data=await _image_data(image))
+    return success_response(message="影像编辑成功", data=await _image_data(db, user_id, image))
 
 
 @router.get("/{image_id}", response_model=ImageRecordResponse, summary="根据ID获取影像")
@@ -311,11 +318,12 @@ async def get_image(
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
+    user_id = current_user.id
     try:
-        image = await lifecycle.get_image(db, current_user.id, image_id, expected_sha256)
+        image = await lifecycle.get_image(db, user_id, image_id, expected_sha256)
     except (WorkflowNotFoundError, WorkflowConflictError) as exc:
-        _raise_http_error(exc)
-    return success_response(message="已获取影像资料", data=await _image_data(image))
+        _raise_http_error(exc, headers=PRIVATE_NO_STORE)
+    return api_response(200, "已获取影像资料", await _image_data(db, user_id, image), headers=PRIVATE_NO_STORE)
 
 
 @router.get(

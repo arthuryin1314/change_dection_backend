@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from crud.image import records as crud_images
+from crud.image import map_publications, records as crud_images
 from crud.resource.cleanup import list_identification_artifacts, try_asset_record_lock
 from services.binary_change.artifacts import binary_cleanup_directory
 from services.change.storage import comparison_cleanup_directories
@@ -34,7 +34,7 @@ async def cleanup_unreferenced_assets(
     db: AsyncSession, paths: list[str], layers: list[str], identities: dict[str, files.FileIdentity],
 ) -> tuple[list[str], list[str]]:
     references = await _asset_references(db, paths, layers)
-    return await _cleanup_assets(paths, layers, identities, references)
+    return await _cleanup_assets(db, paths, layers, identities, references)
 
 
 async def _asset_references(db: AsyncSession | None, paths: list[str], layers: list[str]) -> tuple[set[str], set[str]]:
@@ -44,12 +44,20 @@ async def _asset_references(db: AsyncSession | None, paths: list[str], layers: l
 
 
 async def _cleanup_assets(
+    db: AsyncSession | None,
     paths: list[str], layers: list[str], identities: dict[str, files.FileIdentity],
-    references: tuple[set[str], set[str]],
+    references: tuple[set[str], set[str]], *, saved_sidecars: dict | None = None,
 ) -> tuple[list[str], list[str]]:
     referenced_paths, referenced_layers = references
-    pending_paths = await asyncio.to_thread(_pending_files, paths, referenced_paths, identities)
-    return pending_paths, await _cleanup_layers(layers, referenced_layers)
+    unreferenced_paths = set(paths) - referenced_paths
+    pending_reads = await map_publications.sources_in_use(db, unreferenced_paths) if db is not None else set()
+    pending_paths = await asyncio.to_thread(
+        _pending_files, paths, referenced_paths | pending_reads, identities,
+    )
+    sidecars = await _find_map_sidecars(db, set(layers) - referenced_layers) if db is not None else {}
+    if saved_sidecars:
+        sidecars.update(saved_sidecars)
+    return pending_paths + list(pending_reads), await _cleanup_layers(layers, referenced_layers, sidecars)
 
 
 def _pending_files(
@@ -61,7 +69,9 @@ def _pending_files(
     ]
 
 
-async def _cleanup_layers(layers: list[str], referenced_layers: set[str]) -> list[str]:
+async def _cleanup_layers(
+    layers: list[str], referenced_layers: set[str], sidecars: dict[str, dict],
+) -> list[str]:
     pending_layers = []
     for layer in dict.fromkeys(layers):
         if layer in referenced_layers:
@@ -70,7 +80,17 @@ async def _cleanup_layers(layers: list[str], referenced_layers: set[str]) -> lis
             await delete_geotiff_layer(layer)
         except Exception:
             pending_layers.append(layer)
+            continue
+        if assets := sidecars.get(layer):
+            if await asyncio.to_thread(_pending_files, list(assets), set(), assets):
+                pending_layers.append(layer)
     return pending_layers
+
+
+async def _find_map_sidecars(db: AsyncSession, layers: Collection[str]) -> dict[str, dict]:
+    batch_layers = {batch: layer for layer in layers if (batch := storage.map_layer_batch(layer)) is not None}
+    sidecars = await map_publications.layer_sidecars(db, set(batch_layers))
+    return {batch_layers[batch]: assets for batch, assets in sidecars.items()}
 
 
 def _operation_path(operation_id: str) -> Path:
@@ -120,10 +140,12 @@ def prepare_cleanup(
     layer_names: list[str],
     *,
     operation_id: str | None = None,
+    map_sidecars: dict | None = None,
 ) -> str:
     return _prepare_operation(
         kind, user_id, operation_id=operation_id, image_ids=image_ids, image_paths=image_paths,
         layer_names=layer_names,
+        map_sidecars=map_sidecars,
     )
 
 
@@ -144,9 +166,10 @@ async def prepare_locked_cleanup(
 ) -> str:
     """Protect the cleanup record until the caller's transaction ends."""
     operation_id = await _new_locked_operation_id(db, "系统正在处理这张影像的文件，请稍后再试")
+    sidecars = await _find_map_sidecars(db, layer_names)
     return await asyncio.to_thread(
         prepare_cleanup,
-        kind, user_id, image_ids, image_paths, layer_names, operation_id=operation_id,
+        kind, user_id, image_ids, image_paths, layer_names, operation_id=operation_id, map_sidecars=sidecars,
     )
 
 
@@ -165,7 +188,7 @@ async def prepare_account_cleanup(
     return await asyncio.to_thread(
         _prepare_operation, "user_image_delete", user_id, operation_id=operation_id,
         retained_paths=retained_paths,
-        image_paths=image_paths, layer_names=layer_names,
+        image_paths=image_paths, layer_names=layer_names, map_sidecars=await _find_map_sidecars(db, layer_names),
         identification_directory_ids=sorted(directories), comparison_result_ids=comparison_result_ids,
         binary_result_ids=binary_result_ids,
     )
@@ -329,7 +352,9 @@ async def finish_cleanup(operation_id: str, *, db: AsyncSession | None = None) -
         # The checked database outcome is durable even if the next deletion is interrupted.
         operation["status"] = "cleanup_pending"
         await asyncio.to_thread(save_operation, operation)
-    pending_paths, pending_layers = await _cleanup_assets(paths, layer_names, operation["file_identities"], references)
+    pending_paths, pending_layers = await _cleanup_assets(
+        db, paths, layer_names, operation["file_identities"], references, saved_sidecars=operation.get("map_sidecars"),
+    )
 
     directories = list(_result_directories(operation))
     referenced = set()

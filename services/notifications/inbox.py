@@ -9,7 +9,7 @@ from crud.accounts.users import lock_user_admin_status
 from crud.notifications import inbox
 from models.notifications import OperationNotification
 from schemas.notifications.contracts import (
-    NotificationItem, NotificationPage, NotificationReminders, NotificationTarget, NotificationTaskTarget,
+    NotificationImageTarget, NotificationItem, NotificationPage, NotificationReminders, NotificationTarget, NotificationTaskTarget,
     OpenedNotification, ReminderCounts,
 )
 
@@ -28,7 +28,7 @@ class NotificationAccountMissing(Exception):
 @dataclass(frozen=True)
 class NotificationAccess:
     can_view: Callable[[bool], bool]
-    resolve: Callable[[AsyncSession, int, int], Awaitable[NotificationTarget | NotificationTaskTarget]]
+    resolve: Callable[[AsyncSession, int, int], Awaitable[NotificationTarget | NotificationTaskTarget | NotificationImageTarget]]
 
 
 def visible_types(rules: Mapping[str, NotificationAccess], is_admin: bool) -> set[str]:
@@ -67,7 +67,7 @@ async def get_page(
 
 async def _resolve_target(
     db: AsyncSession, notification: OperationNotification, access: NotificationAccess | None,
-) -> NotificationTarget | NotificationTaskTarget:
+) -> NotificationTarget | NotificationTaskTarget | NotificationImageTarget:
     if access is None:
         return NotificationTarget(status="forbidden")
     if notification.target_id is None:

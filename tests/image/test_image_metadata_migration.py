@@ -14,6 +14,47 @@ from tests.support.postgres import POSTGRES_MARKS
 pytestmark = POSTGRES_MARKS
 
 
+def test_map_publication_migration_keeps_legacy_images_and_refuses_lossy_rollback():
+    migrations = Path(__file__).resolve().parents[2] / "migrations"
+    migration = "041_image_map_publications.sql"
+    upgrade = (migrations / migration).read_text(encoding="utf-8")
+    downgrade = (migrations / "rollback" / migration).read_text(encoding="utf-8")
+    database_url = os.environ["DATABASE_URL"].replace("postgresql+asyncpg://", "postgresql://", 1)
+    schema = sql.Identifier("map_migration_" + uuid4().hex)
+    with closing(psycopg2.connect(database_url)) as connection, connection.cursor() as cursor:
+        connection.autocommit = True
+        cursor.execute(sql.SQL("CREATE SCHEMA {}").format(schema))
+        try:
+            cursor.execute(sql.SQL("SET search_path TO {}").format(schema))
+            cursor.execute("""
+                CREATE TABLE user_info (id INT PRIMARY KEY);
+                CREATE TABLE notification_operations (operation_type TEXT, operation_id UUID);
+                CREATE TABLE images (id INT PRIMARY KEY, layer_name TEXT);
+                INSERT INTO user_info VALUES (1);
+                INSERT INTO images VALUES (1, 'legacy-layer'), (2, NULL);
+            """)
+            cursor.execute(upgrade)
+            cursor.execute(upgrade)
+            cursor.execute("SELECT id, layer_name FROM images ORDER BY id")
+            assert cursor.fetchall() == [(1, "legacy-layer"), (2, None)]
+            batch = uuid4().hex
+            cursor.execute("""
+                INSERT INTO image_map_publications (id, user_id, image_id, content_version, source_path)
+                VALUES (%s, 1, 2, %s, 'original.tif') RETURNING status, attempts
+            """, (batch, uuid4().hex))
+            assert cursor.fetchone() == ("pending", 0)
+            with pytest.raises(psycopg2.errors.RaiseException, match="已有地图发布批次或通知"):
+                cursor.execute(downgrade)
+            cursor.execute("ROLLBACK")
+            cursor.execute("DELETE FROM user_info WHERE id = 1")
+            cursor.execute(downgrade)
+            cursor.execute("SELECT to_regclass('image_map_publications')")
+            assert cursor.fetchone() == (None,)
+        finally:
+            cursor.execute("ROLLBACK")
+            cursor.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(schema))
+
+
 def test_image_metadata_migration_preserves_legacy_reads_and_refuses_lossy_rollback():
     migrations = Path(__file__).resolve().parents[2] / "migrations"
     migration = "032_image_resolution_and_content.sql"

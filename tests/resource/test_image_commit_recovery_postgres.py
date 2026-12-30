@@ -18,8 +18,7 @@ from sqlalchemy import select
 from crud.image import records as crud_images
 from models.images import Image
 from models.users import User
-from services.image import lifecycle
-from services.image import storage, upload_sessions
+from services.image import lifecycle, map_publications, storage, upload_sessions
 from services.image.errors import WorkflowConflictError
 from services.image.source_metadata import ImageSource
 from services.resource import cleanup, recovery
@@ -60,7 +59,7 @@ def real_image_storage(monkeypatch, tmp_path):
         return f"https://example.test/wms/{name}"
 
     monkeypatch.setattr(cleanup, "delete_geotiff_layer", delete_layer)
-    monkeypatch.setattr(lifecycle, "publish_geotiff_layer", publish_layer)
+    monkeypatch.setattr(map_publications, "publish_geotiff_layer", publish_layer)
     return images, boundaries, journals, layers
 
 
@@ -73,6 +72,26 @@ def image_storage(monkeypatch, real_image_storage):
 async def _owner(sessions):
     async with sessions() as db:
         return await db.scalar(select(User.id).order_by(User.id).limit(1))
+
+
+async def _wait_for_layer(sessions, user_id, image_id):
+    async with asyncio.timeout(5):
+        while True:
+            async with sessions() as db:
+                image = await crud_images.get_image_by_id(db, image_id, user_id)
+                if image is not None and image.layer_name is not None:
+                    return image
+            await asyncio.sleep(0.025)
+
+
+def _wait_for_ready_detail(client, headers, endpoint):
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        image = client.get(endpoint, headers=headers).json()["data"]
+        if image["map_status"] == "ready":
+            return image
+        time.sleep(0.025)
+    pytest.fail("等待地图就绪超时")
 
 
 async def _prepare_image(sessions, user_id, storage, *, has_boundary=True):
@@ -266,9 +285,9 @@ def test_optional_metadata_can_be_empty_and_same_bytes_replacement_changes_versi
     assert (original["satellite"], original["image_type"], original["region_code"]) == (None, None, None)
     assert (original["resolution"], original["resolution_x"], original["resolution_y"]) == (None, "0.8", "1.2")
     assert original["content_version"]
-    assert original["layer_name"].startswith(f"image_{original['id']}_")
-
     endpoint = f"/api/images/{original['id']}"
+    original = _wait_for_ready_detail(client, headers, endpoint)
+    assert original["layer_name"].startswith(f"image_map_{original['id']}_")
     edited = client.put(endpoint, headers=headers, files={
         "imageName": (None, "更正名称"), "resolutionX": (None, "0.8123"), "resolutionY": (None, "1.2"),
     })
@@ -282,11 +301,14 @@ def test_optional_metadata_can_be_empty_and_same_bytes_replacement_changes_versi
     replacement_id = asyncio.run(_upload(user_id, raster))
     replaced = client.put(endpoint, headers=headers, files={"uploadId": (None, replacement_id)})
     assert replaced.status_code == 200, replaced.text
-    replacement = replaced.json()["data"]
+    replacement = _wait_for_ready_detail(client, headers, endpoint)
     assert replacement["content_version"] and replacement["content_version"] != original["content_version"]
     assert replacement["layer_name"] != original["layer_name"]
     assert replacement["img_path"] != original["img_path"]
     assert replacement["region_code"] is None
+    deadline = time.monotonic() + 5
+    while (layers != {replacement["layer_name"]} or (images / original["img_path"]).exists()) and time.monotonic() < deadline:
+        time.sleep(0.025)
     assert layers == {replacement["layer_name"]}
     assert [path.read_bytes() for path in images.glob("*.tif")] == [raster]
     catalog = client.get("/api/images", headers=headers).json()["data"]["items"]
@@ -377,6 +399,8 @@ def test_create_with_lost_commit_confirmation_preserves_current_assets(
 
         assert len(list(images.glob("*.tif"))) == 1
         assert not list(boundaries.iterdir())
+        image_id = upload_sessions.load_session(upload_id)["result_image_id"]
+        await _wait_for_layer(sessions, user_id, image_id)
         assert len(layers) == 1
         await recovery.recover_cleanup_operations(sessions)
         await recovery.recover_cleanup_operations(sessions)
@@ -409,6 +433,8 @@ def test_edit_with_lost_commit_confirmation_keeps_the_new_version(
                     db, user_id, image_id, upload_id, "renamed", None, lambda: None, None, None, None,
                 )
 
+        if upload_tiff:
+            await _wait_for_layer(sessions, user_id, image_id)
         async with sessions() as db:
             image = await crud_images.get_image_by_id(db, image_id, user_id)
             assert image is not None
@@ -466,7 +492,7 @@ def test_expiry_and_recovery_defer_an_inflight_upload_then_retry_rollback_cleanu
             await asyncio.wait_for(recovery.recover_cleanup_operations(sessions), timeout=5)
             assert list(images.glob("*.tif"))
             assert not list(boundaries.iterdir())
-            assert layers
+            assert not layers
         finally:
             release_commit.set()
             await request
@@ -480,16 +506,7 @@ def test_expiry_and_recovery_defer_an_inflight_upload_then_retry_rollback_cleanu
         assert upload_sessions.load_session(upload_id)["status"] == "completing"
         assert list(images.glob("*.tif"))
         assert not list(boundaries.iterdir())
-        assert layers
-
-        async def unavailable_geoserver(name):
-            raise OSError("GeoServer temporarily unavailable")
-
-        with monkeypatch.context() as fault:
-            fault.setattr(cleanup, "delete_geotiff_layer", unavailable_geoserver)
-            await recovery.recover_cleanup_operations(sessions)
-            assert layers
-            assert upload_sessions.load_session(upload_id)["status"] == "completing"
+        assert not layers
 
         await recovery.recover_cleanup_operations(sessions)
         await recovery.recover_cleanup_operations(sessions)
@@ -716,7 +733,7 @@ def test_rewritten_legacy_upload_cleans_old_tiff_and_retains_old_boundary(accoun
     asyncio.run(exercise())
 
 
-@pytest.mark.parametrize("failure", ["publication", "commit"])
+@pytest.mark.parametrize("failure", ["metadata", "commit"])
 def test_edit_failure_before_commit_compensates_only_uncommitted_assets(
     account_database, image_storage, monkeypatch, failure,
 ):
@@ -729,19 +746,18 @@ def test_edit_failure_before_commit_compensates_only_uncommitted_assets(
         image_id, original_assets = await _prepare_image(sessions, user_id, image_storage)
         upload_id = await _upload(user_id)
 
-        async def fail_publication(path, name):
-            layers.add(name)
-            raise OSError("GeoServer publication interrupted")
+        async def fail_metadata(*_args, **_kwargs):
+            raise OSError("metadata write interrupted")
 
         async def fail_commit():
             raise OSError("commit interrupted before sending")
 
         async with sessions() as db:
-            if failure == "publication":
-                monkeypatch.setattr(lifecycle, "publish_geotiff_layer", fail_publication)
+            if failure == "metadata":
+                monkeypatch.setattr(lifecycle, "remember_preferences", fail_metadata)
             else:
                 monkeypatch.setattr(db, "commit", fail_commit)
-            with pytest.raises(OSError, match="publication interrupted|commit interrupted before sending"):
+            with pytest.raises(OSError, match="metadata write interrupted|commit interrupted before sending"):
                 await lifecycle.edit_image(
                     db, user_id, image_id, upload_id, None, None, lambda: None, None,
                     None, "NT-ROLLBACK",
@@ -807,6 +823,7 @@ def test_superseded_upload_cannot_reapply_an_older_tiff(
                 None, None,
             )
 
+        current = await _wait_for_layer(sessions, user_id, image_id)
         await recovery.recover_cleanup_operations(sessions)
         await recovery.recover_cleanup_operations(sessions)
         async with sessions() as db:

@@ -179,6 +179,8 @@ class ImageResponse(BaseModel):
     bbox: Optional[list[float]] = None
     layer_name: Optional[str] = None
     wms_url: Optional[str] = None
+    map_status: Literal["pending", "publishing", "ready", "failed", "unavailable"]
+    map_error: str | None = None
     upload_time: Optional[datetime]
 
 

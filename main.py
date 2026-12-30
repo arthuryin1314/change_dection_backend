@@ -20,7 +20,7 @@ from router.image import routes as images
 from router.history import routes as history
 from services.administrative_division.catalog import initialize_divisions
 from services.resource import recovery
-from services.image import upload_sessions
+from services.image import map_publications, upload_sessions
 from router.identification import segment
 from router.model import routes as model_routes
 from router.notifications import routes as notification_routes
@@ -71,6 +71,7 @@ async def lifespan(app: FastAPI):
             with suppress(asyncio.CancelledError):
                 await notification_cleanup
             await stop_change_orchestration()
+            await map_publications.stop()
             await recovery.stop_cleanup_task()
             await upload_sessions.stop_tmp_cleanup_task()
 

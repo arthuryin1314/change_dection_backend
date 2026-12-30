@@ -29,7 +29,7 @@ from router.image import routes as images
 from services.image import lifecycle as workflow
 from services.image.content import VerifiedContent
 from services.image.source_metadata import ImageSource
-from services.image import storage, upload_sessions
+from services.image import map_publications, storage, upload_sessions
 from services.resource import cleanup
 from services.resource.heavy_tasks import heavy_tasks
 from tests.support.rasters import write_raster
@@ -691,7 +691,8 @@ def test_create_image_accepts_the_multipart_contract_and_reads_each_chunk_once(t
     monkeypatch.setattr(crud_images, "create_image", AsyncMock(return_value=image))
     monkeypatch.setattr(crud_images, "update_image_fields", AsyncMock())
     monkeypatch.setattr(crud_images, "get_image_by_id", AsyncMock(return_value=image))
-    monkeypatch.setattr(workflow, "publish_geotiff_layer", AsyncMock(return_value="http://example.com/river"))
+    monkeypatch.setattr(map_publications, "register", AsyncMock(return_value=uuid4()))
+    monkeypatch.setattr(map_publications, "start", Mock())
 
     chunk_reads = []
     open_path = Path.open
@@ -1203,6 +1204,7 @@ def test_edit_recovers_a_committed_result_from_a_completing_session(image_replac
             patch.object(crud_images, "get_image_by_id", new=AsyncMock(return_value=image)),
             patch.object(crud_images, "update_image_fields", new=AsyncMock()) as update,
             patch.object(crud_images, "referenced_assets", new=AsyncMock(return_value=(set(), set()))),
+            patch.object(cleanup.map_publications, "sources_in_use", new=AsyncMock(return_value=set())),
             patch.object(cleanup, "delete_geotiff_layer", new=AsyncMock()) as delete_layer,
         ):
             result = asyncio.run(workflow.edit_image(
@@ -1281,7 +1283,8 @@ def test_edit_persists_old_resource_cleanup_before_commit(image_replacement_file
                 "_merge_tif",
                 return_value=(new_tif, SOURCE_READINGS, NEW_CONTENT_HASH),
             ),
-            patch.object(workflow, "publish_geotiff_layer", new=AsyncMock(return_value="new-wms")),
+            patch.object(map_publications, "register", new=AsyncMock(return_value=uuid4())),
+            patch.object(map_publications, "start") as start_publication,
             patch.object(cleanup, "delete_geotiff_layer", new=AsyncMock()) as delete_layer,
         ):
             asyncio.run(workflow.edit_image(
@@ -1301,9 +1304,11 @@ def test_edit_persists_old_resource_cleanup_before_commit(image_replacement_file
         assert image.content_sha256 == NEW_CONTENT_HASH.sha256
         assert image.content_sha256_size == NEW_CONTENT_HASH.raster_identity.size
         assert image.content_sha256_mtime_ns == NEW_CONTENT_HASH.raster_identity.mtime_ns
-        assert not old_tif.exists()
+        assert old_tif.exists()
+        assert image.layer_name is None
         assert all(path.read_bytes() == b"stored asset" for path in (new_tif, *boundaries))
-        delete_layer.assert_awaited_once_with("old-layer")
+        delete_layer.assert_not_awaited()
+        assert start_publication.call_args.kwargs == {"replaced_upload_id": upload_id}
 
 
 def test_create_does_not_compensate_resources_after_commit_succeeds():
@@ -1346,7 +1351,8 @@ def test_create_does_not_compensate_resources_after_commit_succeeds():
                 "get_image_by_id",
                 new=AsyncMock(side_effect=RuntimeError("refresh failed")),
             ),
-            patch.object(workflow, "publish_geotiff_layer", new=AsyncMock(return_value="wms")),
+            patch.object(map_publications, "register", new=AsyncMock(return_value=uuid4())),
+            patch.object(map_publications, "start") as start_publication,
             patch.object(cleanup, "delete_geotiff_layer", new=AsyncMock()) as delete_layer,
             patch.object(cleanup, "_remove_permanent_asset") as remove_path,
         ):
@@ -1363,6 +1369,7 @@ def test_create_does_not_compensate_resources_after_commit_succeeds():
             ))
 
         assert result is image
+        start_publication.assert_called_once()
         db.commit.assert_awaited_once()
         db.rollback.assert_awaited_once()
         delete_layer.assert_not_awaited()

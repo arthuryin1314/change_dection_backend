@@ -11,7 +11,7 @@ from uuid import UUID
 
 from schemas.resource.heavy_tasks import HeavyTaskStatus, Resource
 
-LIMITS: dict[Resource, int] = {"upload": 2, "disk": 1, "cpu": 1}
+LIMITS: dict[Resource, int] = {"upload": 2, "disk": 1, "cpu": 1, "map": 1}
 _P = ParamSpec("_P")
 _T = TypeVar("_T")
 

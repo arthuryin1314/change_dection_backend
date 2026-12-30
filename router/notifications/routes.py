@@ -11,6 +11,7 @@ from crud.notifications import inbox as inbox_records
 from models.personal_tasks import TASK_TITLES
 from models.users import User
 from schemas.notifications.contracts import BeforeNotificationId, NotificationId, NotificationPageSize, ReminderRequest
+from services.image import map_publications
 from services.model.validation_notifications import (
     MODEL_VALIDATION, can_view_validation_notification, resolve_validation_notification,
 )
@@ -40,6 +41,9 @@ Database = Annotated[AsyncSession, Depends(get_db)]
 CurrentUser = Annotated[User, Depends(get_current_user)]
 ACCESS_RULES: dict[str, inbox.NotificationAccess] = {
     MODEL_VALIDATION: inbox.NotificationAccess(can_view_validation_notification, resolve_validation_notification),
+    map_publications.OPERATION_TYPE: inbox.NotificationAccess(
+        map_publications.can_view_notification, map_publications.resolve_notification,
+    ),
     **{kind: inbox.NotificationAccess(can_view_task_notification, partial(resolve_task_notification, kind=kind))
        for kind in TASK_TITLES},
 }

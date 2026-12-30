@@ -21,7 +21,7 @@ from crud.resource.cleanup import try_asset_record_lock
 from models.images import Image
 from schemas.image.resolution import Resolution, resolution_fields
 from schemas.image.upload_id import UploadId, disk_upload_id, parse_upload_id
-from services.image import content, storage, upload_receipts, upload_sessions
+from services.image import content, map_publications, storage, upload_receipts, upload_sessions
 from services.image.suggestions import resolve_region_name
 from services.image.errors import (
     IMAGE_NOT_FOUND_MESSAGE, UPLOAD_NOT_FOUND_MESSAGE,
@@ -32,7 +32,6 @@ from services.image.upload_receipts import SaveBinding
 from services.resource import cleanup, recovery
 from services.resource.heavy_tasks import HeavyTaskSlot, heavy_tasks
 from utils.content_hash import FileIdentity
-from utils.gis.geoserver import publish_geotiff_layer
 from utils.gis.raster import (
     InvalidRasterGeoreferenceError, MissingRasterCrsError, virtual_tif_from_chunks,
 )
@@ -124,10 +123,6 @@ def _validate_upload_without_writing(meta: dict, chunk_paths: list[Path]) -> Non
         _read_upload_tif(tif_source)
 
 
-def _version_layer_name(image_id: int) -> str:
-    return f"image_{image_id}_{uuid4().hex}"
-
-
 async def create_image(
     db,
     user_id: int,
@@ -169,8 +164,11 @@ async def _create_image(
         receipt = await upload_receipts.lock_for_save(db, user_id, binding)
         if receipt.status == "saved":
             return await upload_receipts.saved_image(db, receipt, binding.fingerprint(parse_date()))
-    elif not await try_asset_record_lock(db, upload_id):
-        raise UploadBusyError(public_id)
+    else:
+        if not await keep_user_for_owned_write(db, user_id):
+            raise WorkflowNotFoundError("未找到当前账号，请重新登录")
+        if not await try_asset_record_lock(db, upload_id):
+            raise UploadBusyError(public_id)
     with upload_sessions.lock_upload_session(upload_id, public_upload_id=public_id):
         meta = upload_sessions.load_session(upload_id)
         meta["upload_id"] = upload_id
@@ -180,7 +178,7 @@ async def _create_image(
                 return completed
 
         tif_path = None
-        layer_name = None
+        publication = None
         commit_started = False
         try:
             chunk_paths = upload_sessions.require_uploaded_chunks(upload_id, meta["total_chunks"], public_upload_id=public_id)
@@ -206,13 +204,7 @@ async def _create_image(
                 bbox=image_source.bbox,
                 content_fields={**verified.fields(), "source_metadata": image_source.source_metadata},
             )
-            layer_name = _version_layer_name(image.id)
-            wms_url = await publish_geotiff_layer(tif_path, layer_name)
-            await crud_images.update_image_fields(
-                db,
-                image,
-                {"layer_name": layer_name, "wms_url": wms_url},
-            )
+            publication = await map_publications.register(db, user_id, image)
             await remember_preferences(
                 db, user_id, satellite, image_type, region_code, official_region=region_name is not None,
             )
@@ -221,7 +213,6 @@ async def _create_image(
                 operation="create",
                 result_image_id=image.id,
                 tif_path=str(tif_path),
-                layer_name=layer_name,
             )
             await upload_sessions.save_prepared_assets(upload_id, meta)
             if receipt is not None and binding is not None:
@@ -232,9 +223,10 @@ async def _create_image(
             if receipt is not None and isinstance(exc, UploadFileMismatchError):
                 upload_sessions.discard_uploaded_chunks(upload_id)
             await _rollback_image_write(
-                db, user_id,
-                compensation=(tif_path, layer_name) if not commit_started else None,
+                db, user_id, compensation=tif_path if not commit_started else None,
             )
+            if commit_started and publication is not None:
+                map_publications.start(db, user_id, publication)
             raise
 
         try:
@@ -249,6 +241,7 @@ async def _create_image(
                     upload_sessions.discard_uploaded_chunks(upload_id)
         except Exception:
             logger.exception("影像已提交，上传会话待恢复 upload_id=%s", upload_id)
+        map_publications.start(db, user_id, publication)
         return result
 
 
@@ -297,7 +290,7 @@ async def _edit_image(
         if receipt.status == "saved":
             return await upload_receipts.saved_image(db, receipt, binding.fingerprint(parse_date()))
     # Match account closure's owner-before-image lock order when inserting an owned preference.
-    elif (satellite or image_type or region_code) and not await keep_user_for_owned_write(db, user_id):
+    elif (raw_upload_id or satellite or image_type or region_code) and not await keep_user_for_owned_write(db, user_id):
         raise WorkflowNotFoundError("未找到当前账号，请重新登录")
     image = await crud_images.get_image_by_id(db, image_id, user_id, lock=True)
     if not image:
@@ -325,7 +318,7 @@ async def _edit_image(
         old_tif = image.img_path
         old_layer = image.layer_name
         tif_path = None
-        new_layer = None
+        publication = None
         commit_started = False
         try:
             capture_date = parse_date()
@@ -354,6 +347,8 @@ async def _edit_image(
                 updates.update(
                     img_path=str(tif_path),
                     bbox=image_source.bbox,
+                    layer_name=None,
+                    wms_url=None,
                     legacy_layer_name=None,
                     source_metadata=image_source.source_metadata,
                     **verified.fields(),
@@ -361,13 +356,7 @@ async def _edit_image(
             if updates:
                 await crud_images.update_image_fields(db, image, updates)
             if tif_path:
-                new_layer = _version_layer_name(image.id)
-                wms_url = await publish_geotiff_layer(tif_path, new_layer)
-                await crud_images.update_image_fields(
-                    db,
-                    image,
-                    {"layer_name": new_layer, "wms_url": wms_url},
-                )
+                publication = await map_publications.register(db, user_id, image)
             await remember_preferences(
                 db, user_id, satellite, image_type, region_code, official_region=region_name is not None,
             )
@@ -377,7 +366,6 @@ async def _edit_image(
                     operation=f"edit:{image_id}",
                     result_image_id=image.id,
                     tif_path=str(tif_path),
-                    layer_name=new_layer,
                     old_tif_path=old_tif,
                     old_layer_name=old_layer,
                 )
@@ -390,9 +378,10 @@ async def _edit_image(
             if binding is not None and isinstance(exc, UploadFileMismatchError):
                 upload_sessions.discard_uploaded_chunks(binding.storage_id)
             await _rollback_image_write(
-                db, user_id,
-                compensation=(tif_path, new_layer) if not commit_started else None,
+                db, user_id, compensation=tif_path if not commit_started else None,
             )
+            if commit_started and publication is not None:
+                map_publications.start(db, user_id, publication, replaced_upload_id=upload_id)
             raise
 
         try:
@@ -409,16 +398,17 @@ async def _edit_image(
                     upload_sessions.save_session(upload_id, durable_meta)
                 if receipt is not None:
                     upload_sessions.discard_uploaded_chunks(upload_id)
-                await upload_sessions.reconcile_upload_result(db, user_id, upload_id, durable_meta, f"edit:{image_id}")
         except Exception:
             logger.exception("影像已提交，资产清理待恢复 image_id=%s", image_id)
 
+    if publication is not None:
+        map_publications.start(db, user_id, publication, replaced_upload_id=upload_id)
     return result
 
 
 async def _rollback_image_write(
     db, user_id: int,
-    *, compensation: tuple[Path | None, str | None] | None = None,
+    *, compensation: Path | None = None,
 ) -> None:
     try:
         await db.rollback()
@@ -426,7 +416,7 @@ async def _rollback_image_write(
         logger.exception("影像变更失败后无法关闭数据库事务 user_id=%s", user_id)
     if compensation is not None:
         try:
-            await cleanup.compensate_new_assets(user_id, *compensation)
+            await cleanup.compensate_new_assets(user_id, compensation, None)
         except Exception:
             logger.exception("未提交的影像资产回收失败 user_id=%s", user_id)
 

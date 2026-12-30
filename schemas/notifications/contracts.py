@@ -43,9 +43,15 @@ class NotificationIdentificationTarget(NotificationTaskTarget):
     request_id: str
 
 
+class NotificationImageTarget(BaseModel):
+    status: Literal["available"] = "available"
+    image_id: int
+    content_version: str | None
+
+
 class OpenedNotification(BaseModel):
     item: NotificationItem
-    target: NotificationIdentificationTarget | NotificationTaskTarget | NotificationTarget
+    target: NotificationIdentificationTarget | NotificationTaskTarget | NotificationImageTarget | NotificationTarget
     unread_count: int
 
 

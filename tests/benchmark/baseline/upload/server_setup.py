@@ -96,15 +96,15 @@ def observe_uploads(app, scratch, events, *, expected_bytes):
 
 @contextmanager
 def observe_upload_storage(events):
-    from services.image import lifecycle
+    from services.image import lifecycle, map_publications
 
     merge_tif = lifecycle._merge_tif
-    publish = lifecycle.publish_geotiff_layer
+    publish = map_publications.publish_geotiff_layer
 
     def merge(meta, chunk_paths):
         events.emit('image_merge_started', chunkCount=len(chunk_paths))
         path, bbox, content = merge_tif(meta, chunk_paths)
-        events.emit('image_merge_finished', sha256=content.sha256, bytes=content.size)
+        events.emit('image_merge_finished', sha256=content.sha256, bytes=content.raster_identity.size)
         return path, bbox, content
 
     async def publish_layer(path, layer):
@@ -117,5 +117,5 @@ def observe_upload_storage(events):
         events.emit('map_publish_finished')
         return result
 
-    with patch.object(lifecycle, '_merge_tif', merge), patch.object(lifecycle, 'publish_geotiff_layer', publish_layer):
+    with patch.object(lifecycle, '_merge_tif', merge), patch.object(map_publications, 'publish_geotiff_layer', publish_layer):
         yield

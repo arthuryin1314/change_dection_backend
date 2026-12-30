@@ -4,17 +4,19 @@ from datetime import datetime, timezone
 from hashlib import md5, sha256
 import os
 from threading import Event
+from time import monotonic, sleep
 from uuid import uuid4
 
 import numpy as np
 import pytest
 
 from config.db_config import get_db
-from services.image import lifecycle, storage, upload_sessions
+from services.image import lifecycle, map_publications, storage, upload_sessions
 from services.resource import cleanup, recovery
 from tests.support.accounts import LEGACY_PASSWORD, VERIFIED_PHONE, authorization, login
 from tests.support.postgres import POSTGRES_MARKS
 from tests.support.rasters import write_raster
+from utils.gis.geoserver import GeoServerRequestError
 
 
 pytestmark = POSTGRES_MARKS
@@ -55,7 +57,7 @@ def raster(tmp_path, monkeypatch):
     async def remove(_layer_name):
         pass
 
-    monkeypatch.setattr(lifecycle, "publish_geotiff_layer", publish)
+    monkeypatch.setattr(map_publications, "publish_geotiff_layer", publish)
     monkeypatch.setattr(cleanup, "delete_geotiff_layer", remove)
     return path.read_bytes()
 
@@ -75,6 +77,29 @@ def _upload_all(client, owner, payload, data):
 
 def _image_form(upload_id, name="新增河流影像"):
     return {"uploadId": upload_id, "imageName": name, "captureDate": "2025-12-03", "resolution": "10"}
+
+
+def _wait_for(check):
+    deadline = monotonic() + 5
+    while monotonic() < deadline:
+        if result := check():
+            return result
+        sleep(0.025)
+    pytest.fail("等待地图发布或清理超时")
+
+
+def _ready_image(client, owner, image_id):
+    def ready():
+        image = client.get(f"/api/images/{image_id}", headers=owner).json()["data"]
+        return image if image["map_status"] == "ready" else None
+
+    return _wait_for(ready)
+
+
+def _map_messages(client, owner):
+    response = client.get("/api/notifications", headers=owner)
+    assert response.status_code == 200, response.text
+    return [item for item in response.json()["data"]["items"] if item["operation_type"] == "image_map_publication"]
 
 
 def test_receipt_counts_confirmed_bytes_once_including_the_short_last_part(uploads):
@@ -232,7 +257,8 @@ def test_saved_receipt_survives_staging_cleanup_and_replays_once(uploads, raster
     assert client.delete(endpoint, headers=owner).json()["data"] == receipt
     replay = client.post("/api/images", headers=owner, data={**form, "resolution": "10.0"})
     assert replay.status_code == 200, replay.text
-    assert replay.json()["data"] == image
+    assert replay.json()["data"]["id"] == image["id"]
+    assert replay.json()["data"]["content_version"] == image["content_version"]
     changed = client.post("/api/images", headers=owner, data={**form, "imageName": "其他名称"})
     assert changed.status_code == 409, changed.text
     assert changed.json()["data"]["error_code"] == "UPLOAD_ID_CONFLICT"
@@ -247,21 +273,214 @@ def test_saved_receipt_survives_staging_cleanup_and_replays_once(uploads, raster
     assert retry_deleted.json()["data"]["error_code"] == "UPLOAD_RESULT_CHANGED"
 
 
+def test_saved_original_is_available_while_geoserver_is_still_publishing(uploads, raster, monkeypatch):
+    client, owner, other = uploads
+    payload = _payload(raster, chunk_size=512)
+    receipt_url = _upload_all(client, owner, payload, raster)
+    entered = Event()
+    release = Event()
+
+    async def hold_publication(_path, layer_name):
+        entered.set()
+        if not await asyncio.to_thread(release.wait, 10):
+            raise TimeoutError("测试未释放 GeoServer 发布")
+        return f"https://example.test/wms/{layer_name}"
+
+    monkeypatch.setattr(map_publications, "publish_geotiff_layer", hold_publication)
+    with ThreadPoolExecutor(max_workers=1) as callers:
+        saving = callers.submit(client.post, "/api/images", headers=owner, data=_image_form(payload["uploadId"]))
+        try:
+            assert entered.wait(10)
+            receipt = client.get(receipt_url, headers=owner).json()["data"]
+            assert receipt["status"] == "saved"
+            image_id = receipt["resultImageId"]
+            detail = client.get(f"/api/images/{image_id}", headers=owner).json()["data"]
+            assert detail["map_status"] == "publishing"
+            assert detail["wms_url"] is None
+            assert detail["content_version"] == receipt["resultContentVersion"]
+            assert (storage.IMAGE_DIR / detail["img_path"]).read_bytes() == raster
+            assert client.get(f"/api/images/{image_id}", headers=other).status_code == 404
+            assert saving.result(timeout=1).status_code == 200
+        finally:
+            release.set()
+
+
+@pytest.mark.parametrize("retry_succeeds", [True, False])
+def test_map_retry_has_one_final_owner_message_and_preserves_original(uploads, raster, monkeypatch, retry_succeeds):
+    client, owner, other = uploads
+    payload = _payload(raster, chunk_size=512)
+    _upload_all(client, owner, payload, raster)
+    calls = []
+    retry_started = Event()
+    release = Event()
+
+    async def publish(path, layer):
+        calls.append((path, layer))
+        path.with_suffix(".tif.ovr").write_bytes(b"preview-only data")
+        if len(calls) == 2:
+            retry_started.set()
+            if not await asyncio.to_thread(release.wait, 10):
+                raise TimeoutError("测试未释放 GeoServer 重试")
+            if retry_succeeds:
+                return f"https://example.test/wms/{layer}"
+        raise GeoServerRequestError("测试地图暂时不可用", status=503)
+
+    monkeypatch.setattr(map_publications, "publish_geotiff_layer", publish)
+    saved = client.post("/api/images", headers=owner, data=_image_form(payload["uploadId"]))
+    assert saved.status_code == 200, saved.text
+    image = saved.json()["data"]
+    try:
+        assert retry_started.wait(5)
+        detail = client.get(f"/api/images/{image['id']}", headers=owner).json()["data"]
+        assert detail["map_status"] == "publishing"
+        assert detail["wms_url"] is None
+        assert _map_messages(client, owner) == []
+    finally:
+        release.set()
+
+    message, = _wait_for(lambda: _map_messages(client, owner))
+    messages_url = f"/api/notifications/{message['id']}/open"
+    target = client.post(messages_url, headers=owner).json()["data"]["target"]
+    assert target == {"status": "available", "image_id": image["id"], "content_version": image["content_version"]}
+    assert client.post(messages_url, headers=other).status_code == 404
+    detail = client.get(f"/api/images/{image['id']}", headers=owner).json()["data"]
+    assert detail["map_status"] == ("ready" if retry_succeeds else "failed")
+    assert bool(detail["map_error"]) is not retry_succeeds
+    assert message["outcome"] == ("success" if retry_succeeds else "failed")
+    if not retry_succeeds:
+        assert message["title"] == "原图已保存，地图预览失败"
+        assert detail["wms_url"] is None
+    assert len(calls) == 2 and calls[0] == calls[1]
+    source, layer = calls[0]
+    assert source == storage.IMAGE_DIR / image["img_path"] and source.read_bytes() == raster
+    if retry_succeeds:
+        assert source.with_suffix(".tif.ovr").exists()
+        assert detail["layer_name"] == layer
+        assert client.delete(f"/api/images/delete/{image['id']}", headers=owner).status_code == 200
+        assert client.post(messages_url, headers=owner).json()["data"]["target"]["status"] == "deleted"
+    _wait_for(lambda: not source.with_suffix(".tif.ovr").exists())
+    assert _map_messages(client, other) == []
+
+
+@pytest.mark.parametrize("replace", [False, True])
+def test_late_map_can_only_clean_its_batch_after_image_deletion_or_replacement(uploads, raster, monkeypatch, replace):
+    client, owner, _ = uploads
+    payload = _payload(raster, chunk_size=512)
+    _upload_all(client, owner, payload, raster)
+    entered = Event()
+    release = Event()
+    publications = []
+    layers = set()
+
+    async def publish(path, layer):
+        publications.append((path, layer))
+        path.with_suffix(".tif.aux.xml").write_text("<PAMDataset/>")
+        if len(publications) == 1:
+            entered.set()
+            if not await asyncio.to_thread(release.wait, 10):
+                raise TimeoutError("测试未释放旧发布")
+            assert path.read_bytes() == raster
+        layers.add(layer)
+        return f"https://example.test/wms/{layer}"
+
+    async def remove(layer):
+        layers.discard(layer)
+
+    monkeypatch.setattr(map_publications, "publish_geotiff_layer", publish)
+    monkeypatch.setattr(cleanup, "delete_geotiff_layer", remove)
+    created = client.post("/api/images", headers=owner, data=_image_form(payload["uploadId"]))
+    assert created.status_code == 200, created.text
+    old = created.json()["data"]
+    image_id = old["id"]
+    try:
+        assert entered.wait(5)
+        old_source, old_layer = publications[0]
+        if replace:
+            new = {**_payload(raster, chunk_size=512), "purpose": "replace", "targetImageId": image_id}
+            _upload_all(client, owner, new, raster)
+            action = client.put(f"/api/images/{image_id}", headers=owner, data=_image_form(new["uploadId"]))
+            assert action.status_code == 200, action.text
+            current = action.json()["data"]
+            assert current["content_version"] != old["content_version"] and current["layer_name"] is None
+        else:
+            action = client.delete(f"/api/images/delete/{image_id}", headers=owner)
+            assert action.status_code == 200, action.text
+            assert client.get(f"/api/images/{image_id}", headers=owner).status_code == 404
+        assert old_source.read_bytes() == raster
+    finally:
+        release.set()
+
+    _wait_for(lambda: not old_source.exists() and not old_source.with_suffix(".tif.aux.xml").exists())
+    assert old_layer not in layers
+    if replace:
+        current = _ready_image(client, owner, image_id)
+        assert layers == {current["layer_name"]}
+        new_source = storage.IMAGE_DIR / current["img_path"]
+        assert new_source.read_bytes() == raster and new_source.with_suffix(".tif.aux.xml").exists()
+    else:
+        assert client.get(f"/api/images/{image_id}", headers=owner).status_code == 404
+    messages = _wait_for(lambda: _map_messages(client, owner))
+    assert sorted(item["outcome"] for item in messages) == (["cancelled", "success"] if replace else ["cancelled"])
+
+
+def test_account_closure_waits_for_its_map_and_preserves_replaced_sidecar(uploads, raster, monkeypatch):
+    client, owner, other = uploads
+    payload = _payload(raster, chunk_size=512)
+    _upload_all(client, owner, payload, raster)
+    entered = Event()
+    release = Event()
+
+    async def publish(path, layer):
+        path.with_suffix(".tif.aux.xml").write_bytes(b"original sidecar")
+        path.with_suffix(".tif.ovr").write_bytes(b"original overview")
+        entered.set()
+        if not await asyncio.to_thread(release.wait, 10):
+            raise TimeoutError("测试未释放发布")
+        return f"https://example.test/wms/{layer}"
+
+    monkeypatch.setattr(map_publications, "publish_geotiff_layer", publish)
+    created = client.post("/api/images", headers=owner, data=_image_form(payload["uploadId"]))
+    assert created.status_code == 200, created.text
+    image = created.json()["data"]
+    try:
+        assert entered.wait(5)
+        blocked = client.delete("/api/users/deleteUser", headers=owner)
+        assert blocked.status_code == 409, blocked.text
+        assert "地图预览仍在处理" in blocked.text
+        assert client.get("/api/images", headers=other).status_code == 200
+    finally:
+        release.set()
+
+    _ready_image(client, owner, image["id"])
+    source = storage.IMAGE_DIR / image["img_path"]
+    sidecar = source.with_suffix(".tif.aux.xml")
+    unrelated = source.with_suffix(".unrelated")
+    unrelated.write_bytes(b"different file at the same path")
+    unrelated.replace(sidecar)
+    closed = client.delete("/api/users/deleteUser", headers=owner)
+    assert closed.status_code == 200, closed.text
+    assert not source.exists()
+    assert not source.with_suffix(".tif.ovr").exists()
+    assert sidecar.read_bytes() == b"different file at the same path"
+    assert client.get("/api/images", headers=owner).status_code == 401
+    assert client.get("/api/images", headers=other).status_code == 200
+
+
 def test_cancel_during_save_reports_processing_then_original_result(uploads, raster, monkeypatch):
     client, owner, _ = uploads
     payload = _payload(raster, chunk_size=512)
     endpoint = _upload_all(client, owner, payload, raster)
     entered = Event()
     release = Event()
-    publish = lifecycle.publish_geotiff_layer
+    merge = lifecycle._merge_tif
 
-    async def hold_publication(path, layer_name):
+    def hold_merge(meta, parts):
         entered.set()
-        if not await asyncio.to_thread(release.wait, 10):
-            raise TimeoutError("测试未释放 GeoServer 发布")
-        return await publish(path, layer_name)
+        if not release.wait(10):
+            raise TimeoutError("测试未释放原图合并")
+        return merge(meta, parts)
 
-    monkeypatch.setattr(lifecycle, "publish_geotiff_layer", hold_publication)
+    monkeypatch.setattr(lifecycle, "_merge_tif", hold_merge)
     with ThreadPoolExecutor(max_workers=1) as callers:
         saving = callers.submit(client.post, "/api/images", headers=owner, data=_image_form(payload["uploadId"]))
         try:
@@ -413,7 +632,8 @@ def test_replacement_checks_target_and_replays_only_the_original_version(uploads
     assert result.status_code == 200, result.text
     image = result.json()["data"]
     assert (storage.IMAGE_DIR / image["img_path"]).read_bytes() == raster
-    assert client.put(target, headers=owner, data=form).json()["data"] == image
+    current = _ready_image(client, owner, target_id)
+    assert client.put(target, headers=owner, data=form).json()["data"] == current
 
     newer = {**payload, "uploadId": uuid4().hex}
     _upload_all(client, owner, newer, raster)
