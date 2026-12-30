@@ -1,0 +1,155 @@
+{
+  "mode": "small",
+  "runId": "9bab644dbe4a484fbeaeffb5b8f0d8cc",
+  "cases": {
+    "interlock": {
+      "waitingLocks": 1,
+      "reserved": {
+        "disk": 1
+      },
+      "jobs": [],
+      "resources": [
+        "disk"
+      ],
+      "requests": 1,
+      "connections": 2,
+      "stagingFiles": 1
+    },
+    "B9 受理与注销互斥": {
+      "clicked": 1798628331514,
+      "saved": 1798628332133,
+      "id": 5,
+      "map_status": "pending",
+      "content_version": "fe2a95f521ae4213b3552656f28f008c",
+      "layer_name": null,
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b",
+      "receipt": "saved",
+      "closure": 409,
+      "final": "ready",
+      "layer": "image_map_5_62c9cd98b60140fc812867d4b5a3f23e",
+      "error": null,
+      "notification": {
+        "id": 1,
+        "operation_type": "image_map_publication",
+        "outcome": "success",
+        "title": "影像地图预览已就绪",
+        "reason": null,
+        "created_at": "2026-12-30T10:58:52.811146Z",
+        "read_at": null
+      }
+    },
+    "db": {
+      "waitingLocks": 0,
+      "reserved": {},
+      "jobs": [
+        {
+          "id": "62c9cd98-b601-40fc-8128-67d4b5a3f23e",
+          "user_id": 1,
+          "image_id": 5,
+          "content_version": "fe2a95f521ae4213b3552656f28f008c",
+          "status": "ready",
+          "attempts": 1,
+          "error": null,
+          "sidecars": null
+        }
+      ],
+      "resources": [],
+      "requests": 0,
+      "connections": 0,
+      "stagingFiles": 0
+    }
+  },
+  "browserErrors": [],
+  "actualAuthentication": true,
+  "actualMapService": true,
+  "chromeVersion": "159.0.8154.113",
+  "frontendIndexSha256": "63a23f50b78aa06d5cc6baf2e9d37433971d027083dfaf80ecddcf41a4ad0a43",
+  "stores": [
+    "image_map_5_62c9cd98b60140fc812867d4b5a3f23e"
+  ],
+  "layers": [
+    "image_map_5_62c9cd98b60140fc812867d4b5a3f23e"
+  ],
+  "files": [
+    {
+      "file": "bb86e5c632d344c28b9d5a43283edb16_acceptance.tif",
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b"
+    }
+  ],
+  "frontend": "c79cbfd",
+  "backend": "aff5cdd7",
+  "cleanup": {
+    "databaseAssetsCredentialsRemoved": true,
+    "geoDataRemoved": true,
+    "samplesRemoved": true,
+    "portsFree": true
+  },
+  "events": [
+    {
+      "runId": "9bab644dbe4a484fbeaeffb5b8f0d8cc",
+      "event": "formal_model",
+      "serverEpochMs": 1798628329411.6768,
+      "serverMonotonicNs": 28742340054000,
+      "zip": "deeplab-xception-1.0.0.zip",
+      "sha256": "f62a0bc51c2226311ee8135b7dcd11b1d3c36a4cc511a6d0b5e19fb0a93f9825",
+      "image": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7"
+    },
+    {
+      "runId": "9bab644dbe4a484fbeaeffb5b8f0d8cc",
+      "event": "merged",
+      "serverEpochMs": 1798628332088.6758,
+      "serverMonotonicNs": 28745016298100,
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b"
+    },
+    {
+      "runId": "9bab644dbe4a484fbeaeffb5b8f0d8cc",
+      "event": "geo",
+      "serverEpochMs": 1798628332160.321,
+      "serverMonotonicNs": 28745087808200,
+      "method": "GET",
+      "path": "workspaces/b9_9bab644dbe4a484fbeaeffb5b8f0d8cc",
+      "status": 404,
+      "ms": 31.0
+    },
+    {
+      "runId": "9bab644dbe4a484fbeaeffb5b8f0d8cc",
+      "event": "geo",
+      "serverEpochMs": 1798628332216.0225,
+      "serverMonotonicNs": 28745143659700,
+      "method": "POST",
+      "path": "workspaces",
+      "status": 201,
+      "ms": 47.0
+    },
+    {
+      "runId": "9bab644dbe4a484fbeaeffb5b8f0d8cc",
+      "event": "geo",
+      "serverEpochMs": 1798628332336.9824,
+      "serverMonotonicNs": 28745264674700,
+      "method": "POST",
+      "path": "workspaces/b9_9bab644dbe4a484fbeaeffb5b8f0d8cc/coveragestores",
+      "status": 201,
+      "ms": 31.0
+    },
+    {
+      "runId": "9bab644dbe4a484fbeaeffb5b8f0d8cc",
+      "event": "geo",
+      "serverEpochMs": 1798628332791.4714,
+      "serverMonotonicNs": 28745719374300,
+      "method": "POST",
+      "path": "workspaces/b9_9bab644dbe4a484fbeaeffb5b8f0d8cc/coveragestores/image_map_5_62c9cd98b60140fc812867d4b5a3f23e/coverages",
+      "status": 201,
+      "ms": 453.0
+    }
+  ],
+  "http": [
+    {
+      "tab": "A",
+      "method": "POST",
+      "path": "/api/images",
+      "sentAt": 1798628331889,
+      "status": 200,
+      "responseAt": 1798628332133
+    }
+  ]
+}

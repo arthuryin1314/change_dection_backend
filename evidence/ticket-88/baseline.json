@@ -1,0 +1,280 @@
+{
+  "mode": "red",
+  "runId": "9a217e38f57043b99c0f663a7bf2184a",
+  "cases": {
+    "before": {
+      "savedWhilePublishing": false,
+      "release": 1798626533764,
+      "image": {
+        "clicked": 1798626532599,
+        "saved": 1798626534200,
+        "id": 5,
+        "content_version": "9d1a299e463a4c64afd9aba5a9571c80",
+        "layer_name": "image_5_af4272e4a19e452c8e999588ac63f01b",
+        "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b",
+        "receipt": "saved"
+      },
+      "job": {
+        "id": "d92ff4ed2fc64a09939f36bb08764928",
+        "submitted": 1798626538645,
+        "status": 202,
+        "finished": 1798626556515,
+        "state": "SUCCEEDED"
+      }
+    },
+    "normal": {
+      "clicked": 1798626556687,
+      "saved": 1798626557210,
+      "id": 6,
+      "content_version": "ee7a9f2536bc4ce5aeec90ebf0a4693b",
+      "layer_name": "image_6_a5779d4ad53a41fdaf47deefa0cce59b",
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b",
+      "receipt": "saved"
+    }
+  },
+  "browserErrors": [],
+  "actualAuthentication": true,
+  "actualMapService": true,
+  "chromeVersion": "159.0.8154.113",
+  "frontendIndexSha256": "b633d4d9283a9c79f9ec0ded7ef8f183c472c8f61b9583418f5cc1f9219cf086",
+  "frontend": "a08e170",
+  "backend": "52b0530f",
+  "cleanup": {
+    "databaseAssetsCredentialsRemoved": true,
+    "geoDataRemoved": true,
+    "samplesRemoved": true,
+    "portsFree": true
+  },
+  "events": [
+    {
+      "runId": "9a217e38f57043b99c0f663a7bf2184a",
+      "event": "formal_model",
+      "serverEpochMs": 1798626530716.3027,
+      "serverMonotonicNs": 26943644326400,
+      "zip": "deeplab-xception-1.0.0.zip",
+      "sha256": "f62a0bc51c2226311ee8135b7dcd11b1d3c36a4cc511a6d0b5e19fb0a93f9825",
+      "image": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7"
+    },
+    {
+      "runId": "9a217e38f57043b99c0f663a7bf2184a",
+      "event": "merged",
+      "serverEpochMs": 1798626533007.838,
+      "serverMonotonicNs": 26945935844200,
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b"
+    },
+    {
+      "runId": "9a217e38f57043b99c0f663a7bf2184a",
+      "event": "geo",
+      "serverEpochMs": 1798626533038.3591,
+      "serverMonotonicNs": 26945966195800,
+      "method": "GET",
+      "path": "workspaces/b9_9a217e38f57043b99c0f663a7bf2184a",
+      "status": 404,
+      "ms": 31.0
+    },
+    {
+      "runId": "9a217e38f57043b99c0f663a7bf2184a",
+      "event": "geo",
+      "serverEpochMs": 1798626533079.4724,
+      "serverMonotonicNs": 26946007763500,
+      "method": "POST",
+      "path": "workspaces",
+      "status": 201,
+      "ms": 47.0
+    },
+    {
+      "runId": "9a217e38f57043b99c0f663a7bf2184a",
+      "event": "geo",
+      "serverEpochMs": 1798626533804.378,
+      "serverMonotonicNs": 26946732598900,
+      "method": "POST",
+      "path": "workspaces/b9_9a217e38f57043b99c0f663a7bf2184a/coveragestores",
+      "status": 201,
+      "ms": 32.0
+    },
+    {
+      "runId": "9a217e38f57043b99c0f663a7bf2184a",
+      "event": "geo",
+      "serverEpochMs": 1798626534172.264,
+      "serverMonotonicNs": 26947100176400,
+      "method": "POST",
+      "path": "workspaces/b9_9a217e38f57043b99c0f663a7bf2184a/coveragestores/image_5_af4272e4a19e452c8e999588ac63f01b/coverages",
+      "status": 201,
+      "ms": 375.0
+    },
+    {
+      "runId": "9a217e38f57043b99c0f663a7bf2184a",
+      "event": "worker",
+      "serverEpochMs": 1798626555062.1611,
+      "serverMonotonicNs": 26967989876000,
+      "code": 0
+    },
+    {
+      "runId": "9a217e38f57043b99c0f663a7bf2184a",
+      "event": "merged",
+      "serverEpochMs": 1798626557100.311,
+      "serverMonotonicNs": 26970028702600,
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b"
+    },
+    {
+      "runId": "9a217e38f57043b99c0f663a7bf2184a",
+      "event": "geo",
+      "serverEpochMs": 1798626557127.3755,
+      "serverMonotonicNs": 26970055694700,
+      "method": "GET",
+      "path": "workspaces/b9_9a217e38f57043b99c0f663a7bf2184a",
+      "status": 200,
+      "ms": 31.0
+    },
+    {
+      "runId": "9a217e38f57043b99c0f663a7bf2184a",
+      "event": "geo",
+      "serverEpochMs": 1798626557150.3958,
+      "serverMonotonicNs": 26970078076200,
+      "method": "POST",
+      "path": "workspaces/b9_9a217e38f57043b99c0f663a7bf2184a/coveragestores",
+      "status": 201,
+      "ms": 15.0
+    },
+    {
+      "runId": "9a217e38f57043b99c0f663a7bf2184a",
+      "event": "geo",
+      "serverEpochMs": 1798626557185.748,
+      "serverMonotonicNs": 26970113409300,
+      "method": "POST",
+      "path": "workspaces/b9_9a217e38f57043b99c0f663a7bf2184a/coveragestores/image_6_a5779d4ad53a41fdaf47deefa0cce59b/coverages",
+      "status": 201,
+      "ms": 32.0
+    }
+  ],
+  "http": [
+    {
+      "tab": "A",
+      "method": "POST",
+      "path": "/api/images",
+      "sentAt": 1798626532938,
+      "status": 200,
+      "responseAt": 1798626534199
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/5/map",
+      "sentAt": 1798626534547,
+      "status": 200,
+      "responseAt": 1798626535038
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/5/map",
+      "sentAt": 1798626534952,
+      "status": 200,
+      "responseAt": 1798626535038
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/5/map",
+      "sentAt": 1798626534998,
+      "status": 200,
+      "responseAt": 1798626535135
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/5/map",
+      "sentAt": 1798626535038,
+      "status": 200,
+      "responseAt": 1798626535133
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/5/map",
+      "sentAt": 1798626535043,
+      "status": 200,
+      "responseAt": 1798626535113
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/5/map",
+      "sentAt": 1798626535097,
+      "status": 200,
+      "responseAt": 1798626535213
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/5/map",
+      "sentAt": 1798626535118,
+      "status": 200,
+      "responseAt": 1798626535193
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/5/map",
+      "sentAt": 1798626535203,
+      "status": 200,
+      "responseAt": 1798626535243
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/5/map",
+      "sentAt": 1798626535436,
+      "status": 200,
+      "responseAt": 1798626535469
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/5/map",
+      "sentAt": 1798626535607,
+      "status": 200,
+      "responseAt": 1798626535629
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/5/map",
+      "sentAt": 1798626535688,
+      "status": 200,
+      "responseAt": 1798626535713
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/5/map",
+      "sentAt": 1798626535722,
+      "status": 200,
+      "responseAt": 1798626535745
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/5/map",
+      "sentAt": 1798626535795,
+      "status": 200,
+      "responseAt": 1798626535824
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/5/map",
+      "sentAt": 1798626538018,
+      "status": 200,
+      "responseAt": 1798626538142
+    },
+    {
+      "tab": "A",
+      "method": "POST",
+      "path": "/api/identification-results",
+      "sentAt": 1798626538522,
+      "status": 202,
+      "responseAt": 1798626538642
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "runId": "b54442588e7447d2b3d35b8c0883e983",
+  "baseline": "52b0530f",
+  "upgrade": true,
+  "replay": true,
+  "legacyRowsPreserved": 2,
+  "emptyRollback": true,
+  "nonemptyProtection": "已有地图发布批次或通知，回退前须备份数据库并保留发布记录及派生文件",
+  "cleanup": true
+}

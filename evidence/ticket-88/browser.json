@@ -1,0 +1,2635 @@
+{
+  "mode": "small",
+  "runId": "17b0e1b0b1324fa399901ad095b23279",
+  "cases": {
+    "other": {
+      "secondary": {
+        "clicked": 1798629324548,
+        "saved": 1798629325011,
+        "id": 5,
+        "map_status": "pending",
+        "content_version": "5aa868f1e3cc461eae9d48b9e27b48bb",
+        "layer_name": null,
+        "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b",
+        "receipt": "saved"
+      },
+      "historyJob": {
+        "id": "49cb2809a0cf46f3b582743e1fc67a1d",
+        "submitted": 1798629327240,
+        "status": 202,
+        "finished": 1798629342697,
+        "state": "SUCCEEDED"
+      },
+      "active": {
+        "clicked": 1798629342908,
+        "saved": 1798629343294,
+        "id": 6,
+        "map_status": "pending",
+        "content_version": "93f8aabe36d34d19b6edf8643d0ad5e2",
+        "layer_name": null,
+        "sha256": "921392564ca51a2bb1b25c04c818c985d82f90075c19c2d94bd1d2613c34c29b",
+        "receipt": "saved"
+      },
+      "otherJob": {
+        "id": "123f86fe7b1740a3a32bd22502226dc5",
+        "submitted": 1798629345662,
+        "status": 202,
+        "finished": 1798629385150,
+        "state": "SUCCEEDED"
+      }
+    },
+    "performance": {
+      "idle": {
+        "history": [
+          18.09,
+          13.37,
+          12.31,
+          11.57,
+          14.31,
+          12.46,
+          12.33,
+          12.35,
+          12.08,
+          12.18,
+          12.27,
+          12.34,
+          12.42,
+          11.73,
+          12.11,
+          14.33,
+          11.63,
+          13.85,
+          12.24,
+          12.58
+        ],
+        "progress": [
+          20.38,
+          12.6,
+          11.78,
+          12.32,
+          12.67,
+          11.44,
+          12.52,
+          11.55,
+          11.9,
+          11.59,
+          11.93,
+          11.61,
+          11.79,
+          11.26,
+          11.37,
+          11.33,
+          13.15,
+          12.18,
+          11.49,
+          11.23
+        ],
+        "taskStatus": "QUEUED",
+        "historyPage": [
+          98.8,
+          95.2,
+          89.7,
+          90.1,
+          101,
+          89,
+          95,
+          89.9,
+          90.1,
+          89.8,
+          95.2,
+          90,
+          90,
+          90.1,
+          90.1,
+          89.9,
+          94.8,
+          90,
+          90.1,
+          89.9
+        ],
+        "historyPageP95": 98.8,
+        "taskPage": [
+          94.1,
+          90.2,
+          164.8,
+          95.1,
+          90,
+          94.7,
+          95.2,
+          95,
+          90,
+          90,
+          95,
+          95.1,
+          100,
+          90,
+          94.9,
+          90.1,
+          89.9,
+          180.2,
+          100.1,
+          95.1
+        ],
+        "taskPageP95": 164.8,
+        "historyP95": 14.33,
+        "progressP95": 13.15
+      },
+      "saving": {
+        "history": [
+          16.51,
+          11.8,
+          12.98,
+          12.9,
+          12.51,
+          11.99,
+          13.73,
+          13.33,
+          12.84,
+          13.77,
+          12.62,
+          12.81,
+          12.92,
+          13.13,
+          12.77,
+          12.5,
+          12.83,
+          12.82,
+          12.37,
+          12
+        ],
+        "progress": [
+          11.58,
+          11.61,
+          12.47,
+          11.49,
+          11.46,
+          12.08,
+          12.95,
+          12.44,
+          12.64,
+          11.72,
+          12.43,
+          12.45,
+          23.25,
+          11.81,
+          12.18,
+          12.02,
+          11.34,
+          11.79,
+          12.43,
+          12.26
+        ],
+        "taskStatus": "QUEUED",
+        "historyPage": [
+          124.6,
+          114.7,
+          105.1,
+          95,
+          90.3,
+          89.7,
+          95,
+          85.1,
+          89.9,
+          105.4,
+          100,
+          94.9,
+          115.2,
+          84.7,
+          90.3,
+          85.1,
+          89.7,
+          92.1,
+          93.1,
+          95
+        ],
+        "historyPageP95": 115.2,
+        "taskPage": [
+          94.5,
+          95.2,
+          84.7,
+          95.1,
+          90,
+          84.9,
+          96.6,
+          208.5,
+          105.2,
+          94.9,
+          85.1,
+          90,
+          89.8,
+          95.1,
+          90,
+          90.2,
+          84.9,
+          90.1,
+          85.1,
+          89.7
+        ],
+        "taskPageP95": 105.2,
+        "historyP95": 13.77,
+        "progressP95": 12.95
+      },
+      "saveQueue": {
+        "history": [
+          13.83,
+          12.42,
+          12.72,
+          12.11,
+          12.25,
+          12.54,
+          12.44,
+          12.8,
+          12.6,
+          12.24,
+          12.55,
+          12.25,
+          12.69,
+          12.09,
+          12.73,
+          12.02,
+          14.67,
+          12.08,
+          11.76,
+          12.14
+        ],
+        "progress": [
+          14.12,
+          12.12,
+          13,
+          10.85,
+          12.63,
+          11.7,
+          12.32,
+          10.97,
+          11.05,
+          12.41,
+          11.17,
+          12.18,
+          11.85,
+          12.14,
+          11.38,
+          11.23,
+          11.09,
+          11.19,
+          10.96,
+          11.3
+        ],
+        "taskStatus": "QUEUED",
+        "historyPage": [
+          126,
+          110.2,
+          94.8,
+          85.1,
+          89.7,
+          85.5,
+          94.7,
+          95,
+          94.9,
+          90,
+          90.1,
+          90.2,
+          94.8,
+          94.9,
+          185.2,
+          114,
+          96,
+          89.9,
+          95.1,
+          89.9
+        ],
+        "historyPageP95": 126,
+        "taskPage": [
+          85,
+          95,
+          90,
+          95.1,
+          89.8,
+          90.2,
+          94.9,
+          90.1,
+          89.9,
+          90.1,
+          84.9,
+          180.1,
+          84.9,
+          90,
+          95,
+          90,
+          90.1,
+          95.1,
+          94.8,
+          90.1
+        ],
+        "taskPageP95": 95.1,
+        "historyP95": 13.83,
+        "progressP95": 13
+      },
+      "mapQueue": {
+        "history": [
+          15.37,
+          13.04,
+          14.5,
+          11.88,
+          12.38,
+          11.81,
+          12.18,
+          11.28,
+          11.71,
+          11.75,
+          12.75,
+          11.31,
+          11.74,
+          11.13,
+          12.78,
+          11.76,
+          10.93,
+          11.08,
+          10.69,
+          11.06
+        ],
+        "progress": [
+          13.52,
+          11.24,
+          11.09,
+          10.93,
+          10.83,
+          11.02,
+          10.8,
+          10.64,
+          11.07,
+          11.08,
+          11.32,
+          12.93,
+          16.24,
+          10.82,
+          11.16,
+          11.08,
+          10.65,
+          10.14,
+          10.47,
+          10.93
+        ],
+        "taskStatus": "QUEUED",
+        "historyPage": [
+          102.4,
+          100.3,
+          100,
+          94.8,
+          95.2,
+          99.9,
+          100.1,
+          99.8,
+          99.9,
+          95.1,
+          100.3,
+          99.7,
+          95.3,
+          94.8,
+          95.3,
+          99.7,
+          95.1,
+          94.8,
+          95.3,
+          94.7
+        ],
+        "historyPageP95": 100.3,
+        "taskPage": [
+          89.9,
+          95,
+          184.9,
+          90.1,
+          90.1,
+          90,
+          89.9,
+          90.1,
+          95,
+          95,
+          90,
+          90,
+          90.1,
+          90,
+          90,
+          190,
+          90,
+          90,
+          95.2,
+          89.7
+        ],
+        "taskPageP95": 184.9,
+        "historyP95": 14.5,
+        "progressP95": 13.52
+      },
+      "publishing": {
+        "history": [
+          16.23,
+          11.76,
+          12.3,
+          12.2,
+          12.51,
+          12.45,
+          12.66,
+          12.18,
+          11.4,
+          10.95,
+          10.99,
+          10.84,
+          12.1,
+          11.76,
+          12.91,
+          12.12,
+          12.43,
+          13.01,
+          30.47,
+          16.27
+        ],
+        "progress": [
+          11.89,
+          12.41,
+          13,
+          64.08,
+          12.81,
+          11.38,
+          12.28,
+          11.46,
+          10.72,
+          10.11,
+          10.33,
+          10.78,
+          12.16,
+          11.74,
+          11.62,
+          12.05,
+          12.17,
+          14.4,
+          15.11,
+          15.91
+        ],
+        "taskStatus": "QUEUED",
+        "historyPage": [
+          132.1,
+          119.8,
+          105,
+          100.1,
+          99.9,
+          100.1,
+          100,
+          100.2,
+          120,
+          109.7,
+          100.1,
+          104.9,
+          100.1,
+          100.2,
+          105,
+          99.9,
+          105.3,
+          109.9,
+          105,
+          105
+        ],
+        "historyPageP95": 120,
+        "taskPage": [
+          94.8,
+          94.9,
+          119.1,
+          91,
+          95.5,
+          105.3,
+          94.2,
+          189.9,
+          90.1,
+          95,
+          95,
+          90.1,
+          90,
+          89.9,
+          95,
+          91.3,
+          118.8,
+          90,
+          90,
+          89.9
+        ],
+        "taskPageP95": 119.1,
+        "historyP95": 16.27,
+        "progressP95": 15.91
+      }
+    },
+    "queuedSave": {
+      "waitingLocks": 1,
+      "reserved": {
+        "disk": 2
+      },
+      "jobs": [
+        {
+          "id": "73bf5556-39b4-47a7-ba27-7769c44ff907",
+          "user_id": 2,
+          "image_id": 5,
+          "content_version": "5aa868f1e3cc461eae9d48b9e27b48bb",
+          "status": "ready",
+          "attempts": 1,
+          "error": null,
+          "sidecars": null,
+          "current_sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b",
+          "initiator_id": 2,
+          "operation_outcome": "success",
+          "notification_id": 1,
+          "title": "影像地图预览已就绪",
+          "outcome": "success",
+          "target_id": 5,
+          "recipient_id": 2
+        },
+        {
+          "id": "e8132823-c2d6-4ba1-84b9-830107249c3c",
+          "user_id": 2,
+          "image_id": 6,
+          "content_version": "93f8aabe36d34d19b6edf8643d0ad5e2",
+          "status": "ready",
+          "attempts": 1,
+          "error": null,
+          "sidecars": null,
+          "current_sha256": "921392564ca51a2bb1b25c04c818c985d82f90075c19c2d94bd1d2613c34c29b",
+          "initiator_id": 2,
+          "operation_outcome": "success",
+          "notification_id": 3,
+          "title": "影像地图预览已就绪",
+          "outcome": "success",
+          "target_id": 6,
+          "recipient_id": 2
+        }
+      ],
+      "resources": [
+        "disk"
+      ],
+      "requests": 2,
+      "connections": 2,
+      "stagingFiles": 2
+    },
+    "B9 新增": {
+      "clicked": 1798629350515,
+      "saved": 1798629360671,
+      "id": 7,
+      "map_status": "pending",
+      "content_version": "2aa0b0a9da134cd495e393562161222a",
+      "layer_name": null,
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b",
+      "receipt": "saved",
+      "accountDeletion": 409,
+      "hint": {
+        "left": 12,
+        "top": 12,
+        "text": "图层加载中…",
+        "events": "none"
+      },
+      "job": {
+        "id": "5e4280cb5f3040dd950e9bd784e588f3",
+        "submitted": 1798629392376,
+        "status": 202,
+        "finished": 1798629406749,
+        "state": "SUCCEEDED"
+      },
+      "preOverlay": [
+        "external"
+      ],
+      "release": 1798629407424,
+      "final": "ready",
+      "layer": "image_map_7_928c8a2e24964391a88070bdd0928699",
+      "error": null,
+      "firstPaint": 1798629408784,
+      "preview": [
+        "external"
+      ],
+      "overlay": [
+        "external"
+      ],
+      "comparison": "pending row checked again without page reload",
+      "notification": {
+        "id": 6,
+        "operation_type": "image_map_publication",
+        "outcome": "success",
+        "title": "影像地图预览已就绪",
+        "reason": null,
+        "created_at": "2026-12-30T11:16:47.546591Z",
+        "read_at": null
+      }
+    },
+    "queued": {
+      "clicked": 1798629355700,
+      "saved": 1798629360733,
+      "id": 8,
+      "map_status": "pending",
+      "content_version": "c14d53a8eb1b441caea12721a8b3b2fa",
+      "layer_name": null,
+      "sha256": "921392564ca51a2bb1b25c04c818c985d82f90075c19c2d94bd1d2613c34c29b",
+      "receipt": "saved",
+      "final": "ready",
+      "layer": "image_map_8_1b3dd53148fd44d9b75341bb697cf831",
+      "error": null,
+      "notification": {
+        "id": 7,
+        "operation_type": "image_map_publication",
+        "outcome": "success",
+        "title": "影像地图预览已就绪",
+        "reason": null,
+        "created_at": "2026-12-30T11:16:47.641198Z",
+        "read_at": null
+      }
+    },
+    "queuedPublication": {
+      "waitingLocks": 0,
+      "reserved": {
+        "map": 2
+      },
+      "jobs": [
+        {
+          "id": "73bf5556-39b4-47a7-ba27-7769c44ff907",
+          "user_id": 2,
+          "image_id": 5,
+          "content_version": "5aa868f1e3cc461eae9d48b9e27b48bb",
+          "status": "ready",
+          "attempts": 1,
+          "error": null,
+          "sidecars": null,
+          "current_sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b",
+          "initiator_id": 2,
+          "operation_outcome": "success",
+          "notification_id": 1,
+          "title": "影像地图预览已就绪",
+          "outcome": "success",
+          "target_id": 5,
+          "recipient_id": 2
+        },
+        {
+          "id": "e8132823-c2d6-4ba1-84b9-830107249c3c",
+          "user_id": 2,
+          "image_id": 6,
+          "content_version": "93f8aabe36d34d19b6edf8643d0ad5e2",
+          "status": "ready",
+          "attempts": 1,
+          "error": null,
+          "sidecars": null,
+          "current_sha256": "921392564ca51a2bb1b25c04c818c985d82f90075c19c2d94bd1d2613c34c29b",
+          "initiator_id": 2,
+          "operation_outcome": "success",
+          "notification_id": 3,
+          "title": "影像地图预览已就绪",
+          "outcome": "success",
+          "target_id": 6,
+          "recipient_id": 2
+        },
+        {
+          "id": "928c8a2e-2496-4391-a880-70bdd0928699",
+          "user_id": 1,
+          "image_id": 7,
+          "content_version": "2aa0b0a9da134cd495e393562161222a",
+          "status": "publishing",
+          "attempts": 1,
+          "error": null,
+          "sidecars": null,
+          "current_sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b",
+          "initiator_id": 1,
+          "operation_outcome": null,
+          "notification_id": null,
+          "title": null,
+          "outcome": null,
+          "target_id": null,
+          "recipient_id": null
+        },
+        {
+          "id": "1b3dd531-48fd-44d9-b753-41bb697cf831",
+          "user_id": 1,
+          "image_id": 8,
+          "content_version": "c14d53a8eb1b441caea12721a8b3b2fa",
+          "status": "pending",
+          "attempts": 0,
+          "error": null,
+          "sidecars": null,
+          "current_sha256": "921392564ca51a2bb1b25c04c818c985d82f90075c19c2d94bd1d2613c34c29b",
+          "initiator_id": 1,
+          "operation_outcome": null,
+          "notification_id": null,
+          "title": null,
+          "outcome": null,
+          "target_id": null,
+          "recipient_id": null
+        }
+      ],
+      "resources": [
+        "map"
+      ],
+      "requests": 0,
+      "connections": 0,
+      "stagingFiles": 0
+    },
+    "B9 替换": {
+      "clicked": 1798629418577,
+      "saved": 1798629420732,
+      "id": 1,
+      "map_status": "pending",
+      "content_version": "46020ac353fa4aa5be8688daefb09b10",
+      "layer_name": null,
+      "sha256": "dc66633f1d261295593333c4e4305e9bd679b15ac958cc3433f92cf589ac609e",
+      "receipt": "saved",
+      "job": {
+        "id": "75d2df321c6a48c5a347e64593920a2d",
+        "submitted": 1798629422331,
+        "status": 202,
+        "finished": 1798629436662,
+        "state": "SUCCEEDED"
+      },
+      "release": 1798629422397,
+      "final": "ready",
+      "layer": "image_map_1_b17dfc7486454a7ab3eb0ad9cd463d8a",
+      "error": null,
+      "notification": {
+        "id": 8,
+        "operation_type": "image_map_publication",
+        "outcome": "success",
+        "title": "影像地图预览已就绪",
+        "reason": null,
+        "created_at": "2026-12-30T11:17:02.478574Z",
+        "read_at": null
+      }
+    },
+    "initialDb": {
+      "waitingLocks": 0,
+      "reserved": {},
+      "jobs": [
+        {
+          "id": "b17dfc74-8645-4a7a-b3eb-0ad9cd463d8a",
+          "user_id": 1,
+          "image_id": 1,
+          "content_version": "46020ac353fa4aa5be8688daefb09b10",
+          "status": "ready",
+          "attempts": 1,
+          "error": null,
+          "sidecars": null,
+          "current_sha256": "dc66633f1d261295593333c4e4305e9bd679b15ac958cc3433f92cf589ac609e",
+          "initiator_id": 1,
+          "operation_outcome": "success",
+          "notification_id": 8,
+          "title": "影像地图预览已就绪",
+          "outcome": "success",
+          "target_id": 1,
+          "recipient_id": 1
+        },
+        {
+          "id": "73bf5556-39b4-47a7-ba27-7769c44ff907",
+          "user_id": 2,
+          "image_id": 5,
+          "content_version": "5aa868f1e3cc461eae9d48b9e27b48bb",
+          "status": "ready",
+          "attempts": 1,
+          "error": null,
+          "sidecars": null,
+          "current_sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b",
+          "initiator_id": 2,
+          "operation_outcome": "success",
+          "notification_id": 1,
+          "title": "影像地图预览已就绪",
+          "outcome": "success",
+          "target_id": 5,
+          "recipient_id": 2
+        },
+        {
+          "id": "e8132823-c2d6-4ba1-84b9-830107249c3c",
+          "user_id": 2,
+          "image_id": 6,
+          "content_version": "93f8aabe36d34d19b6edf8643d0ad5e2",
+          "status": "ready",
+          "attempts": 1,
+          "error": null,
+          "sidecars": null,
+          "current_sha256": "921392564ca51a2bb1b25c04c818c985d82f90075c19c2d94bd1d2613c34c29b",
+          "initiator_id": 2,
+          "operation_outcome": "success",
+          "notification_id": 3,
+          "title": "影像地图预览已就绪",
+          "outcome": "success",
+          "target_id": 6,
+          "recipient_id": 2
+        },
+        {
+          "id": "928c8a2e-2496-4391-a880-70bdd0928699",
+          "user_id": 1,
+          "image_id": 7,
+          "content_version": "2aa0b0a9da134cd495e393562161222a",
+          "status": "ready",
+          "attempts": 1,
+          "error": null,
+          "sidecars": null,
+          "current_sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b",
+          "initiator_id": 1,
+          "operation_outcome": "success",
+          "notification_id": 6,
+          "title": "影像地图预览已就绪",
+          "outcome": "success",
+          "target_id": 7,
+          "recipient_id": 1
+        },
+        {
+          "id": "1b3dd531-48fd-44d9-b753-41bb697cf831",
+          "user_id": 1,
+          "image_id": 8,
+          "content_version": "c14d53a8eb1b441caea12721a8b3b2fa",
+          "status": "ready",
+          "attempts": 1,
+          "error": null,
+          "sidecars": null,
+          "current_sha256": "921392564ca51a2bb1b25c04c818c985d82f90075c19c2d94bd1d2613c34c29b",
+          "initiator_id": 1,
+          "operation_outcome": "success",
+          "notification_id": 7,
+          "title": "影像地图预览已就绪",
+          "outcome": "success",
+          "target_id": 8,
+          "recipient_id": 1
+        }
+      ],
+      "resources": [],
+      "requests": 0,
+      "connections": 0,
+      "stagingFiles": 0
+    },
+    "B9 重试恢复": {
+      "clicked": 1798629436921,
+      "saved": 1798629437296,
+      "id": 9,
+      "map_status": "pending",
+      "content_version": "df116c23e00642ac83b3d2a7ade29608",
+      "layer_name": null,
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b",
+      "receipt": "saved",
+      "final": "ready",
+      "layer": "image_map_9_cf7cde9878f84e258bad5c254601fdec",
+      "error": null,
+      "notification": {
+        "id": 10,
+        "operation_type": "image_map_publication",
+        "outcome": "success",
+        "title": "影像地图预览已就绪",
+        "reason": null,
+        "created_at": "2026-12-30T11:17:17.425802Z",
+        "read_at": null
+      }
+    },
+    "B9 连续失败": {
+      "clicked": 1798629439034,
+      "saved": 1798629439462,
+      "id": 10,
+      "map_status": "pending",
+      "content_version": "326d45cbc5104ddab3cd20b4a45dfa06",
+      "layer_name": null,
+      "sha256": "921392564ca51a2bb1b25c04c818c985d82f90075c19c2d94bd1d2613c34c29b",
+      "receipt": "saved",
+      "final": "failed",
+      "layer": null,
+      "error": "地图服务暂时无法生成预览。",
+      "notification": {
+        "id": 11,
+        "operation_type": "image_map_publication",
+        "outcome": "failed",
+        "title": "原图已保存，地图预览失败",
+        "reason": "地图服务暂时无法生成预览。",
+        "created_at": "2026-12-30T11:17:20.166152Z",
+        "read_at": null
+      },
+      "navigation": "reminder → detail → matching failed preview",
+      "open": {
+        "status": "available",
+        "image_id": 10,
+        "content_version": "326d45cbc5104ddab3cd20b4a45dfa06"
+      },
+      "job": {
+        "id": "3fc9290a25844073a9b03ef3c6905447",
+        "submitted": 1798629447792,
+        "status": 202,
+        "finished": 1798629462103,
+        "state": "SUCCEEDED"
+      }
+    },
+    "B9 即将替换": {
+      "clicked": 1798629462262,
+      "saved": 1798629462646,
+      "id": 11,
+      "map_status": "pending",
+      "content_version": "d7156f7d841a4ed581d2c4264c7bef27",
+      "layer_name": null,
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b",
+      "receipt": "saved",
+      "notification": {
+        "id": 13,
+        "operation_type": "image_map_publication",
+        "outcome": "cancelled",
+        "title": "影像地图预览已取消",
+        "reason": "原图已替换或删除。",
+        "created_at": "2026-12-30T11:17:43.565873Z",
+        "read_at": null
+      },
+      "current": {
+        "status": "available",
+        "image_id": 11,
+        "content_version": "e8fec059ba20403591c45836dfe66289"
+      }
+    },
+    "B9 最新版本": {
+      "clicked": 1798629463072,
+      "saved": 1798629463464,
+      "id": 11,
+      "map_status": "pending",
+      "content_version": "e8fec059ba20403591c45836dfe66289",
+      "layer_name": null,
+      "sha256": "dc66633f1d261295593333c4e4305e9bd679b15ac958cc3433f92cf589ac609e",
+      "receipt": "saved",
+      "final": "ready",
+      "layer": "image_map_11_b2f73ad6602743f0b63a1421a68ba155",
+      "error": null,
+      "notification": {
+        "id": 14,
+        "operation_type": "image_map_publication",
+        "outcome": "success",
+        "title": "影像地图预览已就绪",
+        "reason": null,
+        "created_at": "2026-12-30T11:17:43.734455Z",
+        "read_at": null
+      }
+    },
+    "B9 删除": {
+      "clicked": 1798629463859,
+      "saved": 1798629464236,
+      "id": 12,
+      "map_status": "pending",
+      "content_version": "80175b293693494e8b0ad929142034f6",
+      "layer_name": null,
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b",
+      "receipt": "saved",
+      "notification": {
+        "id": 15,
+        "operation_type": "image_map_publication",
+        "outcome": "cancelled",
+        "title": "影像地图预览已取消",
+        "reason": "原图已替换或删除。",
+        "created_at": "2026-12-30T11:17:44.970027Z",
+        "read_at": null
+      },
+      "target": {
+        "status": "deleted",
+        "model_id": null,
+        "version_id": null
+      }
+    },
+    "invalid": {
+      "status": 422,
+      "rows": 0,
+      "discarded": "cancelled"
+    },
+    "B9 后续正常": {
+      "clicked": 1798629466425,
+      "saved": 1798629466865,
+      "id": 13,
+      "map_status": "pending",
+      "content_version": "a384ad4047644b41b940c994b9d40144",
+      "layer_name": null,
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b",
+      "receipt": "saved",
+      "final": "ready",
+      "layer": "image_map_13_c3102ae1eab64d5295001aa758a08903",
+      "error": null,
+      "notification": {
+        "id": 16,
+        "operation_type": "image_map_publication",
+        "outcome": "success",
+        "title": "影像地图预览已就绪",
+        "reason": null,
+        "created_at": "2026-12-30T11:17:46.952771Z",
+        "read_at": null
+      }
+    },
+    "B9 存储回执丢失": {
+      "clicked": 1798629469201,
+      "saved": 1798629469647,
+      "id": 14,
+      "map_status": "pending",
+      "content_version": "3f10ef2cd0344354bf62354b700fb584",
+      "layer_name": null,
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b",
+      "receipt": "saved",
+      "final": "ready",
+      "layer": "image_map_14_a10c1039e6994a269350150a7d33658e",
+      "error": null,
+      "notification": {
+        "id": 17,
+        "operation_type": "image_map_publication",
+        "outcome": "success",
+        "title": "影像地图预览已就绪",
+        "reason": null,
+        "created_at": "2026-12-30T11:17:49.799710Z",
+        "read_at": null
+      }
+    },
+    "B9 图层回执丢失": {
+      "clicked": 1798629470841,
+      "saved": 1798629471212,
+      "id": 15,
+      "map_status": "pending",
+      "content_version": "af548f187e78444c93125e376037f4bd",
+      "layer_name": null,
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b",
+      "receipt": "saved",
+      "final": "ready",
+      "layer": "image_map_15_1fe15d43fa3a4ca1860a968439c5e2f3",
+      "error": null,
+      "notification": {
+        "id": 18,
+        "operation_type": "image_map_publication",
+        "outcome": "success",
+        "title": "影像地图预览已就绪",
+        "reason": null,
+        "created_at": "2026-12-30T11:17:51.443213Z",
+        "read_at": null
+      }
+    },
+    "db": {
+      "waitingLocks": 0,
+      "reserved": {},
+      "jobs": [
+        {
+          "id": "b17dfc74-8645-4a7a-b3eb-0ad9cd463d8a",
+          "user_id": 1,
+          "image_id": 1,
+          "content_version": "46020ac353fa4aa5be8688daefb09b10",
+          "status": "ready",
+          "attempts": 1,
+          "error": null,
+          "sidecars": null,
+          "current_sha256": "dc66633f1d261295593333c4e4305e9bd679b15ac958cc3433f92cf589ac609e",
+          "initiator_id": 1,
+          "operation_outcome": "success",
+          "notification_id": 8,
+          "title": "影像地图预览已就绪",
+          "outcome": "success",
+          "target_id": 1,
+          "recipient_id": 1
+        },
+        {
+          "id": "73bf5556-39b4-47a7-ba27-7769c44ff907",
+          "user_id": 2,
+          "image_id": 5,
+          "content_version": "5aa868f1e3cc461eae9d48b9e27b48bb",
+          "status": "ready",
+          "attempts": 1,
+          "error": null,
+          "sidecars": null,
+          "current_sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b",
+          "initiator_id": 2,
+          "operation_outcome": "success",
+          "notification_id": 1,
+          "title": "影像地图预览已就绪",
+          "outcome": "success",
+          "target_id": 5,
+          "recipient_id": 2
+        },
+        {
+          "id": "e8132823-c2d6-4ba1-84b9-830107249c3c",
+          "user_id": 2,
+          "image_id": 6,
+          "content_version": "93f8aabe36d34d19b6edf8643d0ad5e2",
+          "status": "ready",
+          "attempts": 1,
+          "error": null,
+          "sidecars": null,
+          "current_sha256": "921392564ca51a2bb1b25c04c818c985d82f90075c19c2d94bd1d2613c34c29b",
+          "initiator_id": 2,
+          "operation_outcome": "success",
+          "notification_id": 3,
+          "title": "影像地图预览已就绪",
+          "outcome": "success",
+          "target_id": 6,
+          "recipient_id": 2
+        },
+        {
+          "id": "928c8a2e-2496-4391-a880-70bdd0928699",
+          "user_id": 1,
+          "image_id": 7,
+          "content_version": "2aa0b0a9da134cd495e393562161222a",
+          "status": "ready",
+          "attempts": 1,
+          "error": null,
+          "sidecars": null,
+          "current_sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b",
+          "initiator_id": 1,
+          "operation_outcome": "success",
+          "notification_id": 6,
+          "title": "影像地图预览已就绪",
+          "outcome": "success",
+          "target_id": 7,
+          "recipient_id": 1
+        },
+        {
+          "id": "1b3dd531-48fd-44d9-b753-41bb697cf831",
+          "user_id": 1,
+          "image_id": 8,
+          "content_version": "c14d53a8eb1b441caea12721a8b3b2fa",
+          "status": "ready",
+          "attempts": 1,
+          "error": null,
+          "sidecars": null,
+          "current_sha256": "921392564ca51a2bb1b25c04c818c985d82f90075c19c2d94bd1d2613c34c29b",
+          "initiator_id": 1,
+          "operation_outcome": "success",
+          "notification_id": 7,
+          "title": "影像地图预览已就绪",
+          "outcome": "success",
+          "target_id": 8,
+          "recipient_id": 1
+        },
+        {
+          "id": "cf7cde98-78f8-4e25-8bad-5c254601fdec",
+          "user_id": 1,
+          "image_id": 9,
+          "content_version": "df116c23e00642ac83b3d2a7ade29608",
+          "status": "ready",
+          "attempts": 2,
+          "error": null,
+          "sidecars": null,
+          "current_sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b",
+          "initiator_id": 1,
+          "operation_outcome": "success",
+          "notification_id": 10,
+          "title": "影像地图预览已就绪",
+          "outcome": "success",
+          "target_id": 9,
+          "recipient_id": 1
+        },
+        {
+          "id": "dd915177-9ed1-45e3-a94d-04ba823da432",
+          "user_id": 1,
+          "image_id": 10,
+          "content_version": "326d45cbc5104ddab3cd20b4a45dfa06",
+          "status": "failed",
+          "attempts": 2,
+          "error": "地图服务暂时无法生成预览。",
+          "sidecars": null,
+          "current_sha256": "921392564ca51a2bb1b25c04c818c985d82f90075c19c2d94bd1d2613c34c29b",
+          "initiator_id": 1,
+          "operation_outcome": "failed",
+          "notification_id": 11,
+          "title": "原图已保存，地图预览失败",
+          "outcome": "failed",
+          "target_id": 10,
+          "recipient_id": 1
+        },
+        {
+          "id": "3470a2ac-4279-4324-8884-b09cd920c283",
+          "user_id": 1,
+          "image_id": 11,
+          "content_version": "d7156f7d841a4ed581d2c4264c7bef27",
+          "status": "cancelled",
+          "attempts": 1,
+          "error": "原图已替换或删除。",
+          "sidecars": null,
+          "current_sha256": null,
+          "initiator_id": 1,
+          "operation_outcome": "cancelled",
+          "notification_id": 13,
+          "title": "影像地图预览已取消",
+          "outcome": "cancelled",
+          "target_id": 11,
+          "recipient_id": 1
+        },
+        {
+          "id": "b2f73ad6-6027-43f0-b63a-1421a68ba155",
+          "user_id": 1,
+          "image_id": 11,
+          "content_version": "e8fec059ba20403591c45836dfe66289",
+          "status": "ready",
+          "attempts": 1,
+          "error": null,
+          "sidecars": null,
+          "current_sha256": "dc66633f1d261295593333c4e4305e9bd679b15ac958cc3433f92cf589ac609e",
+          "initiator_id": 1,
+          "operation_outcome": "success",
+          "notification_id": 14,
+          "title": "影像地图预览已就绪",
+          "outcome": "success",
+          "target_id": 11,
+          "recipient_id": 1
+        },
+        {
+          "id": "447d3948-59e6-416f-945e-43fc486629d4",
+          "user_id": 1,
+          "image_id": 12,
+          "content_version": "80175b293693494e8b0ad929142034f6",
+          "status": "cancelled",
+          "attempts": 1,
+          "error": "原图已替换或删除。",
+          "sidecars": null,
+          "current_sha256": null,
+          "initiator_id": 1,
+          "operation_outcome": "cancelled",
+          "notification_id": 15,
+          "title": "影像地图预览已取消",
+          "outcome": "cancelled",
+          "target_id": 12,
+          "recipient_id": 1
+        },
+        {
+          "id": "c3102ae1-eab6-4d52-9500-1aa758a08903",
+          "user_id": 1,
+          "image_id": 13,
+          "content_version": "a384ad4047644b41b940c994b9d40144",
+          "status": "ready",
+          "attempts": 1,
+          "error": null,
+          "sidecars": null,
+          "current_sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b",
+          "initiator_id": 1,
+          "operation_outcome": "success",
+          "notification_id": 16,
+          "title": "影像地图预览已就绪",
+          "outcome": "success",
+          "target_id": 13,
+          "recipient_id": 1
+        },
+        {
+          "id": "a10c1039-e699-4a26-9350-150a7d33658e",
+          "user_id": 1,
+          "image_id": 14,
+          "content_version": "3f10ef2cd0344354bf62354b700fb584",
+          "status": "ready",
+          "attempts": 2,
+          "error": null,
+          "sidecars": null,
+          "current_sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b",
+          "initiator_id": 1,
+          "operation_outcome": "success",
+          "notification_id": 17,
+          "title": "影像地图预览已就绪",
+          "outcome": "success",
+          "target_id": 14,
+          "recipient_id": 1
+        },
+        {
+          "id": "1fe15d43-fa3a-4ca1-860a-968439c5e2f3",
+          "user_id": 1,
+          "image_id": 15,
+          "content_version": "af548f187e78444c93125e376037f4bd",
+          "status": "ready",
+          "attempts": 2,
+          "error": null,
+          "sidecars": null,
+          "current_sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b",
+          "initiator_id": 1,
+          "operation_outcome": "success",
+          "notification_id": 18,
+          "title": "影像地图预览已就绪",
+          "outcome": "success",
+          "target_id": 15,
+          "recipient_id": 1
+        }
+      ],
+      "resources": [],
+      "requests": 0,
+      "connections": 0,
+      "stagingFiles": 0
+    }
+  },
+  "browserErrors": [],
+  "actualAuthentication": true,
+  "actualMapService": true,
+  "chromeVersion": "159.0.8154.113",
+  "frontendIndexSha256": "63a23f50b78aa06d5cc6baf2e9d37433971d027083dfaf80ecddcf41a4ad0a43",
+  "stores": [
+    "image_map_11_b2f73ad6602743f0b63a1421a68ba155",
+    "image_map_13_c3102ae1eab64d5295001aa758a08903",
+    "image_map_14_a10c1039e6994a269350150a7d33658e",
+    "image_map_15_1fe15d43fa3a4ca1860a968439c5e2f3",
+    "image_map_1_b17dfc7486454a7ab3eb0ad9cd463d8a",
+    "image_map_5_73bf555639b447a7ba277769c44ff907",
+    "image_map_6_e8132823c2d64ba184b9830107249c3c",
+    "image_map_7_928c8a2e24964391a88070bdd0928699",
+    "image_map_8_1b3dd53148fd44d9b75341bb697cf831",
+    "image_map_9_cf7cde9878f84e258bad5c254601fdec"
+  ],
+  "layers": [
+    "image_map_11_b2f73ad6602743f0b63a1421a68ba155",
+    "image_map_13_c3102ae1eab64d5295001aa758a08903",
+    "image_map_14_a10c1039e6994a269350150a7d33658e",
+    "image_map_15_1fe15d43fa3a4ca1860a968439c5e2f3",
+    "image_map_1_b17dfc7486454a7ab3eb0ad9cd463d8a",
+    "image_map_5_73bf555639b447a7ba277769c44ff907",
+    "image_map_6_e8132823c2d64ba184b9830107249c3c",
+    "image_map_7_928c8a2e24964391a88070bdd0928699",
+    "image_map_8_1b3dd53148fd44d9b75341bb697cf831",
+    "image_map_9_cf7cde9878f84e258bad5c254601fdec"
+  ],
+  "files": [
+    {
+      "file": "02d2a6651a3544938f7813ea62ece003_acceptance.tif",
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b"
+    },
+    {
+      "file": "15fdf75793cc4f1a9341291984421114_acceptance.tif",
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b"
+    },
+    {
+      "file": "45ec492bde054363b95ba4a6e8d57127_acceptance.tif",
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b"
+    },
+    {
+      "file": "618b1c2a585b4b32834b81de7e5706d1_acceptance.tif",
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b"
+    },
+    {
+      "file": "7506332748ad43e6815a8743a6fe641f_race.tif",
+      "sha256": "921392564ca51a2bb1b25c04c818c985d82f90075c19c2d94bd1d2613c34c29b"
+    },
+    {
+      "file": "85a1f79764134849a9afe3b39789f242_acceptance.tif",
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b"
+    },
+    {
+      "file": "93abe6adadf14bca8485f0656920656e_acceptance.tif",
+      "sha256": "dc66633f1d261295593333c4e4305e9bd679b15ac958cc3433f92cf589ac609e"
+    },
+    {
+      "file": "99e19a07f4d244289d6519e704a2c7ca_race.tif",
+      "sha256": "921392564ca51a2bb1b25c04c818c985d82f90075c19c2d94bd1d2613c34c29b"
+    },
+    {
+      "file": "a96eab1a0c9047259dbf03bd54a5bed7_acceptance.tif",
+      "sha256": "dc66633f1d261295593333c4e4305e9bd679b15ac958cc3433f92cf589ac609e"
+    },
+    {
+      "file": "af6d2458fbd24dc18a536c4b9e12fce7_race.tif",
+      "sha256": "921392564ca51a2bb1b25c04c818c985d82f90075c19c2d94bd1d2613c34c29b"
+    },
+    {
+      "file": "b1b878c2d6134ef99feaa5df1ce6def6_acceptance.tif",
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b"
+    }
+  ],
+  "p95_delta_max_ms": {
+    "idle": {
+      "history": [
+        14.33,
+        0.0,
+        18.09
+      ],
+      "progress": [
+        13.15,
+        0.0,
+        20.38
+      ],
+      "historyPage": [
+        98.8,
+        0.0,
+        101
+      ],
+      "taskPage": [
+        164.8,
+        0.0,
+        180.2
+      ]
+    },
+    "saving": {
+      "history": [
+        13.77,
+        -0.56,
+        16.51
+      ],
+      "progress": [
+        12.95,
+        -0.2,
+        23.25
+      ],
+      "historyPage": [
+        115.2,
+        16.4,
+        124.6
+      ],
+      "taskPage": [
+        105.2,
+        -59.6,
+        208.5
+      ]
+    },
+    "saveQueue": {
+      "history": [
+        13.83,
+        -0.5,
+        14.67
+      ],
+      "progress": [
+        13,
+        -0.15,
+        14.12
+      ],
+      "historyPage": [
+        126,
+        27.2,
+        185.2
+      ],
+      "taskPage": [
+        95.1,
+        -69.7,
+        180.1
+      ]
+    },
+    "mapQueue": {
+      "history": [
+        14.5,
+        0.17,
+        15.37
+      ],
+      "progress": [
+        13.52,
+        0.37,
+        16.24
+      ],
+      "historyPage": [
+        100.3,
+        1.5,
+        102.4
+      ],
+      "taskPage": [
+        184.9,
+        20.1,
+        190
+      ]
+    },
+    "publishing": {
+      "history": [
+        16.27,
+        1.94,
+        30.47
+      ],
+      "progress": [
+        15.91,
+        2.76,
+        64.08
+      ],
+      "historyPage": [
+        120,
+        21.2,
+        132.1
+      ],
+      "taskPage": [
+        119.1,
+        -45.7,
+        189.9
+      ]
+    }
+  },
+  "frontend": "c79cbfd",
+  "backend": "aff5cdd7",
+  "cleanup": {
+    "databaseAssetsCredentialsRemoved": true,
+    "geoDataRemoved": true,
+    "samplesRemoved": true,
+    "portsFree": true
+  },
+  "events": [
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "formal_model",
+      "serverEpochMs": 1798629322650.342,
+      "serverMonotonicNs": 29735578380600,
+      "zip": "deeplab-xception-1.0.0.zip",
+      "sha256": "f62a0bc51c2226311ee8135b7dcd11b1d3c36a4cc511a6d0b5e19fb0a93f9825",
+      "image": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7"
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "merged",
+      "serverEpochMs": 1798629324975.8054,
+      "serverMonotonicNs": 29737903731700,
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b"
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629325036.6875,
+      "serverMonotonicNs": 29737964932600,
+      "method": "GET",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279",
+      "status": 404,
+      "ms": 31.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629325080.731,
+      "serverMonotonicNs": 29738008461600,
+      "method": "POST",
+      "path": "workspaces",
+      "status": 201,
+      "ms": 47.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629325114.9448,
+      "serverMonotonicNs": 29738042861600,
+      "method": "POST",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279/coveragestores",
+      "status": 201,
+      "ms": 31.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629325473.172,
+      "serverMonotonicNs": 29738401028500,
+      "method": "POST",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279/coveragestores/image_map_5_73bf555639b447a7ba277769c44ff907/coverages",
+      "status": 201,
+      "ms": 360.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "worker",
+      "serverEpochMs": 1798629342281.2634,
+      "serverMonotonicNs": 29755209214600,
+      "code": 0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "merged",
+      "serverEpochMs": 1798629343270.0605,
+      "serverMonotonicNs": 29756198216700,
+      "sha256": "921392564ca51a2bb1b25c04c818c985d82f90075c19c2d94bd1d2613c34c29b"
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629343321.324,
+      "serverMonotonicNs": 29756249572300,
+      "method": "GET",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279",
+      "status": 200,
+      "ms": 31.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629343349.3496,
+      "serverMonotonicNs": 29756277120800,
+      "method": "POST",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279/coveragestores",
+      "status": 201,
+      "ms": 32.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629343389.0586,
+      "serverMonotonicNs": 29756317252100,
+      "method": "POST",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279/coveragestores/image_map_6_e8132823c2d64ba184b9830107249c3c/coverages",
+      "status": 201,
+      "ms": 31.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "merged",
+      "serverEpochMs": 1798629360640.5686,
+      "serverMonotonicNs": 29773569365400,
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b"
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "merged",
+      "serverEpochMs": 1798629360700.3083,
+      "serverMonotonicNs": 29773628012500,
+      "sha256": "921392564ca51a2bb1b25c04c818c985d82f90075c19c2d94bd1d2613c34c29b"
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629360712.1543,
+      "serverMonotonicNs": 29773640068300,
+      "method": "GET",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279",
+      "status": 200,
+      "ms": 31.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "worker",
+      "serverEpochMs": 1798629384209.086,
+      "serverMonotonicNs": 29797136687000,
+      "code": 0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "worker",
+      "serverEpochMs": 1798629406509.3716,
+      "serverMonotonicNs": 29819437398500,
+      "code": 0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629407495.1838,
+      "serverMonotonicNs": 29820423364300,
+      "method": "POST",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279/coveragestores",
+      "status": 201,
+      "ms": 15.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629407529.7588,
+      "serverMonotonicNs": 29820457772100,
+      "method": "POST",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279/coveragestores/image_map_7_928c8a2e24964391a88070bdd0928699/coverages",
+      "status": 201,
+      "ms": 31.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629407575.1753,
+      "serverMonotonicNs": 29820503474300,
+      "method": "GET",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279",
+      "status": 200,
+      "ms": 15.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629407595.0078,
+      "serverMonotonicNs": 29820522613000,
+      "method": "POST",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279/coveragestores",
+      "status": 201,
+      "ms": 32.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629407626.1733,
+      "serverMonotonicNs": 29820553736200,
+      "method": "POST",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279/coveragestores/image_map_8_1b3dd53148fd44d9b75341bb697cf831/coverages",
+      "status": 201,
+      "ms": 31.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "merged",
+      "serverEpochMs": 1798629420701.2922,
+      "serverMonotonicNs": 29833628784000,
+      "sha256": "dc66633f1d261295593333c4e4305e9bd679b15ac958cc3433f92cf589ac609e"
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629420753.181,
+      "serverMonotonicNs": 29833681367900,
+      "method": "GET",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279",
+      "status": 200,
+      "ms": 31.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629422427.4402,
+      "serverMonotonicNs": 29835355438400,
+      "method": "POST",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279/coveragestores",
+      "status": 201,
+      "ms": 32.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629422461.883,
+      "serverMonotonicNs": 29835389797300,
+      "method": "POST",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279/coveragestores/image_map_1_b17dfc7486454a7ab3eb0ad9cd463d8a/coverages",
+      "status": 201,
+      "ms": 31.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "worker",
+      "serverEpochMs": 1798629436513.9514,
+      "serverMonotonicNs": 29849441642100,
+      "code": 0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "merged",
+      "serverEpochMs": 1798629437273.142,
+      "serverMonotonicNs": 29850201101300,
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b"
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629437320.1829,
+      "serverMonotonicNs": 29850248329300,
+      "method": "GET",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279",
+      "status": 200,
+      "ms": 15.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "injected_http_503",
+      "serverEpochMs": 1798629437321.1816,
+      "serverMonotonicNs": 29850248804000
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629437349.2703,
+      "serverMonotonicNs": 29850276891300,
+      "method": "GET",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279",
+      "status": 200,
+      "ms": 16.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629437373.382,
+      "serverMonotonicNs": 29850301052700,
+      "method": "POST",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279/coveragestores",
+      "status": 201,
+      "ms": 15.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629437410.658,
+      "serverMonotonicNs": 29850338728200,
+      "method": "POST",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279/coveragestores/image_map_9_cf7cde9878f84e258bad5c254601fdec/coverages",
+      "status": 201,
+      "ms": 47.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "merged",
+      "serverEpochMs": 1798629439438.3303,
+      "serverMonotonicNs": 29852366584700,
+      "sha256": "921392564ca51a2bb1b25c04c818c985d82f90075c19c2d94bd1d2613c34c29b"
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629439482.9194,
+      "serverMonotonicNs": 29852410851000,
+      "method": "GET",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279",
+      "status": 200,
+      "ms": 16.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "injected_http_503",
+      "serverEpochMs": 1798629440118.718,
+      "serverMonotonicNs": 29853046781500
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629440151.2964,
+      "serverMonotonicNs": 29853079722700,
+      "method": "GET",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279",
+      "status": 200,
+      "ms": 15.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "injected_http_503",
+      "serverEpochMs": 1798629440152.2966,
+      "serverMonotonicNs": 29853080187500
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629440193.645,
+      "serverMonotonicNs": 29853121679200,
+      "method": "DELETE",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279/coveragestores/image_map_10_dd9151779ed145e3a94d04ba823da432?recurse=true",
+      "status": 404,
+      "ms": 15.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "worker",
+      "serverEpochMs": 1798629461736.568,
+      "serverMonotonicNs": 29874664781200,
+      "code": 0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "merged",
+      "serverEpochMs": 1798629462620.787,
+      "serverMonotonicNs": 29875548542400,
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b"
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629462666.0696,
+      "serverMonotonicNs": 29875593978800,
+      "method": "GET",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279",
+      "status": 200,
+      "ms": 16.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629462689.5925,
+      "serverMonotonicNs": 29875617268100,
+      "method": "POST",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279/coveragestores",
+      "status": 201,
+      "ms": 31.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629462723.894,
+      "serverMonotonicNs": 29875651548600,
+      "method": "POST",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279/coveragestores/image_map_11_3470a2ac427943248884b09cd920c283/coverages",
+      "status": 201,
+      "ms": 32.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "merged",
+      "serverEpochMs": 1798629463436.8254,
+      "serverMonotonicNs": 29876364308200,
+      "sha256": "dc66633f1d261295593333c4e4305e9bd679b15ac958cc3433f92cf589ac609e"
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629463629.0076,
+      "serverMonotonicNs": 29876556836200,
+      "method": "DELETE",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279/coveragestores/image_map_11_3470a2ac427943248884b09cd920c283?recurse=true",
+      "status": 200,
+      "ms": 47.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629463658.932,
+      "serverMonotonicNs": 29876587032400,
+      "method": "GET",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279",
+      "status": 200,
+      "ms": 31.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629463690.64,
+      "serverMonotonicNs": 29876618976900,
+      "method": "POST",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279/coveragestores",
+      "status": 201,
+      "ms": 31.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629463723.9187,
+      "serverMonotonicNs": 29876652096300,
+      "method": "POST",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279/coveragestores/image_map_11_b2f73ad6602743f0b63a1421a68ba155/coverages",
+      "status": 201,
+      "ms": 32.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "merged",
+      "serverEpochMs": 1798629464210.5378,
+      "serverMonotonicNs": 29877138736500,
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b"
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629464256.2678,
+      "serverMonotonicNs": 29877183934700,
+      "method": "GET",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279",
+      "status": 200,
+      "ms": 16.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629464277.281,
+      "serverMonotonicNs": 29877205481300,
+      "method": "POST",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279/coveragestores",
+      "status": 201,
+      "ms": 15.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629464322.0134,
+      "serverMonotonicNs": 29877249639400,
+      "method": "POST",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279/coveragestores/image_map_12_447d394859e6416f945e43fc486629d4/coverages",
+      "status": 201,
+      "ms": 47.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629465006.0,
+      "serverMonotonicNs": 29877933525900,
+      "method": "DELETE",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279/coveragestores/image_map_12_447d394859e6416f945e43fc486629d4?recurse=true",
+      "status": 200,
+      "ms": 16.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "merged",
+      "serverEpochMs": 1798629466840.6272,
+      "serverMonotonicNs": 29879768141900,
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b"
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629466884.146,
+      "serverMonotonicNs": 29879812284400,
+      "method": "GET",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279",
+      "status": 200,
+      "ms": 16.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629466907.2507,
+      "serverMonotonicNs": 29879835164400,
+      "method": "POST",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279/coveragestores",
+      "status": 201,
+      "ms": 31.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629466941.9895,
+      "serverMonotonicNs": 29879870231400,
+      "method": "POST",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279/coveragestores/image_map_13_c3102ae1eab64d5295001aa758a08903/coverages",
+      "status": 201,
+      "ms": 31.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "merged",
+      "serverEpochMs": 1798629469625.0466,
+      "serverMonotonicNs": 29882552738800,
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b"
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629469666.216,
+      "serverMonotonicNs": 29882594220300,
+      "method": "GET",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279",
+      "status": 200,
+      "ms": 16.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629469688.8628,
+      "serverMonotonicNs": 29882616599100,
+      "method": "POST",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279/coveragestores",
+      "status": 201,
+      "ms": 31.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "lost_reply",
+      "serverEpochMs": 1798629469688.8628,
+      "serverMonotonicNs": 29882616832400,
+      "path": "coveragestores"
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629469715.9824,
+      "serverMonotonicNs": 29882644040500,
+      "method": "GET",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279",
+      "status": 200,
+      "ms": 16.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629469734.342,
+      "serverMonotonicNs": 29882661893000,
+      "method": "POST",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279/coveragestores",
+      "status": 500,
+      "ms": 31.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629469754.9172,
+      "serverMonotonicNs": 29882682563100,
+      "method": "GET",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279/coveragestores/image_map_14_a10c1039e6994a269350150a7d33658e.xml",
+      "status": 200,
+      "ms": 16.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629469787.009,
+      "serverMonotonicNs": 29882714768200,
+      "method": "POST",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279/coveragestores/image_map_14_a10c1039e6994a269350150a7d33658e/coverages",
+      "status": 201,
+      "ms": 31.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "merged",
+      "serverEpochMs": 1798629471188.9253,
+      "serverMonotonicNs": 29884116560200,
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b"
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629471235.6096,
+      "serverMonotonicNs": 29884163371300,
+      "method": "GET",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279",
+      "status": 200,
+      "ms": 31.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629471259.782,
+      "serverMonotonicNs": 29884188062800,
+      "method": "POST",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279/coveragestores",
+      "status": 201,
+      "ms": 16.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629471295.3381,
+      "serverMonotonicNs": 29884223654600,
+      "method": "POST",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279/coveragestores/image_map_15_1fe15d43fa3a4ca1860a968439c5e2f3/coverages",
+      "status": 201,
+      "ms": 31.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "lost_reply",
+      "serverEpochMs": 1798629471296.338,
+      "serverMonotonicNs": 29884224017400,
+      "path": "coverages"
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629471332.176,
+      "serverMonotonicNs": 29884260009000,
+      "method": "GET",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279",
+      "status": 200,
+      "ms": 31.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629471352.7441,
+      "serverMonotonicNs": 29884280309700,
+      "method": "POST",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279/coveragestores",
+      "status": 500,
+      "ms": 16.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629471370.8865,
+      "serverMonotonicNs": 29884298612600,
+      "method": "GET",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279/coveragestores/image_map_15_1fe15d43fa3a4ca1860a968439c5e2f3.xml",
+      "status": 200,
+      "ms": 15.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629471390.9128,
+      "serverMonotonicNs": 29884319128500,
+      "method": "POST",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279/coveragestores/image_map_15_1fe15d43fa3a4ca1860a968439c5e2f3/coverages",
+      "status": 500,
+      "ms": 31.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629471413.114,
+      "serverMonotonicNs": 29884340736500,
+      "method": "GET",
+      "path": "workspaces/b9_17b0e1b0b1324fa399901ad095b23279/coveragestores/image_map_15_1fe15d43fa3a4ca1860a968439c5e2f3/coverages/image_map_15_1fe15d43fa3a4ca1860a968439c5e2f3.xml",
+      "status": 200,
+      "ms": 16.0
+    },
+    {
+      "runId": "17b0e1b0b1324fa399901ad095b23279",
+      "event": "geo",
+      "serverEpochMs": 1798629471432.6465,
+      "serverMonotonicNs": 29884360795200,
+      "method": "GET",
+      "path": "layers/b9_17b0e1b0b1324fa399901ad095b23279:image_map_15_1fe15d43fa3a4ca1860a968439c5e2f3.xml",
+      "status": 200,
+      "ms": 16.0
+    }
+  ],
+  "http": [
+    {
+      "tab": "A",
+      "method": "POST",
+      "path": "/api/images",
+      "sentAt": 1798629350860,
+      "status": 200,
+      "responseAt": 1798629360671
+    },
+    {
+      "tab": "queue",
+      "method": "POST",
+      "path": "/api/images",
+      "sentAt": 1798629356056,
+      "status": 200,
+      "responseAt": 1798629360733
+    },
+    {
+      "tab": "identify",
+      "method": "POST",
+      "path": "/api/identification-results",
+      "sentAt": 1798629392330,
+      "status": 202,
+      "responseAt": 1798629392373
+    },
+    {
+      "tab": "identify",
+      "method": "GET",
+      "path": "/api/images/7/map",
+      "sentAt": 1798629408512,
+      "status": 200,
+      "responseAt": 1798629408610
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/7/map",
+      "sentAt": 1798629408634,
+      "status": 200,
+      "responseAt": 1798629408787
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/7/map",
+      "sentAt": 1798629408634,
+      "status": 200,
+      "responseAt": 1798629408773
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/7/map",
+      "sentAt": 1798629408634,
+      "status": 200,
+      "responseAt": 1798629408784
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/7/map",
+      "sentAt": 1798629408634,
+      "status": 200,
+      "responseAt": 1798629408758
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/7/map",
+      "sentAt": 1798629408634,
+      "status": 200,
+      "responseAt": 1798629408771
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/7/map",
+      "sentAt": 1798629408634,
+      "status": 200,
+      "responseAt": 1798629408742
+    },
+    {
+      "tab": "compare",
+      "method": "GET",
+      "path": "/api/images/7/map",
+      "sentAt": 1798629411631,
+      "status": 200,
+      "responseAt": 1798629411657
+    },
+    {
+      "tab": "compare",
+      "method": "GET",
+      "path": "/api/images/7/map",
+      "sentAt": 1798629411637,
+      "status": 200,
+      "responseAt": 1798629411670
+    },
+    {
+      "tab": "A",
+      "method": "PUT",
+      "path": "/api/images/1",
+      "sentAt": 1798629420671,
+      "status": 200,
+      "responseAt": 1798629420732
+    },
+    {
+      "tab": "identify",
+      "method": "GET",
+      "path": "/api/images/7/map",
+      "sentAt": 1798629421408,
+      "status": 200,
+      "responseAt": 1798629421459
+    },
+    {
+      "tab": "identify",
+      "method": "POST",
+      "path": "/api/identification-results",
+      "sentAt": 1798629422283,
+      "status": 202,
+      "responseAt": 1798629422330
+    },
+    {
+      "tab": "identify",
+      "method": "GET",
+      "path": "/api/images/1/map",
+      "sentAt": 1798629422803,
+      "status": 200,
+      "responseAt": 1798629422942
+    },
+    {
+      "tab": "A",
+      "method": "POST",
+      "path": "/api/images",
+      "sentAt": 1798629437246,
+      "status": 200,
+      "responseAt": 1798629437296
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/9/map",
+      "sentAt": 1798629437683,
+      "status": 200,
+      "responseAt": 1798629437708
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/9/map",
+      "sentAt": 1798629438000,
+      "status": 200,
+      "responseAt": 1798629438029
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/9/map",
+      "sentAt": 1798629438011,
+      "status": 200,
+      "responseAt": 1798629438071
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/9/map",
+      "sentAt": 1798629438016,
+      "status": 200,
+      "responseAt": 1798629438058
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/9/map",
+      "sentAt": 1798629438031,
+      "status": 200,
+      "responseAt": 1798629438062
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/9/map",
+      "sentAt": 1798629438036,
+      "status": 200,
+      "responseAt": 1798629438075
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/9/map",
+      "sentAt": 1798629438066,
+      "status": 200,
+      "responseAt": 1798629438096
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/9/map",
+      "sentAt": 1798629438316,
+      "status": 200,
+      "responseAt": 1798629438338
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/9/map",
+      "sentAt": 1798629438576,
+      "status": 200,
+      "responseAt": 1798629438599
+    },
+    {
+      "tab": "A",
+      "method": "POST",
+      "path": "/api/images",
+      "sentAt": 1798629439411,
+      "status": 200,
+      "responseAt": 1798629439462
+    },
+    {
+      "tab": "after-failure",
+      "method": "POST",
+      "path": "/api/identification-results",
+      "sentAt": 1798629447698,
+      "status": 202,
+      "responseAt": 1798629447788
+    },
+    {
+      "tab": "A",
+      "method": "POST",
+      "path": "/api/images",
+      "sentAt": 1798629462592,
+      "status": 200,
+      "responseAt": 1798629462646
+    },
+    {
+      "tab": "A",
+      "method": "PUT",
+      "path": "/api/images/11",
+      "sentAt": 1798629463406,
+      "status": 200,
+      "responseAt": 1798629463464
+    },
+    {
+      "tab": "A",
+      "method": "POST",
+      "path": "/api/images",
+      "sentAt": 1798629464183,
+      "status": 200,
+      "responseAt": 1798629464236
+    },
+    {
+      "tab": "A",
+      "method": "POST",
+      "path": "/api/images",
+      "sentAt": 1798629465492,
+      "status": 422,
+      "responseAt": 1798629465515
+    },
+    {
+      "tab": "A",
+      "method": "POST",
+      "path": "/api/images",
+      "sentAt": 1798629466818,
+      "status": 200,
+      "responseAt": 1798629466865
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/13/map",
+      "sentAt": 1798629467236,
+      "status": 200,
+      "responseAt": 1798629467260
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/13/map",
+      "sentAt": 1798629467555,
+      "status": 200,
+      "responseAt": 1798629467582
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/13/map",
+      "sentAt": 1798629467565,
+      "status": 200,
+      "responseAt": 1798629467604
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/13/map",
+      "sentAt": 1798629467570,
+      "status": 200,
+      "responseAt": 1798629467602
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/13/map",
+      "sentAt": 1798629467585,
+      "status": 200,
+      "responseAt": 1798629467611
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/13/map",
+      "sentAt": 1798629467590,
+      "status": 200,
+      "responseAt": 1798629467629
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/13/map",
+      "sentAt": 1798629467605,
+      "status": 200,
+      "responseAt": 1798629467633
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/13/map",
+      "sentAt": 1798629467870,
+      "status": 200,
+      "responseAt": 1798629467889
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/13/map",
+      "sentAt": 1798629468135,
+      "status": 200,
+      "responseAt": 1798629468155
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/13/map",
+      "sentAt": 1798629468287
+    },
+    {
+      "tab": "A",
+      "method": "POST",
+      "path": "/api/images",
+      "sentAt": 1798629469598,
+      "status": 200,
+      "responseAt": 1798629469647
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/14/map",
+      "sentAt": 1798629470070,
+      "status": 200,
+      "responseAt": 1798629470090
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/14/map",
+      "sentAt": 1798629470395,
+      "status": 200,
+      "responseAt": 1798629470418
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/14/map",
+      "sentAt": 1798629470405
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/14/map",
+      "sentAt": 1798629470410,
+      "status": 200,
+      "responseAt": 1798629470436
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/14/map",
+      "sentAt": 1798629470420
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/14/map",
+      "sentAt": 1798629470426
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/14/map",
+      "sentAt": 1798629470435
+    },
+    {
+      "tab": "A",
+      "method": "POST",
+      "path": "/api/images",
+      "sentAt": 1798629471161,
+      "status": 200,
+      "responseAt": 1798629471212
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/15/map",
+      "sentAt": 1798629471551,
+      "status": 200,
+      "responseAt": 1798629471572
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/15/map",
+      "sentAt": 1798629471876,
+      "status": 200,
+      "responseAt": 1798629471901
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/15/map",
+      "sentAt": 1798629471885
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/15/map",
+      "sentAt": 1798629471890
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/15/map",
+      "sentAt": 1798629471901
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/15/map",
+      "sentAt": 1798629471907
+    },
+    {
+      "tab": "A",
+      "method": "GET",
+      "path": "/api/images/15/map",
+      "sentAt": 1798629471916
+    }
+  ]
+}

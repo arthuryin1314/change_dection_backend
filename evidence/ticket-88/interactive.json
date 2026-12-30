@@ -1,0 +1,872 @@
+{
+  "mode": "small",
+  "runId": "e73455df6f194310af1ae14e1ea758c5",
+  "cases": {
+    "performance": {
+      "idle": {
+        "historyPage": [
+          229.9,
+          42.1,
+          37.2,
+          36.7,
+          37.7,
+          32.8,
+          41.3,
+          44.2,
+          32.7,
+          31.8,
+          32.9,
+          28.4,
+          32.9,
+          28.1,
+          31.8,
+          28.1,
+          28.1,
+          32.8,
+          28.3,
+          28.2
+        ],
+        "taskPage": [
+          61.3,
+          38,
+          33.1,
+          38.1,
+          128.1,
+          28.1,
+          47.2,
+          33,
+          32.8,
+          32.8,
+          27.8,
+          28.2,
+          33.4,
+          28.3,
+          33,
+          28.4,
+          28.3,
+          33.3,
+          142.9,
+          32.6
+        ],
+        "historyPageP95": 44.2,
+        "taskPageP95": 128.1
+      },
+      "saving": {
+        "historyPage": [
+          32.4,
+          32.6,
+          32.2,
+          32.7,
+          47.9,
+          27.9,
+          27.1,
+          28,
+          28,
+          28.1,
+          37.8,
+          32.3,
+          28.1,
+          28.4,
+          27.9,
+          28,
+          27.9,
+          32.9,
+          37.7,
+          27.9
+        ],
+        "taskPage": [
+          32.4,
+          32.2,
+          58.1,
+          28.2,
+          28.4,
+          28.4,
+          32.9,
+          32.8,
+          28.2,
+          33.2,
+          113.5,
+          27.9,
+          28.2,
+          28.4,
+          28.1,
+          28.1,
+          28.5,
+          28.3,
+          32.3,
+          28
+        ],
+        "historyPageP95": 37.8,
+        "taskPageP95": 58.1
+      },
+      "saveQueue": {
+        "historyPage": [
+          32.1,
+          28.3,
+          36.8,
+          28.3,
+          32.7,
+          27.5,
+          28.2,
+          28.4,
+          27.5,
+          31.7,
+          32.8,
+          28,
+          28,
+          27.8,
+          32,
+          33,
+          28.1,
+          32.7,
+          27.8,
+          27.4
+        ],
+        "taskPage": [
+          28.2,
+          27.6,
+          27.9,
+          34,
+          32.3,
+          28,
+          27.7,
+          128.4,
+          28,
+          26.9,
+          27.7,
+          28.8,
+          28,
+          28,
+          27.3,
+          28.1,
+          27.9,
+          28.4,
+          28.5,
+          32.9
+        ],
+        "historyPageP95": 33,
+        "taskPageP95": 34
+      },
+      "mapQueue": {
+        "historyPage": [
+          32.4,
+          33,
+          33,
+          33,
+          32.4,
+          32.1,
+          32.6,
+          28,
+          28,
+          28.2,
+          28.3,
+          28.4,
+          27.7,
+          32.9,
+          28.3,
+          28,
+          28.5,
+          28.1,
+          32.8,
+          28.2
+        ],
+        "taskPage": [
+          31.8,
+          27.8,
+          27.6,
+          138.1,
+          28.1,
+          28.5,
+          28.2,
+          32.7,
+          28.4,
+          28.1,
+          28.4,
+          28.2,
+          27.9,
+          28.2,
+          28.7,
+          28.4,
+          113.1,
+          32.9,
+          28.5,
+          28.2
+        ],
+        "historyPageP95": 33,
+        "taskPageP95": 113.1
+      },
+      "publishing": {
+        "historyPage": [
+          32.5,
+          31.8,
+          32.8,
+          32.2,
+          32.8,
+          37.3,
+          28.4,
+          32,
+          33,
+          28,
+          32.5,
+          27.9,
+          43.2,
+          28.3,
+          46.2,
+          32.4,
+          27.9,
+          28,
+          28.2,
+          32.4
+        ],
+        "taskPage": [
+          28.4,
+          32.9,
+          37.8,
+          37.8,
+          28.2,
+          28,
+          32.4,
+          33.2,
+          142.9,
+          28,
+          28,
+          27.8,
+          27.6,
+          28.5,
+          31.1,
+          28.1,
+          33.4,
+          28.3,
+          28.1,
+          36.6
+        ],
+        "historyPageP95": 43.2,
+        "taskPageP95": 37.8
+      }
+    },
+    "saveQueue": {
+      "waitingLocks": 1,
+      "reserved": {
+        "disk": 2
+      },
+      "jobs": [
+        {
+          "id": "6d5dac13-db98-489f-93ec-e67291623f10",
+          "user_id": 2,
+          "image_id": 5,
+          "content_version": "d82a0a6db67d47f4b4c8bb260b31e9f6",
+          "status": "ready",
+          "attempts": 1,
+          "error": null,
+          "sidecars": null
+        },
+        {
+          "id": "0a5f51fd-4df4-4df9-9007-558f45756399",
+          "user_id": 2,
+          "image_id": 6,
+          "content_version": "4c37178bcff94024859a082dc9abe4f7",
+          "status": "ready",
+          "attempts": 1,
+          "error": null,
+          "sidecars": null
+        }
+      ],
+      "resources": [
+        "disk"
+      ],
+      "requests": 2,
+      "connections": 2,
+      "stagingFiles": 2
+    },
+    "B9 阻塞发布": {
+      "clicked": 1798628249843,
+      "saved": 1798628255891,
+      "id": 7,
+      "map_status": "pending",
+      "content_version": "15ea5968dfb042ea954086b85709c7a4",
+      "layer_name": null,
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b",
+      "receipt": "saved",
+      "final": "ready",
+      "layer": "image_map_7_1bc73e83e74c492a83fc0ac3f6c59e83",
+      "error": null
+    },
+    "queued": {
+      "clicked": 1798628253036,
+      "saved": 1798628255959,
+      "id": 8,
+      "map_status": "pending",
+      "content_version": "affe1fdb320d4a12b58bfaeacd95bb28",
+      "layer_name": null,
+      "sha256": "921392564ca51a2bb1b25c04c818c985d82f90075c19c2d94bd1d2613c34c29b",
+      "receipt": "saved",
+      "final": "ready",
+      "layer": "image_map_8_8ff688f098e446ce89e4d83d7d9a3f38",
+      "error": null
+    },
+    "mapQueue": {
+      "waitingLocks": 0,
+      "reserved": {
+        "map": 2
+      },
+      "jobs": [
+        {
+          "id": "6d5dac13-db98-489f-93ec-e67291623f10",
+          "user_id": 2,
+          "image_id": 5,
+          "content_version": "d82a0a6db67d47f4b4c8bb260b31e9f6",
+          "status": "ready",
+          "attempts": 1,
+          "error": null,
+          "sidecars": null
+        },
+        {
+          "id": "0a5f51fd-4df4-4df9-9007-558f45756399",
+          "user_id": 2,
+          "image_id": 6,
+          "content_version": "4c37178bcff94024859a082dc9abe4f7",
+          "status": "ready",
+          "attempts": 1,
+          "error": null,
+          "sidecars": null
+        },
+        {
+          "id": "1bc73e83-e74c-492a-83fc-0ac3f6c59e83",
+          "user_id": 1,
+          "image_id": 7,
+          "content_version": "15ea5968dfb042ea954086b85709c7a4",
+          "status": "publishing",
+          "attempts": 1,
+          "error": null,
+          "sidecars": null
+        },
+        {
+          "id": "8ff688f0-98e4-46ce-89e4-d83d7d9a3f38",
+          "user_id": 1,
+          "image_id": 8,
+          "content_version": "affe1fdb320d4a12b58bfaeacd95bb28",
+          "status": "pending",
+          "attempts": 0,
+          "error": null,
+          "sidecars": null
+        }
+      ],
+      "resources": [
+        "map"
+      ],
+      "requests": 0,
+      "connections": 0,
+      "stagingFiles": 0
+    },
+    "B9 单独发布": {
+      "clicked": 1798628259850,
+      "saved": 1798628263103,
+      "id": 9,
+      "map_status": "pending",
+      "content_version": "3298287327084500968e3c30ef7c2c0d",
+      "layer_name": null,
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b",
+      "receipt": "saved",
+      "final": "ready",
+      "layer": "image_map_9_954505b68a854a99ba94a147384a2cd6",
+      "error": null
+    },
+    "publishing": {
+      "waitingLocks": 0,
+      "reserved": {
+        "map": 1
+      },
+      "jobs": [
+        {
+          "id": "6d5dac13-db98-489f-93ec-e67291623f10",
+          "user_id": 2,
+          "image_id": 5,
+          "content_version": "d82a0a6db67d47f4b4c8bb260b31e9f6",
+          "status": "ready",
+          "attempts": 1,
+          "error": null,
+          "sidecars": null
+        },
+        {
+          "id": "0a5f51fd-4df4-4df9-9007-558f45756399",
+          "user_id": 2,
+          "image_id": 6,
+          "content_version": "4c37178bcff94024859a082dc9abe4f7",
+          "status": "ready",
+          "attempts": 1,
+          "error": null,
+          "sidecars": null
+        },
+        {
+          "id": "1bc73e83-e74c-492a-83fc-0ac3f6c59e83",
+          "user_id": 1,
+          "image_id": 7,
+          "content_version": "15ea5968dfb042ea954086b85709c7a4",
+          "status": "ready",
+          "attempts": 1,
+          "error": null,
+          "sidecars": null
+        },
+        {
+          "id": "8ff688f0-98e4-46ce-89e4-d83d7d9a3f38",
+          "user_id": 1,
+          "image_id": 8,
+          "content_version": "affe1fdb320d4a12b58bfaeacd95bb28",
+          "status": "ready",
+          "attempts": 1,
+          "error": null,
+          "sidecars": null
+        },
+        {
+          "id": "954505b6-8a85-4a99-ba94-a147384a2cd6",
+          "user_id": 1,
+          "image_id": 9,
+          "content_version": "3298287327084500968e3c30ef7c2c0d",
+          "status": "publishing",
+          "attempts": 1,
+          "error": null,
+          "sidecars": null
+        }
+      ],
+      "resources": [
+        "map"
+      ],
+      "requests": 0,
+      "connections": 0,
+      "stagingFiles": 0
+    },
+    "other": {
+      "historyJob": {
+        "id": "4a766cd8ebf648bb953ec3300676ec16",
+        "submitted": 1798628227464,
+        "status": 202,
+        "finished": 1798628244062,
+        "state": "SUCCEEDED"
+      },
+      "queuedJob": {
+        "id": "eded955826cd4196ae53de34f2091a0a",
+        "submitted": 1798628246424,
+        "status": 202,
+        "finished": 1798628282492,
+        "state": "SUCCEEDED"
+      }
+    },
+    "db": {
+      "waitingLocks": 0,
+      "reserved": {},
+      "jobs": [
+        {
+          "id": "6d5dac13-db98-489f-93ec-e67291623f10",
+          "user_id": 2,
+          "image_id": 5,
+          "content_version": "d82a0a6db67d47f4b4c8bb260b31e9f6",
+          "status": "ready",
+          "attempts": 1,
+          "error": null,
+          "sidecars": null
+        },
+        {
+          "id": "0a5f51fd-4df4-4df9-9007-558f45756399",
+          "user_id": 2,
+          "image_id": 6,
+          "content_version": "4c37178bcff94024859a082dc9abe4f7",
+          "status": "ready",
+          "attempts": 1,
+          "error": null,
+          "sidecars": null
+        },
+        {
+          "id": "1bc73e83-e74c-492a-83fc-0ac3f6c59e83",
+          "user_id": 1,
+          "image_id": 7,
+          "content_version": "15ea5968dfb042ea954086b85709c7a4",
+          "status": "ready",
+          "attempts": 1,
+          "error": null,
+          "sidecars": null
+        },
+        {
+          "id": "8ff688f0-98e4-46ce-89e4-d83d7d9a3f38",
+          "user_id": 1,
+          "image_id": 8,
+          "content_version": "affe1fdb320d4a12b58bfaeacd95bb28",
+          "status": "ready",
+          "attempts": 1,
+          "error": null,
+          "sidecars": null
+        },
+        {
+          "id": "954505b6-8a85-4a99-ba94-a147384a2cd6",
+          "user_id": 1,
+          "image_id": 9,
+          "content_version": "3298287327084500968e3c30ef7c2c0d",
+          "status": "ready",
+          "attempts": 1,
+          "error": null,
+          "sidecars": null
+        }
+      ],
+      "resources": [],
+      "requests": 0,
+      "connections": 0,
+      "stagingFiles": 0
+    }
+  },
+  "browserErrors": [],
+  "actualAuthentication": true,
+  "actualMapService": true,
+  "chromeVersion": "159.0.8154.113",
+  "frontendIndexSha256": "63a23f50b78aa06d5cc6baf2e9d37433971d027083dfaf80ecddcf41a4ad0a43",
+  "stores": [
+    "image_map_5_6d5dac13db98489f93ece67291623f10",
+    "image_map_6_0a5f51fd4df44df99007558f45756399",
+    "image_map_7_1bc73e83e74c492a83fc0ac3f6c59e83",
+    "image_map_8_8ff688f098e446ce89e4d83d7d9a3f38",
+    "image_map_9_954505b68a854a99ba94a147384a2cd6"
+  ],
+  "layers": [
+    "image_map_5_6d5dac13db98489f93ece67291623f10",
+    "image_map_6_0a5f51fd4df44df99007558f45756399",
+    "image_map_7_1bc73e83e74c492a83fc0ac3f6c59e83",
+    "image_map_8_8ff688f098e446ce89e4d83d7d9a3f38",
+    "image_map_9_954505b68a854a99ba94a147384a2cd6"
+  ],
+  "files": [
+    {
+      "file": "113519ebddc9468e981783864181aeb7_race.tif",
+      "sha256": "921392564ca51a2bb1b25c04c818c985d82f90075c19c2d94bd1d2613c34c29b"
+    },
+    {
+      "file": "20eff481eb9d4dc8b5e14b61945d755c_acceptance.tif",
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b"
+    },
+    {
+      "file": "6e398fc1247c4792817a24c05e4abec3_acceptance.tif",
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b"
+    },
+    {
+      "file": "8f12fea25daf4735b94e90aca533f2ec_race.tif",
+      "sha256": "921392564ca51a2bb1b25c04c818c985d82f90075c19c2d94bd1d2613c34c29b"
+    },
+    {
+      "file": "a0b95129f2bd4fefb01f8ed0bef9c6e3_acceptance.tif",
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b"
+    }
+  ],
+  "p95_delta_max_ms": {
+    "idle": {
+      "historyPage": [
+        44.2,
+        0.0,
+        229.9
+      ],
+      "taskPage": [
+        128.1,
+        0.0,
+        142.9
+      ]
+    },
+    "saving": {
+      "historyPage": [
+        37.8,
+        -6.4,
+        47.9
+      ],
+      "taskPage": [
+        58.1,
+        -70.0,
+        113.5
+      ]
+    },
+    "saveQueue": {
+      "historyPage": [
+        33,
+        -11.2,
+        36.8
+      ],
+      "taskPage": [
+        34,
+        -94.1,
+        128.4
+      ]
+    },
+    "mapQueue": {
+      "historyPage": [
+        33,
+        -11.2,
+        33
+      ],
+      "taskPage": [
+        113.1,
+        -15.0,
+        138.1
+      ]
+    },
+    "publishing": {
+      "historyPage": [
+        43.2,
+        -1.0,
+        46.2
+      ],
+      "taskPage": [
+        37.8,
+        -90.3,
+        142.9
+      ]
+    }
+  },
+  "frontend": "c79cbfd",
+  "backend": "aff5cdd7",
+  "cleanup": {
+    "databaseAssetsCredentialsRemoved": true,
+    "geoDataRemoved": true,
+    "samplesRemoved": true,
+    "portsFree": true
+  },
+  "events": [
+    {
+      "runId": "e73455df6f194310af1ae14e1ea758c5",
+      "event": "formal_model",
+      "serverEpochMs": 1798628222354.7952,
+      "serverMonotonicNs": 28635283118600,
+      "zip": "deeplab-xception-1.0.0.zip",
+      "sha256": "f62a0bc51c2226311ee8135b7dcd11b1d3c36a4cc511a6d0b5e19fb0a93f9825",
+      "image": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7"
+    },
+    {
+      "runId": "e73455df6f194310af1ae14e1ea758c5",
+      "event": "merged",
+      "serverEpochMs": 1798628224972.851,
+      "serverMonotonicNs": 28637901154300,
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b"
+    },
+    {
+      "runId": "e73455df6f194310af1ae14e1ea758c5",
+      "event": "geo",
+      "serverEpochMs": 1798628225046.2024,
+      "serverMonotonicNs": 28637974372100,
+      "method": "GET",
+      "path": "workspaces/b9_e73455df6f194310af1ae14e1ea758c5",
+      "status": 404,
+      "ms": 47.0
+    },
+    {
+      "runId": "e73455df6f194310af1ae14e1ea758c5",
+      "event": "geo",
+      "serverEpochMs": 1798628225103.7727,
+      "serverMonotonicNs": 28638031818700,
+      "method": "POST",
+      "path": "workspaces",
+      "status": 201,
+      "ms": 47.0
+    },
+    {
+      "runId": "e73455df6f194310af1ae14e1ea758c5",
+      "event": "geo",
+      "serverEpochMs": 1798628225146.3037,
+      "serverMonotonicNs": 28638074730200,
+      "method": "POST",
+      "path": "workspaces/b9_e73455df6f194310af1ae14e1ea758c5/coveragestores",
+      "status": 201,
+      "ms": 46.0
+    },
+    {
+      "runId": "e73455df6f194310af1ae14e1ea758c5",
+      "event": "geo",
+      "serverEpochMs": 1798628225602.9192,
+      "serverMonotonicNs": 28638531167600,
+      "method": "POST",
+      "path": "workspaces/b9_e73455df6f194310af1ae14e1ea758c5/coveragestores/image_map_5_6d5dac13db98489f93ece67291623f10/coverages",
+      "status": 201,
+      "ms": 454.0
+    },
+    {
+      "runId": "e73455df6f194310af1ae14e1ea758c5",
+      "event": "worker",
+      "serverEpochMs": 1798628243118.8518,
+      "serverMonotonicNs": 28656046597000,
+      "code": 0
+    },
+    {
+      "runId": "e73455df6f194310af1ae14e1ea758c5",
+      "event": "merged",
+      "serverEpochMs": 1798628244716.2434,
+      "serverMonotonicNs": 28657644068100,
+      "sha256": "921392564ca51a2bb1b25c04c818c985d82f90075c19c2d94bd1d2613c34c29b"
+    },
+    {
+      "runId": "e73455df6f194310af1ae14e1ea758c5",
+      "event": "geo",
+      "serverEpochMs": 1798628244777.4067,
+      "serverMonotonicNs": 28657705064500,
+      "method": "GET",
+      "path": "workspaces/b9_e73455df6f194310af1ae14e1ea758c5",
+      "status": 200,
+      "ms": 31.0
+    },
+    {
+      "runId": "e73455df6f194310af1ae14e1ea758c5",
+      "event": "geo",
+      "serverEpochMs": 1798628244811.7937,
+      "serverMonotonicNs": 28657740056800,
+      "method": "POST",
+      "path": "workspaces/b9_e73455df6f194310af1ae14e1ea758c5/coveragestores",
+      "status": 201,
+      "ms": 47.0
+    },
+    {
+      "runId": "e73455df6f194310af1ae14e1ea758c5",
+      "event": "geo",
+      "serverEpochMs": 1798628244862.6816,
+      "serverMonotonicNs": 28657790430700,
+      "method": "POST",
+      "path": "workspaces/b9_e73455df6f194310af1ae14e1ea758c5/coveragestores/image_map_6_0a5f51fd4df44df99007558f45756399/coverages",
+      "status": 201,
+      "ms": 47.0
+    },
+    {
+      "runId": "e73455df6f194310af1ae14e1ea758c5",
+      "event": "merged",
+      "serverEpochMs": 1798628255862.8577,
+      "serverMonotonicNs": 28668790893400,
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b"
+    },
+    {
+      "runId": "e73455df6f194310af1ae14e1ea758c5",
+      "event": "merged",
+      "serverEpochMs": 1798628255919.6775,
+      "serverMonotonicNs": 28668847341200,
+      "sha256": "921392564ca51a2bb1b25c04c818c985d82f90075c19c2d94bd1d2613c34c29b"
+    },
+    {
+      "runId": "e73455df6f194310af1ae14e1ea758c5",
+      "event": "geo",
+      "serverEpochMs": 1798628255936.969,
+      "serverMonotonicNs": 28668864590600,
+      "method": "GET",
+      "path": "workspaces/b9_e73455df6f194310af1ae14e1ea758c5",
+      "status": 200,
+      "ms": 47.0
+    },
+    {
+      "runId": "e73455df6f194310af1ae14e1ea758c5",
+      "event": "geo",
+      "serverEpochMs": 1798628258483.147,
+      "serverMonotonicNs": 28671410733600,
+      "method": "POST",
+      "path": "workspaces/b9_e73455df6f194310af1ae14e1ea758c5/coveragestores",
+      "status": 201,
+      "ms": 16.0
+    },
+    {
+      "runId": "e73455df6f194310af1ae14e1ea758c5",
+      "event": "geo",
+      "serverEpochMs": 1798628258519.658,
+      "serverMonotonicNs": 28671447361900,
+      "method": "POST",
+      "path": "workspaces/b9_e73455df6f194310af1ae14e1ea758c5/coveragestores/image_map_7_1bc73e83e74c492a83fc0ac3f6c59e83/coverages",
+      "status": 201,
+      "ms": 46.0
+    },
+    {
+      "runId": "e73455df6f194310af1ae14e1ea758c5",
+      "event": "geo",
+      "serverEpochMs": 1798628258563.868,
+      "serverMonotonicNs": 28671492048700,
+      "method": "GET",
+      "path": "workspaces/b9_e73455df6f194310af1ae14e1ea758c5",
+      "status": 200,
+      "ms": 31.0
+    },
+    {
+      "runId": "e73455df6f194310af1ae14e1ea758c5",
+      "event": "geo",
+      "serverEpochMs": 1798628258586.6326,
+      "serverMonotonicNs": 28671514556300,
+      "method": "POST",
+      "path": "workspaces/b9_e73455df6f194310af1ae14e1ea758c5/coveragestores",
+      "status": 201,
+      "ms": 16.0
+    },
+    {
+      "runId": "e73455df6f194310af1ae14e1ea758c5",
+      "event": "geo",
+      "serverEpochMs": 1798628258623.594,
+      "serverMonotonicNs": 28671551500200,
+      "method": "POST",
+      "path": "workspaces/b9_e73455df6f194310af1ae14e1ea758c5/coveragestores/image_map_8_8ff688f098e446ce89e4d83d7d9a3f38/coverages",
+      "status": 201,
+      "ms": 31.0
+    },
+    {
+      "runId": "e73455df6f194310af1ae14e1ea758c5",
+      "event": "merged",
+      "serverEpochMs": 1798628263073.3792,
+      "serverMonotonicNs": 28676000937100,
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b"
+    },
+    {
+      "runId": "e73455df6f194310af1ae14e1ea758c5",
+      "event": "geo",
+      "serverEpochMs": 1798628263127.591,
+      "serverMonotonicNs": 28676055957300,
+      "method": "GET",
+      "path": "workspaces/b9_e73455df6f194310af1ae14e1ea758c5",
+      "status": 200,
+      "ms": 31.0
+    },
+    {
+      "runId": "e73455df6f194310af1ae14e1ea758c5",
+      "event": "geo",
+      "serverEpochMs": 1798628265711.97,
+      "serverMonotonicNs": 28678639637200,
+      "method": "POST",
+      "path": "workspaces/b9_e73455df6f194310af1ae14e1ea758c5/coveragestores",
+      "status": 201,
+      "ms": 31.0
+    },
+    {
+      "runId": "e73455df6f194310af1ae14e1ea758c5",
+      "event": "geo",
+      "serverEpochMs": 1798628265757.4426,
+      "serverMonotonicNs": 28678685255900,
+      "method": "POST",
+      "path": "workspaces/b9_e73455df6f194310af1ae14e1ea758c5/coveragestores/image_map_9_954505b68a854a99ba94a147384a2cd6/coverages",
+      "status": 201,
+      "ms": 47.0
+    },
+    {
+      "runId": "e73455df6f194310af1ae14e1ea758c5",
+      "event": "worker",
+      "serverEpochMs": 1798628281571.479,
+      "serverMonotonicNs": 28694500154400,
+      "code": 0
+    }
+  ],
+  "http": [
+    {
+      "tab": "A",
+      "method": "POST",
+      "path": "/api/images",
+      "sentAt": 1798628250194,
+      "status": 200,
+      "responseAt": 1798628255890
+    },
+    {
+      "tab": "queue",
+      "method": "POST",
+      "path": "/api/images",
+      "sentAt": 1798628253372,
+      "status": 200,
+      "responseAt": 1798628255959
+    },
+    {
+      "tab": "A",
+      "method": "POST",
+      "path": "/api/images",
+      "sentAt": 1798628263044,
+      "status": 200,
+      "responseAt": 1798628263103
+    }
+  ]
+}

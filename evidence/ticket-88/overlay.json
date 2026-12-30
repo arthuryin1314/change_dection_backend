@@ -1,0 +1,206 @@
+{
+  "mode": "small",
+  "runId": "a581c7d89a2241e784bd7eb6a11cd9c8",
+  "cases": {
+    "B9 叠加核验": {
+      "clicked": 1798628115558,
+      "saved": 1798628116060,
+      "id": 5,
+      "map_status": "pending",
+      "content_version": "7e46bfd8e47e4b5288ca0d596bb48193",
+      "layer_name": null,
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b",
+      "receipt": "saved",
+      "job": {
+        "id": "95ff36f7df564d788f22c331ebfa02bc",
+        "submitted": 1798628117783,
+        "status": 202,
+        "finished": 1798628134255,
+        "state": "SUCCEEDED"
+      },
+      "release": 1798628137902,
+      "final": "ready",
+      "layer": "image_map_5_733d4c482afa4268b780371c83fe1c49",
+      "error": null,
+      "firstMap": 1798628139059,
+      "notification": {
+        "id": 2,
+        "operation_type": "image_map_publication",
+        "outcome": "success",
+        "title": "影像地图预览已就绪",
+        "reason": null,
+        "created_at": "2026-12-30T10:55:38.410047Z",
+        "read_at": null
+      }
+    },
+    "db": {
+      "waitingLocks": 0,
+      "reserved": {},
+      "jobs": [
+        {
+          "id": "733d4c48-2afa-4268-b780-371c83fe1c49",
+          "user_id": 1,
+          "image_id": 5,
+          "content_version": "7e46bfd8e47e4b5288ca0d596bb48193",
+          "status": "ready",
+          "attempts": 1,
+          "error": null,
+          "sidecars": null
+        }
+      ],
+      "resources": [],
+      "requests": 0,
+      "connections": 0,
+      "stagingFiles": 0
+    }
+  },
+  "browserErrors": [],
+  "actualAuthentication": true,
+  "actualMapService": true,
+  "chromeVersion": "159.0.8154.113",
+  "frontendIndexSha256": "63a23f50b78aa06d5cc6baf2e9d37433971d027083dfaf80ecddcf41a4ad0a43",
+  "stores": [
+    "image_map_5_733d4c482afa4268b780371c83fe1c49"
+  ],
+  "layers": [
+    "image_map_5_733d4c482afa4268b780371c83fe1c49"
+  ],
+  "files": [
+    {
+      "file": "e812a6da4aab4e4eb36b1c86d9d22fa5_acceptance.tif",
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b"
+    }
+  ],
+  "frontend": "c79cbfd",
+  "backend": "aff5cdd7",
+  "cleanup": {
+    "databaseAssetsCredentialsRemoved": true,
+    "geoDataRemoved": true,
+    "samplesRemoved": true,
+    "portsFree": true
+  },
+  "events": [
+    {
+      "runId": "a581c7d89a2241e784bd7eb6a11cd9c8",
+      "event": "formal_model",
+      "serverEpochMs": 1798628113248.51,
+      "serverMonotonicNs": 28526176374200,
+      "zip": "deeplab-xception-1.0.0.zip",
+      "sha256": "f62a0bc51c2226311ee8135b7dcd11b1d3c36a4cc511a6d0b5e19fb0a93f9825",
+      "image": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7"
+    },
+    {
+      "runId": "a581c7d89a2241e784bd7eb6a11cd9c8",
+      "event": "merged",
+      "serverEpochMs": 1798628116016.1814,
+      "serverMonotonicNs": 28528944257700,
+      "sha256": "d3e27f2fa95ab15874b52edc02fa3f85b4281e4db656ac5ec3ab4e2f249c7f1b"
+    },
+    {
+      "runId": "a581c7d89a2241e784bd7eb6a11cd9c8",
+      "event": "geo",
+      "serverEpochMs": 1798628116097.724,
+      "serverMonotonicNs": 28529025970400,
+      "method": "GET",
+      "path": "workspaces/b9_a581c7d89a2241e784bd7eb6a11cd9c8",
+      "status": 404,
+      "ms": 47.0
+    },
+    {
+      "runId": "a581c7d89a2241e784bd7eb6a11cd9c8",
+      "event": "geo",
+      "serverEpochMs": 1798628116158.3845,
+      "serverMonotonicNs": 28529086417100,
+      "method": "POST",
+      "path": "workspaces",
+      "status": 201,
+      "ms": 62.0
+    },
+    {
+      "runId": "a581c7d89a2241e784bd7eb6a11cd9c8",
+      "event": "worker",
+      "serverEpochMs": 1798628134085.5662,
+      "serverMonotonicNs": 28547013977200,
+      "code": 0
+    },
+    {
+      "runId": "a581c7d89a2241e784bd7eb6a11cd9c8",
+      "event": "geo",
+      "serverEpochMs": 1798628137946.9778,
+      "serverMonotonicNs": 28550875293100,
+      "method": "POST",
+      "path": "workspaces/b9_a581c7d89a2241e784bd7eb6a11cd9c8/coveragestores",
+      "status": 201,
+      "ms": 47.0
+    },
+    {
+      "runId": "a581c7d89a2241e784bd7eb6a11cd9c8",
+      "event": "geo",
+      "serverEpochMs": 1798628138388.624,
+      "serverMonotonicNs": 28551316446700,
+      "method": "POST",
+      "path": "workspaces/b9_a581c7d89a2241e784bd7eb6a11cd9c8/coveragestores/image_map_5_733d4c482afa4268b780371c83fe1c49/coverages",
+      "status": 201,
+      "ms": 438.0
+    }
+  ],
+  "http": [
+    {
+      "tab": "A",
+      "method": "POST",
+      "path": "/api/images",
+      "sentAt": 1798628115932,
+      "status": 200,
+      "responseAt": 1798628116060
+    },
+    {
+      "tab": "zoom",
+      "method": "POST",
+      "path": "/api/identification-results",
+      "sentAt": 1798628117668,
+      "status": 202,
+      "responseAt": 1798628117778
+    },
+    {
+      "tab": "zoom",
+      "method": "GET",
+      "path": "/api/images/5/map",
+      "sentAt": 1798628138432,
+      "status": 200,
+      "responseAt": 1798628139048
+    }
+  ],
+  "changedPixelsWithinOffPanelROI": {
+    "roiHalfOpen": [
+      780,
+      470,
+      890,
+      560
+    ],
+    "rgbAnyAbsDeltaGreaterThan": 5,
+    "pairs": {
+      "before-after": {
+        "count": 2283,
+        "boundsInclusive": [
+          813,
+          488,
+          860,
+          535
+        ]
+      },
+      "source-restored": {
+        "count": 2189,
+        "boundsInclusive": [
+          813,
+          488,
+          860,
+          535
+        ]
+      },
+      "after-restored": {
+        "count": 0,
+        "boundsInclusive": null
+      }
+    }
+  }
+}
