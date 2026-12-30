@@ -8,7 +8,7 @@ import pytest
 import rasterio
 
 from model_worker.runtime import RuntimeFailure
-from tests.support.binary_change import BinaryContainers, consumer, pair, register_binary, submit
+from tests.support.binary_change import BinaryContainers, TASKS, consumer, pair, register_binary, submit
 from tests.support.inference import Containers, register, submit as submit_identification, worker
 from tests.support.postgres import POSTGRES_MARKS
 
@@ -18,8 +18,9 @@ pytestmark = POSTGRES_MARKS
 
 def test_binary_retry_has_two_outcomes_but_replays_add_none(inference_env):
     env = inference_env
-    request = {**pair(env), "model_id": register_binary(env)["model_id"]}
-    original_id = submit(env, request)["task_id"]
+    request = {**pair(env), "model_id": register_binary(env)["model_id"], "request_id": str(uuid4())}
+    original = submit(env, request)
+    original_id = original["task_id"]
     assert submit(env, request)["task_id"] == original_id
 
     with env.connection.cursor() as cursor:
@@ -31,13 +32,32 @@ def test_binary_retry_has_two_outcomes_but_replays_add_none(inference_env):
             raise RuntimeFailure("TIMEOUT", "内部详情")
 
     assert asyncio.run(consumer(env, Timeout()).run_once())
-    assert submit(env, request)["task_id"] == original_id
+    failed_replay = submit(env, request, 200)
+    assert (failed_replay["task_id"], failed_replay["status"]) == (original_id, "TIMEOUT")
+    retry_path = f"{TASKS}/{original_id}/retry"
+    retry_request = {
+        "request_id": str(uuid4()), "personal_task_id": original["personal_task_id"],
+        "expected_attempt_no": original["attempt_no"],
+    }
+    for _ in range(2):
+        retry = env.client.post(retry_path, json=retry_request)
+        assert retry.status_code == 202, retry.text
+        retry_receipt = retry.json()["data"]
+        assert (retry_receipt["task_id"], retry_receipt["request_attempt_no"]) == (original_id, 2)
+
     recovered_worker = consumer(env, BinaryContainers())
     assert asyncio.run(recovered_worker.run_once())
-    assert submit(env, request, 200)["task_id"] == original_id
+    original_replay = submit(env, request, 200)
+    assert (original_replay["task_id"], original_replay["request_attempt_no"]) == (original_id, 1)
+    retry_replay = env.client.post(retry_path, json=retry_request)
+    assert retry_replay.status_code == 200, retry_replay.text
+    retry_receipt = retry_replay.json()["data"]
+    assert (retry_receipt["task_id"], retry_receipt["request_attempt_no"]) == (original_id, 2)
     asyncio.run(recovered_worker.recover())
     asyncio.run(recovered_worker.recover())
     with env.connection.cursor() as cursor:
+        cursor.execute("SELECT count(*) FROM notification_operations WHERE operation_type='binary_change'")
+        assert cursor.fetchone() == (2,)
         cursor.execute("""
             SELECT outcome, target_id, reason FROM operation_notifications
             WHERE recipient_id=%s AND operation_type='binary_change' ORDER BY id
