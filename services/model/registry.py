@@ -172,6 +172,9 @@ async def receive_model_version(
         if submission_id is not None:
             saved = await get_uploaded_version(db, initiator_id, submission_id, request_fingerprint=fingerprint)
             if saved is not None:
+                # Release the account lock before discarding the redundant copy.
+                db.expunge(saved)
+                await db.rollback()
                 return saved
         if model_id is None:
             if metadata is None:

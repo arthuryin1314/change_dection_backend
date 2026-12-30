@@ -91,21 +91,35 @@ def test_final_check_closes_unaccepted_submission_while_assets_are_being_copied(
 
 
 def test_concurrent_same_submission_creates_one_version_and_validation_operation(uploads):
-    connection, client, _, store = uploads
+    connection, client, user, store = uploads
     copying = Barrier(2, timeout=5)
+    cleaning, release = Event(), Event()
 
     class ConcurrentStore(LocalModelAssetStore):
         def put(self, assets):
             copying.wait()
             return super().put(assets)
 
+        def remove(self, key):
+            cleaning.set()
+            assert release.wait(5)
+            super().remove(key)
+
     client.app.dependency_overrides[get_model_asset_store] = lambda: ConcurrentStore(store.root)
     submission_id = str(uuid4())
     with ThreadPoolExecutor(max_workers=2) as pool:
-        responses = list(pool.map(
-            lambda _: upload(client, submission_id=submission_id, model_name="并发上传模型"),
-            range(2),
-        ))
+        requests = [
+            pool.submit(upload, client, submission_id=submission_id, model_name="并发上传模型")
+            for _ in range(2)
+        ]
+        try:
+            assert cleaning.wait(5)
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT id FROM user_info WHERE id=%s FOR UPDATE NOWAIT", (user.id,))
+                assert cursor.fetchone() == (user.id,)
+        finally:
+            release.set()
+        responses = [request.result(timeout=5) for request in requests]
     assert all(response.status_code == 200 for response in responses)
     receipt = responses[0].json()["data"]
     assert responses[1].json()["data"] == receipt
