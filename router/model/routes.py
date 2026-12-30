@@ -1,11 +1,12 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.requests import ClientDisconnect
 
 from config.db_config import get_db
 from crud.model import builds, catalog
@@ -66,7 +67,11 @@ async def upload_model(request: Request, db: Database, store: AssetStore, admin:
     initiator_id = admin.id
     # Release the authentication connection while the client sends the package.
     await db.rollback()
-    async with request.form(max_files=1, max_fields=5, max_part_size=64 * 1024) as form:
+    try:
+        form = await request.form(max_files=1, max_fields=5, max_part_size=64 * 1024)
+    except ClientDisconnect:
+        return Response(status_code=499)
+    try:
         try:
             upload = ModelUploadForm.parse(form)
         except ValidationError as exc:
@@ -75,6 +80,8 @@ async def upload_model(request: Request, db: Database, store: AssetStore, admin:
             db, upload.file.file, store, model_id=upload.model_id, metadata=upload.metadata, initiator_id=initiator_id,
             submission_id=upload.submission_id,
         )
+    finally:
+        await form.close()
     return _upload_receipt(version, upload.submission_id)
 
 
