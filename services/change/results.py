@@ -9,6 +9,7 @@ from crud.inference.jobs import ClassificationProgress
 from crud.inference.worker_status import get_availability
 from crud.personal_tasks.attempts import latest_comparison_attempt
 from models.change_results import ChangeRequest, ChangeResult
+from models.inference_jobs import InferenceJob
 from schemas.change.contracts import ChangePeriodProgress
 from schemas.change.errors import IDENTIFICATION_EXECUTION_FAILED, INVALID_CHANGE_AREA
 from schemas.change.status import FAILED, PROCESSING, SUCCEEDED
@@ -261,16 +262,18 @@ def apply_period_source(row: ChangeResult, binding: ChangeRequest | None, period
 
 async def _live_periods(
     db: AsyncSession, row: ChangeResult, *, with_artifacts: bool = False, show_failures: bool = True,
-) -> dict:
+) -> tuple[dict, dict[str, InferenceJob | None]]:
     submitted = {period: row.submitted_inputs.get(period, {}) for period in ("before", "after")}
     progress = await crud_jobs.get_classification_progress(
         db, row.user_id,
         {value["result_id"] for value in submitted.values() if "result_id" in value},
     )
     periods = {}
+    jobs = {}
     for period, selected in submitted.items():
         live = progress.get(selected.get("result_id"))
         data = live_period_status(row, period, live, show_failures=show_failures)
+        jobs[period] = live.job if live is not None and live.status == PROCESSING else None
         if live is not None:
             if live.record is not None and with_artifacts:
                 metadata = row.submitted_inputs.get("snapshot_metadata", {}).get(period)
@@ -288,11 +291,11 @@ async def _live_periods(
                         class_area_m2=live.record.class_area_m2, classes=ordered_class_definitions(),
                     )
         periods[period] = data
-    return periods
+    return periods, jobs
 
 
 async def snapshot_failure_periods(db: AsyncSession, row: ChangeResult, errors: dict) -> dict:
-    periods = await _live_periods(db, row)
+    periods, _ = await _live_periods(db, row)
     for period, error in errors.get("periods", {}).items():
         # The poll may already have seen a failure whose shared job was requeued.
         code = error["reason"].partition(": ")[0]
@@ -333,8 +336,10 @@ def _serialize_failure(errors: dict | None, periods: dict) -> dict:
 async def serialize_request(
     db: AsyncSession, row: ChangeResult, request_id: str, binding: ChangeRequest | None,
 ) -> dict:
+    periods_can_cancel = False
     if row.status == PROCESSING:
-        progress = await _live_periods(db, row, with_artifacts=True, show_failures=False)
+        progress, jobs = await _live_periods(db, row, with_artifacts=True, show_failures=False)
+        periods_can_cancel = comparison_can_cancel(row, jobs["before"], jobs["after"])
         active_periods = [period for period in progress.values() if period.get("task_status") in ("QUEUED", "RUNNING")]
         if active_periods:
             availability = await get_availability(db)
@@ -346,7 +351,7 @@ async def serialize_request(
         stored_error = row.error_data or {}
         progress = stored_error.get("period_progress", {}) if row.status == FAILED else {}
     if row.status == FAILED and isinstance(row.submitted_inputs.get("snapshot_metadata"), dict):
-        live = await _live_periods(db, row, with_artifacts=True)
+        live, _ = await _live_periods(db, row, with_artifacts=True)
         progress = {
             period: {
                 **progress.get(period, period_status(row, period)),
@@ -376,10 +381,7 @@ async def serialize_request(
     data["current_attempt_no"] = latest.attempt_no if latest is not None else None
     data["latest_request_id"] = latest.request_id if latest is not None and latest.result_id != row.id else request_id
     data["can_cancel"] = (latest is not None and latest.result_id == row.id and not latest.legacy_unverified
-                          and latest.status == "PROCESSING" and comparison_can_cancel(row, *(
-                              periods[period].get("task_status") if periods[period]["status"] == "PENDING" else None
-                              for period in ("before", "after")
-                          )))
+                          and latest.status == "PROCESSING" and periods_can_cancel)
     reference = row.submitted_inputs.get("model", {})
     if row.status == FAILED:
         model, current_model, decision = await task_model_versions(db, reference, "land-cover")
@@ -405,7 +407,7 @@ def retry_unavailable_reason(row: ChangeResult, decision: VersionDecision | None
 async def _append_snapshot_artifacts(db: AsyncSession, row: ChangeResult, data: dict) -> None:
     if not isinstance(row.submitted_inputs.get("snapshot_metadata"), dict):
         return
-    live = await _live_periods(db, row, with_artifacts=True)
+    live, _ = await _live_periods(db, row, with_artifacts=True)
     for period in ("before", "after"):
         snapshot = data[period]
         if isinstance(snapshot, dict):

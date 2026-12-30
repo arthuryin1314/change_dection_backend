@@ -64,7 +64,7 @@ async def serialize_task_progress(
 
     data = {**serialize_task(row, job), **await binary_task_options(db, row, job)}
     data["can_cancel"] = (personal is not None and not personal.legacy_unverified and current is not None
-                          and current.status == "PROCESSING" and job.status == "QUEUED" and row.succeeded_at is None)
+                          and current.status == "PROCESSING" and job.can_cancel_queued and row.succeeded_at is None)
     if personal is None:
         data["retry_original_allowed"] = False
     elif current is not None and current.status == "CANCELLED":

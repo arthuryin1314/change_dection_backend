@@ -62,12 +62,12 @@ async def cancel_task(db: AsyncSession, user_id: int, task_id: int, expected_att
         await identifications.lock_classification_staging(db, user_id)
         record = await identifications.get_result_by_id(db, attempt.business_id, user_id)
         job = await inference.get_classification_job(db, record.id, lock=True) if record is not None else None
-        if record is None or record.status != "PROCESSING" or job is None or job.status != "QUEUED":
+        if record is None or record.status != "PROCESSING" or job is None or not job.can_cancel_queued:
             raise _not_cancellable()
         locked_jobs = [job]
     else:
         binary = await binary_tasks.get_for_owner(db, user_id, attempt.business_id, lock=True)
-        if binary is None or binary[0].succeeded_at is not None or binary[1].status != "QUEUED":
+        if binary is None or binary[0].succeeded_at is not None or not binary[1].can_cancel_queued:
             raise _not_cancellable()
         locked_jobs = [binary[1]]
 

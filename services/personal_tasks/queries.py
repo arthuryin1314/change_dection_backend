@@ -256,8 +256,8 @@ def _item(snapshot: TaskSnapshot) -> TaskItem:
         )
         can_cancel = comparison_can_cancel(
             change,
-            periods.before.task_status if periods.before.status == "PENDING" else None,
-            periods.after.task_status if periods.after.status == "PENDING" else None,
+            snapshot.before_job if periods.before.status == "PENDING" else None,
+            snapshot.after_job if periods.after.status == "PENDING" else None,
         )
         if status == "RUNNING" and phase in ("PREPARING", "WAITING_BEFORE", "ENSURING_BEFORE", "ENSURING_AFTER"):
             running_periods = [p for p in (periods.before, periods.after) if p.task_status == "RUNNING"]
@@ -267,7 +267,7 @@ def _item(snapshot: TaskSnapshot) -> TaskItem:
                 status = "QUEUED"
                 position = min((p.queue_position for p in queued_periods if p.queue_position is not None), default=None)
             reason = reason or next((p.wait_reason for p in current_periods if p.wait_reason is not None), None)
-    elif status == "QUEUED" and job is not None:
+    elif status == "QUEUED" and job is not None and job.can_cancel_queued:
         can_cancel = (snapshot.identification is not None and snapshot.identification.status == "PROCESSING"
                       or snapshot.binary is not None and snapshot.binary.succeeded_at is None)
 

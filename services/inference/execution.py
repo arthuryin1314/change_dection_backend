@@ -142,7 +142,7 @@ class InferenceExecution:
         if not await self._remove_workspace(db, job):
             return
         logger.info("已确认原推理中断并续排 job=%s container=%s gpu=%s", job.id, name, job.gpu_devices)
-        job.requeue(version_id=job.version_id, image_path=job.image_path)
+        job.requeue(version_id=job.version_id, image_path=job.image_path, preserve_started_at=True)
         await db.commit()
 
     async def _lock_recovering_attempt(self, db, job_id, name):

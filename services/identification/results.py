@@ -276,7 +276,7 @@ async def get_result(
     updated_at = row.completed_at or row.heartbeat_at
     if job is not None:
         data["can_cancel"] = (current_attempt and attempt is not None and attempt.status == "PROCESSING"
-                              and row.status == "PROCESSING" and job.status == "QUEUED")
+                              and row.status == "PROCESSING" and job.can_cancel_queued)
         failure = None
         if job.failure is not None:
             code = job.failure["code"]
@@ -327,7 +327,7 @@ async def submit_background(
     data = {"result_id": row.id, "status": row.status, "task_status": job.status, "can_cancel": False}
     if job.status == "QUEUED" and row.status == "PROCESSING":
         is_current, attempt = await _add_attempt_state(db, data, row, user_id)
-        data["can_cancel"] = is_current and attempt is not None and attempt.status == "PROCESSING"
+        data["can_cancel"] = is_current and attempt is not None and attempt.status == "PROCESSING" and job.can_cancel_queued
     reason = await get_wait_reason(db, job)
     if reason is not None:
         data["wait_reason"] = reason

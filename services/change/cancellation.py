@@ -7,9 +7,10 @@ from models.change_results import ChangeResult
 from models.inference_jobs import InferenceJob
 
 
-def comparison_can_cancel(row: ChangeResult, before_status: str | None, after_status: str | None) -> bool:
+def comparison_can_cancel(row: ChangeResult, before_job: InferenceJob | None, after_job: InferenceJob | None) -> bool:
     return (row.status == "PROCESSING" and row.before_result_id is None and row.after_result_id is None
-            and before_status == after_status == "QUEUED")
+            and before_job is not None and after_job is not None
+            and before_job.can_cancel_queued and after_job.can_cancel_queued)
 
 
 async def lock_queued_periods(db: AsyncSession, row: ChangeResult) -> list[InferenceJob]:
@@ -28,6 +29,6 @@ async def lock_queued_periods(db: AsyncSession, row: ChangeResult) -> list[Infer
     before_id, after_id = job_ids
     locked = await inference.lock_jobs(db, set(job_ids))
     before, after = locked.get(before_id), locked.get(after_id)
-    if before is None or after is None or not comparison_can_cancel(row, before.status, after.status):
+    if not comparison_can_cancel(row, before, after):
         return []
     return list(locked.values())

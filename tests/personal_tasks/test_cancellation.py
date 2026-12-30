@@ -241,3 +241,60 @@ def test_comparison_cancellation_loses_to_started_or_completed_period(inference_
     assert progress["can_cancel"] is False
     assert progress["periods"]["before"]["task_status"] == claimed_status
     assert progress["periods"]["after"]["task_status"] == "QUEUED"
+
+
+@pytest.mark.postgres
+@pytest.mark.parametrize("inference_env", ["orm"], indirect=True)
+def test_worker_recovery_keeps_started_tasks_out_of_queued_cancellation(inference_env, monkeypatch):
+    from crud.binary_change.tasks import get_for_owner
+    from crud.identification.results import get_result_by_id
+    from crud.inference.jobs import get_classification_job, start_job
+    from services.change import submissions
+
+    env = inference_env
+    monkeypatch.setattr(submissions, "schedule_change_orchestration", lambda *_: None)
+    images = pair(env)
+    model_id = register(env)["model_id"]
+    single = env.client.post("/api/identification-results", json={"image_id": env.image_id, "model_id": model_id}).json()["data"]
+    request_id = str(uuid4())
+    comparison = env.client.post("/api/change-results", json={
+        **images, "model_id": model_id, "request_id": request_id,
+    }).json()["data"]
+    binary = submit(env, {**images, "model_id": register_binary(env)["model_id"]})
+
+    class MissingContainer(BinaryContainers):
+        def engine_id(self):
+            return "recovery-test-engine"
+
+    recovering = consumer(env, MissingContainer())
+
+    async def recover_interrupted_jobs():
+        async with env.sessions.begin() as db:
+            single_result = await get_result_by_id(db, single["result_id"], env.user.id)
+            single_job = await get_classification_job(db, single["result_id"], lock=True)
+            binary_result, binary_job = await get_for_owner(db, env.user.id, binary["task_id"], lock=True)
+            for result, job in ((single_result, single_job), (binary_result, binary_job)):
+                start_job(job, container_name=f"rs-infer-{uuid4().hex}", worker_id="interrupted", gpu_devices=["0"],
+                          runtime_identity={"engine_id": "recovery-test-engine", "work_root": str(recovering.work_root),
+                                            "user_id": env.user.id, "result_identity": result.identity_sha256})
+            previous_starts = (single_job.started_at, binary_job.started_at)
+
+        await recovering.recover()
+        async with env.sessions() as db:
+            resumed = (
+                await get_classification_job(db, single["result_id"]),
+                (await get_for_owner(db, env.user.id, binary["task_id"]))[1],
+            )
+            assert [job.status for job in resumed] == ["QUEUED", "QUEUED"]
+            assert tuple(job.started_at for job in resumed) == previous_starts
+
+    asyncio.run(recover_interrupted_jobs())
+    for task_id, origin in (
+        (single["task_id"], f"/api/identification-results/{single['result_id']}"),
+        (binary["personal_task_id"], f"{TASKS}/{binary['task_id']}"),
+        (comparison["task_id"], f"/api/change-results/{request_id}"),
+    ):
+        personal = f"/api/tasks/{task_id}"
+        assert env.client.get(origin).json()["data"]["can_cancel"] is False
+        assert env.client.get(personal).json()["data"]["can_cancel"] is False
+        assert env.client.post(f"{personal}/cancel", json={"expected_attempt_no": 1}).status_code == 409

@@ -69,8 +69,12 @@ class InferenceJob(Base):
     def can_remove(self) -> bool:
         return self.can_retry or self.status == "CANCELLED"
 
+    @property
+    def can_cancel_queued(self) -> bool:
+        return self.status == "QUEUED" and self.started_at is None
+
     def cancel_queued(self, finished_at: datetime) -> None:
-        assert self.status == "QUEUED" and self.started_at is None
+        assert self.can_cancel_queued
         self.status = "CANCELLED"
         self.finished_at = finished_at
         self.version_id = None
@@ -94,14 +98,15 @@ class InferenceJob(Base):
         if self.has_failed:
             self.version_id = None
 
-    def requeue(self, *, version_id: int, image_path: str) -> None:
+    def requeue(self, *, version_id: int, image_path: str, preserve_started_at: bool = False) -> None:
         self.version_id = version_id
         self.image_path = image_path
         self.status = "QUEUED"
         self.execution_stage = None
         self.last_execution_stage = None
         self.failure = None
-        self.started_at = None
+        if not preserve_started_at:
+            self.started_at = None
         self.finished_at = None
         self.container_name, self.worker_id, self.gpu_devices = None, None, []
         self.runtime_identity = None
