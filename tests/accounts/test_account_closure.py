@@ -34,6 +34,9 @@ def _stubs(monkeypatch, *, user=True, cleanup=False):
     monkeypatch.setattr(
         account_closure, "has_processing_comparison", AsyncMock(return_value=False),
     )
+    monkeypatch.setattr(
+        account_closure, "has_pending_map_publications", AsyncMock(return_value=False),
+    )
     monkeypatch.setattr(account_closure, "try_area_guard", AsyncMock(return_value=True))
     monkeypatch.setattr(account_closure.recovery, "has_unresolved_account_operations", Mock(return_value=False))
     monkeypatch.setattr(account_closure.upload_sessions, "has_unresolved_account_uploads", Mock(return_value=False))
