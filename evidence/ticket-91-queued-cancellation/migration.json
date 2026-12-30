@@ -1,0 +1,10 @@
+{
+  "runId": "4679954d7edb4758b02c6a35b870b464",
+  "baseline": "c527db53",
+  "upgrade": true,
+  "replay": true,
+  "legacyRowsPreserved": 1,
+  "emptyRollback": true,
+  "nonemptyProtection": "check constraint \"ck_personal_attempt_status\" of relation \"personal_task_attempts\" is violated by some row",
+  "cleanup": true
+}

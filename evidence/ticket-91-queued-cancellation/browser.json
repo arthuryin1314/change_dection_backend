@@ -1,0 +1,1525 @@
+{
+  "shared": [
+    {
+      "step": "three",
+      "data": {
+        "tasks": [
+          [
+            1,
+            "classification_change",
+            "PROCESSING"
+          ],
+          [
+            2,
+            "classification_change",
+            "PROCESSING"
+          ],
+          [
+            3,
+            "identification",
+            "PROCESSING"
+          ]
+        ],
+        "queue": [
+          "5ad513624c814861911e130b1703ce49",
+          "5f87a4c8aa884376bdf58c059467ab6a",
+          "f89bdeb33a3a4584bff98e71eb9f9fef"
+        ],
+        "jobs": [
+          [
+            "5ad513624c814861911e130b1703ce49",
+            "QUEUED",
+            [
+              1
+            ]
+          ],
+          [
+            "5f87a4c8aa884376bdf58c059467ab6a",
+            "QUEUED",
+            [
+              1,
+              2,
+              3
+            ]
+          ],
+          [
+            "f89bdeb33a3a4584bff98e71eb9f9fef",
+            "QUEUED",
+            [
+              2
+            ]
+          ]
+        ],
+        "messages": []
+      }
+    },
+    {
+      "step": "isolation",
+      "data": [
+        404,
+        200,
+        0
+      ]
+    },
+    {
+      "step": "cancel",
+      "data": [
+        2,
+        200,
+        {
+          "expected_attempt_no": 1
+        }
+      ]
+    },
+    {
+      "step": "cancelB",
+      "data": {
+        "tasks": [
+          [
+            1,
+            "classification_change",
+            "PROCESSING"
+          ],
+          [
+            2,
+            "classification_change",
+            "CANCELLED"
+          ],
+          [
+            3,
+            "identification",
+            "PROCESSING"
+          ]
+        ],
+        "queue": [
+          "5ad513624c814861911e130b1703ce49",
+          "5f87a4c8aa884376bdf58c059467ab6a"
+        ],
+        "jobs": [
+          [
+            "5ad513624c814861911e130b1703ce49",
+            "QUEUED",
+            [
+              1
+            ]
+          ],
+          [
+            "5f87a4c8aa884376bdf58c059467ab6a",
+            "QUEUED",
+            [
+              1,
+              3
+            ]
+          ],
+          [
+            "f89bdeb33a3a4584bff98e71eb9f9fef",
+            "CANCELLED",
+            []
+          ]
+        ],
+        "messages": [
+          [
+            2,
+            "classification_change",
+            "cancelled",
+            "地物分类对比任务 #2 已取消"
+          ]
+        ]
+      }
+    },
+    {
+      "step": "cancel",
+      "data": [
+        1,
+        200,
+        {
+          "expected_attempt_no": 1
+        }
+      ]
+    },
+    {
+      "step": "cancelA",
+      "data": {
+        "tasks": [
+          [
+            1,
+            "classification_change",
+            "CANCELLED"
+          ],
+          [
+            2,
+            "classification_change",
+            "CANCELLED"
+          ],
+          [
+            3,
+            "identification",
+            "PROCESSING"
+          ]
+        ],
+        "queue": [
+          "5f87a4c8aa884376bdf58c059467ab6a"
+        ],
+        "jobs": [
+          [
+            "5ad513624c814861911e130b1703ce49",
+            "CANCELLED",
+            []
+          ],
+          [
+            "5f87a4c8aa884376bdf58c059467ab6a",
+            "QUEUED",
+            [
+              3
+            ]
+          ],
+          [
+            "f89bdeb33a3a4584bff98e71eb9f9fef",
+            "CANCELLED",
+            []
+          ]
+        ],
+        "messages": [
+          [
+            2,
+            "classification_change",
+            "cancelled",
+            "地物分类对比任务 #2 已取消"
+          ],
+          [
+            1,
+            "classification_change",
+            "cancelled",
+            "地物分类对比任务 #1 已取消"
+          ]
+        ]
+      }
+    },
+    {
+      "step": "cancel",
+      "data": [
+        3,
+        200,
+        {
+          "expected_attempt_no": 1
+        }
+      ]
+    },
+    {
+      "step": "cancel",
+      "data": [
+        3,
+        200,
+        {
+          "expected_attempt_no": 1
+        }
+      ]
+    },
+    {
+      "step": "cancelC",
+      "data": {
+        "tasks": [
+          [
+            1,
+            "classification_change",
+            "CANCELLED"
+          ],
+          [
+            2,
+            "classification_change",
+            "CANCELLED"
+          ],
+          [
+            3,
+            "identification",
+            "CANCELLED"
+          ]
+        ],
+        "queue": [],
+        "jobs": [
+          [
+            "5ad513624c814861911e130b1703ce49",
+            "CANCELLED",
+            []
+          ],
+          [
+            "5f87a4c8aa884376bdf58c059467ab6a",
+            "CANCELLED",
+            []
+          ],
+          [
+            "f89bdeb33a3a4584bff98e71eb9f9fef",
+            "CANCELLED",
+            []
+          ]
+        ],
+        "messages": [
+          [
+            2,
+            "classification_change",
+            "cancelled",
+            "地物分类对比任务 #2 已取消"
+          ],
+          [
+            1,
+            "classification_change",
+            "cancelled",
+            "地物分类对比任务 #1 已取消"
+          ],
+          [
+            3,
+            "identification",
+            "cancelled",
+            "地物识别任务 #3 已取消"
+          ]
+        ]
+      }
+    },
+    {
+      "step": "notification",
+      "data": "任务详情\n地物识别任务 #3 已取消\n2026/12/30 23:05:43\nA1-u001-before\n已取消\n\n地物识别 · 2026/12/30 23:05:37 提交\n\n实际受理模型 DeepLabV3+ Xception · 1.0.0 · 当前版本\n\n当前进度\n1\n排队\n2\n准备任务\n3\n处理\n4\n完成\n\n已取消排队\n\n最近更新 2026/12/30 23:05:43\n关闭\n立即查询\n移除已取消记录\n回到原任务"
+    },
+    {
+      "step": "retired",
+      "data": "\nA1-u001-before → A1-u001-after\n已取消\n地物分类对比 · 2026/12/30 23:05:36 提交\n已取消排队\n移除已取消记录\nfixture-2023 → A1-u001-before\n已取消\n地物分类对比 · 2026/12/30 23:05:35 提交\n已取消排队\n移除已取消记录\n个人消息\n2 条未读\n全部标为已读\n清空已读\n地物识别任务 #3 已取消\n2026/12/30 23:05\n已取消\n地物分类对比任务 #1 已取消\n2026/12/30 23:05\n已取消\n标为已读\n地物分类对比任务 #2 已取消\n2026/12/30 23:05\n已取消\n标为已读\n\n任务完成、失败或取消时会收到消息。\n\n消息详情\n地物识别任务 #3 已取消\n2026/12/30 23:05\n\n对应记录已删除，无法继续查看。\n\n关闭"
+    }
+  ],
+  "sequence": [
+    {
+      "step": "queue",
+      "data": {
+        "tasks": [
+          [
+            1,
+            "identification",
+            "PROCESSING"
+          ],
+          [
+            2,
+            "identification",
+            "PROCESSING"
+          ],
+          [
+            3,
+            "identification",
+            "PROCESSING"
+          ]
+        ],
+        "queue": [
+          "1639a0ec7a4642239cb2658537d3b897",
+          "010c2ec622514cb098c20295c8d7277c",
+          "fbbee9ae518648ce9d74cda45f22f6b2"
+        ],
+        "jobs": [
+          [
+            "1639a0ec7a4642239cb2658537d3b897",
+            "QUEUED",
+            [
+              1
+            ]
+          ],
+          [
+            "010c2ec622514cb098c20295c8d7277c",
+            "QUEUED",
+            [
+              2
+            ]
+          ],
+          [
+            "fbbee9ae518648ce9d74cda45f22f6b2",
+            "QUEUED",
+            [
+              3
+            ]
+          ]
+        ],
+        "messages": []
+      }
+    },
+    {
+      "step": "cancel",
+      "data": [
+        2,
+        200,
+        {
+          "expected_attempt_no": 1
+        }
+      ]
+    },
+    {
+      "step": "middle",
+      "data": {
+        "tasks": [
+          [
+            1,
+            "identification",
+            "PROCESSING"
+          ],
+          [
+            2,
+            "identification",
+            "CANCELLED"
+          ],
+          [
+            3,
+            "identification",
+            "PROCESSING"
+          ]
+        ],
+        "queue": [
+          "1639a0ec7a4642239cb2658537d3b897",
+          "fbbee9ae518648ce9d74cda45f22f6b2"
+        ],
+        "jobs": [
+          [
+            "1639a0ec7a4642239cb2658537d3b897",
+            "QUEUED",
+            [
+              1
+            ]
+          ],
+          [
+            "010c2ec622514cb098c20295c8d7277c",
+            "CANCELLED",
+            []
+          ],
+          [
+            "fbbee9ae518648ce9d74cda45f22f6b2",
+            "QUEUED",
+            [
+              3
+            ]
+          ]
+        ],
+        "messages": [
+          [
+            2,
+            "identification",
+            "cancelled",
+            "地物识别任务 #2 已取消"
+          ]
+        ]
+      }
+    },
+    {
+      "step": "cancel",
+      "data": [
+        1,
+        200,
+        {
+          "expected_attempt_no": 1
+        }
+      ]
+    },
+    {
+      "step": "receipt-loss",
+      "data": "模块\n>\n地物识别\n3\n\n已取消\n\n地物识别任务 #3 已取消\n查看任务\nA\n返回消息与任务中心\n识别历史\n这张影像暂未提供地图图层。 原图仍可用于识别。\n操作面板\nA1-u001-after\nDeepLabV3+ Xception · 1.0.0\nD10 GPU\n所需波段 1、2、3\n\n实际受理模型 DeepLabV3+ Xception · 1.0.0 · 当前版本\n\n最近更新 2026/12/30 22:54:52\n\n已取消排队\n\n使用当前版本 1.0.0 新建识别\n地物图例窗\n全选\n房屋建筑\n水系\n种植土地\n林地\n道路\n其他（透明背景）\n取消排队\n\n仅取消本项任务（编号 3）。其他任务仍需要的计算会继续。\n\n暂时无法确认是否已取消。请查看最新进度后再操作。\n\n关闭"
+    },
+    {
+      "step": "empty",
+      "data": {
+        "tasks": [
+          [
+            1,
+            "identification",
+            "CANCELLED"
+          ],
+          [
+            2,
+            "identification",
+            "CANCELLED"
+          ],
+          [
+            3,
+            "identification",
+            "CANCELLED"
+          ]
+        ],
+        "queue": [],
+        "jobs": [
+          [
+            "1639a0ec7a4642239cb2658537d3b897",
+            "CANCELLED",
+            []
+          ],
+          [
+            "010c2ec622514cb098c20295c8d7277c",
+            "CANCELLED",
+            []
+          ],
+          [
+            "fbbee9ae518648ce9d74cda45f22f6b2",
+            "CANCELLED",
+            []
+          ]
+        ],
+        "messages": [
+          [
+            2,
+            "identification",
+            "cancelled",
+            "地物识别任务 #2 已取消"
+          ],
+          [
+            1,
+            "identification",
+            "cancelled",
+            "地物识别任务 #1 已取消"
+          ],
+          [
+            3,
+            "identification",
+            "cancelled",
+            "地物识别任务 #3 已取消"
+          ]
+        ]
+      }
+    },
+    {
+      "step": "expired",
+      "data": "expired"
+    },
+    {
+      "step": "after-old-message",
+      "data": {
+        "tasks": [
+          [
+            1,
+            "identification",
+            "CANCELLED"
+          ],
+          [
+            2,
+            "identification",
+            "CANCELLED"
+          ],
+          [
+            3,
+            "identification",
+            "CANCELLED"
+          ]
+        ],
+        "queue": [],
+        "jobs": [
+          [
+            "1639a0ec7a4642239cb2658537d3b897",
+            "CANCELLED",
+            []
+          ],
+          [
+            "010c2ec622514cb098c20295c8d7277c",
+            "CANCELLED",
+            []
+          ],
+          [
+            "fbbee9ae518648ce9d74cda45f22f6b2",
+            "CANCELLED",
+            []
+          ]
+        ],
+        "messages": [
+          [
+            2,
+            "identification",
+            "cancelled",
+            "地物识别任务 #2 已取消"
+          ],
+          [
+            1,
+            "identification",
+            "cancelled",
+            "地物识别任务 #1 已取消"
+          ],
+          [
+            3,
+            "identification",
+            "cancelled",
+            "地物识别任务 #3 已取消"
+          ]
+        ]
+      }
+    }
+  ],
+  "fresh": [
+    {
+      "step": "base",
+      "data": {
+        "tasks": [
+          [
+            1,
+            "classification_change",
+            "CANCELLED"
+          ],
+          [
+            2,
+            "classification_change",
+            "CANCELLED"
+          ]
+        ],
+        "queue": [],
+        "jobs": [
+          [
+            "5ad513624c814861911e130b1703ce49",
+            "CANCELLED",
+            []
+          ],
+          [
+            "5f87a4c8aa884376bdf58c059467ab6a",
+            "CANCELLED",
+            []
+          ],
+          [
+            "f89bdeb33a3a4584bff98e71eb9f9fef",
+            "CANCELLED",
+            []
+          ]
+        ],
+        "messages": [
+          [
+            2,
+            "classification_change",
+            "cancelled",
+            "地物分类对比任务 #2 已取消"
+          ],
+          [
+            1,
+            "classification_change",
+            "cancelled",
+            "地物分类对比任务 #1 已取消"
+          ],
+          [
+            3,
+            "identification",
+            "cancelled",
+            "地物识别任务 #3 已取消"
+          ]
+        ]
+      }
+    },
+    {
+      "step": "cancel",
+      "data": [
+        4,
+        200,
+        {
+          "expected_attempt_no": 1
+        }
+      ]
+    },
+    {
+      "step": "original-change",
+      "data": "和共用模型后，点“开始检测”即可使用已有分类并补做缺少的分类。\n\nTRANSITION MATRIX\n\n地物变化转移矩阵\n\n行表示变化前，列表示变化后；统计范围为两期共同有效区域。\n\n使用当前版本新建检测\n\n实际受理模型 DeepLabV3+ Xception · 1.0.0 · 当前版本\n\n1\n检查输入\n2\n准备任务\n3\n两期分类\n4\n计算转移矩阵\n5\n生成结果文件\n6\n完成\n\n已取消排队\n\n请先确认两张影像中同一条路、同一栋房子的位置能对上。系统会统一地图坐标系和网格，不会自动纠正影像里的地物位置偏移。\n\n单期面积统计每张影像中能识别的全部区域。变化面积表只统计两张影像都有有效数据的区域，边界处的计算方式也有差异，所以总面积可能不同。\n\n边界面积怎么算\n\n已取消排队。"
+    },
+    {
+      "step": "recreated-change",
+      "data": {
+        "tasks": [
+          [
+            1,
+            "classification_change",
+            "CANCELLED"
+          ],
+          [
+            2,
+            "classification_change",
+            "CANCELLED"
+          ],
+          [
+            4,
+            "classification_change",
+            "CANCELLED"
+          ],
+          [
+            5,
+            "classification_change",
+            "PROCESSING"
+          ]
+        ],
+        "queue": [
+          "7c19ab167d2b457ea42b2c467608a9d8",
+          "e0bfa602751d40b6883ae47d0bb71484"
+        ],
+        "jobs": [
+          [
+            "5ad513624c814861911e130b1703ce49",
+            "CANCELLED",
+            []
+          ],
+          [
+            "5f87a4c8aa884376bdf58c059467ab6a",
+            "CANCELLED",
+            []
+          ],
+          [
+            "f89bdeb33a3a4584bff98e71eb9f9fef",
+            "CANCELLED",
+            []
+          ],
+          [
+            "9a7324edcbb645208d9cce2f8c7893e0",
+            "CANCELLED",
+            []
+          ],
+          [
+            "b156d820fe054cac8cbbc9fc734acaec",
+            "CANCELLED",
+            []
+          ],
+          [
+            "7c19ab167d2b457ea42b2c467608a9d8",
+            "QUEUED",
+            [
+              5
+            ]
+          ],
+          [
+            "e0bfa602751d40b6883ae47d0bb71484",
+            "QUEUED",
+            [
+              5
+            ]
+          ]
+        ],
+        "messages": [
+          [
+            2,
+            "classification_change",
+            "cancelled",
+            "地物分类对比任务 #2 已取消"
+          ],
+          [
+            1,
+            "classification_change",
+            "cancelled",
+            "地物分类对比任务 #1 已取消"
+          ],
+          [
+            3,
+            "identification",
+            "cancelled",
+            "地物识别任务 #3 已取消"
+          ],
+          [
+            4,
+            "classification_change",
+            "cancelled",
+            "地物分类对比任务 #4 已取消"
+          ]
+        ]
+      }
+    },
+    {
+      "step": "cancel",
+      "data": [
+        5,
+        200,
+        {
+          "expected_attempt_no": 1
+        }
+      ]
+    },
+    {
+      "step": "cancel",
+      "data": [
+        6,
+        200,
+        {
+          "expected_attempt_no": 1
+        }
+      ]
+    },
+    {
+      "step": "original-identification",
+      "data": "对\n地物识别\n变化检测\n首页\n>\n遥感影像分析模块\n>\n地物识别\n4\n\n离线期间收到新消息\n\n成功 0 条、失败 0 条、部分完成 0 条、已取消 2 条、已停止 0 条\n查看全部消息\nA\n返回消息与任务中心\n识别历史\n这张影像暂未提供地图图层。 原图仍可用于识别。\n操作面板\nA1-u001-before\nDeepLabV3+ Xception · 1.0.0\nD10 GPU\n所需波段 1、2、3\n\n实际受理模型 DeepLabV3+ Xception · 1.0.0 · 当前版本\n\n最近更新 2026/12/30 23:06:37\n\n已取消排队\n\n使用当前版本 1.0.0 新建识别\n地物图例窗\n全选\n房屋建筑\n水系\n种植土地\n林地\n道路\n其他（透明背景）\n\n已取消排队。"
+    },
+    {
+      "step": "recreated-identification",
+      "data": {
+        "tasks": [
+          [
+            1,
+            "classification_change",
+            "CANCELLED"
+          ],
+          [
+            2,
+            "classification_change",
+            "CANCELLED"
+          ],
+          [
+            4,
+            "classification_change",
+            "CANCELLED"
+          ],
+          [
+            5,
+            "classification_change",
+            "CANCELLED"
+          ],
+          [
+            6,
+            "identification",
+            "CANCELLED"
+          ],
+          [
+            7,
+            "identification",
+            "PROCESSING"
+          ]
+        ],
+        "queue": [
+          "f441a1acd31d44b08918247a9b5df516"
+        ],
+        "jobs": [
+          [
+            "5ad513624c814861911e130b1703ce49",
+            "CANCELLED",
+            []
+          ],
+          [
+            "5f87a4c8aa884376bdf58c059467ab6a",
+            "CANCELLED",
+            []
+          ],
+          [
+            "f89bdeb33a3a4584bff98e71eb9f9fef",
+            "CANCELLED",
+            []
+          ],
+          [
+            "9a7324edcbb645208d9cce2f8c7893e0",
+            "CANCELLED",
+            []
+          ],
+          [
+            "b156d820fe054cac8cbbc9fc734acaec",
+            "CANCELLED",
+            []
+          ],
+          [
+            "7c19ab167d2b457ea42b2c467608a9d8",
+            "CANCELLED",
+            []
+          ],
+          [
+            "e0bfa602751d40b6883ae47d0bb71484",
+            "CANCELLED",
+            []
+          ],
+          [
+            "15285ee6ccb24043a28dbdfb1bfeb75a",
+            "CANCELLED",
+            []
+          ],
+          [
+            "f441a1acd31d44b08918247a9b5df516",
+            "QUEUED",
+            [
+              7
+            ]
+          ]
+        ],
+        "messages": [
+          [
+            2,
+            "classification_change",
+            "cancelled",
+            "地物分类对比任务 #2 已取消"
+          ],
+          [
+            1,
+            "classification_change",
+            "cancelled",
+            "地物分类对比任务 #1 已取消"
+          ],
+          [
+            3,
+            "identification",
+            "cancelled",
+            "地物识别任务 #3 已取消"
+          ],
+          [
+            4,
+            "classification_change",
+            "cancelled",
+            "地物分类对比任务 #4 已取消"
+          ],
+          [
+            5,
+            "classification_change",
+            "cancelled",
+            "地物分类对比任务 #5 已取消"
+          ],
+          [
+            6,
+            "identification",
+            "cancelled",
+            "地物识别任务 #6 已取消"
+          ]
+        ]
+      }
+    },
+    {
+      "step": "cancel",
+      "data": [
+        7,
+        200,
+        {
+          "expected_attempt_no": 1
+        }
+      ]
+    },
+    {
+      "step": "cancel",
+      "data": [
+        8,
+        200,
+        {
+          "expected_attempt_no": 1
+        }
+      ]
+    },
+    {
+      "step": "original-binary-change",
+      "data": "024-03-01\n\t\n1 米/像素\n\n\nA1-u001-after\n\t\n2025-03-01\n\t\n1 米/像素\n1\n后期影像\n\nA1-u001-after\n\n影像名称\n\t\n拍摄日期\n\t\n分辨率\nfixture-2023\n\t\n2023-03-01\n\t\n1 米/像素\n\n\nA1-u001-before\n\t\n2024-03-01\n\t\n1 米/像素\n\n\nA1-u001-after\n\t\n2025-03-01\n\t\n1 米/像素\n1\n检测模型与版本\nLCD-Net · 1.1.0\nD10 GPU\n所需波段 1、2、3\n1\n排队\n2\n正在检测\n3\n完成\n\n已取消排队 · LCD-Net · 1.1.0 · 实际判断阈值 0.5\n\n当前版本\n\n使用当前版本 1.1.0 新建\n\n已取消排队。"
+    },
+    {
+      "step": "recreated-binary-change",
+      "data": {
+        "tasks": [
+          [
+            1,
+            "classification_change",
+            "CANCELLED"
+          ],
+          [
+            2,
+            "classification_change",
+            "CANCELLED"
+          ],
+          [
+            4,
+            "classification_change",
+            "CANCELLED"
+          ],
+          [
+            5,
+            "classification_change",
+            "CANCELLED"
+          ],
+          [
+            6,
+            "identification",
+            "CANCELLED"
+          ],
+          [
+            7,
+            "identification",
+            "CANCELLED"
+          ],
+          [
+            8,
+            "binary_change",
+            "CANCELLED"
+          ],
+          [
+            9,
+            "binary_change",
+            "PROCESSING"
+          ]
+        ],
+        "queue": [
+          "5687a13a892d42809bf2508e0c5586a9"
+        ],
+        "jobs": [
+          [
+            "5ad513624c814861911e130b1703ce49",
+            "CANCELLED",
+            []
+          ],
+          [
+            "5f87a4c8aa884376bdf58c059467ab6a",
+            "CANCELLED",
+            []
+          ],
+          [
+            "f89bdeb33a3a4584bff98e71eb9f9fef",
+            "CANCELLED",
+            []
+          ],
+          [
+            "9a7324edcbb645208d9cce2f8c7893e0",
+            "CANCELLED",
+            []
+          ],
+          [
+            "b156d820fe054cac8cbbc9fc734acaec",
+            "CANCELLED",
+            []
+          ],
+          [
+            "7c19ab167d2b457ea42b2c467608a9d8",
+            "CANCELLED",
+            []
+          ],
+          [
+            "e0bfa602751d40b6883ae47d0bb71484",
+            "CANCELLED",
+            []
+          ],
+          [
+            "15285ee6ccb24043a28dbdfb1bfeb75a",
+            "CANCELLED",
+            []
+          ],
+          [
+            "f441a1acd31d44b08918247a9b5df516",
+            "CANCELLED",
+            []
+          ],
+          [
+            "09846e47dd094bf59d4a8b1673748c2a",
+            "CANCELLED",
+            []
+          ],
+          [
+            "5687a13a892d42809bf2508e0c5586a9",
+            "QUEUED",
+            [
+              9
+            ]
+          ]
+        ],
+        "messages": [
+          [
+            2,
+            "classification_change",
+            "cancelled",
+            "地物分类对比任务 #2 已取消"
+          ],
+          [
+            1,
+            "classification_change",
+            "cancelled",
+            "地物分类对比任务 #1 已取消"
+          ],
+          [
+            3,
+            "identification",
+            "cancelled",
+            "地物识别任务 #3 已取消"
+          ],
+          [
+            4,
+            "classification_change",
+            "cancelled",
+            "地物分类对比任务 #4 已取消"
+          ],
+          [
+            5,
+            "classification_change",
+            "cancelled",
+            "地物分类对比任务 #5 已取消"
+          ],
+          [
+            6,
+            "identification",
+            "cancelled",
+            "地物识别任务 #6 已取消"
+          ],
+          [
+            7,
+            "identification",
+            "cancelled",
+            "地物识别任务 #7 已取消"
+          ],
+          [
+            8,
+            "binary_change",
+            "cancelled",
+            "二值变化检测任务 #8 已取消"
+          ]
+        ]
+      }
+    },
+    {
+      "step": "cancel",
+      "data": [
+        9,
+        200,
+        {
+          "expected_attempt_no": 1
+        }
+      ]
+    },
+    {
+      "step": "six",
+      "data": {
+        "tasks": [
+          [
+            1,
+            "classification_change",
+            "CANCELLED"
+          ],
+          [
+            2,
+            "classification_change",
+            "CANCELLED"
+          ],
+          [
+            4,
+            "classification_change",
+            "CANCELLED"
+          ],
+          [
+            5,
+            "classification_change",
+            "CANCELLED"
+          ],
+          [
+            6,
+            "identification",
+            "CANCELLED"
+          ],
+          [
+            7,
+            "identification",
+            "CANCELLED"
+          ],
+          [
+            8,
+            "binary_change",
+            "CANCELLED"
+          ],
+          [
+            9,
+            "binary_change",
+            "CANCELLED"
+          ]
+        ],
+        "queue": [],
+        "jobs": [
+          [
+            "5ad513624c814861911e130b1703ce49",
+            "CANCELLED",
+            []
+          ],
+          [
+            "5f87a4c8aa884376bdf58c059467ab6a",
+            "CANCELLED",
+            []
+          ],
+          [
+            "f89bdeb33a3a4584bff98e71eb9f9fef",
+            "CANCELLED",
+            []
+          ],
+          [
+            "9a7324edcbb645208d9cce2f8c7893e0",
+            "CANCELLED",
+            []
+          ],
+          [
+            "b156d820fe054cac8cbbc9fc734acaec",
+            "CANCELLED",
+            []
+          ],
+          [
+            "7c19ab167d2b457ea42b2c467608a9d8",
+            "CANCELLED",
+            []
+          ],
+          [
+            "e0bfa602751d40b6883ae47d0bb71484",
+            "CANCELLED",
+            []
+          ],
+          [
+            "15285ee6ccb24043a28dbdfb1bfeb75a",
+            "CANCELLED",
+            []
+          ],
+          [
+            "f441a1acd31d44b08918247a9b5df516",
+            "CANCELLED",
+            []
+          ],
+          [
+            "09846e47dd094bf59d4a8b1673748c2a",
+            "CANCELLED",
+            []
+          ],
+          [
+            "5687a13a892d42809bf2508e0c5586a9",
+            "CANCELLED",
+            []
+          ]
+        ],
+        "messages": [
+          [
+            2,
+            "classification_change",
+            "cancelled",
+            "地物分类对比任务 #2 已取消"
+          ],
+          [
+            1,
+            "classification_change",
+            "cancelled",
+            "地物分类对比任务 #1 已取消"
+          ],
+          [
+            3,
+            "identification",
+            "cancelled",
+            "地物识别任务 #3 已取消"
+          ],
+          [
+            4,
+            "classification_change",
+            "cancelled",
+            "地物分类对比任务 #4 已取消"
+          ],
+          [
+            5,
+            "classification_change",
+            "cancelled",
+            "地物分类对比任务 #5 已取消"
+          ],
+          [
+            6,
+            "identification",
+            "cancelled",
+            "地物识别任务 #6 已取消"
+          ],
+          [
+            7,
+            "identification",
+            "cancelled",
+            "地物识别任务 #7 已取消"
+          ],
+          [
+            8,
+            "binary_change",
+            "cancelled",
+            "二值变化检测任务 #8 已取消"
+          ],
+          [
+            9,
+            "binary_change",
+            "cancelled",
+            "二值变化检测任务 #9 已取消"
+          ]
+        ]
+      }
+    }
+  ],
+  "race": [
+    {
+      "step": "claimed-before-cancel",
+      "data": [
+        "RUNNING",
+        409
+      ]
+    },
+    {
+      "step": "conflict-ui",
+      "data": "据管理\n模型仓库\n遥感影像分析模块\n影像比对\n地物识别\n变化检测\n首页\n>\n遥感影像分析模块\n>\n地物识别\nA\n返回消息与任务中心\n识别历史\n这张影像暂未提供地图图层。 原图仍可用于识别。\n操作面板\nA1-u001-before\nDeepLabV3+ Xception · 1.0.0\nD10 GPU\n所需波段 1、2、3\n\n实际受理模型 DeepLabV3+ Xception · 1.0.0 · 当前版本\n\n最近更新 2026/12/30 22:49:52\n\n正在准备识别任务，已等待 1 秒\n\n任务已受理，可以离开本页，稍后在消息与任务中心查看。\n\n地物识别\n地物图例窗\n全选\n房屋建筑\n水系\n种植土地\n林地\n道路\n其他（透明背景）\n取消排队\n\n仅取消本项任务（编号 1）。其他任务仍需要的计算会继续。\n\n任务进度已变化，现已无法取消排队。请查看最新进度。已开始的任务需要另行确认停止。\n\n关闭"
+    },
+    {
+      "step": "reused-periods",
+      "data": [
+        {
+          "before": {
+            "status": "SUCCEEDED",
+            "result_id": "82cb364fd5e345a3b9607d1d7eae716d",
+            "identity_sha256": "ad840e57668db535455e53266956c4c6e316c07e040488f94d7da28ab984d803",
+            "source": "REUSED",
+            "task_status": "SUCCEEDED",
+            "execution_stage": null,
+            "wait_reason": null,
+            "failure": null,
+            "queue_position": null
+          },
+          "after": {
+            "status": "PENDING",
+            "result_id": null,
+            "identity_sha256": null,
+            "source": "CREATED",
+            "task_status": "QUEUED",
+            "execution_stage": null,
+            "wait_reason": "QUEUED",
+            "failure": null,
+            "queue_position": 1
+          }
+        },
+        false
+      ]
+    },
+    {
+      "step": "completed",
+      "data": {
+        "tasks": [
+          [
+            1,
+            "identification",
+            "SUCCEEDED"
+          ],
+          [
+            2,
+            "classification_change",
+            "SUCCEEDED"
+          ]
+        ],
+        "queue": [],
+        "jobs": [
+          [
+            "432fbcbcd9b14fd88fb7d2fb1bba52dc",
+            "SUCCEEDED",
+            []
+          ],
+          [
+            "0004359b244a4ff0a4707ca1a92ab98a",
+            "SUCCEEDED",
+            []
+          ]
+        ],
+        "messages": [
+          [
+            1,
+            "identification",
+            "success",
+            "地物识别任务 #1 已完成"
+          ],
+          [
+            2,
+            "classification_change",
+            "success",
+            "地物分类对比任务 #2 已完成"
+          ]
+        ]
+      }
+    }
+  ],
+  "history": [
+    {
+      "step": "shared",
+      "data": {
+        "tasks": [
+          [
+            1,
+            "identification",
+            "PROCESSING"
+          ],
+          [
+            2,
+            "classification_change",
+            "PROCESSING"
+          ]
+        ],
+        "queue": [
+          "5e1e41c6079148348a84bebf2722dc53",
+          "29d323f9260f45939ed3d78fb28b4371"
+        ],
+        "jobs": [
+          [
+            "5e1e41c6079148348a84bebf2722dc53",
+            "QUEUED",
+            [
+              1,
+              2
+            ]
+          ],
+          [
+            "29d323f9260f45939ed3d78fb28b4371",
+            "QUEUED",
+            [
+              2
+            ]
+          ]
+        ],
+        "messages": []
+      }
+    },
+    {
+      "step": "retained",
+      "data": {
+        "tasks": [
+          [
+            1,
+            "identification",
+            "CANCELLED"
+          ],
+          [
+            2,
+            "classification_change",
+            "PROCESSING"
+          ]
+        ],
+        "queue": [
+          "5e1e41c6079148348a84bebf2722dc53",
+          "29d323f9260f45939ed3d78fb28b4371"
+        ],
+        "jobs": [
+          [
+            "5e1e41c6079148348a84bebf2722dc53",
+            "QUEUED",
+            [
+              2
+            ]
+          ],
+          [
+            "29d323f9260f45939ed3d78fb28b4371",
+            "QUEUED",
+            [
+              2
+            ]
+          ]
+        ],
+        "messages": [
+          [
+            1,
+            "identification",
+            "cancelled",
+            "地物识别任务 #1 已取消"
+          ]
+        ]
+      }
+    },
+    {
+      "step": "completed",
+      "data": {
+        "tasks": [
+          [
+            1,
+            "identification",
+            "CANCELLED"
+          ],
+          [
+            2,
+            "classification_change",
+            "SUCCEEDED"
+          ]
+        ],
+        "queue": [],
+        "jobs": [
+          [
+            "5e1e41c6079148348a84bebf2722dc53",
+            "SUCCEEDED",
+            []
+          ],
+          [
+            "29d323f9260f45939ed3d78fb28b4371",
+            "SUCCEEDED",
+            []
+          ]
+        ],
+        "messages": [
+          [
+            1,
+            "identification",
+            "cancelled",
+            "地物识别任务 #1 已取消"
+          ],
+          [
+            2,
+            "classification_change",
+            "success",
+            "地物分类对比任务 #2 已完成"
+          ]
+        ]
+      }
+    },
+    {
+      "step": "concurrent",
+      "data": {
+        "tasks": [
+          [
+            1,
+            "identification",
+            "CANCELLED"
+          ],
+          [
+            2,
+            "classification_change",
+            "SUCCEEDED"
+          ],
+          [
+            3,
+            "identification",
+            "PROCESSING"
+          ]
+        ],
+        "queue": [
+          "013240f2c44c4c5c92a1376a6c280335"
+        ],
+        "jobs": [
+          [
+            "5e1e41c6079148348a84bebf2722dc53",
+            "SUCCEEDED",
+            []
+          ],
+          [
+            "29d323f9260f45939ed3d78fb28b4371",
+            "SUCCEEDED",
+            []
+          ],
+          [
+            "013240f2c44c4c5c92a1376a6c280335",
+            "QUEUED",
+            [
+              3
+            ]
+          ]
+        ],
+        "messages": [
+          [
+            1,
+            "identification",
+            "cancelled",
+            "地物识别任务 #1 已取消"
+          ],
+          [
+            2,
+            "classification_change",
+            "success",
+            "地物分类对比任务 #2 已完成"
+          ]
+        ]
+      }
+    },
+    {
+      "step": "shared-reads",
+      "data": [
+        24824,
+        24824,
+        24824,
+        24824,
+        24824,
+        24824,
+        24824,
+        24824
+      ]
+    },
+    {
+      "step": "preview",
+      "data": [
+        [
+          {
+            "result_id": "d0f641c3f9b0487db12bbbe74adefbf4",
+            "reason": "CANCELLED_TASK",
+            "references": []
+          }
+        ],
+        "查看可删除的记录\n\n已选 1 条，可删除 0 条。\n\n有 1 条不能删除。请查看下方明细。\n\n确认前不会删除任何记录。\n\nA1-u001-before：请先到“我的任务”移除关联的已取消记录，再删除这条成果。\n关闭"
+      ]
+    },
+    {
+      "step": "preview",
+      "data": [
+        [],
+        "查看可删除的记录\n\n已选 1 条，可删除 1 条。\n\n确认前不会删除任何记录。\n\nA1-u001-before\n\n删除后无法恢复。\n\n取消\n确认删除 1 条"
+      ]
+    }
+  ]
+}
