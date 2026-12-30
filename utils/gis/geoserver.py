@@ -33,6 +33,10 @@ class GeoServerRequestError(RuntimeError):
         self.retryable = status is None or status == 429 or status >= 500
 
 
+class GeoServerStoreConflictError(GeoServerRequestError):
+    """The batch name was found on a store belonging to a different original."""
+
+
 async def _req(method: str, url: str, *, retry_reads: bool = True, **kwargs) -> httpx.Response:
     method = method.upper()
     can_retry = retry_reads and method in _RETRYABLE_METHODS
@@ -123,6 +127,16 @@ def _build_coverage_xml(layer_name: str, native_name: str | None = None) -> str:
     return ET.tostring(root, encoding="unicode")
 
 
+async def _get_rest_resource(url: str) -> ET.Element | None:
+    response = await _req("GET", url, retry_reads=False)
+    if response.status_code != 200:
+        return None
+    try:
+        return ET.fromstring(response.content)
+    except ET.ParseError as exc:
+        raise GeoServerRequestError("GeoServer 返回了无法读取的资源信息", status=502) from exc
+
+
 async def publish_geotiff_layer(tif_path: Path, layer_name: str) -> str:
     """
     同机 Windows：让 GeoServer 直接读取本地 TIF 文件路径，发布为图层。
@@ -131,6 +145,9 @@ async def publish_geotiff_layer(tif_path: Path, layer_name: str) -> str:
     await _ensure_workspace()
 
     file_url = _to_geoserver_path(tif_path)
+    stores_url = f"{GEOSERVER_URL}/rest/workspaces/{GEOSERVER_WORKSPACE}/coveragestores"
+    store_url = f"{stores_url}/{layer_name}"
+    coverages_url = f"{store_url}/coverages"
 
     # ── Step 1：创建 CoverageStore ─────────────────────────────────────
     store_xml = _build_coverage_store_xml(
@@ -139,16 +156,14 @@ async def publish_geotiff_layer(tif_path: Path, layer_name: str) -> str:
         file_url=file_url,
     )
 
-    resp = await _req(
-        "POST",
-        f"{GEOSERVER_URL}/rest/workspaces/{GEOSERVER_WORKSPACE}/coveragestores",
-        content=store_xml,
-        headers=_XML_HDR,
-    )
-    if resp.status_code == 409:
-        pass
-    elif resp.status_code not in (200, 201):
-        raise GeoServerRequestError(f"创建 CoverageStore 失败 [{resp.status_code}]: {resp.text}", status=resp.status_code)
+    resp = await _req("POST", stores_url, content=store_xml, headers=_XML_HDR)
+    if resp.status_code not in (200, 201):
+        existing = await _get_rest_resource(f"{store_url}.xml") if resp.status_code in (409, 500) else None
+        if existing is None:
+            raise GeoServerRequestError(f"创建 CoverageStore 失败 [{resp.status_code}]: {resp.text}", status=resp.status_code)
+        if (existing.tag != "coverageStore" or existing.findtext("name") != layer_name
+                or existing.findtext("type") != "GeoTIFF" or existing.findtext("url") != file_url):
+            raise GeoServerStoreConflictError(f"CoverageStore 与本批原图不符: {layer_name}", status=409)
 
     # ── Step 2：发布 Coverage（图层） ──────────────────────────────────
     # GeoTIFF 的原生 coverage 名通常来自文件名（不含扩展名），
@@ -156,36 +171,20 @@ async def publish_geotiff_layer(tif_path: Path, layer_name: str) -> str:
     native_name = tif_path.stem
     coverage_xml = _build_coverage_xml(layer_name=layer_name, native_name=native_name)
 
-    resp = await _req(
-        "POST",
-        f"{GEOSERVER_URL}/rest/workspaces/{GEOSERVER_WORKSPACE}"
-        f"/coveragestores/{layer_name}/coverages",
-        content=coverage_xml,
-        headers=_XML_HDR,
-    )
-    if resp.status_code == 409:
-        pass
-    elif resp.status_code not in (200, 201):
-        # 兼容部分 GeoServer 场景：不显式传 nativeName 再试一次
-        if "not supported" in resp.text.lower():
-            fallback_xml = _build_coverage_xml(layer_name=layer_name)
-            retry = await _req(
-                "POST",
-                f"{GEOSERVER_URL}/rest/workspaces/{GEOSERVER_WORKSPACE}"
-                f"/coveragestores/{layer_name}/coverages",
-                content=fallback_xml,
-                headers=_XML_HDR,
-            )
-            if retry.status_code in (200, 201, 409):
-                pass
-            else:
-                raise GeoServerRequestError(
-                    f"发布 Coverage 失败 [{retry.status_code}]: {retry.text}", status=retry.status_code,
-                )
-        else:
-            raise GeoServerRequestError(f"发布 Coverage 失败 [{resp.status_code}]: {resp.text}", status=resp.status_code)
+    resp = await _req("POST", coverages_url, content=coverage_xml, headers=_XML_HDR)
+    if resp.status_code not in (200, 201, 409) and "not supported" in resp.text.lower():
+        # Some GeoServer readers publish their native coverage without an explicit name.
+        resp = await _req("POST", coverages_url, content=_build_coverage_xml(layer_name), headers=_XML_HDR)
+    if resp.status_code in (200, 201):
+        return build_wms_url(layer_name)
+    if resp.status_code in (409, 500):
+        coverage = await _get_rest_resource(f"{coverages_url}/{layer_name}.xml")
+        if coverage is not None and coverage.tag == "coverage" and coverage.findtext("name") == layer_name:
+            layer = await _get_rest_resource(f"{GEOSERVER_URL}/rest/layers/{GEOSERVER_WORKSPACE}:{layer_name}.xml")
+            if layer is not None and layer.tag == "layer" and layer.findtext("name") == layer_name:
+                return build_wms_url(layer_name)
 
-    return build_wms_url(layer_name)
+    raise GeoServerRequestError(f"发布 Coverage 失败 [{resp.status_code}]: {resp.text}", status=resp.status_code)
 
 
 def build_wms_url(layer_name: str) -> str:

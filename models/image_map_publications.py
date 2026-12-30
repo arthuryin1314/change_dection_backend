@@ -1,9 +1,14 @@
+from typing import Literal
 from uuid import UUID
 
 from sqlalchemy import JSON, CheckConstraint, ForeignKey, Index, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from models.Base import Base
+
+
+PublicationStatus = Literal["pending", "publishing", "ready", "failed", "cancelled"]
+SidecarFiles = dict[str, list[int] | Literal["unverified"] | None]
 
 
 class ImageMapPublication(Base):
@@ -25,7 +30,7 @@ class ImageMapPublication(Base):
     image_id: Mapped[int]
     content_version: Mapped[str] = mapped_column(String(32))
     source_path: Mapped[str] = mapped_column(Text)
-    status: Mapped[str] = mapped_column(String(16), server_default=text("'pending'"))
+    status: Mapped[PublicationStatus] = mapped_column(String(16), server_default=text("'pending'"))
     attempts: Mapped[int] = mapped_column(server_default=text("0"))
     error: Mapped[str | None] = mapped_column(Text)
-    sidecars: Mapped[dict[str, list[int] | str | None] | None] = mapped_column(JSON(none_as_null=True))
+    sidecars: Mapped[SidecarFiles | None] = mapped_column(JSON(none_as_null=True))

@@ -82,10 +82,8 @@ def _to_public_path(path_value: Optional[str]) -> Optional[str]:
     return Path(path_value.replace("\\", "/")).name
 
 
-def _serialize_image(image, states: dict[int, tuple[str, str | None]]) -> dict:
+def _serialize_image(image, preview: map_publications.MapPreview) -> dict:
     resolution_x, resolution_y = read_resolution(image.resolution, image.resolution_x, image.resolution_y)
-    layer_name = image_map.current_layer_name(image)
-    map_status, map_error = ("ready", None) if layer_name else states.get(image.id, ("unavailable", None))
     return {
         "id": image.id,
         "image_name": image.image_name,
@@ -100,21 +98,21 @@ def _serialize_image(image, states: dict[int, tuple[str, str | None]]) -> dict:
         "region_name": image.region_name,
         "img_path": _to_public_path(getattr(image, "img_path", None)),
         "bbox": getattr(image, "bbox", None),
-        "layer_name": layer_name,
-        "wms_url": f"/api/images/{image.id}/map" if layer_name else None,
-        "map_status": map_status,
-        "map_error": map_error,
+        "layer_name": preview.layer_name,
+        "wms_url": f"/api/images/{image.id}/map" if preview.layer_name else None,
+        "map_status": preview.status,
+        "map_error": preview.error,
         "upload_time": image.upload_time,
     }
 
 
 async def _image_data(db: AsyncSession, user_id: int, image) -> dict:
-    states = await map_publications.statuses(db, user_id, [image])
-    return ImageResponse.model_validate(await asyncio.to_thread(_serialize_image, image, states)).model_dump(mode="json")
+    previews = await map_publications.previews(db, user_id, [image])
+    return ImageResponse.model_validate(await asyncio.to_thread(_serialize_image, image, previews[image.id])).model_dump(mode="json")
 
 
-def _serialize_catalog(items, states: dict[int, tuple[str, str | None]]) -> list[ImageResponse]:
-    return [ImageResponse.model_validate(_serialize_image(image, states)) for image in items]
+def _serialize_catalog(items, previews: dict[int, map_publications.MapPreview]) -> list[ImageResponse]:
+    return [ImageResponse.model_validate(_serialize_image(image, previews[image.id])) for image in items]
 
 
 @router.post("/uploads", response_model=UploadSessionResponse, summary="初始化或恢复影像上传")
@@ -255,9 +253,9 @@ async def query_images(
     current_user=Depends(get_current_user),
 ):
     items, total = await crud_images.query_images(db, current_user.id, page, page_size, keyword)
-    states = await map_publications.statuses(db, current_user.id, items)
+    previews = await map_publications.previews(db, current_user.id, items)
     data = ImagePageData(
-        items=await asyncio.to_thread(_serialize_catalog, items, states),
+        items=await asyncio.to_thread(_serialize_catalog, items, previews),
         total=total,
         page=page,
         page_size=page_size,

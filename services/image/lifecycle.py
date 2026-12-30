@@ -381,7 +381,7 @@ async def _edit_image(
                 db, user_id, compensation=tif_path if not commit_started else None,
             )
             if commit_started and publication is not None:
-                map_publications.start(db, user_id, publication, replaced_upload_id=upload_id)
+                map_publications.start(db, user_id, publication, replacement_upload_id=upload_id)
             raise
 
         try:
@@ -402,7 +402,7 @@ async def _edit_image(
             logger.exception("影像已提交，资产清理待恢复 image_id=%s", image_id)
 
     if publication is not None:
-        map_publications.start(db, user_id, publication, replaced_upload_id=upload_id)
+        map_publications.start(db, user_id, publication, replacement_upload_id=upload_id)
     return result
 
 

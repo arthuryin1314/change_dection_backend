@@ -4,7 +4,7 @@ from uuid import UUID
 from sqlalchemy import exists, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models.image_map_publications import ImageMapPublication
+from models.image_map_publications import ImageMapPublication, SidecarFiles
 
 
 def add(db: AsyncSession, publication: ImageMapPublication) -> None:
@@ -46,10 +46,10 @@ async def sources_in_use(db: AsyncSession, paths: set[str]) -> set[str]:
     return set(rows)
 
 
-async def layer_sidecars(db: AsyncSession, batches: set[UUID]) -> dict[UUID, dict]:
+async def layer_sidecars(db: AsyncSession, batches: set[UUID]) -> dict[UUID, SidecarFiles]:
     if not batches:
         return {}
     rows = await db.execute(select(ImageMapPublication.id, ImageMapPublication.sidecars).where(
         ImageMapPublication.id.in_(batches), ImageMapPublication.sidecars.is_not(None),
     ))
-    return {batch: assets for batch, assets in rows}
+    return {batch: assets for batch, assets in rows if assets is not None}

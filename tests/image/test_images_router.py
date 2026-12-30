@@ -1308,7 +1308,7 @@ def test_edit_persists_old_resource_cleanup_before_commit(image_replacement_file
         assert image.layer_name is None
         assert all(path.read_bytes() == b"stored asset" for path in (new_tif, *boundaries))
         delete_layer.assert_not_awaited()
-        assert start_publication.call_args.kwargs == {"replaced_upload_id": upload_id}
+        assert start_publication.call_args.kwargs == {"replacement_upload_id": upload_id}
 
 
 def test_create_does_not_compensate_resources_after_commit_succeeds():

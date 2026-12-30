@@ -305,6 +305,54 @@ def test_saved_original_is_available_while_geoserver_is_still_publishing(uploads
             release.set()
 
 
+def test_normal_shutdown_finishes_running_and_queued_map_batches(uploads, raster, monkeypatch):
+    client, owner, _ = uploads
+    first_running, draining, release = Event(), Event(), Event()
+    published = []
+
+    async def publish(path, layer):
+        if not first_running.is_set():
+            first_running.set()
+            if not await asyncio.to_thread(release.wait, 10):
+                raise TimeoutError("测试未释放当前发布")
+        published.append(path)
+        return f"https://example.test/wms/{layer}"
+
+    async def drain():
+        draining.set()
+        await map_publications.stop()
+
+    monkeypatch.setattr(map_publications, "publish_geotiff_layer", publish)
+    image_ids = []
+    try:
+        for name in ("执行中影像", "排队中影像"):
+            payload = _payload(raster, chunk_size=512)
+            _upload_all(client, owner, payload, raster)
+            response = client.post("/api/images", headers=owner, data=_image_form(payload["uploadId"], name))
+            assert response.status_code == 200, response.text
+            image_ids.append(response.json()["data"]["id"])
+            if len(image_ids) == 1:
+                assert first_running.wait(5)
+            else:
+                assert response.json()["data"]["map_status"] == "pending"
+        with ThreadPoolExecutor(max_workers=1) as callers:
+            shutdown = callers.submit(client.portal.call, drain)
+            try:
+                assert draining.wait(5)
+                assert not shutdown.done()
+            finally:
+                release.set()
+            shutdown.result(timeout=10)
+    finally:
+        release.set()
+
+    assert len(published) == 2
+    for image_id in image_ids:
+        response = client.get(f"/api/images/{image_id}", headers=owner)
+        assert response.json()["data"]["map_status"] == "ready"
+    assert len(_map_messages(client, owner)) == 2
+
+
 @pytest.mark.parametrize("retry_succeeds", [True, False])
 def test_map_retry_has_one_final_owner_message_and_preserves_original(uploads, raster, monkeypatch, retry_succeeds):
     client, owner, other = uploads

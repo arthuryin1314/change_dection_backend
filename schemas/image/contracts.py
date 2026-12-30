@@ -160,6 +160,9 @@ ResolutionDecimal = Annotated[
 ]
 
 
+MapStatus = Literal["pending", "publishing", "ready", "failed", "unavailable"]
+
+
 class ImageResponse(BaseModel):
     """影像响应"""
     model_config = ConfigDict(from_attributes=True)
@@ -179,7 +182,7 @@ class ImageResponse(BaseModel):
     bbox: Optional[list[float]] = None
     layer_name: Optional[str] = None
     wms_url: Optional[str] = None
-    map_status: Literal["pending", "publishing", "ready", "failed", "unavailable"]
+    map_status: MapStatus
     map_error: str | None = None
     upload_time: Optional[datetime]
 
