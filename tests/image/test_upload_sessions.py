@@ -1,7 +1,11 @@
+import asyncio
+from contextlib import asynccontextmanager
 import json
 import os
 from io import BytesIO
 import time
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -159,7 +163,11 @@ def test_cleanup_expired_tmp_uploads_removes_stale_sessions(tmp_path, monkeypatc
     stale_time = time.time() - upload_sessions.UPLOAD_TTL_SECONDS - 1
     os.utime(lock_file, (stale_time, stale_time))
 
-    upload_sessions.cleanup_expired_tmp_uploads()
+    @asynccontextmanager
+    async def session_factory():
+        yield SimpleNamespace(scalar=AsyncMock(return_value=True))
+
+    asyncio.run(upload_sessions.cleanup_expired_tmp_uploads(session_factory))
 
     assert meta_file.parent.exists()
     assert not lock_file.exists()
@@ -167,6 +175,6 @@ def test_cleanup_expired_tmp_uploads_removes_stale_sessions(tmp_path, monkeypatc
     stale_time = time.time() - upload_sessions.UPLOAD_TTL_SECONDS - 1
     os.utime(meta_file, (stale_time, stale_time))
 
-    upload_sessions.cleanup_expired_tmp_uploads()
+    asyncio.run(upload_sessions.cleanup_expired_tmp_uploads(session_factory))
 
     assert not meta_file.parent.exists()

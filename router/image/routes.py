@@ -158,7 +158,33 @@ async def cancel_upload(
     current_user: Annotated[User, Depends(get_current_user)],
 ):
     try:
-        session = await upload_receipts.cancel(db, current_user.id, parse_upload_id(upload_id))
+        session = await upload_receipts.control(db, current_user.id, parse_upload_id(upload_id), "cancel")
+    except (WorkflowError, UploadIdError) as exc:
+        _raise_http_error(exc)
+    return success_response(message="已核对上传状态", data=_session_data(session))
+
+
+@router.post("/uploads/{upload_id}/pause", response_model=UploadSessionResponse, summary="暂停影像上传")
+async def pause_upload(
+    upload_id: str,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+):
+    try:
+        session = await upload_receipts.control(db, current_user.id, parse_upload_id(upload_id), "pause")
+    except (WorkflowError, UploadIdError) as exc:
+        _raise_http_error(exc)
+    return success_response(message="已核对上传状态", data=_session_data(session))
+
+
+@router.post("/uploads/{upload_id}/resume", response_model=UploadSessionResponse, summary="继续影像上传")
+async def resume_upload(
+    upload_id: str,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+):
+    try:
+        session = await upload_receipts.control(db, current_user.id, parse_upload_id(upload_id), "resume")
     except (WorkflowError, UploadIdError) as exc:
         _raise_http_error(exc)
     return success_response(message="已核对上传状态", data=_session_data(session))

@@ -461,7 +461,7 @@ def test_expiry_and_recovery_defer_an_inflight_upload_then_retry_rollback_cleanu
             expired = time.time() - upload_sessions.UPLOAD_TTL_SECONDS - 10
             for name in (upload_sessions.SESSION_META_FILE, upload_sessions.COMPLETE_LOCK_FILE):
                 os.utime(directory / name, (expired, expired))
-            upload_sessions.cleanup_expired_tmp_uploads()
+            await upload_sessions.cleanup_expired_tmp_uploads(sessions)
             assert directory.is_dir()
             await asyncio.wait_for(recovery.recover_cleanup_operations(sessions), timeout=5)
             assert list(images.glob("*.tif"))

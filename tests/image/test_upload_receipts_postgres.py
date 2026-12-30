@@ -1,5 +1,6 @@
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 from hashlib import md5, sha256
 import os
 from threading import Event
@@ -76,6 +77,102 @@ def _image_form(upload_id, name="新增河流影像"):
     return {"uploadId": upload_id, "imageName": name, "captureDate": "2025-12-03", "resolution": "10"}
 
 
+def test_receipt_counts_confirmed_bytes_once_including_the_short_last_part(uploads):
+    client, owner, _ = uploads
+    payload = _payload(b"abcdef")
+    start = client.post(UPLOADS, headers=owner, json=payload).json()["data"]
+    endpoint = f"{UPLOADS}/{payload['uploadId']}"
+    assert start["uploadedBytes"] == 0
+    assert start["fileSize"] == 6
+    expires = datetime.fromisoformat(start["expiresAt"])
+    assert expires.tzinfo == timezone.utc
+    assert 86_390 <= (expires - datetime.now(timezone.utc)).total_seconds() <= 86_400
+
+    for index, part, confirmed in [(1, b"ef", 2), (1, b"ef", 2), (0, b"abcd", 6)]:
+        result = client.put(f"{endpoint}/chunks/{index}", headers=owner, files={"chunk": ("part", part)})
+        assert result.status_code == 200, result.text
+        snapshot = result.json()["data"]
+        assert snapshot["uploadedBytes"] == confirmed
+        assert snapshot["fileSize"] == 6
+        assert client.get(endpoint, headers=owner).json()["data"] == snapshot
+    assert snapshot["status"] == "awaiting_confirmation"
+    assert snapshot["uploadedChunks"] == [0, 1]
+
+
+def test_pause_blocks_other_tabs_from_receiving_or_saving_until_explicit_resume(uploads):
+    client, owner, _ = uploads
+    payload = _payload(b"abcdefghij", chunk_size=6)
+    upload_id = payload["uploadId"]
+    endpoint = f"{UPLOADS}/{upload_id}"
+    assert client.post(UPLOADS, headers=owner, json=payload).status_code == 200
+    first = client.put(f"{endpoint}/chunks/0", headers=owner, files={"chunk": ("part", b"abcdef")})
+    assert first.status_code == 200, first.text
+    active = first.json()["data"]
+    assert active["uploadedBytes"] == 6
+
+    paused = client.post(f"{endpoint}/pause", headers=owner)
+    assert paused.status_code == 200, paused.text
+    assert paused.json()["data"] == {**active, "status": "paused"}
+    assert client.get(endpoint, headers=owner).json()["data"] == paused.json()["data"]
+    assert client.post(UPLOADS, headers=owner, json=payload).json()["data"] == paused.json()["data"]
+    for blocked in (
+        client.put(f"{endpoint}/chunks/1", headers=owner, files={"chunk": ("part", b"ghij")}),
+        client.post("/api/images", headers=owner, data=_image_form(upload_id)),
+    ):
+        assert blocked.status_code == 409, blocked.text
+        assert blocked.json()["data"]["status"] == "paused"
+
+    resumed = client.post(f"{endpoint}/resume", headers=owner)
+    assert resumed.status_code == 200, resumed.text
+    assert resumed.json()["data"] == active
+    last = client.put(f"{endpoint}/chunks/1", headers=owner, files={"chunk": ("part", b"ghij")})
+    assert last.status_code == 200, last.text
+    ready = last.json()["data"]
+    assert ready["uploadedBytes"] == 10
+    assert ready["status"] == "awaiting_confirmation"
+    assert client.post(f"{endpoint}/pause", headers=owner).json()["data"] == {**ready, "status": "paused"}
+    assert client.post(f"{endpoint}/resume", headers=owner).json()["data"] == ready
+
+
+def test_cancel_removes_only_its_paused_session_and_retains_the_cancelled_receipt(uploads):
+    client, owner, _ = uploads
+    first, second = (_payload(b"abcdefghij", chunk_size=6) for _ in range(2))
+    endpoint, independent = (f"{UPLOADS}/{payload['uploadId']}" for payload in (first, second))
+    for payload, path in ((first, endpoint), (second, independent)):
+        assert client.post(UPLOADS, headers=owner, json=payload).status_code == 200
+        part = client.put(f"{path}/chunks/0", headers=owner, files={"chunk": ("part", b"abcdef")})
+        assert part.status_code == 200, part.text
+    assert client.post(f"{endpoint}/pause", headers=owner).json()["data"]["status"] == "paused"
+    assert len(list(upload_sessions.TMP_UPLOAD_DIR.glob("*"))) == 2
+
+    cancelled = client.delete(endpoint, headers=owner)
+    assert cancelled.status_code == 200, cancelled.text
+    receipt = cancelled.json()["data"]
+    assert receipt["status"] == "cancelled"
+    assert receipt["resultImageId"] is None
+    assert (receipt["uploadedBytes"], receipt["fileSize"], receipt["expiresAt"]) == (0, 10, None)
+    assert len(list(upload_sessions.TMP_UPLOAD_DIR.glob("*"))) == 1
+    assert [part.read_bytes() for part in upload_sessions.TMP_UPLOAD_DIR.rglob("*.part")] == [b"abcdef"]
+    assert client.get(independent, headers=owner).json()["data"]["uploadedBytes"] == 6
+    assert client.get(endpoint, headers=owner).json()["data"] == receipt
+    assert client.post(f"{endpoint}/resume", headers=owner).json()["data"] == receipt
+
+
+def test_signed_out_or_other_account_cannot_change_a_paused_upload(uploads):
+    client, owner, other = uploads
+    payload = _payload(b"abcdefgh")
+    endpoint = f"{UPLOADS}/{payload['uploadId']}"
+    assert client.post(UPLOADS, headers=owner, json=payload).status_code == 200
+    assert client.post(f"{endpoint}/pause", headers=owner).json()["data"]["status"] == "paused"
+    assert client.post("/api/users/logout", headers=owner).status_code == 200
+    assert client.post(f"{endpoint}/resume", headers=owner).status_code == 401
+    assert client.post(f"{endpoint}/resume", headers=other).status_code == 404
+    assert client.post(f"{endpoint}/pause", headers=other).status_code == 404
+    assert client.delete(endpoint, headers=other).status_code == 404
+    next_login = authorization(login(client, VERIFIED_PHONE))
+    assert client.get(endpoint, headers=next_login).json()["data"]["status"] == "paused"
+
+
 def test_upload_number_binds_inputs_and_resumes_only_its_own_parts(uploads):
     client, owner, other = uploads
     payload = _payload(b"abcdefgh")
@@ -84,8 +181,11 @@ def test_upload_number_binds_inputs_and_resumes_only_its_own_parts(uploads):
 
     first = client.post(UPLOADS, json=payload, headers=owner)
     assert first.status_code == 200, first.text
-    assert first.json()["data"] == {
+    first_data = first.json()["data"]
+    assert first_data.pop("expiresAt")
+    assert first_data == {
         "uploadId": upload_id, "uploadedChunks": [], "totalChunks": 2,
+        "uploadedBytes": 0, "fileSize": 8,
         "status": "uploading", "purpose": "create", "targetImageId": None,
         "resultImageId": None, "resultContentVersion": None,
     }
@@ -95,7 +195,7 @@ def test_upload_number_binds_inputs_and_resumes_only_its_own_parts(uploads):
     assert resumed.json()["data"]["uploadedChunks"] == [0]
     assert client.get(endpoint, headers=owner).json()["data"] == resumed.json()["data"]
 
-    conflict = client.post(UPLOADS, json=_payload(b"abcdefgh1", upload_id=upload_id), headers=owner)
+    conflict = client.post(UPLOADS, json=_payload(b"abcdefg1", upload_id=upload_id), headers=owner)
     assert conflict.status_code == 409, conflict.text
     assert conflict.json()["data"]["error_code"] == "UPLOAD_ID_CONFLICT"
     assert client.get(endpoint, headers=other).status_code == 404
@@ -105,7 +205,7 @@ def test_upload_number_binds_inputs_and_resumes_only_its_own_parts(uploads):
     assert new_number.json()["data"]["uploadedChunks"] == []
 
 
-def test_saved_receipt_survives_staging_cleanup_and_replays_once(uploads, raster):
+def test_saved_receipt_survives_staging_cleanup_and_replays_once(uploads, raster, account_database):
     client, owner, _ = uploads
     payload = _payload(raster, chunk_size=512)
     endpoint = _upload_all(client, owner, payload, raster)
@@ -120,11 +220,12 @@ def test_saved_receipt_survives_staging_cleanup_and_replays_once(uploads, raster
     assert receipt["resultImageId"] == image["id"]
     assert receipt["resultContentVersion"] == image["content_version"]
     assert receipt["uploadedChunks"] == []
+    assert (receipt["uploadedBytes"], receipt["fileSize"], receipt["expiresAt"]) == (len(raster), len(raster), None)
     assert not list(upload_sessions.TMP_UPLOAD_DIR.rglob("*.part"))
 
     for meta in upload_sessions.TMP_UPLOAD_DIR.glob("*/session.json"):
         os.utime(meta, (1, 1))
-    upload_sessions.cleanup_expired_tmp_uploads()
+    asyncio.run(upload_sessions.cleanup_expired_tmp_uploads(account_database[-1]))
     assert not list(upload_sessions.TMP_UPLOAD_DIR.glob("*/session.json"))
 
     assert client.get(endpoint, headers=owner).json()["data"] == receipt
@@ -169,6 +270,10 @@ def test_cancel_during_save_reports_processing_then_original_result(uploads, ras
                 response = method(endpoint, headers=owner)
                 assert response.status_code == 200, response.text
                 assert response.json()["data"]["status"] == "processing"
+            for action in ("pause", "resume"):
+                response = client.post(f"{endpoint}/{action}", headers=owner)
+                assert response.status_code == 200, response.text
+                assert response.json()["data"]["status"] == "processing"
             late = client.put(f"{endpoint}/chunks/0", headers=owner, files={"chunk": ("part", raster[:512])})
             assert late.status_code == 409, late.text
         finally:
@@ -178,10 +283,45 @@ def test_cancel_during_save_reports_processing_then_original_result(uploads, ras
     receipt = client.delete(endpoint, headers=owner).json()["data"]
     assert receipt["status"] == "saved"
     assert receipt["resultImageId"] == saved.json()["data"]["id"]
+    assert client.post(f"{endpoint}/pause", headers=owner).json()["data"] == receipt
+
+
+def test_expiry_leaves_a_session_in_use_by_a_receiving_chunk(uploads, monkeypatch, account_database):
+    client, owner, _ = uploads
+    payload = _payload(b"abcdefgh")
+    assert client.post(UPLOADS, headers=owner, json=payload).status_code == 200
+    endpoint = f"{UPLOADS}/{payload['uploadId']}"
+    assert client.put(f"{endpoint}/chunks/0", headers=owner, files={"chunk": ("part", b"abcd")}).status_code == 200
+    entered = Event()
+    release = Event()
+    save = upload_sessions.save_upload_chunk
+
+    def hold_write(*args, **kwargs):
+        entered.set()
+        if not release.wait(10):
+            raise TimeoutError("测试未释放分片写入")
+        return save(*args, **kwargs)
+
+    monkeypatch.setattr(upload_sessions, "save_upload_chunk", hold_write)
+    with ThreadPoolExecutor(max_workers=1) as callers:
+        receiving = callers.submit(
+            client.put, f"{endpoint}/chunks/1", headers=owner, files={"chunk": ("part", b"efgh")},
+        )
+        try:
+            assert entered.wait(10)
+            meta_file, = upload_sessions.TMP_UPLOAD_DIR.glob("*/session.json")
+            os.utime(meta_file, (1, 1))
+            asyncio.run(upload_sessions.cleanup_expired_tmp_uploads(account_database[-1]))
+            assert client.get(endpoint, headers=owner).json()["data"]["uploadedChunks"] == [0]
+        finally:
+            release.set()
+        accepted = receiving.result(timeout=10)
+    assert accepted.status_code == 200, accepted.text
+    assert accepted.json()["data"]["status"] == "awaiting_confirmation"
 
 
 @pytest.mark.parametrize("end_status", ["cancelled", "expired"])
-def test_closed_upload_number_cannot_reuse_parts(uploads, end_status):
+def test_closed_upload_number_cannot_reuse_parts(uploads, end_status, account_database):
     client, owner, _ = uploads
     payload = _payload(b"abcdefgh")
     assert client.post(UPLOADS, json=payload, headers=owner).status_code == 200
@@ -191,11 +331,13 @@ def test_closed_upload_number_cannot_reuse_parts(uploads, end_status):
         terminal = client.delete(endpoint, headers=owner)
         assert not list(upload_sessions.TMP_UPLOAD_DIR.rglob("*.part"))
     else:
+        assert client.post(f"{endpoint}/pause", headers=owner).json()["data"]["status"] == "paused"
         for path in upload_sessions.TMP_UPLOAD_DIR.glob("*/session.json"):
             os.utime(path, (1, 1))
         # The receipt confirms expiry even before the periodic filesystem cleanup runs.
         terminal = client.get(endpoint, headers=owner)
-        upload_sessions.cleanup_expired_tmp_uploads()
+        assert client.post(f"{endpoint}/resume", headers=owner).json()["data"] == terminal.json()["data"]
+        asyncio.run(upload_sessions.cleanup_expired_tmp_uploads(account_database[-1]))
         assert not list(upload_sessions.TMP_UPLOAD_DIR.rglob("*.part"))
     assert terminal.json()["data"]["status"] == end_status
     assert client.get(endpoint, headers=owner).json()["data"] == terminal.json()["data"]

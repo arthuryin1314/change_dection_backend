@@ -2,12 +2,12 @@ import asyncio
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timezone
 from functools import partial
 from hashlib import sha256
 import json
 from pathlib import Path
-from typing import BinaryIO
+from typing import BinaryIO, Literal
 from uuid import UUID, uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -34,10 +34,21 @@ def _id_conflict(upload_id: str) -> WorkflowConflictError:
 
 
 def _snapshot(receipt: ImageUploadReceipt, status: str, parts: list[int] | None = None) -> dict:
+    uploaded_parts = parts if parts is not None else []
+    # Published parts already passed exact size validation, including the short final part.
+    uploaded_bytes = receipt.file_size if status == "saved" else sum(
+        min(receipt.chunk_size, receipt.file_size - index * receipt.chunk_size) for index in uploaded_parts
+    )
+    expires_at = None
+    if status in ("uploading", "awaiting_confirmation", "paused", "processing"):
+        expires_at = upload_sessions.session_expires_at(UploadId(receipt.storage_id))
     return {
         "upload_id": receipt.upload_id,
-        "uploaded_chunks": parts if parts is not None else [],
+        "uploaded_chunks": uploaded_parts,
         "total_chunks": receipt.total_chunks,
+        "uploaded_bytes": uploaded_bytes,
+        "file_size": receipt.file_size,
+        "expires_at": datetime.fromtimestamp(expires_at, timezone.utc) if expires_at is not None else None,
         "status": status,
         "purpose": receipt.purpose,
         "target_image_id": receipt.target_image_id,
@@ -47,15 +58,19 @@ def _snapshot(receipt: ImageUploadReceipt, status: str, parts: list[int] | None 
 
 
 async def _terminal_snapshot(db: AsyncSession, receipt: ImageUploadReceipt) -> dict:
-    await asyncio.to_thread(upload_sessions.discard_uploaded_chunks, UploadId(receipt.storage_id))
+    storage_id = UploadId(receipt.storage_id)
     result = _snapshot(receipt, receipt.status)
     if receipt.status == "saved":
+        await asyncio.to_thread(upload_sessions.discard_uploaded_chunks, storage_id)
         assert receipt.result_image_id is not None
         image = await records.get_image_by_id(db, receipt.result_image_id, receipt.user_id)
         if image is None:
             result["result_state"] = "deleted"
         else:
             result["result_state"] = "current" if image.content_version == receipt.result_content_version else "replaced"
+    else:
+        # Cancellation is committed only after inspecting the locked session for unresolved saves.
+        await asyncio.to_thread(upload_sessions.discard_session, storage_id)
     return result
 
 
@@ -131,8 +146,13 @@ async def inspect(db: AsyncSession, receipt: ImageUploadReceipt) -> dict:
         if upload_sessions.has_completion_lock(storage_id):
             return await _refresh_snapshot(db, receipt, "processing", upload_sessions.uploaded_chunks(storage_id))
     parts = upload_sessions.uploaded_chunks(storage_id)
-    status = "awaiting_confirmation" if upload_sessions.chunks_are_complete(parts, receipt.total_chunks) else "uploading"
-    return await _refresh_snapshot(db, receipt, status, parts)
+    return await _refresh_snapshot(db, receipt, _transfer_status(storage_id, parts, receipt.total_chunks), parts)
+
+
+def _transfer_status(storage_id: UploadId, parts: list[int], total_chunks: int) -> str:
+    if upload_sessions.session_paused(storage_id):
+        return "paused"
+    return "awaiting_confirmation" if upload_sessions.chunks_are_complete(parts, total_chunks) else "uploading"
 
 
 def _recovery_needed(storage_id: UploadId) -> bool:
@@ -160,23 +180,32 @@ async def _refresh_snapshot(
     return _snapshot(latest, status, parts) if latest.status == "open" else await _terminal_snapshot(db, latest)
 
 
-async def cancel(db: AsyncSession, user_id: int, upload_id: UploadId) -> dict:
+async def control(
+    db: AsyncSession, user_id: int, upload_id: UploadId, action: Literal["pause", "resume", "cancel"],
+) -> dict:
+    if not await keep_user_for_owned_write(db, user_id):
+        raise WorkflowNotFoundError("未找到当前账号，请重新登录")
     receipt = await require_receipt(db, user_id, upload_id)
     if receipt.status != "open":
         return await _terminal_snapshot(db, receipt)
     storage_id = UploadId(receipt.storage_id)
     if not await try_asset_record_lock(db, storage_id):
         current = await inspect(db, receipt)
-        if current["status"] in ("processing", "saved"):
+        if current["status"] in ("processing", "saved", "cancelled"):
             return current
         await lock_asset_record(db, storage_id)
     receipt = await require_receipt(db, user_id, upload_id)
     current = await inspect(db, receipt)
-    if current["status"] in ("expired", "uploading", "awaiting_confirmation"):
-        receipt.status = "expired" if current["status"] == "expired" else "cancelled"
-        current = _snapshot(receipt, receipt.status)
+    status = current["status"]
+    active = status in ("uploading", "awaiting_confirmation", "paused")
+    if action == "cancel" and (active or status == "expired"):
+        receipt.status = "expired" if status == "expired" else "cancelled"
         await db.commit()
-        await asyncio.to_thread(upload_sessions.discard_uploaded_chunks, storage_id)
+        return await _terminal_snapshot(db, receipt)
+    if action != "cancel" and active:
+        upload_sessions.set_session_paused(storage_id, action == "pause")
+        parts = current["uploaded_chunks"]
+        return _snapshot(receipt, _transfer_status(storage_id, parts, receipt.total_chunks), parts)
     return current
 
 
@@ -190,23 +219,22 @@ async def receive_chunk(
         async with chunk as source:
             upload_id = parse_upload_id(raw_upload_id)
             receipt = await resolve_receipt(db, user_id, upload_id)
-            if receipt is None:
-                return await slot.run_sync(upload_sessions.save_upload_chunk, user_id, upload_id, chunk_index, source)
-            if not await keep_user_for_owned_write(db, user_id):
+            if receipt is not None and not await keep_user_for_owned_write(db, user_id):
                 raise WorkflowNotFoundError("未找到当前账号，请重新登录")
-            storage_id = UploadId(receipt.storage_id)
+            storage_id = UploadId(receipt.storage_id) if receipt is not None else upload_id
             if not await try_asset_record_lock(db, storage_id):
                 if upload_sessions.has_completion_lock(storage_id):
                     raise UploadBusyError(upload_id)
                 await lock_asset_record(db, storage_id)
+            if receipt is None:
+                return await slot.run_sync(upload_sessions.save_upload_chunk, user_id, upload_id, chunk_index, source)
             receipt = await require_receipt(db, user_id, upload_id)
             await ensure_open(db, receipt)
             written = await slot.run_sync(
                 upload_sessions.save_upload_chunk, user_id, storage_id, chunk_index, source, public_upload_id=upload_id,
             )
             parts = written["uploaded_chunks"]
-            status = "awaiting_confirmation" if upload_sessions.chunks_are_complete(parts, receipt.total_chunks) else "uploading"
-            return _snapshot(receipt, status, parts)
+            return _snapshot(receipt, _transfer_status(storage_id, parts, receipt.total_chunks), parts)
 
 
 async def ensure_open(db: AsyncSession, receipt: ImageUploadReceipt) -> None:
@@ -216,9 +244,15 @@ async def ensure_open(db: AsyncSession, receipt: ImageUploadReceipt) -> None:
         storage_id = UploadId(receipt.storage_id)
         if await _processing(db, storage_id):
             raise UploadBusyError(receipt.upload_id)
-        if not upload_sessions.session_expired(storage_id):
+        if upload_sessions.session_expired(storage_id):
+            status = "expired"
+        elif upload_sessions.session_paused(storage_id):
+            raise WorkflowConflictError(
+                "这次上传已暂停，请手动继续后再上传或保存。",
+                error_code="UPLOAD_NOT_OPEN", upload_id=receipt.upload_id, status="paused",
+            )
+        else:
             return
-        status = "expired"
     raise WorkflowConflictError(
         "这次上传已结束，请先核对上传结果。",
         error_code="UPLOAD_NOT_OPEN", upload_id=receipt.upload_id, status=status,

@@ -11,7 +11,7 @@ from threading import Lock
 from typing import BinaryIO, cast
 from uuid import uuid4
 
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from crud.image import records as crud_images
 from crud.image.upload_receipts import get_receipt_for_storage
@@ -24,12 +24,14 @@ from services.image.errors import (
     UploadBusyError, WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError, WorkflowRecordCorruptError,
 )
 from services.resource import cleanup
+from services.resource.heavy_tasks import HeavyTaskSlot
 
 
 TMP_UPLOAD_DIR = storage.UPLOAD_DIR / "tmp"
 SESSION_META_FILE = "session.json"
 CHUNKS_DIR_NAME = "chunks"
 COMPLETE_LOCK_FILE = ".complete.lock"
+PAUSE_FILE = ".paused"
 UPLOAD_TTL_SECONDS = 24 * 60 * 60
 TMP_CLEANUP_INTERVAL_SECONDS = 60 * 60
 REPLACED_ASSET_FIELDS = ("old_tif_path", "old_layer_name")
@@ -97,16 +99,38 @@ def chunks_are_complete(parts: list[int], total_chunks: int) -> bool:
     return len(parts) == total_chunks and all(index == part for index, part in enumerate(parts))
 
 
-def session_expired(upload_id: UploadId) -> bool:
+def session_expires_at(upload_id: UploadId) -> float | None:
     try:
         updated = (session_dir(upload_id) / SESSION_META_FILE).stat().st_mtime
     except FileNotFoundError:
-        return True
-    return time.time() - updated > UPLOAD_TTL_SECONDS
+        return None
+    return updated + UPLOAD_TTL_SECONDS
+
+
+def session_expired(upload_id: UploadId) -> bool:
+    expires_at = session_expires_at(upload_id)
+    return expires_at is None or time.time() >= expires_at
+
+
+def session_paused(upload_id: UploadId) -> bool:
+    return (session_dir(upload_id) / PAUSE_FILE).exists()
+
+
+def set_session_paused(upload_id: UploadId, paused: bool) -> None:
+    # The journal timestamp determines the expiry. Pause and resume leave it intact.
+    marker = session_dir(upload_id) / PAUSE_FILE
+    if paused:
+        marker.touch()
+    else:
+        marker.unlink(missing_ok=True)
 
 
 def discard_uploaded_chunks(upload_id: UploadId) -> None:
     shutil.rmtree(session_dir(upload_id) / CHUNKS_DIR_NAME, ignore_errors=True)
+
+
+def discard_session(upload_id: UploadId) -> None:
+    shutil.rmtree(session_dir(upload_id), ignore_errors=True)
 
 
 def require_uploaded_chunks(
@@ -406,10 +430,10 @@ def clear_completion_lock(upload_id: UploadId) -> None:
     (session_dir(upload_id) / COMPLETE_LOCK_FILE).unlink(missing_ok=True)
 
 
-def cleanup_expired_tmp_uploads() -> None:
+def _expiry_candidates(cutoff: float) -> list[UploadId]:
     if not TMP_UPLOAD_DIR.exists():
-        return
-    now = time.time()
+        return []
+    candidates = []
     for directory in TMP_UPLOAD_DIR.iterdir():
         upload_id = disk_upload_id(directory.name)
         if not upload_id or not directory.is_dir():
@@ -417,36 +441,57 @@ def cleanup_expired_tmp_uploads() -> None:
         lock_file = directory / COMPLETE_LOCK_FILE
         meta_file = directory / SESSION_META_FILE
         try:
-            if lock_file.exists():
-                if now - lock_file.stat().st_mtime <= UPLOAD_TTL_SECONDS:
-                    continue
-                if meta_file.exists() and session_has_pending_assets(load_session(upload_id)):
-                    continue
-                lock_file.unlink(missing_ok=True)
-            meta_exists = meta_file.exists()
-            if now - (meta_file if meta_exists else directory).stat().st_mtime <= UPLOAD_TTL_SECONDS:
-                continue
-            with lock_upload_session(upload_id):
-                if meta_exists and (
-                    now - meta_file.stat().st_mtime <= UPLOAD_TTL_SECONDS
-                    or session_has_pending_assets(load_session(upload_id))
-                ):
-                    continue
-                shutil.rmtree(directory, ignore_errors=True)
-        except (OSError, WorkflowNotFoundError, RuntimeError):
+            if (lock_file.exists() and lock_file.stat().st_mtime <= cutoff) or (
+                (meta_file if meta_file.exists() else directory).stat().st_mtime <= cutoff
+            ):
+                candidates.append(upload_id)
+        except OSError:
             continue
+    return candidates
 
 
-async def _periodic_tmp_cleanup() -> None:
+def _cleanup_expired_session(upload_id: UploadId, cutoff: float) -> None:
+    directory = session_dir(upload_id)
+    lock_file = directory / COMPLETE_LOCK_FILE
+    meta_file = directory / SESSION_META_FILE
+    try:
+        # Recheck under the storage transaction lock. A writer may have refreshed the session since the scan.
+        meta = find_session(upload_id)
+        if meta is not None and session_has_pending_assets(meta):
+            return
+        journal = meta_file if meta is not None else directory
+        expired = journal.stat().st_mtime <= cutoff
+        if lock_file.exists():
+            if lock_file.stat().st_mtime > cutoff:
+                return
+            lock_file.unlink(missing_ok=True)
+        if expired:
+            discard_session(upload_id)
+    except (OSError, RuntimeError):
+        return
+
+
+async def cleanup_expired_tmp_uploads(session_factory: async_sessionmaker[AsyncSession]) -> None:
+    cutoff = time.time() - UPLOAD_TTL_SECONDS
+    for upload_id in await asyncio.to_thread(_expiry_candidates, cutoff):
+        async with session_factory() as db:
+            if await try_asset_record_lock(db, upload_id):
+                await HeavyTaskSlot.complete(asyncio.to_thread(_cleanup_expired_session, upload_id, cutoff))
+
+
+async def _periodic_tmp_cleanup(session_factory: async_sessionmaker[AsyncSession]) -> None:
     while True:
-        await asyncio.to_thread(cleanup_expired_tmp_uploads)
+        try:
+            await cleanup_expired_tmp_uploads(session_factory)
+        except Exception:
+            logger.exception("影像上传临时文件清理失败，下次将重试")
         await asyncio.sleep(TMP_CLEANUP_INTERVAL_SECONDS)
 
 
-def start_tmp_cleanup_task() -> None:
+def start_tmp_cleanup_task(session_factory: async_sessionmaker[AsyncSession]) -> None:
     global _tmp_cleanup_task
     if _tmp_cleanup_task is None or _tmp_cleanup_task.done():
-        _tmp_cleanup_task = asyncio.create_task(_periodic_tmp_cleanup())
+        _tmp_cleanup_task = asyncio.create_task(_periodic_tmp_cleanup(session_factory))
 
 
 async def stop_tmp_cleanup_task() -> None:

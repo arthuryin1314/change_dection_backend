@@ -253,7 +253,12 @@ class UploadSessionData(BaseModel):
     upload_id: str = Field(serialization_alias="uploadId")
     uploaded_chunks: List[int] = Field(serialization_alias="uploadedChunks")
     total_chunks: int = Field(serialization_alias="totalChunks")
-    status: Literal["uploading", "awaiting_confirmation", "processing", "saved", "cancelled", "expired"] | None = None
+    uploaded_bytes: int | None = Field(default=None, serialization_alias="uploadedBytes")
+    file_size: int | None = Field(default=None, serialization_alias="fileSize")
+    expires_at: datetime | None = Field(default=None, serialization_alias="expiresAt")
+    status: Literal[
+        "uploading", "awaiting_confirmation", "paused", "processing", "saved", "cancelled", "expired",
+    ] | None = None
     purpose: Literal["create", "replace"] | None = None
     target_image_id: int | None = Field(default=None, serialization_alias="targetImageId")
     result_image_id: int | None = Field(default=None, serialization_alias="resultImageId")

@@ -59,7 +59,7 @@ async def lifespan(app: FastAPI):
     ):
         app.state.sms_verification = SmsVerificationService(AsyncSessionLocal, sms_http)
         app.state.geoserver_map_http = map_http
-        upload_sessions.start_tmp_cleanup_task()
+        upload_sessions.start_tmp_cleanup_task(AsyncSessionLocal)
         recovery.start_cleanup_task(AsyncSessionLocal)
         notification_cleanup = asyncio.create_task(run_retention_cleanup(AsyncSessionLocal))
         try:

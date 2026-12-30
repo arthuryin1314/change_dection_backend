@@ -1,4 +1,5 @@
 import asyncio
+from contextlib import asynccontextmanager
 import hashlib
 import os
 import time
@@ -1107,7 +1108,7 @@ def test_cleanup_reclaims_a_stale_completion_lock():
         stale_time = time.time() - upload_sessions.UPLOAD_TTL_SECONDS - 1
         os.utime(lock_file, (stale_time, stale_time))
 
-        upload_sessions.cleanup_expired_tmp_uploads()
+        asyncio.run(upload_sessions.cleanup_expired_tmp_uploads(asynccontextmanager(_override_db)))
 
         assert session_dir.exists()
         assert not lock_file.exists()
