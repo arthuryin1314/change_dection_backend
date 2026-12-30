@@ -18,7 +18,7 @@ from rasterio.transform import from_origin
 from inference_worker.worker import InferenceWorker
 from services.change import orchestration as change_orchestration
 from tests.support.binary_change import BinaryContainers, TASKS, consumer, pair, register_binary, submit
-from tests.support.inference import Containers, pause_first_input_read, register, switch_owner, wait_for_blocked_request
+from tests.support.inference import Containers, pause_input_preparation, register, switch_owner, wait_for_blocked_request
 from tests.support.worker_fixtures import GPU_IMAGE, gpu_package
 from tests.support.postgres import POSTGRES_MARKS
 from utils.gis.classification_result_lock import classification_result_lock
@@ -952,7 +952,7 @@ def test_failed_comparison_replay_does_not_requeue_and_retry_respects_closure(co
     monkeypatch.setattr(submissions, "schedule_change_orchestration", lambda *args: scheduled.append(args))
     request_id = str(uuid4())
     request = {"request_id": request_id, "model_id": register(env)["model_id"], **pair(env)}
-    hashed, resume = pause_first_input_read(monkeypatch, env.source)
+    hashed, resume = pause_input_preparation(monkeypatch, env.source)
     runtime = Containers()
     runtime.failure = "NONZERO_EXIT"
     worker = InferenceWorker(env.sessions, env.store, runtime, env.root / "jobs", env.root / "results")
@@ -979,7 +979,7 @@ def test_failed_comparison_replay_does_not_requeue_and_retry_respects_closure(co
     assert not asyncio.run(worker.run_once())
 
     monkeypatch.setattr(storage, "IMAGE_DIR", env.root)
-    hashed, resume = pause_first_input_read(monkeypatch, env.source)
+    hashed, resume = pause_input_preparation(monkeypatch, env.source)
     retry_id = str(uuid4())
     with ThreadPoolExecutor(max_workers=2) as requests:
         retry = requests.submit(env.client.post, f"{RESULTS}/{request_id}/retry", json={"request_id": retry_id})
@@ -1025,7 +1025,7 @@ def test_comparison_rollback_does_not_bind_request_to_old_production_version(com
     with env.connection.cursor() as cursor:
         cursor.execute("UPDATE system_model_versions SET status='AVAILABLE', image_digest=%s WHERE id=%s",
                        (GPU_IMAGE, version_id))
-    hashed, resume = pause_first_input_read(monkeypatch, env.source)
+    hashed, resume = pause_input_preparation(monkeypatch, env.source)
     with ThreadPoolExecutor(max_workers=2) as requests:
         waiting = requests.submit(env.client.post, RESULTS, json=request)
         try:

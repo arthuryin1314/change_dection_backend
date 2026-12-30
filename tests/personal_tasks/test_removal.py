@@ -7,7 +7,7 @@ from uuid import uuid4
 import pytest
 
 from tests.support.binary_change import BinaryContainers, TASKS, consumer, pair, register_binary, submit
-from tests.support.inference import Containers, pause_first_input_read, register, switch_owner, worker
+from tests.support.inference import Containers, pause_input_preparation, register, switch_owner, worker
 
 
 pytestmark = [pytest.mark.postgres, pytest.mark.parametrize("inference_env", ["orm"], indirect=True)]
@@ -143,7 +143,7 @@ def test_failed_comparison_keeps_saved_identification_and_retires_all_accepted_n
     preview = data(env.client.post(f"{task_path}/removal-preview"))
     assert preview["retained_results"] == [{"id": saved_id, "name": "真实影像"}]
     assert len(preview["images"]) == 2
-    paused, resume = pause_first_input_read(monkeypatch, env.source)
+    paused, resume = pause_input_preparation(monkeypatch, env.source)
     concurrent_retry_id = str(uuid4())
     with ThreadPoolExecutor(max_workers=1) as requests:
         concurrent_retry = requests.submit(env.client.post, f"{results}/{retried}/retry",

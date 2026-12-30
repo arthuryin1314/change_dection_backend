@@ -27,20 +27,35 @@ from sqlalchemy.pool import NullPool
 from tests.support.worker_fixtures import GPU_IMAGE, gpu_package
 
 
-def pause_first_input_read(monkeypatch, source: Path) -> tuple[Event, Event]:
+def pause_input_preparation(monkeypatch, source: Path, *, before_file_recheck: bool = False) -> tuple[Event, Event]:
     from services.image import inputs
 
+    source = source.resolve()
     paused, resume = Event(), Event()
-    prepare = inputs._prepare_input
 
-    def pause_after_check(*args, **kwargs):
-        prepared = prepare(*args, **kwargs)
-        if prepared.path == source.resolve() and not paused.is_set():
+    def wait_at_source(path: Path) -> None:
+        if path == source and not paused.is_set():
             paused.set()
             assert resume.wait(10)
-        return prepared
 
-    monkeypatch.setattr(inputs, "_prepare_input", pause_after_check)
+    if before_file_recheck:
+        digest = inputs._verified_digest
+
+        def pause_after_digest(path, *args, **kwargs):
+            result = digest(path, *args, **kwargs)
+            wait_at_source(path)
+            return result
+
+        monkeypatch.setattr(inputs, "_verified_digest", pause_after_digest)
+    else:
+        prepare = inputs._prepare_input
+
+        def pause_after_check(*args, **kwargs):
+            prepared = prepare(*args, **kwargs)
+            wait_at_source(prepared.path)
+            return prepared
+
+        monkeypatch.setattr(inputs, "_prepare_input", pause_after_check)
     return paused, resume
 
 

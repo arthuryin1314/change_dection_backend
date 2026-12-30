@@ -18,7 +18,7 @@ from services.identification.lifecycle import recover_expired_processing_results
 from services.identification.identity import ResultIdentity
 from services.image import storage
 from tests.support.postgres import POSTGRES_MARKS
-from tests.support.inference import Containers, pause_first_input_read, register, submit, switch_owner, worker
+from tests.support.inference import Containers, pause_input_preparation, register, submit, switch_owner, worker
 from schemas.model.classification import inference_parameters
 from utils.gis.classification_storage import RasterGrid, write_classification_result
 
@@ -377,11 +377,11 @@ def test_postgres_startup_recovery_only_expires_legacy_processing_without_a_job(
     assert (queued["status"], queued["task_status"]) == ("PROCESSING", "QUEUED")
 
 
-def test_postgres_account_closure_can_win_during_identification_input_hash(inference_env, monkeypatch):
+def test_postgres_account_closure_can_win_before_identification_file_recheck(inference_env, monkeypatch):
     env = inference_env
     monkeypatch.setattr(storage, "IMAGE_DIR", env.root)
     model = register(env)
-    hashed, resume = pause_first_input_read(monkeypatch, env.source)
+    hashed, resume = pause_input_preparation(monkeypatch, env.source, before_file_recheck=True)
     payload = {"image_id": env.image_id, "model_id": model["model_id"]}
     with ThreadPoolExecutor(max_workers=2) as requests:
         submission = requests.submit(env.client.post, RESULTS, json=payload)
