@@ -473,9 +473,8 @@ def test_worker_uses_only_a_verified_input_copy(inference_env, monkeypatch, bina
     if change == "deleted-after-validation":
         assert task["status"] == "SUCCEEDED" and runtime.started.is_set()
     else:
-        code = "WORKER_ERROR" if not binary and change == "missing-before-copy" else "INPUT_CHANGED"
         assert task["status"] == "FAILED"
-        assert task["failure"]["code"] == code
+        assert task["failure"]["code"] == "INPUT_CHANGED"
         assert not runtime.started.is_set()
     assert not list((env.root / "jobs").iterdir())
 
