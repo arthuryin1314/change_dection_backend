@@ -1,11 +1,14 @@
+from collections.abc import Sequence
+from datetime import datetime, timezone
 from uuid import uuid4
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.inference.jobs import add_job
 from models.binary_change_results import BinaryAreaSummary, BinaryArtifactMetadata, BinaryChangeResult
 from models.inference_jobs import InferenceJob
+from models.personal_tasks import PersonalTask, PersonalTaskAttempt
 
 
 def _owner_tasks(user_id: int):
@@ -17,7 +20,7 @@ def _owner_tasks(user_id: int):
 async def get_for_owner(
     db: AsyncSession, user_id: int, task_id: str, *, lock: bool = False,
 ) -> tuple[BinaryChangeResult, InferenceJob] | None:
-    query = _owner_tasks(user_id).where(BinaryChangeResult.id == task_id)
+    query = _owner_tasks(user_id).where(BinaryChangeResult.id == task_id).execution_options(populate_existing=True)
     if lock:
         query = query.with_for_update(of=InferenceJob)
     task = (await db.execute(query)).one_or_none()
@@ -25,9 +28,9 @@ async def get_for_owner(
 
 
 async def list_succeeded(db: AsyncSession, user_id: int, *, offset: int, limit: int):
-    query = _owner_tasks(user_id).where(InferenceJob.status == "SUCCEEDED")
+    query = _owner_tasks(user_id).where(BinaryChangeResult.succeeded_at.is_not(None))
     total = await db.scalar(select(func.count()).select_from(query.subquery()))
-    tasks = (await db.execute(query.order_by(InferenceJob.finished_at.desc(), BinaryChangeResult.id.desc())
+    tasks = (await db.execute(query.order_by(BinaryChangeResult.succeeded_at.desc(), BinaryChangeResult.id.desc())
                               .limit(limit).offset(offset))).all()
     return tasks, total
 
@@ -50,16 +53,43 @@ async def backfill_result_areas(
     ).values(artifact={**artifact, "areas": areas}).execution_options(synchronize_session=False))
 
 
-async def lock_task_by_identity(
+async def matching_tasks(
     db: AsyncSession, user_id: int, identity: str,
-) -> tuple[BinaryChangeResult, InferenceJob] | None:
-    row = await db.scalar(select(BinaryChangeResult).where(
-        BinaryChangeResult.user_id == user_id, BinaryChangeResult.identity_sha256 == identity,
-    ).with_for_update())
-    if row is None:
-        return None
-    job = (await db.execute(select(InferenceJob).where(InferenceJob.binary_result_id == row.id))).scalar_one()
-    return row, job
+) -> Sequence[tuple[BinaryChangeResult, InferenceJob]]:
+    query = (_owner_tasks(user_id).where(BinaryChangeResult.identity_sha256 == identity, or_(
+        BinaryChangeResult.succeeded_at.is_not(None), InferenceJob.finished_at.is_(None), InferenceJob.status == "SUCCEEDED",
+    )).order_by(InferenceJob.created_at, InferenceJob.id).execution_options(populate_existing=True))
+    return [(row, job) for row, job in await db.execute(query)]
+
+
+async def task_for_result(
+    db: AsyncSession, user_id: int, result_id: str, personal_task_id: int | None = None, *, current_only: bool = False,
+) -> PersonalTask | None:
+    query = select(PersonalTask).join(PersonalTaskAttempt).where(
+        PersonalTask.user_id == user_id, PersonalTask.kind == "binary_change", PersonalTaskAttempt.business_id == result_id,
+    )
+    is_current = PersonalTask.current_attempt_no == PersonalTaskAttempt.attempt_no
+    if personal_task_id is not None:
+        query = query.where(PersonalTask.id == personal_task_id)
+    if current_only:
+        query = query.where(is_current)
+    return await db.scalar(query.order_by(PersonalTaskAttempt.attempt_no, PersonalTask.id).limit(1)
+                           .execution_options(populate_existing=True))
+
+
+async def latest_success_for_task(db: AsyncSession, user_id: int, personal_task_id: int) -> str | None:
+    return await db.scalar(select(BinaryChangeResult.id).join(
+        PersonalTaskAttempt, PersonalTaskAttempt.business_id == BinaryChangeResult.id,
+    ).where(BinaryChangeResult.user_id == user_id, BinaryChangeResult.succeeded_at.is_not(None),
+            PersonalTaskAttempt.task_id == personal_task_id)
+        .order_by(PersonalTaskAttempt.attempt_no.desc()).limit(1))
+
+
+async def has_other_current_task(db: AsyncSession, user_id: int, result_id: str, personal_task_id: int) -> bool:
+    return await db.scalar(select(PersonalTask.id).join(PersonalTaskAttempt).where(
+        PersonalTask.user_id == user_id, PersonalTask.kind == "binary_change", PersonalTask.id != personal_task_id,
+        PersonalTaskAttempt.attempt_no == PersonalTask.current_attempt_no, PersonalTaskAttempt.business_id == result_id,
+    ).limit(1)) is not None
 
 
 def add_task(
@@ -71,9 +101,9 @@ def add_task(
     return row, job
 
 
-def requeue_task(row: BinaryChangeResult, job: InferenceJob, inputs: list[dict], version_id: int) -> None:
-    row.inputs, row.artifact = inputs, None
-    job.requeue(version_id=version_id, image_path=inputs[0]["path"])
+def requeue_task(job: InferenceJob, row: BinaryChangeResult) -> None:
+    job.requeue(version_id=row.model["version_id"], image_path=row.inputs[0]["path"])
+    job.created_at = datetime.now(timezone.utc)
 
 
 async def has_unfinished_binary_tasks(db: AsyncSession, user_id: int) -> bool:

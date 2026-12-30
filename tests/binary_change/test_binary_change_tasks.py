@@ -9,6 +9,7 @@ from pathlib import Path
 import shutil
 import subprocess
 from threading import Barrier, Event
+from uuid import uuid4
 from zipfile import ZipFile
 
 import fiona
@@ -88,6 +89,15 @@ def status(env, task_id):
 def result(env, task_id):
     response = env.client.get(f"{TASKS}/{task_id}/result")
     assert response.status_code == 200, response.text
+    return response.json()["data"]
+
+
+def retry_task(env, task_id):
+    old = status(env, task_id)
+    response = env.client.post(f"{TASKS}/{task_id}/retry", json={
+        "request_id": str(uuid4()), "personal_task_id": old["personal_task_id"], "expected_attempt_no": old["attempt_no"],
+    })
+    assert response.status_code == 202, response.text
     return response.json()["data"]
 
 
@@ -232,17 +242,17 @@ def test_concurrent_requests_share_one_task_before_during_and_after_container_ru
 
 def test_production_switch_while_version_is_pinned_but_task_is_not_written(inference_env, monkeypatch):
     from crud.model import catalog
-    from services.binary_change import tasks as binary_change_tasks
+    from services.binary_change import submissions as binary_change_tasks
 
     env = inference_env
     v1 = register_binary(env)
     v2 = register_binary(env, model_id=v1["model_id"], version="2.0.0", threshold=0.85, weight=b"second")
     request = {**pair(env), "model_id": v1["model_id"]}
     pinned, allow_create, switching = Event(), Event(), Event()
-    resolve, lock = binary_change_tasks.resolve_binary_production, catalog.lock_system_model
+    resolve, lock = binary_change_tasks._resolve_model, catalog.lock_system_model
 
-    async def pause_creation(db, model_id, assets):
-        resolved = await resolve(db, model_id, assets)
+    async def pause_creation(db, model_id, assets, *, exact_version_id):
+        resolved = await resolve(db, model_id, assets, exact_version_id=exact_version_id)
         pinned.set()
         assert await asyncio.to_thread(allow_create.wait, 10), "测试未释放排队事务"
         return resolved
@@ -251,7 +261,7 @@ def test_production_switch_while_version_is_pinned_but_task_is_not_written(infer
         switching.set()
         return await lock(db, model_id)
 
-    monkeypatch.setattr(binary_change_tasks, "resolve_binary_production", pause_creation)
+    monkeypatch.setattr(binary_change_tasks, "_resolve_model", pause_creation)
     switch_url = f'/api/models/{v1["model_id"]}/versions/{v2["version_id"]}/production'
     with ThreadPoolExecutor(max_workers=2) as pool:
         submit_v1 = pool.submit(submit, env, request)
@@ -358,7 +368,7 @@ def seed_saved_binary_result(env, labels, crs, transform):
         raster.write(labels, 1)
     with env.connection.cursor() as cursor:
         # Historical results predate the saved changed_pixels field.
-        cursor.execute("UPDATE binary_change_results SET artifact=%s WHERE id=%s", (Json({
+        cursor.execute("UPDATE binary_change_results SET artifact=%s, succeeded_at=now() WHERE id=%s", (Json({
             "width": width, "height": height, "crs": crs, "transform": list(transform)[:6],
             "nodata": 255, "valid_pixels": int((labels != 255).sum()), "sha256": resolve_content_sha256(output).sha256,
         }), task_id))
@@ -491,7 +501,10 @@ def test_binary_status_and_history_leave_unread_legacy_statistics_unknown(infere
                        "WHERE id=%s", (task_id,))
     saved_status = status(env, task_id)
     assert saved_status["status"] == "SUCCEEDED"
-    assert env.client.get(f"{TASKS}/history").json()["data"]["items"] == [saved_status]
+    (history,) = env.client.get(f"{TASKS}/history").json()["data"]["items"]
+    assert history["task_id"] == task_id
+    assert history["status"] == "SUCCEEDED"
+    assert history["source"] == saved_status["source"]
     (env.binary_root / task_id / "binary.tif").unlink()
 
     missing = result(env, task_id)
@@ -599,7 +612,8 @@ def test_concurrent_submissions_keep_original_task_when_saved_raster_is_unusable
     assert asyncio.run(worker.run_once())
     task_id = first["task_id"]
     before = result(env, task_id)
-    assert submit(env, request, 200)["finished_at"] == before["finished_at"]
+    completed_submission = submit(env, request, 200)
+    assert completed_submission["task_id"] == task_id
     assert not asyncio.run(worker.run_once())
 
     raster = env.binary_root / task_id / "binary.tif"
@@ -626,10 +640,13 @@ def test_concurrent_submissions_keep_original_task_when_saved_raster_is_unusable
     assert first_retry == second_retry == status(env, task_id)
     assert first_retry["task_id"] == task_id
     assert first_retry["source"] == before["source"]
-    assert first_retry["finished_at"] == before["finished_at"]
+    assert first_retry["finished_at"] == completed_submission["finished_at"]
     assert raster.parent.is_dir()
     history = env.client.get(f"{TASKS}/history").json()["data"]
-    assert history["items"] == [first_retry]
+    (history_item,) = history["items"]
+    assert history_item["task_id"] == task_id
+    assert history_item["source"] == before["source"]
+    assert history_item["finished_at"] == before["finished_at"]
     assert history["total"] == 1
     assert not asyncio.run(worker.run_once())
     assert len(runtime.observed) == 1
@@ -673,7 +690,10 @@ def test_binary_result_recovers_after_temporary_storage_fault_without_requeue(in
         first, second = concurrent_submissions(env, request, expected_status=200)
         assert first == second == status(env, task_id)
         assert first["task_id"] == task_id
-        assert env.client.get(f"{TASKS}/history").json()["data"]["items"] == [first]
+        (history,) = env.client.get(f"{TASKS}/history").json()["data"]["items"]
+        assert history["task_id"] == task_id
+        assert history["status"] == "SUCCEEDED"
+        assert history["finished_at"] == saved["finished_at"]
         unavailable = result(env, task_id)
         assert unavailable["raster_status"] == "temporarily_unreadable"
         assert unavailable["changed_pixels"] == saved["changed_pixels"] == 61
@@ -996,7 +1016,7 @@ def test_binary_alignment_diagnostic_survives_worker_cleanup_without_reaching_ta
     assert json.loads(records[0].removeprefix("二值对齐校验失败 ")) == {
         "job_id": job_id, "code": code, "alignment": expected,
     }
-    retry = submit(env, request)
+    retry = retry_task(env, task_id)
     assert retry["task_id"] == task_id and retry["failure"] is None
 
 
@@ -1079,7 +1099,7 @@ def test_timed_out_task_protects_model_until_worker_confirms_cleanup(inference_e
             "scope": "self", "records": [{"record_type": "binary_change_history", "count": 1}],
         }]
         assert result(env, other_id)["source"]["model"]["version_id"] == model["version_id"]
-        retry = submit(env, request)
+        retry = retry_task(env, task_id)
         assert retry["task_id"] == task_id
         assert retry["status"] == "QUEUED"
         assert retry["failure"] is None

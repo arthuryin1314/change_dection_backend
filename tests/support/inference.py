@@ -105,6 +105,7 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
             cursor.execute("DROP TABLE inference_worker_status")
             cursor.execute(Path("migrations/026_inference_recovery.sql").read_text(encoding="utf-8"))
             cursor.execute(Path("migrations/028_inference_progress_updated_at.sql").read_text(encoding="utf-8"))
+            cursor.execute(Path("migrations/039_binary_change_requests.sql").read_text(encoding="utf-8"))
     async_engine = create_async_engine(os.environ["DATABASE_URL"], poolclass=NullPool,
                                      connect_args={"server_settings": {"search_path": schema + ",public"}})
     sessions = async_sessionmaker(async_engine, expire_on_commit=False)

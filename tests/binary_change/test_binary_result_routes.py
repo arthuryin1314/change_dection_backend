@@ -235,7 +235,9 @@ def test_saved_binary_result_remains_available_during_later_execution(binary_res
     detail = client.get(RESULT_URL)
     assert detail.status_code == 200, detail.text
     saved = detail.json()["data"]
-    assert saved["status"] == execution_status
+    assert saved["status"] == "SUCCEEDED"
+    assert saved["finished_at"] == row.succeeded_at.isoformat()
+    assert saved["failure"] is None
     assert saved["changed_pixels"] == 2
     assert saved["change_ratio"] == 0.4
     assert saved["raster_status"] == "available"

@@ -1,49 +1,23 @@
-"""Submit a durable binary change task pinned to an immutable model version."""
-from hashlib import sha256
-import json
+"""Query binary tasks and show the latest attempt without hiding saved outputs."""
+
+from pathlib import Path
+from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
-from crud.accounts.users import get_user_by_id
-from crud.model.catalog import get_model_and_version
-from crud.binary_change import tasks as task_crud
-from crud.personal_tasks.attempts import find_task_for_result
-from models.binary_change_results import BinaryChangeResult
+from crud.binary_change import requests, tasks as task_crud
+from crud.image.records import get_image_by_id
+from crud.model.catalog import get_model_and_version, get_version
+from crud.personal_tasks.attempts import get_current_attempt, list_owned_task_attempts
+from models.binary_change_results import BinaryChangeRequest, BinaryChangeResult
 from models.inference_jobs import InferenceJob
-from schemas.model.manifest import ModelManifest
 from services.binary_change.errors import BinaryTaskError
-from services.image.errors import WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError
-from services.image.inputs import lock_inputs, prepare_inputs
+from services.binary_change.receipts import request_result
 from services.inference.errors import inference_failure_message
 from services.inference.progress import get_wait_reason
-from services.model.availability import prepare_version_assets, recheck_version
-from services.model.storage import VerifiedModelAssets, get_model_asset_store
-from services.personal_tasks.attempts import accept_task
-
-
-async def resolve_binary_production(db: AsyncSession, model_id: int, assets: VerifiedModelAssets | None) -> dict:
-    # Switch, offline and deletion all lock the logical model first.
-    model, version = await get_model_and_version(db, model_id, lock=True)
-    if model is None:
-        raise BinaryTaskError(404, "未找到所选模型，请重新选择检测模型")
-    decision = await recheck_version(model, version, "change-detection", get_model_asset_store(), assets)
-    rejection = decision.rejection_for("new_task")
-    if rejection is not None:
-        status = 422 if rejection.code == "MODEL_VERSION_INCOMPATIBLE" else 409
-        raise BinaryTaskError(status, rejection.message, error_code=rejection.code)
-    assert version is not None
-    manifest = ModelManifest.model_validate(version.manifest)
-    return {
-        "id": model.id,
-        "name": model.model_name,
-        "version_id": version.id,
-        "version": version.version,
-        "threshold": manifest.threshold,
-        "package_sha256": version.package_sha256,
-        "weight_sha256": version.weight_sha256,
-        "code_config_sha256": version.code_config_sha256,
-        "image_digest": version.image_digest,
-    }
+from services.model.availability import assess_version, inspect_version
+from services.model.storage import get_model_asset_store
 
 
 async def get_task(db: AsyncSession, user_id: int, task_id: str) -> tuple[BinaryChangeResult, InferenceJob]:
@@ -53,20 +27,94 @@ async def get_task(db: AsyncSession, user_id: int, task_id: str) -> tuple[Binary
     return task
 
 
-async def serialize_task_progress(db: AsyncSession, row: BinaryChangeResult, job: InferenceJob) -> dict:
-    data = serialize_task(row, job)
+async def get_request(db: AsyncSession, user_id: int, request_id: UUID) -> dict:
+    receipt = await requests.get_request(db, user_id, request_id)
+    if receipt is None:
+        raise BinaryTaskError(404, "尚未查到这次提交，请继续核对", request_id=str(request_id),
+                              error_code="BINARY_REQUEST_UNKNOWN", resubmission_allowed=False)
+    row, job = await request_result(db, receipt, verify_inputs=True)
+    return await serialize_task_progress(db, row, job, receipt=receipt)
+
+
+async def serialize_task_progress(
+    db: AsyncSession, row: BinaryChangeResult, job: InferenceJob, *,
+    personal_task_id: int | None = None, receipt: BinaryChangeRequest | None = None,
+) -> dict:
+    if receipt is not None:
+        personal_task_id = receipt.personal_task_id
+    personal = await task_crud.task_for_result(db, row.user_id, row.id, personal_task_id)
+    if personal_task_id is not None and personal is None:
+        raise BinaryTaskError(404, "未找到这项二值检测任务")
+    attempts = []
+    history_task_id = row.id if row.succeeded_at is not None else None
+    if personal is not None:
+        current = await get_current_attempt(db, personal)
+        if current.business_id != row.id:
+            row, job = await get_task(db, row.user_id, current.business_id)
+        attempts = [{
+            "attempt_no": attempt.attempt_no, "task_id": attempt.business_id, "status": attempt.status,
+            "started_at": attempt.started_at, "finished_at": attempt.finished_at,
+            "failure": _public_failure(attempt.failure),
+        } for _, attempt in await list_owned_task_attempts(db, personal.user_id, personal.id)]
+        history_task_id = await task_crud.latest_success_for_task(db, row.user_id, personal.id)
+        if receipt is None:
+            receipt = await requests.request_for_attempt(db, row.user_id, personal.id, current.attempt_no)
+
+    data = {**serialize_task(row, job), **await binary_task_options(db, row, job)}
+    if personal is None:
+        data["retry_original_allowed"] = False
+    data.update(personal_task_id=personal.id if personal is not None else None,
+                attempt_no=personal.current_attempt_no if personal is not None else None, attempts=attempts,
+                history_succeeded=history_task_id is not None, history_task_id=history_task_id)
     reason = await get_wait_reason(db, job)
     if reason is not None:
         data["wait_reason"] = reason
+    if receipt is not None:
+        data.update(receipt.selection or {}, request_id=str(receipt.request_id),
+                    request_task_id=receipt.result_id, request_attempt_no=receipt.attempt_no)
     return data
 
 
+async def binary_task_options(db: AsyncSession, row: BinaryChangeResult, job: InferenceJob) -> dict:
+    model, current = await get_model_and_version(db, row.model["id"])
+    exact = current if current is not None and current.id == row.model["version_id"] else await get_version(
+        db, row.model["version_id"],
+    )
+    eligible = job.has_failed and row.succeeded_at is None
+    options = (await inspect_version(model, exact, "change-detection", get_model_asset_store(), exact=True)
+               if eligible else assess_version(model, exact, "change-detection", exact=True))
+    rejection = options.rejection_for("retry_original")
+    input_reason = None
+    retry_reason = None
+    if eligible:
+        for source in row.inputs:
+            image = await get_image_by_id(db, source["id"], row.user_id)
+            if image is None or not image.img_path or (
+                source.get("content_version") is not None and source["content_version"] != image.content_version
+            ) or not await run_in_threadpool(Path(image.img_path).is_file):
+                input_reason = "原任务使用的影像已更新或不可用，请核对后新建任务"
+                break
+        if job.cleanup_pending:
+            retry_reason = "原任务的临时文件尚未清理，请稍后核对"
+        elif rejection is not None:
+            retry_reason = rejection.message
+    current_model = None
+    if model is not None and current is not None:
+        current_options = assess_version(model, current, "change-detection")
+        if "new_task" in current_options.allowed_actions:
+            assert current.manifest is not None
+            current_model = {"id": model.id, "name": model.model_name, "version_id": current.id,
+                             "version": current.version, "threshold": current.manifest["threshold"], "status": "CURRENT"}
+    return {"original_version_status": options.status, "current_model": current_model,
+            "input_unavailable_reason": input_reason, "retry_unavailable_reason": retry_reason or input_reason,
+            "retry_original_allowed": eligible and job.can_retry and retry_reason is None and input_reason is None}
+
+
 def serialize_task(row: BinaryChangeResult, job: InferenceJob) -> dict:
-    sources = [{key: source[key] for key in ("id", "name", "capture_date")} for source in row.inputs]
-    failure = None
-    if job.failure is not None:
-        code = job.failure["code"]
-        failure = {"code": code, "message": inference_failure_message(code, binary=True)}
+    sources = [{
+        "id": source["id"], "name": source["name"], "capture_date": source["capture_date"],
+        "content_version": source.get("content_version"),
+    } for source in row.inputs]
     return {
         "task_id": row.id,
         "status": job.status,
@@ -75,66 +123,33 @@ def serialize_task(row: BinaryChangeResult, job: InferenceJob) -> dict:
             "after": sources[1],
             "model": {key: row.model[key] for key in ("id", "name", "version_id", "version", "threshold")},
         },
-        "failure": failure,
+        "failure": _public_failure(job.failure),
         "cleanup_pending": job.cleanup_pending,
         "started_at": job.started_at,
         "finished_at": job.finished_at,
+        "history_succeeded": row.succeeded_at is not None,
+        "history_task_id": row.id if row.succeeded_at is not None else None,
     }
+
+
+def _public_failure(failure: dict | None) -> dict | None:
+    if failure is None:
+        return None
+    code = failure["code"]
+    return {"code": code, "message": inference_failure_message(code, binary=True)}
+
+
+def serialize_history_task(row: BinaryChangeResult, job: InferenceJob) -> dict:
+    assert row.succeeded_at is not None
+    started_at = job.started_at
+    if started_at is not None and started_at > row.succeeded_at:
+        started_at = None
+    return {**serialize_task(row, job), "status": "SUCCEEDED", "failure": None, "cleanup_pending": False,
+            "started_at": started_at, "finished_at": row.succeeded_at}
 
 
 async def list_history(db: AsyncSession, user_id: int, page: int, page_size: int) -> dict:
     tasks, total = await task_crud.list_succeeded(db, user_id, offset=(page - 1) * page_size, limit=page_size)
     return {
-        "items": [serialize_task(row, job) for row, job in tasks], "total": total, "page": page, "pageSize": page_size,
+        "items": [serialize_history_task(row, job) for row, job in tasks], "total": total, "page": page, "pageSize": page_size,
     }
-
-
-async def submit_binary_task(
-    db: AsyncSession, *, user_id: int, before_image_id: int, after_image_id: int, model_id: int,
-) -> tuple[BinaryChangeResult, InferenceJob]:
-    if before_image_id == after_image_id:
-        raise BinaryTaskError(422, "请选择两条不同的影像记录")
-    try:
-        prepared = await prepare_inputs(db, user_id, (before_image_id, after_image_id), include_mask=True)
-        catalog_model, version = await get_model_and_version(db, model_id)
-        model_assets = await prepare_version_assets(db, catalog_model, version, "change-detection")
-        if await get_user_by_id(db, user_id, lock=True) is None:
-            raise BinaryTaskError(404, "未找到当前账号，请重新登录")
-        images = await lock_inputs(db, user_id, prepared)
-    except WorkflowNotFoundError as exc:
-        raise BinaryTaskError(404, str(exc)) from exc
-    except WorkflowInputError as exc:
-        raise BinaryTaskError(422, str(exc)) from exc
-    except WorkflowConflictError as exc:
-        raise BinaryTaskError(409, str(exc), **exc.data) from exc
-
-    inputs = [
-        {
-            "id": source.image_id,
-            "name": image.image_name,
-            "capture_date": image.capture_date.isoformat() if image.capture_date is not None else None,
-            "path": str(source.path),
-            "sha256": source.sha256,
-            "mask_sha256": source.mask_sha256,
-        }
-        for image, source in zip(images, prepared, strict=True)
-    ]
-    model = await resolve_binary_production(db, model_id, model_assets)
-    identity = sha256(json.dumps([
-        *((source["id"], source["sha256"], source["mask_sha256"]) for source in inputs),
-        model["version_id"], model["threshold"],
-    ], separators=(",", ":")).encode()).hexdigest()
-    task = await task_crud.lock_task_by_identity(db, user_id, identity)
-    if task is not None:
-        row, job = task
-        if job.can_retry:
-            personal_task = await find_task_for_result(db, user_id, "binary_change", row.id)
-            await accept_task(db, user_id=user_id, kind="binary_change", business_id=row.id,
-                              inference_job_id=job.id, task=personal_task)
-            task_crud.requeue_task(row, job, inputs, model["version_id"])
-    else:
-        task = task_crud.add_task(db, user_id, identity, inputs, model)
-        row, job = task
-        await accept_task(db, user_id=user_id, kind="binary_change", business_id=row.id, inference_job_id=job.id)
-    await db.commit()
-    return task

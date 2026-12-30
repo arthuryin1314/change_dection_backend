@@ -121,7 +121,9 @@ async def seed_saved_results(db, user_id, records, directory):
     """Use the disposable server's database session and normal result identity."""
     from models.system_models import SystemModel, SystemModelVersion
     from services.binary_change.artifacts import binary_storage_root, persist_binary_artifact
-    from services.binary_change.tasks import submit_binary_task
+    from schemas.binary_change.contracts import CreateBinaryChangeTask
+    from services.binary_change.submissions import submit_binary_task
+    from services.personal_tasks.attempts import record_inference_outcome
     from tests.support.model_package_fixtures import change_manifest
 
     model = SystemModel(model_type="change-detection", model_name=MODEL_NAME)
@@ -150,8 +152,9 @@ async def seed_saved_results(db, user_id, records, directory):
         path = directory / RESULTS[variant]
         counts = verify_raster(path, variant)["counts"]
         result, job = await submit_binary_task(
-            db, user_id=user_id, before_image_id=images[IMAGE_NAMES[0]],
-            after_image_id=images[after], model_id=model.id,
+            db, user_id, CreateBinaryChangeTask(
+                before_image_id=images[IMAGE_NAMES[0]], after_image_id=images[after], model_id=model.id,
+            ),
         )
         with rasterio.open(path) as raster:
             report = {
@@ -160,8 +163,10 @@ async def seed_saved_results(db, user_id, records, directory):
                 "histogram": {"0": counts["0"], "1": counts["1"]},
             }
         result.artifact = persist_binary_artifact(path, binary_storage_root(), result.id, report=report)
-        job.status = "SUCCEEDED"
-        job.started_at = job.finished_at = datetime.now(timezone.utc)
+        job.started_at = datetime.now(timezone.utc)
+        job.record_success()
+        result.succeeded_at = job.finished_at
+        await record_inference_outcome(db, job)
         await db.commit()
         ids[variant] = result.id
     return {"model_id": model.id, "next_version_id": versions[1].id, "task_ids": ids}

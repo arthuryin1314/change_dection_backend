@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,11 +9,13 @@ from starlette.background import BackgroundTask
 from config.db_config import get_db
 from models.users import User
 from schemas.binary_change.contracts import (
-    BinaryHistoryPage, BinaryHistoryPageSize, BinaryReportUnit, BinaryTaskId, BinaryVectorFormat, CreateBinaryChangeTask,
+    BinaryHistoryPage, BinaryHistoryPageSize, BinaryReportUnit, BinaryRequestId, BinaryTaskId, BinaryVectorFormat,
+    CreateBinaryChangeTask, RetryBinaryChangeTask,
 )
 from schemas.resource.heavy_tasks import HeavyTaskId
 from services.binary_change import results, tasks
 from services.binary_change.errors import BinaryTaskError
+from services.binary_change.submissions import retry_binary_task, submit_binary_task
 from utils.security.get_user_by_token import get_current_user
 from utils.web.disconnect import while_connected
 from utils.web.response import api_response
@@ -26,20 +28,26 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 
 def _http_error(exc: BinaryTaskError) -> HTTPException:
     detail = {"message": str(exc), "data": exc.data} if exc.data else str(exc)
-    return HTTPException(exc.status, detail)
+    return HTTPException(exc.status, detail, headers={"Cache-Control": "no-store"})
 
 
 @router.post("")
 async def create_task(payload: CreateBinaryChangeTask, db: Database, current_user: CurrentUser):
     try:
-        row, job = await tasks.submit_binary_task(db, user_id=current_user.id, **payload.model_dump())
+        row, job = await submit_binary_task(db, current_user.id, payload)
+        data = (await tasks.get_request(db, current_user.id, payload.request_id) if payload.request_id is not None
+                else await tasks.serialize_task_progress(db, row, job))
     except BinaryTaskError as exc:
         raise _http_error(exc) from exc
-    data = jsonable_encoder(await tasks.serialize_task_progress(db, row, job))
-    if job.status == "SUCCEEDED":
+    return _submission_response(data)
+
+
+def _submission_response(data: dict):
+    data = jsonable_encoder(data)
+    if data["status"] == "SUCCEEDED" or data["history_succeeded"]:
         return api_response(200, "已找到之前完成的二值检测任务", data)
-    if job.has_failed:
-        return api_response(200, "上次二值检测任务尚未清理完毕，请稍候", data)
+    if data["status"] in ("FAILED", "TIMEOUT"):
+        return api_response(200, "已找到这次二值检测任务，请查看失败原因", data)
     return api_response(202, "二值变化检测任务处理中", data)
 
 
@@ -53,13 +61,36 @@ async def list_history(
     return api_response(200, "查询成功", jsonable_encoder(data))
 
 
-@router.get("/{task_id}")
-async def get_task(task_id: BinaryTaskId, db: Database, current_user: CurrentUser):
+@router.get("/requests/{request_id}")
+async def get_request(request_id: BinaryRequestId, db: Database, current_user: CurrentUser):
     try:
-        row, job = await tasks.get_task(db, current_user.id, task_id)
+        data = await tasks.get_request(db, current_user.id, request_id)
     except BinaryTaskError as exc:
         raise _http_error(exc) from exc
-    return api_response(200, "查询成功", jsonable_encoder(await tasks.serialize_task_progress(db, row, job)))
+    return api_response(200, "查询成功", jsonable_encoder(data), headers={"Cache-Control": "no-store"})
+
+
+@router.get("/{task_id}")
+async def get_task(
+    task_id: BinaryTaskId, db: Database, current_user: CurrentUser,
+    personal_task_id: Annotated[int | None, Query(gt=0, le=2**31 - 1)] = None,
+):
+    try:
+        row, job = await tasks.get_task(db, current_user.id, task_id)
+        data = await tasks.serialize_task_progress(db, row, job, personal_task_id=personal_task_id)
+    except BinaryTaskError as exc:
+        raise _http_error(exc) from exc
+    return api_response(200, "查询成功", jsonable_encoder(data), headers={"Cache-Control": "no-store"})
+
+
+@router.post("/{task_id}/retry")
+async def retry_task(task_id: BinaryTaskId, payload: RetryBinaryChangeTask, db: Database, current_user: CurrentUser):
+    try:
+        await retry_binary_task(db, current_user.id, task_id, payload)
+        data = await tasks.get_request(db, current_user.id, payload.request_id)
+    except BinaryTaskError as exc:
+        raise _http_error(exc) from exc
+    return _submission_response(data)
 
 
 @router.get("/{task_id}/result")
