@@ -1,0 +1,276 @@
+{
+  "current": {
+    "accepted": 6,
+    "popups": [
+      "identification",
+      "identification",
+      "change",
+      "change",
+      "binary-change",
+      "binary-change"
+    ],
+    "automatic": 6,
+    "manual": 6,
+    "returns": 3,
+    "files": [
+      {
+        "type": "identification",
+        "format": "gpkg",
+        "fields": [
+          "area_m2",
+          "class_name"
+        ],
+        "features": 548,
+        "crs": "EPSG:4528",
+        "areaM2": 589672.9835,
+        "validPixels": 589824,
+        "changedPixelsVsRaster": 0,
+        "sha256": "2b2b0d937c1d84a774aee2fb41972e1a08c31c96071c5b5d174780b3d3ec0c84",
+        "bytes": 835584
+      },
+      {
+        "type": "identification",
+        "format": "zip",
+        "fields": [
+          "area_m2",
+          "class_name"
+        ],
+        "features": 548,
+        "crs": "EPSG:4528",
+        "areaM2": 589672.9835,
+        "validPixels": 589824,
+        "changedPixelsVsRaster": 0,
+        "sha256": "53c468d5c87bb486903fe9357c7ff6194a005991c15d1ac2a3360f3bf4ab00aa",
+        "bytes": 99179
+      },
+      {
+        "type": "change",
+        "format": "gpkg",
+        "fields": [
+          "after_cls",
+          "area_m2",
+          "before_cls",
+          "change_typ"
+        ],
+        "features": 2110,
+        "crs": "EPSG:4528",
+        "areaM2": 178175.3654,
+        "validPixels": 178221,
+        "changedPixelsVsRaster": 0,
+        "sha256": "9c02b349fdc34030bf949608a4d8b658173f579fddccf1be167d9b28e1d8df3e",
+        "bytes": 1454080
+      },
+      {
+        "type": "change",
+        "format": "zip",
+        "fields": [
+          "after_cls",
+          "area_m2",
+          "before_cls",
+          "change_typ"
+        ],
+        "features": 2110,
+        "crs": "EPSG:4528",
+        "areaM2": 178175.3654,
+        "validPixels": 178221,
+        "changedPixelsVsRaster": 0,
+        "sha256": "b58e8683144a458d9a25f530b51e8b368897482d1cdf42f6e0c111ed3d03fabf",
+        "bytes": 175370
+      },
+      {
+        "type": "binary-change",
+        "format": "gpkg",
+        "fields": [
+          "area_m2",
+          "change_typ"
+        ],
+        "features": 60,
+        "crs": "EPSG:4528",
+        "areaM2": 6601.3061,
+        "validPixels": 6603,
+        "changedPixelsVsRaster": 0,
+        "sha256": "42308951cab62c6e0bede455f0eab476d5b8e804476bc9023aa3b74524d5f1f5",
+        "bytes": 131072
+      },
+      {
+        "type": "binary-change",
+        "format": "zip",
+        "fields": [
+          "area_m2",
+          "change_typ"
+        ],
+        "features": 60,
+        "crs": "EPSG:4528",
+        "areaM2": 6601.3061,
+        "validPixels": 6603,
+        "changedPixelsVsRaster": 0,
+        "sha256": "1045d96c961e1fc03c4dab245dd18cf3c8ce5f5ba8acd1074ef84324e94f0a0e",
+        "bytes": 6294
+      }
+    ]
+  },
+  "simultaneous": [
+    200,
+    200
+  ],
+  "switchedAccount": [
+    401,
+    404,
+    404,
+    200
+  ],
+  "history": {
+    "accepted": 6,
+    "popups": [
+      "identification",
+      "identification",
+      "change",
+      "change",
+      "binary-change",
+      "binary-change"
+    ],
+    "automatic": 6,
+    "manual": 6,
+    "returns": 3,
+    "files": [
+      {
+        "type": "identification",
+        "format": "gpkg",
+        "fields": [
+          "area_m2",
+          "class_name"
+        ],
+        "features": 548,
+        "crs": "EPSG:4528",
+        "areaM2": 589672.9835,
+        "validPixels": 589824,
+        "changedPixelsVsRaster": 0,
+        "sha256": "23c0e76ad3f00ac15643bfff12761600072d197b18c38b88718599de3b540ad7",
+        "bytes": 835584
+      },
+      {
+        "type": "identification",
+        "format": "zip",
+        "fields": [
+          "area_m2",
+          "class_name"
+        ],
+        "features": 548,
+        "crs": "EPSG:4528",
+        "areaM2": 589672.9835,
+        "validPixels": 589824,
+        "changedPixelsVsRaster": 0,
+        "sha256": "a78fe766117be878789f1db9a509ebe16985e7d0ce0fd4a52570df5b857470e4",
+        "bytes": 99179
+      },
+      {
+        "type": "change",
+        "format": "gpkg",
+        "fields": [
+          "after_cls",
+          "area_m2",
+          "before_cls",
+          "change_typ"
+        ],
+        "features": 2110,
+        "crs": "EPSG:4528",
+        "areaM2": 178175.3654,
+        "validPixels": 178221,
+        "changedPixelsVsRaster": 0,
+        "sha256": "337d91f73ee527e99b69235c32341541b3a4130f4c2b9bad749804531707a5a2",
+        "bytes": 1454080
+      },
+      {
+        "type": "change",
+        "format": "zip",
+        "fields": [
+          "after_cls",
+          "area_m2",
+          "before_cls",
+          "change_typ"
+        ],
+        "features": 2110,
+        "crs": "EPSG:4528",
+        "areaM2": 178175.3654,
+        "validPixels": 178221,
+        "changedPixelsVsRaster": 0,
+        "sha256": "44c74971438d6d68805565a6ac2edc8988e42acfece22d479739cea21dede3e7",
+        "bytes": 175370
+      },
+      {
+        "type": "binary-change",
+        "format": "gpkg",
+        "fields": [
+          "area_m2",
+          "change_typ"
+        ],
+        "features": 60,
+        "crs": "EPSG:4528",
+        "areaM2": 6601.3061,
+        "validPixels": 6603,
+        "changedPixelsVsRaster": 0,
+        "sha256": "0785984f975484ccd0d49a7f66b759d403c52487e7d035d4f2bc511c3e390a88",
+        "bytes": 131072
+      },
+      {
+        "type": "binary-change",
+        "format": "zip",
+        "fields": [
+          "area_m2",
+          "change_typ"
+        ],
+        "features": 60,
+        "crs": "EPSG:4528",
+        "areaM2": 6601.3061,
+        "validPixels": 6603,
+        "changedPixelsVsRaster": 0,
+        "sha256": "3f7ecf36e900a5d56b0bbaf1b35c1c8f4e6da3a974853df5af30ed4de0568812",
+        "bytes": 6294
+      }
+    ]
+  },
+  "tabs": {
+    "responses": [
+      200,
+      202
+    ],
+    "automaticTab": 1,
+    "manualTab": 2,
+    "recoveredFromMessage": true
+  },
+  "interrupted": {
+    "error": "canceled",
+    "retried": true,
+    "sha256": "faef743b43dab15a1d8d2b90ce4ea91d7099a061d1a68e6c29c355ef4c7f193e"
+  },
+  "cleanup": {
+    "expiredAndCleaned": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14
+    ],
+    "remainingReady": 6,
+    "retentionSeconds": 86400,
+    "method": "advanced expires_at in disposable PostgreSQL"
+  },
+  "missingSource": "GeoPackage\nShapefile ZIP\n重试导出\n生成失败。 缺少原始结果栅格，无法导出矢量。",
+  "afterRestore": "binary-change",
+  "slowDownload": {
+    "bytes": 40988672,
+    "elapsedMs": 72440,
+    "sha256": "8d3b7d14b54b80a64b53b9f24c7057f211323fb834b4b5660e260c341ac74134",
+    "initialJsHeapMiB": 53.75,
+    "peakJsHeapMiB": 56.78
+  }
+}

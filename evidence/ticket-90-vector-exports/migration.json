@@ -1,0 +1,10 @@
+{
+  "runId": "cf9834f1bbfd4bfd8c4db65c49e6ce3c",
+  "baseline": "aa1ef67f",
+  "upgrade": true,
+  "replay": true,
+  "legacyRowsPreserved": 1,
+  "emptyRollback": true,
+  "nonemptyProtection": "已有矢量导出任务或通知，回退前须备份数据库并保留导出记录及成果",
+  "cleanup": true
+}
