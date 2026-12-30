@@ -1,0 +1,1254 @@
+{
+  "small": {
+    "runId": "89c3823bfd394b24ba7ba3a63f43858a",
+    "receipts": [
+      {
+        "user_id": 1,
+        "request_id": "fb91c2b3-54ed-4e0c-94a0-3a210bee8990",
+        "result_id": "be127388548e491ebc4c2d7e1dfc6e1d",
+        "task_id": 1,
+        "attempt_no": 1,
+        "selected_version": "1.0.1",
+        "fingerprint_present": true
+      }
+    ],
+    "results": [
+      {
+        "user_id": 1,
+        "id": "be127388548e491ebc4c2d7e1dfc6e1d",
+        "source_image_id": 1,
+        "status": "SUCCEEDED",
+        "inference_job_id": "d46d2d5d80d642fdb8a05111ff0f6721",
+        "model_version": "1.0.1",
+        "started_at": "2026-12-30 06:47:28.398073+00:00",
+        "completed_at": "2026-12-30 06:47:28.553413+00:00",
+        "failure_detail": null,
+        "area_status": "SUCCEEDED"
+      }
+    ],
+    "tasks": [
+      {
+        "user_id": 1,
+        "id": 1,
+        "kind": "identification",
+        "current_attempt_no": 1,
+        "attempt_no": 1,
+        "business_id": "be127388548e491ebc4c2d7e1dfc6e1d",
+        "operation_id": "2f661083-27c3-4b71-a7cc-f25e2045cc3b",
+        "status": "SUCCEEDED",
+        "started_at": "2026-12-30 06:47:28.404799+00:00",
+        "finished_at": "2026-12-30 06:47:28.562528+00:00",
+        "failure": null
+      }
+    ],
+    "jobs": [
+      {
+        "user_id": 1,
+        "id": "d46d2d5d80d642fdb8a05111ff0f6721",
+        "source_image_id": 1,
+        "result_id": "be127388548e491ebc4c2d7e1dfc6e1d",
+        "version_id": 1,
+        "status": "SUCCEEDED",
+        "created_at": "2026-12-30 06:47:28.404799+00:00",
+        "started_at": "2026-12-30 06:47:28.471167+00:00",
+        "finished_at": "2026-12-30 06:47:28.573564+00:00",
+        "failure": null
+      }
+    ],
+    "notifications": [
+      {
+        "initiator_id": 1,
+        "operation_type": "identification",
+        "operation_id": "2f661083-27c3-4b71-a7cc-f25e2045cc3b",
+        "outcome": "success",
+        "id": 1,
+        "recipient_id": 1,
+        "target_id": 1,
+        "notice_outcome": "success",
+        "created_at": "2026-12-30 06:47:28.570254+00:00"
+      }
+    ],
+    "comparisons": [],
+    "executions": [
+      {
+        "image": 1,
+        "version": "1.0.1",
+        "ts": 1798613248502131100
+      }
+    ]
+  },
+  "whole": {
+    "runId": "41dc1d706ccf4c8687f675cc29abb1b6",
+    "receipts": [
+      {
+        "user_id": 1,
+        "request_id": "b0585de3-20fd-4f99-8ae7-869a79080cb3",
+        "result_id": "7bc416cac1a84ce9b837aa6fec8601b7",
+        "task_id": 1,
+        "attempt_no": 1,
+        "selected_version": "1.0.1",
+        "fingerprint_present": true
+      }
+    ],
+    "results": [
+      {
+        "user_id": 1,
+        "id": "7bc416cac1a84ce9b837aa6fec8601b7",
+        "source_image_id": 1,
+        "status": "PROCESSING",
+        "inference_job_id": "e76b88c1a098468bbe43fe70b60e2eff",
+        "model_version": "1.0.1",
+        "started_at": "2026-12-30 06:47:40.896730+00:00",
+        "completed_at": null,
+        "failure_detail": null,
+        "area_status": "NOT_COMPUTED"
+      }
+    ],
+    "tasks": [
+      {
+        "user_id": 1,
+        "id": 1,
+        "kind": "identification",
+        "current_attempt_no": 1,
+        "attempt_no": 1,
+        "business_id": "7bc416cac1a84ce9b837aa6fec8601b7",
+        "operation_id": "b2c2629f-2c8f-4c5d-b895-7e712ee7ccfc",
+        "status": "PROCESSING",
+        "started_at": "2026-12-30 06:47:40.904917+00:00",
+        "finished_at": null,
+        "failure": null
+      }
+    ],
+    "jobs": [
+      {
+        "user_id": 1,
+        "id": "e76b88c1a098468bbe43fe70b60e2eff",
+        "source_image_id": 1,
+        "result_id": "7bc416cac1a84ce9b837aa6fec8601b7",
+        "version_id": 1,
+        "status": "QUEUED",
+        "created_at": "2026-12-30 06:47:40.904393+00:00",
+        "started_at": null,
+        "finished_at": null,
+        "failure": null
+      }
+    ],
+    "notifications": [
+      {
+        "initiator_id": 1,
+        "operation_type": "identification",
+        "operation_id": "b2c2629f-2c8f-4c5d-b895-7e712ee7ccfc",
+        "outcome": null,
+        "id": null,
+        "recipient_id": null,
+        "target_id": null,
+        "notice_outcome": null,
+        "created_at": null
+      }
+    ],
+    "comparisons": [],
+    "executions": []
+  },
+  "try-tabs": {
+    "runId": "cf207ce05de24e26ab1515da984d478d",
+    "receipts": [
+      {
+        "user_id": 2,
+        "request_id": "20aacd88-ab63-46a7-892d-51bb6226053f",
+        "result_id": "f555ecf7162e49dabdffdb6d9d3018e5",
+        "task_id": 1,
+        "attempt_no": 1,
+        "selected_version": "1.0.1",
+        "fingerprint_present": true
+      },
+      {
+        "user_id": 2,
+        "request_id": "40015692-65bd-45a1-8a9f-a704e0753606",
+        "result_id": "8f0b04299c72451eafffc473b67be7f7",
+        "task_id": 2,
+        "attempt_no": 1,
+        "selected_version": "1.0.1",
+        "fingerprint_present": true
+      }
+    ],
+    "results": [
+      {
+        "user_id": 2,
+        "id": "f555ecf7162e49dabdffdb6d9d3018e5",
+        "source_image_id": 3,
+        "status": "FAILED",
+        "inference_job_id": "b014d8a0db0f4024be2d25fafdb8670d",
+        "model_version": "1.0.1",
+        "started_at": "2026-12-30 06:48:00.553448+00:00",
+        "completed_at": "2026-12-30 06:48:05.876587+00:00",
+        "failure_detail": "NONZERO_EXIT: 模型运行中断，未完成识别。请稍后重新识别，若仍失败可换用其他模型",
+        "area_status": "NOT_COMPUTED"
+      },
+      {
+        "user_id": 2,
+        "id": "8f0b04299c72451eafffc473b67be7f7",
+        "source_image_id": 4,
+        "status": "SUCCEEDED",
+        "inference_job_id": "139e3c2f4d4943298db1a0a232c657cd",
+        "model_version": "1.0.1",
+        "started_at": "2026-12-30 06:48:00.637916+00:00",
+        "completed_at": "2026-12-30 06:48:06.141365+00:00",
+        "failure_detail": null,
+        "area_status": "SUCCEEDED"
+      }
+    ],
+    "tasks": [
+      {
+        "user_id": 2,
+        "id": 1,
+        "kind": "identification",
+        "current_attempt_no": 1,
+        "attempt_no": 1,
+        "business_id": "f555ecf7162e49dabdffdb6d9d3018e5",
+        "operation_id": "a2e03b2f-8dd2-4f18-8eb3-0e5c7dd3be02",
+        "status": "FAILED",
+        "started_at": "2026-12-30 06:48:00.559242+00:00",
+        "finished_at": "2026-12-30 06:48:05.871539+00:00",
+        "failure": {
+          "code": "NONZERO_EXIT",
+          "message": "模型运行中断，未完成识别。请稍后重新识别，若仍失败可换用其他模型"
+        }
+      },
+      {
+        "user_id": 2,
+        "id": 2,
+        "kind": "identification",
+        "current_attempt_no": 1,
+        "attempt_no": 1,
+        "business_id": "8f0b04299c72451eafffc473b67be7f7",
+        "operation_id": "8a250856-916c-44e6-b6a5-4f80d18bcf88",
+        "status": "SUCCEEDED",
+        "started_at": "2026-12-30 06:48:00.642702+00:00",
+        "finished_at": "2026-12-30 06:48:06.151875+00:00",
+        "failure": null
+      }
+    ],
+    "jobs": [
+      {
+        "user_id": 2,
+        "id": "b014d8a0db0f4024be2d25fafdb8670d",
+        "source_image_id": 3,
+        "result_id": "f555ecf7162e49dabdffdb6d9d3018e5",
+        "version_id": null,
+        "status": "FAILED",
+        "created_at": "2026-12-30 06:48:00.559242+00:00",
+        "started_at": "2026-12-30 06:48:00.596870+00:00",
+        "finished_at": "2026-12-30 06:48:05.871539+00:00",
+        "failure": {
+          "code": "NONZERO_EXIT",
+          "message": "模型运行中断，未完成识别。请稍后重新识别，若仍失败可换用其他模型"
+        }
+      },
+      {
+        "user_id": 2,
+        "id": "139e3c2f4d4943298db1a0a232c657cd",
+        "source_image_id": 4,
+        "result_id": "8f0b04299c72451eafffc473b67be7f7",
+        "version_id": 1,
+        "status": "SUCCEEDED",
+        "created_at": "2026-12-30 06:48:00.642702+00:00",
+        "started_at": "2026-12-30 06:48:05.908525+00:00",
+        "finished_at": "2026-12-30 06:48:06.162403+00:00",
+        "failure": null
+      }
+    ],
+    "notifications": [
+      {
+        "initiator_id": 2,
+        "operation_type": "identification",
+        "operation_id": "a2e03b2f-8dd2-4f18-8eb3-0e5c7dd3be02",
+        "outcome": "failed",
+        "id": 1,
+        "recipient_id": 2,
+        "target_id": 1,
+        "notice_outcome": "failed",
+        "created_at": "2026-12-30 06:48:05.888982+00:00"
+      },
+      {
+        "initiator_id": 2,
+        "operation_type": "identification",
+        "operation_id": "8a250856-916c-44e6-b6a5-4f80d18bcf88",
+        "outcome": "success",
+        "id": 2,
+        "recipient_id": 2,
+        "target_id": 2,
+        "notice_outcome": "success",
+        "created_at": "2026-12-30 06:48:06.159077+00:00"
+      }
+    ],
+    "comparisons": [],
+    "executions": [
+      {
+        "image": 3,
+        "version": "1.0.1",
+        "ts": 1798613280631621400
+      },
+      {
+        "image": 4,
+        "version": "1.0.1",
+        "ts": 1798613285942191500
+      }
+    ]
+  },
+  "try-url": {
+    "runId": "f45044b0148e46c6a8450c18b2e32b19",
+    "receipts": [
+      {
+        "user_id": 3,
+        "request_id": "e3fe4e51-20c8-4871-83c3-d367d80c7573",
+        "result_id": "79b0d547e04d4353973ce45e7201ff56",
+        "task_id": 1,
+        "attempt_no": 1,
+        "selected_version": "1.0.1",
+        "fingerprint_present": true
+      },
+      {
+        "user_id": 3,
+        "request_id": "e4641186-47a8-427b-acbf-955240b6887a",
+        "result_id": "effd3c7da23a4c3ea88042169eb0a81d",
+        "task_id": 2,
+        "attempt_no": 1,
+        "selected_version": "1.0.1",
+        "fingerprint_present": true
+      }
+    ],
+    "results": [
+      {
+        "user_id": 3,
+        "id": "79b0d547e04d4353973ce45e7201ff56",
+        "source_image_id": 5,
+        "status": "FAILED",
+        "inference_job_id": "65edbb6360484ea0905448913f6d153d",
+        "model_version": "1.0.1",
+        "started_at": "2026-12-30 06:49:37.137638+00:00",
+        "completed_at": "2026-12-30 06:49:37.261647+00:00",
+        "failure_detail": "NONZERO_EXIT: 模型运行中断，未完成识别。请稍后重新识别，若仍失败可换用其他模型",
+        "area_status": "NOT_COMPUTED"
+      },
+      {
+        "user_id": 3,
+        "id": "effd3c7da23a4c3ea88042169eb0a81d",
+        "source_image_id": 5,
+        "status": "SUCCEEDED",
+        "inference_job_id": "a2ae11e370f946f499592a3a06e3f790",
+        "model_version": "1.0.1",
+        "started_at": "2026-12-30 06:49:38.129784+00:00",
+        "completed_at": "2026-12-30 06:49:38.331804+00:00",
+        "failure_detail": null,
+        "area_status": "SUCCEEDED"
+      }
+    ],
+    "tasks": [
+      {
+        "user_id": 3,
+        "id": 1,
+        "kind": "identification",
+        "current_attempt_no": 1,
+        "attempt_no": 1,
+        "business_id": "79b0d547e04d4353973ce45e7201ff56",
+        "operation_id": "b77b7014-ea8b-455f-a1e5-a7705e17f5ea",
+        "status": "FAILED",
+        "started_at": "2026-12-30 06:49:37.145417+00:00",
+        "finished_at": "2026-12-30 06:49:37.257007+00:00",
+        "failure": {
+          "code": "NONZERO_EXIT",
+          "message": "模型运行中断，未完成识别。请稍后重新识别，若仍失败可换用其他模型"
+        }
+      },
+      {
+        "user_id": 3,
+        "id": 2,
+        "kind": "identification",
+        "current_attempt_no": 1,
+        "attempt_no": 1,
+        "business_id": "effd3c7da23a4c3ea88042169eb0a81d",
+        "operation_id": "a460e368-8c76-4d4f-8044-22abaf007ead",
+        "status": "SUCCEEDED",
+        "started_at": "2026-12-30 06:49:38.137873+00:00",
+        "finished_at": "2026-12-30 06:49:38.348244+00:00",
+        "failure": null
+      }
+    ],
+    "jobs": [
+      {
+        "user_id": 3,
+        "id": "65edbb6360484ea0905448913f6d153d",
+        "source_image_id": 5,
+        "result_id": "79b0d547e04d4353973ce45e7201ff56",
+        "version_id": null,
+        "status": "FAILED",
+        "created_at": "2026-12-30 06:49:37.145417+00:00",
+        "started_at": "2026-12-30 06:49:37.208317+00:00",
+        "finished_at": "2026-12-30 06:49:37.257007+00:00",
+        "failure": {
+          "code": "NONZERO_EXIT",
+          "message": "模型运行中断，未完成识别。请稍后重新识别，若仍失败可换用其他模型"
+        }
+      },
+      {
+        "user_id": 3,
+        "id": "a2ae11e370f946f499592a3a06e3f790",
+        "source_image_id": 5,
+        "result_id": "effd3c7da23a4c3ea88042169eb0a81d",
+        "version_id": 1,
+        "status": "SUCCEEDED",
+        "created_at": "2026-12-30 06:49:38.137873+00:00",
+        "started_at": "2026-12-30 06:49:38.222402+00:00",
+        "finished_at": "2026-12-30 06:49:38.360392+00:00",
+        "failure": null
+      }
+    ],
+    "notifications": [
+      {
+        "initiator_id": 3,
+        "operation_type": "identification",
+        "operation_id": "b77b7014-ea8b-455f-a1e5-a7705e17f5ea",
+        "outcome": "failed",
+        "id": 1,
+        "recipient_id": 3,
+        "target_id": 1,
+        "notice_outcome": "failed",
+        "created_at": "2026-12-30 06:49:37.272860+00:00"
+      },
+      {
+        "initiator_id": 3,
+        "operation_type": "identification",
+        "operation_id": "a460e368-8c76-4d4f-8044-22abaf007ead",
+        "outcome": "success",
+        "id": 2,
+        "recipient_id": 3,
+        "target_id": 2,
+        "notice_outcome": "success",
+        "created_at": "2026-12-30 06:49:38.356925+00:00"
+      }
+    ],
+    "comparisons": [],
+    "executions": [
+      {
+        "image": 5,
+        "version": "1.0.1",
+        "ts": 1798613377243458800
+      },
+      {
+        "image": 5,
+        "version": "1.0.1",
+        "ts": 1798613378261647000
+      }
+    ]
+  },
+  "shared-history": {
+    "runId": "ca4dc24940a5442ba67a2342298be5a6",
+    "receipts": [
+      {
+        "user_id": 1,
+        "request_id": "495ab87a-6729-4fbb-b5f3-9b04acd75118",
+        "result_id": "06b914e10dbf467998bf09a31c3ff0f4",
+        "task_id": 1,
+        "attempt_no": 1,
+        "selected_version": null,
+        "fingerprint_present": true
+      },
+      {
+        "user_id": 1,
+        "request_id": "74f2fe62-c36e-4bf7-b5ff-8dd23d1449a8",
+        "result_id": "06b914e10dbf467998bf09a31c3ff0f4",
+        "task_id": 1,
+        "attempt_no": 1,
+        "selected_version": null,
+        "fingerprint_present": true
+      },
+      {
+        "user_id": 1,
+        "request_id": "7869f994-1e1b-4211-81fc-00ac320d0e62",
+        "result_id": "06b914e10dbf467998bf09a31c3ff0f4",
+        "task_id": 1,
+        "attempt_no": 1,
+        "selected_version": null,
+        "fingerprint_present": true
+      },
+      {
+        "user_id": 1,
+        "request_id": "ea8a9181-3505-4950-98b9-9d32898315f0",
+        "result_id": "06b914e10dbf467998bf09a31c3ff0f4",
+        "task_id": 1,
+        "attempt_no": 1,
+        "selected_version": "1.0.1",
+        "fingerprint_present": true
+      }
+    ],
+    "results": [
+      {
+        "user_id": 1,
+        "id": "06b914e10dbf467998bf09a31c3ff0f4",
+        "source_image_id": 1,
+        "status": "SUCCEEDED",
+        "inference_job_id": "4b9ce42792c940b2ad3a649860001189",
+        "model_version": "1.0.1",
+        "started_at": "2026-12-30 06:49:47.681984+00:00",
+        "completed_at": "2026-12-30 06:49:48.121020+00:00",
+        "failure_detail": null,
+        "area_status": "SUCCEEDED"
+      },
+      {
+        "user_id": 1,
+        "id": "8ba135f85d0348939bc5a9426c475534",
+        "source_image_id": 2,
+        "status": "SUCCEEDED",
+        "inference_job_id": "cdbf2586774c4298aa8e9e47460bc941",
+        "model_version": "1.0.1",
+        "started_at": "2026-12-30 06:49:47.971727+00:00",
+        "completed_at": "2026-12-30 06:49:48.214875+00:00",
+        "failure_detail": null,
+        "area_status": "SUCCEEDED"
+      }
+    ],
+    "tasks": [
+      {
+        "user_id": 1,
+        "id": 1,
+        "kind": "identification",
+        "current_attempt_no": 1,
+        "attempt_no": 1,
+        "business_id": "06b914e10dbf467998bf09a31c3ff0f4",
+        "operation_id": "dd9aaa49-9800-4969-ae6f-b3b10e287a02",
+        "status": "SUCCEEDED",
+        "started_at": "2026-12-30 06:49:47.689502+00:00",
+        "finished_at": "2026-12-30 06:49:48.131102+00:00",
+        "failure": null
+      },
+      {
+        "user_id": 1,
+        "id": 2,
+        "kind": "classification_change",
+        "current_attempt_no": 1,
+        "attempt_no": 1,
+        "business_id": "1",
+        "operation_id": "d812a999-e850-455b-bbf5-42561a838cc0",
+        "status": "SUCCEEDED",
+        "started_at": "2026-12-30 06:49:47.987242+00:00",
+        "finished_at": "2026-12-30 06:49:49.139399+00:00",
+        "failure": null
+      }
+    ],
+    "jobs": [
+      {
+        "user_id": 1,
+        "id": "4b9ce42792c940b2ad3a649860001189",
+        "source_image_id": 1,
+        "result_id": "06b914e10dbf467998bf09a31c3ff0f4",
+        "version_id": 1,
+        "status": "SUCCEEDED",
+        "created_at": "2026-12-30 06:49:47.689502+00:00",
+        "started_at": "2026-12-30 06:49:47.770048+00:00",
+        "finished_at": "2026-12-30 06:49:48.141640+00:00",
+        "failure": null
+      },
+      {
+        "user_id": 1,
+        "id": "cdbf2586774c4298aa8e9e47460bc941",
+        "source_image_id": 2,
+        "result_id": "8ba135f85d0348939bc5a9426c475534",
+        "version_id": 1,
+        "status": "SUCCEEDED",
+        "created_at": "2026-12-30 06:49:47.951655+00:00",
+        "started_at": "2026-12-30 06:49:48.162443+00:00",
+        "finished_at": "2026-12-30 06:49:48.226402+00:00",
+        "failure": null
+      }
+    ],
+    "notifications": [
+      {
+        "initiator_id": 1,
+        "operation_type": "identification",
+        "operation_id": "dd9aaa49-9800-4969-ae6f-b3b10e287a02",
+        "outcome": "success",
+        "id": 1,
+        "recipient_id": 1,
+        "target_id": 1,
+        "notice_outcome": "success",
+        "created_at": "2026-12-30 06:49:48.138545+00:00"
+      },
+      {
+        "initiator_id": 1,
+        "operation_type": "classification_change",
+        "operation_id": "d812a999-e850-455b-bbf5-42561a838cc0",
+        "outcome": "success",
+        "id": 2,
+        "recipient_id": 1,
+        "target_id": 2,
+        "notice_outcome": "success",
+        "created_at": "2026-12-30 06:49:49.163338+00:00"
+      }
+    ],
+    "comparisons": [
+      {
+        "user_id": 1,
+        "id": 1,
+        "request_id": "3a6a4720-cc57-4755-991d-879f3af25c30",
+        "status": "SUCCEEDED",
+        "before_result_id": "06b914e10dbf467998bf09a31c3ff0f4",
+        "after_result_id": "8ba135f85d0348939bc5a9426c475534"
+      }
+    ],
+    "executions": [
+      {
+        "image": 1,
+        "version": "1.0.1",
+        "ts": 1798613387802383200
+      },
+      {
+        "image": 2,
+        "version": "1.0.1",
+        "ts": 1798613388182581300
+      }
+    ]
+  },
+  "shared-return": {
+    "runId": "146326a810a34864b380d35d66cc41cf",
+    "receipts": [
+      {
+        "user_id": 1,
+        "request_id": "214489a9-9c55-4251-bf1d-b3822d8c8157",
+        "result_id": null,
+        "task_id": null,
+        "attempt_no": null,
+        "selected_version": null,
+        "fingerprint_present": false
+      },
+      {
+        "user_id": 1,
+        "request_id": "4bd3f52c-5e43-457c-8de9-b5104a5aee54",
+        "result_id": null,
+        "task_id": null,
+        "attempt_no": null,
+        "selected_version": null,
+        "fingerprint_present": false
+      },
+      {
+        "user_id": 1,
+        "request_id": "756b9aed-bfdc-4325-ae99-198ed0874787",
+        "result_id": null,
+        "task_id": null,
+        "attempt_no": null,
+        "selected_version": null,
+        "fingerprint_present": false
+      },
+      {
+        "user_id": 1,
+        "request_id": "fd5e51b5-1e3c-4b6e-b30a-afb3f1f85ed3",
+        "result_id": null,
+        "task_id": null,
+        "attempt_no": null,
+        "selected_version": null,
+        "fingerprint_present": false
+      }
+    ],
+    "results": [],
+    "tasks": [],
+    "jobs": [],
+    "notifications": [
+      {
+        "initiator_id": 1,
+        "operation_type": "identification",
+        "operation_id": "8a219e6c-855e-4aea-a4d7-8b85050fa9ab",
+        "outcome": "failed",
+        "id": 1,
+        "recipient_id": 1,
+        "target_id": 1,
+        "notice_outcome": "failed",
+        "created_at": "2026-12-30 06:49:05.300140+00:00"
+      },
+      {
+        "initiator_id": 1,
+        "operation_type": "identification",
+        "operation_id": "ccb3418a-d929-456c-9f12-a9283f101b54",
+        "outcome": "failed",
+        "id": 2,
+        "recipient_id": 1,
+        "target_id": 2,
+        "notice_outcome": "failed",
+        "created_at": "2026-12-30 06:49:05.515447+00:00"
+      },
+      {
+        "initiator_id": 1,
+        "operation_type": "identification",
+        "operation_id": "c8281760-3978-4ba3-bef3-738ef075e94a",
+        "outcome": "success",
+        "id": 3,
+        "recipient_id": 1,
+        "target_id": 1,
+        "notice_outcome": "success",
+        "created_at": "2026-12-30 06:49:05.806316+00:00"
+      },
+      {
+        "initiator_id": 1,
+        "operation_type": "identification",
+        "operation_id": "f68c24bf-6c48-4af9-a437-2b4b6c582898",
+        "outcome": "success",
+        "id": 4,
+        "recipient_id": 1,
+        "target_id": 2,
+        "notice_outcome": "success",
+        "created_at": "2026-12-30 06:49:05.810889+00:00"
+      }
+    ],
+    "comparisons": [],
+    "executions": [
+      {
+        "image": 1,
+        "version": "1.0.1",
+        "ts": 1798613345263504700
+      },
+      {
+        "image": 1,
+        "version": "1.0.1",
+        "ts": 1798613345492629600
+      },
+      {
+        "image": 1,
+        "version": "1.0.1",
+        "ts": 1798613345733289100
+      }
+    ]
+  },
+  "try-retry": {
+    "runId": "c74df509263743aeaa7e6bce673b7dc2",
+    "receipts": [
+      {
+        "user_id": 3,
+        "request_id": "25dcfcf8-a8a5-4c32-99be-9bce218ea7d9",
+        "result_id": "cac9359b119741b18aa8707ccea78b0e",
+        "task_id": 1,
+        "attempt_no": 1,
+        "selected_version": "1.0.1",
+        "fingerprint_present": true
+      },
+      {
+        "user_id": 3,
+        "request_id": "9f31f40c-7c53-40a2-a84b-865436d3d36e",
+        "result_id": "0012853d63ca401f87e768c843fe7542",
+        "task_id": 1,
+        "attempt_no": 2,
+        "selected_version": "1.0.1",
+        "fingerprint_present": true
+      },
+      {
+        "user_id": 3,
+        "request_id": "bc4e7143-b5ab-4c52-8cdb-13935aa3c138",
+        "result_id": null,
+        "task_id": 1,
+        "attempt_no": null,
+        "selected_version": null,
+        "fingerprint_present": true
+      },
+      {
+        "user_id": 3,
+        "request_id": "396f0cdf-d0b1-4469-bd0e-129b6963bcac",
+        "result_id": null,
+        "task_id": null,
+        "attempt_no": null,
+        "selected_version": null,
+        "fingerprint_present": false
+      }
+    ],
+    "results": [
+      {
+        "user_id": 3,
+        "id": "cac9359b119741b18aa8707ccea78b0e",
+        "source_image_id": 5,
+        "status": "FAILED",
+        "inference_job_id": "5ce36c4b59d4478db028c393561bbf35",
+        "model_version": "1.0.1",
+        "started_at": "2026-12-30 06:49:17.253443+00:00",
+        "completed_at": "2026-12-30 06:49:17.381324+00:00",
+        "failure_detail": "NONZERO_EXIT: 模型运行中断，未完成识别。请稍后重新识别，若仍失败可换用其他模型",
+        "area_status": "NOT_COMPUTED"
+      },
+      {
+        "user_id": 3,
+        "id": "0012853d63ca401f87e768c843fe7542",
+        "source_image_id": 5,
+        "status": "SUCCEEDED",
+        "inference_job_id": "1520ca2800a14c6d97dd66670d475ca4",
+        "model_version": "1.0.1",
+        "started_at": "2026-12-30 06:49:20.178895+00:00",
+        "completed_at": "2026-12-30 06:49:20.336901+00:00",
+        "failure_detail": null,
+        "area_status": "SUCCEEDED"
+      }
+    ],
+    "tasks": [
+      {
+        "user_id": 3,
+        "id": 1,
+        "kind": "identification",
+        "current_attempt_no": 2,
+        "attempt_no": 1,
+        "business_id": "cac9359b119741b18aa8707ccea78b0e",
+        "operation_id": "79839dde-91e5-43fd-9668-e9a69562a96a",
+        "status": "FAILED",
+        "started_at": "2026-12-30 06:49:17.260726+00:00",
+        "finished_at": "2026-12-30 06:49:17.375325+00:00",
+        "failure": {
+          "code": "NONZERO_EXIT",
+          "message": "模型运行中断，未完成识别。请稍后重新识别，若仍失败可换用其他模型"
+        }
+      },
+      {
+        "user_id": 3,
+        "id": 1,
+        "kind": "identification",
+        "current_attempt_no": 2,
+        "attempt_no": 2,
+        "business_id": "0012853d63ca401f87e768c843fe7542",
+        "operation_id": "f15f543a-da5d-434b-8384-6c2b6785f084",
+        "status": "SUCCEEDED",
+        "started_at": "2026-12-30 06:49:20.185226+00:00",
+        "finished_at": "2026-12-30 06:49:20.346778+00:00",
+        "failure": null
+      }
+    ],
+    "jobs": [
+      {
+        "user_id": 3,
+        "id": "5ce36c4b59d4478db028c393561bbf35",
+        "source_image_id": 5,
+        "result_id": "cac9359b119741b18aa8707ccea78b0e",
+        "version_id": null,
+        "status": "FAILED",
+        "created_at": "2026-12-30 06:49:17.260726+00:00",
+        "started_at": "2026-12-30 06:49:17.329281+00:00",
+        "finished_at": "2026-12-30 06:49:17.375325+00:00",
+        "failure": {
+          "code": "NONZERO_EXIT",
+          "message": "模型运行中断，未完成识别。请稍后重新识别，若仍失败可换用其他模型"
+        }
+      },
+      {
+        "user_id": 3,
+        "id": "1520ca2800a14c6d97dd66670d475ca4",
+        "source_image_id": 5,
+        "result_id": "0012853d63ca401f87e768c843fe7542",
+        "version_id": 1,
+        "status": "SUCCEEDED",
+        "created_at": "2026-12-30 06:49:20.185226+00:00",
+        "started_at": "2026-12-30 06:49:20.224656+00:00",
+        "finished_at": "2026-12-30 06:49:20.358352+00:00",
+        "failure": null
+      }
+    ],
+    "notifications": [
+      {
+        "initiator_id": 3,
+        "operation_type": "identification",
+        "operation_id": "79839dde-91e5-43fd-9668-e9a69562a96a",
+        "outcome": "failed",
+        "id": 1,
+        "recipient_id": 3,
+        "target_id": 1,
+        "notice_outcome": "failed",
+        "created_at": "2026-12-30 06:49:17.392829+00:00"
+      },
+      {
+        "initiator_id": 3,
+        "operation_type": "identification",
+        "operation_id": "a143eca5-3dd3-41fd-95d9-f3efbdc4994f",
+        "outcome": "failed",
+        "id": 2,
+        "recipient_id": 3,
+        "target_id": 2,
+        "notice_outcome": "failed",
+        "created_at": "2026-12-30 06:49:18.953940+00:00"
+      },
+      {
+        "initiator_id": 3,
+        "operation_type": "identification",
+        "operation_id": "f15f543a-da5d-434b-8384-6c2b6785f084",
+        "outcome": "success",
+        "id": 3,
+        "recipient_id": 3,
+        "target_id": 1,
+        "notice_outcome": "success",
+        "created_at": "2026-12-30 06:49:20.354956+00:00"
+      }
+    ],
+    "comparisons": [],
+    "executions": [
+      {
+        "image": 5,
+        "version": "1.0.1",
+        "ts": 1798613357362101700
+      },
+      {
+        "image": 5,
+        "version": "1.0.1",
+        "ts": 1798613358926605000
+      },
+      {
+        "image": 5,
+        "version": "1.0.1",
+        "ts": 1798613360260819800
+      }
+    ]
+  },
+  "try-temporary": {
+    "runId": "76696a46b7d6495fbdd2c30508a2ac34",
+    "receipts": [
+      {
+        "user_id": 4,
+        "request_id": "77a1fb30-4813-44d9-973d-242c19124380",
+        "result_id": "e23a69f02a154b8585152f2b8f670ab5",
+        "task_id": 1,
+        "attempt_no": 1,
+        "selected_version": "1.0.1",
+        "fingerprint_present": true
+      },
+      {
+        "user_id": 4,
+        "request_id": "83e16537-733b-4ff8-a31d-ec92f0db2898",
+        "result_id": "3e2412d088c3449cb6512467a03921cf",
+        "task_id": 2,
+        "attempt_no": 1,
+        "selected_version": "1.0.1",
+        "fingerprint_present": true
+      }
+    ],
+    "results": [
+      {
+        "user_id": 4,
+        "id": "e23a69f02a154b8585152f2b8f670ab5",
+        "source_image_id": 7,
+        "status": "FAILED",
+        "inference_job_id": "fc27ad7e21ca40d6996950be7943cd3d",
+        "model_version": "1.0.1",
+        "started_at": "2026-12-30 06:48:27.076217+00:00",
+        "completed_at": "2026-12-30 06:48:27.188883+00:00",
+        "failure_detail": "NONZERO_EXIT: 模型运行中断，未完成识别。请稍后重新识别，若仍失败可换用其他模型",
+        "area_status": "NOT_COMPUTED"
+      },
+      {
+        "user_id": 4,
+        "id": "3e2412d088c3449cb6512467a03921cf",
+        "source_image_id": 7,
+        "status": "SUCCEEDED",
+        "inference_job_id": "7e9dc366102e4c5aab920d04ee758274",
+        "model_version": "1.0.1",
+        "started_at": "2026-12-30 06:48:30.045792+00:00",
+        "completed_at": "2026-12-30 06:48:30.152630+00:00",
+        "failure_detail": null,
+        "area_status": "SUCCEEDED"
+      }
+    ],
+    "tasks": [
+      {
+        "user_id": 4,
+        "id": 1,
+        "kind": "identification",
+        "current_attempt_no": 1,
+        "attempt_no": 1,
+        "business_id": "e23a69f02a154b8585152f2b8f670ab5",
+        "operation_id": "036721a2-84b5-4591-a0c0-014ef5e5d0e7",
+        "status": "FAILED",
+        "started_at": "2026-12-30 06:48:27.083217+00:00",
+        "finished_at": "2026-12-30 06:48:27.191883+00:00",
+        "failure": {
+          "code": "NONZERO_EXIT",
+          "message": "模型运行中断，未完成识别。请稍后重新识别，若仍失败可换用其他模型"
+        }
+      },
+      {
+        "user_id": 4,
+        "id": 2,
+        "kind": "identification",
+        "current_attempt_no": 1,
+        "attempt_no": 1,
+        "business_id": "3e2412d088c3449cb6512467a03921cf",
+        "operation_id": "11942d53-2b4e-4728-a38d-447a6b444069",
+        "status": "SUCCEEDED",
+        "started_at": "2026-12-30 06:48:30.047888+00:00",
+        "finished_at": "2026-12-30 06:48:30.161136+00:00",
+        "failure": null
+      }
+    ],
+    "jobs": [
+      {
+        "user_id": 4,
+        "id": "fc27ad7e21ca40d6996950be7943cd3d",
+        "source_image_id": 7,
+        "result_id": "e23a69f02a154b8585152f2b8f670ab5",
+        "version_id": null,
+        "status": "FAILED",
+        "created_at": "2026-12-30 06:48:27.083217+00:00",
+        "started_at": "2026-12-30 06:48:27.134318+00:00",
+        "finished_at": "2026-12-30 06:48:29.033254+00:00",
+        "failure": {
+          "code": "NONZERO_EXIT",
+          "message": "模型运行中断，未完成识别。请稍后重新识别，若仍失败可换用其他模型"
+        }
+      },
+      {
+        "user_id": 4,
+        "id": "7e9dc366102e4c5aab920d04ee758274",
+        "source_image_id": 7,
+        "result_id": "3e2412d088c3449cb6512467a03921cf",
+        "version_id": 1,
+        "status": "SUCCEEDED",
+        "created_at": "2026-12-30 06:48:30.047888+00:00",
+        "started_at": "2026-12-30 06:48:30.079960+00:00",
+        "finished_at": "2026-12-30 06:48:30.169160+00:00",
+        "failure": null
+      }
+    ],
+    "notifications": [
+      {
+        "initiator_id": 4,
+        "operation_type": "identification",
+        "operation_id": "036721a2-84b5-4591-a0c0-014ef5e5d0e7",
+        "outcome": "failed",
+        "id": 1,
+        "recipient_id": 4,
+        "target_id": 1,
+        "notice_outcome": "failed",
+        "created_at": "2026-12-30 06:48:27.199623+00:00"
+      },
+      {
+        "initiator_id": 4,
+        "operation_type": "identification",
+        "operation_id": "11942d53-2b4e-4728-a38d-447a6b444069",
+        "outcome": "success",
+        "id": 2,
+        "recipient_id": 4,
+        "target_id": 2,
+        "notice_outcome": "success",
+        "created_at": "2026-12-30 06:48:30.166756+00:00"
+      }
+    ],
+    "comparisons": [],
+    "executions": [
+      {
+        "image": 7,
+        "version": "1.0.1",
+        "ts": 1798613307170724100
+      },
+      {
+        "image": 7,
+        "version": "1.0.1",
+        "ts": 1798613310099712400
+      }
+    ]
+  },
+  "try-switch": {
+    "runId": "00e906a606b349ce97213e4372a6cbff",
+    "receipts": [
+      {
+        "user_id": 5,
+        "request_id": "52068676-4c06-417c-b685-523d3b2fda19",
+        "result_id": "c1834eb0cdd0441f918a201c9d3ef2e6",
+        "task_id": 1,
+        "attempt_no": 1,
+        "selected_version": "1.0.1",
+        "fingerprint_present": true
+      },
+      {
+        "user_id": 5,
+        "request_id": "ad01ddc0-c6b9-44d7-ab49-dde6744590ba",
+        "result_id": null,
+        "task_id": 1,
+        "attempt_no": null,
+        "selected_version": null,
+        "fingerprint_present": true
+      },
+      {
+        "user_id": 5,
+        "request_id": "1c47700f-d571-4974-984d-6c2fa7cf4a99",
+        "result_id": null,
+        "task_id": null,
+        "attempt_no": null,
+        "selected_version": null,
+        "fingerprint_present": true
+      }
+    ],
+    "results": [
+      {
+        "user_id": 5,
+        "id": "c1834eb0cdd0441f918a201c9d3ef2e6",
+        "source_image_id": 9,
+        "status": "FAILED",
+        "inference_job_id": "fe9eb204931646beb6f76bbb642f1ff8",
+        "model_version": "1.0.2",
+        "started_at": "2026-12-30 06:48:55.844712+00:00",
+        "completed_at": "2026-12-30 06:48:55.955402+00:00",
+        "failure_detail": "NONZERO_EXIT: 模型运行中断，未完成识别。请稍后重新识别，若仍失败可换用其他模型",
+        "area_status": "NOT_COMPUTED"
+      }
+    ],
+    "tasks": [
+      {
+        "user_id": 5,
+        "id": 1,
+        "kind": "identification",
+        "current_attempt_no": 1,
+        "attempt_no": 1,
+        "business_id": "c1834eb0cdd0441f918a201c9d3ef2e6",
+        "operation_id": "f28a64b7-b23d-4fae-af5f-3ea2a3a18818",
+        "status": "FAILED",
+        "started_at": "2026-12-30 06:48:55.851290+00:00",
+        "finished_at": "2026-12-30 06:48:55.949896+00:00",
+        "failure": {
+          "code": "NONZERO_EXIT",
+          "message": "模型运行中断，未完成识别。请稍后重新识别，若仍失败可换用其他模型"
+        }
+      }
+    ],
+    "jobs": [
+      {
+        "user_id": 5,
+        "id": "fe9eb204931646beb6f76bbb642f1ff8",
+        "source_image_id": 9,
+        "result_id": "c1834eb0cdd0441f918a201c9d3ef2e6",
+        "version_id": null,
+        "status": "FAILED",
+        "created_at": "2026-12-30 06:48:55.851290+00:00",
+        "started_at": "2026-12-30 06:48:55.902122+00:00",
+        "finished_at": "2026-12-30 06:48:55.949896+00:00",
+        "failure": {
+          "code": "NONZERO_EXIT",
+          "message": "模型运行中断，未完成识别。请稍后重新识别，若仍失败可换用其他模型"
+        }
+      }
+    ],
+    "notifications": [
+      {
+        "initiator_id": 5,
+        "operation_type": "identification",
+        "operation_id": "f28a64b7-b23d-4fae-af5f-3ea2a3a18818",
+        "outcome": "failed",
+        "id": 1,
+        "recipient_id": 5,
+        "target_id": 1,
+        "notice_outcome": "failed",
+        "created_at": "2026-12-30 06:48:55.966696+00:00"
+      }
+    ],
+    "comparisons": [],
+    "executions": [
+      {
+        "image": 9,
+        "version": "1.0.2",
+        "ts": 1798613335935521300
+      }
+    ]
+  },
+  "try-delete-pair": {
+    "runId": "6ea781a493c042368c0da4130a1b6a2a",
+    "receipts": [
+      {
+        "user_id": 3,
+        "request_id": "08217e42-e004-41c8-a3f7-a962652b5221",
+        "result_id": null,
+        "task_id": null,
+        "attempt_no": null,
+        "selected_version": null,
+        "fingerprint_present": false
+      },
+      {
+        "user_id": 3,
+        "request_id": "17655207-0b2c-47ca-8670-ccc2096fbc00",
+        "result_id": null,
+        "task_id": null,
+        "attempt_no": null,
+        "selected_version": null,
+        "fingerprint_present": false
+      },
+      {
+        "user_id": 3,
+        "request_id": "cfff23fa-a719-4d8b-8323-2f375ac02bd6",
+        "result_id": null,
+        "task_id": null,
+        "attempt_no": null,
+        "selected_version": null,
+        "fingerprint_present": false
+      },
+      {
+        "user_id": 3,
+        "request_id": "e827a3e4-d304-4830-95de-945aca29e34e",
+        "result_id": null,
+        "task_id": null,
+        "attempt_no": null,
+        "selected_version": null,
+        "fingerprint_present": false
+      }
+    ],
+    "results": [],
+    "tasks": [],
+    "jobs": [],
+    "notifications": [
+      {
+        "initiator_id": 3,
+        "operation_type": "identification",
+        "operation_id": "6ecc15d9-d46d-4f79-af30-3b14280b7b37",
+        "outcome": "failed",
+        "id": 1,
+        "recipient_id": 3,
+        "target_id": 1,
+        "notice_outcome": "failed",
+        "created_at": "2026-12-30 06:50:01.064253+00:00"
+      },
+      {
+        "initiator_id": 3,
+        "operation_type": "identification",
+        "operation_id": "32c5cac0-a245-47e6-a3db-09284f609ea7",
+        "outcome": "failed",
+        "id": 2,
+        "recipient_id": 3,
+        "target_id": 2,
+        "notice_outcome": "failed",
+        "created_at": "2026-12-30 06:50:02.136881+00:00"
+      },
+      {
+        "initiator_id": 3,
+        "operation_type": "identification",
+        "operation_id": "9da6f9f6-d91f-4968-890b-97369647daf4",
+        "outcome": "failed",
+        "id": 3,
+        "recipient_id": 3,
+        "target_id": 1,
+        "notice_outcome": "failed",
+        "created_at": "2026-12-30 06:50:02.974987+00:00"
+      }
+    ],
+    "comparisons": [],
+    "executions": [
+      {
+        "image": 6,
+        "version": "1.0.1",
+        "ts": 1798613400981532300
+      },
+      {
+        "image": 6,
+        "version": "1.0.1",
+        "ts": 1798613402112447000
+      },
+      {
+        "image": 6,
+        "version": "1.0.1",
+        "ts": 1798613402950827500
+      }
+    ]
+  },
+  "try-closure": {
+    "runId": "92a62f5c31044e5f92d441532312db4d",
+    "receipts": [],
+    "results": [],
+    "tasks": [],
+    "jobs": [],
+    "notifications": [],
+    "comparisons": [],
+    "executions": []
+  }
+}

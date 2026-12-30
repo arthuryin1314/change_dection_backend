@@ -1,0 +1,361 @@
+{
+  "small": {
+    "runId": "81a637e5a8eb4b239f80d26e448f2782",
+    "steps": [
+      {
+        "step": "submit",
+        "details": {
+          "status": 202,
+          "displayMs": 141,
+          "request": {
+            "path": "/api/change-results",
+            "payload": {
+              "request_id": "e46cf5f7-ef60-4a98-9afc-c8fd72ab6cee",
+              "before_image_id": 1,
+              "after_image_id": 2,
+              "model_id": 1,
+              "before_image_content_version": "439847b44ed6449d9e94fbd2bdaa7f5c",
+              "after_image_content_version": "ea80639ff4bc4d008147ea59743e659d",
+              "selected_model_version_id": 1,
+              "selected_model_version": "1.0.1"
+            }
+          },
+          "message": "变化分析任务已受理",
+          "inputs": {
+            "before_image_id": 1,
+            "after_image_id": 2,
+            "model_id": 1,
+            "before_image_content_version": "439847b44ed6449d9e94fbd2bdaa7f5c",
+            "after_image_content_version": "ea80639ff4bc4d008147ea59743e659d",
+            "selected_model_version_id": 1,
+            "selected_model_version": "1.0.1"
+          }
+        }
+      },
+      {
+        "step": "query",
+        "details": {
+          "status": 202,
+          "elapsedMs": 167,
+          "message": "变化分析处理中"
+        }
+      },
+      {
+        "step": "workerStoppedBeforeReuse",
+        "details": true
+      },
+      {
+        "step": "submit",
+        "details": {
+          "status": 202,
+          "displayMs": 177,
+          "request": {
+            "path": "/api/change-results",
+            "payload": {
+              "request_id": "2dc80a17-c8f3-477e-9131-b592c475db8b",
+              "before_image_id": 1,
+              "after_image_id": 2,
+              "model_id": 1,
+              "before_image_content_version": "439847b44ed6449d9e94fbd2bdaa7f5c",
+              "after_image_content_version": "ea80639ff4bc4d008147ea59743e659d",
+              "selected_model_version_id": 1,
+              "selected_model_version": "1.0.1"
+            }
+          },
+          "message": "变化分析任务已受理",
+          "inputs": {
+            "before_image_id": 1,
+            "after_image_id": 2,
+            "model_id": 1,
+            "before_image_content_version": "439847b44ed6449d9e94fbd2bdaa7f5c",
+            "after_image_content_version": "ea80639ff4bc4d008147ea59743e659d",
+            "selected_model_version_id": 1,
+            "selected_model_version": "1.0.1"
+          }
+        }
+      },
+      {
+        "step": "query",
+        "details": {
+          "status": 200,
+          "elapsedMs": 218,
+          "message": "变化分析完成"
+        }
+      }
+    ],
+    "tasks": [
+      {
+        "user_id": 2,
+        "id": 1,
+        "current_attempt_no": 1,
+        "attempt_no": 1,
+        "business_id": "1",
+        "operation_id": "2c023787-4c30-4e3f-b2f8-d06d3879dfad",
+        "status": "SUCCEEDED",
+        "started_at": "2026-12-30 06:48:37.563309+00:00",
+        "finished_at": "2026-12-30 06:48:38.703455+00:00",
+        "failure": null
+      },
+      {
+        "user_id": 1,
+        "id": 2,
+        "current_attempt_no": 1,
+        "attempt_no": 1,
+        "business_id": "3",
+        "operation_id": "a648aecf-4905-4ac4-8a50-dfae04727227",
+        "status": "SUCCEEDED",
+        "started_at": "2026-12-30 06:48:41.067100+00:00",
+        "finished_at": "2026-12-30 06:48:42.174662+00:00",
+        "failure": null
+      }
+    ],
+    "jobs": [
+      {
+        "user_id": 2,
+        "id": "306234ee5d17482d99efaa0c46473af9",
+        "source_image_id": 4,
+        "result_id": "5da605dced2647faa5f6639cb023a123",
+        "version_id": 1,
+        "status": "SUCCEEDED",
+        "created_at": "2026-12-30 06:48:37.518027+00:00",
+        "started_at": "2026-12-30 06:48:37.674291+00:00",
+        "finished_at": "2026-12-30 06:48:37.759136+00:00"
+      },
+      {
+        "user_id": 2,
+        "id": "55b0911b9f4b475c841653c65ddb4a63",
+        "source_image_id": 3,
+        "result_id": "af643434da0944898725567b98c79a5e",
+        "version_id": 1,
+        "status": "SUCCEEDED",
+        "created_at": "2026-12-30 06:48:37.518027+00:00",
+        "started_at": "2026-12-30 06:48:37.780669+00:00",
+        "finished_at": "2026-12-30 06:48:37.827240+00:00"
+      },
+      {
+        "user_id": 1,
+        "id": "0083cf2dbe2c41ff84178d62148efec7",
+        "source_image_id": 1,
+        "result_id": "9ff0d86420da4bdf87abb9cfab447677",
+        "version_id": 1,
+        "status": "SUCCEEDED",
+        "created_at": "2026-12-30 06:48:41.042771+00:00",
+        "started_at": "2026-12-30 06:48:41.092874+00:00",
+        "finished_at": "2026-12-30 06:48:41.164939+00:00"
+      },
+      {
+        "user_id": 1,
+        "id": "eae9e805377c425695bc6b6a461ddde6",
+        "source_image_id": 2,
+        "result_id": "e925d7d6edee4f7fa0eb7b23a5e2eb1b",
+        "version_id": 1,
+        "status": "SUCCEEDED",
+        "created_at": "2026-12-30 06:48:41.042771+00:00",
+        "started_at": "2026-12-30 06:48:41.183529+00:00",
+        "finished_at": "2026-12-30 06:48:41.239202+00:00"
+      }
+    ],
+    "notices": [
+      {
+        "initiator_id": 2,
+        "operation_id": "2c023787-4c30-4e3f-b2f8-d06d3879dfad",
+        "outcome": "success",
+        "recipient_id": 2,
+        "target_id": 1,
+        "notice": "success"
+      },
+      {
+        "initiator_id": 1,
+        "operation_id": "a648aecf-4905-4ac4-8a50-dfae04727227",
+        "outcome": "success",
+        "recipient_id": 1,
+        "target_id": 2,
+        "notice": "success"
+      }
+    ],
+    "integrity": {
+      "runId": "81a637e5a8eb4b239f80d26e448f2782",
+      "payload": {
+        "model_id": 1,
+        "request_id": "9f1dc783-c6ae-4dae-bc8a-91caab3c3ffc",
+        "before_image_id": 3,
+        "before_image_content_version": "b64e5d2f1a034af386603e22757ac871",
+        "after_image_id": 4,
+        "after_image_content_version": "b9a6748930ef4315a56af6768072d931",
+        "selected_model_version_id": 1
+      },
+      "overlap": [
+        [
+          202,
+          1,
+          1
+        ],
+        [
+          202,
+          1,
+          1
+        ],
+        [
+          202,
+          1,
+          1
+        ]
+      ],
+      "successful_result": 1,
+      "replace": {
+        "unchangedSize": 13090,
+        "unchangedMtimeNs": 1798613316830942200,
+        "sha256": "a83854c24efca2043aaac018f3cd6cbfae1d44c32c878f4382ba93974bf5ec09",
+        "replay": 202,
+        "new": 409,
+        "error": "INPUT_CONTENT_CHANGED"
+      },
+      "overwrite": {
+        "unchangedSize": 13090,
+        "unchangedMtimeNs": 1798613316830942200,
+        "sha256": "a83854c24efca2043aaac018f3cd6cbfae1d44c32c878f4382ba93974bf5ec09",
+        "replay": 202,
+        "new": 409,
+        "error": "INPUT_CONTENT_CHANGED"
+      },
+      "mask": {
+        "unchangedSize": 13090,
+        "unchangedMtimeNs": 1798613316830942200,
+        "sha256": "b7bb81e5e0cc35312212f9331f3ff14d0af6170465614f36e387e2e1a3a6fb46",
+        "replay": 202,
+        "new": 409,
+        "error": "INPUT_MASK_CHANGED"
+      },
+      "afterRestore": 1
+    }
+  },
+  "whole": {
+    "runId": "80534003b89d4aa9bacd695ee793a9b3",
+    "steps": [
+      {
+        "step": "submit",
+        "details": {
+          "status": 202,
+          "displayMs": 210,
+          "request": {
+            "path": "/api/change-results",
+            "payload": {
+              "request_id": "24472ac8-8d42-4297-87b5-1867a0732159",
+              "before_image_id": 1,
+              "after_image_id": 2,
+              "model_id": 1,
+              "before_image_content_version": "5d40a0f5f44942e99877ebf43565214b",
+              "after_image_content_version": "a2c26b8bca1c42628a8f3604c404426b",
+              "selected_model_version_id": 1,
+              "selected_model_version": "1.0.1"
+            }
+          },
+          "message": "变化分析任务已受理",
+          "inputs": {
+            "before_image_id": 1,
+            "after_image_id": 2,
+            "model_id": 1,
+            "before_image_content_version": "5d40a0f5f44942e99877ebf43565214b",
+            "after_image_content_version": "a2c26b8bca1c42628a8f3604c404426b",
+            "selected_model_version_id": 1,
+            "selected_model_version": "1.0.1"
+          }
+        }
+      },
+      {
+        "step": "query",
+        "details": {
+          "status": 202,
+          "elapsedMs": 238,
+          "message": "变化分析处理中"
+        }
+      },
+      {
+        "step": "submit",
+        "details": {
+          "status": 202,
+          "displayMs": 156,
+          "request": {
+            "path": "/api/change-results",
+            "payload": {
+              "request_id": "11b720a8-62d9-4bcb-ba99-db5f5aee456d",
+              "before_image_id": 1,
+              "after_image_id": 2,
+              "model_id": 1,
+              "before_image_content_version": "5d40a0f5f44942e99877ebf43565214b",
+              "after_image_content_version": "a2c26b8bca1c42628a8f3604c404426b",
+              "selected_model_version_id": 1,
+              "selected_model_version": "1.0.1"
+            }
+          },
+          "message": "变化分析任务已受理",
+          "inputs": {
+            "before_image_id": 1,
+            "after_image_id": 2,
+            "model_id": 1,
+            "before_image_content_version": "5d40a0f5f44942e99877ebf43565214b",
+            "after_image_content_version": "a2c26b8bca1c42628a8f3604c404426b",
+            "selected_model_version_id": 1,
+            "selected_model_version": "1.0.1"
+          }
+        }
+      },
+      {
+        "step": "query",
+        "details": {
+          "status": 202,
+          "elapsedMs": 183,
+          "message": "变化分析处理中"
+        }
+      }
+    ],
+    "tasks": [
+      {
+        "user_id": 1,
+        "id": 1,
+        "current_attempt_no": 1,
+        "attempt_no": 1,
+        "business_id": "1",
+        "operation_id": "a9abeb94-55c2-4d16-8725-97419700535c",
+        "status": "PROCESSING",
+        "started_at": "2026-12-30 06:49:00.635598+00:00",
+        "finished_at": null,
+        "failure": null
+      }
+    ],
+    "jobs": [
+      {
+        "user_id": 1,
+        "id": "77da7cc8dc584c29bc1b738f603bbb40",
+        "source_image_id": 1,
+        "result_id": "54155c3c2a064d6d96f460ac849d32f4",
+        "version_id": 1,
+        "status": "QUEUED",
+        "created_at": "2026-12-30 06:49:00.595640+00:00",
+        "started_at": null,
+        "finished_at": null
+      },
+      {
+        "user_id": 1,
+        "id": "7dfe35a711af4ed5a4ef7fb0821a529c",
+        "source_image_id": 2,
+        "result_id": "8d1af23220934ad9879f9428eb4bdf5d",
+        "version_id": 1,
+        "status": "QUEUED",
+        "created_at": "2026-12-30 06:49:00.595640+00:00",
+        "started_at": null,
+        "finished_at": null
+      }
+    ],
+    "notices": [
+      {
+        "initiator_id": 1,
+        "operation_id": "a9abeb94-55c2-4d16-8725-97419700535c",
+        "outcome": null,
+        "recipient_id": null,
+        "target_id": null,
+        "notice": null
+      }
+    ]
+  }
+}

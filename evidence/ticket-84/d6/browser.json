@@ -1,0 +1,1923 @@
+{
+  "small": {
+    "runId": "89c3823bfd394b24ba7ba3a63f43858a",
+    "records": [
+      {
+        "step": "浏览器提交",
+        "details": {
+          "request": "fb91c2b3-54ed-4e0c-94a0-3a210bee8990",
+          "status": 202,
+          "receiptMs": 113,
+          "message": "已受理识别任务"
+        }
+      },
+      {
+        "step": "单人首次计时",
+        "details": {
+          "receiptMs": 113,
+          "pageMs": 128,
+          "queryMs": 23,
+          "confirmedMs": 151,
+          "workerActive": true,
+          "dimensions": [
+            64,
+            64
+          ],
+          "bytes": 13090,
+          "bands": 3,
+          "bbox": [
+            121.30480610645762,
+            32.07448359834362,
+            121.30535688445019,
+            32.07495256196382
+          ]
+        }
+      },
+      {
+        "step": "小图成功",
+        "details": {
+          "result": "be127388548e491ebc4c2d7e1dfc6e1d",
+          "task": 1,
+          "grid": [
+            64,
+            64
+          ]
+        }
+      }
+    ],
+    "posts": [
+      {
+        "tab": "first",
+        "path": "/api/identification-results",
+        "payload": {
+          "request_id": "fb91c2b3-54ed-4e0c-94a0-3a210bee8990",
+          "image_id": 1,
+          "model_id": 1,
+          "image_content_version": "28c55f078eff4ad5be11ca44ae7b2436",
+          "selected_model_version_id": 1,
+          "selected_model_version": "1.0.1"
+        }
+      }
+    ],
+    "responsesByTabOrActorMethodPathStatusAndCount": [
+      [
+        "first",
+        "GET",
+        "/api/identification-results/be127388548e491ebc4c2d7e1dfc6e1d/render",
+        200,
+        1
+      ],
+      [
+        "first",
+        "GET",
+        "/api/identification-results/requests/fb91c2b3-54ed-4e0c-94a0-3a210bee8990",
+        200,
+        2
+      ],
+      [
+        "first",
+        "GET",
+        "/api/notifications/unread",
+        200,
+        1
+      ],
+      [
+        "first",
+        "POST",
+        "/api/identification-results",
+        202,
+        1
+      ],
+      [
+        "first",
+        "POST",
+        "/api/notifications/reminders",
+        200,
+        1
+      ],
+      [
+        "u001",
+        "GET",
+        "/api/identification-results/requests/fb91c2b3-54ed-4e0c-94a0-3a210bee8990",
+        200,
+        3
+      ]
+    ],
+    "pageErrors": [],
+    "cleanup": true
+  },
+  "whole": {
+    "runId": "41dc1d706ccf4c8687f675cc29abb1b6",
+    "records": [
+      {
+        "step": "浏览器提交",
+        "details": {
+          "request": "b0585de3-20fd-4f99-8ae7-869a79080cb3",
+          "status": 202,
+          "receiptMs": 131,
+          "message": "已受理识别任务"
+        }
+      },
+      {
+        "step": "单人首次计时",
+        "details": {
+          "receiptMs": 131,
+          "pageMs": 144,
+          "queryMs": 18,
+          "confirmedMs": 162,
+          "workerActive": false,
+          "dimensions": [
+            26426,
+            28311
+          ],
+          "bytes": 2261866770,
+          "bands": 3,
+          "bbox": [
+            120.96551113284792,
+            32.0014203776356,
+            121.19185516590505,
+            32.20753906880074
+          ]
+        }
+      }
+    ],
+    "posts": [
+      {
+        "tab": "first",
+        "path": "/api/identification-results",
+        "payload": {
+          "request_id": "b0585de3-20fd-4f99-8ae7-869a79080cb3",
+          "image_id": 1,
+          "model_id": 1,
+          "image_content_version": "ba3e9c28a3ed4a19aba224456d63890c",
+          "selected_model_version_id": 1,
+          "selected_model_version": "1.0.1"
+        }
+      }
+    ],
+    "responsesByTabOrActorMethodPathStatusAndCount": [
+      [
+        "first",
+        "GET",
+        "/api/identification-results/requests/b0585de3-20fd-4f99-8ae7-869a79080cb3",
+        200,
+        1
+      ],
+      [
+        "first",
+        "GET",
+        "/api/notifications/unread",
+        200,
+        1
+      ],
+      [
+        "first",
+        "POST",
+        "/api/identification-results",
+        202,
+        1
+      ],
+      [
+        "first",
+        "POST",
+        "/api/notifications/reminders",
+        200,
+        2
+      ],
+      [
+        "u001",
+        "GET",
+        "/api/identification-results/requests/b0585de3-20fd-4f99-8ae7-869a79080cb3",
+        200,
+        1
+      ]
+    ],
+    "pageErrors": [],
+    "cleanup": true
+  },
+  "try-tabs": {
+    "runId": "cf207ce05de24e26ab1515da984d478d",
+    "records": [
+      {
+        "step": "浏览器提交",
+        "details": {
+          "request": "40015692-65bd-45a1-8a9f-a704e0753606",
+          "status": 202,
+          "receiptMs": 79,
+          "message": "已受理识别任务"
+        }
+      },
+      {
+        "step": "双标签迟到、刷新、重登",
+        "details": {
+          "first": {
+            "task": 1,
+            "image": 3,
+            "status": "FAILED",
+            "failure": "模型运行中断，未完成识别。请稍后重新识别，若仍失败可换用其他模型",
+            "version": "1.0.1"
+          },
+          "second": {
+            "task": 2,
+            "image": 4,
+            "status": "SUCCEEDED",
+            "version": "1.0.1"
+          }
+        }
+      },
+      {
+        "step": "同一标签换号后原任务及影像不可查看",
+        "details": {
+          "previousTask": 1,
+          "status": 404
+        }
+      }
+    ],
+    "posts": [
+      {
+        "tab": "first",
+        "path": "/api/identification-results",
+        "payload": {
+          "request_id": "20aacd88-ab63-46a7-892d-51bb6226053f",
+          "image_id": 3,
+          "model_id": 1,
+          "image_content_version": "e9aedf5e985a4a18a5f23a52a65d53df",
+          "selected_model_version_id": 1,
+          "selected_model_version": "1.0.1"
+        }
+      },
+      {
+        "tab": "second",
+        "path": "/api/identification-results",
+        "payload": {
+          "request_id": "40015692-65bd-45a1-8a9f-a704e0753606",
+          "image_id": 4,
+          "model_id": 1,
+          "image_content_version": "a4089a655d7c4d63b898d4fff3aea798",
+          "selected_model_version_id": 1,
+          "selected_model_version": "1.0.1"
+        }
+      }
+    ],
+    "responsesByTabOrActorMethodPathStatusAndCount": [
+      [
+        "first",
+        "GET",
+        "/api/identification-results/requests/20aacd88-ab63-46a7-892d-51bb6226053f",
+        200,
+        4
+      ],
+      [
+        "first",
+        "GET",
+        "/api/identification-results/requests/20aacd88-ab63-46a7-892d-51bb6226053f",
+        404,
+        1
+      ],
+      [
+        "first",
+        "GET",
+        "/api/notifications",
+        200,
+        1
+      ],
+      [
+        "first",
+        "GET",
+        "/api/notifications/unread",
+        200,
+        18
+      ],
+      [
+        "first",
+        "GET",
+        "/api/tasks",
+        200,
+        1
+      ],
+      [
+        "first",
+        "GET",
+        "/api/tasks/1",
+        200,
+        2
+      ],
+      [
+        "first",
+        "GET",
+        "/api/tasks/1",
+        404,
+        2
+      ],
+      [
+        "first",
+        "POST",
+        "/api/notifications/reminders",
+        200,
+        10
+      ],
+      [
+        "second",
+        "GET",
+        "/api/identification-results/8f0b04299c72451eafffc473b67be7f7/render",
+        200,
+        1
+      ],
+      [
+        "second",
+        "GET",
+        "/api/identification-results/requests/40015692-65bd-45a1-8a9f-a704e0753606",
+        200,
+        3
+      ],
+      [
+        "second",
+        "GET",
+        "/api/identification-results/requests/40015692-65bd-45a1-8a9f-a704e0753606",
+        401,
+        1
+      ],
+      [
+        "second",
+        "GET",
+        "/api/notifications",
+        200,
+        1
+      ],
+      [
+        "second",
+        "GET",
+        "/api/notifications/unread",
+        200,
+        5
+      ],
+      [
+        "second",
+        "GET",
+        "/api/tasks",
+        200,
+        1
+      ],
+      [
+        "second",
+        "GET",
+        "/api/tasks/2",
+        200,
+        2
+      ],
+      [
+        "second",
+        "POST",
+        "/api/identification-results",
+        202,
+        1
+      ],
+      [
+        "second",
+        "POST",
+        "/api/notifications/reminders",
+        200,
+        4
+      ],
+      [
+        "u001",
+        "GET",
+        "/api/identification-results/requests/20aacd88-ab63-46a7-892d-51bb6226053f",
+        404,
+        1
+      ],
+      [
+        "u002",
+        "GET",
+        "/api/identification-results/requests/20aacd88-ab63-46a7-892d-51bb6226053f",
+        200,
+        2
+      ],
+      [
+        "u002",
+        "GET",
+        "/api/identification-results/requests/20aacd88-ab63-46a7-892d-51bb6226053f",
+        404,
+        1
+      ],
+      [
+        "u002",
+        "GET",
+        "/api/identification-results/requests/40015692-65bd-45a1-8a9f-a704e0753606",
+        200,
+        2
+      ],
+      [
+        "u002",
+        "GET",
+        "/api/tasks/2",
+        200,
+        1
+      ],
+      [
+        "u002",
+        "POST",
+        "/api/identification-results",
+        202,
+        1
+      ]
+    ],
+    "pageErrors": [],
+    "cleanup": true
+  },
+  "try-url": {
+    "runId": "f45044b0148e46c6a8450c18b2e32b19",
+    "records": [
+      {
+        "step": "浏览器提交",
+        "details": {
+          "request": "e3fe4e51-20c8-4871-83c3-d367d80c7573",
+          "status": 202,
+          "receiptMs": 139,
+          "message": "已受理识别任务"
+        }
+      },
+      {
+        "step": "浏览器提交",
+        "details": {
+          "request": "e4641186-47a8-427b-acbf-955240b6887a",
+          "status": 202,
+          "receiptMs": 130,
+          "message": "已受理识别任务"
+        }
+      },
+      {
+        "step": "原任务 URL 与新任务 URL 各自刷新恢复对应结果",
+        "details": {
+          "original": 1,
+          "created": 2
+        }
+      }
+    ],
+    "posts": [
+      {
+        "tab": "create-url",
+        "path": "/api/identification-results",
+        "payload": {
+          "request_id": "e3fe4e51-20c8-4871-83c3-d367d80c7573",
+          "image_id": 5,
+          "model_id": 1,
+          "image_content_version": "2687ce0edb4b49acb5ec17d13661a0b8",
+          "selected_model_version_id": 1,
+          "selected_model_version": "1.0.1"
+        }
+      },
+      {
+        "tab": "create-url",
+        "path": "/api/identification-results",
+        "payload": {
+          "request_id": "e4641186-47a8-427b-acbf-955240b6887a",
+          "image_id": 5,
+          "model_id": 1,
+          "image_content_version": "2687ce0edb4b49acb5ec17d13661a0b8",
+          "selected_model_version_id": 1,
+          "selected_model_version": "1.0.1"
+        }
+      }
+    ],
+    "responsesByTabOrActorMethodPathStatusAndCount": [
+      [
+        "create-url",
+        "GET",
+        "/api/identification-results/effd3c7da23a4c3ea88042169eb0a81d/render",
+        200,
+        1
+      ],
+      [
+        "create-url",
+        "GET",
+        "/api/identification-results/requests/e3fe4e51-20c8-4871-83c3-d367d80c7573",
+        200,
+        4
+      ],
+      [
+        "create-url",
+        "GET",
+        "/api/identification-results/requests/e4641186-47a8-427b-acbf-955240b6887a",
+        200,
+        3
+      ],
+      [
+        "create-url",
+        "GET",
+        "/api/notifications",
+        200,
+        1
+      ],
+      [
+        "create-url",
+        "GET",
+        "/api/notifications/unread",
+        200,
+        6
+      ],
+      [
+        "create-url",
+        "GET",
+        "/api/tasks",
+        200,
+        1
+      ],
+      [
+        "create-url",
+        "GET",
+        "/api/tasks/1",
+        200,
+        4
+      ],
+      [
+        "create-url",
+        "GET",
+        "/api/tasks/2",
+        200,
+        3
+      ],
+      [
+        "create-url",
+        "POST",
+        "/api/identification-results",
+        202,
+        2
+      ],
+      [
+        "create-url",
+        "POST",
+        "/api/notifications/reminders",
+        200,
+        6
+      ],
+      [
+        "first",
+        "GET",
+        "/api/notifications/unread",
+        200,
+        1
+      ],
+      [
+        "first",
+        "POST",
+        "/api/notifications/reminders",
+        200,
+        1
+      ],
+      [
+        "u003",
+        "GET",
+        "/api/identification-results/requests/e3fe4e51-20c8-4871-83c3-d367d80c7573",
+        200,
+        3
+      ],
+      [
+        "u003",
+        "GET",
+        "/api/identification-results/requests/e4641186-47a8-427b-acbf-955240b6887a",
+        200,
+        3
+      ],
+      [
+        "u003",
+        "GET",
+        "/api/tasks/1",
+        200,
+        1
+      ]
+    ],
+    "pageErrors": [],
+    "cleanup": true
+  },
+  "shared-history": {
+    "runId": "ca4dc24940a5442ba67a2342298be5a6",
+    "records": [
+      {
+        "step": "同步与后台去重，分类对比共享，无 Worker 直接复用",
+        "details": {
+          "sharedResult": "06b914e10dbf467998bf09a31c3ff0f4",
+          "task": 1,
+          "change": 1,
+          "sourceVersion": "ded533f865154f438ff11e496a482bb0",
+          "blockedClosure": "单期地物识别任务还没有完全结束，暂时不能注销账号。请等任务结束后再试。",
+          "notices": [
+            [
+              "classification_change",
+              "success"
+            ],
+            [
+              "identification",
+              "success"
+            ]
+          ]
+        }
+      },
+      {
+        "step": "识别历史回到原任务",
+        "details": {
+          "task": 1,
+          "image": 1
+        }
+      },
+      {
+        "step": "浏览器提交",
+        "details": {
+          "request": "ea8a9181-3505-4950-98b9-9d32898315f0",
+          "status": 200,
+          "receiptMs": 101,
+          "message": "已有匹配的识别结果，无需重新识别"
+        }
+      },
+      {
+        "step": "对比自动补算的历史地址再次打开时仍定位原影像",
+        "details": {
+          "resultId": "8ba135f85d0348939bc5a9426c475534",
+          "image": 2
+        }
+      }
+    ],
+    "posts": [
+      {
+        "tab": "first",
+        "path": "/api/identification-results",
+        "payload": {
+          "request_id": "ea8a9181-3505-4950-98b9-9d32898315f0",
+          "image_id": 1,
+          "model_id": 1,
+          "image_content_version": "ded533f865154f438ff11e496a482bb0",
+          "selected_model_version_id": 1,
+          "selected_model_version": "1.0.1"
+        }
+      }
+    ],
+    "responsesByTabOrActorMethodPathStatusAndCount": [
+      [
+        "first",
+        "GET",
+        "/api/identification-results/06b914e10dbf467998bf09a31c3ff0f4/render",
+        200,
+        3
+      ],
+      [
+        "first",
+        "GET",
+        "/api/identification-results/8ba135f85d0348939bc5a9426c475534",
+        200,
+        2
+      ],
+      [
+        "first",
+        "GET",
+        "/api/identification-results/8ba135f85d0348939bc5a9426c475534/render",
+        200,
+        3
+      ],
+      [
+        "first",
+        "GET",
+        "/api/identification-results/history",
+        200,
+        2
+      ],
+      [
+        "first",
+        "GET",
+        "/api/identification-results/history/06b914e10dbf467998bf09a31c3ff0f4",
+        200,
+        1
+      ],
+      [
+        "first",
+        "GET",
+        "/api/identification-results/history/8ba135f85d0348939bc5a9426c475534",
+        200,
+        1
+      ],
+      [
+        "first",
+        "GET",
+        "/api/identification-results/requests/495ab87a-6729-4fbb-b5f3-9b04acd75118",
+        200,
+        1
+      ],
+      [
+        "first",
+        "GET",
+        "/api/identification-results/requests/ea8a9181-3505-4950-98b9-9d32898315f0",
+        200,
+        2
+      ],
+      [
+        "first",
+        "GET",
+        "/api/notifications/unread",
+        200,
+        4
+      ],
+      [
+        "first",
+        "GET",
+        "/api/tasks/1",
+        200,
+        2
+      ],
+      [
+        "first",
+        "POST",
+        "/api/identification-results",
+        200,
+        1
+      ],
+      [
+        "first",
+        "POST",
+        "/api/notifications/reminders",
+        200,
+        4
+      ],
+      [
+        "u001",
+        "GET",
+        "/api/identification-results/history",
+        200,
+        1
+      ],
+      [
+        "u001",
+        "GET",
+        "/api/identification-results/requests/7869f994-1e1b-4211-81fc-00ac320d0e62",
+        200,
+        1
+      ],
+      [
+        "u001",
+        "GET",
+        "/api/notifications",
+        200,
+        1
+      ],
+      [
+        "u001",
+        "POST",
+        "/api/identification-results",
+        200,
+        1
+      ],
+      [
+        "u001",
+        "POST",
+        "/api/identification-results",
+        202,
+        1
+      ],
+      [
+        "u001",
+        "POST",
+        "/api/identification-results",
+        409,
+        1
+      ],
+      [
+        "u001",
+        "POST",
+        "/api/segment",
+        200,
+        2
+      ]
+    ],
+    "pageErrors": [],
+    "cleanup": true
+  },
+  "shared-return": {
+    "runId": "146326a810a34864b380d35d66cc41cf",
+    "records": [
+      {
+        "step": "共享成果经历史返回来源任务",
+        "details": {
+          "a": 1,
+          "b": 2,
+          "result": "bda0230bf4514d478d31d640d55338a2",
+          "returned": 2
+        }
+      },
+      {
+        "step": "删除共享的成功成果后两项任务的首次及重试编号均已失效",
+        "details": {
+          "requests": [
+            "fd5e51b5-1e3c-4b6e-b30a-afb3f1f85ed3",
+            "4bd3f52c-5e43-457c-8de9-b5104a5aee54",
+            "756b9aed-bfdc-4325-ae99-198ed0874787",
+            "214489a9-9c55-4251-bf1d-b3822d8c8157"
+          ]
+        }
+      }
+    ],
+    "posts": [],
+    "responsesByTabOrActorMethodPathStatusAndCount": [
+      [
+        "first",
+        "GET",
+        "/api/identification-results/bda0230bf4514d478d31d640d55338a2/render",
+        200,
+        1
+      ],
+      [
+        "first",
+        "GET",
+        "/api/identification-results/history",
+        200,
+        1
+      ],
+      [
+        "first",
+        "GET",
+        "/api/identification-results/history/bda0230bf4514d478d31d640d55338a2",
+        200,
+        1
+      ],
+      [
+        "first",
+        "GET",
+        "/api/identification-results/requests/214489a9-9c55-4251-bf1d-b3822d8c8157",
+        200,
+        2
+      ],
+      [
+        "first",
+        "GET",
+        "/api/notifications/unread",
+        200,
+        2
+      ],
+      [
+        "first",
+        "GET",
+        "/api/tasks/2",
+        200,
+        2
+      ],
+      [
+        "first",
+        "POST",
+        "/api/notifications/reminders",
+        200,
+        2
+      ],
+      [
+        "u001",
+        "GET",
+        "/api/identification-results/requests/214489a9-9c55-4251-bf1d-b3822d8c8157",
+        200,
+        2
+      ],
+      [
+        "u001",
+        "GET",
+        "/api/identification-results/requests/214489a9-9c55-4251-bf1d-b3822d8c8157",
+        409,
+        1
+      ],
+      [
+        "u001",
+        "GET",
+        "/api/identification-results/requests/4bd3f52c-5e43-457c-8de9-b5104a5aee54",
+        200,
+        2
+      ],
+      [
+        "u001",
+        "GET",
+        "/api/identification-results/requests/4bd3f52c-5e43-457c-8de9-b5104a5aee54",
+        409,
+        1
+      ],
+      [
+        "u001",
+        "GET",
+        "/api/identification-results/requests/756b9aed-bfdc-4325-ae99-198ed0874787",
+        409,
+        1
+      ],
+      [
+        "u001",
+        "GET",
+        "/api/identification-results/requests/fd5e51b5-1e3c-4b6e-b30a-afb3f1f85ed3",
+        200,
+        2
+      ],
+      [
+        "u001",
+        "GET",
+        "/api/identification-results/requests/fd5e51b5-1e3c-4b6e-b30a-afb3f1f85ed3",
+        409,
+        1
+      ],
+      [
+        "u001",
+        "POST",
+        "/api/identification-results",
+        202,
+        2
+      ],
+      [
+        "u001",
+        "POST",
+        "/api/identification-results/d5788ea7f45f4477b3f1eafe316172aa/retry",
+        202,
+        1
+      ],
+      [
+        "u001",
+        "POST",
+        "/api/identification-results/f0c6575d7bd0400189a6229c612d4858/retry",
+        202,
+        1
+      ],
+      [
+        "u001",
+        "POST",
+        "/api/identification-results/history/delete-confirm",
+        200,
+        1
+      ],
+      [
+        "u001",
+        "POST",
+        "/api/identification-results/history/delete-preview",
+        200,
+        1
+      ]
+    ],
+    "pageErrors": [],
+    "cleanup": true
+  },
+  "try-retry": {
+    "runId": "c74df509263743aeaa7e6bce673b7dc2",
+    "records": [
+      {
+        "step": "浏览器提交",
+        "details": {
+          "request": "25dcfcf8-a8a5-4c32-99be-9bce218ea7d9",
+          "status": 202,
+          "receiptMs": 138,
+          "message": "已受理识别任务"
+        }
+      },
+      {
+        "step": "浏览器提交",
+        "details": {
+          "request": "396f0cdf-d0b1-4469-bd0e-129b6963bcac",
+          "status": 202,
+          "receiptMs": 84,
+          "message": "已受理识别任务"
+        }
+      },
+      {
+        "step": "原版本停用拒绝",
+        "details": "原任务使用的模型版本已停用。可联系管理员恢复，或使用可用版本新建任务。"
+      },
+      {
+        "step": "浏览器提交",
+        "details": {
+          "request": "9f31f40c-7c53-40a2-a84b-865436d3d36e",
+          "status": 202,
+          "receiptMs": 118,
+          "message": "已受理原任务重试"
+        }
+      },
+      {
+        "step": "同条件失败、新建、原版重试、移除与旧消息",
+        "details": {
+          "original": 1,
+          "separate": 2,
+          "retry": 1,
+          "originalResult": "cac9359b119741b18aa8707ccea78b0e",
+          "newResult": "e7024fe87e4b4ee4b93ec4e4681dc665",
+          "retryResult": "0012853d63ca401f87e768c843fe7542",
+          "messages": [
+            [
+              "地物识别任务 #1 已完成",
+              "success"
+            ],
+            [
+              "地物识别任务 #2 失败",
+              "failed"
+            ],
+            [
+              "地物识别任务 #1 失败",
+              "failed"
+            ]
+          ]
+        }
+      },
+      {
+        "step": "识别历史区分原版非当前、停用、资产不可用",
+        "details": {
+          "task": 1,
+          "noncurrent": "RETAINED",
+          "offline": "OFFLINE",
+          "missing": "UNAVAILABLE"
+        }
+      }
+    ],
+    "posts": [
+      {
+        "tab": "first",
+        "path": "/api/identification-results",
+        "payload": {
+          "request_id": "25dcfcf8-a8a5-4c32-99be-9bce218ea7d9",
+          "image_id": 5,
+          "model_id": 1,
+          "image_content_version": "510bec27c0c04d23874f09e95146035f",
+          "selected_model_version_id": 1,
+          "selected_model_version": "1.0.1"
+        }
+      },
+      {
+        "tab": "first",
+        "path": "/api/identification-results",
+        "payload": {
+          "request_id": "396f0cdf-d0b1-4469-bd0e-129b6963bcac",
+          "image_id": 5,
+          "model_id": 1,
+          "image_content_version": "510bec27c0c04d23874f09e95146035f",
+          "selected_model_version_id": 1,
+          "selected_model_version": "1.0.1"
+        }
+      },
+      {
+        "tab": "first",
+        "path": "/api/identification-results/cac9359b119741b18aa8707ccea78b0e/retry",
+        "payload": {
+          "request_id": "9f31f40c-7c53-40a2-a84b-865436d3d36e",
+          "task_id": 1,
+          "attempt_no": 1
+        }
+      }
+    ],
+    "responsesByTabOrActorMethodPathStatusAndCount": [
+      [
+        "first",
+        "GET",
+        "/api/identification-results/history",
+        200,
+        3
+      ],
+      [
+        "first",
+        "GET",
+        "/api/identification-results/history/0012853d63ca401f87e768c843fe7542",
+        200,
+        2
+      ],
+      [
+        "first",
+        "GET",
+        "/api/identification-results/requests/25dcfcf8-a8a5-4c32-99be-9bce218ea7d9",
+        200,
+        3
+      ],
+      [
+        "first",
+        "GET",
+        "/api/identification-results/requests/396f0cdf-d0b1-4469-bd0e-129b6963bcac",
+        200,
+        1
+      ],
+      [
+        "first",
+        "GET",
+        "/api/identification-results/requests/9f31f40c-7c53-40a2-a84b-865436d3d36e",
+        200,
+        1
+      ],
+      [
+        "first",
+        "GET",
+        "/api/notifications",
+        200,
+        4
+      ],
+      [
+        "first",
+        "GET",
+        "/api/notifications/unread",
+        200,
+        12
+      ],
+      [
+        "first",
+        "GET",
+        "/api/tasks",
+        200,
+        5
+      ],
+      [
+        "first",
+        "GET",
+        "/api/tasks/1",
+        200,
+        4
+      ],
+      [
+        "first",
+        "GET",
+        "/api/tasks/2",
+        200,
+        1
+      ],
+      [
+        "first",
+        "POST",
+        "/api/identification-results",
+        202,
+        2
+      ],
+      [
+        "first",
+        "POST",
+        "/api/identification-results/cac9359b119741b18aa8707ccea78b0e/retry",
+        202,
+        1
+      ],
+      [
+        "first",
+        "POST",
+        "/api/notifications/1/open",
+        200,
+        1
+      ],
+      [
+        "first",
+        "POST",
+        "/api/notifications/2/open",
+        200,
+        1
+      ],
+      [
+        "first",
+        "POST",
+        "/api/notifications/3/open",
+        200,
+        1
+      ],
+      [
+        "first",
+        "POST",
+        "/api/notifications/reminders",
+        200,
+        10
+      ],
+      [
+        "first",
+        "POST",
+        "/api/tasks/2/removal-preview",
+        200,
+        1
+      ],
+      [
+        "first",
+        "POST",
+        "/api/tasks/2/remove",
+        200,
+        1
+      ],
+      [
+        "u001",
+        "POST",
+        "/api/notifications/1/open",
+        404,
+        1
+      ],
+      [
+        "u003",
+        "GET",
+        "/api/identification-results/history/0012853d63ca401f87e768c843fe7542",
+        200,
+        3
+      ],
+      [
+        "u003",
+        "GET",
+        "/api/identification-results/requests/25dcfcf8-a8a5-4c32-99be-9bce218ea7d9",
+        200,
+        3
+      ],
+      [
+        "u003",
+        "GET",
+        "/api/identification-results/requests/396f0cdf-d0b1-4469-bd0e-129b6963bcac",
+        200,
+        2
+      ],
+      [
+        "u003",
+        "GET",
+        "/api/identification-results/requests/396f0cdf-d0b1-4469-bd0e-129b6963bcac",
+        409,
+        1
+      ],
+      [
+        "u003",
+        "GET",
+        "/api/identification-results/requests/9f31f40c-7c53-40a2-a84b-865436d3d36e",
+        200,
+        4
+      ],
+      [
+        "u003",
+        "GET",
+        "/api/notifications",
+        200,
+        1
+      ],
+      [
+        "u003",
+        "GET",
+        "/api/tasks/1",
+        200,
+        1
+      ],
+      [
+        "u003",
+        "GET",
+        "/api/tasks/2",
+        200,
+        1
+      ],
+      [
+        "u003",
+        "POST",
+        "/api/identification-results",
+        202,
+        1
+      ],
+      [
+        "u003",
+        "POST",
+        "/api/identification-results",
+        409,
+        1
+      ],
+      [
+        "u003",
+        "POST",
+        "/api/identification-results/cac9359b119741b18aa8707ccea78b0e/retry",
+        409,
+        1
+      ],
+      [
+        "u003",
+        "POST",
+        "/api/notifications/2/open",
+        200,
+        1
+      ],
+      [
+        "u003",
+        "POST",
+        "/api/notifications/3/open",
+        200,
+        1
+      ]
+    ],
+    "pageErrors": [],
+    "cleanup": true
+  },
+  "try-temporary": {
+    "runId": "76696a46b7d6495fbdd2c30508a2ac34",
+    "records": [
+      {
+        "step": "浏览器提交",
+        "details": {
+          "request": "77a1fb30-4813-44d9-973d-242c19124380",
+          "status": 202,
+          "receiptMs": 113,
+          "message": "已受理识别任务"
+        }
+      },
+      {
+        "step": "浏览器提交",
+        "details": {
+          "request": "83e16537-733b-4ff8-a31d-ec92f0db2898",
+          "status": 409,
+          "receiptMs": 84,
+          "message": "上次识别的临时文件尚未清理完，请稍后核对。"
+        }
+      },
+      {
+        "step": "临时未受理同号自动补交一次，二次回执丢失仅核对",
+        "details": {
+          "task": 2,
+          "request": "83e16537-733b-4ff8-a31d-ec92f0db2898"
+        }
+      }
+    ],
+    "posts": [
+      {
+        "tab": "temporary",
+        "path": "/api/identification-results",
+        "payload": {
+          "request_id": "77a1fb30-4813-44d9-973d-242c19124380",
+          "image_id": 7,
+          "model_id": 1,
+          "image_content_version": "2996a6c7c6004360aba5af7654e429fd",
+          "selected_model_version_id": 1,
+          "selected_model_version": "1.0.1"
+        }
+      },
+      {
+        "tab": "temporary",
+        "path": "/api/identification-results",
+        "payload": {
+          "request_id": "83e16537-733b-4ff8-a31d-ec92f0db2898",
+          "image_id": 7,
+          "model_id": 1,
+          "image_content_version": "2996a6c7c6004360aba5af7654e429fd",
+          "selected_model_version_id": 1,
+          "selected_model_version": "1.0.1"
+        }
+      },
+      {
+        "tab": "temporary",
+        "path": "/api/identification-results",
+        "payload": {
+          "request_id": "83e16537-733b-4ff8-a31d-ec92f0db2898",
+          "image_id": 7,
+          "model_id": 1,
+          "image_content_version": "2996a6c7c6004360aba5af7654e429fd",
+          "selected_model_version_id": 1,
+          "selected_model_version": "1.0.1"
+        }
+      }
+    ],
+    "responsesByTabOrActorMethodPathStatusAndCount": [
+      [
+        "first",
+        "GET",
+        "/api/notifications/unread",
+        200,
+        2
+      ],
+      [
+        "first",
+        "POST",
+        "/api/notifications/reminders",
+        200,
+        1
+      ],
+      [
+        "temporary",
+        "GET",
+        "/api/identification-results/3e2412d088c3449cb6512467a03921cf/render",
+        200,
+        1
+      ],
+      [
+        "temporary",
+        "GET",
+        "/api/identification-results/requests/77a1fb30-4813-44d9-973d-242c19124380",
+        200,
+        2
+      ],
+      [
+        "temporary",
+        "GET",
+        "/api/identification-results/requests/83e16537-733b-4ff8-a31d-ec92f0db2898",
+        200,
+        2
+      ],
+      [
+        "temporary",
+        "GET",
+        "/api/identification-results/requests/83e16537-733b-4ff8-a31d-ec92f0db2898",
+        409,
+        2
+      ],
+      [
+        "temporary",
+        "GET",
+        "/api/notifications/unread",
+        200,
+        3
+      ],
+      [
+        "temporary",
+        "POST",
+        "/api/identification-results",
+        202,
+        1
+      ],
+      [
+        "temporary",
+        "POST",
+        "/api/identification-results",
+        409,
+        1
+      ],
+      [
+        "temporary",
+        "POST",
+        "/api/notifications/reminders",
+        200,
+        3
+      ],
+      [
+        "u004",
+        "GET",
+        "/api/identification-results/requests/77a1fb30-4813-44d9-973d-242c19124380",
+        200,
+        2
+      ],
+      [
+        "u004",
+        "GET",
+        "/api/identification-results/requests/83e16537-733b-4ff8-a31d-ec92f0db2898",
+        200,
+        2
+      ],
+      [
+        "u004",
+        "GET",
+        "/api/identification-results/requests/83e16537-733b-4ff8-a31d-ec92f0db2898",
+        409,
+        1
+      ],
+      [
+        "u004",
+        "GET",
+        "/api/notifications",
+        200,
+        1
+      ]
+    ],
+    "pageErrors": [],
+    "cleanup": true
+  },
+  "try-switch": {
+    "runId": "00e906a606b349ce97213e4372a6cbff",
+    "records": [
+      {
+        "step": "浏览器提交",
+        "details": {
+          "request": "52068676-4c06-417c-b685-523d3b2fda19",
+          "status": 202,
+          "receiptMs": 130,
+          "message": "已受理识别任务"
+        }
+      },
+      {
+        "step": "受理固定实际版本和原图替换拒绝",
+        "details": {
+          "task": 1,
+          "selected": "1.0.1",
+          "accepted": "1.0.2",
+          "refused": "影像原图已更新，请核对最新资料后重新提交任务",
+          "refusedNew": "影像原图已更新，请核对最新资料后重新提交任务"
+        }
+      }
+    ],
+    "posts": [
+      {
+        "tab": "replace",
+        "path": "/api/identification-results",
+        "payload": {
+          "request_id": "52068676-4c06-417c-b685-523d3b2fda19",
+          "image_id": 9,
+          "model_id": 1,
+          "image_content_version": "5bb80393a6bb4f6eb515fb1d85ddf1f1",
+          "selected_model_version_id": 1,
+          "selected_model_version": "1.0.1"
+        }
+      }
+    ],
+    "responsesByTabOrActorMethodPathStatusAndCount": [
+      [
+        "first",
+        "GET",
+        "/api/notifications/unread",
+        200,
+        1
+      ],
+      [
+        "first",
+        "POST",
+        "/api/notifications/reminders",
+        200,
+        1
+      ],
+      [
+        "replace",
+        "GET",
+        "/api/identification-results/requests/52068676-4c06-417c-b685-523d3b2fda19",
+        200,
+        2
+      ],
+      [
+        "replace",
+        "GET",
+        "/api/notifications/unread",
+        200,
+        2
+      ],
+      [
+        "replace",
+        "POST",
+        "/api/identification-results",
+        202,
+        1
+      ],
+      [
+        "replace",
+        "POST",
+        "/api/notifications/reminders",
+        200,
+        2
+      ],
+      [
+        "u005",
+        "GET",
+        "/api/identification-results/requests/52068676-4c06-417c-b685-523d3b2fda19",
+        200,
+        2
+      ],
+      [
+        "u005",
+        "GET",
+        "/api/notifications",
+        200,
+        1
+      ],
+      [
+        "u005",
+        "GET",
+        "/api/tasks/1",
+        200,
+        1
+      ],
+      [
+        "u005",
+        "POST",
+        "/api/identification-results",
+        202,
+        1
+      ],
+      [
+        "u005",
+        "POST",
+        "/api/identification-results",
+        409,
+        1
+      ],
+      [
+        "u005",
+        "POST",
+        "/api/identification-results/c1834eb0cdd0441f918a201c9d3ef2e6/retry",
+        409,
+        1
+      ]
+    ],
+    "pageErrors": [],
+    "cleanup": true
+  },
+  "try-delete-pair": {
+    "runId": "6ea781a493c042368c0da4130a1b6a2a",
+    "records": [
+      {
+        "step": "浏览器提交",
+        "details": {
+          "request": "e827a3e4-d304-4830-95de-945aca29e34e",
+          "status": 202,
+          "receiptMs": 142,
+          "message": "已受理识别任务"
+        }
+      },
+      {
+        "step": "浏览器提交",
+        "details": {
+          "request": "cfff23fa-a719-4d8b-8323-2f375ac02bd6",
+          "status": 202,
+          "receiptMs": 919,
+          "message": "已受理识别任务"
+        }
+      },
+      {
+        "step": "浏览器提交",
+        "details": {
+          "request": "08217e42-e004-41c8-a3f7-a962652b5221",
+          "status": 202,
+          "receiptMs": 193,
+          "message": "已受理原任务重试"
+        }
+      },
+      {
+        "step": "逐条移除同条件失败任务并重放首次、合并与重试编号",
+        "details": {
+          "removed": [
+            2,
+            1
+          ],
+          "attempts": [
+            [
+              1,
+              "FAILED"
+            ],
+            [
+              2,
+              "FAILED"
+            ]
+          ],
+          "messages": [
+            [
+              "地物识别任务 #1 失败",
+              "failed"
+            ],
+            [
+              "地物识别任务 #2 失败",
+              "failed"
+            ],
+            [
+              "地物识别任务 #1 失败",
+              "failed"
+            ]
+          ]
+        }
+      }
+    ],
+    "posts": [
+      {
+        "tab": "deletion",
+        "path": "/api/identification-results",
+        "payload": {
+          "request_id": "e827a3e4-d304-4830-95de-945aca29e34e",
+          "image_id": 6,
+          "model_id": 1,
+          "image_content_version": "3ce16739505841f9b6a6f16df002248c",
+          "selected_model_version_id": 1,
+          "selected_model_version": "1.0.1"
+        }
+      },
+      {
+        "tab": "deletion",
+        "path": "/api/identification-results",
+        "payload": {
+          "request_id": "cfff23fa-a719-4d8b-8323-2f375ac02bd6",
+          "image_id": 6,
+          "model_id": 1,
+          "image_content_version": "3ce16739505841f9b6a6f16df002248c",
+          "selected_model_version_id": 1,
+          "selected_model_version": "1.0.1"
+        }
+      },
+      {
+        "tab": "deletion",
+        "path": "/api/identification-results/6c49a7fee9664715baa45f3decbfe1ea/retry",
+        "payload": {
+          "request_id": "08217e42-e004-41c8-a3f7-a962652b5221",
+          "task_id": 1,
+          "attempt_no": 1
+        }
+      }
+    ],
+    "responsesByTabOrActorMethodPathStatusAndCount": [
+      [
+        "deletion",
+        "GET",
+        "/api/identification-results/requests/08217e42-e004-41c8-a3f7-a962652b5221",
+        200,
+        1
+      ],
+      [
+        "deletion",
+        "GET",
+        "/api/identification-results/requests/cfff23fa-a719-4d8b-8323-2f375ac02bd6",
+        200,
+        1
+      ],
+      [
+        "deletion",
+        "GET",
+        "/api/identification-results/requests/e827a3e4-d304-4830-95de-945aca29e34e",
+        200,
+        3
+      ],
+      [
+        "deletion",
+        "GET",
+        "/api/notifications",
+        200,
+        3
+      ],
+      [
+        "deletion",
+        "GET",
+        "/api/notifications/unread",
+        200,
+        5
+      ],
+      [
+        "deletion",
+        "GET",
+        "/api/tasks",
+        200,
+        5
+      ],
+      [
+        "deletion",
+        "GET",
+        "/api/tasks/1",
+        200,
+        3
+      ],
+      [
+        "deletion",
+        "GET",
+        "/api/tasks/2",
+        200,
+        1
+      ],
+      [
+        "deletion",
+        "POST",
+        "/api/identification-results",
+        202,
+        2
+      ],
+      [
+        "deletion",
+        "POST",
+        "/api/identification-results/6c49a7fee9664715baa45f3decbfe1ea/retry",
+        202,
+        1
+      ],
+      [
+        "deletion",
+        "POST",
+        "/api/notifications/reminders",
+        200,
+        5
+      ],
+      [
+        "deletion",
+        "POST",
+        "/api/tasks/1/removal-preview",
+        200,
+        1
+      ],
+      [
+        "deletion",
+        "POST",
+        "/api/tasks/1/remove",
+        200,
+        1
+      ],
+      [
+        "deletion",
+        "POST",
+        "/api/tasks/2/removal-preview",
+        200,
+        1
+      ],
+      [
+        "deletion",
+        "POST",
+        "/api/tasks/2/remove",
+        200,
+        1
+      ],
+      [
+        "first",
+        "GET",
+        "/api/notifications/unread",
+        200,
+        2
+      ],
+      [
+        "first",
+        "POST",
+        "/api/notifications/reminders",
+        200,
+        1
+      ],
+      [
+        "u003",
+        "GET",
+        "/api/identification-results/requests/08217e42-e004-41c8-a3f7-a962652b5221",
+        200,
+        2
+      ],
+      [
+        "u003",
+        "GET",
+        "/api/identification-results/requests/17655207-0b2c-47ca-8670-ccc2096fbc00",
+        200,
+        1
+      ],
+      [
+        "u003",
+        "GET",
+        "/api/identification-results/requests/cfff23fa-a719-4d8b-8323-2f375ac02bd6",
+        200,
+        2
+      ],
+      [
+        "u003",
+        "GET",
+        "/api/identification-results/requests/e827a3e4-d304-4830-95de-945aca29e34e",
+        200,
+        3
+      ],
+      [
+        "u003",
+        "GET",
+        "/api/notifications",
+        200,
+        1
+      ],
+      [
+        "u003",
+        "GET",
+        "/api/tasks/1",
+        200,
+        2
+      ],
+      [
+        "u003",
+        "POST",
+        "/api/identification-results",
+        202,
+        1
+      ],
+      [
+        "u003",
+        "POST",
+        "/api/identification-results",
+        409,
+        3
+      ],
+      [
+        "u003",
+        "POST",
+        "/api/identification-results/6c49a7fee9664715baa45f3decbfe1ea/retry",
+        409,
+        1
+      ]
+    ],
+    "pageErrors": [],
+    "cleanup": true
+  },
+  "try-closure": {
+    "runId": "92a62f5c31044e5f92d441532312db4d",
+    "records": [
+      {
+        "step": "受理和注销并发互斥",
+        "details": {
+          "received": 404,
+          "closure": 200,
+          "otherUser": 200
+        }
+      }
+    ],
+    "posts": [],
+    "responsesByTabOrActorMethodPathStatusAndCount": [
+      [
+        "first",
+        "GET",
+        "/api/notifications/unread",
+        200,
+        1
+      ],
+      [
+        "first",
+        "POST",
+        "/api/notifications/reminders",
+        200,
+        1
+      ],
+      [
+        "u001",
+        "GET",
+        "/api/tasks",
+        200,
+        1
+      ],
+      [
+        "u006",
+        "GET",
+        "/api/identification-results/requests/c7909bdf-9d1b-43ae-b3a3-04f2a51b1fe9",
+        401,
+        1
+      ],
+      [
+        "u006",
+        "POST",
+        "/api/identification-results",
+        404,
+        1
+      ]
+    ],
+    "pageErrors": [],
+    "cleanup": true
+  }
+}

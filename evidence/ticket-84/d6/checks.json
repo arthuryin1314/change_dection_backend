@@ -1,0 +1,167 @@
+{
+  "batches": {
+    "full": {
+      "counts": {
+        "PASSED": 1510,
+        "FAILED": 1
+      },
+      "failedOrSkipped": [
+        "tests/history/test_history_cleanup.py::test_identification_cleanup_resumes_after_file_occupancy"
+      ],
+      "cleaned": true
+    },
+    "supplement": {
+      "counts": {
+        "PASSED": 379,
+        "ERROR": 33
+      },
+      "failedOrSkipped": [
+        "tests/change/test_change_results_router.py::test_post_always_returns_202_and_schedules_new_task",
+        "tests/change/test_change_results_router.py::test_succeeded_result_exposes_persisted_directed_transition_snapshot",
+        "tests/change/test_change_results_router.py::test_retry_legacy_submitted_inputs_requires_new_submission",
+        "tests/change/test_change_results_router.py::test_retry_requires_two_distinct_frozen_image_records",
+        "tests/change/test_change_results_router.py::test_post_replay_of_completed_request_still_returns_202",
+        "tests/change/test_change_results_router.py::test_lookup_and_replay_use_the_sources_from_the_bound_result[GET-200]",
+        "tests/change/test_change_results_router.py::test_lookup_and_replay_use_the_sources_from_the_bound_result[POST-202]",
+        "tests/change/test_change_results_router.py::test_post_replay_of_failed_request_returns_202_with_retry_details",
+        "tests/change/test_change_results_router.py::test_query_confirmed_internal_failure_preserves_task_and_hides_diagnostics[INVALID_CHANGE_AREA]",
+        "tests/change/test_change_results_router.py::test_query_confirmed_internal_failure_preserves_task_and_hides_diagnostics[unknown /private/image]",
+        "tests/change/test_change_results_router.py::test_post_replay_upgrades_matching_legacy_request_fingerprint",
+        "tests/change/test_change_results_router.py::test_post_rejects_legacy_request_id_for_different_selection[changed_input0]",
+        "tests/change/test_change_results_router.py::test_post_rejects_legacy_request_id_for_different_selection[changed_input1]",
+        "tests/change/test_change_results_router.py::test_post_rejects_same_request_id_for_different_selection",
+        "tests/change/test_change_results_router.py::test_get_processing_includes_selection_and_period_progress",
+        "tests/change/test_change_results_router.py::test_get_registry_job_without_stage_uses_only_confirmed_progress",
+        "tests/change/test_change_results_router.py::test_stale_processing_query_preserves_progress_and_retry_does_not_start",
+        "tests/change/test_change_results_router.py::test_get_other_users_request_returns_404",
+        "tests/change/test_change_results_router.py::test_history_lists_complete_and_legacy_results_without_writing",
+        "tests/change/test_change_results_router.py::test_history_detail_rejects_incomplete_legacy_result_before_serializing",
+        "tests/change/test_change_results_router.py::test_history_detail_returns_optional_grid_without_writing[True]",
+        "tests/change/test_change_results_router.py::test_history_detail_returns_optional_grid_without_writing[False]",
+        "tests/change/test_change_results_router.py::test_change_history_keeps_saved_horizontal_and_vertical_resolution",
+        "tests/change/test_change_results_router.py::test_history_hides_old_area_diagnostic_without_losing_saved_comparison",
+        "tests/change/test_change_results_router.py::test_history_keeps_legacy_model_name_without_exposing_a_selectable_model_id",
+        "tests/change/test_change_results_router.py::test_preparation_key_ignores_snapshot_metadata_and_keeps_json_scalars_stable",
+        "tests/change/test_change_results_router.py::test_report_route_passes_unit_and_returns_pdf[m2]",
+        "tests/change/test_change_results_router.py::test_report_route_passes_unit_and_returns_pdf[ha]",
+        "tests/change/test_change_results_router.py::test_report_route_passes_unit_and_returns_pdf[km2]",
+        "tests/change/test_change_results_router.py::test_report_route_defaults_to_hectares",
+        "tests/change/test_change_results_router.py::test_report_validates_the_unit_after_the_history_record[missing-404-\\u5386\\u53f2\\u8bb0\\u5f55\\u4e0d\\u5b58\\u5728\\u6216\\u65e0\\u6743\\u8bbf\\u95ee]",
+        "tests/change/test_change_results_router.py::test_report_validates_the_unit_after_the_history_record[incomplete-409-\\u5386\\u53f2\\u7ed3\\u679c\\u6570\\u636e\\u4e0d\\u5b8c\\u6574\\uff0c\\u65e0\\u6cd5\\u751f\\u6210\\u62a5\\u544a\\u3002\\u8bf7\\u8054\\u7cfb\\u5f00\\u53d1\\u4eba\\u5458]",
+        "tests/change/test_change_results_router.py::test_report_validates_the_unit_after_the_history_record[available-422-\\u8bf7\\u9009\\u62e9\\u5e73\\u65b9\\u7c73\\u3001\\u516c\\u9877\\u6216\\u5e73\\u65b9\\u5343\\u7c73\\u4f5c\\u4e3a\\u9762\\u79ef\\u5355\\u4f4d]"
+      ],
+      "cleaned": true
+    },
+    "routers": {
+      "counts": {
+        "PASSED": 33
+      },
+      "failedOrSkipped": [],
+      "cleaned": true
+    }
+  },
+  "finalCollected": 1521,
+  "distinctPassed": 1521,
+  "missing": [],
+  "failed": [],
+  "retiredNames": [],
+  "addedNames": [
+    "tests/identification/test_identification_recovery.py::test_deleting_a_successful_retry_retires_its_whole_task_and_preserves_other_tasks[migration-False]",
+    "tests/identification/test_identification_recovery.py::test_deleting_a_successful_retry_retires_its_whole_task_and_preserves_other_tasks[migration-True]",
+    "tests/identification/test_identification_recovery.py::test_deleting_a_successful_retry_retires_its_whole_task_and_preserves_other_tasks[orm-False]",
+    "tests/identification/test_identification_recovery.py::test_deleting_a_successful_retry_retires_its_whole_task_and_preserves_other_tasks[orm-True]",
+    "tests/identification/test_identification_recovery.py::test_lost_permanent_rejection_is_found_by_number_and_same_number_stays_rejected[migration]",
+    "tests/identification/test_identification_recovery.py::test_lost_permanent_rejection_is_found_by_number_and_same_number_stays_rejected[orm]",
+    "tests/identification/test_identification_recovery.py::test_new_numbered_submit_reprepares_once_if_an_available_version_changes_before_lock[migration-1]",
+    "tests/identification/test_identification_recovery.py::test_new_numbered_submit_reprepares_once_if_an_available_version_changes_before_lock[migration-2]",
+    "tests/identification/test_identification_recovery.py::test_new_numbered_submit_reprepares_once_if_an_available_version_changes_before_lock[orm-1]",
+    "tests/identification/test_identification_recovery.py::test_new_numbered_submit_reprepares_once_if_an_available_version_changes_before_lock[orm-2]"
+  ],
+  "formalPassed": {
+    "test_external_model_packages.py": [
+      "tests/model/test_external_model_packages.py::test_built_package_contains_only_the_archived_checkpoint_and_inference_assets",
+      "tests/model/test_external_model_packages.py::test_formal_package_contains_only_inference_assets_and_verified_weights",
+      "tests/model/test_external_model_packages.py::test_formal_packages_are_independent_and_share_only_runtime[changer]",
+      "tests/model/test_external_model_packages.py::test_formal_packages_are_independent_and_share_only_runtime[hanet]"
+    ],
+    "test_model_worker_containers.py": [
+      "tests/model/test_model_worker_containers.py::test_gpu_timeout_retry_uses_same_assets_and_same_environment[migration]",
+      "tests/model/test_model_worker_containers.py::test_gpu_timeout_retry_uses_same_assets_and_same_environment[orm]",
+      "tests/model/test_model_worker_containers.py::test_real_archived_deeplab_weights_through_worker[migration]",
+      "tests/model/test_model_worker_containers.py::test_real_archived_deeplab_weights_through_worker[orm]",
+      "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[migration-bad-probabilities-False-NONZERO_EXIT]",
+      "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[migration-load-failure-False-NONZERO_EXIT]",
+      "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[migration-missing-False-OUTPUT_MISSING]",
+      "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[migration-nonzero-False-NONZERO_EXIT]",
+      "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[migration-oom-False-OOM]",
+      "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[migration-success-False-None]",
+      "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[migration-success-True-None]",
+      "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[migration-timeout-False-TIMEOUT]",
+      "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[orm-bad-probabilities-False-NONZERO_EXIT]",
+      "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[orm-load-failure-False-NONZERO_EXIT]",
+      "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[orm-missing-False-OUTPUT_MISSING]",
+      "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[orm-nonzero-False-NONZERO_EXIT]",
+      "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[orm-oom-False-OOM]",
+      "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[orm-success-False-None]",
+      "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[orm-success-True-None]",
+      "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[orm-timeout-False-TIMEOUT]",
+      "tests/model/test_model_worker_containers.py::test_real_offline_environment_build_and_dependency_rejection"
+    ],
+    "test_external_model_package_containers.py": [
+      "tests/model/test_external_model_package_containers.py::test_formal_upload_becomes_technically_available_and_first_production[migration]",
+      "tests/model/test_external_model_package_containers.py::test_formal_upload_becomes_technically_available_and_first_production[orm]",
+      "tests/model/test_external_model_package_containers.py::test_lcd_upload_is_available_in_binary_business_catalog[migration]",
+      "tests/model/test_external_model_package_containers.py::test_lcd_upload_is_available_in_binary_business_catalog[orm]",
+      "tests/model/test_external_model_package_containers.py::test_models_validate_fail_and_offline_independently_in_binary_business_catalog[migration-changer]",
+      "tests/model/test_external_model_package_containers.py::test_models_validate_fail_and_offline_independently_in_binary_business_catalog[migration-hanet]",
+      "tests/model/test_external_model_package_containers.py::test_models_validate_fail_and_offline_independently_in_binary_business_catalog[orm-changer]",
+      "tests/model/test_external_model_package_containers.py::test_models_validate_fail_and_offline_independently_in_binary_business_catalog[orm-hanet]"
+    ],
+    "test_inference_containers.py": [
+      "tests/inference/test_inference_containers.py::test_formal_xception_runs_business_image_to_native_grid[migration]",
+      "tests/inference/test_inference_containers.py::test_formal_xception_runs_business_image_to_native_grid[orm]",
+      "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[migration-classes-CLASS_OUT_OF_RANGE]",
+      "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[migration-missing-OUTPUT_MISSING]",
+      "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[migration-nonzero-NONZERO_EXIT]",
+      "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[migration-oom-OOM]",
+      "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[migration-spatial-SPATIAL_METADATA_MISMATCH]",
+      "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[migration-success-None]",
+      "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[migration-timeout-TIMEOUT]",
+      "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[orm-classes-CLASS_OUT_OF_RANGE]",
+      "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[orm-missing-OUTPUT_MISSING]",
+      "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[orm-nonzero-NONZERO_EXIT]",
+      "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[orm-oom-OOM]",
+      "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[orm-spatial-SPATIAL_METADATA_MISMATCH]",
+      "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[orm-success-None]",
+      "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[orm-timeout-TIMEOUT]"
+    ],
+    "test_standalone_workers.py": [
+      "tests/inference/test_standalone_workers.py::test_standalone_workers_build_and_run_business_inference[migration-formal-binary-change]",
+      "tests/inference/test_standalone_workers.py::test_standalone_workers_build_and_run_business_inference[migration-formal-land-cover]",
+      "tests/inference/test_standalone_workers.py::test_standalone_workers_build_and_run_business_inference[orm-formal-binary-change]",
+      "tests/inference/test_standalone_workers.py::test_standalone_workers_build_and_run_business_inference[orm-formal-land-cover]"
+    ]
+  },
+  "verifiedModelPackages": [
+    {
+      "model": "deeplab_xception",
+      "version": "1.0.0",
+      "sha256": "f62a0bc51c2226311ee8135b7dcd11b1d3c36a4cc511a6d0b5e19fb0a93f9825"
+    },
+    {
+      "model": "hanet",
+      "version": "1.1.0",
+      "sha256": "a826b06c4c9a1389e2a64ff897885037e9039963c690801ad8efbe5c80a43032"
+    },
+    {
+      "model": "changer",
+      "version": "1.1.0",
+      "sha256": "9cf8e5bc3fa7b8709df464878624aa6db1ff278af75a3767e7daf5d0c7215183"
+    },
+    {
+      "model": "lcd_net",
+      "version": "1.1.0",
+      "sha256": "b046f010311e8fab61d933ff4fc29231802d3407e4dcd130a74aae3e512f3077"
+    }
+  ]
+}
