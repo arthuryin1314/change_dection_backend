@@ -112,8 +112,11 @@ async def lock_jobs(db: AsyncSession, job_ids: set[str]) -> dict[str, InferenceJ
 
 
 async def lock_next_queued_job(db: AsyncSession) -> InferenceJob | None:
-    return await db.scalar(select(InferenceJob).where(InferenceJob.status == "QUEUED")
-                           .order_by(*QUEUE_ORDER).with_for_update(skip_locked=True).limit(1))
+    head = (select(InferenceJob.id).where(InferenceJob.status == "QUEUED")
+            .order_by(*QUEUE_ORDER).limit(1).scalar_subquery())
+    # A cancellation can temporarily lock a shared job that will stay at the head.
+    return await db.scalar(select(InferenceJob).where(InferenceJob.id == head, InferenceJob.status == "QUEUED")
+                           .with_for_update(skip_locked=True))
 
 
 def start_job(job: InferenceJob, *, container_name: str, worker_id: str, gpu_devices: list[str],
