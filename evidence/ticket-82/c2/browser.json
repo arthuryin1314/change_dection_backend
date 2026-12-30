@@ -1,0 +1,345 @@
+{
+  "steps": [
+    {
+      "step": "传输中",
+      "data": "上传新模型\n名称\n描述\n标签\n模型包\n打包说明\n\n请选择最外层包含 manifest.yml 和 environment.yml 的 ZIP。模型类型和版本号以 manifest.yml 为准。\n\n9%\n\ndeeplab-xception-1.0.0.zip · 已传 17.38 MB / 190.15 MB\n\n正在上传模型包，请暂时留在本页。\n\n取消\n开始上传\n取消传输"
+    },
+    {
+      "step": "取消后",
+      "data": "上传新模型\n名称\n描述\n标签\n模型包\n打包说明\n\n请选择最外层包含 manifest.yml 和 environment.yml 的 ZIP。模型类型和版本号以 manifest.yml 为准。\n\n平台确认本次上传未受理。已填信息和模型包仍保留，可以重新上传。\n\n取消\n重试上传"
+    },
+    {
+      "step": "缺件",
+      "data": "上传新模型\n名称\n描述\n标签\n模型包\n打包说明\n模型包缺少 environment.yml、manifest.yml。已填信息仍保留，请按路径补齐后重新打包上传。manifest.yml 和 environment.yml 须放在 ZIP 最外层。\n\n请选择最外层包含 manifest.yml 和 environment.yml 的 ZIP。模型类型和版本号以 manifest.yml 为准。\n\n取消\n重试上传"
+    },
+    {
+      "step": "甲、乙、丙未读数",
+      "data": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "step": "服务器已受理，此处丢弃响应",
+      "data": {
+        "submission_id": "b3a09152-4b83-418d-837a-5a02b5bc5742",
+        "model_id": 1,
+        "version_id": 1,
+        "version": "1.0.0",
+        "status": "UPLOADING"
+      }
+    },
+    {
+      "step": "success-v1 受理",
+      "data": {
+        "submission_id": "b3a09152-4b83-418d-837a-5a02b5bc5742",
+        "model_id": 1,
+        "version_id": 1,
+        "version": "1.0.0",
+        "status": "UPLOADING"
+      }
+    },
+    {
+      "step": "success-v1 重放",
+      "data": {
+        "submission_id": "b3a09152-4b83-418d-837a-5a02b5bc5742",
+        "model_id": 1,
+        "version_id": 1,
+        "version": "1.0.0",
+        "status": "UPLOADING"
+      }
+    },
+    {
+      "step": "甲、乙、丙未读数",
+      "data": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "step": "已接受重验但刷新中断",
+      "data": "地物识别验收 · 版本状态\n\n模型通过验证后，需手动设为当前版本，新任务才能使用。\n\n网络连接失败，请检查网络后重新查询。请点“刷新状态”再查一次。\n\n当前没有可用版本，暂时不能用此模型新建任务。\n\n版本\n\t\n验证状态\n\t\n使用状态\n\t\n版本操作\n\t\n进度查看\n1.0.0\n\t\n验证中\n\t\n尚未启用\n\t\n\t\n正在查看\n版本 1.0.0\n上传模型包\n\n已受理\n\n2\n等待准备运行环境\n\n模型包已受理，系统会自动开始准备运行环境。\n\n3\n试运行模型\n\n待处理\n\n4\n检查输出结果\n\n待处理\n\n刷新状态\n关闭"
+    },
+    {
+      "step": "甲、乙、丙未读数",
+      "data": [
+        1,
+        1,
+        0
+      ]
+    },
+    {
+      "step": "乙重验",
+      "data": [
+        {
+          "id": 1,
+          "version": "1.0.0",
+          "status": "AVAILABLE",
+          "input_description": "单幅 GeoTIFF，使用 3 个波段",
+          "input_bands": [
+            1,
+            2,
+            3
+          ],
+          "resource_requirements": {
+            "cpu_cores": 2,
+            "memory_mb": 2048,
+            "gpu_count": 1
+          },
+          "availability": "UNAVAILABLE",
+          "framework": "pytorch 2.7.1",
+          "validation_status": "PASSED",
+          "usage_status": "INACTIVE",
+          "allowed_actions": [
+            "set_current",
+            "offline"
+          ],
+          "validation_progress": {
+            "phase": "COMPLETED",
+            "state": "COMPLETED",
+            "attempt_id": 2,
+            "updated_at": "2026-12-30T04:08:51.969973Z",
+            "steps": [
+              {
+                "phase": "PREPARING",
+                "state": "COMPLETED",
+                "started_at": "2026-12-30T04:08:43.876060Z",
+                "finished_at": "2026-12-30T04:08:44.009393Z",
+                "elapsed_seconds": 0.133333
+              },
+              {
+                "phase": "TEST_RUNNING",
+                "state": "COMPLETED",
+                "started_at": "2026-12-30T04:08:44.009393Z",
+                "finished_at": "2026-12-30T04:08:51.743985Z",
+                "elapsed_seconds": 7.734592
+              },
+              {
+                "phase": "CHECKING_OUTPUT",
+                "state": "COMPLETED",
+                "started_at": "2026-12-30T04:08:51.743985Z",
+                "finished_at": "2026-12-30T04:08:51.969973Z",
+                "elapsed_seconds": 0.225988
+              }
+            ],
+            "waiting": null,
+            "failure": null
+          }
+        }
+      ]
+    },
+    {
+      "step": "从原消息打开当前版本",
+      "data": "地物识别验收 · 版本状态\n\n模型通过验证后，需手动设为当前版本，新任务才能使用。\n\n当前没有可用版本，暂时不能用此模型新建任务。\n\n版本\n\t\n验证状态\n\t\n使用状态\n\t\n版本操作\n\t\n进度查看\n1.0.0\n\t\n验证通过\n\t\n尚未启用\n\t\n设为当前版本\n停用版本\n\t\n正在查看\n版本 1.0.0\n上传模型包\n\n已受理\n\n准备运行环境\n\n耗时 不足 1 秒\n\n试运行模型\n\n耗时 7 秒\n\n检查输出结果\n\n耗时 不足 1 秒\n\n已用测试影像通过运行验证。识别精度需另行评估。\n\n此版本尚未启用。需要用于新任务时，可点“设为当前版本”。\n\n刷新状态\n关闭"
+    },
+    {
+      "step": "甲、乙、丙未读数",
+      "data": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "step": "服务器已受理，此处丢弃响应",
+      "data": {
+        "submission_id": "ebf033ca-f19a-4f5c-8d31-159d0d775090",
+        "model_id": 1,
+        "version_id": 2,
+        "version": "2.0.0",
+        "status": "UPLOADING"
+      }
+    },
+    {
+      "step": "success-v2 受理",
+      "data": {
+        "submission_id": "ebf033ca-f19a-4f5c-8d31-159d0d775090",
+        "model_id": 1,
+        "version_id": 2,
+        "version": "2.0.0",
+        "status": "UPLOADING"
+      }
+    },
+    {
+      "step": "success-v2 重放",
+      "data": {
+        "submission_id": "ebf033ca-f19a-4f5c-8d31-159d0d775090",
+        "model_id": 1,
+        "version_id": 2,
+        "version": "2.0.0",
+        "status": "UPLOADING"
+      }
+    },
+    {
+      "step": "传满等待确认",
+      "data": "上传新模型\n名称\n描述\n标签\n模型包\n打包说明\n\n请选择最外层包含 manifest.yml 和 environment.yml 的 ZIP。模型类型和版本号以 manifest.yml 为准。\n\n100%\n\npaired-v1.zip · 已传 2.62 KB / 2.62 KB\n\n文件已传完，正在等待服务器确认。请保留此页面。\n\n取消\n开始上传"
+    },
+    {
+      "step": "paired-v1 受理",
+      "data": {
+        "submission_id": "cfe99ca4-b2d2-4c5a-a230-e5c97fb3d482",
+        "model_id": 2,
+        "version_id": 3,
+        "version": "1.0.0",
+        "status": "UPLOADING"
+      }
+    },
+    {
+      "step": "实际显卡排队",
+      "data": "上传新模型\n二值变化验收\n已收到版本 1.0.0\n上传模型包\n\n已受理 · 传输耗时 不足 1 秒\n\n准备运行环境\n\n耗时 不足 1 秒\n\n3\n正在等待显卡资源\n\n符合要求的 GPU 正被其他任务占用。资源空闲后会自动继续。\n\n已用 不足 1 秒\n\n4\n检查输出结果\n\n待处理\n\n可以关闭窗口。稍后在「版本状态」查看进度，验证结果将通过铃铛通知。\n\n查看版本状态\n后台继续"
+    },
+    {
+      "step": "甲、乙、丙未读数",
+      "data": [
+        2,
+        1,
+        0
+      ]
+    },
+    {
+      "step": "对账",
+      "data": [
+        {
+          "version_id": 1,
+          "version": "1.0.0",
+          "final_version_status": "AVAILABLE",
+          "input_count": "1",
+          "operation_id": "b70c0a16-af76-4366-a35d-95d2503f9e53",
+          "initiator_id": 1,
+          "attempt_id": 1,
+          "attempt_status": "FAILED",
+          "failure_code": "ASSET_MISSING",
+          "output_shape": null,
+          "message_id": 1,
+          "recipient_id": 1,
+          "outcome": "failed"
+        },
+        {
+          "version_id": 1,
+          "version": "1.0.0",
+          "final_version_status": "AVAILABLE",
+          "input_count": "1",
+          "operation_id": "223e1475-1f8b-453b-b70b-f28ecd3d3c4b",
+          "initiator_id": 3,
+          "attempt_id": 2,
+          "attempt_status": "AVAILABLE",
+          "failure_code": null,
+          "output_shape": [
+            7,
+            9
+          ],
+          "message_id": 2,
+          "recipient_id": 3,
+          "outcome": "success"
+        },
+        {
+          "version_id": 2,
+          "version": "2.0.0",
+          "final_version_status": "AVAILABLE",
+          "input_count": "1",
+          "operation_id": "53c63f05-fba3-498c-bcba-552ec06d2af6",
+          "initiator_id": 1,
+          "attempt_id": 3,
+          "attempt_status": "AVAILABLE",
+          "failure_code": null,
+          "output_shape": [
+            7,
+            9
+          ],
+          "message_id": 3,
+          "recipient_id": 1,
+          "outcome": "success"
+        },
+        {
+          "version_id": 3,
+          "version": "1.0.0",
+          "final_version_status": "AVAILABLE",
+          "input_count": "2",
+          "operation_id": "40122fb3-895e-4c58-88b6-6c9ecb048039",
+          "initiator_id": 1,
+          "attempt_id": 4,
+          "attempt_status": "AVAILABLE",
+          "failure_code": null,
+          "output_shape": [
+            7,
+            9
+          ],
+          "message_id": 4,
+          "recipient_id": 1,
+          "outcome": "success"
+        }
+      ]
+    },
+    {
+      "step": "注销前的共享模型",
+      "data": {
+        "submission_id": "336fa5ff-6751-446d-939b-1ce7de677ce1",
+        "model_id": 3,
+        "version_id": 4,
+        "version": "3.0.0",
+        "status": "UPLOADING"
+      }
+    },
+    {
+      "step": "后续排队模型",
+      "data": {
+        "submission_id": "14086b52-9b9a-4e3f-a114-70f2ec2168f3",
+        "model_id": 4,
+        "version_id": 5,
+        "version": "3.0.0",
+        "status": "UPLOADING"
+      }
+    },
+    {
+      "step": "注销后两项结果",
+      "data": [
+        {
+          "version_id": 4,
+          "version": "3.0.0",
+          "final_version_status": "AVAILABLE",
+          "input_count": "1",
+          "operation_id": "f2046fac-1e73-4120-9fc6-b4f5c11b5ec2",
+          "initiator_id": null,
+          "attempt_id": 5,
+          "attempt_status": "AVAILABLE",
+          "failure_code": null,
+          "output_shape": [
+            7,
+            9
+          ],
+          "message_id": null,
+          "recipient_id": null,
+          "outcome": null
+        },
+        {
+          "version_id": 5,
+          "version": "3.0.0",
+          "final_version_status": "AVAILABLE",
+          "input_count": "1",
+          "operation_id": "5123c871-4f6b-4cfd-9cf7-5c2242394865",
+          "initiator_id": 3,
+          "attempt_id": 6,
+          "attempt_status": "AVAILABLE",
+          "failure_code": null,
+          "output_shape": [
+            7,
+            9
+          ],
+          "message_id": 5,
+          "recipient_id": 3,
+          "outcome": "success"
+        }
+      ]
+    },
+    {
+      "step": "删除后查询原编号",
+      "data": 410
+    }
+  ],
+  "errors": [],
+  "browser": "159.0.8154.113",
+  "passed": true,
+  "cleaned": true
+}

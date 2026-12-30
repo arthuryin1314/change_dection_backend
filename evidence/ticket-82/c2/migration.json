@@ -1,0 +1,12 @@
+[
+  "progress field present, no invented timestamps on old attempts",
+  [
+    "upgraded from fbb12b40; re-applied; production pointer and immutable version identity preserved",
+    [
+      "model_upload_submissions"
+    ]
+  ],
+  "rollback and reapply; old attempt, statuses, production pointer preserved",
+  "035 refused to discard a reserved submission on rollback",
+  "isolated database removed"
+]
