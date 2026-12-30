@@ -12,11 +12,12 @@ from crud.model.catalog import get_model_and_version, get_version
 from crud.personal_tasks.attempts import get_current_attempt, list_owned_task_attempts
 from models.binary_change_results import BinaryChangeRequest, BinaryChangeResult
 from models.inference_jobs import InferenceJob
+from models.system_models import SystemModel, SystemModelVersion
 from services.binary_change.errors import BinaryTaskError
 from services.binary_change.receipts import request_result
 from services.inference.errors import inference_failure_message
 from services.inference.progress import get_wait_reason
-from services.model.availability import assess_version, inspect_version
+from services.model.availability import VersionDecision, assess_version, inspect_version
 from services.model.storage import get_model_asset_store
 
 
@@ -75,14 +76,20 @@ async def serialize_task_progress(
     return data
 
 
+async def binary_model_versions(
+    db: AsyncSession, saved_model: dict, *, verify_assets: bool,
+) -> tuple[SystemModel | None, SystemModelVersion | None, VersionDecision]:
+    model, current = await get_model_and_version(db, saved_model["id"])
+    version_id = saved_model["version_id"]
+    original = current if current is not None and current.id == version_id else await get_version(db, version_id)
+    decision = (await inspect_version(model, original, "change-detection", get_model_asset_store(), exact=True)
+                if verify_assets else assess_version(model, original, "change-detection", exact=True))
+    return model, current, decision
+
+
 async def binary_task_options(db: AsyncSession, row: BinaryChangeResult, job: InferenceJob) -> dict:
-    model, current = await get_model_and_version(db, row.model["id"])
-    exact = current if current is not None and current.id == row.model["version_id"] else await get_version(
-        db, row.model["version_id"],
-    )
     eligible = job.has_failed and row.succeeded_at is None
-    options = (await inspect_version(model, exact, "change-detection", get_model_asset_store(), exact=True)
-               if eligible else assess_version(model, exact, "change-detection", exact=True))
+    model, current, options = await binary_model_versions(db, row.model, verify_assets=eligible)
     rejection = options.rejection_for("retry_original")
     input_reason = None
     retry_reason = None
@@ -100,7 +107,8 @@ async def binary_task_options(db: AsyncSession, row: BinaryChangeResult, job: In
             retry_reason = rejection.message
     current_model = None
     if model is not None and current is not None:
-        current_options = assess_version(model, current, "change-detection")
+        current_options = (options if current.id == row.model["version_id"] else
+                           assess_version(model, current, "change-detection"))
         if "new_task" in current_options.allowed_actions:
             assert current.manifest is not None
             current_model = {"id": model.id, "name": model.model_name, "version_id": current.id,

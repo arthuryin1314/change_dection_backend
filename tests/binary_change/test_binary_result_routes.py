@@ -238,6 +238,7 @@ def test_saved_binary_result_remains_available_during_later_execution(binary_res
     assert saved["status"] == "SUCCEEDED"
     assert saved["finished_at"] == row.succeeded_at.isoformat()
     assert saved["failure"] is None
+    assert saved["original_version_status"] == "MISSING"
     assert saved["changed_pixels"] == 2
     assert saved["change_ratio"] == 0.4
     assert saved["raster_status"] == "available"

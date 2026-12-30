@@ -18,7 +18,7 @@ from services.binary_change.artifacts import (
 )
 from services.binary_change.errors import BinaryTaskError
 from services.binary_change.report import BinaryReportSourceError, build_binary_change_report
-from services.binary_change.tasks import get_task, serialize_history_task
+from services.binary_change.tasks import binary_model_versions, get_task, serialize_history_task
 from services.binary_change.vector_export import export_binary_change_vector
 from services.resource.heavy_tasks import heavy_tasks
 from utils.gis.raster_vector_export import VectorFormat
@@ -82,8 +82,10 @@ async def get_summary(db: AsyncSession, user_id: int, task_id: str) -> dict:
     public_metadata = None
     if artifact is not None and BinaryArtifactMetadata.__required_keys__ <= artifact.keys():
         public_metadata = {key: value for key, value in artifact.items() if key not in ("sha256", "changed_pixels", "areas")}
+    _, _, original_version = await binary_model_versions(db, row.model, verify_assets=True)
     return {
         **serialize_history_task(row, job),
+        "original_version_status": original_version.status,
         "raster_status": inspection.status,
         "raster_message": _RASTER_MESSAGES.get(inspection.status),
         "artifact": public_metadata,

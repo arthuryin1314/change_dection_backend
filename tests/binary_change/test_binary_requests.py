@@ -277,3 +277,37 @@ def test_old_shared_failure_stays_failed_when_another_task_succeeds(inference_en
     history_id = f'binary:{independent_success["task_id"]}'
     assert _confirm_deletion(env, _deletion_preview(env, history_id))["deleted_ids"] == [history_id]
     assert env.client.get(earlier_lookup).status_code == 200
+
+
+def test_saved_raster_stays_downloadable_when_its_model_is_offline_or_damaged(inference_env):
+    env = inference_env
+    model = register_binary(env)
+    task_id = submit(env, {**pair(env), "model_id": model["model_id"]})["task_id"]
+    assert asyncio.run(consumer(env, BinaryContainers()).run_once())
+    raster_url = f"{TASKS}/{task_id}/result/raster"
+    saved = env.client.get(raster_url)
+    assert saved.status_code == 200, saved.text
+
+    model_url = f'/api/models/{model["model_id"]}/versions/{model["version_id"]}'
+    offline = env.client.post(f"{model_url}/offline")
+    assert offline.status_code == 200, offline.text
+    assert result(env, task_id)["original_version_status"] == "OFFLINE"
+    offline_raster = env.client.get(raster_url)
+    assert offline_raster.status_code == 200
+    assert offline_raster.content == saved.content
+
+    revived = env.client.post(f"{model_url}/restore")
+    assert revived.status_code == 200, revived.text
+    assert result(env, task_id)["original_version_status"] == "CURRENT"
+    with env.connection.cursor() as cursor:
+        cursor.execute("SELECT storage_key, asset_index FROM system_model_versions WHERE id=%s", (model["version_id"],))
+        key, assets = cursor.fetchone()
+    weight = env.store.asset_path(key, next(asset["sha256"] for asset in assets if asset["kind"] == "weight"))
+    weight.write_bytes(b"wrong")
+
+    damaged_model = result(env, task_id)
+    assert damaged_model["original_version_status"] == "UNAVAILABLE"
+    assert damaged_model["raster_status"] == "available"
+    damaged_raster = env.client.get(raster_url)
+    assert damaged_raster.status_code == 200
+    assert damaged_raster.content == saved.content
