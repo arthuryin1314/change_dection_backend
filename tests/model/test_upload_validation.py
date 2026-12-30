@@ -5,6 +5,7 @@ from zipfile import ZipFile
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.db_config import get_db
 from router.model.routes import router
@@ -22,7 +23,12 @@ def client():
     app.include_router(router)
     register_exception_handlers(app)
     app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=1, is_admin=True)
-    app.dependency_overrides[get_db] = lambda: None
+
+    async def database():
+        async with AsyncSession() as session:
+            yield session
+
+    app.dependency_overrides[get_db] = database
     return TestClient(app)
 
 
