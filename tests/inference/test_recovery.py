@@ -7,6 +7,7 @@ from threading import Event
 from uuid import uuid4
 
 import pytest
+import rasterio
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -77,6 +78,69 @@ def test_recovery_keeps_original_container_and_gpu_until_it_can_confirm_the_outc
 
 class WorkerStopped(BaseException):
     """Simulate a process exit at an external boundary, before cleanup can run."""
+
+
+def test_binary_recovery_keeps_published_history_during_a_later_execution(inference_env, monkeypatch):
+    env = inference_env
+    model = register(env, paired=True)
+    result_id = submit_binary(env, {**pair(env), "model_id": model["model_id"]})["task_id"]
+
+    class Docker(ControlledDocker):
+        starts = 0
+
+        def __call__(self, arguments, **kwargs):
+            completed = super().__call__(arguments, **kwargs)
+            if arguments[1] == "start":
+                self.starts += 1
+                if self.starts == 2:
+                    # A different valid output must leave the saved labels and statistics intact.
+                    with rasterio.open(self.containers[arguments[2]]["/output"] / "mask.tif", "r+") as raster:
+                        pixels = raster.read(1)
+                        pixels[pixels == 1] = 0
+                        raster.write(pixels, 1)
+                    raise WorkerStopped
+            return completed
+
+    docker = Docker("success")
+    monkeypatch.setattr(docker_runtime, "_command", docker)
+    config = WorkerConfig.model_validate(gpu_config())
+    original = worker(env, DockerRuntime(config))
+    assert asyncio.run(original.run_once())
+
+    progress_url = f"{TASKS}/{result_id}"
+    result_url = f"{progress_url}/result"
+    history_url = "/api/change-results/history/unified?mode=binary"
+    initial_history = env.client.get(history_url).json()["data"]["items"]
+    assert [(item["result_id"], bool(item["completed_at"])) for item in initial_history] == [(result_id, True)]
+    initial = env.client.get(result_url).json()["data"]
+    raster = env.client.get(initial["raster_url"]).content
+    (message,) = env.client.get("/api/notifications").json()["data"]["items"]
+    assert message["outcome"] == "success"
+
+    # A later internal execution keeps the published result; it has no new user operation.
+    with env.connection.cursor() as cursor:
+        cursor.execute("UPDATE inference_jobs SET status='QUEUED', started_at=NULL, finished_at=NULL "
+                       "WHERE binary_result_id=%s", (result_id,))
+    with pytest.raises(WorkerStopped):
+        asyncio.run(original.run_once())
+
+    def assert_preserved():
+        assert env.client.get(history_url).json()["data"]["items"] == initial_history
+        saved = env.client.get(result_url).json()["data"]
+        for field in ("changed_pixels", "changed_area_m2", "valid_area_m2", "change_ratio", "raster_url", "preview_url"):
+            assert saved[field] == initial[field]
+        assert env.client.get(saved["raster_url"]).content == raster
+        assert env.client.get("/api/notifications").json()["data"]["items"] == [message]
+
+    assert env.client.get(progress_url).json()["data"]["status"] == "RUNNING"
+    assert_preserved()
+    restarted = worker(env, DockerRuntime(config))
+    asyncio.run(restarted.recover())
+    finished = env.client.get(progress_url).json()["data"]
+    assert (finished["status"], bool(finished["finished_at"])) == ("SUCCEEDED", True)
+    assert docker.starts == 2
+    assert not docker.containers
+    assert_preserved()
 
 
 @pytest.mark.parametrize("binary", [False, True], ids=["classification", "binary"])
