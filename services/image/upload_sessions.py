@@ -17,7 +17,7 @@ from crud.image import records as crud_images
 from crud.image.upload_receipts import get_receipt_for_storage
 from crud.resource.cleanup import try_asset_record_lock
 from models.images import Image
-from schemas.image.upload_id import UploadId, disk_upload_id, parse_upload_id
+from schemas.image.upload_id import UploadId, disk_upload_id
 from services.image import storage
 from services.image.errors import (
     UPLOAD_NOT_FOUND_MESSAGE,
