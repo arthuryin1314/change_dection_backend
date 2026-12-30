@@ -25,6 +25,7 @@ def test_identification_cleanup_resumes_after_file_occupancy(monkeypatch, tmp_pa
     monkeypatch.setattr(cleanup, "OPERATION_DIR", tmp_path / "operations")
     monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", tmp_path / "uploads")
     monkeypatch.setattr(deletion, "invalidate_results", AsyncMock(return_value=[]))
+    monkeypatch.setattr(deletion, "cancelled_task_results", AsyncMock(return_value=set()))
     unlink = Path.unlink
 
     def remove_while_open(path, *args, **kwargs):
