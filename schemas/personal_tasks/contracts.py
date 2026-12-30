@@ -30,6 +30,8 @@ class TaskTarget(BaseModel):
     after_sha256: str | None = None
     model_name: str | None = None
     model_version: str | None = None
+    threshold: float | None = None
+    history_succeeded: bool | None = None
     model: ComparisonModelVersion | None = None
     current_model: ComparisonModelVersion | None = None
     before_image_content_version: str | None = None

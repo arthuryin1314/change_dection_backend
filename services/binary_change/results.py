@@ -52,7 +52,7 @@ async def _get_completed_task(
     db: AsyncSession, user_id: int, task_id: str,
 ) -> tuple[BinaryChangeResult, InferenceJob]:
     row, job = await get_task(db, user_id, task_id)
-    if job.status != "SUCCEEDED":
+    if row.succeeded_at is None:
         raise BinaryTaskError(404, "暂无可查看的变化检测成果，请查看任务进度", status=job.status,
                               error_code="RESULT_NOT_READY", actions=["check_status"])
     return row, job

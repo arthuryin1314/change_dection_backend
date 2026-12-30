@@ -96,6 +96,7 @@ def _current_tasks(user_id: int, task_id: int | None):
         .outerjoin(job, or_(_owned_classification_job(identification, job), job.binary_result_id == binary.id))
         .where(
             task.user_id == user_id, or_(change.id.is_(None), change.phase != "MERGED"),
+            or_(task.kind != "binary_change", binary.id.is_not(None)),
             or_(attempt.status != "SUCCEEDED", identification.id.is_not(None), binary.id.is_not(None), change.id.is_not(None)),
         )
     )
@@ -203,7 +204,7 @@ async def snapshots(
                       identification.source_snapshot, identification.image_content_sha256, identification.inference_parameters,
                       identification.failure_detail, identification.heartbeat_at,
                       identification.completed_at),
-            load_only(binary.inputs, binary.model),
+            load_only(binary.user_id, binary.inputs, binary.model, binary.succeeded_at),
             load_only(change.request_id, change.status, change.before_image_id, change.after_image_id,
                       change.submitted_inputs, change.before_result_id, change.after_result_id,
                       change.before_identity_sha256, change.after_identity_sha256, change.phase, change.heartbeat_at,

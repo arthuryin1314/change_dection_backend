@@ -118,10 +118,10 @@ async def delete_task(db: AsyncSession, task: PersonalTask) -> None:
     await db.delete(task)
 
 
-async def identification_results_with_other_task(
-    db: AsyncSession, user_id: int, result_ids: set[str], *, except_task_id: int,
+async def results_with_other_task(
+    db: AsyncSession, user_id: int, kind: TaskKind, result_ids: set[str], *, except_task_id: int,
 ) -> set[str]:
     return set(await db.scalars(select(PersonalTaskAttempt.business_id).join(PersonalTask).where(
-        PersonalTask.user_id == user_id, PersonalTask.kind == "identification", PersonalTask.id != except_task_id,
+        PersonalTask.user_id == user_id, PersonalTask.kind == kind, PersonalTask.id != except_task_id,
         PersonalTaskAttempt.business_id.in_(result_ids),
     )))

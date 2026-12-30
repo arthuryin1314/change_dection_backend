@@ -1,4 +1,5 @@
 import asyncio
+from datetime import datetime, timezone
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
@@ -17,7 +18,10 @@ from rasterio.transform import from_origin
 
 from config.db_config import get_db
 from crud.binary_change import tasks as task_crud
+from models.binary_change_results import BinaryChangeResult
+from models.inference_jobs import InferenceJob
 from router.binary_change.routes import router
+from services.binary_change import tasks as task_service
 from services.resource.heavy_tasks import heavy_tasks
 from utils.security.get_user_by_token import get_current_user
 from utils.web.exception_handler import register_exception_handlers
@@ -48,18 +52,23 @@ def binary_result(tmp_path, monkeypatch):
     # Two changed cells, three unchanged, and one excluded NoData cell.
     with rasterio.open(raster, "w", count=1, nodata=255, **profile) as dataset:
         dataset.write(np.array([[1, 255, 0], [0, 1, 0]], dtype="uint8"), 1)
-    row = SimpleNamespace(
-        id=TASK_ID, inputs=sources, model={"id": 8, "name": "sample", "version_id": 9, "version": "1.0.0", "threshold": 0.5},
+    row = BinaryChangeResult(
+        id=TASK_ID, user_id=7, inputs=sources,
+        model={"id": 8, "name": "sample", "version_id": 9, "version": "1.0.0", "threshold": 0.5},
+        succeeded_at=datetime(2026, 7, 1, tzinfo=timezone.utc),
         # Legacy artifact metadata did not record changed_pixels.
         artifact={
             "width": 3, "height": 2, "crs": "EPSG:6933", "transform": list(transform)[:6],
             "nodata": 255, "valid_pixels": 5, "sha256": sha256(raster.read_bytes()).hexdigest(),
         },
     )
-    job = SimpleNamespace(status="SUCCEEDED", failure=None, cleanup_pending=False, started_at=None, finished_at=None)
+    job = InferenceJob(status="SUCCEEDED")
     monkeypatch.setattr(task_crud, "get_for_owner", AsyncMock(
         side_effect=lambda db, user_id, task_id: (row, job) if (user_id, task_id) == (7, TASK_ID) else None,
     ))
+    monkeypatch.setattr(task_crud, "task_for_result", AsyncMock(return_value=None))
+    monkeypatch.setattr(task_service, "get_model_and_version", AsyncMock(return_value=(None, None)))
+    monkeypatch.setattr(task_service, "get_version", AsyncMock(return_value=None))
     app = FastAPI()
     app.include_router(router)
     register_exception_handlers(app)
@@ -213,6 +222,25 @@ def test_binary_history_returns_completed_task_and_unknown_stats_when_raster_is_
         assert response.json()["data"]["error_code"] == "ARTIFACT_UNAVAILABLE"
         assert response.json()["data"]["raster_status"] == raster_status
         assert response.json()["message"] == saved["raster_message"]
+
+
+@pytest.mark.parametrize("execution_status", ["QUEUED", "RUNNING", "FAILED"])
+def test_saved_binary_result_remains_available_during_later_execution(binary_result, execution_status):
+    client, row, job, raster = binary_result
+    row.artifact["areas"] = {
+        "changed_pixels": 2, "changed_area_m2": 20_000, "valid_area_m2": 50_000, "change_ratio": 0.4,
+    }
+    job.status = execution_status
+
+    detail = client.get(RESULT_URL)
+    assert detail.status_code == 200, detail.text
+    saved = detail.json()["data"]
+    assert saved["status"] == execution_status
+    assert saved["changed_pixels"] == 2
+    assert saved["change_ratio"] == 0.4
+    assert saved["raster_status"] == "available"
+    assert client.get(f"{RESULT_URL}/preview").headers["content-type"] == "image/png"
+    assert client.get(f"{RESULT_URL}/raster").content == raster.read_bytes()
 
 
 def test_binary_current_and_history_result_endpoints_check_owner_before_files(binary_result):

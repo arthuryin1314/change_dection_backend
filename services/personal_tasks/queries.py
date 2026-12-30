@@ -5,6 +5,8 @@ from typing import cast
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from crud.binary_change.requests import request_for_attempt as binary_request_for_attempt
+from crud.binary_change.tasks import latest_success_for_task
 from crud.change.results import STALE_AFTER
 from crud.inference.jobs import ClassificationProgress
 from crud.identification.requests import request_for_attempt
@@ -23,6 +25,7 @@ from schemas.personal_tasks.contracts import (
     AttemptStatus, TaskAttempt, TaskDetail, TaskItem, TaskKind, TaskList, TaskPeriodProgress, TaskPeriods, TaskStatusFilter,
     TaskTarget,
 )
+from services.binary_change.tasks import binary_task_options
 from services.change.inputs import comparison_input_unavailable
 from services.change.recovery import is_checking
 from services.identification.retry_options import CLEANUP_PENDING, failed_identification_options
@@ -98,11 +101,17 @@ def _target(snapshot: TaskSnapshot) -> TaskTarget | None:
             **selection,
         )
     if binary is not None and snapshot.job is not None:
+        model_status = assess_version(snapshot.model, snapshot.version, "change-detection", exact=True).status
         return TaskTarget(
-            kind="binary_change", id=binary.id, before_image_id=binary.inputs[0]["id"],
+            kind="binary_change", id=binary.id, result_id=binary.id if binary.succeeded_at is not None else None,
+            before_image_id=binary.inputs[0]["id"],
             after_image_id=binary.inputs[1]["id"], model_id=binary.model["id"],
             before_sha256=binary.inputs[0].get("sha256"), after_sha256=binary.inputs[1].get("sha256"),
             model_name=binary.model.get("name"), model_version=binary.model.get("version"),
+            before_image_content_version=binary.inputs[0].get("content_version"),
+            after_image_content_version=binary.inputs[1].get("content_version"),
+            threshold=binary.model.get("threshold"), history_succeeded=binary.succeeded_at is not None,
+            model=ComparisonModelVersion.model_validate(public_model_snapshot(binary.model, model_status)),
         )
     if change is not None:
         model = change.submitted_inputs.get("model", {})
@@ -292,6 +301,16 @@ async def get_detail(db: AsyncSession, user_id: int, task_id: int) -> TaskDetail
             number=attempt["number"], status=status, started_at=attempt["started_at"], finished_at=finished_at,
             failure_reason=item.failure_reason if current else _failure_reason(item.kind, attempt["failure"], status),
         ))
+    if snapshot.binary is not None and item.target is not None:
+        if len(attempts) > 1 and item.target.result_id is None:
+            item.target.result_id = await latest_success_for_task(db, user_id, task_id)
+            item.target.history_succeeded = item.target.result_id is not None
+        receipt = await binary_request_for_attempt(db, user_id, task_id, item.current_attempt_no)
+        if receipt is not None:
+            item.target.request_id = str(receipt.request_id)
+            selection = receipt.selection or {}
+            item.target.selected_model_version_id = selection.get("selected_version_id")
+            item.target.selected_model_version = selection.get("selected_version")
     if item.status == "FAILED" and snapshot.change is not None and item.target is not None:
         original, current, decision = await task_model_versions(db, snapshot.change.submitted_inputs.get("model", {}), "land-cover")
         item.target.model = ComparisonModelVersion.model_validate(original)
@@ -310,6 +329,15 @@ async def get_detail(db: AsyncSession, user_id: int, task_id: int) -> TaskDetail
         item.target.model = ComparisonModelVersion.model_validate(options["model"])
         current_model = options["current_model"]
         item.target.current_model = ComparisonModelVersion.model_validate(current_model) if current_model is not None else None
+        item.input_unavailable_reason = options["input_unavailable_reason"]
+        item.retry_unavailable_reason = options["retry_unavailable_reason"]
+    elif item.status == "FAILED" and snapshot.binary is not None and snapshot.job is not None and item.target is not None:
+        original = snapshot.binary.model
+        options = await binary_task_options(db, snapshot.binary, snapshot.job)
+        item.target.model = ComparisonModelVersion.model_validate(public_model_snapshot(original, options["original_version_status"]))
+        current = options["current_model"]
+        if current is not None:
+            item.target.current_model = ComparisonModelVersion.model_validate(current)
         item.input_unavailable_reason = options["input_unavailable_reason"]
         item.retry_unavailable_reason = options["retry_unavailable_reason"]
     elif item.status == "FAILED" and item.retry_unavailable_reason is None:

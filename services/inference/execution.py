@@ -354,8 +354,11 @@ class InferenceExecution:
     async def _publish(self, db, job, row, name, report):
         workspace = self.worker.work_root / name
         binary = job.binary_result_id is not None
+        artifact = None
         if binary:
-            artifact = await self.worker.publish_binary(workspace, row.id, report)
+            # The known history owns its published raster. Repair is a separate operation.
+            if row.succeeded_at is None:
+                artifact = await self.worker.publish_binary(workspace, row.id, report)
         else:
             options = {}
             if job.classification_repair is not None:
@@ -368,8 +371,10 @@ class InferenceExecution:
             raise RuntimeFailure("OWNERSHIP_LOST", "推理任务所有权已失效")
         # The transaction may have been restarted to take the account lock.
         if binary:
-            row = await binary_tasks.get_inference_result(db, job.binary_result_id)
-            binary_tasks.save_inference_artifact(row, artifact)
+            if artifact is not None:
+                row = await binary_tasks.get_inference_result(db, job.binary_result_id)
+                binary_tasks.save_inference_artifact(row, artifact)
+                row.succeeded_at = datetime.now(timezone.utc)
         else:
             row = await classification_results.get_inference_result(db, job.result_id)
             classification_results.save_inference_output(row, stored, metadata, report, areas, detail)

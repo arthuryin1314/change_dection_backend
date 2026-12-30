@@ -1,6 +1,6 @@
 from collections.abc import Sequence
 
-from sqlalchemy import String, and_, case, cast, delete, func, select, true, union_all
+from sqlalchemy import String, and_, case, cast, delete, func, literal, select, true, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, load_only
 
@@ -182,6 +182,13 @@ async def list_model_version_references(db: AsyncSession, version_ids: list[int]
     ).outerjoin(BinaryChangeResult, BinaryChangeResult.id == InferenceJob.binary_result_id).where(
         InferenceJob.version_id.in_(version_ids),
     )
+    # A later execution can release its version while history still points to the saved version.
+    binary_version = BinaryChangeResult.model["version_id"].as_string()
+    binary_histories = select(
+        SystemModelVersion.id, BinaryChangeResult.user_id, literal("binary_change_history"), cast(literal(None), String),
+    ).select_from(BinaryChangeResult).join(SystemModelVersion, cast(SystemModelVersion.id, String) == binary_version).join(
+        InferenceJob, InferenceJob.binary_result_id == BinaryChangeResult.id,
+    ).where(BinaryChangeResult.succeeded_at.is_not(None), ~successful_job, SystemModelVersion.id.in_(version_ids))
     # A comparison can remain active after its failed inference jobs release their FKs.
     # Its submitted version still needs protection until the orchestration ends.
     comparison_version = ChangeResult.submitted_inputs["model"]["version_id"].as_string()
@@ -193,7 +200,7 @@ async def list_model_version_references(db: AsyncSession, version_ids: list[int]
     ).select_from(ChangeResult).join(SystemModelVersion, cast(SystemModelVersion.id, String) == comparison_version).where(
         ChangeResult.status.in_(("PROCESSING", "SUCCEEDED")), SystemModelVersion.id.in_(version_ids),
     )
-    records = union_all(jobs, comparisons).subquery()
+    records = union_all(jobs, comparisons, binary_histories).subquery()
     scope = case(
         (User.id == viewer_id, "self"),
         (User.is_admin, "other_admins"),

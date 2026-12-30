@@ -8,6 +8,7 @@ from typing import Literal, cast
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.accounts.users import get_user_by_id
+from crud.binary_change.requests import mark_deleted as retire_binary_requests
 from crud.binary_change import tasks as binary_tasks
 from crud.change import results as comparisons
 from crud.history.deletion import delete_results, keep_shared_identification_jobs
@@ -58,8 +59,8 @@ async def _protected_classification_ids(db: AsyncSession, plan: RemovalPlan, res
     comparison_sources = await comparisons.list_classification_sources_in_use(
         db, task.user_id, result_ids, excluding=plan.comparison_ids,
     )
-    personal_sources = await task_crud.identification_results_with_other_task(
-        db, task.user_id, result_ids, except_task_id=task.id,
+    personal_sources = await task_crud.results_with_other_task(
+        db, task.user_id, "identification", result_ids, except_task_id=task.id,
     )
     return comparison_sources | personal_sources
 
@@ -68,16 +69,25 @@ async def _binary_plan(
     db: AsyncSession, plan: RemovalPlan, current: PersonalTaskAttempt, business_ids: set[str], *, lock: bool,
 ) -> set[int]:
     image_ids: set[int] = set()
+    task = plan.task
     current_failed = current.status in ("FAILED", "TIMEOUT")
+    shared_ids = await task_crud.results_with_other_task(
+        db, task.user_id, "binary_change", business_ids, except_task_id=task.id,
+    )
     for business_id in sorted(business_ids):
-        owned = await binary_tasks.get_for_owner(db, plan.task.user_id, business_id, lock=lock)
+        owned = await binary_tasks.get_for_owner(db, task.user_id, business_id, lock=lock)
         if owned is None:
             continue
         result, job = owned
-        if not job.can_retry:
+        is_current = business_id == current.business_id
+        if is_current and result.succeeded_at is not None:
             raise _not_removable()
-        current_failed = current_failed or business_id == current.business_id
-        plan.binary_results.append(result)
+        if is_current:
+            current_failed = current_failed or job.can_retry
+        if result.succeeded_at is None and business_id not in shared_ids:
+            if not job.can_retry:
+                raise _not_removable()
+            plan.binary_results.append(result)
         image_ids.update(int(source["id"]) for source in result.inputs)
     if not current_failed:
         raise _not_removable()
@@ -207,6 +217,9 @@ async def confirm_removal(db: AsyncSession, user_id: int, task_id: int, token: s
         await comparisons.delete_failed_attempts(db, user_id, plan.comparison_ids)
     if plan.identification_results:
         await keep_shared_identification_jobs(db, user_id, [record.id for record in plan.identification_results])
+    if plan.task.kind == "binary_change":
+        await retire_binary_requests(db, user_id, result_ids=[record.id for record in plan.binary_results],
+                                     task_ids=(plan.task.id,))
     await retire_identification_requests(
         db, user_id, result_ids=[record.id for record in plan.identification_results],
         task_ids=(plan.task.id,) if plan.task.kind == "identification" else (),

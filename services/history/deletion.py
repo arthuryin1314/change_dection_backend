@@ -7,6 +7,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.accounts.users import get_user_by_id
+from crud.binary_change.requests import mark_deleted as retire_binary_requests
 from crud.change import results as comparison_crud
 from crud.identification.requests import mark_deleted as retire_identification_requests
 from crud.identification.results import lock_classification_staging
@@ -82,11 +83,9 @@ async def confirm_history_deletion(
     db: AsyncSession, user_id: int, history: HistoryDeletionKind, token: str,
 ):
     result_ids = verify_history_deletion_token(token, user_id, history)
+    await get_user_by_id(db, user_id, lock=True)
     if history == "identification":
-        await get_user_by_id(db, user_id, lock=True)
         await lock_classification_staging(db, user_id)
-    elif any(isinstance(result_id, int) for result_id in result_ids):
-        await get_user_by_id(db, user_id, lock=True)
     candidates, skipped = await _select_candidates(db, user_id, history, result_ids, lock=True)
     if not candidates:
         return {"deleted_ids": [], "skipped": skipped}
@@ -97,7 +96,7 @@ async def confirm_history_deletion(
     identification_tasks = set()
     failed_identifications: list[ClassificationResult] = []
     if identification_rows:
-        identification_tasks = await history_crud.identification_tasks_ending_at(db, user_id, [row.id for row in identification_rows])
+        identification_tasks = await history_crud.tasks_ending_at(db, user_id, "identification", [row.id for row in identification_rows])
     if identification_tasks:
         previous = await history_crud.exclusive_failed_identification_results(db, user_id, identification_tasks)
         if previous:
@@ -106,11 +105,15 @@ async def confirm_history_deletion(
             )
             failed_identifications = [row for row in previous if row.id not in protected]
     identification = [(row.id, row.classes_path, row.valid_mask_path) for row in (*identification_rows, *failed_identifications)]
+    binary_ids = [row.id for _, row in candidates if isinstance(row, BinaryChangeResult)]
+    binary_tasks = await history_crud.tasks_ending_at(db, user_id, "binary_change", binary_ids) if binary_ids else set()
+    failed_binary = await history_crud.exclusive_failed_binary_results(db, user_id, binary_tasks) if binary_tasks else ()
+    binary_ids.extend(row.id for row in failed_binary)
     operation_id = await cleanup.prepare_history_cleanup(
         db, user_id,
         identification_artifacts=identification,
         comparison_result_ids=(*comparison_ids, *failed_attempt_ids),
-        binary_result_ids=tuple(row.id for _, row in candidates if isinstance(row, BinaryChangeResult)),
+        binary_result_ids=tuple(binary_ids),
     )
     deleted_ids = [result_id for result_id, _ in candidates]
     try:
@@ -119,12 +122,16 @@ async def confirm_history_deletion(
             await history_crud.keep_shared_identification_jobs(db, user_id, identification_ids)
             await retire_identification_requests(db, user_id, result_ids=identification_ids, task_ids=identification_tasks)
         if identification_tasks:
-            await history_crud.delete_identification_tasks(db, user_id, identification_tasks)
+            await history_crud.delete_owned_tasks(db, user_id, "identification", identification_tasks)
+        if binary_ids:
+            await retire_binary_requests(db, user_id, result_ids=binary_ids, task_ids=binary_tasks)
+        if binary_tasks:
+            await history_crud.delete_owned_tasks(db, user_id, "binary_change", binary_tasks)
         if comparison_ids:
             await comparison_crud.mark_submissions_deleted(db, user_id, (*comparison_ids, *failed_attempt_ids))
         if failed_attempt_ids:
             await comparison_crud.delete_failed_attempts(db, user_id, failed_attempt_ids)
-        await history_crud.delete_results(db, (*(row for _, row in candidates), *failed_identifications))
+        await history_crud.delete_results(db, (*(row for _, row in candidates), *failed_identifications, *failed_binary))
     except Exception:
         await db.rollback()
         try:

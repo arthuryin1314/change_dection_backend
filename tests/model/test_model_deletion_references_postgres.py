@@ -67,6 +67,7 @@ def _binary_change(cursor, owner, version_id, status, *, cleaned=True):
         INSERT INTO inference_jobs (id, binary_result_id, version_id, image_path, status, finished_at)
         VALUES (%s, %s, %s, 'source.tif', %s, CASE WHEN %s THEN now() END)
     """, (uuid4().hex, result_id, version_id, status, cleaned))
+    return result_id
 
 
 def _account(scope, **records):
@@ -170,7 +171,9 @@ def test_model_delete_reports_version_reference_totals_without_account_identity(
         _identification(cursor, admin, v2, "FAILED", cleaned=False)
         _identification(cursor, admin, None, "FAILED")
         _binary_change(cursor, admin, binary["version_id"], "SUCCEEDED")
-        _binary_change(cursor, another_admin, binary["version_id"], "SUCCEEDED")
+        later_failed = _binary_change(cursor, another_admin, binary["version_id"], "SUCCEEDED")
+        cursor.execute("UPDATE binary_change_results SET succeeded_at=now() WHERE id=%s", (later_failed,))
+        cursor.execute("UPDATE inference_jobs SET status='FAILED', version_id=NULL WHERE binary_result_id=%s", (later_failed,))
         _binary_change(cursor, admin, None, "FAILED")
         _binary_change(cursor, viewer, binary["version_id"], "TIMEOUT", cleaned=False)
         cursor.execute("INSERT INTO model_build_attempts (version_id, stage, container_name, finished_at) VALUES "

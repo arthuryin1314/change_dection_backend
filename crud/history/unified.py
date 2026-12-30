@@ -3,7 +3,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.binary_change_results import BinaryChangeResult
 from models.change_results import ChangeResult
-from models.inference_jobs import InferenceJob
 from schemas.change.status import SUCCEEDED
 from schemas.history.contracts import HistoryMode
 
@@ -31,15 +30,15 @@ async def list_unified_history(
         literal("binary").label("mode"),
         cast(literal(None), BigInteger).label("classification_id"),
         BinaryChangeResult.id.label("binary_id"),
-        InferenceJob.finished_at.label("completed_at"),
+        BinaryChangeResult.succeeded_at.label("completed_at"),
         BinaryChangeResult.inputs[0].label("before"),
         BinaryChangeResult.inputs[1].label("after"),
         BinaryChangeResult.model["name"].as_string().label("model_name"),
         cast(literal(None), JSON).label("model"),
         # A saved artifact has a checksum. Result reads validate the file itself.
         BinaryChangeResult.artifact["sha256"].as_string().is_not(None).label("available"),
-    ).join(InferenceJob, InferenceJob.binary_result_id == BinaryChangeResult.id).where(
-        BinaryChangeResult.user_id == user_id, InferenceJob.status == SUCCEEDED,
+    ).where(
+        BinaryChangeResult.user_id == user_id, BinaryChangeResult.succeeded_at.is_not(None),
     )
     queries = {"classification": comparison, "binary": binary}
     results = (union_all(comparison, binary) if mode is None else queries[mode]).subquery()

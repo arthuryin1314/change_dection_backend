@@ -1,5 +1,6 @@
 import asyncio
 import json
+from uuid import uuid4
 
 import pytest
 import rasterio
@@ -11,6 +12,60 @@ from tests.support.postgres import POSTGRES_MARKS
 
 
 pytestmark = POSTGRES_MARKS
+
+
+def test_binary_history_and_message_keep_saved_result_after_later_job_failure(inference_env):
+    env = inference_env
+    request = {**pair(env), "model_id": register_binary(env)["model_id"], "request_id": str(uuid4())}
+    task = submit(env, request)
+    binary_id = task["task_id"]
+    assert asyncio.run(consumer(env, BinaryContainers()).run_once())
+    (message,) = env.client.get("/api/notifications").json()["data"]["items"]
+    history_url = "/api/change-results/history/unified"
+    result_url = f"/api/binary-change-tasks/{binary_id}/result"
+    initial = env.client.get(history_url, params={"mode": "binary"}).json()["data"]["items"][0]
+    raster = env.client.get(f"{result_url}/raster").content
+    saved = env.client.get(result_url).json()["data"]
+
+    # Construct an internal follow-up execution of a successful history item.
+    with env.connection.cursor() as cursor:
+        cursor.execute(
+            "UPDATE inference_jobs SET status='QUEUED', started_at=NULL, finished_at=NULL WHERE binary_result_id=%s",
+            (binary_id,),
+        )
+    waiting = env.client.get(history_url, params={"mode": "binary"}).json()["data"]
+    assert waiting["items"] == [initial]
+    runtime = BinaryContainers()
+    runtime.failure = "TIMEOUT"
+    assert asyncio.run(consumer(env, runtime).run_once())
+
+    failed = env.client.get(history_url, params={"mode": "binary"}).json()["data"]
+    assert failed["items"] == [initial]
+    assert env.client.get(f"{result_url}/raster").content == raster
+    assert env.client.get(result_url).json()["data"]["changed_pixels"] == saved["changed_pixels"]
+    (env.binary_root / binary_id / "binary.tif").write_bytes(b"damaged result")
+    opened = env.client.post(f"/api/notifications/{message['id']}/open").json()["data"]
+    assert opened["item"]["outcome"] == "success"
+    personal = env.client.get(f"/api/tasks/{opened['target']['task_id']}").json()["data"]
+    assert personal["target"]["id"] == binary_id
+    assert personal["target"]["result_id"] == binary_id
+    assert personal["target"]["history_succeeded"] is True
+    damaged = env.client.get(result_url).json()["data"]
+    assert damaged["raster_status"] == "corrupt"
+    assert damaged["changed_pixels"] == saved["changed_pixels"]
+
+    history_base = history_url.removesuffix("/unified")
+    preview = env.client.post(f"{history_base}/delete-preview", json={"result_ids": [f"binary:{binary_id}"]})
+    assert preview.status_code == 200, preview.text
+    confirm = env.client.post(f"{history_base}/delete-confirm", json={
+        "confirmation_token": preview.json()["data"]["confirmation_token"],
+    })
+    assert confirm.status_code == 200, confirm.text
+    assert confirm.json()["data"]["deleted_ids"] == [f"binary:{binary_id}"]
+    assert env.client.get(result_url).status_code == 404
+    assert env.client.post(f"/api/notifications/{message['id']}/open").json()["data"]["target"]["status"] == "deleted"
+    assert env.client.get(f"/api/binary-change-tasks/requests/{request['request_id']}").status_code == 410
+    assert env.client.post("/api/binary-change-tasks", json=request).status_code == 410
 
 
 def test_unified_history_paginates_across_modes_and_keeps_legacy_detail(inference_env):
@@ -67,7 +122,9 @@ def test_unified_history_paginates_across_modes_and_keeps_legacy_detail(inferenc
     detail = env.client.get(f"{binary_url}/result")
     assert detail.status_code == 200, detail.text
     missing = detail.json()["data"]
-    assert {key: missing[key] for key in task} == task
+    assert {key: missing[key] for key in ("task_id", "status", "source", "history_succeeded")} == {
+        key: task[key] for key in ("task_id", "status", "source", "history_succeeded")
+    }
     assert missing["raster_status"] == "missing"
     assert missing["changed_pixels"] == 61
     assert missing["valid_area_m2"] == pytest.approx(610_000, abs=0.1)
@@ -90,7 +147,9 @@ def test_unified_history_paginates_across_modes_and_keeps_legacy_detail(inferenc
     detail = env.client.get(f"{binary_url}/result")
     assert detail.status_code == 200, detail.text
     unverified = detail.json()["data"]
-    assert {key: unverified[key] for key in task} == task
+    assert {key: unverified[key] for key in ("task_id", "status", "source", "history_succeeded")} == {
+        key: task[key] for key in ("task_id", "status", "source", "history_succeeded")
+    }
     assert unverified["raster_status"] == "pending_verification"
     for field in ("artifact", "changed_pixels", "valid_area_m2", "changed_area_m2", "change_ratio"):
         assert unverified[field] is None

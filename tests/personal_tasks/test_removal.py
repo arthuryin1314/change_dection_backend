@@ -86,6 +86,73 @@ def test_owner_can_remove_failed_binary_and_keep_original_images_and_old_message
     assert all(references(env, image_id) == [] for image_id in images.values())
 
 
+def test_removing_a_failed_binary_task_keeps_the_other_tasks_shared_result_and_receipt(inference_env):
+    env = inference_env
+    model = register_binary(env)
+    inputs = {**pair(env), "model_id": model["model_id"]}
+    first_request = {**inputs, "request_id": str(uuid4()),
+                     "selected_version_id": model["version_id"], "selected_version": "1.0.0"}
+    first = submit(env, first_request)
+    runtime = BinaryContainers()
+    runtime.failure = "TIMEOUT"
+    worker = consumer(env, runtime)
+    assert asyncio.run(worker.run_once())
+    original = data(env.client.get(f"/api/tasks/{first['personal_task_id']}"))["target"]
+    assert original["request_id"] == first_request["request_id"]
+    assert (original["selected_model_version_id"], original["selected_model_version"]) == (model["version_id"], "1.0.0")
+    assert original["before_image_content_version"] == first["source"]["before"]["content_version"]
+    assert original["after_image_content_version"] == first["source"]["after"]["content_version"]
+
+    second_request = {**inputs, "request_id": str(uuid4())}
+    second = submit(env, second_request)
+    assert first["task_id"] != second["task_id"]
+    retry_request = {
+        "request_id": str(uuid4()), "personal_task_id": first["personal_task_id"],
+        "expected_attempt_no": first["attempt_no"],
+    }
+    retry = env.client.post(f"{TASKS}/{first['task_id']}/retry", json=retry_request)
+    assert retry.status_code in (200, 202), retry.text
+    assert retry.json()["data"]["task_id"] == second["task_id"]
+    assert retry.json()["data"]["personal_task_id"] == first["personal_task_id"]
+    assert asyncio.run(worker.run_once())
+    assert not asyncio.run(worker.run_once())
+
+    def remove(task):
+        path = f"/api/tasks/{task['personal_task_id']}"
+        confirmation = data(env.client.post(f"{path}/removal-preview"))["confirmation_token"]
+        assert data(env.client.post(f"{path}/remove", json={"confirmation_token": confirmation})) is None
+
+    def receipt(request):
+        return env.client.get(f"{TASKS}/requests/{request['request_id']}")
+
+    def assert_deleted(response):
+        assert response.status_code == 410, response.text
+        assert response.json()["data"]["error_code"] == "BINARY_REQUEST_DELETED"
+
+    messages = data(env.client.get("/api/notifications"))["items"]
+    assert len(messages) == 2
+    remove(second)
+    assert_deleted(receipt(second_request))
+    assert_deleted(env.client.post(TASKS, json=second_request))
+    assert data(receipt(retry_request))["task_id"] == second["task_id"]
+    assert data(receipt(first_request))["personal_task_id"] == first["personal_task_id"]
+    remaining = data(env.client.get(f"/api/tasks/{first['personal_task_id']}"))
+    assert [attempt["status"] for attempt in remaining["attempts"]] == ["TIMEOUT", "TIMEOUT"]
+    assert remaining["target"]["threshold"] == 0.25
+    assert remaining["target"]["request_id"] == retry_request["request_id"]
+    for image_id in (inputs["before_image_id"], inputs["after_image_id"]):
+        assert [(ref.kind, ref.task_id) for ref in references(env, image_id)] == [("binary_change", first["personal_task_id"])]
+    assert [data(env.client.post(f"/api/notifications/{message['id']}/open"))["target"]["status"]
+            for message in messages] == ["deleted", "available"]
+
+    remove(first)
+    assert_deleted(receipt(first_request))
+    assert_deleted(receipt(retry_request))
+    assert_deleted(env.client.post(f"{TASKS}/{first['task_id']}/retry", json=retry_request))
+    assert env.client.get(f"{TASKS}/{second['task_id']}/result").status_code == 404
+    assert references(env, inputs["before_image_id"]) == []
+
+
 def test_failed_comparison_keeps_saved_identification_and_retires_all_accepted_numbers(inference_env, monkeypatch):
     from services.change import orchestration, submissions
 

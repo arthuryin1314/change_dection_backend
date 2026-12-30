@@ -9,7 +9,7 @@ from models.binary_change_results import BinaryChangeResult
 from models.change_results import ChangeResult
 from models.classification_results import ClassificationResult
 from models.inference_jobs import InferenceJob
-from models.personal_tasks import PersonalTask, PersonalTaskAttempt
+from models.personal_tasks import PersonalTask, PersonalTaskAttempt, TaskKind
 
 
 def _snapshot_name(period: str):
@@ -55,10 +55,10 @@ async def list_owned_succeeded_binary(
         InferenceJob, InferenceJob.binary_result_id == BinaryChangeResult.id,
     ).where(
         BinaryChangeResult.id.in_(result_ids), BinaryChangeResult.user_id == user_id,
-        InferenceJob.status == "SUCCEEDED",
+        BinaryChangeResult.succeeded_at.is_not(None), InferenceJob.finished_at.is_not(None),
     ).order_by(BinaryChangeResult.id)
     if lock:
-        statement = statement.with_for_update(of=BinaryChangeResult)
+        statement = statement.with_for_update(of=(BinaryChangeResult, InferenceJob))
     return (await db.scalars(statement)).all()
 
 
@@ -82,11 +82,13 @@ async def keep_shared_identification_jobs(db: AsyncSession, user_id: int, delete
     )
 
 
-async def identification_tasks_ending_at(db: AsyncSession, user_id: int, result_ids: Sequence[str]) -> set[int]:
+async def tasks_ending_at(
+    db: AsyncSession, user_id: int, kind: TaskKind, result_ids: Sequence[str],
+) -> set[int]:
     task, attempt = PersonalTask, PersonalTaskAttempt
     rows = await db.execute(select(task.id).join(attempt, and_(
         attempt.task_id == task.id, attempt.attempt_no == task.current_attempt_no,
-    )).where(task.user_id == user_id, task.kind == "identification", attempt.business_id.in_(result_ids)))
+    )).where(task.user_id == user_id, task.kind == kind, attempt.business_id.in_(result_ids)))
     return {task_id for (task_id,) in rows.all()}
 
 
@@ -104,9 +106,23 @@ async def exclusive_failed_identification_results(
     ).order_by(result.id).with_for_update(of=result))).all()
 
 
-async def delete_identification_tasks(db: AsyncSession, user_id: int, task_ids: set[int]) -> None:
+async def exclusive_failed_binary_results(
+    db: AsyncSession, user_id: int, task_ids: set[int],
+) -> Sequence[BinaryChangeResult]:
+    task, attempt, result, job = PersonalTask, PersonalTaskAttempt, BinaryChangeResult, InferenceJob
+    former = select(attempt.business_id).where(attempt.task_id.in_(task_ids))
+    retained = select(attempt.business_id).join(task).where(
+        task.user_id == user_id, task.kind == "binary_change", task.id.not_in(task_ids), attempt.business_id == result.id,
+    ).exists()
+    return (await db.scalars(select(result).join(job, job.binary_result_id == result.id).where(
+        result.user_id == user_id, result.succeeded_at.is_(None), result.id.in_(former), ~retained,
+        job.status.in_(("FAILED", "TIMEOUT")), job.finished_at.is_not(None),
+    ).order_by(result.id).with_for_update(of=(result, job)))).all()
+
+
+async def delete_owned_tasks(db: AsyncSession, user_id: int, kind: TaskKind, task_ids: set[int]) -> None:
     await db.execute(delete(PersonalTask).where(
-        PersonalTask.user_id == user_id, PersonalTask.kind == "identification", PersonalTask.id.in_(task_ids),
+        PersonalTask.user_id == user_id, PersonalTask.kind == kind, PersonalTask.id.in_(task_ids),
     ))
 
 
