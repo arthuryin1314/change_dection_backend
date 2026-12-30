@@ -118,6 +118,7 @@ def uploads(catalog, tmp_path, request):
         cursor.execute(Path("migrations/023_classification_result_jobs.sql").read_text(encoding="utf-8"))
         cursor.execute(Path("migrations/026_inference_recovery.sql").read_text(encoding="utf-8"))
         cursor.execute(Path("migrations/028_inference_progress_updated_at.sql").read_text(encoding="utf-8"))
+        cursor.execute(Path("migrations/039_binary_change_requests.sql").read_text(encoding="utf-8"))
         cursor.execute("UPDATE user_info SET is_admin = true WHERE id = %s", (user.id,))
     user.is_admin = True
     store = LocalModelAssetStore(tmp_path / "private")
