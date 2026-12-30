@@ -25,6 +25,7 @@ from services.identification.identity import ResultIdentity
 from services.model.availability import assess_version, prepare_version_assets
 from services.model.storage import VerifiedModelAssets
 from utils.gis.classification_area import summarize_classification_area_m2
+from utils.gis.classification_storage import saved_raster_grid
 
 
 def classification_identity(user_id, source_sha256, version, *, mask_sha256=None) -> ResultIdentity:
@@ -112,9 +113,9 @@ def _recheck(row, preparation: ClassificationPreparation) -> InspectedArtifacts:
         return InspectedArtifacts(check_artifacts(row))
     if inspected.check.status in ("AVAILABLE", "MISSING"):
         try:
-            if artifact_signatures(paths) == inspected.check.contents:
+            if saved_raster_grid(row) == inspected.check.grid and artifact_signatures(paths) == inspected.check.contents:
                 return inspected
-        except OSError:
+        except (OSError, TypeError, ValueError):
             pass
         return InspectedArtifacts(ArtifactCheck("UNREADABLE"))
     return inspected
