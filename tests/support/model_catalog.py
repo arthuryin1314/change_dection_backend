@@ -58,6 +58,8 @@ def catalog(isolated_postgres):
             cursor.execute(Path("migrations/012_model_build_attempts.sql").read_text(encoding="utf-8"))
             cursor.execute(Path("migrations/024_model_version_offline_audit.sql").read_text(encoding="utf-8"))
             cursor.execute(Path("migrations/025_operation_notifications.sql").read_text(encoding="utf-8"))
+            cursor.execute(Path("migrations/036_model_validation_progress.sql").read_text(encoding="utf-8"))
+            cursor.execute(Path("migrations/035_model_upload_submissions.sql").read_text(encoding="utf-8"))
         engine = create_async_engine(
             os.environ["DATABASE_URL"], poolclass=NullPool,
             connect_args={"server_settings": {"search_path": schema}},
@@ -88,16 +90,17 @@ def uploads(catalog, tmp_path, request):
     connection, client, user = catalog
     if request.param == "orm":
         from models.Base import Base
-        from models.system_models import ModelBuildAttempt, ModelValidationOperation, SystemModel, SystemModelVersion
+        from models.system_models import ModelBuildAttempt, ModelUploadSubmission, ModelValidationOperation, SystemModel, SystemModelVersion
         with connection.cursor() as cursor:
             cursor.execute("SELECT current_schema()")
             schema = cursor.fetchone()[0]
-            cursor.execute("DROP TABLE model_validation_operations, model_build_attempts, system_models, system_model_versions CASCADE")
+            cursor.execute("DROP TABLE model_upload_submissions, model_validation_operations, model_build_attempts, system_models, system_model_versions CASCADE")
         engine = create_engine(os.environ["DATABASE_URL"].replace("postgresql+asyncpg://", "postgresql+psycopg2://", 1), connect_args={"options": f"-csearch_path={schema}"})
         try:
             Base.metadata.create_all(engine, tables=[
                 SystemModel.__table__, SystemModelVersion.__table__, ModelBuildAttempt.__table__,
                 ModelValidationOperation.__table__,
+                ModelUploadSubmission.__table__,
             ])
         finally:
             engine.dispose()
@@ -111,7 +114,10 @@ def uploads(catalog, tmp_path, request):
                        "ADD COLUMN submitted_inputs JSON")
         cursor.execute(Path("migrations/013_inference_jobs.sql").read_text(encoding="utf-8"))
         cursor.execute(Path("migrations/014_binary_change_tasks.sql").read_text(encoding="utf-8"))
+        cursor.execute(Path("migrations/019_inference_job_execution_stage.sql").read_text(encoding="utf-8"))
         cursor.execute(Path("migrations/023_classification_result_jobs.sql").read_text(encoding="utf-8"))
+        cursor.execute(Path("migrations/026_inference_recovery.sql").read_text(encoding="utf-8"))
+        cursor.execute(Path("migrations/028_inference_progress_updated_at.sql").read_text(encoding="utf-8"))
         cursor.execute("UPDATE user_info SET is_admin = true WHERE id = %s", (user.id,))
     user.is_admin = True
     store = LocalModelAssetStore(tmp_path / "private")

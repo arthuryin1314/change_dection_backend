@@ -3,16 +3,19 @@ import asyncio
 import logging
 from collections.abc import Sequence
 from typing import BinaryIO
+from uuid import UUID
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.model import builds, catalog
+from crud.model import upload_submissions as upload_records
 from crud.notifications.operations import detach_targets
-from models.system_models import SystemModel, SystemModelVersion
+from models.system_models import ModelUploadSubmission, SystemModel, SystemModelVersion
 from schemas.model.contracts import MLModelUpdateRequest, describe_model_input
 from services.model.packages import ModelPackage, parse_model_package
 from services.model.storage import ModelAssetStore
+from services.model.upload_submissions import get_uploaded_version, upload_fingerprint
 from services.model.validation_notifications import MODEL_VALIDATION, lock_validation_initiator, register_validation
 
 
@@ -126,11 +129,12 @@ async def delete_registered_model(db: AsyncSession, model_id: int, store: ModelA
 async def receive_uploaded_model(
     db: AsyncSession, source: BinaryIO, store: ModelAssetStore, *,
     model_id: int | None, metadata: MLModelUpdateRequest | None, initiator_id: int,
+    submission_id: UUID | None = None,
 ) -> SystemModelVersion:
     package = await asyncio.to_thread(parse_model_package, source)
     try:
         return await receive_model_version(
-            db, package, store, model_id=model_id, metadata=metadata, initiator_id=initiator_id,
+            db, package, store, model_id=model_id, metadata=metadata, initiator_id=initiator_id, submission_id=submission_id,
         )
     finally:
         await asyncio.to_thread(package.close)
@@ -139,13 +143,36 @@ async def receive_uploaded_model(
 async def receive_model_version(
     db: AsyncSession, package: ModelPackage, store: ModelAssetStore, *,
     model_id: int | None, metadata: MLModelUpdateRequest | None, initiator_id: int,
+    submission_id: UUID | None = None,
 ) -> SystemModelVersion:
+    fingerprint = None
+    if submission_id is not None:
+        fingerprint = upload_fingerprint(model_id, metadata, package.package_sha256)
+        saved = await get_uploaded_version(db, initiator_id, submission_id, request_fingerprint=fingerprint)
+        if saved is not None:
+            return saved
+        # Release the lookup connection before copying the package.
+        await db.rollback()
+
     storage_key = None
     committed = False
     commit_started = False
     model: SystemModel | None
     try:
+        # Publish to a unique namespace before taking account or model row locks.
+        publish = asyncio.create_task(asyncio.to_thread(store.put, package.assets))
+        try:
+            storage_key = await asyncio.shield(publish)
+        except asyncio.CancelledError:
+            # Wait for the filesystem thread before removing its namespace.
+            storage_key = await publish
+            raise
+
         await lock_validation_initiator(db, initiator_id)
+        if submission_id is not None:
+            saved = await get_uploaded_version(db, initiator_id, submission_id, request_fingerprint=fingerprint)
+            if saved is not None:
+                return saved
         if model_id is None:
             if metadata is None:
                 raise ValueError("新模型需要目录信息")
@@ -169,20 +196,15 @@ async def receive_model_version(
             package_sha256=package.package_sha256, manifest_sha256=package.manifest_sha256,
             dependency_sha256=package.dependency_sha256, manifest=manifest.model_dump(mode="json"),
             asset_index=[{"path": asset.path, "sha256": asset.sha256, "size": asset.size, "kind": asset.kind} for asset in package.assets],
+            storage_key=storage_key,
         )
-        # Publish the isolated namespace before the INSERT; a failed transaction
-        # removes only its own files. No model code is loaded or run here.
-        publish = asyncio.create_task(asyncio.to_thread(store.put, package.assets))
-        try:
-            storage_key = await asyncio.shield(publish)
-        except asyncio.CancelledError:
-            # Cancelling an awaiting request cannot stop a filesystem thread.
-            # Wait for publication before the rollback removes its namespace.
-            storage_key = await publish
-            raise
-        version.storage_key = storage_key
         await catalog.create_system_model_version(db, version)
         await register_validation(db, model, version, initiator_id)
+        if submission_id is not None:
+            upload_records.add_upload_submission(db, ModelUploadSubmission(
+                initiator_id=initiator_id, submission_id=submission_id, request_fingerprint=fingerprint, version_id=version.id,
+            ))
+        await db.flush()
         commit_started = True
         commit = asyncio.create_task(db.commit())
         try:
@@ -198,11 +220,10 @@ async def receive_model_version(
     except BaseException as exc:
         if not committed:
             await db.rollback()
-            # Once COMMIT starts, a lost acknowledgement can look like failure
-            # although the row is durable. Retain assets in that uncertain case;
-            # an unreferenced namespace is safer than deleting live model data.
-            if storage_key is not None and not commit_started:
-                await asyncio.to_thread(store.remove, storage_key)
         if isinstance(exc, IntegrityError) and getattr(exc.orig, "sqlstate", None) == "23505":
             raise ModelConflict(_DUPLICATE_VERSION_MESSAGE) from exc
         raise
+    finally:
+        # A lost COMMIT acknowledgement cannot prove that the files are unused.
+        if storage_key is not None and not commit_started:
+            await asyncio.to_thread(store.remove, storage_key)

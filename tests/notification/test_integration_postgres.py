@@ -114,7 +114,7 @@ class ValidationRuntime:
     def prepare(self, _manifest, _dependency_sha256, _pinned_digest):
         return "sha256:" + "a" * 64, "test runtime ready"
 
-    def validate(self, _manifest, _image_digest, _workspace, _name):
+    def validate(self, _manifest, _image_digest, _workspace, _name, *, on_output_check_started):
         from model_worker.runtime import RuntimeFailure
 
         if self.during_validate:

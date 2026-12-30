@@ -3,6 +3,7 @@ from datetime import datetime
 import json
 import re
 from typing import Annotated, Literal
+from uuid import UUID
 
 from fastapi import Query
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
@@ -15,7 +16,7 @@ VersionStatus = Literal["UPLOADING", "BUILDING", "VALIDATING", "AVAILABLE", "BUI
 ModelAvailability = Literal["AVAILABLE", "UNAVAILABLE"]
 ModelValidationStatus = Literal["PENDING", "PASSED", "FAILED"]
 ModelUsageStatus = Literal["CURRENT", "INACTIVE", "OFFLINE"]
-ModelLifecycleAction = Literal["set_current", "offline", "restore"]
+ModelLifecycleAction = Literal["set_current", "offline", "restore", "retry_validation"]
 Tag = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
 ModelListPage = Annotated[int, Query(ge=1)]
 ModelListPageSize = Annotated[int, Query(ge=1, le=100)]
@@ -63,6 +64,47 @@ class ModelVersionSummary(PublicModelVersionSummary):
     allowed_actions: list[ModelLifecycleAction]
 
 
+ModelValidationPhase = Literal[
+    "QUEUED", "PREPARING", "WAITING_GPU", "TEST_RUNNING", "CHECKING_OUTPUT", "VALIDATING", "COMPLETED",
+]
+ModelValidationProgressState = Literal["WAITING", "RUNNING", "FAILED", "COMPLETED"]
+ModelValidationWaitingCode = Literal["BUILD_QUEUE", "BUILD_CLEANUP_PENDING", "GPU_REQUIREMENTS", "GPU_BUSY"]
+
+
+class ModelValidationStep(BaseModel):
+    phase: ModelValidationPhase
+    state: ModelValidationProgressState
+    started_at: datetime
+    finished_at: datetime | None
+    elapsed_seconds: float
+
+
+class ModelValidationWaiting(BaseModel):
+    code: ModelValidationWaitingCode
+    message: str
+    auto_continue: bool
+
+
+class ModelValidationFailure(BaseModel):
+    code: str
+    message: str
+    next_action: str
+
+
+class ModelValidationProgress(BaseModel):
+    phase: ModelValidationPhase
+    state: ModelValidationProgressState
+    attempt_id: int | None = None
+    updated_at: datetime | None = None
+    steps: list[ModelValidationStep] = Field(default_factory=list)
+    waiting: ModelValidationWaiting | None = None
+    failure: ModelValidationFailure | None = None
+
+
+class ModelVersionProgressSummary(ModelVersionSummary):
+    validation_progress: ModelValidationProgress | None
+
+
 class MLModelListItem(BaseModel):
     id: int
     model_name: str
@@ -107,10 +149,11 @@ class ModelUploadForm:
     file: UploadFile
     model_id: int | None
     metadata: MLModelUpdateRequest | None
+    submission_id: UUID | None
 
     @classmethod
     def parse(cls, form: FormData) -> "ModelUploadForm":
-        if set(form) - {"file", "model_id", "model_name", "description", "tags"}:
+        if set(form) - {"file", "model_id", "model_name", "description", "tags", "submission_id"}:
             raise ModelUploadFormError("上传表单含有不支持的资料，请刷新页面后重试")
         for field in form:
             if len(form.getlist(field)) > 1:
@@ -118,6 +161,16 @@ class ModelUploadForm:
         upload = form.get("file")
         if not isinstance(upload, UploadFile) or upload.filename is None or not upload.filename.lower().endswith(".zip"):
             raise ModelUploadFormError("请选择 ZIP 模型包", "file")
+
+        submission_id = None
+        raw_submission_id = form.get("submission_id")
+        if raw_submission_id is not None:
+            if not isinstance(raw_submission_id, str):
+                raise ModelUploadFormError("提交编号无效，请刷新页面后重试", "submission_id")
+            try:
+                submission_id = UUID(raw_submission_id)
+            except ValueError as exc:
+                raise ModelUploadFormError("提交编号无效，请刷新页面后重试", "submission_id") from exc
 
         raw_model_id = form.get("model_id")
         if raw_model_id is not None:
@@ -129,10 +182,10 @@ class ModelUploadForm:
                 raise ModelUploadFormError("模型编号无效，请重新选择模型", "model_id") from exc
             if model_id < 1:
                 raise ModelUploadFormError("模型编号无效，请重新选择模型", "model_id")
-            extra_field = next((field for field in form if field not in {"file", "model_id"}), None)
+            extra_field = next((field for field in form if field not in {"file", "model_id", "submission_id"}), None)
             if extra_field is not None:
                 raise ModelUploadFormError("上传新版本时请仅选择模型和 ZIP 文件", extra_field)
-            return cls(upload, model_id, None)
+            return cls(upload, model_id, None, submission_id)
 
         raw_tags = form.get("tags", "[]")
         if not isinstance(raw_tags, str):
@@ -144,12 +197,25 @@ class ModelUploadForm:
         metadata = MLModelUpdateRequest.model_validate({
             "model_name": form.get("model_name"), "description": form.get("description"), "tags": tags,
         })
-        return cls(upload, None, metadata)
+        return cls(upload, None, metadata, submission_id)
+
+
+class ModelUploadReceipt(BaseModel):
+    submission_id: UUID | None
+    model_id: int
+    version_id: int
+    version: str
+    status: VersionStatus
+
+
+class ModelUploadNotAccepted(BaseModel):
+    submission_id: UUID
+    status: Literal["NOT_ACCEPTED"] = "NOT_ACCEPTED"
 
 
 class ModelVersionsResponse(BaseModel):
     production_version_id: int | None
-    items: list[ModelVersionSummary | PublicModelVersionSummary]
+    items: list[ModelVersionProgressSummary | PublicModelVersionSummary]
 
 
 class ModelBuildIdentity(BaseModel):

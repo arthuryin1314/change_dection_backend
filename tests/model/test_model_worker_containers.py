@@ -44,15 +44,20 @@ def test_real_gpu_worker_contract_and_cleanup(uploads, case, paired, expected):
     asyncio.run(process())
     diagnostic = client.get(path + "/diagnostics").json()["data"]
     attempt = diagnostic["attempts"][0]
+    progress = client.get(path).json()["data"]["validation_progress"]
     if expected is None:
         assert diagnostic["status"] == "AVAILABLE", json.dumps(diagnostic, ensure_ascii=False)
         assert attempt["result"]["valid_pixels"] == (61 if paired else 62)
         assert attempt["result"]["gpu_count"] == 1
         assert '"cuda_matrix": "exact-match"' in attempt["logs"]
         assert attempt["result"]["histogram"] == ({"1": 61, "255": 2} if paired else {"1": 62, "255": 1})
+        assert progress["state"] == "COMPLETED"
+        assert [step["phase"] for step in progress["steps"]] == ["PREPARING", "TEST_RUNNING", "CHECKING_OUTPUT"]
     else:
         assert diagnostic["status"] == "VALIDATION_FAILED", diagnostic
         assert attempt["failure"]["code"] == expected, json.dumps(diagnostic, ensure_ascii=False)
+        assert progress["state"] == "FAILED"
+        assert progress["phase"] == ("CHECKING_OUTPUT" if expected == "OUTPUT_MISSING" else "TEST_RUNNING")
     assert not list(jobs.iterdir())
     assert _command(["docker", "ps", "-aq", "--filter", "label=rs.model-validation=true"]).stdout.strip() == ""
 

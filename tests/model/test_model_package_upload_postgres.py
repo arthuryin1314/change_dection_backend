@@ -3,7 +3,8 @@ import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 from pathlib import Path
-from threading import Event
+from threading import Barrier, Event
+from uuid import uuid4
 
 import psycopg2
 import pytest
@@ -20,6 +21,200 @@ from tests.support.model_catalog import upload
 from tests.support.postgres import schema_sessions
 
 pytestmark = POSTGRES_MARKS
+
+
+@pytest.mark.parametrize("append", [False, True])
+def test_lost_upload_response_is_recovered_and_replayed_by_submission(uploads, append):
+    connection, client, _, store = uploads
+    submission_id = str(uuid4())
+    fields = {"submission_id": submission_id, "model_name": "需核对的模型"}
+    manifest = valid_manifest()
+    if append:
+        model = upload(client, model_name="需核对的模型").json()["data"]
+        fields = {"submission_id": submission_id, "model_id": model["model_id"]}
+        manifest = valid_manifest(version="2.0.0")
+    receipt_url = f"/api/models/uploads/{submission_id}"
+    assert client.get(receipt_url).status_code == 404
+
+    # Discard the successful POST response and only recover via the original ID.
+    assert upload(client, manifest, **fields).status_code == 200
+    result = client.get(receipt_url)
+    assert result.status_code == 200, result.text
+    receipt = result.json()["data"]
+    assert receipt["submission_id"] == submission_id
+    assert receipt["version"] == manifest["version"]
+    assert receipt["status"] == "UPLOADING"
+    assert client.post(receipt_url + "/resolve").json()["data"] == receipt
+    assert upload(client, manifest, **fields).json()["data"] == receipt
+    assert client.get("/api/models/list").json()["data"]["total"] == 1
+    versions = client.get(f'/api/models/{receipt["model_id"]}/versions').json()["data"]["items"]
+    assert len(versions) == len(list(store.root.iterdir())) == 1 + append
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT count(*) FROM model_validation_operations WHERE version_id=%s", (receipt["version_id"],))
+        assert cursor.fetchone() == (1,)
+
+
+def test_final_check_closes_unaccepted_submission_while_assets_are_being_copied(uploads):
+    connection, client, _, store = uploads
+    entered, release = Event(), Event()
+
+    class SlowStore(LocalModelAssetStore):
+        def put(self, assets):
+            entered.set()
+            assert release.wait(5)
+            return super().put(assets)
+
+    client.app.dependency_overrides[get_model_asset_store] = lambda: SlowStore(store.root)
+    submission_id = str(uuid4())
+    receipt_url = f"/api/models/uploads/{submission_id}"
+    expected = {"submission_id": submission_id, "status": "NOT_ACCEPTED"}
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        inflight = pool.submit(upload, client, submission_id=submission_id, model_name="尚未受理的模型")
+        try:
+            assert entered.wait(5)
+            assert client.get(receipt_url).status_code == 404
+            response = client.post(receipt_url + "/resolve")
+            assert response.status_code == 200, response.text
+            assert response.json()["data"] == expected
+        finally:
+            release.set()
+        late = inflight.result(timeout=5)
+    assert late.status_code == 410, late.text
+    assert late.json()["data"]["error_code"] == "MODEL_UPLOAD_SUBMISSION_NOT_ACCEPTED"
+    assert client.get(receipt_url).status_code == 410
+    assert client.post(receipt_url + "/resolve").json()["data"] == expected
+    assert client.get("/api/models/list").json()["data"]["total"] == 0
+    assert list(store.root.iterdir()) == []
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT count(*) FROM model_validation_operations")
+        assert cursor.fetchone() == (0,)
+
+
+def test_concurrent_same_submission_creates_one_version_and_validation_operation(uploads):
+    connection, client, _, store = uploads
+    copying = Barrier(2, timeout=5)
+
+    class ConcurrentStore(LocalModelAssetStore):
+        def put(self, assets):
+            copying.wait()
+            return super().put(assets)
+
+    client.app.dependency_overrides[get_model_asset_store] = lambda: ConcurrentStore(store.root)
+    submission_id = str(uuid4())
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = list(pool.map(
+            lambda _: upload(client, submission_id=submission_id, model_name="并发上传模型"),
+            range(2),
+        ))
+    assert all(response.status_code == 200 for response in responses)
+    receipt = responses[0].json()["data"]
+    assert responses[1].json()["data"] == receipt
+    assert client.get("/api/models/list").json()["data"]["total"] == 1
+    assert len(list(store.root.iterdir())) == 1
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT count(*) FROM model_validation_operations")
+        assert cursor.fetchone() == (1,)
+
+
+def test_upload_submission_conflicts_cannot_replace_the_original_version(uploads):
+    _, client, _, store = uploads
+    submission_id = str(uuid4())
+    fields = {"submission_id": submission_id, "model_name": "原模型资料"}
+    receipt = upload(client, **fields).json()["data"]
+    for manifest, conflicting_fields in [
+        (valid_manifest(batch_size=2), fields),
+        (valid_manifest(), {**fields, "model_name": "已修改模型资料"}),
+        (valid_manifest(), {"submission_id": submission_id, "model_id": receipt["model_id"]}),
+    ]:
+        response = upload(client, manifest, **conflicting_fields)
+        assert response.status_code == 409, response.text
+        assert response.json()["data"]["error_code"] == "MODEL_UPLOAD_SUBMISSION_CONFLICT"
+    extra_attempt = upload(client, valid_manifest(batch_size=2), submission_id=str(uuid4()), model_id=receipt["model_id"])
+    assert extra_attempt.status_code == 409, extra_attempt.text
+    assert "版本号已存在" in extra_attempt.json()["detail"]
+    assert client.get(f"/api/models/uploads/{submission_id}").json()["data"] == receipt
+    assert len(list(store.root.iterdir())) == 1
+
+
+def test_upload_receipts_are_private_and_removed_on_account_deletion(uploads):
+    connection, client, user, _ = uploads
+    submission_id = str(uuid4())
+    receipt = upload(client, submission_id=submission_id, model_name="共享模型").json()["data"]
+    receipt_url = f"/api/models/uploads/{submission_id}"
+    user.is_admin = False
+    assert client.get(receipt_url).status_code == 403
+    assert client.post(receipt_url + "/resolve").status_code == 403
+
+    user.id, user.is_admin = 2, True
+    with connection.cursor() as cursor:
+        cursor.execute("UPDATE user_info SET is_admin=true WHERE id=2")
+    assert client.get(receipt_url).status_code == 404
+    assert client.post(receipt_url + "/resolve").json()["data"]["status"] == "NOT_ACCEPTED"
+
+    user.id = 1
+    assert client.get(receipt_url).json()["data"] == receipt
+    with connection.cursor() as cursor:
+        cursor.execute("DELETE FROM user_info WHERE id=1")
+        cursor.execute("SELECT initiator_id FROM model_upload_submissions")
+        assert cursor.fetchall() == [(2,)]
+        cursor.execute("SELECT initiator_id FROM model_validation_operations")
+        assert cursor.fetchall() == [(None,)]
+    user.id = 2
+    assert client.get(f'/api/models/{receipt["model_id"]}/versions/{receipt["version_id"]}').status_code == 200
+    assert client.post(receipt_url + "/resolve").json()["data"]["status"] == "NOT_ACCEPTED"
+
+
+def test_deleting_model_leaves_submission_closed_to_replay(uploads):
+    connection, client, _, store = uploads
+    submission_id = str(uuid4())
+    fields = {"submission_id": submission_id, "model_name": "待删除的已受理模型"}
+    receipt = upload(client, **fields).json()["data"]
+    with connection.cursor() as cursor:
+        cursor.execute("UPDATE system_model_versions SET status='BUILD_FAILED' WHERE id=%s", (receipt["version_id"],))
+    receipt_url = f"/api/models/uploads/{submission_id}"
+    assert client.get(receipt_url).json()["data"]["status"] == "BUILD_FAILED"
+    assert client.delete(f'/api/models/{receipt["model_id"]}').status_code == 200
+    for response in [client.get(receipt_url), client.post(receipt_url + "/resolve"), upload(client, **fields)]:
+        assert response.status_code == 410, response.text
+        assert response.json()["data"]["error_code"] == "MODEL_UPLOAD_SUBMISSION_DELETED"
+    assert client.get("/api/models/list").json()["data"]["total"] == 0
+    assert list(store.root.iterdir()) == []
+
+
+def test_upload_submission_migration_preserves_existing_receipts_and_guards_rollback(uploads):
+    connection, client, _, _ = uploads
+    migration = Path("migrations/035_model_upload_submissions.sql").read_text(encoding="utf-8")
+    rollback = Path("migrations/rollback/035_model_upload_submissions.sql").read_text(encoding="utf-8")
+    with connection.cursor() as cursor:
+        cursor.execute(rollback)
+        cursor.execute(rollback)
+        cursor.execute(migration)
+    submission_id = str(uuid4())
+    receipt = upload(client, submission_id=submission_id, model_name="应保留回执的模型").json()["data"]
+    with connection.cursor() as cursor:
+        cursor.execute(migration)
+        with pytest.raises(psycopg2.errors.RaiseException, match="存在模型包提交记录"):
+            cursor.execute(rollback)
+        cursor.execute("ROLLBACK")
+    assert client.get(f"/api/models/uploads/{submission_id}").json()["data"] == receipt
+
+
+def test_invalid_numbered_upload_leaves_no_version_or_validation_operation(uploads):
+    connection, client, _, store = uploads
+    submission_id = str(uuid4())
+    response = client.post(
+        "/api/models/upload",
+        data={"submission_id": submission_id, "model_name": "无效模型包"},
+        files={"file": ("model.zip", b"not a ZIP", "application/zip")},
+    )
+    assert response.status_code == 422, response.text
+    assert response.json()["data"]["error_code"] == "MODEL_PACKAGE_INVALID"
+    assert client.get(f"/api/models/uploads/{submission_id}").status_code == 404
+    assert client.get("/api/models/list").json()["data"]["total"] == 0
+    assert not store.root.exists()
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT count(*) FROM model_validation_operations")
+        assert cursor.fetchone() == (0,)
 
 
 def test_delete_removes_all_versions_attempts_and_private_assets_but_keeps_history(uploads):
@@ -391,6 +586,7 @@ def test_framework_display_length_is_validated_before_database_write_and_upload_
 def test_commit_acknowledgement_failure_keeps_assets_of_persisted_version(uploads):
     connection, client, _, store = uploads
     engine, _ = schema_sessions(connection)
+    submission_id = uuid4()
 
     class LostAcknowledgementSession(AsyncSession):
         async def commit(self):
@@ -407,12 +603,17 @@ def test_commit_acknowledgement_failure_keeps_assets_of_persisted_version(upload
                         await receive_model_version(
                             db, package, store, model_id=None, initiator_id=1,
                             metadata=MLModelUpdateRequest(model_name="提交已持久化模型", description=None, tags=[]),
+                            submission_id=submission_id,
                         )
         finally:
             await engine.dispose()
 
     asyncio.run(interrupted_commit())
     assert client.get("/api/models/list").json()["data"]["total"] == 1
+    receipt = client.get(f"/api/models/uploads/{submission_id}").json()["data"]
+    assert receipt["submission_id"] == str(submission_id)
+    response = upload(client, submission_id=str(submission_id), model_name="提交已持久化模型")
+    assert response.json()["data"] == receipt
     with connection.cursor() as cursor:
         cursor.execute("SELECT storage_key, asset_index FROM system_model_versions")
         key, assets = cursor.fetchone()

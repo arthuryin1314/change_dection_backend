@@ -1,7 +1,8 @@
 from collections.abc import Sequence
 
-from sqlalchemy import String, and_, case, cast, delete, func, select, union_all
+from sqlalchemy import String, and_, case, cast, delete, func, select, true, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased, load_only
 
 from models.binary_change_results import BinaryChangeResult
 from models.change_results import ChangeResult
@@ -88,19 +89,39 @@ async def get_model_version(
 
 async def get_visible_versions(
     db: AsyncSession, model_id: int, *, can_manage: bool, version_id: int | None = None,
-) -> tuple[SystemModel | None, list[SystemModelVersion]]:
+) -> tuple[SystemModel | None, list[tuple[SystemModelVersion, ModelBuildAttempt | None]], bool]:
     join_condition = SystemModelVersion.model_id == SystemModel.id
     if not can_manage:
         join_condition &= SystemModelVersion.id == SystemModel.production_version_id
     if version_id is not None:
         join_condition &= SystemModelVersion.id == version_id
-    result = await db.execute(select(SystemModel, SystemModelVersion).outerjoin(
+    query = select(SystemModel, SystemModelVersion).outerjoin(
         SystemModelVersion, join_condition,
-    ).where(SystemModel.id == model_id).order_by(SystemModelVersion.id.desc()))
-    rows = result.all()
+    ).where(SystemModel.id == model_id).order_by(SystemModelVersion.id.desc())
+    if not can_manage:
+        public_rows = (await db.execute(query)).all()
+        return (
+            public_rows[0][0] if public_rows else None,
+            [(version, None) for _, version in public_rows if version is not None],
+            False,
+        )
+
+    # The version status and its progress must describe the same committed state.
+    # A newly queued revalidation must not pick up the previous finished attempt.
+    latest = select(ModelBuildAttempt).where(
+        ModelBuildAttempt.version_id == SystemModelVersion.id, SystemModelVersion.status != "UPLOADING",
+    ).order_by(ModelBuildAttempt.id.desc()).limit(1).correlate(SystemModelVersion).lateral()
+    attempt = aliased(ModelBuildAttempt, latest)
+    cleanup_pending = select(ModelBuildAttempt.id).where(
+        ModelBuildAttempt.stage == "FAILED", ModelBuildAttempt.finished_at.is_(None),
+    ).exists()
+    rows = (await db.execute(query.add_columns(attempt, cleanup_pending).outerjoin(latest, true()).options(
+        load_only(attempt.id, attempt.failure, attempt.progress, attempt.started_at, attempt.finished_at),
+    ))).all()
     if not rows:
-        return None, []
-    return rows[0][0], [version for _, version in rows if version is not None]
+        return None, [], False
+    versions = [(version, latest_attempt) for _, version, latest_attempt, _ in rows if version is not None]
+    return rows[0][0], versions, rows[0][3]
 
 
 async def lock_version_for_publication(

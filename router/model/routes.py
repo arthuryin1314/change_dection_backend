@@ -1,4 +1,5 @@
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.encoders import jsonable_encoder
@@ -8,18 +9,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.db_config import get_db
 from crud.model import builds, catalog
+from models.system_models import SystemModelVersion
 from models.users import User
 from router.model.permissions import require_model_admin
 from router.model.upload import ModelRoute
 from schemas.model.contracts import (
     BusinessCapability, MLModelListResponse, MLModelUpdateRequest,
     ModelBuildAttemptSummary, ModelBuildDiagnostics, ModelBuildIdentity, ModelListKeyword,
-    ModelListPage, ModelListPageSize, ModelType, ModelUploadForm, ModelVersionsResponse,
+    ModelListPage, ModelListPageSize, ModelType, ModelUploadForm, ModelUploadNotAccepted, ModelUploadReceipt,
+    ModelVersionsResponse,
 )
-from services.model import availability, lifecycle, registry
+from services.model import availability, lifecycle, registry, upload_submissions, validation_progress
 from services.model.storage import ModelAssetStore, get_model_asset_store
 from utils.security.get_user_by_token import get_current_user
-from utils.web.response import api_response, success_response
+from utils.web.response import api_response, error_response, success_response
 
 
 router = APIRouter(prefix="/api/models", tags=["models"], route_class=ModelRoute)
@@ -60,38 +63,77 @@ async def update_model(model_id: int, payload: MLModelUpdateRequest, db: Databas
 async def upload_model(request: Request, db: Database, store: AssetStore, admin: ModelAdmin):
     # Manually parse after admin dependency resolution; unauthorized callers do
     # not make the multipart parser consume or spool their model assets.
-    async with request.form(max_files=1, max_fields=4, max_part_size=64 * 1024) as form:
+    initiator_id = admin.id
+    # Release the authentication connection while the client sends the package.
+    await db.rollback()
+    async with request.form(max_files=1, max_fields=5, max_part_size=64 * 1024) as form:
         try:
             upload = ModelUploadForm.parse(form)
         except ValidationError as exc:
             raise RequestValidationError(exc.errors()) from exc
         version = await registry.receive_uploaded_model(
-            db, upload.file.file, store, model_id=upload.model_id, metadata=upload.metadata, initiator_id=admin.id,
+            db, upload.file.file, store, model_id=upload.model_id, metadata=upload.metadata, initiator_id=initiator_id,
+            submission_id=upload.submission_id,
         )
-    return success_response(message="模型包已收到，正在排队。系统会自动准备运行环境并验证模型", data={
-        "model_id": version.model_id, "version_id": version.id,
+    return _upload_receipt(version, upload.submission_id)
+
+
+def _upload_receipt(version: SystemModelVersion, submission_id: UUID | None):
+    data = ModelUploadReceipt.model_validate({
+        "submission_id": submission_id, "model_id": version.model_id, "version_id": version.id,
         "version": version.version, "status": version.status,
     })
+    message = (
+        "模型包已收到，正在排队。系统会自动准备运行环境并验证模型"
+        if submission_id is None else "模型包已受理"
+    )
+    return success_response(message=message, data=data.model_dump(mode="json", exclude_none=True))
+
+
+@router.get("/uploads/{submission_id}", summary="按本人的提交编号核对模型包受理结果")
+async def get_upload_receipt(submission_id: UUID, db: Database, admin: ModelAdmin):
+    version = await upload_submissions.get_uploaded_version(db, admin.id, submission_id)
+    if version is None:
+        return error_response(404, "暂未找到这次提交的受理记录。请按原提交编号继续核对。", {
+            "error_code": "MODEL_UPLOAD_SUBMISSION_NOT_FOUND",
+        })
+    return _upload_receipt(version, submission_id)
+
+
+@router.post("/uploads/{submission_id}/resolve", summary="最终核对受理结果并关闭尚未受理的提交")
+async def resolve_upload_receipt(submission_id: UUID, db: Database, admin: ModelAdmin):
+    version = await upload_submissions.resolve_upload_submission(db, admin.id, submission_id)
+    if version is not None:
+        return _upload_receipt(version, submission_id)
+    data = ModelUploadNotAccepted(submission_id=submission_id)
+    return success_response(message="已确认这次提交未受理", data=data.model_dump(mode="json"))
 
 
 @router.get("/{model_id}/versions", summary="模型版本公开状态摘要")
 async def list_versions(model_id: int, db: Database, current_user: CurrentUser, store: AssetStore):
-    model, versions = await catalog.get_visible_versions(db, model_id, can_manage=current_user.is_admin)
+    model, versions, cleanup_pending = await catalog.get_visible_versions(db, model_id, can_manage=current_user.is_admin)
     if model is None:
         raise HTTPException(404, registry.MODEL_NOT_FOUND_MESSAGE)
     data = ModelVersionsResponse(
         production_version_id=model.production_version_id,
-        items=[await availability.summarize_version(model, version, store, can_manage=current_user.is_admin) for version in versions],
+        items=[await validation_progress.summarize_version(
+            model, version, store, can_manage=current_user.is_admin, attempt=attempt, cleanup_pending=cleanup_pending,
+        ) for version, attempt in versions],
     )
     return success_response(data=data.model_dump(mode="json"))
 
 
 @router.get("/{model_id}/versions/{version_id}", summary="模型版本状态摘要")
 async def get_version(model_id: int, version_id: int, db: Database, current_user: CurrentUser, store: AssetStore):
-    model, versions = await catalog.get_visible_versions(db, model_id, version_id=version_id, can_manage=current_user.is_admin)
+    model, versions, cleanup_pending = await catalog.get_visible_versions(
+        db, model_id, version_id=version_id, can_manage=current_user.is_admin,
+    )
     if model is None or not versions:
         raise HTTPException(404, registry.VERSION_NOT_FOUND_MESSAGE)
-    data = await availability.summarize_version(model, versions[0], store, can_manage=current_user.is_admin)
+    version, attempt = versions[0]
+    data = await validation_progress.summarize_version(
+        model, version, store, can_manage=current_user.is_admin, attempt=attempt, cleanup_pending=cleanup_pending,
+    )
     return success_response(data=data.model_dump(mode="json"))
 
 

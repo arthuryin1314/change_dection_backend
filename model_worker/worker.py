@@ -32,6 +32,17 @@ class BuildWorker:
             attempt_id = attempt.id
             name = attempt.container_name
             workspace = self.work_root / name
+            loop = asyncio.get_running_loop()
+
+            def output_check_started():
+                asyncio.run_coroutine_threadsafe(builds.begin_output_check(db, attempt), loop).result()
+
+            async def test_run(devices=None):
+                await builds.begin_test_run(db, attempt, devices)
+                return await run_blocking(
+                    self.runtime.validate, manifest, digest, workspace, name, on_output_check_started=output_check_started,
+                )
+
             try:
                 manifest = ModelManifest.model_validate(version.manifest)
                 await run_blocking(materialize_assets, self.store, version, workspace)
@@ -40,20 +51,21 @@ class BuildWorker:
                     raise RuntimeFailure("IMAGE_CHANGED", "同一版本重新验证时，平台使用的运行镜像与上次不一致，验证已停止。请联系开发人员。")
                 await builds.begin_validation(db, version, attempt, digest, logs)
                 if self.gpu_pool is None:
-                    result, logs = await run_blocking(self.runtime.validate, manifest, digest, workspace, name)
+                    result, logs = await test_run()
                 else:
+                    gpu_count = manifest.resources.gpu_count
                     while True:
-                        candidates = await run_blocking(self.runtime.gpu_candidates, manifest, digest) if manifest.resources.gpu_count else []
-                        async with self.gpu_pool.acquire(candidates, manifest.resources.gpu_count) as devices:
+                        candidates = await run_blocking(self.runtime.gpu_candidates, manifest, digest) if gpu_count else []
+                        async with self.gpu_pool.acquire(candidates, gpu_count) as devices:
                             if devices is not None:
                                 self.runtime.assigned_devices = devices
-                                await builds.record_validation_devices(db, attempt, devices)
                                 try:
-                                    result, logs = await run_blocking(self.runtime.validate, manifest, digest, workspace, name)
+                                    result, logs = await test_run(devices)
                                     await run_blocking(self.runtime.cleanup, name)
                                 finally:
                                     self.runtime.assigned_devices = None
                                 break
+                        await builds.record_gpu_wait(db, attempt, "GPU_REQUIREMENTS" if len(candidates) < gpu_count else "GPU_BUSY")
                         await asyncio.sleep(2)
                 # Successful publication is allowed only after cleanup succeeds.
                 await asyncio.to_thread(self.runtime.cleanup, name)

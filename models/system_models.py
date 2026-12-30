@@ -78,6 +78,7 @@ class ModelBuildAttempt(Base):
     logs: Mapped[str] = mapped_column(Text, default="", server_default="")
     failure: Mapped[dict | None] = mapped_column(JSON)
     result: Mapped[dict | None] = mapped_column(JSON)
+    progress: Mapped[dict | None] = mapped_column(JSON)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
@@ -97,6 +98,23 @@ class ModelValidationOperation(Base):
     initiator_id: Mapped[int | None] = mapped_column(ForeignKey("user_info.id", ondelete="SET NULL"), index=True)
     attempt_id: Mapped[int | None] = mapped_column(ForeignKey("model_build_attempts.id", ondelete="CASCADE"), unique=True)
     model_name: Mapped[str] = mapped_column(String(255))
+
+
+class ModelUploadSubmission(Base):
+    """Receipt scoped to the administrator who sent the package."""
+    __tablename__ = "model_upload_submissions"
+    __table_args__ = (
+        CheckConstraint(
+            "request_fingerprint IS NOT NULL OR version_id IS NULL",
+            name="ck_model_upload_submission_has_identity",
+        ),
+    )
+
+    initiator_id: Mapped[int] = mapped_column(ForeignKey("user_info.id", ondelete="CASCADE"), primary_key=True)
+    submission_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    # A missing fingerprint closes a number that the server did not accept.
+    request_fingerprint: Mapped[str | None] = mapped_column(String(64))
+    version_id: Mapped[int | None] = mapped_column(ForeignKey("system_model_versions.id", ondelete="SET NULL"), unique=True)
 
 
 # Keep automatic initialization and SQL migration behavior identical.

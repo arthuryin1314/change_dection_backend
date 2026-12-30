@@ -17,7 +17,7 @@ import numpy as np
 import rasterio
 from rasterio.transform import from_origin
 
-from model_worker.config import WorkerConfig
+from model_worker.config import RuntimeProfile, WorkerConfig
 from rs_runner import INFERENCE_STARTED_MARKER, PAIRED_INPUT_FAILURES, input_count_error_message
 from rs_runner.alignment import (
     ALIGNMENT_CHECKS, ALIGNMENT_VALIDATION_FAILED, after_validity_on_first_grid, band_validity,
@@ -53,7 +53,11 @@ def materialize_assets(store, version, workspace):
     for asset in version.asset_index:
         destination = model / package_path(asset["path"])
         destination.parent.mkdir(parents=True, exist_ok=True)
-        with store.open_asset(version.storage_key, asset["sha256"]) as source, destination.open("xb") as target:
+        try:
+            asset_source = store.open_asset(version.storage_key, asset["sha256"])
+        except FileNotFoundError as error:
+            raise RuntimeFailure("ASSET_MISSING", f'保存的模型文件缺失（{asset["path"]}）。', str(error)) from error
+        with asset_source as source, destination.open("xb") as target:
             digest = hashlib.sha256()
             size = 0
             while chunk := source.read(1024 * 1024):
@@ -117,7 +121,7 @@ class DockerRuntime:
     def __init__(self, config: WorkerConfig, *, rebuild=False):
         self.config = config
         self.rebuild = rebuild
-        self.prepared_profiles = {}
+        self.prepared_profiles: dict[str, RuntimeProfile] = {}
         self.assigned_devices = None
 
     def prepare_inference(self, manifest, dependency_sha256, image_digest):
@@ -237,7 +241,8 @@ class DockerRuntime:
 
     def validate(self, manifest, image_digest, workspace, name, *, source_path=None, source_paths=None,
                  cleanup_on_exit=True, on_inference_started: Callable[[], None] | None = None,
-                 on_container_created: Callable[[str], None] | None = None):
+                 on_container_created: Callable[[str], None] | None = None,
+                 on_output_check_started: Callable[[], None] | None = None):
         config = self.config
         resources = manifest.resources
         if (resources.cpu_cores > config.max_cpu_cores or resources.memory_mb > config.max_memory_mb
@@ -333,6 +338,8 @@ class DockerRuntime:
                     raise RuntimeFailure("TIMEOUT", "模型验证超时。请检查 load()、predict() 的耗时，启用对齐时还需检查 align_pair()。")
                 time.sleep(0.2)
             self.check_exit(manifest, state)
+            if on_output_check_started is not None:
+                on_output_check_started()
             report = self._check_output(manifest, inputs, output_dir / "mask.tif", limit=output_limit,
                                         business=source_paths is not None)
             report["gpu_count"] = len(devices)

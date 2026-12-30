@@ -9,8 +9,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.model import builds, validation_operations
 from models.system_models import ModelBuildAttempt, SystemModelVersion
+from schemas.model.contracts import ModelValidationWaitingCode
 from services.model.lifecycle import complete_model_validation
 from services.model.validation_notifications import MODEL_VALIDATION, record_validation_notification
+from services.model.validation_progress import update_attempt_progress
 
 
 LOG_LIMIT = 32 * 1024
@@ -48,6 +50,7 @@ async def claim_build(db: AsyncSession) -> tuple[SystemModelVersion, ModelBuildA
         return None
     version.status = "BUILDING"
     attempt = ModelBuildAttempt(version_id=version.id, stage="BUILDING", container_name="rs-build-" + uuid4().hex)
+    update_attempt_progress(attempt, "PREPARING", now=datetime.now(timezone.utc))
     accepted = await validation_operations.get_queued_operation(db, version.id)
     builds.add_build_attempt(db, attempt)
     if accepted is not None:
@@ -66,8 +69,20 @@ async def begin_validation(
     await db.commit()
 
 
-async def record_validation_devices(db: AsyncSession, attempt: ModelBuildAttempt, devices: list[str]) -> None:
-    attempt.result = {"gpu_devices": devices}
+async def begin_test_run(db: AsyncSession, attempt: ModelBuildAttempt, devices: list[str] | None) -> None:
+    if devices is not None:
+        attempt.result = {"gpu_devices": devices}
+    update_attempt_progress(attempt, "TEST_RUNNING", now=datetime.now(timezone.utc))
+    await db.commit()
+
+
+async def record_gpu_wait(db: AsyncSession, attempt: ModelBuildAttempt, reason: ModelValidationWaitingCode) -> None:
+    if update_attempt_progress(attempt, "WAITING_GPU", now=datetime.now(timezone.utc), waiting=reason):
+        await db.commit()
+
+
+async def begin_output_check(db: AsyncSession, attempt: ModelBuildAttempt) -> None:
+    update_attempt_progress(attempt, "CHECKING_OUTPUT", now=datetime.now(timezone.utc))
     await db.commit()
 
 
@@ -82,6 +97,7 @@ async def publish_build(
     attempt.result = result
     attempt.stage = "AVAILABLE"
     attempt.finished_at = datetime.now(timezone.utc)
+    update_attempt_progress(attempt, None, now=attempt.finished_at)
     # Claiming only selects versions with an immutable package identity.
     await complete_model_validation(
         db, version.id, expected_package_sha256=cast(str, version.package_sha256), image_digest=digest,
@@ -114,6 +130,8 @@ async def fail_build(
     attempt.failure = failure
     attempt.logs = (attempt.logs + "\n" + logs)[-LOG_LIMIT:]
     attempt.stage = "FAILED"
+    finished = datetime.now(timezone.utc)
+    update_attempt_progress(attempt, None, now=finished)
     if cleaned:
-        attempt.finished_at = datetime.now(timezone.utc)
+        attempt.finished_at = finished
     await db.commit()

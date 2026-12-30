@@ -5,6 +5,7 @@ from fastapi.routing import APIRoute
 from schemas.model.contracts import ModelUploadFormError
 from services.model.packages import InvalidModelPackage, ModelPackageTooLarge, PackageLimits, format_package_size
 from services.model.registry import ModelConflict, ModelNotFound, ModelTypeMismatch
+from services.model.upload_submissions import UploadSubmissionConflict, UploadSubmissionDeleted, UploadSubmissionNotAccepted
 from services.model.validation_notifications import ValidationInitiatorForbidden, ValidationInitiatorMissing
 from utils.web.response import error_response
 
@@ -35,6 +36,12 @@ class ModelRoute(APIRoute):
                 raise HTTPException(404, str(exc)) from exc
             except ModelConflict as exc:
                 raise HTTPException(409, str(exc)) from exc
+            except UploadSubmissionConflict as exc:
+                return error_response(409, str(exc), {"error_code": "MODEL_UPLOAD_SUBMISSION_CONFLICT"})
+            except UploadSubmissionDeleted as exc:
+                return error_response(410, str(exc), {"error_code": "MODEL_UPLOAD_SUBMISSION_DELETED"})
+            except UploadSubmissionNotAccepted as exc:
+                return error_response(410, str(exc), {"error_code": "MODEL_UPLOAD_SUBMISSION_NOT_ACCEPTED"})
             except ModelPackageTooLarge as exc:
                 return error_response(413, str(exc), {
                     "error_code": "UPLOAD_TOO_LARGE", "field": "file",
