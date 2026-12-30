@@ -29,10 +29,10 @@ FAILURE_MESSAGES = {
 _BINARY_FAILURE_MESSAGES = {
     **FAILURE_MESSAGES,
     **{code: message for _, code, message in PAIRED_INPUT_FAILURES.values()},
-    "TIMEOUT": "变化检测超时，请稍后再点“开始检测”",
+    "TIMEOUT": "变化检测超时，请查看任务详情中可用的重试或新建操作",
     "OOM": "变化检测内存不足，请换用较小的影像或其他模型",
-    "NONZERO_EXIT": "模型运行中断，未完成变化检测。请稍后再点“开始检测”，若仍失败可换用其他模型",
-    "WORKER_INTERRUPTED": "变化检测已中断，请稍后再点“开始检测”",
+    "NONZERO_EXIT": "模型运行中断，未完成变化检测。请查看任务详情中可用的重试或新建操作",
+    "WORKER_INTERRUPTED": "变化检测已中断，请查看任务详情中可用的重试或新建操作",
     "OWNERSHIP_LOST": "变化检测中断，请先核对原任务状态，避免重复提交",
     "IMAGE_CHANGED": "所选模型的运行环境已变化，暂时无法检测。请联系开发人员",
     ALIGNMENT_VALIDATION_FAILED: "所选模型未能正确对齐两期影像，请换用其他可用的二值检测模型",

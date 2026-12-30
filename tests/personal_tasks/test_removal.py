@@ -52,6 +52,7 @@ def test_owner_can_remove_failed_binary_and_keep_original_images_and_old_message
     runtime.failure = "TIMEOUT"
     assert asyncio.run(consumer(env, runtime).run_once())
     (message,) = data(env.client.get("/api/notifications"))["items"]
+    assert message["reason"] == "变化检测超时，请查看任务详情中可用的重试或新建操作"
     preview = data(env.client.post(f"{path}/removal-preview"))
     assert {image["id"]: image["name"] for image in preview["images"]} == {
         images["before_image_id"]: "真实影像", images["after_image_id"]: "后期",

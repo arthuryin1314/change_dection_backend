@@ -55,7 +55,12 @@ async def list_owned_succeeded_binary(
         InferenceJob, InferenceJob.binary_result_id == BinaryChangeResult.id,
     ).where(
         BinaryChangeResult.id.in_(result_ids), BinaryChangeResult.user_id == user_id,
-        BinaryChangeResult.succeeded_at.is_not(None), InferenceJob.finished_at.is_not(None),
+        BinaryChangeResult.succeeded_at.is_not(None),
+        # Successful publication commits before the worker clears its workspace.
+        or_(
+            InferenceJob.status == "SUCCEEDED",
+            and_(InferenceJob.status.in_(("FAILED", "TIMEOUT")), InferenceJob.finished_at.is_not(None)),
+        ),
     ).order_by(BinaryChangeResult.id)
     if lock:
         statement = statement.with_for_update(of=(BinaryChangeResult, InferenceJob))

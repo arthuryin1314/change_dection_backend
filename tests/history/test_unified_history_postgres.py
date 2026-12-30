@@ -22,7 +22,9 @@ def test_binary_history_and_message_keep_saved_result_after_later_job_failure(in
     assert asyncio.run(consumer(env, BinaryContainers()).run_once())
     (message,) = env.client.get("/api/notifications").json()["data"]["items"]
     history_url = "/api/change-results/history/unified"
+    history_base = history_url.removesuffix("/unified")
     result_url = f"/api/binary-change-tasks/{binary_id}/result"
+    deletion = {"result_ids": [f"binary:{binary_id}"]}
     initial = env.client.get(history_url, params={"mode": "binary"}).json()["data"]["items"][0]
     raster = env.client.get(f"{result_url}/raster").content
     saved = env.client.get(result_url).json()["data"]
@@ -35,6 +37,9 @@ def test_binary_history_and_message_keep_saved_result_after_later_job_failure(in
         )
     waiting = env.client.get(history_url, params={"mode": "binary"}).json()["data"]
     assert waiting["items"] == [initial]
+    pending_deletion = env.client.post(f"{history_base}/delete-preview", json=deletion)
+    assert pending_deletion.status_code == 200, pending_deletion.text
+    assert pending_deletion.json()["data"]["deletable_ids"] == []
     runtime = BinaryContainers()
     runtime.failure = "TIMEOUT"
     assert asyncio.run(consumer(env, runtime).run_once())
@@ -54,8 +59,7 @@ def test_binary_history_and_message_keep_saved_result_after_later_job_failure(in
     assert damaged["raster_status"] == "corrupt"
     assert damaged["changed_pixels"] == saved["changed_pixels"]
 
-    history_base = history_url.removesuffix("/unified")
-    preview = env.client.post(f"{history_base}/delete-preview", json={"result_ids": [f"binary:{binary_id}"]})
+    preview = env.client.post(f"{history_base}/delete-preview", json=deletion)
     assert preview.status_code == 200, preview.text
     confirm = env.client.post(f"{history_base}/delete-confirm", json={
         "confirmation_token": preview.json()["data"]["confirmation_token"],

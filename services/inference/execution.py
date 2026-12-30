@@ -390,10 +390,16 @@ class InferenceExecution:
         await self._finish_publication(db, job)
 
     async def _lock_for_outcome(self, db, job):
-        active = (await db.execute(pending_attempts(inference_job_id=job.id).limit(1))).first()
-        if active is None:
-            return job
-        owner_id = active[1].user_id
+        if job.binary_result_id is not None:
+            # Legacy work can gain its first tracked attempt while the worker is finishing.
+            result = await binary_tasks.get_inference_result(db, job.binary_result_id)
+            assert result is not None
+            owner_id = result.user_id
+        else:
+            active = (await db.execute(pending_attempts(inference_job_id=job.id).limit(1))).first()
+            if active is None:
+                return job
+            owner_id = active[1].user_id
         job_id = job.id
         def claim(current):
             return (current.status, current.worker_id, current.container_name, current.version_id,

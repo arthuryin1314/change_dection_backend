@@ -1,8 +1,10 @@
 """Binary business inference through the runtime and durable Worker entrypoints."""
 import asyncio
+from concurrent.futures import ThreadPoolExecutor, wait
 from io import BytesIO
 import json
 import subprocess
+from threading import Event
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -11,13 +13,16 @@ from psycopg2.extras import Json
 import pytest
 import rasterio
 from rasterio.transform import from_origin
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from model_worker import runtime as docker_runtime
 from model_worker.config import WorkerConfig
 from model_worker.runtime import DockerRuntime, RuntimeFailure
+from models.inference_jobs import InferenceJob
 from rs_runner import run
 from rs_runner.alignment import NoCommonValidPixelsError
 from services.model.packages import parse_model_package
+from tests.support.binary_change import BinaryContainers, TASKS, consumer, pair, register_binary, submit
 from tests.support.inference import register, run_standalone_cli
 from tests.support.worker_fixtures import DEPENDENCY_HASH, GPU_IMAGE, gpu_config, gpu_package
 from utils.content_hash import resolve_content_sha256
@@ -148,6 +153,62 @@ def test_binary_worker_retains_timeout_and_version_until_cleanup_succeeds(queued
         cursor.execute("SELECT status, failure->>'code', version_id, finished_at IS NOT NULL FROM inference_jobs WHERE id=%s", (job_id,))
         assert cursor.fetchone() == ("TIMEOUT", "TIMEOUT", None, True)
     assert not list(work_root.iterdir())
+
+
+@pytest.mark.postgres
+@pytest.mark.usefixtures("isolated_postgres")
+def test_worker_orders_legacy_binary_publication_with_a_concurrent_shared_retry(inference_env):
+    from inference_worker.worker import InferenceWorker
+
+    env = inference_env
+    model = register_binary(env)
+    failed = submit(env, {**pair(env), "model_id": model["model_id"], "request_id": str(uuid4())})
+    runtime = BinaryContainers()
+    runtime.failure = "TIMEOUT"
+    assert asyncio.run(consumer(env, runtime).run_once())
+
+    legacy_result, legacy_job = uuid4().hex, uuid4().hex
+    with env.connection.cursor() as cursor:
+        cursor.execute("""
+            INSERT INTO binary_change_results (id,user_id,identity_sha256,inputs,model)
+            SELECT %s,user_id,identity_sha256,inputs,model FROM binary_change_results WHERE id=%s
+        """, (legacy_result, failed["task_id"]))
+        cursor.execute("""
+            INSERT INTO inference_jobs (id,binary_result_id,version_id,image_path,status)
+            SELECT %s,%s,%s,image_path,'QUEUED' FROM inference_jobs WHERE binary_result_id=%s
+        """, (legacy_job, legacy_result, model["version_id"], failed["task_id"]))
+
+    publishing, resume = Event(), Event()
+
+    class Database(AsyncSession):
+        async def commit(self):
+            if any(isinstance(job, InferenceJob) and job.id == legacy_job and job.status == "SUCCEEDED"
+                   and job.finished_at is None for job in self.identity_map.values()):
+                publishing.set()
+                assert await asyncio.to_thread(resume.wait, 10), "测试未释放成果提交"
+            await super().commit()
+
+    sessions = async_sessionmaker(env.sessions.kw["bind"], class_=Database, expire_on_commit=False)
+    worker = InferenceWorker(sessions, env.store, BinaryContainers(), env.root / "jobs", env.root / "results",
+                             binary_storage_root=env.binary_root)
+    request = {"request_id": str(uuid4()), "personal_task_id": failed["personal_task_id"], "expected_attempt_no": 1}
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        running = pool.submit(asyncio.run, worker.run_once())
+        try:
+            assert publishing.wait(10), "旧作业未开始保存成果"
+            retry = pool.submit(env.client.post, f"{TASKS}/{failed['task_id']}/retry", json=request)
+            wait((retry,), timeout=2)
+        finally:
+            resume.set()
+        assert running.result(timeout=10)
+        response = retry.result(timeout=10)
+    assert response.is_success, response.text
+    latest = env.client.get(f"{TASKS}/requests/{request['request_id']}")
+    assert latest.status_code == 200, latest.text
+    assert latest.json()["data"]["task_id"] == legacy_result
+    assert [attempt["status"] for attempt in latest.json()["data"]["attempts"]] == ["TIMEOUT", "SUCCEEDED"]
+    messages = env.client.get("/api/notifications").json()["data"]["items"]
+    assert [message["outcome"] for message in messages] == ["failed"]
 
 
 @pytest.mark.postgres
