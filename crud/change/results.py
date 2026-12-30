@@ -59,9 +59,11 @@ async def get_request_submission(
     return None, legacy.scalar_one_or_none()
 
 
-async def get_by_id(db: AsyncSession, result_id: int):
-    result = await db.execute(select(ChangeResult).where(ChangeResult.id == result_id))
-    return result.scalar_one_or_none()
+async def get_by_id(db: AsyncSession, result_id: int, *, lock: bool = False) -> ChangeResult | None:
+    query = select(ChangeResult).where(ChangeResult.id == result_id)
+    if lock:
+        query = query.with_for_update().execution_options(populate_existing=True)
+    return await db.scalar(query)
 
 
 async def list_succeeded_history(
@@ -187,9 +189,9 @@ async def related_failed_attempts(db: AsyncSession, user_id: int, result_ids: Se
     """), {"user_id": user_id, "result_ids": list(result_ids)})).all()
 
 
-async def delete_failed_attempts(db: AsyncSession, user_id: int, result_ids: Sequence[int]) -> None:
+async def delete_removable_attempts(db: AsyncSession, user_id: int, result_ids: Sequence[int]) -> None:
     await db.execute(delete(ChangeResult).where(
-        ChangeResult.id.in_(result_ids), ChangeResult.user_id == user_id, ChangeResult.status == FAILED,
+        ChangeResult.id.in_(result_ids), ChangeResult.user_id == user_id, ChangeResult.status.in_((FAILED, "CANCELLED")),
     ))
 
 
@@ -220,15 +222,16 @@ def comparison_has_reference_owner() -> ColumnElement[bool]:
 
 
 async def list_classification_sources_in_use(
-    db: AsyncSession, user_id: int, result_ids: set[str], *, excluding: Sequence[int],
+    db: AsyncSession, user_id: int, result_ids: set[str], *, excluding: Sequence[int] = (), processing_only: bool = False,
 ) -> set[str]:
     sources = (
         ChangeResult.before_result_id, ChangeResult.after_result_id,
         ChangeResult.submitted_inputs["before"]["result_id"].as_string(),
         ChangeResult.submitted_inputs["after"]["result_id"].as_string(),
     )
+    owner = ChangeResult.status == PROCESSING if processing_only else comparison_has_reference_owner()
     rows = await db.execute(select(*sources).where(
-        ChangeResult.user_id == user_id, comparison_has_reference_owner(), ChangeResult.id.not_in(excluding),
+        ChangeResult.user_id == user_id, owner, ChangeResult.id.not_in(excluding),
         or_(*(source.in_(result_ids) for source in sources)),
     ))
     return {source for row in rows for source in row if source in result_ids}

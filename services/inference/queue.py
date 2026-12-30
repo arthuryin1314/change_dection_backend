@@ -1,9 +1,11 @@
 """Web-side runtime for model resolution and inference queuing."""
 import asyncio
 from time import monotonic
+from typing import cast
 
 from crud.identification import results as crud_results
 from crud.model.catalog import get_model_and_version
+from crud.personal_tasks.attempts import find_identification_attempt
 from services.identification import admission
 from services.identification.errors import IdentificationConflictError, IdentificationInvalidError, IdentificationNotFoundError
 from services.identification.submissions import StagedClassification, stage_classification
@@ -38,9 +40,12 @@ class QueuedInferenceRuntime:
         assert model is not None and version is not None
         return model, version
 
-    async def stage(self, db, image, model, version, user_id, source, preparation, *, repair_result_id=None) -> StagedClassification:
+    async def stage(
+        self, db, image, model, version, user_id, source, preparation, *, repair_result_id=None, for_identification=False,
+    ) -> StagedClassification:
         return await stage_classification(
             db, image, model, version, user_id, source, preparation, repair_result_id=repair_result_id,
+            for_identification=for_identification,
         )
 
     async def wait(self, db, result_id, *, timeout_seconds: float | None = 125):
@@ -49,6 +54,9 @@ class QueuedInferenceRuntime:
             row = await crud_results.get_inference_result(db, result_id, refresh=True)
             if row is None:
                 raise IdentificationNotFoundError("未找到原识别结果，请到“识别历史”核对")
+            attempt = await find_identification_attempt(db, cast(int, row.user_id), result_id)
+            if row.status == "CANCELLED" or (attempt is not None and attempt.status == "CANCELLED"):
+                raise IdentificationConflictError("识别任务已取消，如需识别请新建任务", error_code="TASK_CANCELLED")
             if row.status == "SUCCEEDED":
                 return row
             if row.status == "FAILED":

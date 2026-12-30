@@ -1,5 +1,6 @@
 from collections.abc import Sequence
 from datetime import datetime
+from typing import NamedTuple
 from uuid import UUID
 
 from sqlalchemy import String, and_, cast, select
@@ -42,6 +43,13 @@ async def find_identification_attempt(
     ).order_by(PersonalTask.id, PersonalTaskAttempt.attempt_no.desc()).limit(1))
 
 
+async def cancelled_identification_results(db: AsyncSession, user_id: int, result_ids: set[str]) -> set[str]:
+    return set(await db.scalars(select(PersonalTaskAttempt.business_id).join(PersonalTask).where(
+        PersonalTask.user_id == user_id, PersonalTask.kind == "identification",
+        PersonalTaskAttempt.business_id.in_(result_ids), PersonalTaskAttempt.status == "CANCELLED",
+    )))
+
+
 async def current_identification_attempt(
     db: AsyncSession, user_id: int, task_id: int,
 ) -> tuple[PersonalTask, PersonalTaskAttempt] | None:
@@ -53,16 +61,26 @@ async def current_identification_attempt(
     return (row[0], row[1]) if row is not None else None
 
 
-async def latest_comparison_attempt(db: AsyncSession, user_id: int, result_id: int) -> tuple[int, int, str] | None:
+class ComparisonAttempt(NamedTuple):
+    task_id: int
+    result_id: int
+    request_id: str
+    attempt_no: int
+    status: AttemptStatus
+    legacy_unverified: bool
+
+
+async def latest_comparison_attempt(db: AsyncSession, user_id: int, result_id: int) -> ComparisonAttempt | None:
     current = aliased(PersonalTaskAttempt)
-    query = (select(PersonalTask.id, ChangeResult.id.label("result_id"), ChangeResult.request_id)
+    query = (select(PersonalTask.id, ChangeResult.id, ChangeResult.request_id, current.attempt_no, current.status,
+                    PersonalTask.legacy_unverified)
              .join(PersonalTaskAttempt, PersonalTaskAttempt.task_id == PersonalTask.id)
              .join(current, and_(current.task_id == PersonalTask.id, current.attempt_no == PersonalTask.current_attempt_no))
              .join(ChangeResult, and_(cast(ChangeResult.id, String) == current.business_id, ChangeResult.user_id == user_id))
              .where(PersonalTask.user_id == user_id, PersonalTask.kind == "classification_change",
                     PersonalTaskAttempt.business_id == str(result_id)))
     matched = (await db.execute(query)).one_or_none()
-    return (matched.id, matched.result_id, matched.request_id) if matched is not None else None
+    return ComparisonAttempt(*matched) if matched is not None else None
 
 
 def pending_attempts(
@@ -93,6 +111,28 @@ async def get_current_attempt(db: AsyncSession, task: PersonalTask) -> PersonalT
     attempt = await db.get(PersonalTaskAttempt, (task.id, task.current_attempt_no))
     assert attempt is not None
     return attempt
+
+
+async def get_owned_current_attempt(
+    db: AsyncSession, user_id: int, task_id: int,
+) -> tuple[PersonalTask, PersonalTaskAttempt] | None:
+    row = (await db.execute(select(PersonalTask, PersonalTaskAttempt).join(PersonalTaskAttempt, and_(
+        PersonalTaskAttempt.task_id == PersonalTask.id,
+        PersonalTaskAttempt.attempt_no == PersonalTask.current_attempt_no,
+    )).where(PersonalTask.id == task_id, PersonalTask.user_id == user_id))).one_or_none()
+    return (row[0], row[1]) if row is not None else None
+
+
+async def has_active_job_user(db: AsyncSession, job_id: str) -> bool:
+    return (await db.execute(pending_attempts(inference_job_id=job_id).limit(1))).first() is not None
+
+
+async def active_identification_results(db: AsyncSession, user_id: int, result_ids: set[str]) -> set[str]:
+    return set(await db.scalars(select(PersonalTaskAttempt.business_id).join(PersonalTask).where(
+        PersonalTask.user_id == user_id, PersonalTask.kind == "identification",
+        PersonalTaskAttempt.attempt_no == PersonalTask.current_attempt_no, PersonalTaskAttempt.status == "PROCESSING",
+        PersonalTaskAttempt.business_id.in_(result_ids),
+    )))
 
 
 async def remove_current_attempt(db: AsyncSession, task: PersonalTask, attempt: PersonalTaskAttempt) -> None:

@@ -17,6 +17,7 @@ from crud.model import catalog as crud_catalog
 from crud.personal_tasks.attempts import current_identification_attempt, find_identification_attempt
 from models.classification_results import ClassificationResult
 from models.identification_requests import IdentificationRequest
+from models.personal_tasks import PersonalTaskAttempt
 from models.system_models import SystemModel, SystemModelVersion
 from schemas.identification.contracts import CreateIdentificationResultRequest, RetryIdentificationResultRequest
 from schemas.identification.status import SUCCEEDED
@@ -219,14 +220,14 @@ async def get_history(db: AsyncSession, result_id: str, user_id: int, is_admin: 
 
 async def _add_attempt_state(
     db: AsyncSession, data: dict, row: ClassificationResult, user_id: int, receipt: IdentificationRequest | None = None,
-) -> bool:
+) -> tuple[bool, PersonalTaskAttempt | None]:
     data["image_content_version"] = (row.source_snapshot or {}).get("image_content_version")
     task_id: int | None
     attempt_no: int | None
     if receipt is None:
         attempt = await find_identification_attempt(db, user_id, row.id)
         if attempt is None:
-            return False
+            return False, None
         task_id, attempt_no = attempt.task_id, attempt.attempt_no
         receipt = await requests.request_for_attempt(db, user_id, task_id, attempt_no)
     else:
@@ -236,7 +237,7 @@ async def _add_attempt_state(
     if current is None:
         if receipt is not None:
             raise deleted_submission(receipt.request_id)
-        return False
+        return False, None
     task, latest_attempt = current
     latest = receipt
     if receipt is None or not receipt.is_primary or latest_attempt.attempt_no != attempt_no:
@@ -245,7 +246,8 @@ async def _add_attempt_state(
         data.update(receipt.selection or {}, request_id=str(receipt.request_id))
     data.update(task_id=task_id, attempt_no=attempt_no, current_attempt_no=latest_attempt.attempt_no,
                 latest_result_id=latest_attempt.business_id, latest_request_id=str(latest.request_id) if latest is not None else None)
-    return not task.legacy_unverified and latest_attempt.attempt_no == attempt_no
+    is_current = latest_attempt.attempt_no == attempt_no
+    return not task.legacy_unverified and is_current, latest_attempt if is_current else None
 
 
 async def get_result(
@@ -260,7 +262,12 @@ async def get_result(
     model_status = (assess_version(model, version, "land-cover", exact=True).status
                     if "version_id" in reference else "LEGACY_UNVERIFIED")
     data["model"] = public_model_snapshot(reference, model_status)
-    current_attempt = await _add_attempt_state(db, data, row, user_id, receipt)
+    current_attempt, attempt = await _add_attempt_state(db, data, row, user_id, receipt)
+    data["can_cancel"] = False
+    if attempt is not None and attempt.status == "CANCELLED":
+        finished = _iso(attempt.finished_at)
+        data.update(status="CANCELLED", task_status="CANCELLED", completed_at=finished, updated_at=finished)
+        return data
     if row.status == SUCCEEDED:
         artifacts = await asyncio.to_thread(check_artifacts, row)
         data["artifact_check"] = artifacts.to_dict()
@@ -268,6 +275,8 @@ async def get_result(
     job = await crud_jobs.get_classification_job(db, result_id)
     updated_at = row.completed_at or row.heartbeat_at
     if job is not None:
+        data["can_cancel"] = (current_attempt and attempt is not None and attempt.status == "PROCESSING"
+                              and row.status == "PROCESSING" and job.status == "QUEUED")
         failure = None
         if job.failure is not None:
             code = job.failure["code"]
@@ -315,7 +324,10 @@ async def submit_background(
     options = {"repair_result_id": payload.repair_result_id} if payload.repair_result_id is not None else {}
     row, job = await runtime.submit(db, payload.image_id, payload.model_id, user_id, **options)
     assert job is not None
-    data = {"result_id": row.id, "status": row.status, "task_status": job.status}
+    data = {"result_id": row.id, "status": row.status, "task_status": job.status, "can_cancel": False}
+    if job.status == "QUEUED" and row.status == "PROCESSING":
+        is_current, attempt = await _add_attempt_state(db, data, row, user_id)
+        data["can_cancel"] = is_current and attempt is not None and attempt.status == "PROCESSING"
     reason = await get_wait_reason(db, job)
     if reason is not None:
         data["wait_reason"] = reason

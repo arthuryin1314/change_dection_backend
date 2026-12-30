@@ -306,6 +306,7 @@ async def _accept(
                 )
         staged = await runtime.stage(
             db, image, model, version, user_id, source, preparation, repair_result_id=repair_result_id,
+            for_identification=True,
         )
     except IdentificationBusyError as exc:
         if request_id is None or exc.blocking_job_id is None:

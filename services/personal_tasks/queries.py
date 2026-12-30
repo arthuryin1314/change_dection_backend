@@ -26,6 +26,7 @@ from schemas.personal_tasks.contracts import (
     TaskTarget,
 )
 from services.binary_change.tasks import binary_task_options
+from services.change.cancellation import comparison_can_cancel
 from services.change.inputs import comparison_input_unavailable
 from services.change.recovery import is_checking
 from services.identification.retry_options import CLEANUP_PENDING, failed_identification_options
@@ -105,15 +106,16 @@ def _target(snapshot: TaskSnapshot) -> TaskTarget | None:
         )
     if binary is not None and snapshot.job is not None:
         model_status = assess_version(snapshot.model, snapshot.version, "change-detection", exact=True).status
+        succeeded = binary.succeeded_at is not None and snapshot.status != "CANCELLED"
         return TaskTarget(
-            kind="binary_change", id=binary.id, result_id=binary.id if binary.succeeded_at is not None else None,
+            kind="binary_change", id=binary.id, result_id=binary.id if succeeded else None,
             before_image_id=binary.inputs[0]["id"],
             after_image_id=binary.inputs[1]["id"], model_id=binary.model["id"],
             before_sha256=binary.inputs[0].get("sha256"), after_sha256=binary.inputs[1].get("sha256"),
             model_name=binary.model.get("name"), model_version=binary.model.get("version"),
             before_image_content_version=binary.inputs[0].get("content_version"),
             after_image_content_version=binary.inputs[1].get("content_version"),
-            threshold=binary.model.get("threshold"), history_succeeded=binary.succeeded_at is not None,
+            threshold=binary.model.get("threshold"), history_succeeded=succeeded,
             model=ComparisonModelVersion.model_validate(public_model_snapshot(binary.model, model_status)),
         )
     if change is not None:
@@ -228,6 +230,7 @@ def _item(snapshot: TaskSnapshot) -> TaskItem:
     phase: str = status
     reason: InferenceWaitReason | None = None
     periods = None
+    can_cancel = False
     position = snapshot.position if status == "QUEUED" else None
     if status in ("QUEUED", "RUNNING"):
         if change is not None:
@@ -251,6 +254,11 @@ def _item(snapshot: TaskSnapshot) -> TaskItem:
             before=_period(snapshot, "before", snapshot.before, snapshot.before_job, snapshot.before_position),
             after=_period(snapshot, "after", snapshot.after, snapshot.after_job, snapshot.after_position),
         )
+        can_cancel = comparison_can_cancel(
+            change,
+            periods.before.task_status if periods.before.status == "PENDING" else None,
+            periods.after.task_status if periods.after.status == "PENDING" else None,
+        )
         if status == "RUNNING" and phase in ("PREPARING", "WAITING_BEFORE", "ENSURING_BEFORE", "ENSURING_AFTER"):
             running_periods = [p for p in (periods.before, periods.after) if p.task_status == "RUNNING"]
             queued_periods = [p for p in (periods.before, periods.after) if p.task_status == "QUEUED"]
@@ -259,6 +267,9 @@ def _item(snapshot: TaskSnapshot) -> TaskItem:
                 status = "QUEUED"
                 position = min((p.queue_position for p in queued_periods if p.queue_position is not None), default=None)
             reason = reason or next((p.wait_reason for p in current_periods if p.wait_reason is not None), None)
+    elif status == "QUEUED" and job is not None:
+        can_cancel = (snapshot.identification is not None and snapshot.identification.status == "PROCESSING"
+                      or snapshot.binary is not None and snapshot.binary.succeeded_at is None)
 
     updated_at = snapshot.attempt.finished_at
     if updated_at is None:
@@ -277,6 +288,7 @@ def _item(snapshot: TaskSnapshot) -> TaskItem:
     kind = snapshot.task.kind
     return TaskItem(
         id=snapshot.task.id, kind=kind, status=status, title=_title(snapshot), created_at=snapshot.task.created_at,
+        can_cancel=can_cancel and snapshot.attempt.status == "PROCESSING" and not snapshot.task.legacy_unverified,
         updated_at=updated_at, revision=int(snapshot.observed_at.timestamp()) * 1_000_000 + snapshot.observed_at.microsecond,
         current_attempt_no=snapshot.attempt.attempt_no,
         phase=phase,

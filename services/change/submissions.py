@@ -456,10 +456,10 @@ async def _prepare_and_claim(
             if current.id != retry.result_id or current.status != FAILED:
                 raise _InvalidSubmissionInputs(409, "原任务状态已变化，请先查看最新进度。", error_code=CHANGE_RESULT_NOT_RETRYABLE)
             latest = await latest_comparison_attempt(db, user_id, current.id)
-            if latest is not None and latest[1] != current.id:
+            if latest is not None and latest.result_id != current.id:
                 raise _InvalidSubmissionInputs(
                     409, "原任务已有后续尝试，请先查看最新进度。", error_code=CHANGE_RESULT_NOT_RETRYABLE,
-                    task_id=latest[0], latest_request_id=latest[2],
+                    task_id=latest.task_id, latest_request_id=latest.request_id,
                 )
         if isinstance(prepared, ChangeResultError):
             raise prepared

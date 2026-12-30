@@ -12,6 +12,7 @@ from models.change_results import ChangeRequest, ChangeResult
 from schemas.change.contracts import ChangePeriodProgress
 from schemas.change.errors import IDENTIFICATION_EXECUTION_FAILED, INVALID_CHANGE_AREA
 from schemas.change.status import FAILED, PROCESSING, SUCCEEDED
+from services.change.cancellation import comparison_can_cancel
 from services.change.errors import ChangeResultError, deleted_submission, unbound_submission_error
 from services.change.inputs import comparison_input_unavailable, submitted_image_snapshot
 from services.change.model_versions import comparison_versions
@@ -371,8 +372,14 @@ async def serialize_request(
     else:
         data["disposition"] = selection.get("disposition", "MERGED")
     latest = await latest_comparison_attempt(db, row.user_id, row.id)
-    data["task_id"] = latest[0] if latest is not None else None
-    data["latest_request_id"] = latest[2] if latest is not None and latest[1] != row.id else request_id
+    data["task_id"] = latest.task_id if latest is not None else None
+    data["current_attempt_no"] = latest.attempt_no if latest is not None else None
+    data["latest_request_id"] = latest.request_id if latest is not None and latest.result_id != row.id else request_id
+    data["can_cancel"] = (latest is not None and latest.result_id == row.id and not latest.legacy_unverified
+                          and latest.status == "PROCESSING" and comparison_can_cancel(row, *(
+                              periods[period].get("task_status") if periods[period]["status"] == "PENDING" else None
+                              for period in ("before", "after")
+                          )))
     reference = row.submitted_inputs.get("model", {})
     if row.status == FAILED:
         model, current_model, decision = await task_model_versions(db, reference, "land-cover")
@@ -420,14 +427,14 @@ async def get_request_response(db: AsyncSession, request_id: str, user_id: int) 
                        error_code=row.error_code)
         failure.update({key: data[key] for key in (
             "inputs", "task_id", "latest_request_id", "model", "current_model", "retry_unavailable_reason",
-            "disposition", "canonical_request_id",
+            "disposition", "canonical_request_id", "can_cancel",
         )})
         if failure["latest_request_id"] == request_id:
             unavailable = await comparison_input_unavailable(db, user_id, row.submitted_inputs)
             if unavailable is not None:
                 failure.update(input_unavailable_reason=unavailable, retry_unavailable_reason=unavailable)
         return status, data["error_message"], failure
-    return 200, "变化分析完成", data
+    return 200, "排队任务已取消" if row.status == "CANCELLED" else "变化分析完成", data
 
 
 async def list_history(db: AsyncSession, user_id: int, page: int, page_size: int) -> dict:

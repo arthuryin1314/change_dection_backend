@@ -47,6 +47,7 @@ async def serialize_task_progress(
     if personal_task_id is not None and personal is None:
         raise BinaryTaskError(404, "未找到这项二值检测任务")
     attempts = []
+    current = None
     history_task_id = row.id if row.succeeded_at is not None else None
     if personal is not None:
         current = await get_current_attempt(db, personal)
@@ -62,12 +63,17 @@ async def serialize_task_progress(
             receipt = await requests.request_for_attempt(db, row.user_id, personal.id, current.attempt_no)
 
     data = {**serialize_task(row, job), **await binary_task_options(db, row, job)}
+    data["can_cancel"] = (personal is not None and not personal.legacy_unverified and current is not None
+                          and current.status == "PROCESSING" and job.status == "QUEUED" and row.succeeded_at is None)
     if personal is None:
         data["retry_original_allowed"] = False
+    elif current is not None and current.status == "CANCELLED":
+        data.update(status="CANCELLED", failure=None, cleanup_pending=False, started_at=None, finished_at=current.finished_at,
+                    retry_original_allowed=False, retry_unavailable_reason=None, input_unavailable_reason=None)
     data.update(personal_task_id=personal.id if personal is not None else None,
                 attempt_no=personal.current_attempt_no if personal is not None else None, attempts=attempts,
                 history_succeeded=history_task_id is not None, history_task_id=history_task_id)
-    reason = await get_wait_reason(db, job)
+    reason = await get_wait_reason(db, job) if data["status"] != "CANCELLED" else None
     if reason is not None:
         data["wait_reason"] = reason
     if receipt is not None:

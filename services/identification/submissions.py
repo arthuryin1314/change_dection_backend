@@ -14,6 +14,7 @@ from rasterio.errors import RasterioError
 from crud.identification import results as crud_results
 from crud.inference import jobs as crud_jobs
 from crud.model.catalog import get_model_and_version
+from crud.personal_tasks.attempts import cancelled_identification_results
 from models.classification_results import ClassificationResult
 from models.inference_jobs import InferenceJob
 from schemas.identification.status import FAILED, PROCESSING, SUCCEEDED
@@ -122,7 +123,7 @@ def _recheck(row, preparation: ClassificationPreparation) -> InspectedArtifacts:
 
 
 async def stage_classification(
-    db, image, model, version, user_id, source, preparation, *, repair_result_id=None,
+    db, image, model, version, user_id, source, preparation, *, repair_result_id=None, for_identification=False,
 ) -> StagedClassification:
     identity = classification_identity(user_id, source.sha256, version, mask_sha256=source.mask_sha256)
     candidates = await crud_results.records_for_computation(db, user_id, identity.sha256())
@@ -137,8 +138,12 @@ async def stage_classification(
     if waiting_job is not None and waiting_job.status not in ("QUEUED", "RUNNING"):
         candidates = await crud_results.records_for_computation(db, user_id, identity.sha256())
         waiting_job = None
+    cancelled = await cancelled_identification_results(db, user_id, {record.id for record in candidates}) if (
+        for_identification and candidates
+    ) else set()
     if waiting_job is not None:
         same_record = next((record for record in candidates if record.source_image_id == image.id
+                            and record.status == PROCESSING and record.id not in cancelled
                             and (record.inference_job_id == waiting_job.id or record.id == waiting_job.result_id)), None)
         if same_record is not None:
             return StagedClassification(same_record, waiting_job, "WAITING", created_result=False)
@@ -161,7 +166,7 @@ async def stage_classification(
             if inspected.check.status == "AVAILABLE":
                 if inspected.areas is not None:
                     await crud_results.save_computation_areas(db, candidate, inspected.areas)
-                if candidate.source_image_id == image.id:
+                if candidate.source_image_id == image.id and candidate.id not in cancelled:
                     return StagedClassification(candidate, job, "REUSED", created_result=False)
                 reusable = candidate, job
                 break

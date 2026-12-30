@@ -10,7 +10,7 @@ from schemas.exports.contracts import ExportItem
 from schemas.inference.progress import InferenceWaitReason
 
 
-TaskStatus = Literal["QUEUED", "RUNNING", "SUCCEEDED", "PARTIAL", "FAILED"]
+TaskStatus = Literal["QUEUED", "RUNNING", "SUCCEEDED", "PARTIAL", "FAILED", "CANCELLED"]
 TaskStatusFilter = Literal["active", "complete", "failed"]
 TaskId = Annotated[int, Path(ge=1, le=2**31 - 1)]
 TaskPage = Annotated[int, Query(ge=1, le=2**31 - 1)]
@@ -62,6 +62,7 @@ class TaskItem(BaseModel):
     id: int
     kind: TaskKind
     status: TaskStatus
+    can_cancel: bool = False
     title: str
     created_at: datetime
     updated_at: datetime
@@ -99,6 +100,10 @@ class TaskList(BaseModel):
 
 class TaskRemovalConfirmation(BaseModel):
     confirmation_token: str = Field(min_length=1, max_length=2048)
+
+
+class TaskCancellationConfirmation(BaseModel):
+    expected_attempt_no: int = Field(ge=1, le=2**31 - 1)
 
 
 class TaskRemovalImage(BaseModel):

@@ -77,6 +77,7 @@ def _current_tasks(user_id: int, task_id: int | None):
     task, attempt = PersonalTask, PersonalTaskAttempt
     identification, binary, change, job = ClassificationResult, BinaryChangeResult, ChangeResult, InferenceJob
     status = case(
+        (attempt.status == "CANCELLED", "CANCELLED"),
         (attempt.status.in_(("FAILED", "TIMEOUT")), "FAILED"),
         (attempt.status == "SUCCEEDED", "SUCCEEDED"),
         (VectorExport.status == "queued", "QUEUED"),

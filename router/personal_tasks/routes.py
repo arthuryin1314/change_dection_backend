@@ -6,9 +6,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from config.db_config import get_db
 from models.users import User
 from schemas.personal_tasks.contracts import (
-    TaskId, TaskKind, TaskPage, TaskPageSize, TaskRemovalConfirmation, TaskStatusFilter,
+    TaskCancellationConfirmation, TaskId, TaskKind, TaskPage, TaskPageSize, TaskRemovalConfirmation, TaskStatusFilter,
 )
-from services.personal_tasks import queries, removal
+from services.personal_tasks import cancellation, queries, removal
 from utils.security.get_user_by_token import get_current_user
 from utils.web.response import error_response, success_response
 
@@ -40,6 +40,16 @@ async def get_task(task_id: TaskId, db: Database, user: CurrentUser):
     return success_response(data=result.model_dump(mode="json"))
 
 
+@router.post("/{task_id}/cancel")
+async def cancel_task(task_id: TaskId, payload: TaskCancellationConfirmation, db: Database, user: CurrentUser):
+    try:
+        await cancellation.cancel_task(db, user.id, task_id, payload.expected_attempt_no)
+    except cancellation.TaskCancellationError as exc:
+        status = 404 if exc.code == "TASK_NOT_FOUND" else 409
+        return error_response(status, str(exc), {"error_code": exc.code})
+    return success_response(message="排队任务已取消")
+
+
 @router.post("/{task_id}/removal-preview")
 async def preview_task_removal(task_id: TaskId, db: Database, user: CurrentUser):
     try:
@@ -55,4 +65,4 @@ async def remove_task(task_id: TaskId, payload: TaskRemovalConfirmation, db: Dat
         await removal.confirm_removal(db, user.id, task_id, payload.confirmation_token)
     except removal.TaskRemovalError as exc:
         return _removal_error(exc)
-    return success_response(message="失败任务已移除")
+    return success_response(message="任务已移除")

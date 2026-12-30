@@ -105,6 +105,12 @@ async def lock_job(db: AsyncSession, job_id: str, *, refresh: bool = False) -> I
                            .with_for_update().execution_options(populate_existing=refresh))
 
 
+async def lock_jobs(db: AsyncSession, job_ids: set[str]) -> dict[str, InferenceJob]:
+    jobs = await db.scalars(select(InferenceJob).where(InferenceJob.id.in_(job_ids)).order_by(InferenceJob.id)
+                            .with_for_update().execution_options(populate_existing=True))
+    return {job.id: job for job in jobs}
+
+
 async def lock_next_queued_job(db: AsyncSession) -> InferenceJob | None:
     return await db.scalar(select(InferenceJob).where(InferenceJob.status == "QUEUED")
                            .order_by(*QUEUE_ORDER).with_for_update(skip_locked=True).limit(1))

@@ -43,6 +43,8 @@ async def create_task(payload: CreateBinaryChangeTask, db: Database, current_use
 
 def _submission_response(data: dict):
     data = jsonable_encoder(data)
+    if data["status"] == "CANCELLED":
+        return api_response(200, "排队任务已取消", data)
     if data["status"] == "SUCCEEDED" or data["history_succeeded"]:
         return api_response(200, "已找到之前完成的二值检测任务", data)
     if data["status"] in ("FAILED", "TIMEOUT"):
