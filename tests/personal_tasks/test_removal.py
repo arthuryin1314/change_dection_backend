@@ -81,6 +81,8 @@ def test_removed_cancelled_identification_preserves_comparisons_using_the_same_i
     import rasterio
     from rasterio.transform import from_origin
     from services.change import orchestration, submissions
+    from services.identification.errors import IdentificationConflictError
+    from services.inference.queue import get_inference_runtime
 
     env = inference_env
     scheduled = []
@@ -104,6 +106,14 @@ def test_removed_cancelled_identification_preserves_comparisons_using_the_same_i
     assert [(ref.kind, ref.status) for ref in references(env, env.image_id)] == [
         ("classification_change", "PROCESSING"), ("identification", "CANCELLED"),
     ]
+
+    async def wait_for_cancelled_identification():
+        async with env.sessions() as db:
+            with pytest.raises(IdentificationConflictError) as cancelled:
+                await get_inference_runtime().wait(db, result_id, timeout_seconds=1)
+            assert cancelled.value.data["error_code"] == "TASK_CANCELLED"
+
+    asyncio.run(wait_for_cancelled_identification())
 
     def complete_comparison():
         classification = worker(env, Containers())
