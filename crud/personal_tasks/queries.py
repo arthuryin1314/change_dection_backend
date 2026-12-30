@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from datetime import datetime
+from uuid import UUID
 
 from sqlalchemy import BigInteger, String, and_, case, cast, func, or_, select, true
 from sqlalchemy.dialects.postgresql import aggregate_order_by
@@ -13,6 +14,7 @@ from models.binary_change_results import BinaryChangeResult
 from models.change_results import ChangeRequest, ChangeResult
 from models.classification_results import ClassificationResult
 from models.images import Image
+from models.identification_requests import IdentificationRequest
 from models.inference_jobs import InferenceJob
 from models.personal_tasks import PersonalTask, PersonalTaskAttempt
 from models.system_models import SystemModel, SystemModelVersion
@@ -52,6 +54,8 @@ class TaskSnapshot:
     status: TaskStatus
     observed_at: datetime
     attempts: list[dict] | None
+    identification_request_id: UUID | None
+    identification_selection: dict | None
 
 
 def _owned_classification_job(result, job):
@@ -157,7 +161,6 @@ async def snapshots(
     if task_id is not None:
         version_columns = (*version_columns, SystemModelVersion.version, SystemModelVersion.asset_index,
                            SystemModelVersion.manifest_sha256)
-
     query = (
         select(
             stats.c.total, stats.c.active_count, task, attempt, identification, binary, change, ChangeRequest, job,
@@ -165,9 +168,15 @@ async def snapshots(
             Image.img_path, last_image.img_path, Image.image_name, last_image.image_name,
             SystemModel, SystemModelVersion, select_availability(), page.c.status,
             func.statement_timestamp(), _attempt_history() if task_id is not None else cast(None, String),
+            IdentificationRequest.request_id, IdentificationRequest.selection,
         ).select_from(stats.outerjoin(page, true()))
         .outerjoin(task, task.id == page.c.id)
         .outerjoin(attempt, and_(attempt.task_id == page.c.id, attempt.attempt_no == page.c.attempt_no))
+        .outerjoin(IdentificationRequest, and_(
+            task.kind == "identification", IdentificationRequest.user_id == task.user_id,
+            IdentificationRequest.task_id == task.id, IdentificationRequest.attempt_no == attempt.attempt_no,
+            IdentificationRequest.is_primary.is_(True),
+        ))
         .outerjoin(identification, identification.id == page.c.identification_id)
         .outerjoin(binary, binary.id == page.c.binary_id)
         .outerjoin(change, change.id == page.c.change_id)
@@ -191,7 +200,8 @@ async def snapshots(
         .outerjoin(SystemModel, SystemModel.id == SystemModelVersion.model_id)
         .options(
             load_only(identification.status, identification.source_image_id,
-                      identification.source_snapshot, identification.failure_detail, identification.heartbeat_at,
+                      identification.source_snapshot, identification.image_content_sha256, identification.inference_parameters,
+                      identification.failure_detail, identification.heartbeat_at,
                       identification.completed_at),
             load_only(binary.inputs, binary.model),
             load_only(change.request_id, change.status, change.before_image_id, change.after_image_id,
@@ -217,6 +227,6 @@ async def snapshots(
     return [TaskSnapshot(*row[2:]) for row in rows if row[2] is not None], total, active_count
 
 
-async def owner_has_task(db: AsyncSession, user_id: int, task_id: int, kind: str) -> bool:
+async def owned_task_attempt_number(db: AsyncSession, user_id: int, task_id: int, kind: str) -> int | None:
     current = _current_tasks(user_id, task_id)
-    return (await db.scalar(select(current.c.id).where(current.c.kind == kind))) is not None
+    return await db.scalar(select(current.c.attempt_no).where(current.c.kind == kind))

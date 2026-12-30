@@ -1,6 +1,7 @@
 import asyncio
 import math
-from typing import Any
+from typing import TYPE_CHECKING, Any
+from uuid import UUID
 
 from pyproj import CRS
 from pyproj.exceptions import CRSError as ProjectionError
@@ -10,20 +11,29 @@ from rasterio.warp import transform_bounds
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.identification import results as crud_results
+from crud.identification import requests
 from crud.inference import jobs as crud_jobs
 from crud.model import catalog as crud_catalog
+from crud.personal_tasks.attempts import current_identification_attempt, find_identification_attempt
 from models.classification_results import ClassificationResult
-from models.inference_jobs import InferenceJob
+from models.identification_requests import IdentificationRequest
 from models.system_models import SystemModel, SystemModelVersion
+from schemas.identification.contracts import CreateIdentificationResultRequest, RetryIdentificationResultRequest
 from schemas.identification.status import SUCCEEDED
 from services.image.snapshots import normalize_image_snapshot
+from services.identification.admission import deleted_submission, rejection_error, retry_result
 from services.identification.artifacts import check_artifacts
 from services.identification.errors import IdentificationNotFoundError
+from services.identification.retry_options import failed_identification_options
 from services.inference.errors import identification_failure_detail, inference_failure_message
 from services.inference.progress import get_wait_reason
 from services.model.availability import assess_version
+from services.model.task_versions import inspect_saved_versions, model_version_pair, public_model_snapshot, task_model_versions
 from schemas.model.classification import ordered_class_definitions
 from utils.web.errors import CLASSIFICATION_AREA_ERROR_MESSAGE
+
+if TYPE_CHECKING:
+    from services.inference.queue import QueuedInferenceRuntime
 
 
 def _iso(value):
@@ -33,8 +43,7 @@ def _iso(value):
 def _registry_source_ids(row: ClassificationResult) -> tuple[int, int] | None:
     if row.source_snapshot is None:
         return None
-    model = row.source_snapshot["model"]
-    return (model["id"], model["version_id"]) if "version_id" in model else None
+    return model_version_pair(row.source_snapshot["model"])
 
 
 async def _load_registry_source(
@@ -144,17 +153,20 @@ async def list_history(db: AsyncSession, user_id: int, is_admin: bool, page: int
         db, user_id, offset=(page - 1) * page_size, limit=page_size,
     )
     references = {reference for row in rows if (reference := _registry_source_ids(row)) is not None}
-    models, versions = await crud_catalog.get_models_and_versions(db, references)
+    models, versions, decisions = await inspect_saved_versions(db, references, "land-cover")
     items = []
     for row in rows:
         model, version = None, None
+        status = "LEGACY_UNVERIFIED"
         if (reference := _registry_source_ids(row)) is not None:
             model_id, version_id = reference
             model, version = models.get(model_id), versions.get(version_id)
-        source, model_available = _serialize_source_for_user(row, is_admin, model, version)
+            status = decisions[reference].status
+        source, _ = _serialize_source_for_user(row, is_admin, model, version)
         items.append({
             "result_id": row.id,
-            "model_available": model_available,
+            "model_available": status == "CURRENT",
+            "model": public_model_snapshot((row.source_snapshot or {}).get("model", {}), status),
             "source": source,
             "completed_at": _iso(row.completed_at),
             "area_status": row.area_status,
@@ -177,6 +189,10 @@ async def get_history(db: AsyncSession, result_id: str, user_id: int, is_admin: 
         raise IdentificationNotFoundError("历史记录不存在或无权访问")
     model, version = await _load_registry_source(db, row)
     data = _serialize_result_for_user(row, is_admin, model, version)
+    reference = (row.source_snapshot or {}).get("model", {})
+    data["model"], data["current_model"], _ = await task_model_versions(db, reference, "land-cover")
+    data["model_available"] = data["model"]["status"] == "CURRENT"
+    await _add_attempt_state(db, data, row, user_id)
     data["crs_label"] = await asyncio.to_thread(_crs_label, row.crs)
     artifacts = await asyncio.to_thread(check_artifacts, row)
     data["artifact_check"] = artifacts.to_dict()
@@ -201,32 +217,114 @@ async def get_history(db: AsyncSession, result_id: str, user_id: int, is_admin: 
     return data
 
 
-async def get_result(db: AsyncSession, result_id: str, user_id: int, is_admin: bool) -> dict:
+async def _add_attempt_state(
+    db: AsyncSession, data: dict, row: ClassificationResult, user_id: int, receipt: IdentificationRequest | None = None,
+) -> bool:
+    data["image_content_version"] = (row.source_snapshot or {}).get("image_content_version")
+    task_id: int | None
+    attempt_no: int | None
+    if receipt is None:
+        attempt = await find_identification_attempt(db, user_id, row.id)
+        if attempt is None:
+            return False
+        task_id, attempt_no = attempt.task_id, attempt.attempt_no
+        receipt = await requests.request_for_attempt(db, user_id, task_id, attempt_no)
+    else:
+        task_id, attempt_no = receipt.task_id, receipt.attempt_no
+    assert task_id is not None and attempt_no is not None
+    current = await current_identification_attempt(db, user_id, task_id)
+    if current is None:
+        if receipt is not None:
+            raise deleted_submission(receipt.request_id)
+        return False
+    task, latest_attempt = current
+    latest = receipt
+    if receipt is None or not receipt.is_primary or latest_attempt.attempt_no != attempt_no:
+        latest = await requests.request_for_attempt(db, user_id, task_id, latest_attempt.attempt_no)
+    if receipt is not None:
+        data.update(receipt.selection or {}, request_id=str(receipt.request_id))
+    data.update(task_id=task_id, attempt_no=attempt_no, current_attempt_no=latest_attempt.attempt_no,
+                latest_result_id=latest_attempt.business_id, latest_request_id=str(latest.request_id) if latest is not None else None)
+    return not task.legacy_unverified and latest_attempt.attempt_no == attempt_no
+
+
+async def get_result(
+    db: AsyncSession, result_id: str, user_id: int, is_admin: bool, *, receipt: IdentificationRequest | None = None,
+) -> dict:
     row = await crud_results.get_result_by_id(db, result_id, user_id)
     if row is None:
         raise IdentificationNotFoundError("未找到这条识别结果，请到“识别历史”核对")
     model, version = await _load_registry_source(db, row)
     data = _serialize_result_for_user(row, is_admin, model, version)
+    reference = (row.source_snapshot or {}).get("model", {})
+    model_status = (assess_version(model, version, "land-cover", exact=True).status
+                    if "version_id" in reference else "LEGACY_UNVERIFIED")
+    data["model"] = public_model_snapshot(reference, model_status)
+    current_attempt = await _add_attempt_state(db, data, row, user_id, receipt)
     if row.status == SUCCEEDED:
         artifacts = await asyncio.to_thread(check_artifacts, row)
         data["artifact_check"] = artifacts.to_dict()
         data["render_status"] = artifacts.status
     job = await crud_jobs.get_classification_job(db, result_id)
+    updated_at = row.completed_at or row.heartbeat_at
     if job is not None:
         failure = None
         if job.failure is not None:
             code = job.failure["code"]
             failure = {"code": code, "message": inference_failure_message(code, binary=False)}
-        data.update(task_status=job.status, failure=failure)
+        data.update(task_status=job.status, failure=failure, execution_stage=job.last_execution_stage or job.execution_stage,
+                    queue_position=await crud_jobs.get_queue_position(db, job))
+        updated_at = max(updated_at, job.progress_updated_at)
         reason = await get_wait_reason(db, job)
         if reason is not None:
             data["wait_reason"] = reason
+    data["updated_at"] = _iso(updated_at)
+    if row.status == "FAILED":
+        if current_attempt:
+            data.update(await failed_identification_options(db, user_id, row, job, legacy_unverified=False))
+        else:
+            data.update(retryable=False, retry_unavailable_reason="请打开原任务核对最新尝试和可用操作")
     return data
 
 
-async def serialize_submission(db: AsyncSession, row: ClassificationResult, job: InferenceJob) -> dict:
+async def get_request(db: AsyncSession, request_id: UUID, user_id: int, is_admin: bool) -> dict:
+    receipt = await requests.get_request(db, user_id, request_id)
+    if receipt is None:
+        raise IdentificationNotFoundError(
+            "尚未查到这次提交，请继续核对", request_id=str(request_id), error_code="IDENTIFICATION_REQUEST_UNKNOWN",
+        )
+    if receipt.fingerprint is None:
+        raise deleted_submission(request_id)
+    if receipt.result_id is None:
+        raise await rejection_error(db, receipt, verify_inputs=True)
+    try:
+        data = await get_result(db, receipt.result_id, user_id, is_admin, receipt=receipt)
+    except IdentificationNotFoundError as exc:
+        raise deleted_submission(request_id) from exc
+    return data
+
+
+async def submit_background(
+    db: AsyncSession, runtime: "QueuedInferenceRuntime", user_id: int, is_admin: bool, payload: CreateIdentificationResultRequest,
+) -> dict:
+    if payload.request_id is not None:
+        await runtime.submit(
+            db, payload.image_id, payload.model_id, user_id, repair_result_id=payload.repair_result_id, selection=payload,
+        )
+        return await get_request(db, payload.request_id, user_id, is_admin)
+    options = {"repair_result_id": payload.repair_result_id} if payload.repair_result_id is not None else {}
+    row, job = await runtime.submit(db, payload.image_id, payload.model_id, user_id, **options)
+    assert job is not None
     data = {"result_id": row.id, "status": row.status, "task_status": job.status}
     reason = await get_wait_reason(db, job)
     if reason is not None:
         data["wait_reason"] = reason
     return data
+
+
+async def retry_background(
+    db: AsyncSession, runtime: "QueuedInferenceRuntime", user_id: int, is_admin: bool, result_id: str,
+    payload: RetryIdentificationResultRequest,
+) -> dict:
+    await retry_result(db, runtime, user_id, result_id, payload)
+    return await get_request(db, payload.request_id, user_id, is_admin)

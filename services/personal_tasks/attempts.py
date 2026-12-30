@@ -16,11 +16,14 @@ async def accept_task(
     db: AsyncSession, *, user_id: int, kind: TaskKind, business_id: str,
     inference_job_id: str | None = None, task: PersonalTask | None = None,
     status: Literal["PROCESSING", "SUCCEEDED"] = "PROCESSING", notify: bool = True,
-) -> None:
+) -> PersonalTaskAttempt:
     # The submission transaction already holds the initiating account lock.
     operation_id = await register_operation(db, operation_type=kind, initiator_id=user_id) if notify else None
-    await attempts.add_attempt(db, user_id=user_id, kind=kind, business_id=business_id, inference_job_id=inference_job_id,
-                               task=task, operation_id=operation_id, status=status, now=datetime.now(timezone.utc))
+    attempt = await attempts.add_attempt(
+        db, user_id=user_id, kind=kind, business_id=business_id, inference_job_id=inference_job_id,
+        task=task, operation_id=operation_id, status=status, now=datetime.now(timezone.utc),
+    )
+    return attempt
 
 
 async def record_inference_outcome(db: AsyncSession, job: InferenceJob) -> None:

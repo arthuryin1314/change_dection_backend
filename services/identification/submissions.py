@@ -133,7 +133,7 @@ async def stage_classification(
     active = next((record for record in candidates if record.status == PROCESSING), None)
     waiting_job = await crud_jobs.get_classification_job(db, active.id, lock=True) if active is not None else None
     if waiting_job is not None and waiting_job.cleanup_pending:
-        raise IdentificationBusyError("上次识别的临时文件尚未清理完，请稍后核对。")
+        raise IdentificationBusyError("上次识别的临时文件尚未清理完，请稍后核对。", blocking_job_id=waiting_job.id)
     if waiting_job is not None and waiting_job.status not in ("QUEUED", "RUNNING"):
         candidates = await crud_results.records_for_computation(db, user_id, identity.sha256())
         waiting_job = None
@@ -149,7 +149,7 @@ async def stage_classification(
         if latest is not None and latest.status == FAILED:
             latest_job = await crud_jobs.get_classification_job(db, latest.id, lock=True)
             if latest_job is not None and latest_job.cleanup_pending:
-                raise IdentificationBusyError("上次识别的临时文件尚未清理完，请稍后核对。")
+                raise IdentificationBusyError("上次识别的临时文件尚未清理完，请稍后核对。", blocking_job_id=latest_job.id)
         ordered = sorted(candidates, key=lambda record: (record.id != repair_result_id, record.source_image_id != image.id))
         for candidate in ordered:
             if candidate.status != SUCCEEDED:
@@ -174,6 +174,7 @@ async def stage_classification(
     now = datetime.now(timezone.utc)
     snapshot = {
         "image": image_snapshot(image),
+        "image_content_version": source.content_version,
         "model": {
             "id": model.id, "name": model.model_name, "version_id": version.id, "version": version.version,
             "image_digest": version.image_digest, "code_config_sha256": version.code_config_sha256,

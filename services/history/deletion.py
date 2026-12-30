@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.accounts.users import get_user_by_id
 from crud.change import results as comparison_crud
+from crud.identification.requests import mark_deleted as retire_identification_requests
 from crud.identification.results import lock_classification_staging
 from crud.history import deletion as history_crud
 from models.binary_change_results import BinaryChangeResult
@@ -82,6 +83,7 @@ async def confirm_history_deletion(
 ):
     result_ids = verify_history_deletion_token(token, user_id, history)
     if history == "identification":
+        await get_user_by_id(db, user_id, lock=True)
         await lock_classification_staging(db, user_id)
     elif any(isinstance(result_id, int) for result_id in result_ids):
         await get_user_by_id(db, user_id, lock=True)
@@ -91,8 +93,19 @@ async def confirm_history_deletion(
 
     comparison_ids = tuple(cast(int, result_id) for result_id, row in candidates if isinstance(row, ChangeResult))
     failed_attempt_ids = await comparison_crud.related_failed_attempts(db, user_id, comparison_ids) if comparison_ids else ()
-    identification = [(row.id, row.classes_path, row.valid_mask_path) for _, row in candidates
-                      if isinstance(row, ClassificationResult)]
+    identification_rows = [row for _, row in candidates if isinstance(row, ClassificationResult)]
+    identification_tasks = set()
+    failed_identifications: list[ClassificationResult] = []
+    if identification_rows:
+        identification_tasks = await history_crud.identification_tasks_ending_at(db, user_id, [row.id for row in identification_rows])
+    if identification_tasks:
+        previous = await history_crud.exclusive_failed_identification_results(db, user_id, identification_tasks)
+        if previous:
+            protected = await comparison_crud.list_classification_sources_in_use(
+                db, user_id, {row.id for row in previous}, excluding=(),
+            )
+            failed_identifications = [row for row in previous if row.id not in protected]
+    identification = [(row.id, row.classes_path, row.valid_mask_path) for row in (*identification_rows, *failed_identifications)]
     operation_id = await cleanup.prepare_history_cleanup(
         db, user_id,
         identification_artifacts=identification,
@@ -102,14 +115,16 @@ async def confirm_history_deletion(
     deleted_ids = [result_id for result_id, _ in candidates]
     try:
         if identification:
-            await history_crud.keep_shared_identification_jobs(
-                db, user_id, [result_id for result_id, _, _ in identification],
-            )
+            identification_ids = [result_id for result_id, _, _ in identification]
+            await history_crud.keep_shared_identification_jobs(db, user_id, identification_ids)
+            await retire_identification_requests(db, user_id, result_ids=identification_ids, task_ids=identification_tasks)
+        if identification_tasks:
+            await history_crud.delete_identification_tasks(db, user_id, identification_tasks)
         if comparison_ids:
             await comparison_crud.mark_submissions_deleted(db, user_id, (*comparison_ids, *failed_attempt_ids))
         if failed_attempt_ids:
             await comparison_crud.delete_failed_attempts(db, user_id, failed_attempt_ids)
-        await history_crud.delete_results(db, (row for _, row in candidates))
+        await history_crud.delete_results(db, (*(row for _, row in candidates), *failed_identifications))
     except Exception:
         await db.rollback()
         try:

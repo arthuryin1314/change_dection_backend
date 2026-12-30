@@ -27,10 +27,13 @@ async def segment_image(
 ):
     user_id = current_user.id
     try:
-        png = await segment.segment_image(db, runtime, user_id, payload)
-        return success_response(message="识别成功", data={
+        png, result_id = await segment.segment_image(db, runtime, user_id, payload)
+        data = {
             "image": "data:image/png;base64," + base64.b64encode(png).decode("ascii"), "bbox": payload.bbox,
-        })
+        }
+        if payload.request_id is not None:
+            data.update(request_id=str(payload.request_id), result_id=result_id)
+        return success_response(message="识别成功", data=data)
     except IdentificationError as exc:
         raise_http_error(exc)
     except InferenceUnavailableError:

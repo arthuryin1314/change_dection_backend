@@ -39,9 +39,13 @@ class NotificationTaskTarget(BaseModel):
     task_id: int
 
 
+class NotificationIdentificationTarget(NotificationTaskTarget):
+    request_id: str
+
+
 class OpenedNotification(BaseModel):
     item: NotificationItem
-    target: NotificationTaskTarget | NotificationTarget
+    target: NotificationIdentificationTarget | NotificationTaskTarget | NotificationTarget
     unread_count: int
 
 

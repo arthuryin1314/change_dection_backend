@@ -88,7 +88,10 @@ def test_comparison_registers_only_independent_attempts_and_clusters_retry(infer
     asyncio.run(orchestration.run_change_orchestration(*scheduled.pop()))
     reused = env.client.post(path, json={**payload, "request_id": str(uuid4())})
     assert reused.status_code == 202, reused.text
-    asyncio.run(orchestration.run_change_orchestration(*scheduled.pop()))
+    receipt = reused.json()["data"]
+    assert receipt["status"] == "SUCCEEDED" and receipt["disposition"] == "REUSED"
+    assert receipt["result_id"] == retry.json()["data"]["result_id"]
+    assert not scheduled
 
     with env.connection.cursor() as cursor:
         cursor.execute("""
@@ -146,14 +149,23 @@ def test_comparison_registers_only_independent_attempts_and_clusters_retry(infer
 def test_identification_retry_keeps_failed_attempt_and_reuse_sends_no_message(inference_env):
     env = inference_env
     model = register(env)
-    first = submit_identification(env, model)
-    assert submit_identification(env, model) == first
+    path = "/api/identification-results"
+    payload = {"request_id": str(uuid4()), "image_id": env.image_id, "model_id": model["model_id"]}
+    response = env.client.post(path, json=payload)
+    assert response.status_code == 202, response.text
+    submission = response.json()["data"]
+    first = submission["result_id"]
+    assert env.client.post(path, json=payload).json()["data"]["result_id"] == first
 
     runtime = Containers()
     inference = worker(env, runtime)
     runtime.failure = "TIMEOUT"
     assert asyncio.run(inference.run_once())
-    retry = submit_identification(env, model)
+    retried = env.client.post(f"{path}/{first}/retry", json={
+        "request_id": str(uuid4()), "task_id": submission["task_id"], "attempt_no": submission["attempt_no"],
+    })
+    assert retried.status_code == 202, retried.text
+    retry = retried.json()["data"]["result_id"]
     assert retry != first
     runtime.failure = None
     assert asyncio.run(inference.run_once())
@@ -232,5 +244,5 @@ def test_explicit_identification_submissions_keep_distinct_tasks_when_sharing_on
             JOIN personal_task_attempts attempt ON attempt.operation_id=message.operation_id
             WHERE message.operation_type='identification' ORDER BY message.id
         """)
-        assert set(cursor.fetchall()) == ({(second_id, "failed")} if comparison_first else
-                                         {(first, "success"), (second_id, "success")})
+        outcome = "failed" if comparison_first else "success"
+        assert set(cursor.fetchall()) == {(first, outcome), (second_id, outcome)}

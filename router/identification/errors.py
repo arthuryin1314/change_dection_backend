@@ -21,6 +21,6 @@ _ERROR_STATUS = {
 }
 
 
-def raise_http_error(exc: IdentificationError) -> NoReturn:
+def raise_http_error(exc: IdentificationError, *, headers: dict[str, str] | None = None) -> NoReturn:
     detail = {"message": str(exc), "data": exc.data} if exc.data else str(exc)
-    raise HTTPException(_ERROR_STATUS[type(exc)], detail) from exc
+    raise HTTPException(_ERROR_STATUS[type(exc)], detail, headers=headers) from exc

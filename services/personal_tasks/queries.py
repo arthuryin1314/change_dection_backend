@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.change.results import STALE_AFTER
 from crud.inference.jobs import ClassificationProgress
+from crud.identification.requests import request_for_attempt
 from crud.personal_tasks import queries
 from crud.personal_tasks.queries import TaskSnapshot
 from models.change_results import ChangeResult
@@ -17,19 +18,20 @@ from schemas.change.contracts import ComparisonModelVersion
 from schemas.change.errors import IDENTIFICATION_EXECUTION_FAILED, INPUT_VERSION_UNAVAILABLE
 from schemas.inference.progress import InferenceWaitReason
 from schemas.model.contracts import ModelType
-from schemas.notifications.contracts import NotificationTarget, NotificationTaskTarget
+from schemas.notifications.contracts import NotificationIdentificationTarget, NotificationTarget, NotificationTaskTarget
 from schemas.personal_tasks.contracts import (
     AttemptStatus, TaskAttempt, TaskDetail, TaskItem, TaskKind, TaskList, TaskPeriodProgress, TaskPeriods, TaskStatusFilter,
     TaskTarget,
 )
 from services.change.inputs import comparison_input_unavailable
 from services.change.recovery import is_checking
-from services.change.model_versions import comparison_model, failed_comparison_versions
+from services.identification.retry_options import CLEANUP_PENDING, failed_identification_options
 from services.change.results import apply_period_source, live_period_status, public_period_failure, retry_unavailable_reason
 from services.inference.errors import FAILURE_MESSAGES, identification_failure_detail, inference_failure_message
 from services.inference.progress import wait_reason
 from services.model.availability import assess_version, inspect_version
 from services.model.storage import get_model_asset_store
+from services.model.task_versions import public_model_snapshot, task_model_versions
 
 
 _FAILED = ("FAILED", "TIMEOUT")
@@ -82,11 +84,18 @@ def _period(
 def _target(snapshot: TaskSnapshot) -> TaskTarget | None:
     identification, binary, change = snapshot.identification, snapshot.binary, snapshot.change
     if identification is not None:
-        model = (identification.source_snapshot or {}).get("model", {})
+        source = identification.source_snapshot or {}
+        model = source.get("model", {})
+        status = (assess_version(snapshot.model, snapshot.version, "land-cover", exact=True).status
+                  if "version_id" in model else "LEGACY_UNVERIFIED")
+        selection = snapshot.identification_selection or {"image_content_version": source.get("image_content_version")}
         return TaskTarget(
-            kind="identification", id=identification.id, image_id=cast(int | None, identification.source_image_id),
+            kind="identification", id=identification.id, result_id=identification.id,
+            request_id=str(snapshot.identification_request_id) if snapshot.identification_request_id is not None else None,
+            image_id=cast(int | None, identification.source_image_id),
             model_id=model["id"] if "version_id" in model else None, model_name=model.get("name"),
-            model_version=model.get("version"),
+            model_version=model.get("version"), model=ComparisonModelVersion.model_validate(public_model_snapshot(model, status)),
+            **selection,
         )
     if binary is not None and snapshot.job is not None:
         return TaskTarget(
@@ -106,7 +115,7 @@ def _target(snapshot: TaskSnapshot) -> TaskTarget | None:
             kind="classification_change", id=change.request_id, result_id=str(change.id),
             before_image_id=cast(int | None, change.before_image_id), after_image_id=cast(int | None, change.after_image_id),
             model_id=model["id"] if "version_id" in model else None, model_name=model.get("name"), model_version=model.get("version"),
-            model=ComparisonModelVersion.model_validate(comparison_model(model, status)), **selection,
+            model=ComparisonModelVersion.model_validate(public_model_snapshot(model, status)), **selection,
             before_sha256=cast(str, snapshot.before.image_content_sha256) if snapshot.before is not None else None,
             after_sha256=cast(str, snapshot.after.image_content_sha256) if snapshot.after is not None else None,
         )
@@ -178,6 +187,8 @@ def _retry_unavailable(snapshot: TaskSnapshot) -> str | None:
         return rejection.message
     if snapshot.change is not None and (snapshot.change.error_data or {}).get("retryable") is False:
         return "原任务已无法继续，请返回业务页面核对影像和模型"
+    if snapshot.identification is not None and snapshot.job is not None and not snapshot.job.can_retry:
+        return CLEANUP_PENDING
     return None
 
 
@@ -244,6 +255,7 @@ def _item(snapshot: TaskSnapshot) -> TaskItem:
     return TaskItem(
         id=snapshot.task.id, kind=kind, status=status, title=_title(snapshot), created_at=snapshot.task.created_at,
         updated_at=updated_at, revision=int(snapshot.observed_at.timestamp()) * 1_000_000 + snapshot.observed_at.microsecond,
+        current_attempt_no=snapshot.attempt.attempt_no,
         phase=phase,
         periods=periods, queue_position=position, wait_reason=reason, target=_target(snapshot),
         failure_reason=_current_failure(snapshot), retry_unavailable_reason=_retry_unavailable(snapshot),
@@ -281,7 +293,7 @@ async def get_detail(db: AsyncSession, user_id: int, task_id: int) -> TaskDetail
             failure_reason=item.failure_reason if current else _failure_reason(item.kind, attempt["failure"], status),
         ))
     if item.status == "FAILED" and snapshot.change is not None and item.target is not None:
-        original, current, decision = await failed_comparison_versions(db, snapshot.change.submitted_inputs.get("model", {}))
+        original, current, decision = await task_model_versions(db, snapshot.change.submitted_inputs.get("model", {}), "land-cover")
         item.target.model = ComparisonModelVersion.model_validate(original)
         item.target.current_model = ComparisonModelVersion.model_validate(current) if current is not None else None
         unavailable = retry_unavailable_reason(snapshot.change, decision)
@@ -291,6 +303,15 @@ async def get_detail(db: AsyncSession, user_id: int, task_id: int) -> TaskDetail
         else:
             item.input_unavailable_reason = await comparison_input_unavailable(db, user_id, snapshot.change.submitted_inputs)
         item.retry_unavailable_reason = item.input_unavailable_reason or unavailable
+    elif item.status == "FAILED" and snapshot.identification is not None and item.target is not None:
+        options = await failed_identification_options(
+            db, user_id, snapshot.identification, snapshot.job, legacy_unverified=item.legacy_unverified,
+        )
+        item.target.model = ComparisonModelVersion.model_validate(options["model"])
+        current_model = options["current_model"]
+        item.target.current_model = ComparisonModelVersion.model_validate(current_model) if current_model is not None else None
+        item.input_unavailable_reason = options["input_unavailable_reason"]
+        item.retry_unavailable_reason = options["retry_unavailable_reason"]
     elif item.status == "FAILED" and item.retry_unavailable_reason is None:
         paths = tuple(path for path in (snapshot.image_path, snapshot.after_path) if path)
         model, version = snapshot.model, snapshot.version
@@ -315,6 +336,11 @@ def can_view_task_notification(_is_admin: bool) -> bool:
 async def resolve_task_notification(
     db: AsyncSession, task_id: int, user_id: int, *, kind: str,
 ) -> NotificationTarget | NotificationTaskTarget:
-    if not await queries.owner_has_task(db, user_id, task_id, kind):
+    attempt_no = await queries.owned_task_attempt_number(db, user_id, task_id, kind)
+    if attempt_no is None:
         return NotificationTarget(status="deleted")
+    if kind == "identification":
+        receipt = await request_for_attempt(db, user_id, task_id, attempt_no)
+        if receipt is not None:
+            return NotificationIdentificationTarget(task_id=task_id, request_id=str(receipt.request_id))
     return NotificationTaskTarget(task_id=task_id)

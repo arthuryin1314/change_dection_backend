@@ -155,7 +155,8 @@ def test_saved_identification_failure_uses_plain_language_and_keeps_failure_code
     row = _stored_result(tmp_path)
     row.status = "FAILED"
     row.failure_detail = "TIMEOUT: legacy internal /private/container"
-    job = SimpleNamespace(status="TIMEOUT", failure={"code": "TIMEOUT", "message": row.failure_detail})
+    job = SimpleNamespace(status="TIMEOUT", failure={"code": "TIMEOUT", "message": row.failure_detail},
+                          last_execution_stage="INFERENCING", execution_stage=None, progress_updated_at=row.completed_at)
     monkeypatch.setattr(crud_results, "get_result_by_id", AsyncMock(return_value=row))
     monkeypatch.setattr(results.crud_jobs, "get_classification_job", AsyncMock(return_value=job))
 
@@ -368,6 +369,7 @@ def test_history_lists_saved_results_and_reads_detail_without_writing(tmp_path):
         "items": [{
             "result_id": "result-1",
             "model_available": False,
+            "model": {"id": None, "name": "计算时模型", "version": None, "version_id": None, "status": "LEGACY_UNVERIFIED"},
             "source": row.source_snapshot,
             "completed_at": "2026-09-06T00:00:00+00:00",
             "area_status": "SUCCEEDED",

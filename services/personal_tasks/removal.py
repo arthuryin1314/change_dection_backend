@@ -11,6 +11,7 @@ from crud.accounts.users import get_user_by_id
 from crud.binary_change import tasks as binary_tasks
 from crud.change import results as comparisons
 from crud.history.deletion import delete_results, keep_shared_identification_jobs
+from crud.identification.requests import mark_deleted as retire_identification_requests
 from crud.identification import results as identifications
 from crud.image.records import list_owned_image_names
 from crud.inference.jobs import get_classification_job
@@ -206,6 +207,10 @@ async def confirm_removal(db: AsyncSession, user_id: int, task_id: int, token: s
         await comparisons.delete_failed_attempts(db, user_id, plan.comparison_ids)
     if plan.identification_results:
         await keep_shared_identification_jobs(db, user_id, [record.id for record in plan.identification_results])
+    await retire_identification_requests(
+        db, user_id, result_ids=[record.id for record in plan.identification_results],
+        task_ids=(plan.task.id,) if plan.task.kind == "identification" else (),
+    )
     await delete_results(db, (*plan.identification_results, *plan.binary_results))
     await task_crud.delete_task(db, plan.task)
     await db.commit()

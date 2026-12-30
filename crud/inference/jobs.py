@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from typing import NamedTuple
 from uuid import uuid4
 
-from sqlalchemy import and_, or_, select, update
+from sqlalchemy import and_, func, or_, select, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -39,6 +39,22 @@ async def get_classification_job(db: AsyncSession, result_id: str, *, lock: bool
     if lock:
         query = query.with_for_update(of=InferenceJob).execution_options(populate_existing=True)
     return await db.scalar(query)
+
+
+async def get_queue_position(db: AsyncSession, job: InferenceJob) -> int | None:
+    if job.status != "QUEUED":
+        return None
+    count = await db.scalar(select(func.count()).select_from(InferenceJob).where(
+        InferenceJob.status == "QUEUED", tuple_(*QUEUE_ORDER) < (job.created_at, job.id),
+    ))
+    assert count is not None
+    return count + 1
+
+
+async def cleanup_is_pending(db: AsyncSession, job_id: str) -> bool:
+    return await db.scalar(select(InferenceJob.id).where(
+        InferenceJob.id == job_id, InferenceJob.status.in_(("FAILED", "TIMEOUT")), InferenceJob.finished_at.is_(None),
+    )) is not None
 
 
 async def get_classification_progress(

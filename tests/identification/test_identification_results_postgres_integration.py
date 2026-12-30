@@ -250,7 +250,9 @@ def _seed_legacy_result(env, *, status, model_id=11):
     return result_id
 
 
-def test_postgres_identification_history_bounds_model_queries_per_page(inference_env):
+def test_postgres_identification_history_bounds_model_queries_per_page(inference_env, monkeypatch):
+    from services.model import availability
+
     env = inference_env
     snapshots = []
     for version in ("1.0.0", "2.0.0", "3.0.0"):
@@ -284,6 +286,14 @@ def test_postgres_identification_history_bounds_model_queries_per_page(inference
 
     env.user.is_admin = False
     model_queries = []
+    inspected_versions = []
+    check_assets = availability.check_model_version_assets
+
+    def count_asset_checks(version, store):
+        inspected_versions.append(version.id)
+        return check_assets(version, store)
+
+    monkeypatch.setattr(availability, "check_model_version_assets", count_asset_checks)
 
     def count_model_queries(conn, cursor, statement, parameters, context, executemany):
         if re.search(r"\b(system_models|system_model_versions)\b", statement, re.IGNORECASE):
@@ -294,6 +304,7 @@ def test_postgres_identification_history_bounds_model_queries_per_page(inference
     try:
         for page, size, expected in [(1, 1, [8]), (1, 8, list(range(8, 0, -1))), (2, 3, [5, 4, 3])]:
             model_queries.clear()
+            inspected_versions.clear()
             response = env.client.get(f"{RESULTS}/history", params={"page": page, "page_size": size})
             assert response.status_code == 200, response.text
             data = response.json()["data"]
@@ -301,7 +312,25 @@ def test_postgres_identification_history_bounds_model_queries_per_page(inference
             assert [item["result_id"] for item in data["items"]] == [f"{index:032d}" for index in expected]
             assert [item["source"] for item in data["items"]] == [history_sources[index - 1] for index in expected]
             assert all(item["model_available"] for item in data["items"])
+            assert all(item["model"]["status"] == "CURRENT" for item in data["items"])
+            assert sorted(inspected_versions) == sorted({history_sources[index - 1]["model"]["version_id"] for index in expected})
             assert 0 < len(model_queries) <= 2, f"{size} 条记录发出了 {len(model_queries)} 次模型查询"
+
+        retained, offline, unavailable = [source["model"] for source in snapshots]
+        with env.connection.cursor() as cursor:
+            cursor.execute("UPDATE system_models SET production_version_id=NULL WHERE id=%s", (retained["id"],))
+            cursor.execute("UPDATE system_model_versions SET status='OFFLINE' WHERE id=%s", (offline["version_id"],))
+            cursor.execute("SELECT storage_key FROM system_model_versions WHERE id=%s", (unavailable["version_id"],))
+            storage_key, = cursor.fetchone()
+        env.store.remove(storage_key)
+        model_queries.clear()
+        inspected_versions.clear()
+        history = env.client.get(f"{RESULTS}/history").json()["data"]["items"]
+        assert {item["model"]["version_id"]: item["model"]["status"] for item in history} == {
+            retained["version_id"]: "RETAINED", offline["version_id"]: "OFFLINE", unavailable["version_id"]: "UNAVAILABLE",
+        }
+        assert sorted(inspected_versions) == sorted([retained["version_id"], unavailable["version_id"]])
+        assert 0 < len(model_queries) <= 2
         switch_owner(env)
         for is_admin in (False, True):
             env.user.is_admin = is_admin

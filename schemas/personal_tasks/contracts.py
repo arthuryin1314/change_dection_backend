@@ -20,7 +20,9 @@ class TaskTarget(BaseModel):
     kind: TaskKind
     id: str
     result_id: str | None = None
+    request_id: str | None = None
     image_id: int | None = None
+    image_content_version: str | None = None
     before_image_id: int | None = None
     after_image_id: int | None = None
     model_id: int | None = None
@@ -61,6 +63,7 @@ class TaskItem(BaseModel):
     created_at: datetime
     updated_at: datetime
     revision: int
+    current_attempt_no: int
     phase: str
     periods: TaskPeriods | None
     queue_position: int | None

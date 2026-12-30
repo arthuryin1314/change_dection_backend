@@ -1,8 +1,9 @@
 import re
 from typing import Annotated, Optional
+from uuid import UUID
 
 from fastapi import Path, Query
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from utils.gis.raster_vector_export import VectorFormat
 
@@ -10,15 +11,34 @@ from utils.gis.raster_vector_export import VectorFormat
 _SRS_RE = re.compile(r"^EPSG:\d{4,6}$", re.IGNORECASE)
 
 
-class CreateIdentificationResultRequest(BaseModel):
-    image_id: int = Field(..., gt=0)
-    model_id: int = Field(..., gt=0)
+class IdentificationSelection(BaseModel):
+    image_id: int = Field(gt=0)
+    model_id: int = Field(gt=0)
+    request_id: UUID | None = None
+    image_content_version: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+    selected_model_version_id: int | None = Field(default=None, gt=0, le=2**31 - 1)
+    selected_model_version: str | None = Field(default=None, min_length=1, max_length=100)
+
+    @model_validator(mode="after")
+    def require_submission_number_for_selected_versions(self):
+        if self.request_id is None and any(value is not None for value in (
+            self.image_content_version, self.selected_model_version_id, self.selected_model_version,
+        )):
+            raise ValueError("提交影像或模型版本时需要同时填写提交编号")
+        return self
+
+
+class CreateIdentificationResultRequest(IdentificationSelection):
     repair_result_id: str | None = Field(default=None, min_length=1, max_length=32)
 
 
-class SegmentRequest(BaseModel):
-    image_id: int = Field(..., gt=0)
-    model_id: int = Field(..., gt=0)
+class RetryIdentificationResultRequest(BaseModel):
+    request_id: UUID
+    task_id: int = Field(gt=0, le=2**31 - 1)
+    attempt_no: int = Field(gt=0, le=2**31 - 1)
+
+
+class SegmentRequest(IdentificationSelection):
     bbox: str
     width: int = Field(..., ge=1, le=4096)
     height: int = Field(..., ge=1, le=4096)
@@ -62,6 +82,7 @@ class SegmentRequest(BaseModel):
         return normalized
 
 IdentificationResultId = Annotated[str, Path()]
+IdentificationRequestId = Annotated[UUID, Path()]
 IdentificationPage = Annotated[int, Query(ge=1)]
 IdentificationPageSize = Annotated[int, Query(ge=1, le=100)]
 IdentificationIdentity = Annotated[str, Query(min_length=64, max_length=64, pattern=r"^[0-9a-f]{64}$")]

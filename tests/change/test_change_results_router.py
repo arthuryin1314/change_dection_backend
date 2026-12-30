@@ -65,11 +65,12 @@ def available_submission_account(monkeypatch):
     monkeypatch.setattr(results, "latest_comparison_attempt", AsyncMock(return_value=None))
     monkeypatch.setattr(submissions, "latest_comparison_attempt", AsyncMock(return_value=None))
     from crud.model import catalog
+    from services.model import task_versions
     from services.model.availability import VersionDecision
 
     monkeypatch.setattr(catalog, "get_models_and_versions", AsyncMock(return_value=({}, {})))
     monkeypatch.setattr(catalog, "get_model_and_version", AsyncMock(return_value=(None, None)))
-    monkeypatch.setattr("services.change.model_versions.inspect_version", AsyncMock(return_value=VersionDecision("CURRENT")))
+    monkeypatch.setattr(task_versions, "inspect_version", AsyncMock(return_value=VersionDecision("CURRENT")))
 
 
 def _client(user_id=7):

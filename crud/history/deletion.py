@@ -1,12 +1,15 @@
 from collections.abc import Collection, Iterable, Sequence
+from typing import cast
 
-from sqlalchemy import ColumnElement, case, func, select, update
+from sqlalchemy import ColumnElement, and_, case, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from crud.inference.jobs import classification_job_reference
 from models.binary_change_results import BinaryChangeResult
 from models.change_results import ChangeResult
 from models.classification_results import ClassificationResult
 from models.inference_jobs import InferenceJob
+from models.personal_tasks import PersonalTask, PersonalTaskAttempt
 
 
 def _snapshot_name(period: str):
@@ -42,7 +45,7 @@ async def list_owned_succeeded(
     ).order_by(model.id)
     if lock:
         statement = statement.with_for_update()
-    return (await db.scalars(statement)).all()
+    return cast(Sequence[ClassificationResult | ChangeResult], (await db.scalars(statement)).all())
 
 
 async def list_owned_succeeded_binary(
@@ -77,6 +80,34 @@ async def keep_shared_identification_jobs(db: AsyncSession, user_id: int, delete
         update(InferenceJob).where(InferenceJob.result_id.in_(deleted_ids), remaining.is_not(None))
         .values(result_id=remaining)
     )
+
+
+async def identification_tasks_ending_at(db: AsyncSession, user_id: int, result_ids: Sequence[str]) -> set[int]:
+    task, attempt = PersonalTask, PersonalTaskAttempt
+    rows = await db.execute(select(task.id).join(attempt, and_(
+        attempt.task_id == task.id, attempt.attempt_no == task.current_attempt_no,
+    )).where(task.user_id == user_id, task.kind == "identification", attempt.business_id.in_(result_ids)))
+    return {task_id for (task_id,) in rows.all()}
+
+
+async def exclusive_failed_identification_results(
+    db: AsyncSession, user_id: int, task_ids: set[int],
+) -> Sequence[ClassificationResult]:
+    task, attempt, result, job = PersonalTask, PersonalTaskAttempt, ClassificationResult, InferenceJob
+    former = select(attempt.business_id).where(attempt.task_id.in_(task_ids))
+    retained = select(attempt.business_id).join(task).where(
+        task.user_id == user_id, task.kind == "identification", task.id.not_in(task_ids), attempt.business_id == result.id,
+    ).exists()
+    return (await db.scalars(select(result).outerjoin(job, classification_job_reference()).where(
+        result.user_id == user_id, result.status == "FAILED", result.id.in_(former), ~retained,
+        or_(job.id.is_(None), job.finished_at.is_not(None)),
+    ).order_by(result.id).with_for_update(of=result))).all()
+
+
+async def delete_identification_tasks(db: AsyncSession, user_id: int, task_ids: set[int]) -> None:
+    await db.execute(delete(PersonalTask).where(
+        PersonalTask.user_id == user_id, PersonalTask.kind == "identification", PersonalTask.id.in_(task_ids),
+    ))
 
 
 async def delete_results(

@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 from models.classification_results import ClassificationResult
+from models.users import User
 from services.history.deletion import confirm_history_deletion
 from services.image import upload_sessions
 from services.resource import cleanup, recovery
@@ -32,7 +33,7 @@ def test_identification_cleanup_resumes_after_file_occupancy(monkeypatch, tmp_pa
 
     db = SimpleNamespace(
         scalars=AsyncMock(return_value=SimpleNamespace(all=lambda: [result], first=lambda: None)),
-        execute=AsyncMock(return_value=SimpleNamespace(all=lambda: [])),
+        execute=AsyncMock(return_value=SimpleNamespace(all=lambda: [], scalar_one_or_none=lambda: User(id=4))),
         scalar=AsyncMock(side_effect=lambda statement: True if not statement.get_final_froms() else None),
         delete=AsyncMock(), commit=AsyncMock(),
     )

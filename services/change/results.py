@@ -14,7 +14,8 @@ from schemas.change.errors import IDENTIFICATION_EXECUTION_FAILED, INVALID_CHANG
 from schemas.change.status import FAILED, PROCESSING, SUCCEEDED
 from services.change.errors import ChangeResultError, deleted_submission, unbound_submission_error
 from services.change.inputs import comparison_input_unavailable, submitted_image_snapshot
-from services.change.model_versions import comparison_versions, failed_comparison_versions
+from services.change.model_versions import comparison_versions
+from services.model.task_versions import task_model_versions
 from services.change.recovery import is_checking
 from services.image.snapshots import normalize_image_snapshot
 from services.identification.artifacts import ArtifactCheck, check_artifacts
@@ -374,7 +375,7 @@ async def serialize_request(
     data["latest_request_id"] = latest[2] if latest is not None and latest[1] != row.id else request_id
     reference = row.submitted_inputs.get("model", {})
     if row.status == FAILED:
-        model, current_model, decision = await failed_comparison_versions(db, reference)
+        model, current_model, decision = await task_model_versions(db, reference, "land-cover")
         data.update(model=model, current_model=current_model, retry_unavailable_reason=retry_unavailable_reason(row, decision))
     else:
         [model] = await comparison_versions(db, [reference])

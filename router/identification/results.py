@@ -1,3 +1,5 @@
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,12 +12,14 @@ from schemas.identification.contracts import (
     IdentificationIdentity,
     IdentificationPage,
     IdentificationPageSize,
+    IdentificationRequestId,
     IdentificationResultId,
     IdentificationVectorFormat,
     RenderBBox,
     RenderClasses,
     RenderSize,
     RenderSRS,
+    RetryIdentificationResultRequest,
     render_class_selection,
 )
 from schemas.identification.status import SUCCEEDED
@@ -37,13 +41,42 @@ async def create_identification_result(
     runtime: QueuedInferenceRuntime = Depends(get_inference_runtime),
 ):
     try:
-        options = {"repair_result_id": payload.repair_result_id} if payload.repair_result_id is not None else {}
-        row, job = await runtime.submit(db, payload.image_id, payload.model_id, current_user.id, **options)
+        data = await results.submit_background(db, runtime, current_user.id, current_user.is_admin, payload)
     except IdentificationError as exc:
         raise_http_error(exc)
-    reused = row.status == SUCCEEDED
+    reused = data["status"] == SUCCEEDED
     message = "已有匹配的识别结果，无需重新识别" if reused else "已受理识别任务"
-    return api_response(200 if reused else 202, message, await results.serialize_submission(db, row, job))
+    return api_response(200 if reused else 202, message, data)
+
+
+@router.get("/requests/{request_id}")
+async def get_identification_request(
+    request_id: IdentificationRequestId,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user=Depends(get_current_user),
+):
+    headers = {"Cache-Control": "no-store"}
+    try:
+        data = await results.get_request(db, request_id, current_user.id, current_user.is_admin)
+    except IdentificationError as exc:
+        raise_http_error(exc, headers=headers)
+    return api_response(200, "已找到原识别提交", data, headers=headers)
+
+
+@router.post("/{result_id}/retry")
+async def retry_identification_result(
+    result_id: IdentificationResultId,
+    payload: RetryIdentificationResultRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    runtime: Annotated[QueuedInferenceRuntime, Depends(get_inference_runtime)],
+    current_user=Depends(get_current_user),
+):
+    try:
+        data = await results.retry_background(db, runtime, current_user.id, current_user.is_admin, result_id, payload)
+    except IdentificationError as exc:
+        raise_http_error(exc)
+    reused = data["status"] == SUCCEEDED
+    return api_response(200 if reused else 202, "已使用匹配的识别结果" if reused else "已受理原任务重试", data)
 
 
 @router.get("/history")
@@ -90,11 +123,12 @@ async def get_identification_result(
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
+    headers = {"Cache-Control": "no-store"}
     try:
         data = await results.get_result(db, result_id, current_user.id, current_user.is_admin)
     except IdentificationError as exc:
-        raise_http_error(exc)
-    return api_response(200, "查询成功", data)
+        raise_http_error(exc, headers=headers)
+    return api_response(200, "查询成功", data, headers=headers)
 
 
 @router.get("/{result_id}/render")
