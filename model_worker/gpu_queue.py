@@ -5,9 +5,11 @@ import hashlib
 
 from crud.inference import jobs
 from crud.inference.locks import release_advisory_lock, try_advisory_lock
-from crud.inference.worker_status import list_active_gpu_profiles
+from crud.inference.worker_status import list_active_worker_gpu_profiles
 from crud.model import builds
+from model_worker.config import RuntimeEnvironment
 from models.inference_worker_status import WorkerKind
+from schemas.model.manifest import Framework
 
 
 def gpu_lock_key(device):
@@ -55,21 +57,25 @@ class GpuPool:
     @staticmethod
     async def _earlier_candidates(db, kind: WorkerKind, accepted_at: datetime) -> set[str]:
         other: WorkerKind = "validation" if kind == "inference" else "inference"
-        profiles = await list_active_gpu_profiles(db, other)
-        if not profiles:
+        workers = await list_active_worker_gpu_profiles(db, other)
+        if not workers:
             return set()
+        approvals = [[(profile, RuntimeEnvironment.model_validate(profile)) for profile in worker] for worker in workers]
         versions = await (builds if other == "validation" else jobs).list_earlier_gpu_versions(db, accepted_at)
         reserved: set[str] = set()
-        for version in versions:
+        for version, pinned_digest in versions:
             if version.manifest is None:
                 continue
+            framework = Framework.model_validate(version.manifest["framework"])
+            cuda = version.manifest.get("cuda")
             resources = version.resource_requirements
-            for profile in profiles:
-                if (profile["framework"] == version.manifest["framework"]
-                        and profile["cuda"] == version.manifest.get("cuda")
-                        and version.dependency_sha256 in profile["dependency_sha256"]
-                        and (version.image_digest is None or profile["image_digest"] in (None, version.image_digest))
-                        and resources["gpu_count"] <= min(profile["max_gpu_count"], len(profile["devices"]))
+            for worker in approvals:
+                matching = [profile for profile, approval in worker
+                            if approval.matches(framework, cuda, version.dependency_sha256, pinned_digest)]
+                if len(matching) != 1:
+                    continue
+                profile = matching[0]
+                if (resources["gpu_count"] <= min(profile["max_gpu_count"], len(profile["devices"]))
                         and resources["cpu_cores"] <= profile["max_cpu_cores"]
                         and resources["memory_mb"] <= profile["max_memory_mb"]):
                     reserved.update(profile["devices"])

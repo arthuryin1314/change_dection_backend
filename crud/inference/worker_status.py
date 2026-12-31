@@ -47,10 +47,10 @@ async def get_availability(db: AsyncSession) -> WorkerAvailability:
     return (await db.execute(select(select_availability()))).scalar_one()
 
 
-async def list_active_gpu_profiles(db: AsyncSession, kind: WorkerKind) -> list[WorkerGpuProfile]:
+async def list_active_worker_gpu_profiles(db: AsyncSession, kind: WorkerKind) -> list[list[WorkerGpuProfile]]:
     status = InferenceWorkerStatus
     configurations = await db.scalars(select(status.gpu_profiles).where(
         status.worker_kind == kind, ~status.stopped,
         status.heartbeat_at >= func.statement_timestamp() - HEARTBEAT_STALE_AFTER,
     ))
-    return [profile for profiles in configurations if profiles is not None for profile in profiles]
+    return [profiles for profiles in configurations if profiles]

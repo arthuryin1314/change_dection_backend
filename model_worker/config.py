@@ -11,13 +11,22 @@ Digest = Annotated[str, StringConstraints(pattern=r"^sha256:[0-9a-f]{64}$")]
 Hash = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
 
 
-class RuntimeProfile(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    id: str
+class RuntimeEnvironment(BaseModel):
     image_digest: Digest | None
     framework: Framework
     cuda: str | None
     dependency_sha256: list[Hash] = Field(min_length=1)
+
+    def matches(
+        self, framework: Framework, cuda: str | None, dependency_sha256: str | None, pinned_digest: str | None,
+    ) -> bool:
+        return (self.framework == framework and self.cuda == cuda and dependency_sha256 in self.dependency_sha256
+                and (pinned_digest is None or self.image_digest in (None, pinned_digest)))
+
+
+class RuntimeProfile(RuntimeEnvironment):
+    model_config = ConfigDict(extra="forbid")
+    id: str
     build_context: Path | None = None
     architectures: list[str]
     minimum_driver: dict[str, str]
@@ -45,11 +54,8 @@ class WorkerConfig(BaseModel):
     def matching_profiles(
         self, manifest: ModelManifest, dependency_sha256: str | None, pinned_digest: str | None,
     ) -> list[RuntimeProfile]:
-        return [profile for profile in self.profiles if (
-            profile.framework == manifest.framework and profile.cuda == manifest.cuda
-            and dependency_sha256 in profile.dependency_sha256
-            and (pinned_digest is None or profile.image_digest in (None, pinned_digest))
-        )]
+        return [profile for profile in self.profiles
+                if profile.matches(manifest.framework, manifest.cuda, dependency_sha256, pinned_digest)]
 
     @classmethod
     def read(cls, path: Path):

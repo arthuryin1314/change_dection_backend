@@ -154,10 +154,11 @@ async def list_unfinished_jobs(db: AsyncSession, *, excluding_job_id: str | None
     return (await db.scalars(query)).all()
 
 
-async def list_earlier_gpu_versions(db: AsyncSession, accepted_at: datetime) -> Sequence[SystemModelVersion]:
+async def list_earlier_gpu_versions(db: AsyncSession, accepted_at: datetime) -> list[tuple[SystemModelVersion, str | None]]:
     earlier_versions = select(InferenceJob.version_id).where(
         InferenceJob.status == "QUEUED", InferenceJob.created_at <= accepted_at,
     )
-    return (await db.scalars(select(SystemModelVersion).where(
+    versions = await db.scalars(select(SystemModelVersion).where(
         SystemModelVersion.id.in_(earlier_versions), SystemModelVersion.resource_requirements["gpu_count"].as_integer() > 0,
-    ))).all()
+    ))
+    return [(version, version.image_digest) for version in versions]

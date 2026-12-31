@@ -175,7 +175,10 @@ def test_single_inference_worker_and_validation_share_the_gpu_in_acceptance_orde
         async with worker_heartbeat(env.sessions, "test-validation", runtime=validation_runtime, kind="validation"):
             initial = await asyncio.to_thread(env.client.get, f"/api/identification-results/{first_result_id}")
             assert initial.json()["data"]["wait_reason"] == "WORKER_OFFLINE"
-            async with worker_heartbeat(env.sessions, inference.worker_id, runtime=inference.runtime):
+            async with (
+                worker_heartbeat(env.sessions, inference.worker_id, runtime=inference.runtime),
+                worker_heartbeat(env.sessions, "standby-inference", runtime=inference.runtime),
+            ):
                 processing = asyncio.create_task(inference.run_once())
                 try:
                     assert await asyncio.to_thread(active.wait, 10), "未观察到第一个容器占卡"
@@ -198,3 +201,76 @@ def test_single_inference_worker_and_validation_share_the_gpu_in_acceptance_orde
     asyncio.run(run())
     other = ["inference", "validation"] if inference_first else ["validation", "inference"]
     assert docker.starts == ["inference", *other]
+
+
+@pytest.mark.parametrize("inference_env", ["orm"], indirect=True)
+@pytest.mark.parametrize("other_architectures", [["sm_86"], ["sm_80"]], ids=["same-device", "no-device"])
+def test_ambiguous_validation_environment_does_not_reserve_the_gpu(inference_env, monkeypatch, other_architectures):
+    env = inference_env
+    production = register(env)
+    response = env.client.post("/api/models/upload", data={"model_name": "匹配多个验证环境"},
+                               files={"file": ("model.zip", gpu_package("success"), "application/zip")})
+    assert response.status_code == 200, response.text
+    result_id = submit(env, production)
+
+    monkeypatch.setattr(docker_runtime, "_command", ControlledDocker("success"))
+    config = gpu_config()
+    inference = worker(env, DockerRuntime(WorkerConfig.model_validate(config)))
+    approval = config["profiles"][0]
+    config["profiles"].append({**approval, "id": "also-approved", "architectures": other_architectures})
+    validation = DockerRuntime(WorkerConfig.model_validate(config))
+
+    async def run():
+        async with worker_heartbeat(env.sessions, "ambiguous-validation", runtime=validation, kind="validation"):
+            assert await inference.run_once()
+
+    asyncio.run(run())
+    result = env.client.get(f"/api/identification-results/{result_id}").json()["data"]
+    assert result["status"] == "SUCCEEDED"
+
+
+@pytest.mark.parametrize("inference_env", ["orm"], indirect=True)
+def test_validation_retry_has_priority_when_its_pinned_image_selects_one_environment(inference_env, monkeypatch):
+    env = inference_env
+    production = register(env)
+    response = env.client.post("/api/models/upload", data={"model_name": "固定镜像的重新验证"},
+                               files={"file": ("model.zip", gpu_package("success"), "application/zip")})
+    assert response.status_code == 200, response.text
+    model = response.json()["data"]
+
+    class Docker(ControlledDocker):
+        reject_validation = True
+
+        def __call__(self, arguments, **kwargs):
+            result = super().__call__(arguments, **kwargs)
+            if arguments[1] == "start" and arguments[2].startswith("rs-build-") and self.reject_validation:
+                self.states[arguments[2]]["ExitCode"] = 7
+            return result
+
+    docker = Docker("success")
+    monkeypatch.setattr(docker_runtime, "_command", docker)
+    config = gpu_config()
+    approved = WorkerConfig.model_validate(config)
+    builds_root = env.root / "builds"
+    first = BuildWorker(env.sessions, env.store, DockerRuntime(approved), builds_root)
+    assert asyncio.run(first.run_once())
+    retry = env.client.post(f'/api/models/{model["model_id"]}/versions/{model["version_id"]}/retry')
+    assert retry.status_code == 200, retry.text
+    result_id = submit(env, production)
+
+    docker.reject_validation = False
+    approval = config["profiles"][0]
+    config["profiles"].append({**approval, "id": "other-image", "image_digest": "sha256:" + "a" * 64})
+    validation = DockerRuntime(WorkerConfig.model_validate(config))
+    retried = BuildWorker(env.sessions, env.store, validation, builds_root, gpu_pool=GpuPool(env.sessions))
+    inference = worker(env, DockerRuntime(approved))
+
+    async def run():
+        async with worker_heartbeat(env.sessions, "validation-retry", runtime=validation, kind="validation"):
+            assert not await inference.run_once()
+            assert await retried.run_once()
+            assert await inference.run_once()
+
+    asyncio.run(run())
+    result = env.client.get(f"/api/identification-results/{result_id}").json()["data"]
+    assert result["status"] == "SUCCEEDED"

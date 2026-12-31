@@ -40,9 +40,10 @@ async def lock_next_queued_version(db: AsyncSession) -> SystemModelVersion | Non
                            .with_for_update(skip_locked=True))
 
 
-async def list_earlier_gpu_versions(db: AsyncSession, accepted_at: datetime) -> Sequence[SystemModelVersion]:
+async def list_earlier_gpu_versions(db: AsyncSession, accepted_at: datetime) -> list[tuple[SystemModelVersion, str | None]]:
     version, attempt, operation = SystemModelVersion, ModelBuildAttempt, ModelValidationOperation
-    query = (select(version)
+    pinned_digest = _pinned_image_digest_query(version.id).correlate(version).scalar_subquery()
+    query = (select(version, pinned_digest)
              .outerjoin(attempt, and_(attempt.version_id == version.id, attempt.finished_at.is_(None)))
              .outerjoin(operation, and_(operation.version_id == version.id,
                                        operation.attempt_id.is_not_distinct_from(attempt.id)))
@@ -51,7 +52,7 @@ async def list_earlier_gpu_versions(db: AsyncSession, accepted_at: datetime) -> 
                     or_(and_(version.status == "UPLOADING", version.package_sha256.is_not(None)),
                         and_(version.status.in_(("BUILDING", "VALIDATING")), attempt.id.is_not(None),
                              attempt.result["gpu_devices"].is_(None)))))
-    return (await db.scalars(query)).all()
+    return [(model_version, digest) for model_version, digest in await db.execute(query)]
 
 
 def add_build_attempt(db: AsyncSession, attempt: ModelBuildAttempt) -> None:
@@ -67,6 +68,10 @@ async def get_attempt_version(db: AsyncSession, attempt: ModelBuildAttempt) -> S
 
 
 async def get_pinned_image_digest(db: AsyncSession, version_id: int) -> str | None:
-    return await db.scalar(select(ModelBuildAttempt.image_digest).where(
+    return await db.scalar(_pinned_image_digest_query(version_id))
+
+
+def _pinned_image_digest_query(version_id):
+    return select(ModelBuildAttempt.image_digest).where(
         ModelBuildAttempt.version_id == version_id, ModelBuildAttempt.image_digest.is_not(None),
-    ).order_by(ModelBuildAttempt.id).limit(1))
+    ).order_by(ModelBuildAttempt.id).limit(1)

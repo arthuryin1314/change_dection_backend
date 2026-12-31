@@ -484,13 +484,13 @@ class DockerRuntime:
         profiles: list[WorkerGpuProfile] = []
         for profile in config.profiles:
             devices = self._profile_devices(profile, result.stdout)
-            if devices:
-                profiles.append({
-                    "framework": profile.framework.model_dump(), "cuda": profile.cuda,
-                    "dependency_sha256": profile.dependency_sha256, "image_digest": profile.image_digest,
-                    "devices": devices, "max_gpu_count": config.max_gpu_count,
-                    "max_cpu_cores": config.max_cpu_cores, "max_memory_mb": config.max_memory_mb,
-                })
+            # A profile without a device still participates in exact environment matching.
+            profiles.append({
+                "framework": profile.framework.model_dump(), "cuda": profile.cuda,
+                "dependency_sha256": profile.dependency_sha256, "image_digest": profile.image_digest,
+                "devices": devices, "max_gpu_count": config.max_gpu_count,
+                "max_cpu_cores": config.max_cpu_cores, "max_memory_mb": config.max_memory_mb,
+            })
         return profiles
 
     @staticmethod
