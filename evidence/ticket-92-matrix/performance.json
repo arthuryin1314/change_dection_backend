@@ -1,0 +1,2825 @@
+{
+  "results": {
+    "warmup": {
+      "history": {
+        "n": 1,
+        "median": 247,
+        "p95": 247,
+        "slowest": 247,
+        "over1000": 0,
+        "deltaP95": 99
+      }
+    },
+    "baseline": {
+      "history": {
+        "n": 47,
+        "median": 124,
+        "p95": 148,
+        "slowest": 166,
+        "over1000": 0,
+        "deltaP95": 0
+      },
+      "progress": {
+        "n": 15,
+        "median": 84.51,
+        "p95": 282.32,
+        "slowest": 282.32,
+        "over1000": 0,
+        "deltaP95": 0.0
+      }
+    },
+    "outsideMatrix": {
+      "progress": {
+        "n": 4,
+        "median": 1494.15,
+        "p95": 1968.84,
+        "slowest": 1968.84,
+        "over1000": 3,
+        "deltaP95": 1686.52
+      },
+      "history": {
+        "n": 1,
+        "median": 156,
+        "p95": 156,
+        "slowest": 156,
+        "over1000": 0,
+        "deltaP95": 8
+      }
+    },
+    "runningAndQueued": {
+      "history": {
+        "n": 51,
+        "median": 137,
+        "p95": 176,
+        "slowest": 213,
+        "over1000": 0,
+        "deltaP95": 28
+      },
+      "progress": {
+        "n": 18,
+        "median": 68.35,
+        "p95": 315.29,
+        "slowest": 315.29,
+        "over1000": 0,
+        "deltaP95": 32.97
+      }
+    },
+    "running": {
+      "history": {
+        "n": 57,
+        "median": 141,
+        "p95": 175,
+        "slowest": 183,
+        "over1000": 0,
+        "deltaP95": 27
+      },
+      "progress": {
+        "n": 21,
+        "median": 57.95,
+        "p95": 279.65,
+        "slowest": 315.33,
+        "over1000": 0,
+        "deltaP95": -2.67
+      }
+    }
+  },
+  "whole": {
+    "grid": "WARPED",
+    "area": 478655959.1780932,
+    "matchedMatrixCells": 36,
+    "matchedTransferCounts": 36,
+    "matchingArtifactHashes": {
+      "legend.json": true,
+      "transition.tif": true,
+      "visualization.png": true
+    },
+    "classificationJobs": 2,
+    "missingAreaRestored": "SUCCEEDED",
+    "records": [
+      {
+        "id": 3,
+        "status": "SUCCEEDED",
+        "matrixSeconds": 37.327335,
+        "succeededSeconds": 139.857862
+      },
+      {
+        "id": 4,
+        "status": "SUCCEEDED",
+        "matrixSeconds": 78.993131,
+        "succeededSeconds": 193.803354
+      }
+    ],
+    "allJobsByStatus": [
+      [
+        "SUCCEEDED",
+        6
+      ]
+    ]
+  },
+  "events": [
+    {
+      "time": 1798679522.1565769,
+      "tag": "web_start",
+      "pid": 10812
+    },
+    {
+      "time": 1798679614.2376053,
+      "tag": "matrix_start"
+    },
+    {
+      "time": 1798679614.264619,
+      "tag": "matrix_ready",
+      "area": 589672.9835419038
+    },
+    {
+      "time": 1798679614.2777188,
+      "tag": "map_start",
+      "id": 1
+    },
+    {
+      "time": 1798679614.3809645,
+      "tag": "map_ready",
+      "id": 1
+    },
+    {
+      "time": 1798679655.9143257,
+      "tag": "matrix_start"
+    },
+    {
+      "time": 1798679693.1794615,
+      "tag": "matrix_ready",
+      "area": 478655959.1780932
+    },
+    {
+      "time": 1798679693.1805458,
+      "tag": "matrix_start"
+    },
+    {
+      "time": 1798679735.2456203,
+      "tag": "matrix_ready",
+      "area": 478655959.1780932
+    },
+    {
+      "time": 1798679735.2456203,
+      "tag": "map_start",
+      "id": 3
+    },
+    {
+      "time": 1798679795.7090511,
+      "tag": "map_ready",
+      "id": 3
+    },
+    {
+      "time": 1798679795.7115607,
+      "tag": "map_start",
+      "id": 4
+    },
+    {
+      "time": 1798679850.0558434,
+      "tag": "map_ready",
+      "id": 4
+    },
+    {
+      "time": 1798679878.6942644,
+      "tag": "matrix_start"
+    },
+    {
+      "time": 1798679878.699386,
+      "tag": "matrix_ready",
+      "area": 4157.702141821384
+    },
+    {
+      "time": 1798679878.7119741,
+      "tag": "map_start",
+      "id": 2
+    },
+    {
+      "time": 1798679878.7381234,
+      "tag": "map_ready",
+      "id": 2
+    }
+  ],
+  "lastResources": {
+    "time": 1798679960.2016935,
+    "tag": "resources",
+    "pool": 0,
+    "slots": {}
+  },
+  "idlePoolObservations": 348,
+  "sampleRows": [
+    {
+      "phase": "warmup",
+      "kind": "history",
+      "start": 1798679617171,
+      "end": 1798679617418,
+      "ms": 247
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679617420,
+      "end": 1798679617568,
+      "ms": 148
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679618102,
+      "end": 1798679618235,
+      "ms": 133
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679618770,
+      "end": 1798679618885,
+      "ms": 115
+    },
+    {
+      "phase": "baseline",
+      "kind": "progress",
+      "start": 1798679619145.33,
+      "end": 1798679619185,
+      "ms": 39.67
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679619425,
+      "end": 1798679619552,
+      "ms": 127
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679620095,
+      "end": 1798679620218,
+      "ms": 123
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679620761,
+      "end": 1798679620885,
+      "ms": 124
+    },
+    {
+      "phase": "baseline",
+      "kind": "progress",
+      "start": 1798679621167.68,
+      "end": 1798679621450,
+      "ms": 282.32
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679621430,
+      "end": 1798679621569,
+      "ms": 139
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679622114,
+      "end": 1798679622234,
+      "ms": 120
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679622767,
+      "end": 1798679622901,
+      "ms": 134
+    },
+    {
+      "phase": "baseline",
+      "kind": "progress",
+      "start": 1798679623201.7031,
+      "end": 1798679623468,
+      "ms": 266.297
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679623435,
+      "end": 1798679623601,
+      "ms": 166
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679624133,
+      "end": 1798679624268,
+      "ms": 135
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679624804,
+      "end": 1798679624919,
+      "ms": 115
+    },
+    {
+      "phase": "baseline",
+      "kind": "progress",
+      "start": 1798679625224.588,
+      "end": 1798679625468,
+      "ms": 243.412
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679625457,
+      "end": 1798679625584,
+      "ms": 127
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679626127,
+      "end": 1798679626235,
+      "ms": 108
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679626780,
+      "end": 1798679626901,
+      "ms": 121
+    },
+    {
+      "phase": "baseline",
+      "kind": "progress",
+      "start": 1798679627251.5618,
+      "end": 1798679627467,
+      "ms": 215.438
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679627438,
+      "end": 1798679627568,
+      "ms": 130
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679628104,
+      "end": 1798679628219,
+      "ms": 115
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679628757,
+      "end": 1798679628869,
+      "ms": 112
+    },
+    {
+      "phase": "baseline",
+      "kind": "progress",
+      "start": 1798679629274.037,
+      "end": 1798679629451,
+      "ms": 176.963
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679629414,
+      "end": 1798679629536,
+      "ms": 122
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679630073,
+      "end": 1798679630218,
+      "ms": 145
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679630756,
+      "end": 1798679630884,
+      "ms": 128
+    },
+    {
+      "phase": "baseline",
+      "kind": "progress",
+      "start": 1798679631304.9841,
+      "end": 1798679631452,
+      "ms": 147.016
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679631428,
+      "end": 1798679631550,
+      "ms": 122
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679632082,
+      "end": 1798679632218,
+      "ms": 136
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679632763,
+      "end": 1798679632884,
+      "ms": 121
+    },
+    {
+      "phase": "baseline",
+      "kind": "progress",
+      "start": 1798679633324.3208,
+      "end": 1798679633451,
+      "ms": 126.679
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679633417,
+      "end": 1798679633552,
+      "ms": 135
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679634085,
+      "end": 1798679634202,
+      "ms": 117
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679634741,
+      "end": 1798679634852,
+      "ms": 111
+    },
+    {
+      "phase": "baseline",
+      "kind": "progress",
+      "start": 1798679635349.489,
+      "end": 1798679635434,
+      "ms": 84.511
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679635396,
+      "end": 1798679635518,
+      "ms": 122
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679636064,
+      "end": 1798679636183,
+      "ms": 119
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679636719,
+      "end": 1798679636836,
+      "ms": 117
+    },
+    {
+      "phase": "baseline",
+      "kind": "progress",
+      "start": 1798679637375.748,
+      "end": 1798679637434,
+      "ms": 58.252
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679637374,
+      "end": 1798679637501,
+      "ms": 127
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679638043,
+      "end": 1798679638167,
+      "ms": 124
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679638698,
+      "end": 1798679638817,
+      "ms": 119
+    },
+    {
+      "phase": "baseline",
+      "kind": "progress",
+      "start": 1798679639399.364,
+      "end": 1798679639450,
+      "ms": 50.636
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679639352,
+      "end": 1798679639485,
+      "ms": 133
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679640022,
+      "end": 1798679640135,
+      "ms": 113
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679640674,
+      "end": 1798679640800,
+      "ms": 126
+    },
+    {
+      "phase": "baseline",
+      "kind": "progress",
+      "start": 1798679641434.8892,
+      "end": 1798679641484,
+      "ms": 49.111
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679641340,
+      "end": 1798679641501,
+      "ms": 161
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679642040,
+      "end": 1798679642167,
+      "ms": 127
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679642713,
+      "end": 1798679642834,
+      "ms": 121
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679643379,
+      "end": 1798679643500,
+      "ms": 121
+    },
+    {
+      "phase": "baseline",
+      "kind": "progress",
+      "start": 1798679643468.076,
+      "end": 1798679643517,
+      "ms": 48.924
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679644036,
+      "end": 1798679644151,
+      "ms": 115
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679644690,
+      "end": 1798679644819,
+      "ms": 129
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679645361,
+      "end": 1798679645485,
+      "ms": 124
+    },
+    {
+      "phase": "baseline",
+      "kind": "progress",
+      "start": 1798679645500.8591,
+      "end": 1798679645550,
+      "ms": 49.141
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679646027,
+      "end": 1798679646150,
+      "ms": 123
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679646682,
+      "end": 1798679646801,
+      "ms": 119
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679647334,
+      "end": 1798679647467,
+      "ms": 133
+    },
+    {
+      "phase": "baseline",
+      "kind": "progress",
+      "start": 1798679647523.829,
+      "end": 1798679647583,
+      "ms": 59.171
+    },
+    {
+      "phase": "baseline",
+      "kind": "history",
+      "start": 1798679648007,
+      "end": 1798679648133,
+      "ms": 126
+    },
+    {
+      "phase": "outsideMatrix",
+      "kind": "progress",
+      "start": 1798679649547.163,
+      "end": 1798679651516,
+      "ms": 1968.837
+    },
+    {
+      "phase": "outsideMatrix",
+      "kind": "progress",
+      "start": 1798679651570.55,
+      "end": 1798679653066,
+      "ms": 1495.45
+    },
+    {
+      "phase": "outsideMatrix",
+      "kind": "progress",
+      "start": 1798679653607.1492,
+      "end": 1798679655100,
+      "ms": 1492.851
+    },
+    {
+      "phase": "outsideMatrix",
+      "kind": "progress",
+      "start": 1798679655639.853,
+      "end": 1798679656316,
+      "ms": 676.147
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679656295,
+      "end": 1798679656467,
+      "ms": 172
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679657045,
+      "end": 1798679657200,
+      "ms": 155
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "progress",
+      "start": 1798679657672.5728,
+      "end": 1798679657816,
+      "ms": 143.427
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679657780,
+      "end": 1798679657917,
+      "ms": 137
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679658510,
+      "end": 1798679658649,
+      "ms": 139
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679659229,
+      "end": 1798679659366,
+      "ms": 137
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "progress",
+      "start": 1798679659697.0361,
+      "end": 1798679659983,
+      "ms": 285.964
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679659946,
+      "end": 1798679660083,
+      "ms": 137
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679660675,
+      "end": 1798679660816,
+      "ms": 141
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679661407,
+      "end": 1798679661549,
+      "ms": 142
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "progress",
+      "start": 1798679661719.0562,
+      "end": 1798679661766,
+      "ms": 46.944
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679662155,
+      "end": 1798679662300,
+      "ms": 145
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679662890,
+      "end": 1798679663066,
+      "ms": 176
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "progress",
+      "start": 1798679663743.892,
+      "end": 1798679663816,
+      "ms": 72.108
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679663665,
+      "end": 1798679663816,
+      "ms": 151
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679664409,
+      "end": 1798679664533,
+      "ms": 124
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679665124,
+      "end": 1798679665267,
+      "ms": 143
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "progress",
+      "start": 1798679665794.122,
+      "end": 1798679665882,
+      "ms": 87.878
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679665854,
+      "end": 1798679665983,
+      "ms": 129
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679666571,
+      "end": 1798679666716,
+      "ms": 145
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679667303,
+      "end": 1798679667516,
+      "ms": 213
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "progress",
+      "start": 1798679667818.064,
+      "end": 1798679668115,
+      "ms": 296.936
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679668101,
+      "end": 1798679668266,
+      "ms": 165
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679668848,
+      "end": 1798679668982,
+      "ms": 134
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679669579,
+      "end": 1798679669716,
+      "ms": 137
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "progress",
+      "start": 1798679669844.5962,
+      "end": 1798679669898,
+      "ms": 53.404
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679670298,
+      "end": 1798679670433,
+      "ms": 135
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679671016,
+      "end": 1798679671149,
+      "ms": 133
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679671733,
+      "end": 1798679671867,
+      "ms": 134
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "progress",
+      "start": 1798679671867.398,
+      "end": 1798679671932,
+      "ms": 64.602
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679672467,
+      "end": 1798679672600,
+      "ms": 133
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679673182,
+      "end": 1798679673316,
+      "ms": 134
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "progress",
+      "start": 1798679673916.434,
+      "end": 1798679673966,
+      "ms": 49.566
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679673900,
+      "end": 1798679674065,
+      "ms": 165
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679674646,
+      "end": 1798679674782,
+      "ms": 136
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679675360,
+      "end": 1798679675498,
+      "ms": 138
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "progress",
+      "start": 1798679675954.4812,
+      "end": 1798679676132,
+      "ms": 177.519
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679676094,
+      "end": 1798679676232,
+      "ms": 138
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679676828,
+      "end": 1798679676965,
+      "ms": 137
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679677547,
+      "end": 1798679677682,
+      "ms": 135
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "progress",
+      "start": 1798679677983.707,
+      "end": 1798679678299,
+      "ms": 315.293
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679678266,
+      "end": 1798679678416,
+      "ms": 150
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679678999,
+      "end": 1798679679132,
+      "ms": 133
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679679717,
+      "end": 1798679679850,
+      "ms": 133
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "progress",
+      "start": 1798679680015.054,
+      "end": 1798679680066,
+      "ms": 50.946
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679680432,
+      "end": 1798679680565,
+      "ms": 133
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679681151,
+      "end": 1798679681282,
+      "ms": 131
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679681866,
+      "end": 1798679682032,
+      "ms": 166
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "progress",
+      "start": 1798679682039.63,
+      "end": 1798679682098,
+      "ms": 58.37
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679682632,
+      "end": 1798679682765,
+      "ms": 133
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679683349,
+      "end": 1798679683482,
+      "ms": 133
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "progress",
+      "start": 1798679684082.1929,
+      "end": 1798679684131,
+      "ms": 48.807
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679684066,
+      "end": 1798679684199,
+      "ms": 133
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679684783,
+      "end": 1798679684916,
+      "ms": 133
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679685497,
+      "end": 1798679685634,
+      "ms": 137
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "progress",
+      "start": 1798679686120.976,
+      "end": 1798679686265,
+      "ms": 144.024
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679686226,
+      "end": 1798679686366,
+      "ms": 140
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679686946,
+      "end": 1798679687082,
+      "ms": 136
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679687664,
+      "end": 1798679687800,
+      "ms": 136
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "progress",
+      "start": 1798679688146.779,
+      "end": 1798679688414,
+      "ms": 267.221
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679688378,
+      "end": 1798679688514,
+      "ms": 136
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679689112,
+      "end": 1798679689249,
+      "ms": 137
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679689829,
+      "end": 1798679689966,
+      "ms": 137
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "progress",
+      "start": 1798679690174.443,
+      "end": 1798679690231,
+      "ms": 56.557
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679690545,
+      "end": 1798679690682,
+      "ms": 137
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679691262,
+      "end": 1798679691399,
+      "ms": 137
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679691980,
+      "end": 1798679692116,
+      "ms": 136
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "progress",
+      "start": 1798679692199.5142,
+      "end": 1798679692249,
+      "ms": 49.486
+    },
+    {
+      "phase": "runningAndQueued",
+      "kind": "history",
+      "start": 1798679692700,
+      "end": 1798679692881,
+      "ms": 181
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679693477,
+      "end": 1798679693631,
+      "ms": 154
+    },
+    {
+      "phase": "running",
+      "kind": "progress",
+      "start": 1798679694224.055,
+      "end": 1798679694282,
+      "ms": 57.945
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679694223,
+      "end": 1798679694364,
+      "ms": 141
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679694957,
+      "end": 1798679695082,
+      "ms": 125
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679695671,
+      "end": 1798679695798,
+      "ms": 127
+    },
+    {
+      "phase": "running",
+      "kind": "progress",
+      "start": 1798679696263.8398,
+      "end": 1798679696416,
+      "ms": 152.16
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679696387,
+      "end": 1798679696531,
+      "ms": 144
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679697117,
+      "end": 1798679697248,
+      "ms": 131
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679697832,
+      "end": 1798679697965,
+      "ms": 133
+    },
+    {
+      "phase": "running",
+      "kind": "progress",
+      "start": 1798679698301.355,
+      "end": 1798679698581,
+      "ms": 279.645
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679698549,
+      "end": 1798679698681,
+      "ms": 132
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679699267,
+      "end": 1798679699431,
+      "ms": 164
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679700011,
+      "end": 1798679700149,
+      "ms": 138
+    },
+    {
+      "phase": "running",
+      "kind": "progress",
+      "start": 1798679700324.917,
+      "end": 1798679700381,
+      "ms": 56.083
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679700746,
+      "end": 1798679700898,
+      "ms": 152
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679701480,
+      "end": 1798679701599,
+      "ms": 119
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679702179,
+      "end": 1798679702316,
+      "ms": 137
+    },
+    {
+      "phase": "running",
+      "kind": "progress",
+      "start": 1798679702348.8,
+      "end": 1798679702414,
+      "ms": 65.2
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679702908,
+      "end": 1798679703049,
+      "ms": 141
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679703629,
+      "end": 1798679703764,
+      "ms": 135
+    },
+    {
+      "phase": "running",
+      "kind": "progress",
+      "start": 1798679704383.208,
+      "end": 1798679704431,
+      "ms": 47.792
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679704346,
+      "end": 1798679704482,
+      "ms": 136
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679705074,
+      "end": 1798679705213,
+      "ms": 139
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679705795,
+      "end": 1798679705931,
+      "ms": 136
+    },
+    {
+      "phase": "running",
+      "kind": "progress",
+      "start": 1798679706418.6658,
+      "end": 1798679706564,
+      "ms": 145.334
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679706525,
+      "end": 1798679706666,
+      "ms": 141
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679707256,
+      "end": 1798679707397,
+      "ms": 141
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679707989,
+      "end": 1798679708130,
+      "ms": 141
+    },
+    {
+      "phase": "running",
+      "kind": "progress",
+      "start": 1798679708448.668,
+      "end": 1798679708764,
+      "ms": 315.332
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679708734,
+      "end": 1798679708864,
+      "ms": 130
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679709451,
+      "end": 1798679709615,
+      "ms": 164
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679710199,
+      "end": 1798679710347,
+      "ms": 148
+    },
+    {
+      "phase": "running",
+      "kind": "progress",
+      "start": 1798679710480.051,
+      "end": 1798679710531,
+      "ms": 50.949
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679710931,
+      "end": 1798679711066,
+      "ms": 135
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679711650,
+      "end": 1798679711781,
+      "ms": 131
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679712365,
+      "end": 1798679712498,
+      "ms": 133
+    },
+    {
+      "phase": "running",
+      "kind": "progress",
+      "start": 1798679712506.7039,
+      "end": 1798679712581,
+      "ms": 74.296
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679713097,
+      "end": 1798679713247,
+      "ms": 150
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679713829,
+      "end": 1798679713964,
+      "ms": 135
+    },
+    {
+      "phase": "running",
+      "kind": "progress",
+      "start": 1798679714546.818,
+      "end": 1798679714597,
+      "ms": 50.182
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679714547,
+      "end": 1798679714681,
+      "ms": 134
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679715274,
+      "end": 1798679715397,
+      "ms": 123
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679715974,
+      "end": 1798679716113,
+      "ms": 139
+    },
+    {
+      "phase": "running",
+      "kind": "progress",
+      "start": 1798679716580.961,
+      "end": 1798679716731,
+      "ms": 150.039
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679716703,
+      "end": 1798679716864,
+      "ms": 161
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679717451,
+      "end": 1798679717597,
+      "ms": 146
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679718185,
+      "end": 1798679718314,
+      "ms": 129
+    },
+    {
+      "phase": "running",
+      "kind": "progress",
+      "start": 1798679718605.3218,
+      "end": 1798679718647,
+      "ms": 41.678
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679718993,
+      "end": 1798679719131,
+      "ms": 138
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679719721,
+      "end": 1798679719848,
+      "ms": 127
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679720436,
+      "end": 1798679720564,
+      "ms": 128
+    },
+    {
+      "phase": "running",
+      "kind": "progress",
+      "start": 1798679720631.593,
+      "end": 1798679720680,
+      "ms": 48.407
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679721153,
+      "end": 1798679721296,
+      "ms": 143
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679721885,
+      "end": 1798679722014,
+      "ms": 129
+    },
+    {
+      "phase": "running",
+      "kind": "progress",
+      "start": 1798679722664.667,
+      "end": 1798679722730,
+      "ms": 65.333
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679722601,
+      "end": 1798679722747,
+      "ms": 146
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679723326,
+      "end": 1798679723480,
+      "ms": 154
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679724079,
+      "end": 1798679724230,
+      "ms": 151
+    },
+    {
+      "phase": "running",
+      "kind": "progress",
+      "start": 1798679724716.6848,
+      "end": 1798679724863,
+      "ms": 146.315
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679724824,
+      "end": 1798679724980,
+      "ms": 156
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679725573,
+      "end": 1798679725713,
+      "ms": 140
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679726305,
+      "end": 1798679726480,
+      "ms": 175
+    },
+    {
+      "phase": "running",
+      "kind": "progress",
+      "start": 1798679726742.63,
+      "end": 1798679726796,
+      "ms": 53.37
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679727068,
+      "end": 1798679727230,
+      "ms": 162
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679727828,
+      "end": 1798679727980,
+      "ms": 152
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679728575,
+      "end": 1798679728731,
+      "ms": 156
+    },
+    {
+      "phase": "running",
+      "kind": "progress",
+      "start": 1798679728780.882,
+      "end": 1798679728831,
+      "ms": 50.118
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679729320,
+      "end": 1798679729465,
+      "ms": 145
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679730063,
+      "end": 1798679730246,
+      "ms": 183
+    },
+    {
+      "phase": "running",
+      "kind": "progress",
+      "start": 1798679730809.021,
+      "end": 1798679730863,
+      "ms": 53.979
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679730832,
+      "end": 1798679730981,
+      "ms": 149
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679731570,
+      "end": 1798679731714,
+      "ms": 144
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679732300,
+      "end": 1798679732447,
+      "ms": 147
+    },
+    {
+      "phase": "running",
+      "kind": "progress",
+      "start": 1798679732833.239,
+      "end": 1798679733063,
+      "ms": 229.761
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679733036,
+      "end": 1798679733196,
+      "ms": 160
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679733783,
+      "end": 1798679733930,
+      "ms": 147
+    },
+    {
+      "phase": "running",
+      "kind": "history",
+      "start": 1798679734519,
+      "end": 1798679734698,
+      "ms": 179
+    },
+    {
+      "phase": "running",
+      "kind": "progress",
+      "start": 1798679734861.439,
+      "end": 1798679734913,
+      "ms": 51.561
+    },
+    {
+      "phase": "outsideMatrix",
+      "kind": "history",
+      "start": 1798679735291,
+      "end": 1798679735447,
+      "ms": 156
+    }
+  ],
+  "cpuObservations": [
+    [
+      1798679614.264619,
+      1,
+      0
+    ],
+    [
+      1798679656.858102,
+      2,
+      0
+    ],
+    [
+      1798679657.8423767,
+      2,
+      0
+    ],
+    [
+      1798679658.8562255,
+      2,
+      0
+    ],
+    [
+      1798679659.8980136,
+      2,
+      0
+    ],
+    [
+      1798679660.8374155,
+      2,
+      2
+    ],
+    [
+      1798679661.8425257,
+      2,
+      0
+    ],
+    [
+      1798679662.8284585,
+      2,
+      0
+    ],
+    [
+      1798679663.805353,
+      2,
+      0
+    ],
+    [
+      1798679664.768543,
+      2,
+      0
+    ],
+    [
+      1798679665.777141,
+      2,
+      0
+    ],
+    [
+      1798679666.803519,
+      2,
+      0
+    ],
+    [
+      1798679667.7733748,
+      2,
+      0
+    ],
+    [
+      1798679668.8019748,
+      2,
+      0
+    ],
+    [
+      1798679669.7654006,
+      2,
+      2
+    ],
+    [
+      1798679670.767128,
+      2,
+      0
+    ],
+    [
+      1798679671.7487268,
+      2,
+      0
+    ],
+    [
+      1798679672.747851,
+      2,
+      0
+    ],
+    [
+      1798679673.760617,
+      2,
+      0
+    ],
+    [
+      1798679674.7861345,
+      2,
+      0
+    ],
+    [
+      1798679675.7824721,
+      2,
+      0
+    ],
+    [
+      1798679676.782048,
+      2,
+      0
+    ],
+    [
+      1798679677.7818918,
+      2,
+      0
+    ],
+    [
+      1798679678.7495909,
+      2,
+      1
+    ],
+    [
+      1798679679.74862,
+      2,
+      0
+    ],
+    [
+      1798679680.726794,
+      2,
+      0
+    ],
+    [
+      1798679681.7113793,
+      2,
+      0
+    ],
+    [
+      1798679682.7133563,
+      2,
+      3
+    ],
+    [
+      1798679683.7084773,
+      2,
+      0
+    ],
+    [
+      1798679684.6905437,
+      2,
+      0
+    ],
+    [
+      1798679685.6491437,
+      2,
+      2
+    ],
+    [
+      1798679686.6477506,
+      2,
+      0
+    ],
+    [
+      1798679687.6326258,
+      2,
+      1
+    ],
+    [
+      1798679688.5872586,
+      2,
+      1
+    ],
+    [
+      1798679689.5801828,
+      2,
+      0
+    ],
+    [
+      1798679690.5614603,
+      2,
+      0
+    ],
+    [
+      1798679691.527751,
+      2,
+      0
+    ],
+    [
+      1798679692.48009,
+      2,
+      0
+    ],
+    [
+      1798679693.4772046,
+      2,
+      0
+    ],
+    [
+      1798679694.4736376,
+      2,
+      0
+    ],
+    [
+      1798679695.4367397,
+      2,
+      0
+    ],
+    [
+      1798679696.4345884,
+      2,
+      0
+    ],
+    [
+      1798679697.3839927,
+      2,
+      0
+    ],
+    [
+      1798679698.3941834,
+      2,
+      0
+    ],
+    [
+      1798679699.3613827,
+      2,
+      0
+    ],
+    [
+      1798679700.32411,
+      2,
+      0
+    ],
+    [
+      1798679701.2599103,
+      2,
+      0
+    ],
+    [
+      1798679702.2431052,
+      2,
+      0
+    ],
+    [
+      1798679703.254087,
+      2,
+      0
+    ],
+    [
+      1798679704.2197092,
+      2,
+      0
+    ],
+    [
+      1798679705.1996555,
+      2,
+      0
+    ],
+    [
+      1798679706.1537597,
+      2,
+      0
+    ],
+    [
+      1798679707.1777966,
+      2,
+      0
+    ],
+    [
+      1798679708.1713984,
+      2,
+      2
+    ],
+    [
+      1798679709.1729844,
+      2,
+      0
+    ],
+    [
+      1798679710.1847107,
+      2,
+      0
+    ],
+    [
+      1798679711.1829545,
+      2,
+      0
+    ],
+    [
+      1798679712.161944,
+      2,
+      0
+    ],
+    [
+      1798679713.1224756,
+      2,
+      1
+    ],
+    [
+      1798679714.0946758,
+      2,
+      0
+    ],
+    [
+      1798679715.0571268,
+      2,
+      0
+    ],
+    [
+      1798679716.1011124,
+      2,
+      0
+    ],
+    [
+      1798679717.093212,
+      2,
+      0
+    ],
+    [
+      1798679718.1083934,
+      2,
+      0
+    ],
+    [
+      1798679719.0911586,
+      2,
+      2
+    ],
+    [
+      1798679720.0479486,
+      2,
+      0
+    ],
+    [
+      1798679721.0450046,
+      2,
+      0
+    ],
+    [
+      1798679722.0099626,
+      2,
+      0
+    ],
+    [
+      1798679723.0089474,
+      2,
+      0
+    ],
+    [
+      1798679723.9856963,
+      2,
+      0
+    ],
+    [
+      1798679724.9655871,
+      2,
+      0
+    ],
+    [
+      1798679725.9010854,
+      2,
+      0
+    ],
+    [
+      1798679726.8968546,
+      2,
+      0
+    ],
+    [
+      1798679727.8369803,
+      2,
+      0
+    ],
+    [
+      1798679728.8055308,
+      2,
+      0
+    ],
+    [
+      1798679729.814865,
+      2,
+      0
+    ],
+    [
+      1798679730.7921052,
+      2,
+      0
+    ],
+    [
+      1798679731.7286859,
+      2,
+      2
+    ],
+    [
+      1798679732.7395787,
+      2,
+      0
+    ],
+    [
+      1798679733.6896813,
+      2,
+      0
+    ],
+    [
+      1798679734.690642,
+      2,
+      0
+    ],
+    [
+      1798679735.6480541,
+      2,
+      0
+    ],
+    [
+      1798679736.6146111,
+      2,
+      0
+    ],
+    [
+      1798679737.5976288,
+      2,
+      0
+    ],
+    [
+      1798679738.5595498,
+      2,
+      0
+    ],
+    [
+      1798679739.5427685,
+      2,
+      2
+    ],
+    [
+      1798679740.522752,
+      2,
+      0
+    ],
+    [
+      1798679741.4854784,
+      2,
+      0
+    ],
+    [
+      1798679742.4456978,
+      2,
+      2
+    ],
+    [
+      1798679743.433665,
+      2,
+      0
+    ],
+    [
+      1798679744.4458246,
+      2,
+      0
+    ],
+    [
+      1798679745.4418314,
+      2,
+      0
+    ],
+    [
+      1798679746.4486766,
+      2,
+      0
+    ],
+    [
+      1798679747.4157891,
+      2,
+      2
+    ],
+    [
+      1798679748.4056857,
+      2,
+      1
+    ],
+    [
+      1798679749.3697662,
+      2,
+      2
+    ],
+    [
+      1798679750.3719637,
+      2,
+      0
+    ],
+    [
+      1798679751.35275,
+      2,
+      2
+    ],
+    [
+      1798679752.4354925,
+      2,
+      1
+    ],
+    [
+      1798679753.3970134,
+      2,
+      0
+    ],
+    [
+      1798679754.4036434,
+      2,
+      0
+    ],
+    [
+      1798679755.3653622,
+      2,
+      0
+    ],
+    [
+      1798679756.3409543,
+      2,
+      2
+    ],
+    [
+      1798679757.3064167,
+      2,
+      1
+    ],
+    [
+      1798679758.3079524,
+      2,
+      2
+    ],
+    [
+      1798679759.2742026,
+      2,
+      0
+    ],
+    [
+      1798679760.246121,
+      2,
+      3
+    ],
+    [
+      1798679761.2393444,
+      2,
+      0
+    ],
+    [
+      1798679762.229685,
+      2,
+      0
+    ],
+    [
+      1798679763.2445362,
+      2,
+      0
+    ],
+    [
+      1798679764.2221782,
+      2,
+      0
+    ],
+    [
+      1798679765.2298398,
+      2,
+      0
+    ],
+    [
+      1798679766.1906245,
+      2,
+      0
+    ],
+    [
+      1798679767.1504476,
+      2,
+      2
+    ],
+    [
+      1798679768.158593,
+      2,
+      0
+    ],
+    [
+      1798679769.1341105,
+      2,
+      2
+    ],
+    [
+      1798679770.0960376,
+      2,
+      0
+    ],
+    [
+      1798679771.0723264,
+      2,
+      0
+    ],
+    [
+      1798679772.0298154,
+      2,
+      2
+    ],
+    [
+      1798679773.015111,
+      2,
+      0
+    ],
+    [
+      1798679773.989968,
+      2,
+      0
+    ],
+    [
+      1798679774.9845076,
+      2,
+      0
+    ],
+    [
+      1798679775.9737146,
+      2,
+      0
+    ],
+    [
+      1798679776.9537566,
+      2,
+      0
+    ],
+    [
+      1798679777.931491,
+      2,
+      0
+    ],
+    [
+      1798679778.9044573,
+      2,
+      0
+    ],
+    [
+      1798679779.9591203,
+      2,
+      0
+    ],
+    [
+      1798679780.9182835,
+      2,
+      2
+    ],
+    [
+      1798679781.899253,
+      2,
+      1
+    ],
+    [
+      1798679782.888168,
+      2,
+      2
+    ],
+    [
+      1798679783.8689518,
+      2,
+      1
+    ],
+    [
+      1798679784.8076587,
+      2,
+      0
+    ],
+    [
+      1798679785.8121464,
+      2,
+      0
+    ],
+    [
+      1798679786.7913303,
+      2,
+      0
+    ],
+    [
+      1798679787.8038855,
+      2,
+      0
+    ],
+    [
+      1798679788.792219,
+      2,
+      2
+    ],
+    [
+      1798679789.7611766,
+      2,
+      0
+    ],
+    [
+      1798679790.711814,
+      2,
+      1
+    ],
+    [
+      1798679791.7169473,
+      2,
+      0
+    ],
+    [
+      1798679792.6888754,
+      2,
+      0
+    ],
+    [
+      1798679793.7153807,
+      2,
+      0
+    ],
+    [
+      1798679794.7104223,
+      2,
+      0
+    ],
+    [
+      1798679795.7115607,
+      1,
+      1
+    ],
+    [
+      1798679796.6961398,
+      1,
+      1
+    ],
+    [
+      1798679797.6994207,
+      1,
+      0
+    ],
+    [
+      1798679798.68153,
+      1,
+      0
+    ],
+    [
+      1798679799.6619463,
+      1,
+      0
+    ],
+    [
+      1798679800.6364324,
+      1,
+      0
+    ],
+    [
+      1798679801.6478372,
+      1,
+      0
+    ],
+    [
+      1798679802.6093984,
+      1,
+      0
+    ],
+    [
+      1798679803.5953193,
+      1,
+      2
+    ],
+    [
+      1798679804.5911052,
+      1,
+      0
+    ],
+    [
+      1798679805.5558436,
+      1,
+      2
+    ],
+    [
+      1798679806.6199152,
+      1,
+      0
+    ],
+    [
+      1798679807.6151216,
+      1,
+      0
+    ],
+    [
+      1798679808.5881896,
+      1,
+      2
+    ],
+    [
+      1798679809.5947318,
+      1,
+      0
+    ],
+    [
+      1798679810.5934443,
+      1,
+      2
+    ],
+    [
+      1798679811.5784745,
+      1,
+      0
+    ],
+    [
+      1798679812.570969,
+      1,
+      0
+    ],
+    [
+      1798679813.566141,
+      1,
+      0
+    ],
+    [
+      1798679814.546549,
+      1,
+      0
+    ],
+    [
+      1798679815.5121994,
+      1,
+      2
+    ],
+    [
+      1798679816.4793239,
+      1,
+      1
+    ],
+    [
+      1798679817.4677975,
+      1,
+      0
+    ],
+    [
+      1798679818.461111,
+      1,
+      0
+    ],
+    [
+      1798679819.469192,
+      1,
+      0
+    ],
+    [
+      1798679820.4505048,
+      1,
+      2
+    ],
+    [
+      1798679821.4529116,
+      1,
+      0
+    ],
+    [
+      1798679822.4456937,
+      1,
+      0
+    ],
+    [
+      1798679823.4361832,
+      1,
+      0
+    ],
+    [
+      1798679824.4109097,
+      1,
+      0
+    ],
+    [
+      1798679825.352911,
+      1,
+      2
+    ],
+    [
+      1798679826.3209517,
+      1,
+      0
+    ],
+    [
+      1798679827.305038,
+      1,
+      0
+    ],
+    [
+      1798679828.2836716,
+      1,
+      0
+    ],
+    [
+      1798679829.2495582,
+      1,
+      0
+    ],
+    [
+      1798679830.2255435,
+      1,
+      0
+    ],
+    [
+      1798679831.212419,
+      1,
+      0
+    ],
+    [
+      1798679832.1922948,
+      1,
+      0
+    ],
+    [
+      1798679833.174806,
+      1,
+      0
+    ],
+    [
+      1798679834.139082,
+      1,
+      0
+    ],
+    [
+      1798679835.1269405,
+      1,
+      2
+    ],
+    [
+      1798679836.1189182,
+      1,
+      0
+    ],
+    [
+      1798679837.0881555,
+      1,
+      2
+    ],
+    [
+      1798679838.06637,
+      1,
+      0
+    ],
+    [
+      1798679839.0574954,
+      1,
+      2
+    ],
+    [
+      1798679840.0479758,
+      1,
+      0
+    ],
+    [
+      1798679841.0011773,
+      1,
+      2
+    ],
+    [
+      1798679842.0066814,
+      1,
+      0
+    ],
+    [
+      1798679842.9695926,
+      1,
+      2
+    ],
+    [
+      1798679843.9306376,
+      1,
+      0
+    ],
+    [
+      1798679844.9004264,
+      1,
+      3
+    ],
+    [
+      1798679845.8928459,
+      1,
+      0
+    ],
+    [
+      1798679846.8745594,
+      1,
+      2
+    ],
+    [
+      1798679847.8532043,
+      1,
+      0
+    ],
+    [
+      1798679848.8222184,
+      1,
+      2
+    ],
+    [
+      1798679849.830158,
+      1,
+      0
+    ]
+  ],
+  "finalSnapshot": {
+    "records": [
+      [
+        1,
+        "SUCCEEDED",
+        "SUCCEEDED",
+        "SUCCEEDED",
+        "2026-12-31 01:13:34.264619+00:00",
+        "2026-12-31 01:13:34.381964+00:00",
+        "1ba11a6dc189193d318a62ab37e1505a",
+        589672.9835419038,
+        "bda013518f6a422398b1a38590119da5",
+        "e0e27f0c2c184dd5a563b7f3e3c53df0"
+      ],
+      [
+        2,
+        "SUCCEEDED",
+        "SUCCEEDED",
+        "SUCCEEDED",
+        "2026-12-31 01:17:58.700385+00:00",
+        "2026-12-31 01:17:58.738123+00:00",
+        "c2ef6482fddc715ccc97350b30894ff2",
+        4157.702141821384,
+        "5f1a5ccdf1b44b2e94ebbbb8320a3f8f",
+        "e79338ce23c74994a51bfe2d3ad2e3bb"
+      ],
+      [
+        3,
+        "SUCCEEDED",
+        "SUCCEEDED",
+        "SUCCEEDED",
+        "2026-12-31 01:14:53.180027+00:00",
+        "2026-12-31 01:16:35.710554+00:00",
+        "96d4b4ee24af80ba78d8537090fcbcae",
+        478655959.1780932,
+        "304c6c886a084a4a96c6acca307868c2",
+        "0b91ad6ca7914a56b094c980522d5e2f"
+      ],
+      [
+        4,
+        "SUCCEEDED",
+        "SUCCEEDED",
+        "SUCCEEDED",
+        "2026-12-31 01:15:35.245620+00:00",
+        "2026-12-31 01:17:30.055843+00:00",
+        "472177b34fcc49174ff1f82270452f7d",
+        478655959.1780932,
+        "0b91ad6ca7914a56b094c980522d5e2f",
+        "304c6c886a084a4a96c6acca307868c2"
+      ]
+    ],
+    "jobs": [
+      [
+        "SUCCEEDED",
+        6
+      ]
+    ],
+    "messages": [
+      [
+        3,
+        "classification_change",
+        "success",
+        "地物分类对比任务 #3 已完成"
+      ],
+      [
+        5,
+        "classification_change",
+        "success",
+        "地物分类对比任务 #5 已完成"
+      ],
+      [
+        6,
+        "classification_change",
+        "success",
+        "地物分类对比任务 #6 已完成"
+      ],
+      [
+        4,
+        "classification_change",
+        "success",
+        "地物分类对比任务 #4 已完成"
+      ]
+    ],
+    "active": [
+      [
+        "idle",
+        5
+      ]
+    ],
+    "locks": [
+      [
+        0
+      ]
+    ],
+    "temp": []
+  },
+  "concurrentSubset": {
+    "start": 1798679656.4540439,
+    "end": 1798679693.0896444,
+    "observations": 186,
+    "history": {
+      "n": 50,
+      "median": 137.0,
+      "p95": 176,
+      "slowest": 213,
+      "over1000": 0,
+      "deltaP95": 28
+    },
+    "progress": {
+      "n": 18,
+      "median": 68.36,
+      "p95": 315.29,
+      "slowest": 315.29,
+      "over1000": 0,
+      "deltaP95": 32.97
+    }
+  }
+}

@@ -1,0 +1,174 @@
+{
+  "frontend": {
+    "tests": 726,
+    "pass": 726,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0
+  },
+  "backend": {
+    "collected": 1636,
+    "finalCollected": 1643,
+    "passedDistinct": 1643,
+    "runs": {
+      "full": {
+        "counts": {
+          "PASSED": 1610,
+          "FAILED": 26
+        },
+        "notPassed": [
+          "tests/change/test_change_registry_workflow.py::test_comparison_exposes_one_complete_matrix_before_and_after_mapping_failure[migration]",
+          "tests/change/test_change_registry_workflow.py::test_comparison_exposes_one_complete_matrix_before_and_after_mapping_failure[orm]",
+          "tests/change/test_change_vector_export.py::test_vector_preserves_transition_direction_adjacency_area_and_hole[gpkg]",
+          "tests/change/test_change_vector_export.py::test_vector_preserves_transition_direction_adjacency_area_and_hole[shp]",
+          "tests/change/test_change_vector_export.py::test_many_regions_keep_their_own_attributes_holes_and_areas[gpkg]",
+          "tests/change/test_change_vector_export.py::test_many_regions_keep_their_own_attributes_holes_and_areas[shp]",
+          "tests/change/test_change_vector_export.py::test_unchanged_result_downloads_an_empty_layer_with_fields_and_crs[gpkg]",
+          "tests/change/test_change_vector_export.py::test_unchanged_result_downloads_an_empty_layer_with_fields_and_crs[shp]",
+          "tests/change/test_change_vector_export.py::test_change_vector_rejects_another_user_and_explains_missing_raster",
+          "tests/change/test_change_vector_export.py::test_saved_grid_damage_fails_generation_without_hiding_the_source",
+          "tests/model/test_model_package_upload_postgres.py::test_deleting_model_leaves_submission_closed_to_replay[migration]",
+          "tests/model/test_model_package_upload_postgres.py::test_deleting_model_leaves_submission_closed_to_replay[orm]",
+          "tests/model/test_model_package_upload_postgres.py::test_delete_removes_all_versions_attempts_and_private_assets_but_keeps_history[migration]",
+          "tests/model/test_model_package_upload_postgres.py::test_delete_removes_all_versions_attempts_and_private_assets_but_keeps_history[orm]",
+          "tests/model/test_model_package_upload_postgres.py::test_delete_rejects_processing_versions[migration-UPLOADING]",
+          "tests/model/test_model_package_upload_postgres.py::test_delete_rejects_processing_versions[migration-BUILDING]",
+          "tests/model/test_model_package_upload_postgres.py::test_delete_rejects_processing_versions[migration-VALIDATING]",
+          "tests/model/test_model_package_upload_postgres.py::test_delete_rejects_processing_versions[orm-UPLOADING]",
+          "tests/model/test_model_package_upload_postgres.py::test_delete_rejects_processing_versions[orm-BUILDING]",
+          "tests/model/test_model_package_upload_postgres.py::test_delete_rejects_processing_versions[orm-VALIDATING]",
+          "tests/model/test_model_package_upload_postgres.py::test_delete_rejects_unfinished_cleanup_and_referenced_versions_without_losing_assets[migration]",
+          "tests/model/test_model_package_upload_postgres.py::test_delete_rejects_unfinished_cleanup_and_referenced_versions_without_losing_assets[orm]",
+          "tests/model/test_model_package_upload_postgres.py::test_delete_reports_asset_cleanup_failure_without_restoring_broken_catalog[migration]",
+          "tests/model/test_model_package_upload_postgres.py::test_delete_reports_asset_cleanup_failure_without_restoring_broken_catalog[orm]",
+          "tests/model/test_model_package_upload_postgres.py::test_offlining_records_actor_and_time_without_blocking_account_or_model_deletion[migration]",
+          "tests/model/test_model_package_upload_postgres.py::test_offlining_records_actor_and_time_without_blocking_account_or_model_deletion[orm]"
+        ],
+        "cleaned": true
+      },
+      "recheck": {
+        "counts": {
+          "PASSED": 260
+        },
+        "notPassed": [],
+        "cleaned": true
+      },
+      "model-final": {
+        "counts": {
+          "PASSED": 58
+        },
+        "notPassed": [],
+        "cleaned": true
+      }
+    },
+    "notPassed": [],
+    "newCases": {
+      "tests/change/test_change_artifact_download.py::test_zip_refuses_a_transition_raster_with_invalid_data_before_its_last_block": "PASSED",
+      "tests/change/test_change_vector_export.py::test_partial_comparison_needs_a_registered_raster_for_a_new_vector[migration-FAILED]": "PASSED",
+      "tests/change/test_change_vector_export.py::test_partial_comparison_needs_a_registered_raster_for_a_new_vector[migration-STOPPED]": "PASSED",
+      "tests/change/test_change_vector_export.py::test_partial_comparison_needs_a_registered_raster_for_a_new_vector[orm-FAILED]": "PASSED",
+      "tests/change/test_change_vector_export.py::test_partial_comparison_needs_a_registered_raster_for_a_new_vector[orm-STOPPED]": "PASSED",
+      "tests/exports/test_vector_export_routes.py::test_generation_admission_preserves_the_source_blocking_error": "PASSED",
+      "tests/personal_tasks/test_removal.py::test_removing_failed_comparison_keeps_independent_partial_history_and_source_files[orm]": "PASSED"
+    },
+    "resolved": {
+      "tests/change/test_change_registry_workflow.py::test_comparison_exposes_one_complete_matrix_before_and_after_mapping_failure[migration]": "PASSED",
+      "tests/change/test_change_registry_workflow.py::test_comparison_exposes_one_complete_matrix_before_and_after_mapping_failure[orm]": "PASSED",
+      "tests/change/test_change_vector_export.py::test_vector_preserves_transition_direction_adjacency_area_and_hole[gpkg]": "PASSED",
+      "tests/change/test_change_vector_export.py::test_vector_preserves_transition_direction_adjacency_area_and_hole[shp]": "PASSED",
+      "tests/change/test_change_vector_export.py::test_many_regions_keep_their_own_attributes_holes_and_areas[gpkg]": "PASSED",
+      "tests/change/test_change_vector_export.py::test_many_regions_keep_their_own_attributes_holes_and_areas[shp]": "PASSED",
+      "tests/change/test_change_vector_export.py::test_unchanged_result_downloads_an_empty_layer_with_fields_and_crs[gpkg]": "PASSED",
+      "tests/change/test_change_vector_export.py::test_unchanged_result_downloads_an_empty_layer_with_fields_and_crs[shp]": "PASSED",
+      "tests/change/test_change_vector_export.py::test_change_vector_rejects_another_user_and_explains_missing_raster": "PASSED",
+      "tests/change/test_change_vector_export.py::test_saved_grid_damage_fails_generation_without_hiding_the_source": "PASSED",
+      "tests/model/test_model_package_upload_postgres.py::test_deleting_model_leaves_submission_closed_to_replay[migration]": "PASSED",
+      "tests/model/test_model_package_upload_postgres.py::test_deleting_model_leaves_submission_closed_to_replay[orm]": "PASSED",
+      "tests/model/test_model_package_upload_postgres.py::test_delete_removes_all_versions_attempts_and_private_assets_but_keeps_history[migration]": "PASSED",
+      "tests/model/test_model_package_upload_postgres.py::test_delete_removes_all_versions_attempts_and_private_assets_but_keeps_history[orm]": "PASSED",
+      "tests/model/test_model_package_upload_postgres.py::test_delete_rejects_processing_versions[migration-UPLOADING]": "PASSED",
+      "tests/model/test_model_package_upload_postgres.py::test_delete_rejects_processing_versions[migration-BUILDING]": "PASSED",
+      "tests/model/test_model_package_upload_postgres.py::test_delete_rejects_processing_versions[migration-VALIDATING]": "PASSED",
+      "tests/model/test_model_package_upload_postgres.py::test_delete_rejects_processing_versions[orm-UPLOADING]": "PASSED",
+      "tests/model/test_model_package_upload_postgres.py::test_delete_rejects_processing_versions[orm-BUILDING]": "PASSED",
+      "tests/model/test_model_package_upload_postgres.py::test_delete_rejects_processing_versions[orm-VALIDATING]": "PASSED",
+      "tests/model/test_model_package_upload_postgres.py::test_delete_rejects_unfinished_cleanup_and_referenced_versions_without_losing_assets[migration]": "PASSED",
+      "tests/model/test_model_package_upload_postgres.py::test_delete_rejects_unfinished_cleanup_and_referenced_versions_without_losing_assets[orm]": "PASSED",
+      "tests/model/test_model_package_upload_postgres.py::test_delete_reports_asset_cleanup_failure_without_restoring_broken_catalog[migration]": "PASSED",
+      "tests/model/test_model_package_upload_postgres.py::test_delete_reports_asset_cleanup_failure_without_restoring_broken_catalog[orm]": "PASSED",
+      "tests/model/test_model_package_upload_postgres.py::test_offlining_records_actor_and_time_without_blocking_account_or_model_deletion[migration]": "PASSED",
+      "tests/model/test_model_package_upload_postgres.py::test_offlining_records_actor_and_time_without_blocking_account_or_model_deletion[orm]": "PASSED"
+    },
+    "packages": {
+      "deeplab_xception": "f62a0bc51c2226311ee8135b7dcd11b1d3c36a4cc511a6d0b5e19fb0a93f9825",
+      "hanet": "a826b06c4c9a1389e2a64ff897885037e9039963c690801ad8efbe5c80a43032",
+      "changer": "9cf8e5bc3fa7b8709df464878624aa6db1ff278af75a3767e7daf5d0c7215183",
+      "lcd_net": "b046f010311e8fab61d933ff4fc29231802d3407e4dcd130a74aae3e512f3077"
+    },
+    "formalAndGPU": {
+      "test_external_model_packages.py": {
+        "tests/model/test_external_model_packages.py::test_built_package_contains_only_the_archived_checkpoint_and_inference_assets": "PASSED",
+        "tests/model/test_external_model_packages.py::test_formal_package_contains_only_inference_assets_and_verified_weights": "PASSED",
+        "tests/model/test_external_model_packages.py::test_formal_packages_are_independent_and_share_only_runtime[hanet]": "PASSED",
+        "tests/model/test_external_model_packages.py::test_formal_packages_are_independent_and_share_only_runtime[changer]": "PASSED"
+      },
+      "test_model_worker_containers.py": {
+        "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[migration-success-False-None]": "PASSED",
+        "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[migration-success-True-None]": "PASSED",
+        "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[migration-oom-False-OOM]": "PASSED",
+        "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[migration-timeout-False-TIMEOUT]": "PASSED",
+        "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[migration-nonzero-False-NONZERO_EXIT]": "PASSED",
+        "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[migration-missing-False-OUTPUT_MISSING]": "PASSED",
+        "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[migration-load-failure-False-NONZERO_EXIT]": "PASSED",
+        "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[migration-bad-probabilities-False-NONZERO_EXIT]": "PASSED",
+        "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[orm-success-False-None]": "PASSED",
+        "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[orm-success-True-None]": "PASSED",
+        "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[orm-oom-False-OOM]": "PASSED",
+        "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[orm-timeout-False-TIMEOUT]": "PASSED",
+        "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[orm-nonzero-False-NONZERO_EXIT]": "PASSED",
+        "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[orm-missing-False-OUTPUT_MISSING]": "PASSED",
+        "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[orm-load-failure-False-NONZERO_EXIT]": "PASSED",
+        "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[orm-bad-probabilities-False-NONZERO_EXIT]": "PASSED",
+        "tests/model/test_model_worker_containers.py::test_real_offline_environment_build_and_dependency_rejection": "PASSED",
+        "tests/model/test_model_worker_containers.py::test_real_archived_deeplab_weights_through_worker[migration]": "PASSED",
+        "tests/model/test_model_worker_containers.py::test_real_archived_deeplab_weights_through_worker[orm]": "PASSED",
+        "tests/model/test_model_worker_containers.py::test_gpu_timeout_retry_uses_same_assets_and_same_environment[migration]": "PASSED",
+        "tests/model/test_model_worker_containers.py::test_gpu_timeout_retry_uses_same_assets_and_same_environment[orm]": "PASSED"
+      },
+      "test_external_model_package_containers.py": {
+        "tests/model/test_external_model_package_containers.py::test_formal_upload_becomes_technically_available_and_first_production[migration]": "PASSED",
+        "tests/model/test_external_model_package_containers.py::test_formal_upload_becomes_technically_available_and_first_production[orm]": "PASSED",
+        "tests/model/test_external_model_package_containers.py::test_lcd_upload_is_available_in_binary_business_catalog[migration]": "PASSED",
+        "tests/model/test_external_model_package_containers.py::test_lcd_upload_is_available_in_binary_business_catalog[orm]": "PASSED",
+        "tests/model/test_external_model_package_containers.py::test_models_validate_fail_and_offline_independently_in_binary_business_catalog[migration-hanet]": "PASSED",
+        "tests/model/test_external_model_package_containers.py::test_models_validate_fail_and_offline_independently_in_binary_business_catalog[migration-changer]": "PASSED",
+        "tests/model/test_external_model_package_containers.py::test_models_validate_fail_and_offline_independently_in_binary_business_catalog[orm-hanet]": "PASSED",
+        "tests/model/test_external_model_package_containers.py::test_models_validate_fail_and_offline_independently_in_binary_business_catalog[orm-changer]": "PASSED"
+      },
+      "test_inference_containers.py": {
+        "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[migration-success-None]": "PASSED",
+        "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[migration-timeout-TIMEOUT]": "PASSED",
+        "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[migration-oom-OOM]": "PASSED",
+        "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[migration-nonzero-NONZERO_EXIT]": "PASSED",
+        "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[migration-missing-OUTPUT_MISSING]": "PASSED",
+        "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[migration-classes-CLASS_OUT_OF_RANGE]": "PASSED",
+        "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[migration-spatial-SPATIAL_METADATA_MISMATCH]": "PASSED",
+        "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[orm-success-None]": "PASSED",
+        "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[orm-timeout-TIMEOUT]": "PASSED",
+        "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[orm-oom-OOM]": "PASSED",
+        "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[orm-nonzero-NONZERO_EXIT]": "PASSED",
+        "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[orm-missing-OUTPUT_MISSING]": "PASSED",
+        "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[orm-classes-CLASS_OUT_OF_RANGE]": "PASSED",
+        "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[orm-spatial-SPATIAL_METADATA_MISMATCH]": "PASSED",
+        "tests/inference/test_inference_containers.py::test_formal_xception_runs_business_image_to_native_grid[migration]": "PASSED",
+        "tests/inference/test_inference_containers.py::test_formal_xception_runs_business_image_to_native_grid[orm]": "PASSED"
+      },
+      "test_standalone_workers.py": {
+        "tests/inference/test_standalone_workers.py::test_standalone_workers_build_and_run_business_inference[migration-formal-land-cover]": "PASSED",
+        "tests/inference/test_standalone_workers.py::test_standalone_workers_build_and_run_business_inference[migration-formal-binary-change]": "PASSED",
+        "tests/inference/test_standalone_workers.py::test_standalone_workers_build_and_run_business_inference[orm-formal-land-cover]": "PASSED",
+        "tests/inference/test_standalone_workers.py::test_standalone_workers_build_and_run_business_inference[orm-formal-binary-change]": "PASSED"
+      }
+    }
+  }
+}

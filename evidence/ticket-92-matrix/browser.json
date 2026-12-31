@@ -1,0 +1,872 @@
+{
+  "steps": [
+    {
+      "step": "sent",
+      "data": [
+        "change",
+        "PROCESSING"
+      ]
+    },
+    {
+      "step": "saved",
+      "data": [
+        1,
+        "PROCESSING",
+        "RUNNING",
+        "2026-12-31T01:16:25.801103+00:00",
+        589672.9835419038
+      ]
+    },
+    {
+      "step": "display",
+      "data": "计算于 2026年12月31日 09:16:25\n\n制图进行中\n\n共同有效面积\n58.9673\n公顷\n分析坐标系\nEPSG:4528\n分析分辨率\n1 × 1\n分析栅格尺寸\n768 × 768\n参考网格\n变化前（两期网格一致，无需调整）\n分析范围\n40601532.5, 3553908.5, 40602300.5, 3554676.5\n仿射变换\n1, 0, 40601532.5, 0, -1, 3554676.5\n前期 ＼ 后期\t其他／背景\t水系\t林地\t道路"
+    },
+    {
+      "step": "in-progress",
+      "data": {
+        "records": [
+          [
+            1,
+            "PROCESSING",
+            "GENERATING_ARTIFACTS",
+            "RUNNING",
+            "2026-12-31 01:16:25.801103+00:00",
+            null,
+            "1ba11a6dc189193d318a62ab37e1505a",
+            589672.9835419038,
+            "c2499cc8f4ba41bda558cfa81dc72d10",
+            "f59fd19b0e6a47deadfaa20c64c22fc8"
+          ]
+        ],
+        "jobs": [
+          [
+            "SUCCEEDED",
+            2
+          ]
+        ],
+        "messages": [],
+        "active": [
+          [
+            "idle",
+            4
+          ]
+        ],
+        "locks": [
+          [
+            0
+          ]
+        ],
+        "temp": []
+      }
+    },
+    {
+      "step": "history-card",
+      "data": "A1-u001-before → A1-u001-after\n地物分类对比 · DeepLabV3+ Xception · 1.0.0 · 当前版本\n2026/12/31 09:16:25\n制图进行中"
+    },
+    {
+      "step": "unit-平方米",
+      "data": "共同有效面积\n589,672.98\n平方米"
+    },
+    {
+      "step": "unit-平方公里",
+      "data": "共同有效面积\n0.5897\n平方公里"
+    },
+    {
+      "step": "unit-公顷",
+      "data": "共同有效面积\n58.9673\n公顷"
+    },
+    {
+      "step": "report.pdf",
+      "data": [
+        409,
+        "{\"code\":409,\"message\":\"变化图还在处理或核对中，请等制图完成后再生成报告。\",\"data\":{\"missing_items\":[],\"error_code\":\"CHANGE_MAPPING_PENDING\",\"mapping_status\":\"RUNNING\",\"actions\":[\"check_result\"]}}"
+      ]
+    },
+    {
+      "step": "download.zip",
+      "data": [
+        409,
+        "{\"code\":409,\"message\":\"变化图还在处理或核对中，请等制图完成后再生成ZIP。\",\"data\":{\"error_code\":\"CHANGE_MAPPING_PENDING\",\"mapping_status\":\"RUNNING\",\"actions\":[\"check_result\"]}}"
+      ]
+    },
+    {
+      "step": "before-RUNNING",
+      "data": {
+        "records": [
+          [
+            1,
+            "PROCESSING",
+            "GENERATING_ARTIFACTS",
+            "RUNNING",
+            "2026-12-31 01:16:25.801103+00:00",
+            null,
+            "1ba11a6dc189193d318a62ab37e1505a",
+            589672.9835419038,
+            "c2499cc8f4ba41bda558cfa81dc72d10",
+            "f59fd19b0e6a47deadfaa20c64c22fc8"
+          ]
+        ],
+        "jobs": [
+          [
+            "SUCCEEDED",
+            2
+          ]
+        ],
+        "messages": [],
+        "active": [
+          [
+            "idle",
+            4
+          ]
+        ],
+        "locks": [
+          [
+            0
+          ]
+        ],
+        "temp": []
+      }
+    },
+    {
+      "step": "after-RUNNING",
+      "data": {
+        "records": [
+          [
+            1,
+            "PROCESSING",
+            "GENERATING_ARTIFACTS",
+            "RUNNING",
+            "2026-12-31 01:16:25.801103+00:00",
+            null,
+            "1ba11a6dc189193d318a62ab37e1505a",
+            589672.9835419038,
+            "c2499cc8f4ba41bda558cfa81dc72d10",
+            "f59fd19b0e6a47deadfaa20c64c22fc8"
+          ]
+        ],
+        "jobs": [
+          [
+            "SUCCEEDED",
+            2
+          ]
+        ],
+        "messages": [],
+        "active": [
+          [
+            "idle",
+            3
+          ],
+          [
+            "idle in transaction",
+            1
+          ]
+        ],
+        "locks": [
+          [
+            0
+          ]
+        ],
+        "temp": []
+      }
+    },
+    {
+      "step": "dedup-RUNNING",
+      "data": [
+        1,
+        "RUNNING"
+      ]
+    },
+    {
+      "step": "saved",
+      "data": [
+        1,
+        "SUCCEEDED",
+        "SUCCEEDED",
+        "2026-12-31T01:16:25.801103+00:00",
+        589672.9835419038
+      ]
+    },
+    {
+      "step": "success",
+      "data": {
+        "records": [
+          [
+            1,
+            "SUCCEEDED",
+            "SUCCEEDED",
+            "SUCCEEDED",
+            "2026-12-31 01:16:25.801103+00:00",
+            "2026-12-31 01:16:38.791048+00:00",
+            "1ba11a6dc189193d318a62ab37e1505a",
+            589672.9835419038,
+            "c2499cc8f4ba41bda558cfa81dc72d10",
+            "f59fd19b0e6a47deadfaa20c64c22fc8"
+          ]
+        ],
+        "jobs": [
+          [
+            "SUCCEEDED",
+            2
+          ]
+        ],
+        "messages": [
+          [
+            1,
+            "classification_change",
+            "success",
+            "地物分类对比任务 #1 已完成"
+          ]
+        ],
+        "active": [
+          [
+            "idle",
+            4
+          ]
+        ],
+        "locks": [
+          [
+            0
+          ]
+        ],
+        "temp": []
+      }
+    },
+    {
+      "step": "success-report",
+      "data": [
+        200,
+        2363764
+      ]
+    },
+    {
+      "step": "sent",
+      "data": [
+        "change",
+        "PROCESSING"
+      ]
+    },
+    {
+      "step": "saved",
+      "data": [
+        2,
+        "FAILED",
+        "FAILED",
+        "2026-12-31T01:17:02.529692+00:00",
+        589672.983541904
+      ]
+    },
+    {
+      "step": "history-card",
+      "data": "fixture-2023 → A1-u001-before\n地物分类对比 · DeepLabV3+ Xception · 1.0.0 · 当前版本\n2026/12/31 09:17:02\n部分完成"
+    },
+    {
+      "step": "report.pdf",
+      "data": [
+        409,
+        "{\"code\":409,\"message\":\"变化图尚未生成，需补齐变化图后才能生成报告。\",\"data\":{\"missing_items\":[],\"error_code\":\"CHANGE_MAPPING_REQUIRED\",\"mapping_status\":\"FAILED\",\"actions\":[\"check_result\"]}}"
+      ]
+    },
+    {
+      "step": "download.zip",
+      "data": [
+        404,
+        "{\"code\":404,\"message\":\"这条历史记录未保存可下载的文件，仍可查看已有结果\",\"data\":{\"error_code\":\"NOT_FOUND\"}}"
+      ]
+    },
+    {
+      "step": "before-FAILED",
+      "data": {
+        "records": [
+          [
+            1,
+            "SUCCEEDED",
+            "SUCCEEDED",
+            "SUCCEEDED",
+            "2026-12-31 01:16:25.801103+00:00",
+            "2026-12-31 01:16:38.791048+00:00",
+            "1ba11a6dc189193d318a62ab37e1505a",
+            589672.9835419038,
+            "c2499cc8f4ba41bda558cfa81dc72d10",
+            "f59fd19b0e6a47deadfaa20c64c22fc8"
+          ],
+          [
+            2,
+            "FAILED",
+            "FAILED",
+            "FAILED",
+            "2026-12-31 01:17:02.529692+00:00",
+            "2026-12-31 01:17:02.551252+00:00",
+            "25de798d08b30c531359b083f43fc559",
+            589672.983541904,
+            "3666c7ff6d064566b0d4395f762039dd",
+            "c2499cc8f4ba41bda558cfa81dc72d10"
+          ]
+        ],
+        "jobs": [
+          [
+            "SUCCEEDED",
+            3
+          ]
+        ],
+        "messages": [
+          [
+            1,
+            "classification_change",
+            "success",
+            "地物分类对比任务 #1 已完成"
+          ],
+          [
+            2,
+            "classification_change",
+            "partial",
+            "地物分类对比任务 #2 部分完成"
+          ]
+        ],
+        "active": [
+          [
+            "idle",
+            4
+          ]
+        ],
+        "locks": [
+          [
+            0
+          ]
+        ],
+        "temp": []
+      }
+    },
+    {
+      "step": "after-FAILED",
+      "data": {
+        "records": [
+          [
+            1,
+            "SUCCEEDED",
+            "SUCCEEDED",
+            "SUCCEEDED",
+            "2026-12-31 01:16:25.801103+00:00",
+            "2026-12-31 01:16:38.791048+00:00",
+            "1ba11a6dc189193d318a62ab37e1505a",
+            589672.9835419038,
+            "c2499cc8f4ba41bda558cfa81dc72d10",
+            "f59fd19b0e6a47deadfaa20c64c22fc8"
+          ],
+          [
+            2,
+            "FAILED",
+            "FAILED",
+            "FAILED",
+            "2026-12-31 01:17:02.529692+00:00",
+            "2026-12-31 01:17:02.551252+00:00",
+            "25de798d08b30c531359b083f43fc559",
+            589672.983541904,
+            "3666c7ff6d064566b0d4395f762039dd",
+            "c2499cc8f4ba41bda558cfa81dc72d10"
+          ]
+        ],
+        "jobs": [
+          [
+            "SUCCEEDED",
+            3
+          ]
+        ],
+        "messages": [
+          [
+            1,
+            "classification_change",
+            "success",
+            "地物分类对比任务 #1 已完成"
+          ],
+          [
+            2,
+            "classification_change",
+            "partial",
+            "地物分类对比任务 #2 部分完成"
+          ]
+        ],
+        "active": [
+          [
+            "idle",
+            4
+          ]
+        ],
+        "locks": [
+          [
+            0
+          ]
+        ],
+        "temp": []
+      }
+    },
+    {
+      "step": "dedup-FAILED",
+      "data": [
+        2,
+        "FAILED"
+      ]
+    },
+    {
+      "step": "partial",
+      "data": {
+        "records": [
+          [
+            1,
+            "SUCCEEDED",
+            "SUCCEEDED",
+            "SUCCEEDED",
+            "2026-12-31 01:16:25.801103+00:00",
+            "2026-12-31 01:16:38.791048+00:00",
+            "1ba11a6dc189193d318a62ab37e1505a",
+            589672.9835419038,
+            "c2499cc8f4ba41bda558cfa81dc72d10",
+            "f59fd19b0e6a47deadfaa20c64c22fc8"
+          ],
+          [
+            2,
+            "FAILED",
+            "FAILED",
+            "FAILED",
+            "2026-12-31 01:17:02.529692+00:00",
+            "2026-12-31 01:17:02.551252+00:00",
+            "25de798d08b30c531359b083f43fc559",
+            589672.983541904,
+            "3666c7ff6d064566b0d4395f762039dd",
+            "c2499cc8f4ba41bda558cfa81dc72d10"
+          ]
+        ],
+        "jobs": [
+          [
+            "SUCCEEDED",
+            3
+          ]
+        ],
+        "messages": [
+          [
+            1,
+            "classification_change",
+            "success",
+            "地物分类对比任务 #1 已完成"
+          ],
+          [
+            2,
+            "classification_change",
+            "partial",
+            "地物分类对比任务 #2 部分完成"
+          ]
+        ],
+        "active": [
+          [
+            "idle",
+            4
+          ]
+        ],
+        "locks": [
+          [
+            0
+          ]
+        ],
+        "temp": []
+      }
+    },
+    {
+      "step": "sent",
+      "data": [
+        "change",
+        "PROCESSING"
+      ]
+    },
+    {
+      "step": "saved",
+      "data": [
+        3,
+        "PROCESSING",
+        "RUNNING",
+        "2026-12-31T01:17:09.735210+00:00",
+        589672.9835419038
+      ]
+    },
+    {
+      "step": "saved",
+      "data": [
+        3,
+        "PROCESSING",
+        "RECOVERY_PENDING",
+        "2026-12-31T01:17:09.735210+00:00",
+        589672.9835419038
+      ]
+    },
+    {
+      "step": "history-card",
+      "data": "fixture-2023 → A1-u001-after\n地物分类对比 · DeepLabV3+ Xception · 1.0.0 · 当前版本\n2026/12/31 09:17:09\n制图待核对或接续"
+    },
+    {
+      "step": "before-RECOVERY_PENDING",
+      "data": {
+        "records": [
+          [
+            1,
+            "SUCCEEDED",
+            "SUCCEEDED",
+            "SUCCEEDED",
+            "2026-12-31 01:16:25.801103+00:00",
+            "2026-12-31 01:16:38.791048+00:00",
+            "1ba11a6dc189193d318a62ab37e1505a",
+            589672.9835419038,
+            "c2499cc8f4ba41bda558cfa81dc72d10",
+            "f59fd19b0e6a47deadfaa20c64c22fc8"
+          ],
+          [
+            2,
+            "FAILED",
+            "FAILED",
+            "FAILED",
+            "2026-12-31 01:17:02.529692+00:00",
+            "2026-12-31 01:17:02.551252+00:00",
+            "25de798d08b30c531359b083f43fc559",
+            589672.983541904,
+            "3666c7ff6d064566b0d4395f762039dd",
+            "c2499cc8f4ba41bda558cfa81dc72d10"
+          ],
+          [
+            3,
+            "PROCESSING",
+            "GENERATING_ARTIFACTS",
+            "RECOVERY_PENDING",
+            "2026-12-31 01:17:09.735210+00:00",
+            null,
+            "106c3cb8e039703ee393f99d5d210a11",
+            589672.9835419038,
+            "3666c7ff6d064566b0d4395f762039dd",
+            "f59fd19b0e6a47deadfaa20c64c22fc8"
+          ]
+        ],
+        "jobs": [
+          [
+            "SUCCEEDED",
+            3
+          ]
+        ],
+        "messages": [
+          [
+            1,
+            "classification_change",
+            "success",
+            "地物分类对比任务 #1 已完成"
+          ],
+          [
+            2,
+            "classification_change",
+            "partial",
+            "地物分类对比任务 #2 部分完成"
+          ]
+        ],
+        "active": [
+          [
+            "idle",
+            5
+          ]
+        ],
+        "locks": [
+          [
+            0
+          ]
+        ],
+        "temp": []
+      }
+    },
+    {
+      "step": "after-RECOVERY_PENDING",
+      "data": {
+        "records": [
+          [
+            1,
+            "SUCCEEDED",
+            "SUCCEEDED",
+            "SUCCEEDED",
+            "2026-12-31 01:16:25.801103+00:00",
+            "2026-12-31 01:16:38.791048+00:00",
+            "1ba11a6dc189193d318a62ab37e1505a",
+            589672.9835419038,
+            "c2499cc8f4ba41bda558cfa81dc72d10",
+            "f59fd19b0e6a47deadfaa20c64c22fc8"
+          ],
+          [
+            2,
+            "FAILED",
+            "FAILED",
+            "FAILED",
+            "2026-12-31 01:17:02.529692+00:00",
+            "2026-12-31 01:17:02.551252+00:00",
+            "25de798d08b30c531359b083f43fc559",
+            589672.983541904,
+            "3666c7ff6d064566b0d4395f762039dd",
+            "c2499cc8f4ba41bda558cfa81dc72d10"
+          ],
+          [
+            3,
+            "PROCESSING",
+            "GENERATING_ARTIFACTS",
+            "RECOVERY_PENDING",
+            "2026-12-31 01:17:09.735210+00:00",
+            null,
+            "106c3cb8e039703ee393f99d5d210a11",
+            589672.9835419038,
+            "3666c7ff6d064566b0d4395f762039dd",
+            "f59fd19b0e6a47deadfaa20c64c22fc8"
+          ]
+        ],
+        "jobs": [
+          [
+            "SUCCEEDED",
+            3
+          ]
+        ],
+        "messages": [
+          [
+            1,
+            "classification_change",
+            "success",
+            "地物分类对比任务 #1 已完成"
+          ],
+          [
+            2,
+            "classification_change",
+            "partial",
+            "地物分类对比任务 #2 部分完成"
+          ]
+        ],
+        "active": [
+          [
+            "idle",
+            5
+          ]
+        ],
+        "locks": [
+          [
+            0
+          ]
+        ],
+        "temp": []
+      }
+    },
+    {
+      "step": "dedup-RECOVERY_PENDING",
+      "data": [
+        3,
+        "RECOVERY_PENDING"
+      ]
+    },
+    {
+      "step": "restart-state",
+      "data": {
+        "records": [
+          [
+            1,
+            "SUCCEEDED",
+            "SUCCEEDED",
+            "SUCCEEDED",
+            "2026-12-31 01:16:25.801103+00:00",
+            "2026-12-31 01:16:38.791048+00:00",
+            "1ba11a6dc189193d318a62ab37e1505a",
+            589672.9835419038,
+            "c2499cc8f4ba41bda558cfa81dc72d10",
+            "f59fd19b0e6a47deadfaa20c64c22fc8"
+          ],
+          [
+            2,
+            "FAILED",
+            "FAILED",
+            "FAILED",
+            "2026-12-31 01:17:02.529692+00:00",
+            "2026-12-31 01:17:02.551252+00:00",
+            "25de798d08b30c531359b083f43fc559",
+            589672.983541904,
+            "3666c7ff6d064566b0d4395f762039dd",
+            "c2499cc8f4ba41bda558cfa81dc72d10"
+          ],
+          [
+            3,
+            "PROCESSING",
+            "GENERATING_ARTIFACTS",
+            "RECOVERY_PENDING",
+            "2026-12-31 01:17:09.735210+00:00",
+            null,
+            "106c3cb8e039703ee393f99d5d210a11",
+            589672.9835419038,
+            "3666c7ff6d064566b0d4395f762039dd",
+            "f59fd19b0e6a47deadfaa20c64c22fc8"
+          ]
+        ],
+        "jobs": [
+          [
+            "SUCCEEDED",
+            3
+          ]
+        ],
+        "messages": [
+          [
+            1,
+            "classification_change",
+            "success",
+            "地物分类对比任务 #1 已完成"
+          ],
+          [
+            2,
+            "classification_change",
+            "partial",
+            "地物分类对比任务 #2 部分完成"
+          ]
+        ],
+        "active": [
+          [
+            "idle",
+            5
+          ]
+        ],
+        "locks": [
+          [
+            0
+          ]
+        ],
+        "temp": []
+      }
+    },
+    {
+      "step": "matrix-count",
+      "data": 3
+    }
+  ],
+  "messages": [
+    {
+      "step": "message-open",
+      "data": " 09:16:44 提交\n变化面积表已保存，制图失败，待补图。\nA1-u001-before → A1-u001-after\n已完成\n地物分类对比 · 2026/12/31 09:15:52 提交\n任务结果已生成\n个人消息\n1 条未读\n全部标为已读\n清空已读\n地物分类对比任务 #2 部分完成\n2026/12/31 09:17\n部分完成\n地物分类对比任务 #1 已完成\n2026/12/31 09:16\n成功\n标为已读\n\n任务完成、失败或取消时会收到消息。\n\n任务详情\n地物分类对比任务 #2 部分完成\n2026/12/31 09:17:02\n\n转移矩阵已保存，制图未完成。\n\nfixture-2023 → A1-u001-before\n部分完成\n\n地物分类对比 · 2026/12/31 09:16:44 提交\n\n实际受理模型 DeepLabV3+ Xception · 1.0.0 · 当前版本\n\n查看已保存的变化面积表\n\n当前进度\n检查输入\n准备任务\n两期分类\n计算转移矩阵\n5\n生成结果文件\n6\n完成\n\n变化面积表已保存，制图失败，待补图。\n\n最近更新 2026/12/31 09:17:02\n前期影像\n本次需要生成分类结果\n分类结果已就绪\n后期影像\n使用已有的分类结果\n分类结果已就绪\n历史尝试\n第 1 次 · 部分完成\n2026/12/31 09:17:02\n\n统计表已保存，变化图尚未完成。请在历史记录中查看统计表。\n\n关闭\n立即查询\n回到原任务"
+    },
+    {
+      "step": "network",
+      "data": [
+        "GET",
+        "/api/exports/vector",
+        200
+      ]
+    },
+    {
+      "step": "message-history",
+      "data": [
+        "/changeDetection/change-history?mode=classification&resultId=2",
+        "计算于 2026年12月31日 09:17:02\n\n制图失败，待补图\n\n共同有效面积\n58.9673\n公顷\n分析坐标系\nEPSG:4528\n分析分辨率\n1 × 1\n分析栅格尺寸\n768 × "
+      ]
+    },
+    {
+      "step": "filtered",
+      "data": [
+        3,
+        [
+          [
+            3,
+            "RECOVERY_PENDING"
+          ]
+        ]
+      ]
+    },
+    {
+      "step": "history-page",
+      "data": [
+        1,
+        "RECOVERY_PENDING",
+        3
+      ]
+    },
+    {
+      "step": "history-page",
+      "data": [
+        2,
+        "FAILED",
+        2
+      ]
+    },
+    {
+      "step": "history-page",
+      "data": [
+        3,
+        "SUCCEEDED",
+        1
+      ]
+    },
+    {
+      "step": "post-count",
+      "data": 0
+    }
+  ],
+  "events": [
+    {
+      "time": 1798679737.5141847,
+      "tag": "web_start",
+      "pid": 21416
+    },
+    {
+      "time": 1798679785.7689364,
+      "tag": "matrix_start"
+    },
+    {
+      "time": 1798679785.8001037,
+      "tag": "matrix_ready",
+      "area": 589672.9835419038
+    },
+    {
+      "time": 1798679785.815174,
+      "tag": "map_start",
+      "id": 1
+    },
+    {
+      "time": 1798679798.790049,
+      "tag": "map_ready",
+      "id": 1
+    },
+    {
+      "time": 1798679822.4998853,
+      "tag": "matrix_start"
+    },
+    {
+      "time": 1798679822.5281868,
+      "tag": "matrix_ready",
+      "area": 589672.983541904
+    },
+    {
+      "time": 1798679822.5408244,
+      "tag": "map_start",
+      "id": 2
+    },
+    {
+      "time": 1798679829.70529,
+      "tag": "matrix_start"
+    },
+    {
+      "time": 1798679829.7352107,
+      "tag": "matrix_ready",
+      "area": 589672.9835419038
+    },
+    {
+      "time": 1798679829.7487311,
+      "tag": "map_start",
+      "id": 3
+    },
+    {
+      "time": 1798679831.820996,
+      "tag": "crash",
+      "id": 3
+    },
+    {
+      "time": 1798679832.8077729,
+      "tag": "web_start",
+      "pid": 10424
+    }
+  ],
+  "lastResources": {
+    "time": 1798680093.55371,
+    "tag": "resources",
+    "pool": 0,
+    "slots": {}
+  },
+  "idlePoolObservations": 328
+}

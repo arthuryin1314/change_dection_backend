@@ -1,0 +1,14 @@
+{
+  "runId": "182727e54e8e405f8c476fb16dd2061b",
+  "baseline": "5934778e",
+  "versionBackfill": [
+    "LEGACY_NO_MAP",
+    null
+  ],
+  "upgrade": true,
+  "replay": true,
+  "legacyRowsPreserved": 2,
+  "rollbackBeforeUse": true,
+  "nonemptyProtection": "无法回退 044：有已保存矩阵且制图尚未完成的分类对比历史",
+  "cleaned": true
+}

@@ -1,0 +1,374 @@
+{
+  "progress": {
+    "baseline": {
+      "n": 6,
+      "median": 49.12,
+      "p95": 59.02,
+      "slowest": 59.02,
+      "over1000": 0
+    },
+    "selectAndSubmit": {
+      "n": 4,
+      "median": 48.18,
+      "p95": 53.46,
+      "slowest": 53.46,
+      "over1000": 0
+    },
+    "computing": {
+      "n": 18,
+      "median": 49.9,
+      "p95": 81.96,
+      "slowest": 81.96,
+      "over1000": 0
+    },
+    "partial": {
+      "n": 1,
+      "median": 55.63,
+      "p95": 55.63,
+      "slowest": 55.63,
+      "over1000": 0
+    }
+  },
+  "steps": [
+    {
+      "step": "acceptedMs",
+      "data": 7400
+    },
+    {
+      "step": "disabled",
+      "data": [
+        "补齐转移栅格后可生成新的矢量文件。"
+      ]
+    },
+    {
+      "step": "vector",
+      "data": [
+        409,
+        "CHANGE_MAPPING_RASTER_REQUIRED"
+      ]
+    },
+    {
+      "step": "missing-vector",
+      "data": {
+        "records": [
+          [
+            1,
+            "PROCESSING",
+            "ENSURING_BEFORE",
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          [
+            2,
+            "FAILED",
+            "FAILED",
+            "FAILED",
+            "2026-12-31 01:23:14.543247+00:00",
+            "2026-12-31 01:23:14.563686+00:00",
+            "96d4b4ee24af80ba78d8537090fcbcae",
+            478655959.1780932,
+            "29f9e31e09f24db394d22d3229a24039",
+            "6be26a8443cf4505b72713466c21dbf7"
+          ]
+        ],
+        "jobs": [
+          [
+            "QUEUED",
+            2
+          ],
+          [
+            "SUCCEEDED",
+            2
+          ]
+        ],
+        "messages": [
+          [
+            4,
+            "classification_change",
+            "partial",
+            "地物分类对比任务 #4 部分完成"
+          ]
+        ],
+        "active": [
+          [
+            "idle",
+            3
+          ]
+        ],
+        "locks": [
+          [
+            0
+          ]
+        ],
+        "temp": []
+      }
+    }
+  ],
+  "sampleRows": [
+    {
+      "phase": "baseline",
+      "start": 1798680138295.29,
+      "received": 1798680138318,
+      "painted": 1798680138348,
+      "ms": 52.7099609375,
+      "request": 21.908
+    },
+    {
+      "phase": "baseline",
+      "start": 1798680140331.7812,
+      "received": 1798680140351,
+      "painted": 1798680140380,
+      "ms": 48.21875,
+      "request": 19.418
+    },
+    {
+      "phase": "baseline",
+      "start": 1798680142353.975,
+      "received": 1798680142377,
+      "painted": 1798680142413,
+      "ms": 59.02490234375,
+      "request": 22.682
+    },
+    {
+      "phase": "baseline",
+      "start": 1798680144381.504,
+      "received": 1798680144402,
+      "painted": 1798680144430,
+      "ms": 48.49609375,
+      "request": 19.978
+    },
+    {
+      "phase": "baseline",
+      "start": 1798680146413.2568,
+      "received": 1798680146433,
+      "painted": 1798680146463,
+      "ms": 49.7431640625,
+      "request": 19.244
+    },
+    {
+      "phase": "baseline",
+      "start": 1798680148435.972,
+      "received": 1798680148457,
+      "painted": 1798680148480,
+      "ms": 44.028076171875,
+      "request": 21.185
+    },
+    {
+      "phase": "selectAndSubmit",
+      "start": 1798680150464.636,
+      "received": 1798680150484,
+      "painted": 1798680150513,
+      "ms": 48.364013671875,
+      "request": 19.137
+    },
+    {
+      "phase": "selectAndSubmit",
+      "start": 1798680152493.54,
+      "received": 1798680152517,
+      "painted": 1798680152547,
+      "ms": 53.4599609375,
+      "request": 22.588
+    },
+    {
+      "phase": "selectAndSubmit",
+      "start": 1798680154522.9111,
+      "received": 1798680154542,
+      "painted": 1798680154563,
+      "ms": 40.0888671875,
+      "request": 18.941
+    },
+    {
+      "phase": "selectAndSubmit",
+      "start": 1798680156548.004,
+      "received": 1798680156569,
+      "painted": 1798680156596,
+      "ms": 47.99609375,
+      "request": 20.976
+    },
+    {
+      "phase": "computing",
+      "start": 1798680158573.375,
+      "received": 1798680158594,
+      "painted": 1798680158630,
+      "ms": 56.625,
+      "request": 20.571
+    },
+    {
+      "phase": "computing",
+      "start": 1798680160597.6072,
+      "received": 1798680160620,
+      "painted": 1798680160646,
+      "ms": 48.392822265625,
+      "request": 22.183
+    },
+    {
+      "phase": "computing",
+      "start": 1798680162623.8389,
+      "received": 1798680162649,
+      "painted": 1798680162679,
+      "ms": 55.1611328125,
+      "request": 24.623
+    },
+    {
+      "phase": "computing",
+      "start": 1798680164659.656,
+      "received": 1798680164681,
+      "painted": 1798680164713,
+      "ms": 53.343994140625,
+      "request": 21.621
+    },
+    {
+      "phase": "computing",
+      "start": 1798680166687.1328,
+      "received": 1798680166708,
+      "painted": 1798680166729,
+      "ms": 41.8671875,
+      "request": 20.498
+    },
+    {
+      "phase": "computing",
+      "start": 1798680168713.3538,
+      "received": 1798680168735,
+      "painted": 1798680168763,
+      "ms": 49.646240234375,
+      "request": 22.002
+    },
+    {
+      "phase": "computing",
+      "start": 1798680170743.905,
+      "received": 1798680170767,
+      "painted": 1798680170795,
+      "ms": 51.094970703125,
+      "request": 22.891
+    },
+    {
+      "phase": "computing",
+      "start": 1798680172771.204,
+      "received": 1798680172792,
+      "painted": 1798680172829,
+      "ms": 57.7958984375,
+      "request": 21.063
+    },
+    {
+      "phase": "computing",
+      "start": 1798680174797.6392,
+      "received": 1798680174820,
+      "painted": 1798680174846,
+      "ms": 48.36083984375,
+      "request": 22.437
+    },
+    {
+      "phase": "computing",
+      "start": 1798680176830.051,
+      "received": 1798680176851,
+      "painted": 1798680176879,
+      "ms": 48.948974609375,
+      "request": 20.919
+    },
+    {
+      "phase": "computing",
+      "start": 1798680178852.6157,
+      "received": 1798680178876,
+      "painted": 1798680178912,
+      "ms": 59.38427734375,
+      "request": 22.875
+    },
+    {
+      "phase": "computing",
+      "start": 1798680180880.043,
+      "received": 1798680180934,
+      "painted": 1798680180962,
+      "ms": 81.95703125,
+      "request": 53.4
+    },
+    {
+      "phase": "computing",
+      "start": 1798680182946.5398,
+      "received": 1798680182972,
+      "painted": 1798680182995,
+      "ms": 48.460205078125,
+      "request": 24.918
+    },
+    {
+      "phase": "computing",
+      "start": 1798680184979.8381,
+      "received": 1798680185001,
+      "painted": 1798680185030,
+      "ms": 50.161865234375,
+      "request": 20.808
+    },
+    {
+      "phase": "computing",
+      "start": 1798680187002.561,
+      "received": 1798680187025,
+      "painted": 1798680187061,
+      "ms": 58.43896484375,
+      "request": 23.012
+    },
+    {
+      "phase": "computing",
+      "start": 1798680189029.403,
+      "received": 1798680189054,
+      "painted": 1798680189078,
+      "ms": 48.596923828125,
+      "request": 24.389
+    },
+    {
+      "phase": "computing",
+      "start": 1798680191063.2578,
+      "received": 1798680191085,
+      "painted": 1798680191112,
+      "ms": 48.7421875,
+      "request": 21.563
+    },
+    {
+      "phase": "computing",
+      "start": 1798680193096.201,
+      "received": 1798680193117,
+      "painted": 1798680193144,
+      "ms": 47.799072265625,
+      "request": 20.421
+    },
+    {
+      "phase": "partial",
+      "start": 1798680195122.374,
+      "received": 1798680195142,
+      "painted": 1798680195178,
+      "ms": 55.6259765625,
+      "request": 18.404
+    }
+  ],
+  "events": [
+    {
+      "time": 1798680109.6165621,
+      "tag": "web_start",
+      "pid": 4132
+    },
+    {
+      "time": 1798680156.7229924,
+      "tag": "matrix_start"
+    },
+    {
+      "time": 1798680194.5427163,
+      "tag": "matrix_ready",
+      "area": 478655959.1780932
+    },
+    {
+      "time": 1798680194.5541735,
+      "tag": "map_start",
+      "id": 2
+    }
+  ],
+  "lastResources": {
+    "time": 1798680257.1949732,
+    "tag": "resources",
+    "pool": 0,
+    "slots": {}
+  },
+  "idlePoolObservations": 418
+}
