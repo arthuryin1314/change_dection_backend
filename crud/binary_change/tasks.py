@@ -69,10 +69,14 @@ async def task_for_result(
         PersonalTask.user_id == user_id, PersonalTask.kind == "binary_change", PersonalTaskAttempt.business_id == result_id,
     )
     is_current = PersonalTask.current_attempt_no == PersonalTaskAttempt.attempt_no
+    uses_result_now = is_current & PersonalTaskAttempt.status.not_in(("CANCELLED", "STOPPING", "STOPPED"))
     if personal_task_id is not None:
         query = query.where(PersonalTask.id == personal_task_id)
     if current_only:
-        query = query.where(is_current, PersonalTaskAttempt.status.not_in(("CANCELLED", "STOPPING", "STOPPED")))
+        query = query.where(uses_result_now)
+    elif personal_task_id is None:
+        # A result-only lookup reports the task that still uses the shared job.
+        query = query.order_by(uses_result_now.desc())
     return await db.scalar(query.order_by(is_current.desc(), PersonalTaskAttempt.attempt_no, PersonalTask.id).limit(1)
                            .execution_options(populate_existing=True))
 

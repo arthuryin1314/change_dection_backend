@@ -276,17 +276,22 @@ def apply_period_source(row: ChangeResult, binding: ChangeRequest | None, period
 async def _live_periods(
     db: AsyncSession, row: ChangeResult, *, with_artifacts: bool = False, show_failures: bool = True,
 ) -> tuple[dict, dict[str, InferenceJob | None]]:
-    submitted = {period: row.submitted_inputs.get(period, {}) for period in ("before", "after")}
+    use_frozen_periods = row.status in ("STOPPING", "STOPPED")
+    # Only the results frozen at the stop can contribute details to the old attempt.
+    selected = {
+        period: getattr(row, f"{period}_result_id") if use_frozen_periods else row.submitted_inputs.get(period, {}).get("result_id")
+        for period in ("before", "after")
+    }
     progress = await crud_jobs.get_classification_progress(
         db, row.user_id,
-        {value["result_id"] for value in submitted.values() if "result_id" in value},
+        {result_id for result_id in selected.values() if result_id is not None},
     )
     periods = {}
     jobs = {}
-    for period, selected in submitted.items():
-        live = progress.get(selected.get("result_id"))
-        data = live_period_status(row, period, live, show_failures=show_failures)
-        jobs[period] = live.job if live is not None and live.status == PROCESSING else None
+    for period, result_id in selected.items():
+        live = progress.get(result_id)
+        data = period_status(row, period) if use_frozen_periods else live_period_status(row, period, live, show_failures=show_failures)
+        jobs[period] = live.job if not use_frozen_periods and live is not None and live.status == PROCESSING else None
         if live is not None:
             if live.record is not None and with_artifacts:
                 metadata = row.submitted_inputs.get("snapshot_metadata", {}).get(period)
@@ -360,6 +365,8 @@ async def serialize_request(
                 reason = wait_reason(period["task_status"], period.get("execution_stage"), availability)
                 if reason is not None:
                     period["wait_reason"] = reason
+    elif row.status in ("STOPPING", "STOPPED"):
+        progress, _ = await _live_periods(db, row, with_artifacts=True)
     else:
         stored_error = row.error_data or {}
         progress = stored_error.get("period_progress", {}) if row.status == FAILED else {}

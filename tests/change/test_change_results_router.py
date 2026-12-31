@@ -187,7 +187,8 @@ def test_stop_mapping_cannot_read_another_accounts_history(monkeypatch):
     client, _ = _client(user_id=8)
     owner_lock = AsyncMock(return_value=True)
     monkeypatch.setattr('services.change.mapping_actions.lock_recipient', owner_lock)
-    monkeypatch.setattr(crud_results, "get_by_id", AsyncMock(return_value=_row(mapping_status="RUNNING")))
+    owned_history = AsyncMock(return_value=None)
+    monkeypatch.setattr(crud_results, "get_history_by_id", owned_history)
 
     response = client.post("/api/change-results/history/41/mapping/stop", json={
         "expected_mapping_attempt_id": REQUEST_ID,
@@ -195,6 +196,7 @@ def test_stop_mapping_cannot_read_another_accounts_history(monkeypatch):
 
     assert response.status_code == 404
     owner_lock.assert_awaited_once_with(ANY, 8)
+    owned_history.assert_awaited_once_with(ANY, 41, 8, lock=True)
 
 
 def test_post_always_returns_202_and_schedules_new_task():

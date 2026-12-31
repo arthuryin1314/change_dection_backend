@@ -133,7 +133,8 @@ async def _finish_if_released(
         comparison.status = comparison.phase = "STOPPED"
         comparison.completed_at = comparison.heartbeat_at = now
     if attempt.operation_id is None:
-        # Older accepted attempts may predate their operation registration.
+        # Legacy attempts and attempts merged into existing work may have no operation ID.
+        # As with queued cancellation, register the terminal notice for this same attempt.
         attempt.operation_id = await register_operation(db, operation_type=task.kind, initiator_id=task.user_id)
     await finish_attempt(db, attempt, task, "STOPPED", now, None)
 

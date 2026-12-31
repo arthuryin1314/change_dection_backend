@@ -95,7 +95,15 @@ def test_exclusive_task_stays_stopping_until_the_worker_releases_it(inference_en
             assert env.client.get("/api/notifications").json()["data"]["items"] == []
             assert env.client.post(f"{task_path}/removal-preview").status_code == 409
             assert env.client.delete("/api/users/deleteUser").status_code == 409
-            assert env.client.delete(model_path).status_code == 409
+            model_blocked = env.client.delete(model_path)
+            assert model_blocked.status_code == 409, model_blocked.text
+            model_conflict = model_blocked.json()["data"]
+            assert model_conflict["error_code"] == "MODEL_DELETE_REFERENCED"
+            (version,) = model_conflict["versions"]
+            (account,) = version["accounts"]
+            assert account["scope"] == "self"
+            record_type = "binary_change_task" if kind == "binary" else "identification_task"
+            assert account["records"] == [{"record_type": record_type, "status": "STOPPING", "count": 1}]
         finally:
             runtime.release.set()
         execution.result(timeout=20)
@@ -259,13 +267,19 @@ def _wait_for_task(env, task_path, status):
 
 @pytest.mark.postgres
 @pytest.mark.parametrize("inference_env", ["orm"], indirect=True)
-@pytest.mark.parametrize(("first_completed", "second_running"), [(False, False), (True, False), (True, True)])
-def test_stopped_comparison_rebuilds_only_unfinished_periods(inference_env, first_completed, second_running, monkeypatch):
+@pytest.mark.parametrize(("first_completed", "second_running", "shared_after"), [
+    (False, False, False), (True, False, False), (True, True, False), (True, False, True),
+])
+def test_stopped_comparison_rebuilds_only_unfinished_periods(
+    inference_env, first_completed, second_running, shared_after, monkeypatch,
+):
     from services.change import orchestration, submissions
 
     env = inference_env
     monkeypatch.setattr(orchestration, "AsyncSessionLocal", env.sessions)
     monkeypatch.setattr(submissions, "schedule_change_orchestration", lambda *_: None)
+    with rasterio.open(env.source, "r+") as source:
+        source.crs = "EPSG:32651"
     endpoint = "/api/change-results"
     payload = {**pair(env), "model_id": register(env)["model_id"], "request_id": str(uuid4())}
     response = env.client.post(endpoint, json=payload)
@@ -273,6 +287,11 @@ def test_stopped_comparison_rebuilds_only_unfinished_periods(inference_env, firs
     task = response.json()["data"]
     task_path = f"/api/tasks/{task['task_id']}"
     old_path = f"{endpoint}/{payload['request_id']}"
+    if shared_after:
+        shared = env.client.post("/api/identification-results", json={
+            "image_id": payload["after_image_id"], "model_id": payload["model_id"], "request_id": str(uuid4()),
+        })
+        assert shared.status_code == 202, shared.text
     runtime = Containers()
     runner = worker(env, runtime)
     if first_completed:
@@ -290,6 +309,10 @@ def test_stopped_comparison_rebuilds_only_unfinished_periods(inference_env, firs
             assert response.status_code == 200, response.text
             if execute is not None:
                 assert response.json()["data"]["status"] == "STOPPING"
+                if first_completed:
+                    stopped_progress = _detail(env, old_path)
+                    assert stopped_progress["status"] == "STOPPING"
+                    assert stopped_progress["periods"]["before"] == original["periods"]["before"]
         finally:
             runtime.release.set()
         if execute is not None:
@@ -300,23 +323,35 @@ def test_stopped_comparison_rebuilds_only_unfinished_periods(inference_env, firs
     assert stopped["status"] == "STOPPED" and stopped["matrix_status"] == "NOT_READY"
     assert stopped["inputs"] == original["inputs"]
     assert stopped["periods"]["after"]["task_status"] == "STOPPED"
+    if shared_after:
+        assert asyncio.run(runner.run_once())
+        shared_result = _detail(env, f"/api/identification-results/{shared.json()['data']['result_id']}")
+        assert shared_result["status"] == "SUCCEEDED"
+        assert _detail(env, old_path)["periods"] == stopped["periods"]
     assert not asyncio.run(runner.run_once())
 
     fresh = env.client.post(endpoint, json={**payload, "request_id": str(uuid4())})
     assert fresh.status_code == 202, fresh.text
     new = fresh.json()["data"]
     assert new["task_id"] != task["task_id"]
-    assert new["periods"]["after"]["source"] == "CREATED"
+    assert new["periods"]["after"]["source"] == ("REUSED" if shared_after else "CREATED")
     if first_completed:
         retained = stopped["periods"]["before"]
         assert retained["status"] == "SUCCEEDED"
+        assert retained["area_status"] == "SUCCEEDED"
+        assert retained["class_area_m2"] == original["periods"]["before"]["class_area_m2"]
+        assert retained["classes"] == original["periods"]["before"]["classes"]
+        assert retained["artifact_check"]["status"] == "AVAILABLE"
+        assert retained["result_source"] == original["periods"]["before"]["result_source"]
         assert new["periods"]["before"]["source"] == "REUSED"
         assert new["periods"]["before"]["result_id"] == retained["result_id"]
     else:
         assert stopped["periods"]["before"]["task_status"] == "STOPPED"
         assert new["periods"]["before"]["source"] == "CREATED"
     assert _detail(env, old_path)["status"] == "STOPPED"
-    assert [message["outcome"] for message in _detail(env, "/api/notifications")["items"]] == ["stopped"]
+    assert [message["outcome"] for message in _detail(env, "/api/notifications")["items"]] == (
+        ["success", "stopped"] if shared_after else ["stopped"]
+    )
 
 
 @pytest.mark.postgres
@@ -353,6 +388,11 @@ def test_comparison_waits_for_cleanup_after_one_period_failed(inference_env, mon
     assert response.json()["data"]["status"] == "STOPPING"
     assert _detail(env, "/api/notifications")["items"] == []
     assert env.client.delete("/api/users/deleteUser").status_code == 409
+    model_path = f"/api/models/{payload['model_id']}"
+    model_blocked = env.client.delete(model_path)
+    assert model_blocked.status_code == 409, model_blocked.text
+    records = model_blocked.json()["data"]["versions"][0]["accounts"][0]["records"]
+    assert {"record_type": "classification_comparison_task", "status": "STOPPING", "count": 1} in records
 
     runtime.unavailable = False
     resumed = worker(env, runtime)
@@ -361,6 +401,7 @@ def test_comparison_waits_for_cleanup_after_one_period_failed(inference_env, mon
     _wait_for_task(env, task_path, "STOPPED")
     assert [message["outcome"] for message in _detail(env, "/api/notifications")["items"]] == ["stopped"]
     assert not asyncio.run(resumed.run_once())
+    assert env.client.delete(model_path).status_code == 200
 
 
 @pytest.mark.postgres
@@ -428,7 +469,8 @@ def test_comparison_stop_and_matrix_commit_have_one_winner(inference_env, matrix
 
 @pytest.mark.postgres
 @pytest.mark.parametrize("inference_env", ["orm"], indirect=True)
-def test_stopping_one_running_binary_attempt_preserves_the_other_attempt_and_its_result(inference_env):
+@pytest.mark.parametrize("stop_retry", [True, False])
+def test_stopping_one_running_binary_attempt_preserves_the_other_attempt_and_its_result(inference_env, stop_retry):
     env = inference_env
     payload = {**pair(env), "model_id": register_binary(env)["model_id"], "request_id": str(uuid4())}
     earlier = submit_binary(env, payload)
@@ -439,7 +481,8 @@ def test_stopping_one_running_binary_attempt_preserves_the_other_attempt_and_its
     runtime.failure = None
     runtime.started.clear()
     runtime.release.clear()
-    other = submit_binary(env, {**payload, "request_id": str(uuid4())})
+    other_request_id = str(uuid4())
+    other = submit_binary(env, {**payload, "request_id": other_request_id})
     retry_id = str(uuid4())
     retry = env.client.post(f"{TASKS}/{earlier['task_id']}/retry", json={
         "request_id": retry_id, "personal_task_id": earlier["personal_task_id"], "expected_attempt_no": 1,
@@ -447,19 +490,25 @@ def test_stopping_one_running_binary_attempt_preserves_the_other_attempt_and_its
     assert retry.status_code == 202, retry.text
     assert retry.json()["data"]["task_id"] == other["task_id"]
 
-    stop_path = f"/api/tasks/{earlier['personal_task_id']}"
-    other_path = f"/api/tasks/{other['personal_task_id']}"
+    stopped_task, continuing_task = (earlier, other) if stop_retry else (other, earlier)
+    stopped_request_id = retry_id if stop_retry else other_request_id
+    stop_path = f"/api/tasks/{stopped_task['personal_task_id']}"
+    other_path = f"/api/tasks/{continuing_task['personal_task_id']}"
+    shared_path = f"{TASKS}/{other['task_id']}"
+    unnumbered = {key: value for key, value in payload.items() if key != "request_id"}
     with ThreadPoolExecutor() as executor:
         execution = executor.submit(lambda: asyncio.run(runner.run_once()))
         try:
             assert runtime.started.wait(10)
-            response = env.client.post(f"{stop_path}/stop", json={"expected_attempt_no": 2})
+            response = env.client.post(f"{stop_path}/stop", json={"expected_attempt_no": 2 if stop_retry else 1})
             assert response.status_code == 200, response.text
             data = response.json()["data"]
             assert (data["status"], data["stop_preserves_shared_work"]) == ("STOPPED", True)
             assert _detail(env, other_path)["status"] == "RUNNING"
-            original = _detail(env, f"{TASKS}/requests/{retry_id}")
+            original = _detail(env, f"{TASKS}/requests/{stopped_request_id}")
             assert (original["status"], original["retry_original_allowed"]) == ("STOPPED", False)
+            for progress in (_detail(env, shared_path), submit_binary(env, unnumbered)):
+                assert (progress["personal_task_id"], progress["status"]) == (continuing_task["personal_task_id"], "RUNNING")
             assert [message["outcome"] for message in _detail(env, "/api/notifications")["items"]] == ["stopped", "failed"]
         finally:
             runtime.release.set()
@@ -467,11 +516,17 @@ def test_stopping_one_running_binary_attempt_preserves_the_other_attempt_and_its
 
     assert _detail(env, other_path)["status"] == "SUCCEEDED"
     assert _detail(env, stop_path)["status"] == "STOPPED"
-    assert _image_references(env) == {earlier["personal_task_id"]: "STOPPED", other["personal_task_id"]: "SUCCEEDED"}
-    assert not _detail(env, f"{TASKS}/requests/{retry_id}")["history_succeeded"]
+    assert _image_references(env) == {
+        stopped_task["personal_task_id"]: "STOPPED", continuing_task["personal_task_id"]: "SUCCEEDED",
+    }
+    assert not _detail(env, f"{TASKS}/requests/{stopped_request_id}")["history_succeeded"]
+    assert _detail(env, f"{shared_path}?personal_task_id={stopped_task['personal_task_id']}")["status"] == "STOPPED"
+    for progress in (_detail(env, shared_path), submit_binary(env, unnumbered, code=200)):
+        assert (progress["personal_task_id"], progress["status"]) == (continuing_task["personal_task_id"], "SUCCEEDED")
     messages = _detail(env, "/api/notifications")["items"]
-    assert [message["outcome"] for message in messages] == ["success", "stopped", "failed"]
-    stopped_message_path = f"/api/notifications/{messages[1]['id']}/open"
+    assert [message["outcome"] for message in messages] == (["success", "stopped", "failed"] if stop_retry else ["stopped", "failed"])
+    stopped_message = next(message for message in messages if message["outcome"] == "stopped")
+    stopped_message_path = f"/api/notifications/{stopped_message['id']}/open"
     history_preview = "/api/change-results/history/delete-preview"
     history_id = f"binary:{other['task_id']}"
     blocked = env.client.post(history_preview, json={"result_ids": [history_id]})
@@ -484,7 +539,7 @@ def test_stopping_one_running_binary_attempt_preserves_the_other_attempt_and_its
     target = env.client.post(stopped_message_path).json()["data"]["target"]
     assert target["status"] == "deleted" and "task_id" not in target
     assert _detail(env, other_path)["status"] == "SUCCEEDED"
-    assert _image_references(env) == {other["personal_task_id"]: "SUCCEEDED"}
+    assert _image_references(env) == {continuing_task["personal_task_id"]: "SUCCEEDED"}
     after_removal = env.client.post(history_preview, json={"result_ids": [history_id]})
     assert after_removal.json()["data"]["deletable_ids"] == [history_id]
     switch_owner(env)
