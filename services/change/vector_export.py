@@ -8,6 +8,7 @@ from pyproj import CRS
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.change import results
+from services.change.artifact_access import check_mapping_access
 from services.change.artifacts import NODATA_VALUE, open_transition_raster, resolve_saved_artifact
 from services.change.errors import ChangeResultError
 from services.exports.sources import MissingSourceRaster, UnavailableSourceRaster, fingerprint
@@ -27,8 +28,11 @@ class ClassificationChangeVectorSource:
     transform: list[float] | None
     raster_width: int | None
     raster_height: int | None
+    generation_wait_reason: str | None
 
     def generate(self, stage: Path, file_format: VectorFormat) -> Path:
+        if self.generation_wait_reason is not None:
+            raise UnavailableSourceRaster(self.generation_wait_reason)
         try:
             path = resolve_saved_artifact(self.result_id, self.metadata, "transition_geotiff")
         except ChangeResultError as exc:
@@ -40,7 +44,7 @@ class ClassificationChangeVectorSource:
 
 
 async def get_vector_source(db: AsyncSession, user_id: int, result_id: str) -> ClassificationChangeVectorSource | None:
-    row = await results.get_succeeded_history_by_id(db, int(result_id), user_id)
+    row = await results.get_history_by_id(db, int(result_id), user_id)
     if row is None:
         return None
     names = []
@@ -57,11 +61,16 @@ async def get_vector_source(db: AsyncSession, user_id: int, result_id: str) -> C
     transform = cast(list[float] | None, row.transform)
     width = cast(int | None, row.raster_width)
     height = cast(int | None, row.raster_height)
+    wait_reason = None
+    try:
+        check_mapping_access(row, "vector")
+    except ChangeResultError as exc:
+        wait_reason = str(exc)
     return ClassificationChangeVectorSource(
         fingerprint(row.analysis_identity_sha256, metadata, calculated_at.isoformat() if calculated_at else None,
                     crs, transform, width, height),
         " → ".join(names) if len(names) == 2 else None,
-        row.id, metadata, crs, transform, width, height,
+        row.id, metadata, crs, transform, width, height, wait_reason,
     )
 
 

@@ -40,22 +40,25 @@ async def record_inference_outcome(db: AsyncSession, job: InferenceJob) -> None:
 
 
 async def record_comparison_outcome(
-    db: AsyncSession, result_id: int, now: datetime, *, failure: dict | None = None,
+    db: AsyncSession, result_id: int, now: datetime, *, failure: dict | None = None, partial: bool = False,
 ) -> None:
     rows = await attempts.fetch_pending_attempts(db, comparison_id=result_id)
     for attempt, task in rows:
-        await finish_attempt(db, attempt, task, "SUCCEEDED" if failure is None else "FAILED", now, failure)
+        status: AttemptStatus = "SUCCEEDED" if failure is None and not partial else "FAILED"
+        await finish_attempt(db, attempt, task, status, now, failure, partial=partial)
 
 
 async def finish_attempt(
     db: AsyncSession, attempt: PersonalTaskAttempt, task: PersonalTask, status: AttemptStatus,
-    finished_at: datetime, failure: dict | None, *, title: str | None = None,
+    finished_at: datetime, failure: dict | None, *, title: str | None = None, partial: bool = False,
 ) -> None:
     attempts.finish_attempt(attempt, status, finished_at, failure)
     if attempt.operation_id is None:
         return
     outcome: NotificationOutcome
-    if status == "CANCELLED":
+    if partial:
+        outcome, description = "partial", "部分完成"
+    elif status == "CANCELLED":
         outcome, description = "cancelled", "已取消"
     elif status == "SUCCEEDED":
         outcome, description = "success", "已完成"

@@ -151,7 +151,8 @@ def test_identification_cleanup_waits_for_the_last_file_reference(deletion_env):
     assert not output.exists()
 
 
-def test_deleting_comparison_preserves_both_automatically_classified_records(inference_env, monkeypatch):
+@pytest.mark.parametrize("map_fails", [False, True], ids=["complete", "matrix-only"])
+def test_deleting_comparison_preserves_both_automatically_classified_records(inference_env, monkeypatch, map_fails):
     env = inference_env
     scheduled = []
     monkeypatch.setattr(submissions, "schedule_change_orchestration", lambda *args: scheduled.append(args))
@@ -177,12 +178,46 @@ def test_deleting_comparison_preserves_both_automatically_classified_records(inf
     assert asyncio.run(classification.run_once())
     assert not asyncio.run(classification.run_once())
     [orchestration_args] = scheduled
+    if map_fails:
+        def fail_mapping(**kwargs):
+            raise OSError("isolated mapping volume failed")
+
+        monkeypatch.setattr(orchestration, "write_change_artifacts", fail_mapping)
     asyncio.run(orchestration.run_change_orchestration(*orchestration_args))
     saved = env.client.get(f"{COMPARISON_HISTORY}/{comparison_id}")
     assert saved.status_code == 200, saved.text
     periods = saved.json()["data"]["periods"]
     record_ids = [periods[period]["result_id"] for period in ("before", "after")]
     assert len(set(record_ids)) == 2
+
+    mapping_status = "FAILED" if map_fails else "SUCCEEDED"
+    history_params = {"mode": "classification", "page_size": 1}
+    history_page = env.client.get(f"{COMPARISON_HISTORY}/unified", params=history_params).json()["data"]
+    assert history_page["total"] == 1
+    assert [(item["result_id"], item["mapping_status"]) for item in history_page["items"]] == [
+        (comparison_id, mapping_status),
+    ]
+    second_page = env.client.get(f"{COMPARISON_HISTORY}/unified", params={**history_params, "page": 2}).json()["data"]
+    assert (second_page["total"], second_page["items"]) == (1, [])
+
+    deletion = env.client.delete(f"/api/models/{model['model_id']}")
+    assert deletion.status_code == 409, deletion.text
+    model_refs = deletion.json()["data"]["versions"][0]["accounts"][0]["records"]
+    assert {"record_type": "classification_comparison_history", "count": 1} in model_refs
+
+    if map_fails:
+        (message,) = env.client.get("/api/notifications").json()["data"]["items"]
+        assert message["outcome"] == "partial"
+        message_path = f"/api/notifications/{message['id']}/open"
+        opened = env.client.post(message_path).json()["data"]
+        task_path = f"/api/tasks/{opened['target']['task_id']}"
+        task = env.client.get(task_path).json()["data"]
+        assert task["status"] == task["attempts"][0]["status"] == "PARTIAL"
+        assert task["target"]["history_available"] is True
+        assert task["target"]["result_id"] == str(comparison_id)
+        assert env.client.post(f"{task_path}/removal-preview").status_code == 409
+        failed = env.client.get("/api/tasks", params={"status": "failed"}).json()["data"]
+        assert failed["items"] == []
 
     blocked = env.client.post(f"{IDENTIFICATION_HISTORY}/delete-preview", json={"result_ids": record_ids})
     assert blocked.status_code == 200, blocked.text
@@ -200,6 +235,8 @@ def test_deleting_comparison_preserves_both_automatically_classified_records(inf
     })
     assert deleted.status_code == 200, deleted.text
     assert deleted.json()["data"] == {"deleted_ids": [comparison_id], "skipped": []}
+    if map_fails:
+        assert env.client.post(message_path).json()["data"]["target"]["status"] == "deleted"
     for record_id in record_ids:
         detail = env.client.get(f"{IDENTIFICATION_HISTORY}/{record_id}")
         assert detail.status_code == 200, detail.text

@@ -58,7 +58,7 @@ def download_case(tmp_path, monkeypatch):
         encoding="utf-8",
     )
     row = SimpleNamespace(
-        id=41, request_id=REQUEST_ID, user_id=7, status="SUCCEEDED",
+        id=41, request_id=REQUEST_ID, user_id=7, status="SUCCEEDED", mapping_status=None,
         matrix_m2=[[0] * 6 for _ in range(6)], calculated_at=datetime.now(timezone.utc),
         crs=None, transform=None, raster_width=None, raster_height=None,
         artifact_metadata={
@@ -71,7 +71,7 @@ def download_case(tmp_path, monkeypatch):
     async def lookup(db, key, user_id):
         return row if user_id == row.user_id and key in (41, REQUEST_ID) else None
     monkeypatch.setattr(crud_results, "get_by_request", AsyncMock(side_effect=lookup))
-    monkeypatch.setattr(crud_results, "get_succeeded_history_by_id", AsyncMock(side_effect=lookup))
+    monkeypatch.setattr(crud_results, "get_history_by_id", AsyncMock(side_effect=lookup))
     monkeypatch.setenv("CHANGE_RESULT_ARTIFACT_DIR", str(root))
     temporary = tmp_path / "downloads"
     temporary.mkdir()
@@ -230,6 +230,38 @@ def test_download_requires_owner_and_complete_persisted_artifact(download_case):
         response = client.get(DOWNLOAD_URLS[0])
     assert response.status_code == 404
     assert list(directory.parent.glob(".change-result-*.zip")) == []
+
+
+@pytest.mark.parametrize("mapping", ["RUNNING", "RECOVERY_PENDING"])
+def test_current_and_history_zip_wait_for_mapping_even_if_files_exist(download_case, mapping):
+    app, row, directory, _ = download_case
+    row.status, row.mapping_status = "PROCESSING", mapping
+
+    with TestClient(app) as client:
+        for url in DOWNLOAD_URLS:
+            response = client.get(url)
+            assert response.status_code == 409
+            assert response.json()["data"]["error_code"] == "CHANGE_MAPPING_PENDING"
+    assert not list(directory.parent.glob(".change-result-*.zip"))
+
+
+def test_zip_refuses_a_transition_raster_with_invalid_data_before_its_last_block(download_case):
+    app, _, directory, _ = download_case
+    codes = np.full((16, 32), 255, dtype=np.uint8)
+    codes[0, 0] = 36
+    with rasterio.open(
+        directory / "transition.tif", "w", driver="GTiff", width=32, height=16,
+        count=1, dtype="uint8", crs="EPSG:3857", transform=Affine(10, 0, 100, 0, -10, 200),
+        nodata=255, tiled=True, blockxsize=16, blockysize=16,
+    ) as raster:
+        raster.write(codes, 1)
+
+    with TestClient(app) as client:
+        response = client.get(DOWNLOAD_URLS[1])
+
+    assert response.status_code == 404
+    assert response.json()["data"]["artifact_status"] == "UNREADABLE"
+    assert not list(directory.parent.glob(".change-result-*.zip"))
 
 
 @pytest.mark.parametrize("filename", ARTIFACT_FILENAMES)

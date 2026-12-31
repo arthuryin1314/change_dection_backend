@@ -18,6 +18,7 @@ from crud.image.records import list_owned_image_names
 from crud.inference.jobs import get_classification_job
 from crud.personal_tasks import attempts as task_crud
 from models.binary_change_results import BinaryChangeResult
+from models.change_results import has_saved_matrix
 from models.classification_results import ClassificationResult
 from models.personal_tasks import PersonalTask, PersonalTaskAttempt
 from schemas.personal_tasks.contracts import RetainedIdentificationResult, TaskRemovalImage, TaskRemovalPreview
@@ -113,7 +114,8 @@ async def _comparison_plan(
         db, task.user_id, sorted(int(business_id) for business_id in business_ids), lock=lock,
     )
     for row in rows:
-        if row.status not in ("FAILED", "CANCELLED") or row.calculated_at is not None or row.matrix_m2 is not None:
+        if (row.status not in ("FAILED", "CANCELLED") or has_saved_matrix(row)
+                or row.calculated_at is not None or row.matrix_m2 is not None):
             raise _not_removable()
         if str(row.id) == current.business_id:
             if row.phase in ("MERGED", "STOPPING"):

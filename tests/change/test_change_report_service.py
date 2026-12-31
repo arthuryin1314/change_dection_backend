@@ -1,3 +1,4 @@
+import asyncio
 import copy
 import hashlib
 import os
@@ -14,6 +15,7 @@ from unittest.mock import AsyncMock
 os.environ.setdefault('DATABASE_URL', 'postgresql+asyncpg://user:pass@localhost/test')
 
 import fiona
+import httpx
 import numpy as np
 import pytest
 import rasterio
@@ -76,11 +78,13 @@ def report_case(tmp_path, monkeypatch):
                               'crs': grid.crs, 'width': 40, 'height': 20},
                     'model': {'name': 'model'}},
         )
-    row = SimpleNamespace(id=150, status='SUCCEEDED', calculated_at=now,
+    row = SimpleNamespace(id=150, user_id=7, status='SUCCEEDED', calculated_at=now,
                           matrix_m2=[[0]*6 for _ in range(6)], common_valid_area_m2=None,
-                          before_snapshot=snapshots['before'], after_snapshot=snapshots['after'])
+                          before_snapshot=snapshots['before'], after_snapshot=snapshots['after'],
+                          mapping_status='LEGACY_NO_MAP', artifact_metadata=None, transition_snapshot=None,
+                          crs=None, transform=None, raster_width=None, raster_height=None)
     row.matrix_m2[1][1] = 2000
-    monkeypatch.setattr(change_report.change_crud, 'get_succeeded_history_by_id', AsyncMock(
+    monkeypatch.setattr(change_report.change_crud, 'get_history_by_id', AsyncMock(
         side_effect=lambda db, key, user: row if (key, user) == (150, 7) else None,
     ))
     monkeypatch.setattr(change_report.classification_crud, 'get_result_by_id', AsyncMock(side_effect=lambda db, key, user: records.get(key)))
@@ -101,6 +105,50 @@ def test_missing_saved_area_is_explained_not_500(report_case):
     assert response.status_code == 409
     assert response.headers['content-type'].startswith('application/json')
     assert 'before' in response.text and 'area' in response.text
+
+
+def test_report_does_not_treat_missing_artifact_metadata_as_verified_legacy(report_case):
+    client, row, _, _ = report_case
+    row.mapping_status = None
+    row.artifact_metadata = None
+
+    response = client.get('/api/change-results/history/150/report.pdf')
+
+    assert response.status_code == 409
+    assert response.json()['data']['error_code'] == 'CHANGE_MAPPING_UNVERIFIED'
+
+
+@pytest.mark.parametrize(('mapping', 'code'), [
+    ('RUNNING', 'CHANGE_MAPPING_PENDING'),
+    ('RECOVERY_PENDING', 'CHANGE_MAPPING_PENDING'),
+    ('FAILED', 'CHANGE_MAPPING_REQUIRED'),
+    ('STOPPED', 'CHANGE_MAPPING_REQUIRED'),
+])
+def test_saved_matrix_report_waits_for_its_map(report_case, mapping, code):
+    client, row, _, _ = report_case
+    row.mapping_status = mapping
+    row.status = 'FAILED' if mapping in ('FAILED', 'STOPPED') else 'PROCESSING'
+
+    response = client.get('/api/change-results/history/150/report.pdf')
+
+    assert response.status_code == 409
+    assert response.json()['data']['error_code'] == code
+
+
+def test_report_refuses_in_progress_map_without_waiting_for_cpu_slot(report_case):
+    client, row, _, _ = report_case
+    row.status = 'PROCESSING'
+    row.mapping_status = 'RUNNING'
+
+    async def request_report():
+        async with change_report.heavy_tasks.slot('cpu', 7), httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=client.app), base_url='http://test',
+        ) as browser:
+            return await asyncio.wait_for(browser.get('/api/change-results/history/150/report.pdf'), timeout=2)
+
+    response = asyncio.run(request_report())
+    assert response.status_code == 409
+    assert response.json()['data']['error_code'] == 'CHANGE_MAPPING_PENDING'
 
 
 def test_report_explains_a_busy_classification_and_preserves_manual_retry(report_case, monkeypatch):
@@ -238,6 +286,10 @@ def test_report_includes_persisted_transition_artifact_and_snapshot(report_case,
 
     image = Image.new("RGBA", (1800, 900), (255, 0, 0, 255))
     image.save(artifact_dir / "visualization.png")
+    with rasterio.open(artifact_dir / 'transition.tif', 'w', driver='GTiff', width=1, height=1,
+                       count=1, dtype='uint8', crs='EPSG:3857', nodata=255,
+                       transform=Affine(2, 0, 0, 0, -2, 2)) as dataset:
+        dataset.write(np.array([[1]], dtype=np.uint8), 1)
     legend = {
         "artifact_version": "change-artifacts-v1",
         "classification_scheme_version": "land-cover-6/v1",
@@ -247,9 +299,11 @@ def test_report_includes_persisted_transition_artifact_and_snapshot(report_case,
     (artifact_dir / "legend.json").write_text(json.dumps(legend, ensure_ascii=False), encoding="utf-8")
     row.artifact_metadata = {
         "artifact_version": "change-artifacts-v1",
+        "transition_geotiff": {"filename": "transition.tif"},
         "visualization_png": {"filename": "visualization.png"},
         "legend": {"filename": "legend.json"},
     }
+    row.mapping_status = 'SUCCEEDED'
     row.transition_snapshot = {
         "classification_scheme_version": "land-cover-6/v1",
         "nodata_value": 255,
@@ -333,6 +387,7 @@ def known_spatial_case(report_case, tmp_path, monkeypatch):
         after_classes_path=sources[2], after_valid_mask_path=sources[3],
         result=transition, storage_root=root, result_id=row.id,
     )
+    row.mapping_status = 'SUCCEEDED'
     return client, row, records, root / str(row.id)
 
 
@@ -383,17 +438,14 @@ def test_known_area_matrix_vectors_and_report_units_share_the_same_saved_result(
 
 
 @pytest.mark.parametrize("filename", ["transition.tif", "visualization.png", "legend.json"])
-def test_report_requires_visualization_and_legend_independently_of_download_raster(known_spatial_case, filename):
+def test_report_requires_all_completed_mapping_files(known_spatial_case, filename):
     client, _, _, directory = known_spatial_case
     (directory / filename).unlink()
     response = client.get("/api/change-results/history/150/report.pdf")
-    if filename == "transition.tif":
-        assert response.status_code == 200
-    else:
-        assert response.status_code == 409
-        assert response.json()["data"]["missing_items"] == [{"resource": "transition_artifact"}]
-        assert response.json()["data"]["error_code"] == "REPORT_ITEMS_MISSING"
-        assert response.json()["data"]["status"] == "SUCCEEDED"
+    assert response.status_code == 409
+    assert response.json()["data"]["missing_items"] == [{"resource": "transition_artifact"}]
+    assert response.json()["data"]["error_code"] == "CHANGE_MAPPING_MISSING"
+    assert response.json()["data"]["status"] == "SUCCEEDED"
 
 
 def test_report_checks_history_owner_before_opening_files(report_case):
@@ -451,7 +503,9 @@ def test_invalid_transition_rasters_cannot_be_downloaded_or_exported(known_spati
     assert client.get(f"{url}/download.zip").status_code == 404
     with pytest.raises((ValueError, rasterio.errors.RasterioError)):
         export_classification_change_vector(path, directory, "gpkg", saved_raster_grid(row))
-    assert client.get(f"{url}/report.pdf").status_code == 200
+    report = client.get(f"{url}/report.pdf")
+    assert report.status_code == 409
+    assert report.json()["data"]["error_code"] == "CHANGE_MAPPING_UNREADABLE"
 
 
 def test_report_rejects_a_classification_pair_on_the_other_period_grid(known_spatial_case):

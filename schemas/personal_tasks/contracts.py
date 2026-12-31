@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 from models.personal_tasks import AttemptStatus, TaskKind
 from schemas.change.contracts import ChangePeriodFailure, ComparisonModelVersion, PeriodSource, PeriodTaskStatus
+from schemas.change.status import MappingStatus
 from schemas.exports.contracts import ExportItem
 from schemas.inference.progress import InferenceWaitReason
 
@@ -33,6 +34,8 @@ class TaskTarget(BaseModel):
     model_version: str | None = None
     threshold: float | None = None
     history_succeeded: bool | None = None
+    history_available: bool | None = None
+    mapping_status: MappingStatus | None = None
     model: ComparisonModelVersion | None = None
     current_model: ComparisonModelVersion | None = None
     before_image_content_version: str | None = None
@@ -82,7 +85,7 @@ class TaskItem(BaseModel):
 
 class TaskAttempt(BaseModel):
     number: int
-    status: AttemptStatus
+    status: AttemptStatus | Literal["PARTIAL"]
     started_at: datetime
     finished_at: datetime | None
     failure_reason: str | None

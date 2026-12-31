@@ -12,6 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from schemas.exports.contracts import ExportFormat, ExportSource
 from services.binary_change.vector_export import get_vector_source as binary_source
+from services.change.artifact_access import CHANGE_MAPPING_PENDING
+from services.change.vector_export import ClassificationChangeVectorSource
 from services.change.vector_export import get_vector_source as classification_change_source
 from services.exports.sources import VectorSource
 from services.identification.vector_export import get_vector_source as identification_source
@@ -29,9 +31,10 @@ _SOURCE_LOADERS = {
 
 
 class ExportError(Exception):
-    def __init__(self, status: int, message: str):
+    def __init__(self, status: int, message: str, *, error_code: str | None = None):
         super().__init__(message)
         self.status = status
+        self.error_code = error_code
 
 
 async def get_source(db: AsyncSession, user_id: int, source: ExportSource, result_id: str) -> VectorSource:
@@ -39,6 +42,11 @@ async def get_source(db: AsyncSession, user_id: int, source: ExportSource, resul
     if data is None:
         raise ExportError(404, "成功结果不存在或无权访问。")
     return data
+
+
+def require_generation_available(source: VectorSource) -> None:
+    if isinstance(source, ClassificationChangeVectorSource) and source.generation_wait_reason is not None:
+        raise ExportError(409, source.generation_wait_reason, error_code=CHANGE_MAPPING_PENDING)
 
 
 def directory(export_id: int) -> Path:

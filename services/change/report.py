@@ -9,9 +9,11 @@ from rasterio.errors import RasterioError
 from crud.change import results as change_crud
 from crud.identification import results as classification_crud
 from crud.image import records as image_crud
+from models.change_results import ChangeResult
 from schemas.change.contracts import REPORT_UNITS
-from schemas.change.status import SUCCEEDED
+from schemas.change.status import MappingStatus, SUCCEEDED
 from schemas.image.resolution import read_resolution
+from services.change.artifact_access import check_mapping_access, readable_artifact_path
 from services.change.artifacts import MAX_VISUAL_EDGE, read_artifact_legend, read_artifact_visualization, resolve_saved_artifact
 from services.change.errors import ChangeResultError
 from services.resource.heavy_tasks import HeavyTaskSlot, heavy_tasks
@@ -23,6 +25,7 @@ from utils.gis.classification_storage import saved_raster_grid
 
 
 _MISSING_REPORT_ITEMS = "报告所需资料不全，请关闭预览核对原检测结果"
+_UNREADABLE_MAPPING = "变化图暂时无法读取，报告尚未生成。请稍后核对结果。"
 
 
 class ReportError(Exception):
@@ -32,7 +35,9 @@ class ReportError(Exception):
         self.message = message
         self.data = {"missing_items": missing_items or [], **data}
         if missing_items:
-            self.data.update(error_code="REPORT_ITEMS_MISSING", status=SUCCEEDED, actions=["check_result"])
+            self.data.setdefault("error_code", "REPORT_ITEMS_MISSING")
+            self.data.setdefault("status", SUCCEEDED)
+            self.data.setdefault("actions", ["check_result"])
 
 
 def _valid_area(values):
@@ -79,20 +84,23 @@ def _read_artifact_image(path):
 
 
 def _load_transition_artifact(row):
-    metadata = getattr(row, "artifact_metadata", None)
-    if not isinstance(metadata, dict) or not metadata:
-        return None
-    snapshot = getattr(row, "transition_snapshot", None)
-    if not isinstance(snapshot, dict):
-        raise ReportError(409, _MISSING_REPORT_ITEMS, [{"resource": "transition_artifact"}])
+    missing = [{"resource": "transition_artifact"}]
     try:
-        image_path = resolve_saved_artifact(row.id, metadata, "visualization_png")
-        legend_path = resolve_saved_artifact(row.id, metadata, "legend")
+        if not isinstance(row.transition_snapshot, dict):
+            raise ChangeResultError(404, "转移统计来源不完整")
+        readable_artifact_path(row.id, row.artifact_metadata, "transition_geotiff", saved_raster_grid(row), verify_all=True)
+        image_path = resolve_saved_artifact(row.id, row.artifact_metadata, "visualization_png")
+        legend_path = resolve_saved_artifact(row.id, row.artifact_metadata, "legend")
         legend = read_artifact_legend(legend_path)
         image = _read_artifact_image(image_path)
-    except (ChangeResultError, OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
-        raise ReportError(409, _MISSING_REPORT_ITEMS, [{"resource": "transition_artifact"}]) from exc
-    return image, legend, snapshot
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
+        raise ReportError(409, _UNREADABLE_MAPPING, missing, error_code="CHANGE_MAPPING_UNREADABLE") from exc
+    except ChangeResultError as exc:
+        if (exc.data or {}).get("artifact_status") == "UNREADABLE":
+            raise ReportError(409, _UNREADABLE_MAPPING, missing, error_code="CHANGE_MAPPING_UNREADABLE") from exc
+        raise ReportError(409, "变化图资料缺失，需补齐变化图后才能生成报告。",
+                          missing, error_code="CHANGE_MAPPING_MISSING") from exc
+    return image, legend, row.transition_snapshot
 
 
 async def _resolve_report_period(db, name, row, user_id):
@@ -119,20 +127,31 @@ async def _resolve_report_period(db, name, row, user_id):
 
 
 async def build_change_report(db, result_id, user_id, unit, *, task_id: UUID | None = None):
+    # Reject requests waiting on the map before joining the same CPU queue as mapping.
+    await _report_history(db, result_id, user_id, unit)
     await db.close()
     async with heavy_tasks.slot("cpu", user_id, task_id) as slot:
         return await _build_change_report(db, result_id, user_id, unit, slot)
 
 
-async def _build_change_report(db, result_id, user_id, unit, slot: HeavyTaskSlot):
-    row = await change_crud.get_succeeded_history_by_id(db, result_id, user_id)
+async def _report_history(db, result_id, user_id, unit) -> tuple[ChangeResult, MappingStatus]:
+    row = await change_crud.get_history_by_id(db, result_id, user_id)
     if row is None:
         raise ReportError(404, "历史记录不存在或无权访问", error_code="NOT_FOUND")
-    if row.status != SUCCEEDED or row.matrix_m2 is None or row.calculated_at is None:
+    if row.matrix_m2 is None or row.calculated_at is None:
         raise ReportError(409, "历史结果数据不完整，无法生成报告。请联系开发人员", error_code="RESULT_INCOMPLETE", status="INCOMPLETE")
     # Preserve the order of history lookup errors and invalid report units.
     if unit not in REPORT_UNITS:
         raise ReportError(422, "请选择平方米、公顷或平方千米作为面积单位", error_code="INVALID_FIELD", field="unit")
+    try:
+        mapping = check_mapping_access(row, "report")
+    except ChangeResultError as exc:
+        raise ReportError(exc.status, str(exc), **(exc.data or {})) from exc
+    return row, mapping
+
+
+async def _build_change_report(db, result_id, user_id, unit, slot: HeavyTaskSlot):
+    row, mapping = await _report_history(db, result_id, user_id, unit)
     periods = {}
     missing = []
     for name in ("before", "after"):
@@ -149,7 +168,7 @@ async def _build_change_report(db, result_id, user_id, unit, slot: HeavyTaskSlot
     await db.close()
 
     def render():
-        transition_artifact = _load_transition_artifact(row)
+        transition_artifact = None if mapping == "LEGACY_NO_MAP" else _load_transition_artifact(row)
         report = {
             "title": "变化检测结果报告",
             "result_id": row.id,

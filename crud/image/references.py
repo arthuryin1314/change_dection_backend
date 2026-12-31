@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.change.results import comparison_has_reference_owner
 from models.binary_change_results import BinaryChangeResult
-from models.change_results import ChangeResult
+from models.change_results import ChangeResult, comparison_has_saved_matrix
 from models.classification_results import ClassificationResult
 from models.inference_jobs import InferenceJob
 from models.personal_tasks import PersonalTask, PersonalTaskAttempt, TaskKind
@@ -24,12 +24,14 @@ async def list_image_references(db: AsyncSession, image_id: int) -> list[ImageRe
     """Find current owners of a source image without counting retry or merge receipts."""
     identification, comparison, binary = ClassificationResult, ChangeResult, BinaryChangeResult
     comparison_inputs = or_(comparison.before_image_id == image_id, comparison.after_image_id == image_id)
+    comparison_status = case(((comparison.status == "FAILED") & comparison_has_saved_matrix(), "PARTIAL"),
+                             else_=comparison.status)
     candidates = union_all(
         select(
             literal("identification").label("kind"), identification.id.label("business_id"),
             identification.user_id.label("user_id"), identification.status.label("status"),
         ).where(identification.source_image_id == image_id),
-        select(literal("classification_change"), cast(comparison.id, String), comparison.user_id, comparison.status)
+        select(literal("classification_change"), cast(comparison.id, String), comparison.user_id, comparison_status)
         .where(comparison_inputs, comparison.phase != "MERGED"),
         select(literal("binary_change"), binary.id, binary.user_id, func.coalesce(InferenceJob.status, "UNVERIFIED"))
         .outerjoin(InferenceJob, InferenceJob.binary_result_id == binary.id)

@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, load_only
 
 from models.binary_change_results import BinaryChangeResult
-from models.change_results import ChangeResult
+from models.change_results import ChangeResult, comparison_has_history
 from models.classification_results import ClassificationResult
 from models.inference_jobs import InferenceJob
 from models.system_models import ModelBuildAttempt, SystemModel, SystemModelVersion
@@ -194,11 +194,11 @@ async def list_model_version_references(db: AsyncSession, version_ids: list[int]
     comparison_version = ChangeResult.submitted_inputs["model"]["version_id"].as_string()
     comparisons = select(
         SystemModelVersion.id, ChangeResult.user_id,
-        case((ChangeResult.status == "SUCCEEDED", "classification_comparison_history"),
+        case((comparison_has_history(), "classification_comparison_history"),
              else_="classification_comparison_task"),
-        case((ChangeResult.status == "PROCESSING", ChangeResult.status)),
+        case(((ChangeResult.status == "PROCESSING") & ~comparison_has_history(), ChangeResult.status)),
     ).select_from(ChangeResult).join(SystemModelVersion, cast(SystemModelVersion.id, String) == comparison_version).where(
-        ChangeResult.status.in_(("PROCESSING", "SUCCEEDED")), SystemModelVersion.id.in_(version_ids),
+        (ChangeResult.status == "PROCESSING") | comparison_has_history(), SystemModelVersion.id.in_(version_ids),
     )
     records = union_all(jobs, comparisons, binary_histories).subquery()
     scope = case(

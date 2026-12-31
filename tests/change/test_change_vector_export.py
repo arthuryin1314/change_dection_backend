@@ -38,7 +38,7 @@ def vector_case(tmp_path, monkeypatch):
     directory = root / "41"
     directory.mkdir(parents=True)
     raster = directory / "transition.tif"
-    row = SimpleNamespace(id=41, before_snapshot=None, after_snapshot=None,
+    row = SimpleNamespace(id=41, status="SUCCEEDED", mapping_status=None, before_snapshot=None, after_snapshot=None,
                           analysis_identity_sha256=None, calculated_at=None, crs=None, transform=None, raster_width=None, raster_height=None, artifact_metadata={
         "artifact_version": "change-artifacts-v1",
         "transition_geotiff": {"filename": "transition.tif", "media_type": "image/tiff"},
@@ -47,7 +47,7 @@ def vector_case(tmp_path, monkeypatch):
     async def lookup(db, result_id, user_id):
         return row if (result_id, user_id) == (41, 7) else None
 
-    monkeypatch.setattr(crud_results, "get_succeeded_history_by_id", lookup)
+    monkeypatch.setattr(crud_results, "get_history_by_id", lookup)
     monkeypatch.setenv("CHANGE_RESULT_ARTIFACT_DIR", str(root))
     monkeypatch.setenv("VECTOR_EXPORT_DIR", str(tmp_path / "vector-exports"))
     return row, raster

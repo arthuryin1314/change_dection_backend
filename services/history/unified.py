@@ -2,6 +2,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.history import unified
 from schemas.history.contracts import HistoryMode
+from services.change.mapping import mapping_status
 from services.change.model_versions import comparison_versions
 
 
@@ -35,5 +36,6 @@ async def list_unified_history(
         }
         if model is not None:
             item["model"] = model
+            item["mapping_status"] = mapping_status(row)
         items.append(item)
     return {"items": items, "total": total, "page": page, "page_size": page_size}

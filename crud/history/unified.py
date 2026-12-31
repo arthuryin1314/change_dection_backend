@@ -1,9 +1,8 @@
-from sqlalchemy import BigInteger, JSON, cast, func, literal, select, union_all
+from sqlalchemy import BigInteger, JSON, String, cast, func, literal, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.binary_change_results import BinaryChangeResult
-from models.change_results import ChangeResult
-from schemas.change.status import SUCCEEDED
+from models.change_results import ChangeResult, comparison_has_history, comparison_history_timestamp
 from schemas.history.contracts import HistoryMode
 
 
@@ -14,7 +13,7 @@ async def list_unified_history(
         literal("classification").label("mode"),
         ChangeResult.id.label("classification_id"),
         literal(None).label("binary_id"),
-        ChangeResult.completed_at,
+        comparison_history_timestamp().label("completed_at"),
         ChangeResult.before_snapshot["source"]["image"].label("before"),
         ChangeResult.after_snapshot["source"]["image"].label("after"),
         func.coalesce(
@@ -25,7 +24,10 @@ async def list_unified_history(
         (ChangeResult.calculated_at.is_not(None)
          & func.json_typeof(ChangeResult.matrix_m2).is_distinct_from("null")
          & ChangeResult.matrix_m2.is_not(None)).label("available"),
-    ).where(ChangeResult.user_id == user_id, ChangeResult.status == SUCCEEDED)
+        ChangeResult.mapping_status,
+        ChangeResult.status,
+        ChangeResult.artifact_metadata,
+    ).where(ChangeResult.user_id == user_id, comparison_has_history())
     binary = select(
         literal("binary").label("mode"),
         cast(literal(None), BigInteger).label("classification_id"),
@@ -37,6 +39,9 @@ async def list_unified_history(
         cast(literal(None), JSON).label("model"),
         # A saved artifact has a checksum. Result reads validate the file itself.
         BinaryChangeResult.artifact["sha256"].as_string().is_not(None).label("available"),
+        cast(literal(None), String).label("mapping_status"),
+        cast(literal(None), String).label("status"),
+        cast(literal(None), JSON).label("artifact_metadata"),
     ).where(
         BinaryChangeResult.user_id == user_id, BinaryChangeResult.succeeded_at.is_not(None),
     )

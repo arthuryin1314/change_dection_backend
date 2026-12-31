@@ -55,7 +55,7 @@ async def _select_candidates(
 
     owned: dict[str | int, ClassificationResult | ChangeResult | BinaryChangeResult] = {}
     if primary_ids:
-        primary = await history_crud.list_owned_succeeded(db, model, user_id, primary_ids, lock=lock)
+        primary = await history_crud.list_owned_deletable_history(db, model, user_id, primary_ids, lock=lock)
         owned.update((cast(str | int, row.id), row) for row in primary)
     if binary_ids:
         binary = await history_crud.list_owned_succeeded_binary(db, user_id, binary_ids, lock=lock)

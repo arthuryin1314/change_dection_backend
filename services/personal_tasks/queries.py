@@ -12,7 +12,7 @@ from crud.inference.jobs import ClassificationProgress
 from crud.identification.requests import request_for_attempt
 from crud.personal_tasks import queries
 from crud.personal_tasks.queries import TaskSnapshot
-from models.change_results import ChangeResult
+from models.change_results import ChangeResult, has_saved_matrix
 from models.classification_results import ClassificationResult
 from models.inference_jobs import InferenceJob
 from models.personal_tasks import TASK_TITLES
@@ -28,6 +28,7 @@ from schemas.personal_tasks.contracts import (
 from services.binary_change.tasks import binary_task_options
 from services.change.cancellation import comparison_can_cancel
 from services.change.inputs import comparison_input_unavailable
+from services.change.mapping import mapping_status
 from services.change.recovery import is_checking
 from services.identification.retry_options import CLEANUP_PENDING, failed_identification_options
 from services.change.results import apply_period_source, live_period_status, public_period_failure, retry_unavailable_reason
@@ -127,6 +128,8 @@ def _target(snapshot: TaskSnapshot) -> TaskTarget | None:
             selection = snapshot.binding.selection
         return TaskTarget(
             kind="classification_change", id=change.request_id, result_id=str(change.id),
+            history_available=change.status == "SUCCEEDED" or has_saved_matrix(change),
+            mapping_status=mapping_status(change),
             before_image_id=cast(int | None, change.before_image_id), after_image_id=cast(int | None, change.after_image_id),
             model_id=model["id"] if "version_id" in model else None, model_name=model.get("name"), model_version=model.get("version"),
             model=ComparisonModelVersion.model_validate(public_model_snapshot(model, status)), **selection,
@@ -169,6 +172,8 @@ def _failure_reason(kind: TaskKind, failure: dict | None, status: str) -> str | 
 
 
 def _current_failure(snapshot: TaskSnapshot) -> str | None:
+    if snapshot.status == "PARTIAL":
+        return "统计表已保存，变化图尚未完成。请在历史记录中查看统计表。"
     if snapshot.status != "FAILED":
         return None
     kind = snapshot.task.kind
@@ -327,7 +332,8 @@ async def get_detail(db: AsyncSession, user_id: int, task_id: int) -> TaskDetail
             status = "TIMEOUT" if snapshot.job is not None and snapshot.job.status == "TIMEOUT" else item.status
             finished_at = item.updated_at
         attempts.append(TaskAttempt(
-            number=attempt["number"], status=status, started_at=attempt["started_at"], finished_at=finished_at,
+            number=attempt["number"], status="PARTIAL" if current and item.status == "PARTIAL" else status,
+            started_at=attempt["started_at"], finished_at=finished_at,
             failure_reason=item.failure_reason if current else _failure_reason(item.kind, attempt["failure"], status),
         ))
     if snapshot.binary is not None and item.target is not None:

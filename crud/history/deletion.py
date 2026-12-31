@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.inference.jobs import classification_job_reference
 from models.binary_change_results import BinaryChangeResult
-from models.change_results import ChangeResult
+from models.change_results import ChangeResult, comparison_has_history
 from models.classification_results import ClassificationResult
 from models.inference_jobs import InferenceJob
 from models.personal_tasks import PersonalTask, PersonalTaskAttempt, TaskKind
@@ -30,19 +30,19 @@ async def list_identification_references(db: AsyncSession, result_ids: Collectio
     rows = await db.execute(select(
         ChangeResult.id, ChangeResult.user_id, *sources, _snapshot_name("before"), _snapshot_name("after"),
     ).where(
-        ChangeResult.status.in_(("PROCESSING", "SUCCEEDED")),
+        or_(processing, comparison_has_history()),
         before.in_(result_ids) | after.in_(result_ids) | staged_before.in_(result_ids) | staged_after.in_(result_ids),
     ).order_by(ChangeResult.id))
     return rows.all()
 
 
-async def list_owned_succeeded(
+async def list_owned_deletable_history(
     db: AsyncSession, model: type[ClassificationResult] | type[ChangeResult], user_id: int,
     result_ids: Sequence[str | int], *, lock: bool,
 ) -> Sequence[ClassificationResult | ChangeResult]:
-    statement = select(model).where(
-        model.id.in_(result_ids), model.user_id == user_id, model.status == "SUCCEEDED",
-    ).order_by(model.id)
+    done = (and_(comparison_has_history(), ChangeResult.status != "PROCESSING")
+            if model is ChangeResult else ClassificationResult.status == "SUCCEEDED")
+    statement = select(model).where(model.id.in_(result_ids), model.user_id == user_id, done).order_by(model.id)
     if lock:
         statement = statement.with_for_update()
     return cast(Sequence[ClassificationResult | ChangeResult], (await db.scalars(statement)).all())

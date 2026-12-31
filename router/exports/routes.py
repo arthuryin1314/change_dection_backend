@@ -23,7 +23,8 @@ NO_STORE = {"Cache-Control": "no-store"}
 
 
 def _http_error(exc: artifacts.ExportError) -> HTTPException:
-    return HTTPException(exc.status, str(exc), headers=NO_STORE)
+    detail = str(exc) if exc.error_code is None else {"message": str(exc), "data": {"error_code": exc.error_code}}
+    return HTTPException(exc.status, detail, headers=NO_STORE)
 
 
 class _LeasedDownload(FileResponse):

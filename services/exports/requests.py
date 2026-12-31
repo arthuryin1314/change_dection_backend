@@ -80,6 +80,8 @@ async def submit(db: AsyncSession, user: User, request: VectorExportRequest) -> 
         current = await current_item(previous, now)
         if current.status in (*exports.ACTIVE_STATUSES, "ready") and previous.source_key == source.fingerprint:
             return current, False
+    artifacts.require_generation_available(source)
+    if previous is not None:
         if previous.status in (*exports.ACTIVE_STATUSES, "ready"):
             was_active = previous.status in exports.ACTIVE_STATUSES
             if current.status in (*exports.ACTIVE_STATUSES, "ready"):

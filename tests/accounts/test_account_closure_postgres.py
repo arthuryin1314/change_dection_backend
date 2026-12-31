@@ -311,7 +311,8 @@ def test_failed_history_cleanup_survives_closure_and_fresh_process_without_delet
     asyncio.run(check_database())
 
 
-def test_preparing_comparison_prevents_closure(closure_env):
+@pytest.mark.parametrize("mapping_status", [None, "RUNNING", "RECOVERY_PENDING"])
+def test_unfinished_comparison_prevents_closure(closure_env, mapping_status):
     client, sessions, user_id, headers, _ = closure_env
 
     async def prepare_comparison():
@@ -320,7 +321,10 @@ def test_preparing_comparison_prevents_closure(closure_env):
             db.add(ChangeResult(
                 request_id="d710c6e0-3a8b-44da-8cac-1fae94380ee1", user_id=user_id,
                 calculation_version="1", grid_policy_version="1", status="PROCESSING",
-                phase="PREPARING", lease_owner="test", started_at=now, heartbeat_at=now,
+                phase="PREPARING" if mapping_status is None else "GENERATING_ARTIFACTS",
+                lease_owner="test", started_at=now, heartbeat_at=now, mapping_status=mapping_status,
+                calculated_at=now if mapping_status is not None else None,
+                matrix_m2=[[0] * 6 for _ in range(6)] if mapping_status is not None else None,
             ))
 
     asyncio.run(prepare_comparison())

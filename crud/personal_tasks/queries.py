@@ -11,7 +11,7 @@ from sqlalchemy.sql import ColumnElement
 from crud.inference.jobs import QUEUE_ORDER, classification_job_reference
 from crud.inference.worker_status import WorkerAvailability, select_availability
 from models.binary_change_results import BinaryChangeResult
-from models.change_results import ChangeRequest, ChangeResult
+from models.change_results import ChangeRequest, ChangeResult, comparison_has_saved_matrix
 from models.classification_results import ClassificationResult
 from models.exports import VectorExport
 from models.images import Image
@@ -78,6 +78,7 @@ def _current_tasks(user_id: int, task_id: int | None):
     identification, binary, change, job = ClassificationResult, BinaryChangeResult, ChangeResult, InferenceJob
     status = case(
         (attempt.status == "CANCELLED", "CANCELLED"),
+        (and_(change.status == "FAILED", comparison_has_saved_matrix()), "PARTIAL"),
         (attempt.status.in_(("FAILED", "TIMEOUT")), "FAILED"),
         (attempt.status == "SUCCEEDED", "SUCCEEDED"),
         (VectorExport.status == "queued", "QUEUED"),
@@ -103,6 +104,7 @@ def _current_tasks(user_id: int, task_id: int | None):
         .where(
             task.user_id == user_id, or_(change.id.is_(None), change.phase != "MERGED"),
             or_(task.kind != "binary_change", binary.id.is_not(None)),
+            or_(task.kind != "classification_change", change.id.is_not(None)),
             or_(task.kind != "vector_export", VectorExport.id.is_not(None)),
             or_(attempt.status != "SUCCEEDED", identification.id.is_not(None), binary.id.is_not(None),
                 change.id.is_not(None), VectorExport.id.is_not(None)),
@@ -218,7 +220,7 @@ async def snapshots(
                       change.submitted_inputs, change.before_result_id, change.after_result_id,
                       change.before_identity_sha256, change.after_identity_sha256, change.phase, change.heartbeat_at,
                       change.completed_at, change.error_code, change.error_http_status, change.error_message,
-                      change.error_data, change.lease_owner),
+                      change.error_data, change.lease_owner, change.mapping_status, change.artifact_metadata),
             load_only(ChangeRequest.before_source, ChangeRequest.after_source, ChangeRequest.selection),
             load_only(job.status, job.execution_stage, job.last_execution_stage, job.failure,
                       job.progress_updated_at, job.started_at, job.finished_at),
