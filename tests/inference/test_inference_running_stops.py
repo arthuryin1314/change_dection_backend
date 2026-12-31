@@ -1,7 +1,6 @@
 """Exercise running inference stops and GPU order at the Docker boundary."""
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
-from subprocess import CompletedProcess
 from threading import Event
 
 import pytest
