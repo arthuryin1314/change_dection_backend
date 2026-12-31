@@ -57,6 +57,11 @@ class QueuedInferenceRuntime:
             attempt = await find_identification_attempt(db, cast(int, row.user_id), result_id)
             if row.status == "CANCELLED" or (attempt is not None and attempt.status == "CANCELLED"):
                 raise IdentificationConflictError("识别任务已取消，如需识别请新建任务", error_code="TASK_CANCELLED")
+            status = attempt.status if attempt is not None else row.status
+            if status == "STOPPING":
+                raise IdentificationConflictError("识别任务正在停止，请在任务列表查看进度", error_code="TASK_STOPPING")
+            if status == "STOPPED":
+                raise IdentificationConflictError("识别任务已停止，如需识别请新建任务", error_code="TASK_STOPPED")
             if row.status == "SUCCEEDED":
                 return row
             if row.status == "FAILED":

@@ -18,6 +18,7 @@ import rasterio
 from rasterio.transform import from_origin
 
 from model_worker.config import RuntimeProfile, WorkerConfig
+from models.inference_worker_status import WorkerGpuProfile
 from rs_runner import INFERENCE_STARTED_MARKER, PAIRED_INPUT_FAILURES, input_count_error_message
 from rs_runner.alignment import (
     ALIGNMENT_CHECKS, ALIGNMENT_VALIDATION_FAILED, after_validity_on_first_grid, band_validity,
@@ -249,7 +250,8 @@ class DockerRuntime:
     def validate(self, manifest, image_digest, workspace, name, *, source_path=None, source_paths=None,
                  cleanup_on_exit=True, on_inference_started: Callable[[], None] | None = None,
                  on_container_created: Callable[[str], None] | None = None,
-                 on_output_check_started: Callable[[], None] | None = None):
+                 on_output_check_started: Callable[[], None] | None = None,
+                 check_stopped: Callable[[], None] | None = None):
         self.check_resource_policy(manifest)
         config = self.config
         resources = manifest.resources
@@ -311,6 +313,8 @@ class DockerRuntime:
         if on_inference_started is not None:
             options += ["--env", "RS_REPORT_INFERENCE_STARTED=1"]
         options += ["--entrypoint", "python", image_digest, "-u", "/runtime/model_worker/container_entry.py"]
+        if check_stopped is not None:
+            check_stopped()
         created = _command(options)
         deadline = time.monotonic() + config.timeout_seconds
         try:
@@ -321,6 +325,8 @@ class DockerRuntime:
                 on_container_created(container_id)
             _command(["docker", "start", name])
             while True:
+                if check_stopped is not None:
+                    check_stopped()
                 try:
                     state = json.loads(_command(["docker", "inspect", name]).stdout)[0]["State"]
                     running = state["Running"]
@@ -350,6 +356,8 @@ class DockerRuntime:
             report["gpu_count"] = len(devices)
             return report, self._logs(name)
         except RuntimeFailure as error:
+            if error.code == "STOP_REQUESTED":
+                raise
             try:
                 error.logs = (error.logs + "\n" + self._logs(name))[-32768:]
                 if error.code == ALIGNMENT_VALIDATION_FAILED:
@@ -465,7 +473,29 @@ class DockerRuntime:
         # Query all eligible devices; the DB pool, shared with build workers,
         # owns mutual exclusion. Physical ordinals are never persisted.
         result = _command(["nvidia-smi", "--query-gpu=uuid,compute_cap,driver_version,memory.free", "--format=csv,noheader,nounits"])
+        return self._profile_devices(profile, result.stdout)
+
+    def gpu_queue_profiles(self) -> list[WorkerGpuProfile]:
+        config = self.config
+        if not config.max_gpu_count:
+            return []
+        result = _command(["nvidia-smi", "--query-gpu=uuid,compute_cap,driver_version,memory.total",
+                           "--format=csv,noheader,nounits"])
+        profiles: list[WorkerGpuProfile] = []
+        for profile in config.profiles:
+            devices = self._profile_devices(profile, result.stdout)
+            if devices:
+                profiles.append({
+                    "framework": profile.framework.model_dump(), "cuda": profile.cuda,
+                    "dependency_sha256": profile.dependency_sha256, "image_digest": profile.image_digest,
+                    "devices": devices, "max_gpu_count": config.max_gpu_count,
+                    "max_cpu_cores": config.max_cpu_cores, "max_memory_mb": config.max_memory_mb,
+                })
+        return profiles
+
+    @staticmethod
+    def _profile_devices(profile: RuntimeProfile, inventory: str) -> list[str]:
         minimum = tuple(map(int, profile.minimum_driver[platform.system()].split(".")))
-        return [uuid.strip() for uuid, capability, driver, free in csv.reader(result.stdout.splitlines(), skipinitialspace=True)
+        return [uuid.strip() for uuid, capability, driver, memory in csv.reader(inventory.splitlines(), skipinitialspace=True)
                 if "sm_" + capability.strip().replace(".", "") in profile.architectures
-                and tuple(map(int, driver.strip().split("."))) >= minimum and int(free.strip()) >= profile.minimum_free_mb]
+                and tuple(map(int, driver.strip().split("."))) >= minimum and int(memory.strip()) >= profile.minimum_free_mb]

@@ -291,7 +291,7 @@ def test_late_worker_cannot_publish_after_a_new_attempt_replaces_the_interrupted
 
     class LateContainer(ObservableContainers):
         def validate(self, manifest, digest, workspace, name, *, source_path, cleanup_on_exit,
-                     on_inference_started=None, on_container_created):
+                     on_inference_started=None, on_container_created, check_stopped=None):
             original = source_path.read_bytes()
             self.started.set()
             assert self.release.wait(20), "test did not release old container"

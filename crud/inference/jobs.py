@@ -105,6 +105,14 @@ async def lock_job(db: AsyncSession, job_id: str, *, refresh: bool = False) -> I
                            .with_for_update().execution_options(populate_existing=refresh))
 
 
+async def get_attempt_status(db: AsyncSession, job_id: str, *, worker_id: str, container_name: str) -> str | None:
+    return await db.scalar(select(InferenceJob.status).where(
+        InferenceJob.id == job_id,
+        InferenceJob.worker_id == worker_id,
+        InferenceJob.container_name == container_name,
+    ))
+
+
 async def lock_jobs(db: AsyncSession, job_ids: set[str]) -> dict[str, InferenceJob]:
     jobs = await db.scalars(select(InferenceJob).where(InferenceJob.id.in_(job_ids)).order_by(InferenceJob.id)
                             .with_for_update().execution_options(populate_existing=True))
@@ -144,3 +152,12 @@ async def list_unfinished_jobs(db: AsyncSession, *, excluding_job_id: str | None
     if excluding_job_id is not None:
         query = query.where(InferenceJob.id != excluding_job_id)
     return (await db.scalars(query)).all()
+
+
+async def list_earlier_gpu_versions(db: AsyncSession, accepted_at: datetime) -> Sequence[SystemModelVersion]:
+    earlier_versions = select(InferenceJob.version_id).where(
+        InferenceJob.status == "QUEUED", InferenceJob.created_at <= accepted_at,
+    )
+    return (await db.scalars(select(SystemModelVersion).where(
+        SystemModelVersion.id.in_(earlier_versions), SystemModelVersion.resource_requirements["gpu_count"].as_integer() > 0,
+    ))).all()

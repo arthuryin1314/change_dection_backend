@@ -12,7 +12,6 @@ from crud.identification import results as classification_results
 from crud.inference import jobs
 from crud.model.catalog import get_version
 from crud.notifications.operations import lock_recipient
-from crud.personal_tasks.attempts import pending_attempts
 from model_worker.runtime import RuntimeFailure
 from rs_runner import PAIRED_INPUT_FAILURES
 from rs_runner.alignment import ALIGNMENT_VALIDATION_FAILED, AlignmentValidationError
@@ -47,6 +46,9 @@ class InferenceExecution:
 
     async def _recover_job(self, db, job):
         job_id, name = job.id, job.container_name
+        if job.status == "STOPPING":
+            await self._finish_stop(db, job)
+            return
         if job.status == "SUCCEEDED":
             if job.runtime_identity is None or job.runtime_identity["work_root"] == str(self.worker.work_root):
                 await self._finish_publication(db, job)
@@ -123,7 +125,7 @@ class InferenceExecution:
         if job is None:
             return
         if report is not None and "validated_output_sha256" not in job.runtime_identity:
-            await self._checkpoint_output(db, job)
+            await self._checkpoint_output(db, job, await self.worker.output_sha256(job.container_name))
             job = await self._lock_recovering_attempt(db, job_id, name)
             if job is None:
                 return
@@ -185,11 +187,35 @@ class InferenceExecution:
         if job.container_name is None:
             return True
         try:
+            await self.worker.remove_output_staging(job.container_name, job.result_id, job.binary_result_id,
+                                                    published=job.status == "SUCCEEDED")
             await self.worker.remove_workspace(job.container_name)
         except (OSError, RuntimeFailure) as error:
             await self._pending_verification(db, job, error)
             return False
         return True
+
+    async def _finish_stop(self, db, job):
+        try:
+            version = await get_version(db, job.version_id)
+            # The per-job advisory lock owns cleanup. Keep the durable STOPPING row
+            # visible to readers while Docker or the filesystem is slow.
+            await db.commit()
+            await self.worker.stop_attempt(job, version)
+        except (OSError, RuntimeFailure, ValueError, KeyError, IndexError, TypeError) as error:
+            await self._pending_verification(db, job, error)
+            return
+        current = await self._lock_for_outcome(db, job)
+        if current is None:
+            return
+        from services.personal_tasks.stops import confirm_inference_stop
+
+        finished_at = datetime.now(timezone.utc)
+        current.record_stopped(finished_at)
+        await confirm_inference_stop(db, current, finished_at)
+        await db.commit()
+        logger.info("已停止推理并确认资源释放 job=%s container=%s gpu=%s",
+                    current.id, current.container_name, current.gpu_devices)
 
     async def run_once(self):
         await self.recover()
@@ -217,7 +243,8 @@ class InferenceExecution:
                 except Exception as error:
                     await self._fail(db, job, error)
                     return True
-                async with self.gpu_pool.acquire(candidates, manifest.resources.gpu_count) as devices:
+                async with self.gpu_pool.acquire(candidates, manifest.resources.gpu_count,
+                                                 request=("inference", job.created_at)) as devices:
                     if devices is None:
                         return False
                     # A process may have exited after recover(), leaving a container.
@@ -237,14 +264,20 @@ class InferenceExecution:
         container_cleanup_confirmed = False
         inference_verified = False
         try:
+            await self._check_attempt_running(job_id, name)
             workspace = await self.worker.materialize(version, name)
+            await self._check_attempt_running(job_id, name)
             loop = asyncio.get_running_loop()
 
             def on_container_created(container_id):
                 # Once created, recheck the durable claim before Docker can start this container.
                 asyncio.run_coroutine_threadsafe(self._bind_container(job_id, name, container_id), loop).result()
 
-            callbacks = {"on_container_created": on_container_created} if identity is not None else {}
+            def check_stopped():
+                asyncio.run_coroutine_threadsafe(self._check_attempt_running(job_id, name), loop).result()
+
+            callbacks = {"on_container_created": on_container_created,
+                         "check_stopped": check_stopped} if identity is not None else {}
             if binary:
                 report = await self.worker.predict_binary(manifest, digest, workspace, name, row.inputs, **callbacks)
             else:
@@ -258,14 +291,12 @@ class InferenceExecution:
                     on_inference_started=on_inference_started, **callbacks,
                 )
             inference_verified = True
+            sha256 = await self.worker.output_sha256(name) if identity is not None else None
             job = await jobs.lock_job(db, job_id, refresh=True)
             if job is None or job.status != "RUNNING" or job.worker_id != self.worker_id or job.container_name != name:
                 raise RuntimeFailure("OWNERSHIP_LOST", "推理任务所有权已失效")
             if identity is not None:
-                await self._checkpoint_output(db, job)
-                job = await jobs.lock_job(db, job_id, refresh=True)
-                if job is None or job.status != "RUNNING" or job.worker_id != self.worker_id or job.container_name != name:
-                    raise RuntimeFailure("OWNERSHIP_LOST", "推理任务所有权已失效")
+                await self._checkpoint_output(db, job, sha256)
             await self.worker.cleanup_container(name)
             container_cleanup_confirmed = True
             await self._publish(db, job, row, name, report)
@@ -273,6 +304,12 @@ class InferenceExecution:
             cancelled = isinstance(error, asyncio.CancelledError)
             await db.rollback()
             job = await jobs.lock_job(db, job_id, refresh=True)
+            if (job is not None and job.worker_id == self.worker_id and job.container_name == name
+                    and job.status == "STOPPING"):
+                await self._finish_stop(db, job)
+                if cancelled:
+                    raise asyncio.CancelledError
+                return True
             # A lost COMMIT acknowledgement may follow this worker's durable success.
             if (job is not None and job.worker_id == self.worker_id and job.container_name == name
                     and job.status == "SUCCEEDED"):
@@ -297,6 +334,7 @@ class InferenceExecution:
             if cancelled:
                 error = RuntimeFailure("WORKER_INTERRUPTED", "Worker 已停止，任务可重新提交")
             try:
+                await self.worker.remove_output_staging(name, job.result_id, job.binary_result_id)
                 if container_cleanup_confirmed:
                     await self.worker.remove_workspace(name)
                 else:
@@ -318,8 +356,7 @@ class InferenceExecution:
             identity.update(user_id=row.user_id, result_identity=row.identity_sha256)
         return identity
 
-    async def _checkpoint_output(self, db, job):
-        sha256 = await self.worker.output_sha256(job.container_name)
+    async def _checkpoint_output(self, db, job, sha256):
         job.runtime_identity = {**job.runtime_identity, "validated_output_sha256": sha256}
         await db.commit()
 
@@ -330,6 +367,14 @@ class InferenceExecution:
                 raise RuntimeFailure("OWNERSHIP_LOST", "推理任务所有权已失效")
             job.runtime_identity = {**job.runtime_identity, "container_id": container_id}
             await db.commit()
+
+    async def _check_attempt_running(self, job_id, name):
+        async with self.sessions() as db:
+            status = await jobs.get_attempt_status(db, job_id, worker_id=self.worker_id, container_name=name)
+        if status == "STOPPING":
+            raise RuntimeFailure("STOP_REQUESTED", "已收到推理停止请求")
+        if status != "RUNNING":
+            raise RuntimeFailure("OWNERSHIP_LOST", "推理任务所有权已失效")
 
     @staticmethod
     async def _result(db, job, version, manifest):
@@ -352,31 +397,39 @@ class InferenceExecution:
         return row
 
     async def _publish(self, db, job, row, name, report):
+        job_id, expected, owner_id = job.id, self._attempt_claim(job), row.user_id
+        result_id, binary_result_id = job.result_id, job.binary_result_id
+        binary = binary_result_id is not None
+        options = {}
+        if job.classification_repair is not None:
+            options = {"keep_classes": row.classes_path, "keep_valid_mask": row.valid_mask_path,
+                       "known_areas": row.class_area_m2}
+        already_published_binary = binary and row.succeeded_at is not None
         workspace = self.worker.work_root / name
-        binary = job.binary_result_id is not None
+        # Raster IO and area calculation can take time. Only the final rename and
+        # outcome transaction need the account and job row locks.
+        await db.rollback()
         artifact = None
         if binary:
-            # The known history owns its published raster. Repair is a separate operation.
-            if row.succeeded_at is None:
-                artifact = await self.worker.publish_binary(workspace, row.id, report)
+            if not already_published_binary:
+                artifact = await self.worker.publish_binary(workspace, binary_result_id, report)
         else:
-            options = {}
-            if job.classification_repair is not None:
-                options = {"keep_classes": row.classes_path, "keep_valid_mask": row.valid_mask_path,
-                           "known_areas": row.class_area_m2}
-            stored, metadata, areas, detail = await self.worker.publish_classification(workspace, row.id, **options)
+            stored, metadata, areas, detail = await self.worker.publish_classification(workspace, result_id, **options)
 
-        job = await self._lock_for_outcome(db, job)
+        job = await self._lock_for_claim(db, owner_id, job_id, expected)
         if job is None:
+            await db.rollback()
+            await self.worker.remove_output_staging(name, result_id, binary_result_id)
             raise RuntimeFailure("OWNERSHIP_LOST", "推理任务所有权已失效")
-        # The transaction may have been restarted to take the account lock.
         if binary:
             if artifact is not None:
-                row = await binary_tasks.get_inference_result(db, job.binary_result_id)
+                row = await binary_tasks.get_inference_result(db, binary_result_id)
+                await self.worker.promote_binary(name, binary_result_id)
                 binary_tasks.save_inference_artifact(row, artifact)
                 row.succeeded_at = datetime.now(timezone.utc)
         else:
-            row = await classification_results.get_inference_result(db, job.result_id)
+            row = await classification_results.get_inference_result(db, result_id)
+            stored = await self.worker.promote_classification(name, stored, result_id)
             classification_results.save_inference_output(row, stored, metadata, report, areas, detail)
             await classification_results.publish_repaired_references(db, job, row)
             completed_at = datetime.now(timezone.utc)
@@ -389,30 +442,29 @@ class InferenceExecution:
         await db.commit()
         await self._finish_publication(db, job)
 
+    @staticmethod
+    def _attempt_claim(job):
+        return (job.status, job.worker_id, job.container_name, job.version_id, job.result_id, job.binary_result_id)
+
     async def _lock_for_outcome(self, db, job):
         if job.binary_result_id is not None:
-            # Legacy work can gain its first tracked attempt while the worker is finishing.
             result = await binary_tasks.get_inference_result(db, job.binary_result_id)
-            assert result is not None
-            owner_id = result.user_id
         else:
-            active = (await db.execute(pending_attempts(inference_job_id=job.id).limit(1))).first()
-            if active is None:
-                return job
-            owner_id = active[1].user_id
+            result = await classification_results.get_inference_result(db, job.result_id)
+        assert result is not None
+        owner_id = result.user_id
         job_id = job.id
-        def claim(current):
-            return (current.status, current.worker_id, current.container_name, current.version_id,
-                    current.result_id, current.binary_result_id)
-
-        expected = claim(job)
+        expected = self._attempt_claim(job)
         # Keep the per-job advisory lock while releasing this read transaction.
         # Acceptance locks account before job. Take the same order for terminal publication.
         await db.rollback()
+        return await self._lock_for_claim(db, owner_id, job_id, expected)
+
+    async def _lock_for_claim(self, db, owner_id, job_id, expected):
         if not await lock_recipient(db, owner_id):
             return None
         current = await jobs.lock_job(db, job_id, refresh=True)
-        return current if current is not None and claim(current) == expected else None
+        return current if current is not None and self._attempt_claim(current) == expected else None
 
     async def _finish_publication(self, db, job):
         if await self._remove_workspace(db, job):

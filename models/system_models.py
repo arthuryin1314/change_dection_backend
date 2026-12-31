@@ -98,6 +98,7 @@ class ModelValidationOperation(Base):
     initiator_id: Mapped[int | None] = mapped_column(ForeignKey("user_info.id", ondelete="SET NULL"), index=True)
     attempt_id: Mapped[int | None] = mapped_column(ForeignKey("model_build_attempts.id", ondelete="CASCADE"), unique=True)
     model_name: Mapped[str] = mapped_column(String(255))
+    accepted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.clock_timestamp())
 
 
 class ModelUploadSubmission(Base):

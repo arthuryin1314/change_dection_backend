@@ -109,6 +109,7 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
             cursor.execute(Path("migrations/026_inference_recovery.sql").read_text(encoding="utf-8"))
             cursor.execute(Path("migrations/028_inference_progress_updated_at.sql").read_text(encoding="utf-8"))
             cursor.execute(Path("migrations/039_binary_change_requests.sql").read_text(encoding="utf-8"))
+            cursor.execute(Path("migrations/046_running_task_stops.sql").read_text(encoding="utf-8"))
     async_engine = create_async_engine(os.environ["DATABASE_URL"], poolclass=NullPool,
                                      connect_args={"server_settings": {"search_path": schema + ",public"}})
     sessions = async_sessionmaker(async_engine, expire_on_commit=False)
@@ -215,7 +216,7 @@ class Containers:
         return ["GPU-fixture-0", "GPU-fixture-1"]
 
     def validate(self, manifest, image_digest, workspace, name, *, source_path, cleanup_on_exit,
-                 on_inference_started=None):
+                 on_inference_started=None, check_stopped=None):
         from model_worker.runtime import RuntimeFailure
         assert not cleanup_on_exit
         self.used_devices.append(list(self.assigned_devices))

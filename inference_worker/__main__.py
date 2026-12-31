@@ -19,9 +19,9 @@ async def serve(args):
     # Standalone workers do not import the Web application's model registry.
     from models import users as user_metadata  # noqa: F401
     from models import images as image_metadata  # noqa: F401
-    from inference_worker.heartbeat import worker_heartbeat
     from inference_worker.worker import InferenceWorker
     from model_worker.config import WorkerConfig
+    from model_worker.heartbeat import worker_heartbeat
     from model_worker.runtime import DockerRuntime
     from services.identification.storage import classification_result_root
     from services.model.storage import get_model_asset_store
@@ -30,10 +30,10 @@ async def serve(args):
                              DockerRuntime(WorkerConfig.read(args.config)), args.work_dir,
                              classification_result_root())
     try:
-        async with worker_heartbeat(AsyncSessionLocal, worker.worker_id):
-            if args.recover_only:
-                await worker.recover()
-                return
+        if args.recover_only:
+            await worker.recover()
+            return
+        async with worker_heartbeat(AsyncSessionLocal, worker.worker_id, runtime=worker.runtime):
             while True:
                 try:
                     processed = await worker.run_once()

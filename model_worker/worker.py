@@ -28,7 +28,7 @@ class BuildWorker:
                 raise RuntimeFailure("CLEANUP_PENDING", str(error)) from error
             if claimed is None:
                 return False
-            version, attempt, pinned = claimed
+            version, attempt, pinned, accepted_at = claimed
             attempt_id = attempt.id
             name = attempt.container_name
             workspace = self.work_root / name
@@ -57,7 +57,7 @@ class BuildWorker:
                     gpu_count = manifest.resources.gpu_count
                     while True:
                         candidates = await run_blocking(self.runtime.gpu_candidates, manifest, digest) if gpu_count else []
-                        async with self.gpu_pool.acquire(candidates, gpu_count) as devices:
+                        async with self.gpu_pool.acquire(candidates, gpu_count, request=("validation", accepted_at)) as devices:
                             if devices is not None:
                                 self.runtime.assigned_devices = devices
                                 try:

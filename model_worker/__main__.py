@@ -2,12 +2,14 @@
 from argparse import ArgumentParser
 import asyncio
 from pathlib import Path
+from uuid import uuid4
 
 from dotenv import load_dotenv
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from crud.inference.locks import release_advisory_lock, try_advisory_lock
 from model_worker.config import WorkerConfig
+from model_worker.heartbeat import worker_heartbeat
 from model_worker.runtime import DockerRuntime
 from model_worker.worker import BuildWorker
 from model_worker.gpu_queue import GpuPool
@@ -29,17 +31,20 @@ async def serve(args):
             if not acquired:
                 raise RuntimeError("已有构建 Worker 持有锁")
             try:
+                sessions = async_sessionmaker(async_engine, expire_on_commit=False)
                 worker = BuildWorker(async_sessionmaker(connection, expire_on_commit=False),
                                      get_model_asset_store(),
                                      DockerRuntime(WorkerConfig.read(args.config), rebuild=args.rebuild), args.work_dir,
-                                     gpu_pool=GpuPool(async_sessionmaker(async_engine, expire_on_commit=False)))
+                                     gpu_pool=GpuPool(sessions))
                 await worker.recover()
-                while not args.recover_only:
-                    processed = await worker.run_once()
-                    if args.once:
-                        break
-                    if not processed:
-                        await asyncio.sleep(2)
+                if not args.recover_only:
+                    async with worker_heartbeat(sessions, uuid4().hex, runtime=worker.runtime, kind="validation"):
+                        while True:
+                            processed = await worker.run_once()
+                            if args.once:
+                                break
+                            if not processed:
+                                await asyncio.sleep(2)
             finally:
                 await release_advisory_lock(connection, BUILD_WORKER_LOCK)
                 await connection.commit()

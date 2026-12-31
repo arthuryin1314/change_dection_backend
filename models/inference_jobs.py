@@ -12,7 +12,7 @@ class InferenceJob(Base):
     __tablename__ = "inference_jobs"
     __table_args__ = (
         CheckConstraint(
-            "status IN ('QUEUED', 'RUNNING', 'SUCCEEDED', 'FAILED', 'TIMEOUT', 'CANCELLED')",
+            "status IN ('QUEUED', 'RUNNING', 'SUCCEEDED', 'FAILED', 'TIMEOUT', 'CANCELLED', 'STOPPING', 'STOPPED')",
             name="ck_inference_jobs_status",
         ),
         CheckConstraint(
@@ -24,7 +24,7 @@ class InferenceJob(Base):
             name="ck_inference_jobs_single_target",
         ),
         CheckConstraint(
-            "(version_id IS NOT NULL OR (status IN ('FAILED', 'TIMEOUT', 'CANCELLED') AND finished_at IS NOT NULL)) "
+            "(version_id IS NOT NULL OR (status IN ('FAILED', 'TIMEOUT', 'CANCELLED', 'STOPPED') AND finished_at IS NOT NULL)) "
             "AND (status <> 'CANCELLED' OR (version_id IS NULL AND finished_at IS NOT NULL AND started_at IS NULL))",
             name="ck_inference_jobs_pinned_version",
         ),
@@ -46,7 +46,7 @@ class InferenceJob(Base):
     runtime_identity: Mapped[dict | None] = mapped_column(JSON().with_variant(JSONB, "postgresql"))
     failure: Mapped[dict | None] = mapped_column(JSON)
     classification_repair: Mapped[dict | None] = mapped_column(JSON)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.clock_timestamp())
     progress_updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.clock_timestamp(),
     )
@@ -67,15 +67,31 @@ class InferenceJob(Base):
 
     @property
     def can_remove(self) -> bool:
-        return self.can_retry or self.status == "CANCELLED"
+        return self.can_retry or self.status in ("CANCELLED", "STOPPED")
 
     @property
     def can_cancel_queued(self) -> bool:
         return self.status == "QUEUED" and self.started_at is None
 
+    @property
+    def can_request_stop(self) -> bool:
+        return self.status == "RUNNING" or (self.status == "QUEUED" and self.started_at is not None)
+
     def cancel_queued(self, finished_at: datetime) -> None:
         assert self.can_cancel_queued
         self.status = "CANCELLED"
+        self.finished_at = finished_at
+        self.version_id = None
+
+    def request_stop(self, requested_at: datetime) -> None:
+        assert self.can_request_stop
+        self.status = "STOPPING"
+        self.progress_updated_at = requested_at
+
+    def record_stopped(self, finished_at: datetime) -> None:
+        assert self.status == "STOPPING"
+        self.status = "STOPPED"
+        self.execution_stage = None
         self.finished_at = finished_at
         self.version_id = None
 

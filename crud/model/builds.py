@@ -1,9 +1,10 @@
 from collections.abc import Sequence
+from datetime import datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models.system_models import ModelBuildAttempt, SystemModelVersion
+from models.system_models import ModelBuildAttempt, ModelValidationOperation, SystemModelVersion
 
 
 async def list_build_attempts(db: AsyncSession, version_id: int) -> Sequence[ModelBuildAttempt]:
@@ -31,9 +32,26 @@ async def has_unfinished_attempt(db: AsyncSession, version_id: int | None = None
 
 
 async def lock_next_queued_version(db: AsyncSession) -> SystemModelVersion | None:
-    return await db.scalar(select(SystemModelVersion).where(
-        SystemModelVersion.status == "UPLOADING", SystemModelVersion.package_sha256.is_not(None),
-    ).order_by(SystemModelVersion.id).with_for_update(skip_locked=True).limit(1))
+    version, operation = SystemModelVersion, ModelValidationOperation
+    head = (select(version.id).outerjoin(operation, and_(operation.version_id == version.id, operation.attempt_id.is_(None)))
+            .where(version.status == "UPLOADING", version.package_sha256.is_not(None))
+            .order_by(func.coalesce(operation.accepted_at, version.created_at), version.id).limit(1).scalar_subquery())
+    return await db.scalar(select(version).where(version.id == head, version.status == "UPLOADING")
+                           .with_for_update(skip_locked=True))
+
+
+async def list_earlier_gpu_versions(db: AsyncSession, accepted_at: datetime) -> Sequence[SystemModelVersion]:
+    version, attempt, operation = SystemModelVersion, ModelBuildAttempt, ModelValidationOperation
+    query = (select(version)
+             .outerjoin(attempt, and_(attempt.version_id == version.id, attempt.finished_at.is_(None)))
+             .outerjoin(operation, and_(operation.version_id == version.id,
+                                       operation.attempt_id.is_not_distinct_from(attempt.id)))
+             .where(func.coalesce(operation.accepted_at, version.created_at) < accepted_at,
+                    version.resource_requirements["gpu_count"].as_integer() > 0,
+                    or_(and_(version.status == "UPLOADING", version.package_sha256.is_not(None)),
+                        and_(version.status.in_(("BUILDING", "VALIDATING")), attempt.id.is_not(None),
+                             attempt.result["gpu_devices"].is_(None)))))
+    return (await db.scalars(query)).all()
 
 
 def add_build_attempt(db: AsyncSession, attempt: ModelBuildAttempt) -> None:

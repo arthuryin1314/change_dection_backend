@@ -109,6 +109,22 @@ class InferenceWorker:
     async def remove_inspected_container(self, container_id, *, force=False):
         await run_blocking(self.runtime.remove_inference, container_id, force=force)
 
+    async def stop_attempt(self, job, version):
+        if job.container_name is None:
+            return
+        if getattr(self.runtime, "inspect_inference", None) is None:
+            await self.cleanup_container(job.container_name)
+        else:
+            state = await self.inspect_attempt(job, version)
+            if state is not None:
+                await self.remove_inspected_container(state["container_id"], force=True)
+                if await self.inspect_attempt(job, version) is not None:
+                    raise RuntimeFailure("CLEANUP_FAILED", "原推理容器仍存在，正在核对资源释放")
+            elif job.runtime_identity is None:
+                raise RuntimeFailure("OWNERSHIP_LOST", "原推理缺少可核验的容器服务标识")
+        await self.remove_output_staging(job.container_name, job.result_id, job.binary_result_id, stopped=True)
+        await self.remove_workspace(job.container_name)
+
     def assign_devices(self, devices):
         self.runtime.assigned_devices = devices
 
@@ -151,8 +167,15 @@ class InferenceWorker:
                 return reuse_binary_artifact(source, target, report=report)
             except BinaryArtifactError as error:
                 raise RuntimeFailure("OWNERSHIP_LOST", "已有二值成果无法与原推理输出对应") from error
-        return persist_binary_artifact(source, self.binary_storage_root, result_id, report=report,
-                                       attempt_name=workspace.name)
+        stage = self._output_staging(target.parent, workspace.name)
+        return persist_binary_artifact(source, stage.parent, stage.name, report=report)
+
+    async def promote_binary(self, name, result_id):
+        target = binary_artifact_path(self.binary_storage_root, result_id)
+        stage = self._output_staging(target.parent, name)
+        staged = binary_artifact_path(stage.parent, stage.name)
+        if staged.is_file():
+            await run_blocking(self._promote_output, staged.parent, target.parent, name, allow_empty=True)
 
     @classmethod
     def _stage_binary_inputs(cls, workspace, snapshots):
@@ -211,14 +234,72 @@ class InferenceWorker:
                                     or keep_valid_mask is None and not np.array_equal(mask.read(1, window=window), pixels != 255)):
                                 raise RuntimeFailure("OWNERSHIP_LOST", "已落盘分类成果与原推理产物不一致")
                 return stored, metadata
-            with AtomicClassificationWriter(self.storage_root, result_id, grid,
+            stage = self._output_staging(directory, workspace.name)
+            for abandoned in (stage, self._classification_staging_temp(stage)):
+                if abandoned.exists():
+                    shutil.rmtree(abandoned)
+            with AtomicClassificationWriter(stage.parent, stage.name, grid,
                                             keep_classes=keep_classes, keep_valid_mask=keep_valid_mask,
-                                            attempt_name=workspace.name) as writer:
+                                            attempt_name="prepare") as writer:
                 for _, window in source.block_windows(1):
                     data = source.read(1, window=window)
                     writer.write(window, np.where(data == 255, 0, data), (data != 255).astype(np.uint8))
                 stored = writer.finalize()
         return stored, metadata
+
+    async def promote_classification(self, name, stored, result_id):
+        destination = self.storage_root / result_id
+        if stored.directory == destination:
+            return stored
+        await run_blocking(self._promote_output, stored.directory, destination, name)
+        return StoredClassification(
+            destination,
+            destination / stored.classes_path.name if stored.classes_path.parent == stored.directory else stored.classes_path,
+            destination / stored.valid_mask_path.name if stored.valid_mask_path.parent == stored.directory else stored.valid_mask_path,
+        )
+
+    def _output_staging(self, directory, name):
+        return directory.parent / f".{name}.{self.worker_id[:8]}.stage"
+
+    @staticmethod
+    def _classification_staging_temp(stage):
+        return stage.parent / f".{stage.name}.prepare.tmp"
+
+    @staticmethod
+    def _promote_output(staged, destination, name, *, allow_empty=False):
+        if destination.is_symlink():
+            raise RuntimeFailure("OWNERSHIP_LOST", "成果目录指向了其他位置")
+        if destination.exists():
+            if not allow_empty or any(destination.iterdir()):
+                raise RuntimeFailure("OWNERSHIP_LOST", "已出现其他成果，等待核对原产物")
+            destination.rmdir()
+        # Mark the directory before its atomic rename so recovery can identify
+        # this attempt's files even after a crash before the database commit.
+        (staged / f".pending-{name}").touch(exist_ok=False)
+        staged.rename(destination)
+
+    async def remove_output_staging(self, name, result_id, binary_result_id, *, stopped=False, published=False):
+        self._workspace(name)
+        target = (binary_artifact_path(self.binary_storage_root, binary_result_id).parent
+                  if binary_result_id is not None else self.storage_root / result_id)
+        if stopped or published:
+            stages = list(target.parent.glob(f".{name}.*.stage"))
+            if binary_result_id is None:
+                stages.extend(target.parent.glob(f"..{name}.*.stage.prepare.tmp"))
+            for stage in stages:
+                await run_blocking(shutil.rmtree, stage)
+            marker = target / f".pending-{name}"
+            if not target.is_symlink() and marker.is_file() and not marker.is_symlink():
+                if stopped:
+                    await run_blocking(shutil.rmtree, target)
+                else:
+                    marker.unlink()
+        else:
+            stage = self._output_staging(target, name)
+            stages = (stage, self._classification_staging_temp(stage)) if binary_result_id is None else (stage,)
+            for temporary in stages:
+                if temporary.exists():
+                    await run_blocking(shutil.rmtree, temporary)
 
     async def cleanup_container(self, name):
         await run_blocking(self.runtime.cleanup, name)

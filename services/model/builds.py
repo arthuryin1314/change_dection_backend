@@ -42,7 +42,7 @@ async def recover_builds(db: AsyncSession, cleanup: Callable[[str], None]) -> No
             await db.commit()
 
 
-async def claim_build(db: AsyncSession) -> tuple[SystemModelVersion, ModelBuildAttempt, str | None] | None:
+async def claim_build(db: AsyncSession) -> tuple[SystemModelVersion, ModelBuildAttempt, str | None, datetime] | None:
     if await builds.has_unfinished_attempt(db):
         raise BuildCleanupPending("先恢复未完成尝试的容器及目录，再继续消费队列")
     version = await builds.lock_next_queued_version(db)
@@ -56,8 +56,9 @@ async def claim_build(db: AsyncSession) -> tuple[SystemModelVersion, ModelBuildA
     if accepted is not None:
         await db.flush()
         accepted.attempt_id = attempt.id
+    accepted_at = accepted.accepted_at if accepted is not None else version.created_at
     await db.commit()
-    return version, attempt, await builds.get_pinned_image_digest(db, version.id)
+    return version, attempt, await builds.get_pinned_image_digest(db, version.id), accepted_at
 
 
 async def begin_validation(
