@@ -6,12 +6,13 @@ from contextlib import asynccontextmanager
 from contextvars import copy_context
 from dataclasses import dataclass
 from functools import partial
-from typing import ParamSpec, TypeVar
+from typing import Literal, ParamSpec, TypeVar
 from uuid import UUID
 
 from schemas.resource.heavy_tasks import HeavyTaskStatus, Resource
 
-LIMITS: dict[Resource, int] = {"upload": 2, "disk": 1, "cpu": 1, "map": 1}
+SlotResource = Resource | Literal["raster"]
+LIMITS: dict[SlotResource, int] = {"upload": 2, "disk": 1, "cpu": 1, "map": 1, "raster": 4}
 _P = ParamSpec("_P")
 _T = TypeVar("_T")
 
@@ -54,7 +55,7 @@ class HeavyTasks:
     """Process-local resource limits shared by the single Web event loop."""
 
     def __init__(self) -> None:
-        self._resources: dict[Resource, _ResourceSlots] = {}
+        self._resources: dict[SlotResource, _ResourceSlots] = {}
         self._requests: dict[tuple[int, UUID], Counter[HeavyTaskStatus]] = {}
         self._slot = HeavyTaskSlot(ThreadPoolExecutor(max_workers=sum(LIMITS.values()), thread_name_prefix="heavy-task"))
 
@@ -68,21 +69,22 @@ class HeavyTasks:
         return None
 
     @asynccontextmanager
-    async def slot(self, resource: Resource, user_id: int, task_id: UUID | None = None) -> AsyncIterator[HeavyTaskSlot]:
+    async def slot(self, resource: SlotResource, user_id: int, task_id: UUID | None = None) -> AsyncIterator[HeavyTaskSlot]:
         slots = self._resources.get(resource)
         if slots is None:
             slots = self._resources[resource] = _ResourceSlots(asyncio.Semaphore(LIMITS[resource]))
         slots.reservations += 1
         key = (user_id, task_id) if task_id is not None else None
         statuses = self._requests.setdefault(key, Counter()) if key is not None else Counter()
-        status = HeavyTaskStatus("waiting", resource)
+        reason: Resource = "cpu" if resource == "raster" else resource
+        status = HeavyTaskStatus("waiting", reason)
         statuses[status] += 1
         try:
             async with slots.available:
                 statuses[status] -= 1
                 if not statuses[status]:
                     del statuses[status]
-                status = HeavyTaskStatus("running", resource)
+                status = HeavyTaskStatus("running", reason)
                 statuses[status] += 1
                 yield self._slot
         finally:

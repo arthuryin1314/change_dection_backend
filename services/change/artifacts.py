@@ -6,7 +6,7 @@ PNG is only a display derivative and must never be used for statistics.
 
 import json
 import shutil
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from contextlib import ExitStack, contextmanager
 from hashlib import sha256
 from pathlib import Path
@@ -15,7 +15,6 @@ from uuid import uuid4
 import numpy as np
 import rasterio
 from PIL import Image
-from rasterio.io import DatasetReader
 from rasterio.windows import Window
 
 from schemas.model.classification import (
@@ -26,19 +25,22 @@ from services.change.errors import ChangeResultError
 from schemas.change.status import SUCCEEDED
 from services.change.storage import artifact_root, resolve_artifact_file
 from utils.gis.classification_render import CLASS_COLORS
-from utils.gis.classification_result_lock import classification_raster_read_lock
 from utils.gis.classification_storage import RasterGrid, dataset_matches_grid
-from utils.gis.gdal_cache import bounded_gdal_cache
-from services.change.transition_matrix import (
+from services.change.transition_raster import (
     CLASS_COUNT,
-    _read_aligned_pair,
+    NODATA_VALUE as NODATA_VALUE,
+    TransitionRaster,
+    encode_transition,
+    map_transition_codes,
+    open_classification_sources,
 )
 
 
 ARTIFACT_VERSION = "change-artifacts-v1"
 VERIFICATION_VERSION = 1
-NODATA_VALUE = 255
 MAX_VISUAL_EDGE = 1600
+TRANSITION_TILE_EDGE = 256
+TRANSITION_WINDOW_WIDTH = TRANSITION_TILE_EDGE * 4
 ARTIFACT_FILES = {
     "transition_geotiff": ("transition.tif", "image/tiff"),
     "visualization_png": ("visualization.png", "image/png"),
@@ -82,6 +84,11 @@ _TRANSITION_COLORS = {
         34: (50, 150, 150),
     }.items()
 }
+
+
+_TRANSITION_RGBA = np.zeros((NODATA_VALUE + 1, 4), dtype=np.uint8)
+for _code, _color in _TRANSITION_COLORS.items():
+    _TRANSITION_RGBA[_code] = (*_color, 255)
 
 
 class ChangeArtifactVerificationError(RuntimeError):
@@ -207,80 +214,11 @@ def _hex(color: tuple[int, int, int]) -> str:
 
 
 def _windows(result):
-    for row_off in range(0, result.grid.height, 256):
-        height = min(256, result.grid.height - row_off)
-        for col_off in range(0, result.grid.width, 256):
-            width = min(256, result.grid.width - col_off)
+    for row_off in range(0, result.grid.height, TRANSITION_TILE_EDGE):
+        height = min(TRANSITION_TILE_EDGE, result.grid.height - row_off)
+        for col_off in range(0, result.grid.width, TRANSITION_WINDOW_WIDTH):
+            width = min(TRANSITION_WINDOW_WIDTH, result.grid.width - col_off)
             yield row_off, col_off, height, width
-
-
-def _transition_data(before_classes, before_valid, after_classes, after_valid):
-    if np.any((before_valid != 0) & (before_valid != 1)) or np.any(
-        (after_valid != 0) & (after_valid != 1)
-    ):
-        raise ValueError("有效掩膜必须只包含 0/1")
-    valid = (before_valid == 1) & (after_valid == 1)
-    if np.any(before_classes[valid] > 5) or np.any(after_classes[valid] > 5):
-        raise ValueError("类别编号必须在 0-5 之间")
-    changed = valid & (before_classes != after_classes)
-    result = np.full(before_classes.shape, NODATA_VALUE, dtype=np.uint8)
-    result[changed] = (
-        before_classes[changed].astype(np.uint16) * CLASS_COUNT
-        + after_classes[changed].astype(np.uint16)
-    ).astype(np.uint8)
-    return result
-
-
-def _read_transition_window(
-    before_classes,
-    before_valid,
-    after_classes,
-    after_valid,
-    result,
-    row_off: int,
-    col_off: int,
-    height: int,
-    width: int,
-):
-    if result.before_window is not None:
-        before_col, before_row, _, _ = result.before_window
-        after_col, after_row, _, _ = result.after_window
-        before_window = Window(
-            before_col + col_off,
-            before_row + row_off,
-            width,
-            height,
-        )
-        after_window = Window(
-            after_col + col_off,
-            after_row + row_off,
-            width,
-            height,
-        )
-        before_classes_data = before_classes.read(1, window=before_window)
-        before_valid_data = before_valid.read(1, window=before_window)
-        after_classes_data = after_classes.read(1, window=after_window)
-        after_valid_data = after_valid.read(1, window=after_window)
-    else:
-        target_window = Window(col_off, row_off, width, height)
-        before_classes_data, before_valid_data = _read_aligned_pair(
-            before_classes,
-            before_valid,
-            result.grid,
-            target_window,
-        )
-        after_classes_data, after_valid_data = _read_aligned_pair(
-            after_classes,
-            after_valid,
-            result.grid,
-            target_window,
-        )
-    return _transition_data(
-        before_classes_data,
-        before_valid_data,
-        after_classes_data,
-        after_valid_data,
-    )
 
 
 def _legend(actual_codes: list[int]) -> dict:
@@ -321,29 +259,13 @@ def render_artifact_visualization(transition_path: Path) -> Image.Image:
             out_shape=(height, width),
             resampling=rasterio.enums.Resampling.nearest,
         )
-    rgba = np.zeros((height, width, 4), dtype=np.uint8)
-    for code, color in _TRANSITION_COLORS.items():
-        mask = values == code
-        if np.any(mask):
-            rgba[mask, :3] = color
-            rgba[mask, 3] = 255
+    rgba = _TRANSITION_RGBA[values]
     return Image.fromarray(rgba, mode="RGBA")
 
 
 def artifact_preview_size(width: int, height: int) -> tuple[int, int]:
     scale = min(1.0, MAX_VISUAL_EDGE / max(width, height))
     return max(1, round(width * scale)), max(1, round(height * scale))
-
-
-@contextmanager
-def open_classification_sources(
-    paths: tuple[str | Path, ...],
-) -> Iterator[tuple[DatasetReader, DatasetReader, DatasetReader, DatasetReader]]:
-    with classification_raster_read_lock(*paths, timeout_seconds=2), bounded_gdal_cache(), ExitStack() as stack:
-        before_classes, before_valid, after_classes, after_valid = (
-            stack.enter_context(rasterio.open(path)) for path in paths
-        )
-        yield before_classes, before_valid, after_classes, after_valid
 
 
 def write_change_artifacts(
@@ -407,19 +329,22 @@ def write_transition_raster(path: Path, result, sources, checkpoint: Callable[[]
         "nodata": NODATA_VALUE,
         "compress": "deflate",
         "tiled": True,
-        "blockxsize": 256,
-        "blockysize": 256,
+        "blockxsize": TRANSITION_TILE_EDGE,
+        "blockysize": TRANSITION_TILE_EDGE,
+        "num_threads": 2,
         "BIGTIFF": "IF_SAFER",
     }
+    source = TransitionRaster(sources, result.grid, result.before_window, result.after_window)
     expected_pixels = sha256()
     counts = np.zeros(256, dtype=np.int64)
     with rasterio.open(path, "w", **profile) as output:
         for row_off, col_off, height, width in _windows(result):
             if checkpoint is not None:
                 checkpoint()
-            transition = _read_transition_window(*sources, result, row_off, col_off, height, width)
-            output.write(transition, 1, window=Window(col_off, row_off, width, height))
-            expected_pixels.update(transition)
+            window = Window(col_off, row_off, width, height)
+            transition = map_transition_codes(encode_transition(*source.read(window)))
+            output.write(transition, 1, window=window)
+            expected_pixels.update(transition.tobytes())
             counts += np.bincount(transition.ravel(), minlength=len(counts))
 
     _verify_transition_counts(counts, result)
@@ -444,15 +369,17 @@ def transition_raster_matches(path: Path, result, sources, checkpoint: Callable[
             raster = opened.enter_context(open_transition_raster(path, result.grid))
         except (ValueError, rasterio.errors.RasterioIOError):
             return False
+        source = TransitionRaster(sources, result.grid, result.before_window, result.after_window)
         counts = np.zeros(256, dtype=np.int64)
         for row_off, col_off, height, width in _windows(result):
             if checkpoint is not None:
                 checkpoint()
             try:
-                saved = raster.read(1, window=Window(col_off, row_off, width, height))
+                window = Window(col_off, row_off, width, height)
+                saved = raster.read(1, window=window)
             except rasterio.errors.RasterioIOError:
                 return False
-            expected = _read_transition_window(*sources, result, row_off, col_off, height, width)
+            expected = map_transition_codes(encode_transition(*source.read(window)))
             if not np.array_equal(saved, expected):
                 return False
             counts += np.bincount(saved.ravel(), minlength=len(counts))

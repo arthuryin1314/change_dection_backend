@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from functools import lru_cache
 from math import ceil, floor, hypot, isfinite
 from pathlib import Path
 
@@ -17,36 +16,35 @@ from schemas.change.errors import (
     GRID_MISMATCH,
     IDENTIFICATION_RESULT_BUSY,
     NO_COMMON_VALID_AREA,
-    RESULT_CONTRACT_BROKEN,
     SPATIAL_METADATA_UNAVAILABLE,
 )
 from schemas.model.classification import CLASSIFICATION_SCHEME_VERSION
-from utils.gis.classification_result_lock import classification_raster_read_lock
+from services.change.transition_raster import (
+    ALIGNMENT_MESSAGE,
+    CLASS_COUNT as CLASS_COUNT,
+    NO_COMMON_PIXEL,
+    NODATA_VALUE,
+    TRANSITION_COUNT,
+    TransitionMatrixError as TransitionMatrixError,
+    TransitionRaster,
+    encode_transition,
+    open_classification_sources,
+    require_raster_contract,
+    same_crs,
+)
 from utils.gis.classification_storage import RasterGrid
-from utils.gis.gdal_cache import bounded_gdal_cache
 from utils.gis.pixel_area import UnsupportedAreaGridError, pixel_area_axis_m2
 
 
-CLASS_COUNT = 6
 ALIGNMENT_TOLERANCE_PIXELS = 1e-6
 PIXEL_SIZE_RTOL = 1e-9
-WINDOW_SIZE = 256
+WINDOW_SIZE = 512
 EDGE_RULE = "target_pixel_center_full_cell"
-NODATA_VALUE = 255
 NO_SPATIAL_OVERLAP_MESSAGE = "两张影像覆盖的地区没有重叠。请选择覆盖同一地区的两张影像。"
 NO_VALID_OVERLAP_MESSAGE = "两期影像没有可共同用于统计的区域。请核对两期影像的地理范围，确认重叠区域内两期都有有效数据。"
 AREA_LOCATION_MESSAGE = "无法根据影像的坐标信息计算面积。请核对坐标系和分辨率，或换用坐标信息完整的影像。"
-ALIGNMENT_MESSAGE = "两张影像无法对齐。请核对坐标系和地理范围，或换用能对齐的影像。"
-CLASSIFICATION_LOCATION_MESSAGE = "的分类图缺少可用的定位信息，无法计算变化面积。请联系开发人员。"
 ROTATED_GRID_MESSAGE = "影像网格有旋转或倾斜，无法计算面积。请校正网格后重新上传，或换用无旋转、无倾斜的影像。"
 CLASSIFICATION_BUSY_MESSAGE = "这次对比暂时无法读取分类图，已保存的结果仍可查看。请稍后点“重试任务”。"
-
-
-class TransitionMatrixError(ValueError):
-    def __init__(self, error_code: str, message: str, *, public_message: str | None = None):
-        super().__init__(message)
-        self.error_code = error_code
-        self.public_message = public_message
 
 
 class InvalidTransitionAreaError(ValueError):
@@ -70,10 +68,6 @@ class TransitionMatrixResult:
     before_window: list[int] | None
     after_window: list[int] | None
     analysis: dict
-
-
-def _same_crs(before, after) -> bool:
-    return CRS.from_user_input(before) == CRS.from_user_input(after)
 
 
 def _close_pixel_size(before: float, after: float) -> bool:
@@ -145,7 +139,7 @@ def _canonical_grid_reference(before, after):
 
 
 def _direct_intersection(before, after):
-    if not _same_crs(before.crs, after.crs):
+    if not same_crs(before.crs, after.crs):
         raise TransitionMatrixError(GRID_MISMATCH, "两期栅格坐标系不一致")
     _require_supported_pair_transform(before.transform, after.transform)
     if not _close_pixel_size(before.transform.a, after.transform.a) or not _close_pixel_size(
@@ -203,7 +197,7 @@ def _direct_intersection(before, after):
 def _directly_compatible(before, after) -> bool:
     before_transform = before.transform
     after_transform = after.transform
-    if not _same_crs(before.crs, after.crs):
+    if not same_crs(before.crs, after.crs):
         return False
     if (
         before_transform.b != 0
@@ -279,7 +273,7 @@ def _select_reference(before, after):
 
 
 def _resolution_in_crs(dataset, target_crs) -> tuple[float, float]:
-    if _same_crs(dataset.crs, target_crs):
+    if same_crs(dataset.crs, target_crs):
         transform = dataset.transform
         return hypot(transform.a, transform.d), hypot(transform.b, transform.e)
     transform, _, _ = calculate_default_transform(
@@ -350,235 +344,27 @@ def _aligned_grid(before, after):
     }
 
 
-@lru_cache(maxsize=8)
-def _coordinate_transformer(source_wkt: str, target_wkt: str):
-    return Transformer.from_crs(source_wkt, target_wkt, always_xy=True)
-
-
-def _transform_coordinates(source_crs, target_crs, x, y):
-    try:
-        transformer = _coordinate_transformer(
-            CRS.from_user_input(source_crs).to_wkt(),
-            CRS.from_user_input(target_crs).to_wkt(),
-        )
-        return transformer.transform(x, y)
-    except ProjError as exc:
-        raise TransitionMatrixError(
-            SPATIAL_METADATA_UNAVAILABLE,
-            "分析网格无法转换到源栅格坐标系",
-            public_message=ALIGNMENT_MESSAGE,
-        ) from exc
-
-
-def _read_aligned_pair(classes, valid, grid: RasterGrid, window: Window):
-    height = int(window.height)
-    width = int(window.width)
-    columns = np.arange(window.col_off, window.col_off + width, dtype=np.float64) + 0.5
-    rows = np.arange(window.row_off, window.row_off + height, dtype=np.float64) + 0.5
-    target_columns, target_rows = np.meshgrid(columns, rows)
-    transform = grid.transform
-    target_x = (
-        transform.a * target_columns
-        + transform.b * target_rows
-        + transform.c
-    )
-    target_y = (
-        transform.d * target_columns
-        + transform.e * target_rows
-        + transform.f
-    )
-    if _same_crs(grid.crs, classes.crs):
-        source_x, source_y = target_x, target_y
-    elif target_x.size == 1:
-        source_x, source_y = _transform_coordinates(
-            grid.crs,
-            classes.crs,
-            float(target_x[0, 0]),
-            float(target_y[0, 0]),
-        )
-    else:
-        source_x, source_y = _transform_coordinates(
-            grid.crs,
-            classes.crs,
-            target_x.ravel(),
-            target_y.ravel(),
-        )
-    source_x = np.asarray(source_x).reshape(height, width)
-    source_y = np.asarray(source_y).reshape(height, width)
-    inverse = ~classes.transform
-    source_columns = inverse.a * source_x + inverse.b * source_y + inverse.c
-    source_rows = inverse.d * source_x + inverse.e * source_y + inverse.f
-    finite = np.isfinite(source_columns) & np.isfinite(source_rows)
-    source_column_indices = np.zeros((height, width), dtype=np.int64)
-    source_row_indices = np.zeros((height, width), dtype=np.int64)
-    source_column_indices[finite] = np.floor(source_columns[finite]).astype(np.int64)
-    source_row_indices[finite] = np.floor(source_rows[finite]).astype(np.int64)
-    inside = (
-        finite
-        & (source_column_indices >= 0)
-        & (source_column_indices < classes.width)
-        & (source_row_indices >= 0)
-        & (source_row_indices < classes.height)
-    )
-    aligned_classes = np.zeros((height, width), dtype=np.uint8)
-    aligned_valid = np.zeros((height, width), dtype=np.uint8)
-    if not np.any(inside):
-        return aligned_classes, aligned_valid
-
-    first_column = int(source_column_indices[inside].min())
-    last_column = int(source_column_indices[inside].max())
-    first_row = int(source_row_indices[inside].min())
-    last_row = int(source_row_indices[inside].max())
-    source_window = Window(
-        first_column,
-        first_row,
-        last_column - first_column + 1,
-        last_row - first_row + 1,
-    )
-    source_classes = classes.read(1, window=source_window)
-    source_valid = valid.read(1, window=source_window)
-    local_rows = source_row_indices[inside] - first_row
-    local_columns = source_column_indices[inside] - first_column
-    aligned_classes[inside] = source_classes[local_rows, local_columns]
-    aligned_valid[inside] = source_valid[local_rows, local_columns]
-    aligned_classes[aligned_valid == 0] = 0
-    return aligned_classes, aligned_valid
-
-
-def _require_raster_contract(classes, valid, label: str) -> None:
-    if classes.crs is None or valid.crs is None:
-        raise TransitionMatrixError(
-            SPATIAL_METADATA_UNAVAILABLE,
-            f"{label}类别栅格或有效掩膜缺少坐标系",
-            public_message=label + CLASSIFICATION_LOCATION_MESSAGE,
-        )
-    transform_values = (*classes.transform[:6], *valid.transform[:6])
-    if not all(isfinite(value) for value in transform_values):
-        raise TransitionMatrixError(
-            SPATIAL_METADATA_UNAVAILABLE,
-            f"{label}类别栅格或有效掩膜的空间变换不可用",
-            public_message=label + CLASSIFICATION_LOCATION_MESSAGE,
-        )
-    for transform in (classes.transform, valid.transform):
-        if transform.a * transform.e - transform.b * transform.d == 0:
-            raise TransitionMatrixError(
-                SPATIAL_METADATA_UNAVAILABLE,
-                f"{label}类别栅格或有效掩膜的空间变换不可逆",
-                public_message=label + CLASSIFICATION_LOCATION_MESSAGE,
-            )
-    if (
-        classes.count != 1
-        or valid.count != 1
-        or classes.dtypes != ("uint8",)
-        or valid.dtypes != ("uint8",)
-        or classes.width != valid.width
-        or classes.height != valid.height
-        or not _same_crs(classes.crs, valid.crs)
-        or classes.transform != valid.transform
-    ):
-        raise TransitionMatrixError(
-            RESULT_CONTRACT_BROKEN,
-            f"{label}类别栅格与有效掩膜的空间网格或数据类型不一致",
-            public_message=f"{label}的分类图与有效区域文件不匹配，无法进行对比。请联系开发人员。",
-        )
-
-
 def _accumulate_window(
     counts: np.ndarray,
-    before_classes: np.ndarray,
-    before_valid: np.ndarray,
-    after_classes: np.ndarray,
-    after_valid: np.ndarray,
+    nodata_counts: np.ndarray,
+    codes: np.ndarray,
     *,
     axis: str,
     row_off: int,
     col_off: int,
-) -> int:
-    if np.any((before_valid != 0) & (before_valid != 1)) or np.any(
-        (after_valid != 0) & (after_valid != 1)
-    ):
-        raise TransitionMatrixError(
-            RESULT_CONTRACT_BROKEN,
-            "有效掩膜必须只包含 0/1",
-            public_message="分类结果的有效区域数据异常，无法完成对比。请联系开发人员。",
-        )
-    selected = (before_valid == 1) & (after_valid == 1)
-    before_values = before_classes[selected]
-    after_values = after_classes[selected]
-    if before_values.size and (
-        int(before_values.max()) >= CLASS_COUNT or int(after_values.max()) >= CLASS_COUNT
-    ):
-        raise TransitionMatrixError(
-            RESULT_CONTRACT_BROKEN,
-            "类别编号必须在 0-5 之间",
-            public_message="分类结果的地物类别数据异常，无法完成对比。请联系开发人员。",
-        )
-
-    height, width = before_classes.shape
-    pairs = before_values.astype(np.int64) * CLASS_COUNT + after_values.astype(np.int64)
+    positions: np.ndarray,
+) -> None:
+    height, width = codes.shape
     if axis == "column":
-        positions = np.broadcast_to(np.arange(width), (height, width))[selected]
-        encoded = pairs * width + positions
-        local = np.bincount(encoded, minlength=CLASS_COUNT**2 * width).reshape(
-            CLASS_COUNT**2,
-            width,
-        )
-        counts[:, col_off : col_off + width] += local
+        size, offset = width, col_off
+        keys = np.add(codes, positions[:width], dtype=np.intp)
     else:
-        positions = np.broadcast_to(np.arange(height)[:, None], (height, width))[selected]
-        encoded = pairs * height + positions
-        local = np.bincount(encoded, minlength=CLASS_COUNT**2 * height).reshape(
-            CLASS_COUNT**2,
-            height,
-        )
-        counts[:, row_off : row_off + height] += local
-    return int(before_values.size)
-
-
-def _accumulate_directed_stats(
-    transition_pixel_counts: np.ndarray,
-    transition_area_m2: np.ndarray,
-    before_classes: np.ndarray,
-    before_valid: np.ndarray,
-    after_classes: np.ndarray,
-    after_valid: np.ndarray,
-    *,
-    axis: str,
-    pixel_areas: np.ndarray,
-    row_off: int,
-    col_off: int,
-) -> tuple[int, float, int, float]:
-    valid = (before_valid == 1) & (after_valid == 1)
-    changed = valid & (before_classes != after_classes)
-    unchanged = valid & ~changed
-    nodata = ~valid
-    pairs = (
-        before_classes.astype(np.int64) * CLASS_COUNT
-        + after_classes.astype(np.int64)
-    )
-    area_axis = pixel_areas[col_off : col_off + before_classes.shape[1]]
-    if axis == "column":
-        areas = np.broadcast_to(area_axis[np.newaxis, :], before_classes.shape)
-    else:
-        area_axis = pixel_areas[row_off : row_off + before_classes.shape[0]]
-        areas = np.broadcast_to(area_axis[:, np.newaxis], before_classes.shape)
-    changed_pairs = pairs[changed]
-    if changed_pairs.size:
-        transition_pixel_counts += np.bincount(
-            changed_pairs,
-            minlength=CLASS_COUNT**2,
-        )
-        transition_area_m2 += np.bincount(
-            changed_pairs,
-            weights=areas[changed],
-            minlength=CLASS_COUNT**2,
-        )
-    return (
-        int(np.count_nonzero(unchanged)),
-        float(areas[unchanged].sum()),
-        int(np.count_nonzero(nodata)),
-        float(areas[nodata].sum()),
-    )
+        size, offset = height, row_off
+        keys = np.add(codes, positions[:height, None], dtype=np.intp)
+    local = np.bincount(keys.ravel(), minlength=(TRANSITION_COUNT + 1) * size)
+    by_position = local.reshape(size, TRANSITION_COUNT + 1)
+    counts[:, offset:offset + size] += by_position[:, :TRANSITION_COUNT].T
+    nodata_counts[offset:offset + size] += by_position[:, NO_COMMON_PIXEL]
 
 
 def compute_transition_matrix_m2(
@@ -591,22 +377,17 @@ def compute_transition_matrix_m2(
 ) -> TransitionMatrixResult:
     if window_size <= 0:
         raise ValueError("window_size 必须为正整数")
-    paths = [
+    paths = (
         before_classes_path,
         before_valid_mask_path,
         after_classes_path,
         after_valid_mask_path,
-    ]
+    )
     try:
-        with classification_raster_read_lock(*paths, timeout_seconds=2), bounded_gdal_cache(), rasterio.open(
-            before_classes_path
-        ) as before_classes, rasterio.open(
-            before_valid_mask_path
-        ) as before_valid, rasterio.open(after_classes_path) as after_classes, rasterio.open(
-            after_valid_mask_path
-        ) as after_valid:
-            _require_raster_contract(before_classes, before_valid, "变化前")
-            _require_raster_contract(after_classes, after_valid, "变化后")
+        with open_classification_sources(paths) as sources:
+            before_classes, before_valid, after_classes, after_valid = sources
+            require_raster_contract(before_classes, before_valid, "变化前")
+            require_raster_contract(after_classes, after_valid, "变化后")
             direct = _directly_compatible(before_classes, after_classes)
             if direct:
                 try:
@@ -657,111 +438,55 @@ def compute_transition_matrix_m2(
                     AREA_GRID_UNSUPPORTED, str(exc), public_message=AREA_LOCATION_MESSAGE,
                 ) from exc
 
+            before_window = [before_col, before_row, grid.width, grid.height] if direct else None
+            after_window = [after_col, after_row, grid.width, grid.height] if direct else None
+            raster = TransitionRaster(sources, grid, before_window, after_window)
             axis_length = grid.width if axis == "column" else grid.height
-            counts = np.zeros((CLASS_COUNT**2, axis_length), dtype=np.int64)
-            transition_pixel_counts = np.zeros(CLASS_COUNT**2, dtype=np.int64)
-            transition_area_m2 = np.zeros(CLASS_COUNT**2, dtype=np.float64)
-            unchanged_pixel_count = 0
-            unchanged_area_m2 = 0.0
-            nodata_pixel_count = 0
-            nodata_area_m2 = 0.0
-            common_valid_pixels = 0
+            counts = np.zeros((TRANSITION_COUNT, axis_length), dtype=np.int64)
+            nodata_counts = np.zeros(axis_length, dtype=np.int64)
+            positions = np.arange(min(axis_length, window_size), dtype=np.intp) * (TRANSITION_COUNT + 1)
             for row_off in range(0, grid.height, window_size):
                 height = min(window_size, grid.height - row_off)
                 for col_off in range(0, grid.width, window_size):
                     width = min(window_size, grid.width - col_off)
-                    if direct:
-                        before_window = Window(
-                            before_col + col_off,
-                            before_row + row_off,
-                            width,
-                            height,
-                        )
-                        after_window = Window(
-                            after_col + col_off,
-                            after_row + row_off,
-                            width,
-                            height,
-                        )
-                        before_classes_data = before_classes.read(1, window=before_window)
-                        before_valid_data = before_valid.read(1, window=before_window)
-                        after_classes_data = after_classes.read(1, window=after_window)
-                        after_valid_data = after_valid.read(1, window=after_window)
-                    else:
-                        target_window = Window(col_off, row_off, width, height)
-                        before_classes_data, before_valid_data = _read_aligned_pair(
-                            before_classes,
-                            before_valid,
-                            grid,
-                            target_window,
-                        )
-                        after_classes_data, after_valid_data = _read_aligned_pair(
-                            after_classes,
-                            after_valid,
-                            grid,
-                            target_window,
-                        )
-                    common_valid_pixels += _accumulate_window(
-                        counts,
-                        before_classes_data,
-                        before_valid_data,
-                        after_classes_data,
-                        after_valid_data,
-                        axis=axis,
-                        row_off=row_off,
-                        col_off=col_off,
+                    target_window = Window(col_off, row_off, width, height)
+                    codes = encode_transition(*raster.read(target_window))
+                    _accumulate_window(
+                        counts, nodata_counts, codes,
+                        axis=axis, row_off=row_off, col_off=col_off, positions=positions,
                     )
-                    (
-                        unchanged_pixels,
-                        unchanged_area,
-                        nodata_pixels,
-                        nodata_area,
-                    ) = _accumulate_directed_stats(
-                        transition_pixel_counts,
-                        transition_area_m2,
-                        before_classes_data,
-                        before_valid_data,
-                        after_classes_data,
-                        after_valid_data,
-                        axis=axis,
-                        pixel_areas=pixel_areas,
-                        row_off=row_off,
-                        col_off=col_off,
-                    )
-                    unchanged_pixel_count += unchanged_pixels
-                    unchanged_area_m2 += unchanged_area
-                    nodata_pixel_count += nodata_pixels
-                    nodata_area_m2 += nodata_area
     except TimeoutError as exc:
         raise TransitionMatrixError(
             IDENTIFICATION_RESULT_BUSY,
             CLASSIFICATION_BUSY_MESSAGE,
         ) from exc
 
-    if common_valid_pixels == 0:
+    transition_pixel_counts = counts.sum(axis=1)
+    if not transition_pixel_counts.any():
         raise TransitionMatrixError(NO_COMMON_VALID_AREA, NO_VALID_OVERLAP_MESSAGE)
     matrix = (counts.astype(np.float64) @ pixel_areas).reshape(CLASS_COUNT, CLASS_COUNT)
     if not np.all(np.isfinite(matrix)) or np.any(matrix < 0):
         raise InvalidTransitionAreaError("转移矩阵必须包含有限非负面积")
+    diagonal = np.arange(0, TRANSITION_COUNT, CLASS_COUNT + 1)
+    unchanged_pixel_count = int(transition_pixel_counts[diagonal].sum())
+    transition_pixel_counts[diagonal] = 0
+    directed_area = matrix.copy()
+    np.fill_diagonal(directed_area, 0)
     bounds = rasterio.transform.array_bounds(grid.height, grid.width, grid.transform)
     return TransitionMatrixResult(
         matrix_m2=matrix.tolist(),
         common_valid_area_m2=float(matrix.sum()),
         transition_pixel_counts=transition_pixel_counts.tolist(),
-        transition_area_m2=transition_area_m2.tolist(),
+        transition_area_m2=directed_area.ravel().tolist(),
         unchanged_pixel_count=unchanged_pixel_count,
-        unchanged_area_m2=unchanged_area_m2,
-        nodata_pixel_count=nodata_pixel_count,
-        nodata_area_m2=nodata_area_m2,
+        unchanged_area_m2=float(matrix.trace()),
+        nodata_pixel_count=int(nodata_counts.sum()),
+        nodata_area_m2=float(nodata_counts @ pixel_areas),
         nodata_value=NODATA_VALUE,
         classification_scheme_version=CLASSIFICATION_SCHEME_VERSION,
         grid=grid,
         bounds=list(bounds),
-        before_window=(
-            [before_col, before_row, grid.width, grid.height] if direct else None
-        ),
-        after_window=(
-            [after_col, after_row, grid.width, grid.height] if direct else None
-        ),
+        before_window=before_window,
+        after_window=after_window,
         analysis=analysis,
     )

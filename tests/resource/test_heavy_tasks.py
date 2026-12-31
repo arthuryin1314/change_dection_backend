@@ -1,4 +1,5 @@
 import asyncio
+from contextlib import AsyncExitStack
 from threading import Event
 from types import SimpleNamespace
 from uuid import uuid4
@@ -80,6 +81,35 @@ def test_cancelling_running_work_keeps_its_slot_until_the_thread_exits():
         assert first.cancelled()
         await asyncio.wait_for(following, timeout=2)
         assert next_started.is_set()
+
+    asyncio.run(exercise())
+
+
+def test_raster_work_waits_for_its_own_capacity_and_preserves_cpu_status():
+    async def exercise():
+        task_id = uuid4()
+        entered = asyncio.Event()
+
+        async def raster_job():
+            async with heavy_tasks.slot("raster", 7, task_id):
+                entered.set()
+
+        async with asyncio.timeout(2):
+            async with AsyncExitStack() as holders:
+                for user_id in range(8, 12):
+                    await holders.enter_async_context(heavy_tasks.slot("raster", user_id))
+                pending = asyncio.create_task(raster_job())
+                await asyncio.sleep(0)
+                status = heavy_tasks.status(7, task_id)
+                assert status is not None
+                assert (status.state, status.reason) == ("waiting", "cpu")
+                async with heavy_tasks.slot("cpu", 7):
+                    assert not entered.is_set()
+                    assert heavy_tasks.status(8, task_id) is None
+
+            await pending
+            assert entered.is_set()
+            assert heavy_tasks.status(7, task_id) is None
 
     asyncio.run(exercise())
 

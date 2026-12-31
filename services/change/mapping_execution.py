@@ -237,7 +237,7 @@ async def _run_batch(row: ChangeResult, owner: str, control: _Control) -> None:
     control.waiting = True
     prepared = None
     try:
-        async with heavy_tasks.slot("cpu", row.user_id, attempt) as slot:
+        async with heavy_tasks.slot("raster", row.user_id, attempt) as slot:
             control.waiting = False
             control.checkpoint()
             set_checking(row.id, owner, False)
@@ -316,7 +316,7 @@ async def verify_legacy_mapping(db: AsyncSession, row: ChangeResult) -> dict:
         result_id, user_id = row.id, row.user_id
         db.expunge(row)
         await db.rollback()
-        async with heavy_tasks.slot("cpu", user_id) as slot:
+        async with heavy_tasks.slot("raster", user_id) as slot:
             prepared, signatures = await _prepare_in_slot(slot, row, statistics, paths, version, uuid4().hex, verify_only=True)
         try:
             if not await lock_recipient(db, user_id):

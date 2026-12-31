@@ -22,13 +22,20 @@ from services.change.artifacts import _TRANSITION_COLORS, write_change_artifacts
 from services.change.results import serialize_artifacts
 
 
-def _write(directory: Path, values: np.ndarray, valid: np.ndarray):
+def _write(
+    directory: Path,
+    values: np.ndarray,
+    valid: np.ndarray,
+    *,
+    crs: str = "EPSG:3857",
+    transform: Affine = Affine(10, 0, 0, 0, -10, 40),
+):
     directory.mkdir()
     grid = RasterGrid(
         width=values.shape[1],
         height=values.shape[0],
-        crs="EPSG:3857",
-        transform=Affine(10, 0, 0, 0, -10, 40),
+        crs=crs,
+        transform=transform,
     )
     paths = (directory / "classes.tif", directory / "valid.tif")
     profile = {
@@ -122,6 +129,51 @@ def test_matrix_and_map_can_read_a_shared_middle_year(tmp_path):
     assert early_matrix.transition_pixel_counts[1] == 1
     with rasterio.open(tmp_path / "artifacts" / "68" / "transition.tif") as dataset:
         np.testing.assert_array_equal(dataset.read(1), [[8, 15]])
+
+
+def test_same_crs_warp_preserves_equidistant_samples_and_masks_in_matrix_and_map(tmp_path):
+    # The two transforms reproduce the A53/B53 tie points near their northwest corners.
+    before_values = np.zeros((4, 22), dtype=np.uint8)
+    before_values[1, 17] = 3
+    before_values[3, 21] = 255
+    before_mask = np.ones_like(before_values)
+    before_mask[3, 21] = 0
+    before = _write(
+        tmp_path / "before", before_values, before_mask, crs="EPSG:4528",
+        transform=Affine(1, 0, 40601732.5, 0, -1, 3554276.5),
+    )
+    after_values = np.fromfunction(lambda row, col: (row + 2 * col) % 6, (5, 9), dtype=np.uint8)
+    after_values[0, 6] = 255
+    after_mask = np.ones_like(after_values)
+    after_mask[0, 6] = 0
+    after = _write(
+        tmp_path / "after", after_values, after_mask, crs="EPSG:4528",
+        transform=Affine(0.7999999999998872, 0, 40601747.2, 0, -0.7999999999998947, 3554276.7999999984),
+    )
+
+    # Use narrow matrix windows to make a tie occur on a window boundary.
+    matrix = compute_transition_matrix_m2(*before, *after, window_size=3)
+    assert matrix.analysis["alignment_mode"] == "WARPED"
+    assert matrix.grid.transform == Affine(1, 0, 40601746.5, 0, -1, 3554276.5)
+    assert matrix.unchanged_pixel_count == 6
+    assert matrix.nodata_pixel_count == 6
+    assert {code: count for code, count in enumerate(matrix.transition_pixel_counts) if count} == {
+        1: 2, 2: 5, 3: 2, 4: 7, 5: 3, 20: 1,
+    }
+
+    output_root = tmp_path / "artifacts"
+    write_change_artifacts(
+        before_classes_path=before[0], before_valid_mask_path=before[1],
+        after_classes_path=after[0], after_valid_mask_path=after[1],
+        result=matrix, storage_root=output_root, result_id="41",
+    )
+    with rasterio.open(output_root / "41" / "transition.tif") as dataset:
+        np.testing.assert_array_equal(dataset.read(1), [
+            [255, 2, 4, 255, 2, 255, 2, 4],
+            [255, 4, 255, 20, 4, 2, 4, 255],
+            [255, 5, 1, 3, 5, 3, 5, 1],
+            [255, 255, 2, 4, 255, 4, 255, 255],
+        ])
 
 
 def test_transition_color_table_contains_only_directed_non_diagonal_codes():

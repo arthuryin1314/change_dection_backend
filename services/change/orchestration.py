@@ -367,7 +367,7 @@ async def _publish_result(row: ChangeResult, owner: str, period_results: dict) -
         before=_resolved_period(period_results["before"], row.submitted_inputs, "before"),
         after=_resolved_period(period_results["after"], row.submitted_inputs, "after"),
     )
-    async with heavy_tasks.slot("cpu", row.user_id, UUID(row.request_id)) as slot:
+    async with heavy_tasks.slot("raster", row.user_id, UUID(row.request_id)) as slot:
         async with AsyncSessionLocal() as db:
             current = await change_crud.get_by_id(db, row.id)
             if current is None or current.status != PROCESSING or current.lease_owner != owner:

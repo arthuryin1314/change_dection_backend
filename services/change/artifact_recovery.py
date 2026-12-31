@@ -18,7 +18,6 @@ from services.change.artifacts import (
     InvalidChangeArtifacts,
     UnverifiedChangeArtifacts,
     artifact_layout_metadata,
-    open_classification_sources,
     build_result_legend,
     verify_artifact_legend,
     verify_artifact_visualization,
@@ -29,6 +28,7 @@ from services.change.artifacts import (
     vector_source_artifact_metadata,
 )
 from services.change.transition_matrix import TransitionMatrixResult
+from services.change.transition_raster import open_classification_sources
 from utils.content_hash import ContentChangedError, FileIdentity
 from utils.gis.classification_result_lock import classification_result_lock
 

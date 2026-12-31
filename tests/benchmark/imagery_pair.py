@@ -12,7 +12,7 @@ from unittest.mock import patch
 import rasterio
 from rasterio.windows import Window
 
-from services.change import artifacts, transition_matrix
+from services.change import artifacts, transition_matrix, transition_raster
 from utils.gis.classification_storage import AtomicClassificationWriter, RasterGrid
 from utils.gis.gdal_cache import bounded_gdal_cache, GDAL_CACHE_BYTES
 
@@ -22,28 +22,35 @@ class StageTimes:
         self.samples = {name: {'calls': 0, 'seconds': 0.0} for name in names}
 
     @contextmanager
-    def measure(self, name):
+    def measure(self, name, *, exclude=None):
+        nested = self.samples[exclude]['seconds'] if exclude is not None else 0.0
         started = perf_counter()
         try:
             yield
         finally:
             sample = self.samples[name]
             sample['calls'] += 1
-            sample['seconds'] += perf_counter() - started
+            elapsed = perf_counter() - started
+            if exclude is not None:
+                elapsed -= self.samples[exclude]['seconds'] - nested
+            sample['seconds'] += elapsed
 
-    def wrap(self, function, name):
+    def wrap(self, function, name, *, exclude=None):
         @wraps(function)
         def measured(*args, **kwargs):
-            with self.measure(name):
+            with self.measure(name, exclude=exclude):
                 return function(*args, **kwargs)
 
         return measured
 
 
-class ObservedReader:
-    def __init__(self, dataset, times):
+class ObservedDataset:
+    def __init__(self, dataset, times, *, source=False):
         self.dataset = dataset
-        self.read = times.wrap(dataset.read, 'source_read')
+        if source:
+            self.read = times.wrap(dataset.read, 'source_read')
+        elif hasattr(dataset, 'write'):
+            self.write = times.wrap(dataset.write, 'raster_write')
 
     def __getattr__(self, name):
         return getattr(self.dataset, name)
@@ -56,14 +63,20 @@ class ObservedRasterio:
 
     @contextmanager
     def open(self, path, *args, **kwargs):
-        if path not in self.paths:
-            with rasterio.open(path, *args, **kwargs) as dataset:
-                yield dataset
+        if path in self.paths:
+            with ExitStack() as stack:
+                with self.times.measure('source_open'):
+                    dataset = stack.enter_context(rasterio.open(path, *args, **kwargs))
+                yield ObservedDataset(dataset, self.times, source=True)
             return
         with ExitStack() as stack:
-            with self.times.measure('source_open'):
-                dataset = stack.enter_context(rasterio.open(path, *args, **kwargs))
-            yield ObservedReader(dataset, self.times)
+            dataset = stack.enter_context(rasterio.open(path, *args, **kwargs))
+            if 'raster_write' in self.times.samples and hasattr(dataset, 'write'):
+                yield ObservedDataset(dataset, self.times)
+                with self.times.measure('raster_write'):
+                    stack.close()
+            else:
+                yield dataset
 
     def __getattr__(self, name):
         return getattr(rasterio, name)
@@ -71,7 +84,7 @@ class ObservedRasterio:
 
 @contextmanager
 def observe(module, paths, stages):
-    original_lock = module.classification_raster_read_lock
+    original_lock = transition_raster.classification_raster_read_lock
 
     @contextmanager
     def lock(*args, **kwargs):
@@ -81,15 +94,24 @@ def observe(module, paths, stages):
             yield
 
     with ExitStack() as stack:
-        stack.enter_context(patch.object(module, 'rasterio', ObservedRasterio(paths, stages)))
-        stack.enter_context(patch.object(module, 'classification_raster_read_lock', lock))
-        for function, stage in (
-            ('_aligned_grid', 'analysis_grid'), ('_read_aligned_pair', 'alignment'),
-            ('_accumulate_window', 'matrix_accumulation'), ('_accumulate_directed_stats', 'matrix_accumulation'),
-            ('_write_visualization', 'visualization_png'),
+        observed_rasterio = ObservedRasterio(paths, stages)
+        stack.enter_context(patch.object(transition_raster, 'rasterio', observed_rasterio))
+        stack.enter_context(patch.object(transition_raster, 'classification_raster_read_lock', lock))
+        if module is artifacts:
+            stack.enter_context(patch.object(artifacts, 'rasterio', observed_rasterio))
+        for owner, function, stage in (
+            (module, '_aligned_grid', 'analysis_grid'),
+            (transition_raster.AlignedClassification, '_read_separable', 'alignment'),
+            (transition_raster, '_read_general', 'alignment'),
+            (module, '_accumulate_window', 'matrix_accumulation'),
+            (module, 'encode_transition', 'transition_encoding'),
+            (module, 'map_transition_codes', 'transition_encoding'),
+            (module, 'render_artifact_visualization', 'visualization_png'),
         ):
-            if hasattr(module, function):
-                stack.enter_context(patch.object(module, function, stages.wrap(getattr(module, function), stage)))
+            if stage in stages.samples and hasattr(owner, function):
+                exclude = 'source_read' if stage == 'alignment' else None
+                measured = stages.wrap(getattr(owner, function), stage, exclude=exclude)
+                stack.enter_context(patch.object(owner, function, measured))
         yield
 
 
@@ -112,7 +134,7 @@ def pair_evidence(before, after, destination, file_evidence):
 
             phase = 'matrix'
             matrix_stages = StageTimes('total', 'lock_acquire', 'source_open', 'source_read', 'analysis_grid',
-                                       'alignment', 'matrix_accumulation')
+                                       'alignment', 'transition_encoding', 'matrix_accumulation')
             evidence['stages'][phase] = matrix_stages.samples
             with observe(transition_matrix, paths.values(), matrix_stages), matrix_stages.measure('total'):
                 evidence['matrix_started_epoch_ns'] = time_ns()
@@ -123,7 +145,8 @@ def pair_evidence(before, after, destination, file_evidence):
             evidence['matrix']['grid']['transform'] = list(result.grid.transform[:6])
 
             phase = 'transition_artifacts'
-            map_stages = StageTimes('total', 'lock_acquire', 'source_open', 'source_read', 'alignment', 'visualization_png')
+            map_stages = StageTimes('total', 'lock_acquire', 'source_open', 'source_read', 'alignment',
+                                   'transition_encoding', 'raster_write', 'visualization_png')
             evidence['stages'][phase] = map_stages.samples
             with observe(artifacts, paths.values(), map_stages), map_stages.measure('total'):
                 evidence['metadata'] = artifacts.write_change_artifacts(
@@ -149,15 +172,16 @@ def prepare_direct(reference, source, destination, file_evidence):
         datasets = {name: stack.enter_context(rasterio.open(path)) for name, path in files.items()}
         grid_source = datasets['reference_classes']
         source_classes, source_mask = datasets['source_classes'], datasets['source_valid_mask']
-        transition_matrix._require_raster_contract(grid_source, datasets['reference_valid_mask'], '参考')
-        transition_matrix._require_raster_contract(source_classes, source_mask, '原始后期')
+        transition_raster.require_raster_contract(grid_source, datasets['reference_valid_mask'], '参考')
+        transition_raster.require_raster_contract(source_classes, source_mask, '原始后期')
         grid = RasterGrid(grid_source.width, grid_source.height, grid_source.crs, grid_source.transform)
+        aligned = transition_raster.AlignedClassification(source_classes, source_mask, grid)
         with AtomicClassificationWriter(destination.parent, destination.name, grid) as writer:
             edge = transition_matrix.WINDOW_SIZE
             for row in range(0, grid.height, edge):
                 for column in range(0, grid.width, edge):
                     window = Window(column, row, min(edge, grid.width - column), min(edge, grid.height - row))
-                    values, mask = transition_matrix._read_aligned_pair(source_classes, source_mask, grid, window)
+                    values, mask = aligned.read(window)
                     writer.write(window, values, mask)
                     valid_pixels += int(mask.sum())
     return evidence | {'valid_pixels': valid_pixels, 'seconds': perf_counter() - started,

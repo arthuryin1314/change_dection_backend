@@ -70,7 +70,8 @@ def test_pair_uses_real_matrix_and_transition_artifacts(tmp_path, resolution, mo
     assert result['matrix']['transition_pixel_counts'][15] == valid_pixels
     assert result['matrix']['matrix_m2'][2][3] == pytest.approx(result['matrix']['common_valid_area_m2'])
     assert result['stages']['matrix']['source_read']['calls'] == 4
-    assert result['stages']['matrix']['alignment']['calls'] == (2 if mode == 'WARPED' else 0)
+    # The coarse source already matches the analysis grid in the warped fixture.
+    assert result['stages']['matrix']['alignment']['calls'] == (1 if mode == 'WARPED' else 0)
     assert {path.name for path in (artifacts / '1').iterdir()} == {'transition.tif', 'visualization.png', 'legend.json'}
     with rasterio.open(artifacts / '1' / 'transition.tif') as transition:
         assert np.count_nonzero(transition.read(1) == 15) == valid_pixels
