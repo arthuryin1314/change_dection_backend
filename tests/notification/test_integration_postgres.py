@@ -431,6 +431,7 @@ def test_current_role_hides_restricted_result_and_expiry_disables_the_target(acc
     restricted = messages(client, first)["items"][0]
     user_types = [
         "binary_change",
+        "binary_repair",
         "change_mapping",
         "classification_change",
         "identification",
