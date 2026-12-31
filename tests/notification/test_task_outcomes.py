@@ -155,9 +155,15 @@ def test_comparison_registers_only_independent_attempts_and_clusters_retry(infer
         cursor.execute(upgrade)
         cursor.execute("SELECT kind, current_attempt_no FROM personal_tasks")
         assert cursor.fetchall() == [("classification_change", 2)]
+        # Restore the current attempt schema before the Web reads the backfilled tasks.
+        cursor.execute(Path("migrations/046_running_task_stops.sql").read_text(encoding="utf-8"))
 
-    tasks = env.client.get("/api/tasks").json()["data"]["items"]
-    detail = env.client.get(f"/api/tasks/{tasks[0]['id']}").json()["data"]
+    listed = env.client.get("/api/tasks")
+    assert listed.status_code == 200, listed.text
+    tasks = listed.json()["data"]["items"]
+    loaded = env.client.get(f"/api/tasks/{tasks[0]['id']}")
+    assert loaded.status_code == 200, loaded.text
+    detail = loaded.json()["data"]
     by_number = {attempt["number"]: attempt for attempt in detail["attempts"]}
     assert by_number[1]["status"] == "FAILED"
     reason = by_number[1]["failure_reason"]
