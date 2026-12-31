@@ -32,6 +32,8 @@ class BinaryChangeResult(Base):
     __tablename__ = "binary_change_results"
     __table_args__ = (
         Index("ix_binary_change_results_identity", "user_id", "identity_sha256"),
+        Index("ix_binary_report_thumbnail_published", "succeeded_at", "id",
+              postgresql_where=text("succeeded_at IS NOT NULL")),
     )
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True)

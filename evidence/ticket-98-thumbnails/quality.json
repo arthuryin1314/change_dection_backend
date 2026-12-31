@@ -1,0 +1,318 @@
+{
+  "classification": {
+    "baseline": {
+      "pdf": "79b758a7cee102ec1c176cd235c492157c331a660566891df23447893fd5d295",
+      "bytes": 8691375,
+      "pages": 6,
+      "images": [
+        {
+          "page": 2,
+          "dimensions": [
+            1493,
+            1600
+          ],
+          "pixelsSha256": "f177bcd7b7c8de8b9e5e72babf9c766ca8d6aa5ff2cb6da61b847058f00d4559"
+        },
+        {
+          "page": 2,
+          "dimensions": [
+            1493,
+            1600
+          ],
+          "pixelsSha256": "cfb908cda89187b2d9df2db0409658b1d020a4ec6310ba77aa6f94c9cda8b691"
+        },
+        {
+          "page": 2,
+          "dimensions": [
+            1493,
+            1600
+          ],
+          "pixelsSha256": "f69287896059d02ec66b5b400f6aca294023963f2817c67b10357c4857069f6a"
+        },
+        {
+          "page": 2,
+          "dimensions": [
+            1493,
+            1600
+          ],
+          "pixelsSha256": "bbd0bc5f91f9a6103f5a4078be77918c1e931ec45ab1387920a3baee83ad136e"
+        },
+        {
+          "page": 3,
+          "dimensions": [
+            1493,
+            1600
+          ],
+          "pixelsSha256": "4f55f02941a0031ebf941bf2014125da59e02acb5ce3d41d007233d88c833794"
+        }
+      ]
+    },
+    "first": {
+      "pdf": "a89a232d5ead4f72962246dcae10e07e0343e51824adb8852a7026c8d880f08d",
+      "bytes": 8691373,
+      "pages": 6,
+      "images": [
+        {
+          "page": 2,
+          "dimensions": [
+            1493,
+            1600
+          ],
+          "pixelsSha256": "f177bcd7b7c8de8b9e5e72babf9c766ca8d6aa5ff2cb6da61b847058f00d4559"
+        },
+        {
+          "page": 2,
+          "dimensions": [
+            1493,
+            1600
+          ],
+          "pixelsSha256": "cfb908cda89187b2d9df2db0409658b1d020a4ec6310ba77aa6f94c9cda8b691"
+        },
+        {
+          "page": 2,
+          "dimensions": [
+            1493,
+            1600
+          ],
+          "pixelsSha256": "f69287896059d02ec66b5b400f6aca294023963f2817c67b10357c4857069f6a"
+        },
+        {
+          "page": 2,
+          "dimensions": [
+            1493,
+            1600
+          ],
+          "pixelsSha256": "bbd0bc5f91f9a6103f5a4078be77918c1e931ec45ab1387920a3baee83ad136e"
+        },
+        {
+          "page": 3,
+          "dimensions": [
+            1493,
+            1600
+          ],
+          "pixelsSha256": "4f55f02941a0031ebf941bf2014125da59e02acb5ce3d41d007233d88c833794"
+        }
+      ]
+    },
+    "warm": {
+      "pdf": "24f0578eb9a7dc015ef4bc48777ee398c5f0360976a332476b5075ecedfc096d",
+      "bytes": 8691507,
+      "pages": 6,
+      "images": [
+        {
+          "page": 2,
+          "dimensions": [
+            1493,
+            1600
+          ],
+          "pixelsSha256": "f177bcd7b7c8de8b9e5e72babf9c766ca8d6aa5ff2cb6da61b847058f00d4559"
+        },
+        {
+          "page": 2,
+          "dimensions": [
+            1493,
+            1600
+          ],
+          "pixelsSha256": "cfb908cda89187b2d9df2db0409658b1d020a4ec6310ba77aa6f94c9cda8b691"
+        },
+        {
+          "page": 2,
+          "dimensions": [
+            1493,
+            1600
+          ],
+          "pixelsSha256": "f69287896059d02ec66b5b400f6aca294023963f2817c67b10357c4857069f6a"
+        },
+        {
+          "page": 2,
+          "dimensions": [
+            1493,
+            1600
+          ],
+          "pixelsSha256": "bbd0bc5f91f9a6103f5a4078be77918c1e931ec45ab1387920a3baee83ad136e"
+        },
+        {
+          "page": 3,
+          "dimensions": [
+            1493,
+            1600
+          ],
+          "pixelsSha256": "4f55f02941a0031ebf941bf2014125da59e02acb5ce3d41d007233d88c833794"
+        }
+      ]
+    },
+    "cold": {
+      "pdf": "4f81aad9c6e562c8ab03014fff2c3e0d8c17a0ef2b5a4748707cf0cb08fd9ef7",
+      "bytes": 8691279,
+      "pages": 6,
+      "images": [
+        {
+          "page": 2,
+          "dimensions": [
+            1493,
+            1600
+          ],
+          "pixelsSha256": "f177bcd7b7c8de8b9e5e72babf9c766ca8d6aa5ff2cb6da61b847058f00d4559"
+        },
+        {
+          "page": 2,
+          "dimensions": [
+            1493,
+            1600
+          ],
+          "pixelsSha256": "cfb908cda89187b2d9df2db0409658b1d020a4ec6310ba77aa6f94c9cda8b691"
+        },
+        {
+          "page": 2,
+          "dimensions": [
+            1493,
+            1600
+          ],
+          "pixelsSha256": "f69287896059d02ec66b5b400f6aca294023963f2817c67b10357c4857069f6a"
+        },
+        {
+          "page": 2,
+          "dimensions": [
+            1493,
+            1600
+          ],
+          "pixelsSha256": "bbd0bc5f91f9a6103f5a4078be77918c1e931ec45ab1387920a3baee83ad136e"
+        },
+        {
+          "page": 3,
+          "dimensions": [
+            1493,
+            1600
+          ],
+          "pixelsSha256": "4f55f02941a0031ebf941bf2014125da59e02acb5ce3d41d007233d88c833794"
+        }
+      ]
+    }
+  },
+  "binary": {
+    "baseline": {
+      "pdf": "f6dd16b8f65df750fd6d24ed1ff393b328a7f2d89b2b35dc7f0b3b609bcb81d9",
+      "bytes": 6380209,
+      "pages": 1,
+      "images": [
+        {
+          "page": 1,
+          "dimensions": [
+            1493,
+            1600
+          ],
+          "pixelsSha256": "f69287896059d02ec66b5b400f6aca294023963f2817c67b10357c4857069f6a"
+        },
+        {
+          "page": 1,
+          "dimensions": [
+            1912,
+            2048
+          ],
+          "pixelsSha256": "4bb1fa481d9627c4b925ab2d72d4691fd914fa5506f911534d8df0b585ae4af0"
+        },
+        {
+          "page": 1,
+          "dimensions": [
+            1493,
+            1600
+          ],
+          "pixelsSha256": "bbd0bc5f91f9a6103f5a4078be77918c1e931ec45ab1387920a3baee83ad136e"
+        }
+      ]
+    },
+    "first": {
+      "pdf": "8404aa33d818944174b3ee63839b14f11357af4d3eb830624e48a0a90141fece",
+      "bytes": 6380208,
+      "pages": 1,
+      "images": [
+        {
+          "page": 1,
+          "dimensions": [
+            1493,
+            1600
+          ],
+          "pixelsSha256": "f69287896059d02ec66b5b400f6aca294023963f2817c67b10357c4857069f6a"
+        },
+        {
+          "page": 1,
+          "dimensions": [
+            1912,
+            2048
+          ],
+          "pixelsSha256": "4bb1fa481d9627c4b925ab2d72d4691fd914fa5506f911534d8df0b585ae4af0"
+        },
+        {
+          "page": 1,
+          "dimensions": [
+            1493,
+            1600
+          ],
+          "pixelsSha256": "bbd0bc5f91f9a6103f5a4078be77918c1e931ec45ab1387920a3baee83ad136e"
+        }
+      ]
+    },
+    "warm": {
+      "pdf": "39562c7bed155c0dff2b3a8f21c7330c6df824fd49d830521fa88a5e7d6a19ef",
+      "bytes": 6380213,
+      "pages": 1,
+      "images": [
+        {
+          "page": 1,
+          "dimensions": [
+            1493,
+            1600
+          ],
+          "pixelsSha256": "f69287896059d02ec66b5b400f6aca294023963f2817c67b10357c4857069f6a"
+        },
+        {
+          "page": 1,
+          "dimensions": [
+            1912,
+            2048
+          ],
+          "pixelsSha256": "4bb1fa481d9627c4b925ab2d72d4691fd914fa5506f911534d8df0b585ae4af0"
+        },
+        {
+          "page": 1,
+          "dimensions": [
+            1493,
+            1600
+          ],
+          "pixelsSha256": "bbd0bc5f91f9a6103f5a4078be77918c1e931ec45ab1387920a3baee83ad136e"
+        }
+      ]
+    },
+    "cold": {
+      "pdf": "6eb00d6b88286fb0678dcf946b14883eae625918aca6b7fe148a03128471c544",
+      "bytes": 6380212,
+      "pages": 1,
+      "images": [
+        {
+          "page": 1,
+          "dimensions": [
+            1493,
+            1600
+          ],
+          "pixelsSha256": "f69287896059d02ec66b5b400f6aca294023963f2817c67b10357c4857069f6a"
+        },
+        {
+          "page": 1,
+          "dimensions": [
+            1912,
+            2048
+          ],
+          "pixelsSha256": "4bb1fa481d9627c4b925ab2d72d4691fd914fa5506f911534d8df0b585ae4af0"
+        },
+        {
+          "page": 1,
+          "dimensions": [
+            1493,
+            1600
+          ],
+          "pixelsSha256": "bbd0bc5f91f9a6103f5a4078be77918c1e931ec45ab1387920a3baee83ad136e"
+        }
+      ]
+    }
+  }
+}

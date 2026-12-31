@@ -35,6 +35,7 @@ from services.notifications.retention import run_retention_cleanup
 from services.exports.lifecycle import VectorExportLifecycle  # noqa: E402
 from services.exports.pdf_lifecycle import PdfReportLifecycle  # noqa: E402
 from services.resource.heavy_tasks import LIMITS as HEAVY_TASK_LIMITS  # noqa: E402
+from services.exports.report_thumbnails import ThumbnailPreparation  # noqa: E402
 from services.sms.verification import SmsVerificationService
 from services.change.orchestration import (
     scan_stale_changes,
@@ -65,12 +66,15 @@ async def lifespan(app: FastAPI):
         app.state.geoserver_map_http = map_http
         app.state.vector_exports = VectorExportLifecycle(AsyncSessionLocal)
         app.state.pdf_reports = PdfReportLifecycle(AsyncSessionLocal)
+        app.state.report_thumbnails = ThumbnailPreparation(AsyncSessionLocal)
         await app.state.vector_exports.recover()
         await app.state.pdf_reports.recover()
         export_workers = [
             asyncio.create_task(app.state.vector_exports.run_queue()),
             asyncio.create_task(app.state.vector_exports.run_cleanup()),
             asyncio.create_task(app.state.pdf_reports.run_cleanup()),
+            asyncio.create_task(app.state.report_thumbnails.run()),
+            asyncio.create_task(app.state.report_thumbnails.run_cleanup()),
             *(asyncio.create_task(app.state.pdf_reports.run_queue()) for _ in range(HEAVY_TASK_LIMITS["shared_cpu"])),
         ]
         upload_sessions.start_tmp_cleanup_task(AsyncSessionLocal)

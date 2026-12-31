@@ -1,6 +1,7 @@
 import asyncio
 import logging
 from datetime import datetime, timezone
+from functools import partial
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -16,6 +17,7 @@ from services.exports.worker import ExportWorker
 from services.personal_tasks.pdf_reports import record_report_outcome
 from services.resource.heavy_tasks import heavy_tasks
 from utils.content_hash import ContentHash
+from utils.report.thumbnail_cache import ThumbnailCache
 
 
 logger = logging.getLogger(f"uvicorn.error.{__name__}")
@@ -65,8 +67,10 @@ class PdfReportLifecycle(ExportWorker):
                         raise ReportWithdrawn
 
                 def render() -> bytes:
+                    pair = {"map_pair": partial(heavy_tasks.map_raster_pair, loop)} if source == "classification_change" else {}
                     return service.render_captured_report(
                         snapshot, progress, thumbnail_dir=pdf_artifacts.thumbnail_directory(user_id, source, result_id),
+                        thumbnail_cache=ThumbnailCache(pdf_artifacts.shared_thumbnail_root(), user_id), **pair,
                     )
 
                 try:

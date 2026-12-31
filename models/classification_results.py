@@ -95,3 +95,8 @@ Index(
     ClassificationResult.id.desc(),
     postgresql_where=ClassificationResult.status == "SUCCEEDED",
 )
+
+Index(
+    "ix_classification_report_thumbnail_published", ClassificationResult.completed_at, ClassificationResult.id,
+    postgresql_where=(ClassificationResult.status == "SUCCEEDED") & ClassificationResult.completed_at.is_not(None),
+)

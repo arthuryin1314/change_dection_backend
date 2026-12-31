@@ -1,10 +1,11 @@
 import asyncio
 import io
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
+from typing import TypeVar
 from uuid import UUID
 
 import rasterio
@@ -14,6 +15,7 @@ from rasterio.errors import RasterioError
 from crud.change import results as change_crud
 from crud.identification import results as classification_crud
 from crud.image import records as image_crud
+from models.classification_results import ClassificationResult
 from schemas.change.contracts import REPORT_UNITS
 from schemas.change.status import SUCCEEDED
 from services.change.artifact_access import (
@@ -37,10 +39,13 @@ from utils.gis.classification_result_lock import classification_raster_read_lock
 from utils.gis.classification_storage import saved_raster_grid
 from utils.report.images import check_report_classification_grid, read_report_classification
 from utils.report.pdf import build_pdf, format_crs_label, format_report_datetime
-from utils.report.thumbnail_cache import read_thumbnail, save_thumbnail
+from utils.report.thumbnail_cache import ThumbnailCache, read_thumbnail, save_thumbnail
 
 
 _PERIODS = ("before", "after")
+_ThumbnailResult = TypeVar("_ThumbnailResult")
+_PeriodReport = tuple[dict | None, dict[str, str] | None]
+_PeriodMapper = Callable[[Callable[[str], _PeriodReport], tuple[str, str]], Iterable[_PeriodReport]]
 _PERIOD_LABELS = {"before": "前期", "after": "后期"}
 _REPORT_RESOURCE_LABELS = {
     "classification": "分类结果", "image": "原图内容版本", "original": "原始影像",
@@ -104,12 +109,15 @@ def _period_snapshot(row, period):
     return getattr(row, f"{period}_snapshot") or {}
 
 
+def _report_image_id(saved):
+    image_reference = (saved.get("source") or {}).get("image") or {}
+    return saved.get("source_image_id") or image_reference.get("id")
+
+
 async def _read_images(db, user_id, row):
     images = {}
     for period in _PERIODS:
-        saved = _period_snapshot(row, period)
-        image_reference = (saved.get("source") or {}).get("image") or {}
-        image_id = saved.get("source_image_id") or image_reference.get("id")
+        image_id = _report_image_id(_period_snapshot(row, period))
         images[period] = await image_crud.get_image_by_id(db, image_id, user_id) if image_id is not None else None
     return images
 
@@ -166,7 +174,8 @@ async def _period_sources(db, row, user_id, images):
         inference_parameters = saved.get("inference_parameters") or getattr(record, "inference_parameters", None) or {}
         periods[period] = {
             "original": report_original(image, image.img_path, record.image_content_sha256,
-                                        inference_parameters.get("mask_sha256")),
+                                        inference_parameters.get("mask_sha256"), image_id=_report_image_id(saved)),
+            "classification_id": result_id,
             "classes_path": record.classes_path, "valid_mask_path": record.valid_mask_path,
             "grid": _grid_data(record), "area": area,
             "model": (saved.get("source") or {}).get("model") or {},
@@ -316,19 +325,50 @@ def _classification_grid(source, expected_identities):
     return saved_raster_grid(SimpleNamespace(**source["grid"])), identities
 
 
-def _classification_thumbnail(source, directory: Path | None) -> bytes:
+def _use_classification_thumbnail(
+    source, use: Callable[[str, Callable[[], bytes]], _ThumbnailResult],
+) -> _ThumbnailResult:
     with classification_raster_read_lock(source["classes_path"], source["valid_mask_path"]):
         grid, identities = _classification_grid(source, source.get("classification_identities"))
         key = fingerprint("report-classification-png-v1", identities, source["grid"])
-        cached = read_thumbnail(directory, key) if directory is not None else None
-        thumbnail = cached if cached is not None else read_report_classification(
-            source["classes_path"], source["valid_mask_path"], grid=grid,
-        )
-        if _classification_identity(source) != identities:
-            raise ContentChangedError()
-        if cached is None and directory is not None:
+
+        def check_unchanged():
+            if _classification_identity(source) != identities:
+                raise ContentChangedError()
+
+        def build():
+            thumbnail = read_report_classification(source["classes_path"], source["valid_mask_path"], grid=grid)
+            check_unchanged()
+            return thumbnail
+
+        result = use(key, build)
+        check_unchanged()
+        return result
+
+
+def prepare_classification_thumbnail(result: ClassificationResult, cache: ThumbnailCache) -> str | None:
+    if result.status != SUCCEEDED or not result.classes_path or not result.valid_mask_path:
+        return None
+    source = {"classes_path": result.classes_path, "valid_mask_path": result.valid_mask_path, "grid": _grid_data(result)}
+    return _use_classification_thumbnail(
+        source, lambda key, build: key if cache.prepare("classification", result.id, key, build) else None,
+    )
+
+
+def _classification_thumbnail(source, directory: Path | None, cache: ThumbnailCache | None) -> bytes:
+    def use(key, build):
+        classification_id = source.get("classification_id")
+        if cache is not None and classification_id is not None:
+            return cache.render("classification", classification_id, key, build)
+        if directory is None:
+            return build()
+        thumbnail = read_thumbnail(directory, key)
+        if thumbnail is None:
+            thumbnail = build()
             save_thumbnail(directory, key, thumbnail)
         return thumbnail
+
+    return _use_classification_thumbnail(source, use)
 
 
 def verify_captured_report(snapshot: dict) -> None:
@@ -364,7 +404,33 @@ def verify_captured_report(snapshot: dict) -> None:
     _raise_missing(missing)
 
 
-def render_captured_report(snapshot: dict, progress: Callable[[int, str], None], *, thumbnail_dir: Path | None = None) -> bytes:
+def _read_report_period(
+    snapshot: dict, period: str, thumbnail_dir: Path | None, thumbnail_cache: ThumbnailCache | None,
+) -> _PeriodReport:
+    source = snapshot["periods"][period]
+    try:
+        original, crs, width, height = read_original_thumbnail(
+            source["original"], thumbnail_dir, thumbnail_cache=thumbnail_cache,
+        )
+    except (OSError, RasterioError, ValueError):
+        return None, {"period": period, "resource": "original"}
+    try:
+        classified = _classification_thumbnail(source, thumbnail_dir, thumbnail_cache)
+    except TimeoutError as exc:
+        raise _classification_busy() from exc
+    except (OSError, RasterioError, ValueError):
+        return None, {"period": period, "resource": "mask"}
+    metadata = snapshot["metadata"][period]
+    return {
+        **metadata, "resolution": report_resolution(metadata), "crs": format_crs_label(crs),
+        "size": f"{width} × {height}", "original_image": original, "classification_png": classified,
+    }, None
+
+
+def render_captured_report(
+    snapshot: dict, progress: Callable[[int, str], None], *, thumbnail_dir: Path | None = None,
+    thumbnail_cache: ThumbnailCache | None = None, map_pair: _PeriodMapper | None = None,
+) -> bytes:
     progress(20, "VERIFYING_SOURCES")
     transition = snapshot["transition"]
     report = {
@@ -398,27 +464,18 @@ def render_captured_report(snapshot: dict, progress: Callable[[int, str], None],
         except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
             raise _report_path_error(exc) from exc
     progress(45, "PREPARING_IMAGES")
+
+    def read_period(period: str) -> _PeriodReport:
+        return _read_report_period(snapshot, period, thumbnail_dir, thumbnail_cache)
+
+    mapper = map if map_pair is None else map_pair
     missing = []
-    for period, source in snapshot["periods"].items():
-        try:
-            original, crs, width, height = read_original_thumbnail(source["original"], thumbnail_dir)
-        except (OSError, RasterioError, ValueError):
-            missing.append({"period": period, "resource": "original"})
-            continue
-        try:
-            classified = _classification_thumbnail(source, thumbnail_dir)
-        except TimeoutError as exc:
-            raise _classification_busy() from exc
-        except (OSError, RasterioError, ValueError):
-            missing.append({"period": period, "resource": "mask"})
-            continue
-        metadata = snapshot["metadata"][period]
-        report[period] = {
-            **metadata, "resolution": report_resolution(metadata), "crs": format_crs_label(crs),
-            "size": f"{width} × {height}",
-            "original_image": original, "classification_png": classified,
-        }
-        report[f"{period}_area"] = source["area"]
+    for period, (data, error) in zip(_PERIODS, mapper(read_period, _PERIODS), strict=True):
+        if error is not None:
+            missing.append(error)
+        else:
+            report[period] = data
+            report[f"{period}_area"] = snapshot["periods"][period]["area"]
     _raise_missing(missing)
     report["period_models"] = [snapshot["periods"][period]["model"] for period in _PERIODS]
     report["period_thresholds"] = [snapshot["periods"][period]["inference_parameters"].get("threshold") for period in _PERIODS]

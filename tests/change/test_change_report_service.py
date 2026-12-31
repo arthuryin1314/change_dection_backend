@@ -1,4 +1,5 @@
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 import copy
 import hashlib
 import os
@@ -31,6 +32,7 @@ from services.change import report as change_report
 from services.change.artifacts import VERIFICATION_VERSION, write_change_artifacts
 from services.change.transition_matrix import compute_transition_matrix_m2
 from utils.report.pdf import format_crs_label, format_report_datetime
+from utils.report.thumbnail_cache import ThumbnailCache, cache_scope
 from utils.gis.classification_area import summarize_classification_area_m2
 from utils.gis.classification_storage import RasterGrid, write_classification_result
 from utils.web.exception_handler import register_exception_handlers
@@ -270,6 +272,43 @@ def test_report_reuses_verified_thumbnails_across_units_and_rejects_original_rep
     with pytest.raises(change_report.ReportError) as exc:
         change_report.render_captured_report(first.snapshot, lambda *_: None, thumbnail_dir=directory)
     assert exc.value.data["missing_items"] == [{"period": "before", "resource": "original"}]
+
+
+def test_report_reuses_classification_thumbnail_prepared_for_single_result(report_case, tmp_path):
+    _, row, records, _ = report_case
+    cache = ThumbnailCache(tmp_path / "shared-thumbnails", user_id=7)
+    classification = records["before"]
+    prepared_key = change_report.prepare_classification_thumbnail(classification, cache)
+    entries = cache_scope(cache.root, 7, "classification", classification.id)
+    thumbnail, = entries.glob("*.thumbnail")
+    assert prepared_key == thumbnail.stem
+    prepared_mtime = thumbnail.stat().st_mtime_ns
+
+    captured = asyncio.run(change_report.capture_report(SimpleNamespace(), 7, "150", "ha"))
+    first = change_report.render_captured_report(captured.snapshot, lambda *_: None, thumbnail_cache=cache)
+    row.id = 151  # A second report history referencing the same two classification records.
+    second = change_report.render_captured_report(
+        {**captured.snapshot, "result_id": row.id}, lambda *_: None, thumbnail_cache=cache,
+    )
+
+    first_images = PdfReader(BytesIO(first)).pages[1].images
+    second_images = PdfReader(BytesIO(second)).pages[1].images
+    assert [image.data for image in first_images] == [image.data for image in second_images]
+    assert thumbnail.stat().st_mtime_ns == prepared_mtime
+
+
+def test_report_parallel_periods_keep_order_and_locate_missing_image(report_case):
+    _, _, _, images = report_case
+    captured = asyncio.run(change_report.capture_report(SimpleNamespace(), 7, "150", "ha"))
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        content = change_report.render_captured_report(captured.snapshot, lambda *_: None, map_pair=pool.map)
+        first_page = PdfReader(BytesIO(content)).pages[0].extract_text()
+        assert first_page.index("before catalog image") < first_page.index("after catalog image")
+
+        Path(images[2].img_path).unlink()
+        with pytest.raises(change_report.ReportError) as exc:
+            change_report.render_captured_report(captured.snapshot, lambda *_: None, map_pair=pool.map)
+        assert exc.value.data["missing_items"] == [{"period": "after", "resource": "original"}]
 
 
 @pytest.mark.parametrize(("legacy_resolution", "expected"), [

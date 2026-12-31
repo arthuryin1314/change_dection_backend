@@ -25,6 +25,7 @@ from router.binary_change.routes import router
 from services.binary_change import report as binary_report, tasks as task_service
 from services.resource.heavy_tasks import heavy_tasks
 from utils.security.get_user_by_token import get_current_user
+from utils.report.thumbnail_cache import ThumbnailCache, cache_scope
 from utils.web.exception_handler import register_exception_handlers
 
 
@@ -128,6 +129,27 @@ def test_binary_report_uses_catalog_at_acceptance_and_saved_detection_threshold(
     assert "受理后修改的名称" not in page and "2026-07-03" not in page
     assert "0.8 × <0.0001 米/像素" in page
     assert f"阈值 {row.model['threshold']}" in page
+
+
+def test_binary_report_reuses_prepared_sample_and_rejects_changed_raster(binary_result, tmp_path):
+    _, row, _, raster = binary_result
+    cache = ThumbnailCache(tmp_path / "shared-thumbnails", user_id=7)
+    prepared_key = binary_report.prepare_binary_thumbnail(row, cache)
+    thumbnail, = cache_scope(cache.root, 7, "binary", TASK_ID).glob("*.thumbnail")
+    assert prepared_key == thumbnail.stem
+    initial_mtime = thumbnail.stat().st_mtime_ns
+    captured = asyncio.run(binary_report.capture_report(SimpleNamespace(), 7, TASK_ID, "ha"))
+    content = binary_report.render_captured_report(captured.snapshot, lambda *_: None, thumbnail_cache=cache)
+    assert "黑白变化图" in PdfReader(BytesIO(content)).pages[0].extract_text()
+    assert thumbnail.stat().st_mtime_ns == initial_mtime
+
+    with rasterio.open(raster, "r+") as result:
+        pixels = result.read(1)
+        pixels[0, 0] = 0
+        result.write(pixels, 1)
+    with pytest.raises(binary_report.BinaryTaskError) as exc:
+        binary_report.render_captured_report(captured.snapshot, lambda *_: None, thumbnail_cache=cache)
+    assert exc.value.data["raster_status"] == "corrupt"
 
 
 def test_binary_repair_requires_a_valid_request_number(binary_result):

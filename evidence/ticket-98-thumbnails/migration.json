@@ -1,0 +1,14 @@
+{
+  "runId": "026134575ba5448887bbf7e3084fae0e",
+  "baseline": "7fc4b42e",
+  "indexes": [
+    "ix_binary_report_thumbnail_published",
+    "ix_classification_report_thumbnail_published",
+    "ix_images_report_thumbnail_published"
+  ],
+  "upgrade": true,
+  "replay": true,
+  "rollback": true,
+  "reapply": true,
+  "cleaned": true
+}

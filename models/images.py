@@ -2,7 +2,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
-    BigInteger, Boolean, CheckConstraint, Column, Date, DateTime, ForeignKey, Integer, JSON, Numeric, String, Text, func,
+    BigInteger, Boolean, CheckConstraint, Column, Date, DateTime, ForeignKey, Index, Integer, JSON, Numeric, String, Text, func,
     text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
@@ -37,6 +37,12 @@ class Image(Base):
     content_mask_identity: Mapped[dict[str, int] | None] = mapped_column(JSON, nullable=True)
     source_metadata: Mapped[dict[str, str | float | None] | None] = mapped_column(JSON(none_as_null=True))
     upload_time   = Column(DateTime, default=datetime.now)
+
+
+Index(
+    "ix_images_report_thumbnail_published", Image.upload_time, Image.id,
+    postgresql_where=Image.img_path.is_not(None) & Image.content_sha256.is_not(None),
+)
 
 
 class ImageMetadataPreference(Base):

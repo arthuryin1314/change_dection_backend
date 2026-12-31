@@ -13,12 +13,16 @@ from utils.content_hash import ContentHash, resolve_stable_content_sha256
 MISSING_PRODUCT = "已生成的 PDF 文件不可用，请核对报告。"
 
 
-def _root() -> Path:
+def export_root() -> Path:
     return Path(os.environ.get("PDF_EXPORT_DIR", "uploads/pdf_report_exports")).resolve()
 
 
+def shared_thumbnail_root() -> Path:
+    return export_root() / "shared-thumbnails"
+
+
 def directory(export_id: int) -> Path:
-    return _root() / "products" / str(export_id)
+    return export_root() / "products" / str(export_id)
 
 
 def product(export_id: int) -> Path:
@@ -26,7 +30,7 @@ def product(export_id: int) -> Path:
 
 
 def thumbnail_directory(user_id: int, source: PdfSource, result_id: str) -> Path:
-    return _root() / "thumbnails" / str(user_id) / source / result_id
+    return export_root() / "thumbnails" / str(user_id) / source / result_id
 
 
 def remove_interrupted_thumbnails(user_id: int, source: PdfSource, result_id: str) -> None:

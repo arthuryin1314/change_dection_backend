@@ -2,7 +2,7 @@ import asyncio
 from collections import Counter
 from collections.abc import AsyncIterator, Awaitable, Callable
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import AsyncExitStack, asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager, suppress
 from contextvars import copy_context
 from dataclasses import dataclass
 from functools import partial
@@ -15,6 +15,7 @@ SlotResource = Resource | Literal["raster"]
 _Capacity = Resource | Literal["shared_cpu"]
 LIMITS: dict[_Capacity, int] = {"upload": 2, "disk": 1, "cpu": 1, "map": 1, "shared_cpu": 4}
 _P = ParamSpec("_P")
+_Input = TypeVar("_Input")
 _T = TypeVar("_T")
 
 
@@ -69,6 +70,38 @@ class HeavyTasks:
                     return status
             return next(iter(requests))
         return None
+
+    @asynccontextmanager
+    async def idle_raster_slot(self) -> AsyncIterator[HeavyTaskSlot | None]:
+        """Borrow one raster slot without joining any foreground queue."""
+        if self._resources:
+            yield None
+            return
+        async with self._acquire("shared_cpu"):
+            yield self._slot
+
+    async def _run_on_idle_shared_cpu(self, work: Callable[[], _T]) -> tuple[_T] | tuple[()]:
+        # Only a running raster worker can request a second permit. locked() also checks waiters.
+        if self._resources["shared_cpu"].available.locked():
+            return ()
+        async with self._acquire("shared_cpu"):
+            return (await self._slot.run_sync(work),)
+
+    def map_raster_pair(
+        self, loop: asyncio.AbstractEventLoop, work: Callable[[_Input], _T], values: tuple[_Input, _Input],
+    ) -> tuple[_T, _T]:
+        """Run from an A6 raster worker and opportunistically use one idle worker for the second item."""
+        first, second = values
+        pending = asyncio.run_coroutine_threadsafe(self._run_on_idle_shared_cpu(partial(work, second)), loop)
+        try:
+            first_result = work(first)
+        except BaseException:
+            # Let any started second item finish before returning the caller's permit and error.
+            with suppress(BaseException):
+                pending.result()
+            raise
+        second_result = pending.result()
+        return first_result, second_result[0] if second_result else work(second)
 
     @asynccontextmanager
     async def _acquire(self, capacity: _Capacity) -> AsyncIterator[None]:

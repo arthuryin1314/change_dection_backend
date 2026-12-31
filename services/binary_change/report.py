@@ -2,12 +2,13 @@ import asyncio
 from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
+from typing import TypeVar
 
 import rasterio
 from rasterio.errors import RasterioError
 
 from crud.image import records as image_crud
-from models.binary_change_results import BinaryAreaSummary
+from models.binary_change_results import BinaryAreaSummary, BinaryChangeResult
 from schemas.change.contracts import REPORT_UNITS
 from services.binary_change.artifacts import binary_artifact_path, binary_storage_root, render_binary_preview
 from services.binary_change.errors import BinaryTaskError
@@ -18,9 +19,11 @@ from services.image.report_sources import (
 )
 from utils.content_hash import ContentChangedError, FileIdentity
 from utils.report.pdf import build_binary_pdf
+from utils.report.thumbnail_cache import ThumbnailCache
 
 
 _PERIODS = ("before", "after")
+_ThumbnailResult = TypeVar("_ThumbnailResult")
 
 
 async def _report_inputs(db, user_id, result_id):
@@ -66,7 +69,9 @@ async def capture_report(db, user_id: int, result_id: str, unit: str, *, snapsho
         if not source.get("path") or not source.get("sha256"):
             missing.append(period)
         else:
-            originals[period] = report_original(images[period], source["path"], source["sha256"], source.get("mask_sha256"))
+            originals[period] = report_original(
+                images[period], source["path"], source["sha256"], source.get("mask_sha256"), image_id=source.get("id"),
+            )
     _raise_missing_originals(missing)
     frozen = {
         "version": 1, "source_key": context.source_key, "result_id": row.id, "unit": unit,
@@ -159,7 +164,37 @@ def verify_captured_report(snapshot: dict) -> None:
     _raise_missing_originals(missing)
 
 
-def render_captured_report(snapshot: dict, progress: Callable[[int, str], None], *, thumbnail_dir: Path | None = None) -> bytes:
+def _use_binary_thumbnail(
+    snapshot: dict, path: Path, use: Callable[[str, Callable[[], bytes]], _ThumbnailResult],
+) -> _ThumbnailResult:
+    key = fingerprint("report-binary-png-gray207-v1", snapshot["artifact"]["sha256"])
+
+    def check_unchanged():
+        if asdict(FileIdentity.from_path(path, follow_symlinks=False)) != snapshot["verified_raster"]["identity"]:
+            raise ContentChangedError()
+
+    def build():
+        change_png = render_binary_preview(path, nodata_gray=207)
+        check_unchanged()
+        return change_png
+
+    thumbnail = use(key, build)
+    check_unchanged()
+    return thumbnail
+
+
+def prepare_binary_thumbnail(result: BinaryChangeResult, cache: ThumbnailCache) -> str | None:
+    if result.succeeded_at is None or result.artifact is None:
+        return None
+    snapshot = {"result_id": result.id, "artifact": result.artifact}
+    path, _ = _raster_details(snapshot)
+    return _use_binary_thumbnail(snapshot, path, lambda key, build: key if cache.prepare("binary", result.id, key, build) else None)
+
+
+def render_captured_report(
+    snapshot: dict, progress: Callable[[int, str], None], *, thumbnail_dir: Path | None = None,
+    thumbnail_cache: ThumbnailCache | None = None,
+) -> bytes:
     from services.binary_change.results import _raster_error, _read_failure_status
 
     progress(20, "VERIFYING_SOURCES")
@@ -170,7 +205,9 @@ def render_captured_report(snapshot: dict, progress: Callable[[int, str], None],
     for period in _PERIODS:
         source = snapshot["originals"][period]
         try:
-            photo, _, _, _ = read_original_thumbnail(source, thumbnail_dir, allow_grayscale=True)
+            photo, _, _, _ = read_original_thumbnail(
+                source, thumbnail_dir, allow_grayscale=True, thumbnail_cache=thumbnail_cache,
+            )
         except (OSError, RasterioError, ValueError):
             missing.append(period)
         else:
@@ -178,9 +215,12 @@ def render_captured_report(snapshot: dict, progress: Callable[[int, str], None],
             periods.append(({**metadata, "resolution": report_resolution(metadata)}, photo))
     _raise_missing_originals(missing)
     try:
-        change_png = render_binary_preview(path, nodata_gray=207)
-        if asdict(FileIdentity.from_path(path, follow_symlinks=False)) != snapshot["verified_raster"]["identity"]:
-            raise ContentChangedError()
+        def use(key, build):
+            if thumbnail_cache is not None:
+                return thumbnail_cache.render("binary", snapshot["result_id"], key, build)
+            return build()
+
+        change_png = _use_binary_thumbnail(snapshot, path, use)
     except (OSError, RasterioError) as exc:
         raise _raster_error(_read_failure_status(snapshot["result_id"], snapshot["artifact"])) from exc
     progress(80, "RENDERING_PDF")
