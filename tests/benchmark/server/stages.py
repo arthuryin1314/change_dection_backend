@@ -213,6 +213,7 @@ def observe_service_stages(events, worker, *, pool=None):
             (credentials, 'issue_session_token', 'session_creation'),
             (image_records, 'query_images', 'catalog_query'),
             (submissions, '_prepare_change_inputs', 'source_identity_check'),
+            (submissions, 'prepare_classifications', 'classification_reuse_preparation'),
             (submissions, 'lock_inputs', 'source_identity_recheck'),
             (orchestration, 'compute_transition_matrix_m2', 'transition_matrix'),
             (mapping_execution, '_prepare', 'business_artifact_publish'),

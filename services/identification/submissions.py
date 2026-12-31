@@ -25,6 +25,7 @@ from services.identification.errors import IdentificationBusyError, Identificati
 from services.identification.identity import ResultIdentity
 from services.model.availability import assess_version, prepare_version_assets
 from services.model.storage import VerifiedModelAssets
+from services.resource.heavy_tasks import heavy_tasks
 from utils.gis.classification_area import summarize_classification_area_m2
 from utils.gis.classification_storage import saved_raster_grid
 
@@ -88,7 +89,20 @@ async def prepare_classifications(db, user_id, model_id, sources, *, version_id=
                     )
     model_assets = await prepare_version_assets(db, model, version, "land-cover", exact=version_id is not None)
     started = perf_counter()
-    inspected = {paths: await asyncio.to_thread(_inspect, row) for paths, row in candidates.items()}
+    inspected = {}
+
+    async def inspect_batch(batch):
+        for paths, row in batch:
+            async with heavy_tasks.slot("raster", user_id) as slot:
+                inspected[paths] = await slot.run_sync(_inspect, row)
+
+    items = list(candidates.items())
+    if len(identities) == 2 and len(items) > 1:
+        async with asyncio.TaskGroup() as tasks:
+            tasks.create_task(inspect_batch(items[::2]))
+            tasks.create_task(inspect_batch(items[1::2]))
+    else:
+        await inspect_batch(items)
     return ClassificationPreparation(
         selected_version_id, model_assets, inspected, (perf_counter() - started) * 1000, identities,
     )

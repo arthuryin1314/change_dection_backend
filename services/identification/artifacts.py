@@ -6,8 +6,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from threading import Lock
 
-import numpy as np
 import rasterio
+from rasterio.windows import Window
 
 from utils.content_hash import FileIdentity
 from utils.gis.classification_result_lock import classification_raster_read_lock
@@ -18,6 +18,8 @@ from utils.gis.gdal_cache import bounded_gdal_cache
 
 
 ARTIFACT_NAMES = ("classes.tif", "valid_mask.tif")
+_INSPECTION_WINDOW_HEIGHT = 512
+_INSPECTION_WINDOW_WIDTH = 1024
 # Readers still open both files and check their grid before consulting pixel verification.
 _RECENT_VERIFICATIONS_LIMIT = 512
 _verification_lock = Lock()
@@ -113,15 +115,20 @@ def _inspect_pixels(classes, mask) -> tuple[set[str], bool]:
     assert reference is not None
     invalid: set[str] = set()
     inconsistent = False
-    for _, window in reference.block_windows(1):
-        values = classes.read(1, window=window) if classes is not None else None
-        valid = mask.read(1, window=window) if mask is not None else None
-        if values is not None and np.any(values > 5):
-            invalid.add("classes.tif")
-        if valid is not None and np.any(valid > 1):
-            invalid.add("valid_mask.tif")
-        if values is not None and valid is not None and classification_pixels_conflict(values, valid):
-            inconsistent = True
+    for row in range(0, reference.height, _INSPECTION_WINDOW_HEIGHT):
+        height = min(_INSPECTION_WINDOW_HEIGHT, reference.height - row)
+        for column in range(0, reference.width, _INSPECTION_WINDOW_WIDTH):
+            width = min(_INSPECTION_WINDOW_WIDTH, reference.width - column)
+            window = Window(column, row, width, height)
+            values = classes.read(1, window=window) if classes is not None else None
+            valid = mask.read(1, window=window) if mask is not None else None
+            if values is not None and values.max() > 5:
+                invalid.add("classes.tif")
+            if valid is not None and valid.max() > 1:
+                invalid.add("valid_mask.tif")
+            if (not inconsistent and values is not None and valid is not None and valid.min() == 0
+                    and classification_pixels_conflict(values, valid)):
+                inconsistent = True
     return invalid, inconsistent
 
 
