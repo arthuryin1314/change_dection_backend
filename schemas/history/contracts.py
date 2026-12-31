@@ -22,4 +22,4 @@ class ComparisonDeletionPreview(BaseModel):
 
 
 class HistoryDeletionConfirmation(BaseModel):
-    confirmation_token: str = Field(min_length=1, max_length=8192)
+    confirmation_token: str = Field(min_length=1, max_length=12288)

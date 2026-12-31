@@ -70,7 +70,7 @@ def observe_imagery(events, worker, pool):
             (binary_report, 'read_report_rgb', 'binary_pdf_original_read'),
             (binary_report, 'resolve_content_sha256', 'binary_pdf_digest'),
             (binary_report, 'build_binary_pdf', 'binary_pdf_layout'),
-            (binary_results, '_inspect_raster', 'binary_pdf_raster_check'),
+            (binary_results, 'inspect_saved_raster', 'binary_pdf_raster_check'),
             (downloads, '_write_zip', 'zip_build'),
             (downloads, 'export_classification_change_vector', 'classification_vector'),
             (raster, 'render_classification_png', 'classification_render'),

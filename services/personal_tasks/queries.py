@@ -108,6 +108,13 @@ def _target(snapshot: TaskSnapshot) -> TaskTarget | None:
         )
     if binary is not None and snapshot.job is not None:
         model_status = assess_version(snapshot.model, snapshot.version, "change-detection", exact=True).status
+        if snapshot.repair is not None:
+            return TaskTarget(
+                kind="binary_repair", id=binary.id, result_id=binary.id, history_available=True,
+                request_id=str(snapshot.repair.primary_request_id), model_id=binary.model["id"],
+                model_name=binary.model.get("name"), model_version=binary.model.get("version"),
+                threshold=binary.model.get("threshold"),
+            )
         succeeded = binary.succeeded_at is not None and snapshot.status not in ("CANCELLED", "STOPPING", "STOPPED")
         return TaskTarget(
             kind="binary_change", id=binary.id, result_id=binary.id if succeeded else None,
@@ -161,6 +168,8 @@ def _failure_reason(kind: TaskKind, failure: dict | None, status: str) -> str | 
     if status not in _FAILED:
         return None
     code = failure.get("code") if failure is not None else None
+    if kind == "binary_repair" and code is not None:
+        return inference_failure_message(code, binary=True, binary_repair=True)
     if kind == "classification_change":
         summary = _CHANGE_FAILURES.get(code or "", "分类对比失败，暂时无法确认具体原因")
         periods = failure.get("periods", {}) if failure is not None else {}
@@ -200,6 +209,8 @@ def _model_type(kind: TaskKind) -> ModelType:
 def _retry_unavailable(snapshot: TaskSnapshot) -> str | None:
     if snapshot.status != "FAILED":
         return None
+    if snapshot.task.kind == "binary_repair":
+        return "请打开原二值检测历史，重新核对成果后再决定是否修复"
     if not snapshot.image_path or (snapshot.task.kind != "identification" and not snapshot.after_path):
         return _ORIGINAL_UNAVAILABLE
     decision = assess_version(snapshot.model, snapshot.version, _model_type(snapshot.task.kind), exact=True)
@@ -353,7 +364,7 @@ async def get_detail(db: AsyncSession, user_id: int, task_id: int) -> TaskDetail
             started_at=attempt["started_at"], finished_at=finished_at,
             failure_reason=item.failure_reason if current else _failure_reason(item.kind, attempt["failure"], status),
         ))
-    if snapshot.binary is not None and item.target is not None:
+    if snapshot.binary is not None and snapshot.repair is None and item.target is not None:
         if len(attempts) > 1 and item.target.result_id is None:
             item.target.result_id = await latest_success_for_task(db, user_id, task_id)
             item.target.history_succeeded = item.target.result_id is not None
@@ -383,7 +394,8 @@ async def get_detail(db: AsyncSession, user_id: int, task_id: int) -> TaskDetail
         item.target.current_model = ComparisonModelVersion.model_validate(current_model) if current_model is not None else None
         item.input_unavailable_reason = options["input_unavailable_reason"]
         item.retry_unavailable_reason = options["retry_unavailable_reason"]
-    elif item.status == "FAILED" and snapshot.binary is not None and snapshot.job is not None and item.target is not None:
+    elif (item.status == "FAILED" and snapshot.binary is not None and snapshot.repair is None
+          and snapshot.job is not None and item.target is not None):
         original = snapshot.binary.model
         options = await binary_task_options(db, snapshot.binary, snapshot.job)
         item.target.model = ComparisonModelVersion.model_validate(public_model_snapshot(original, options["original_version_status"]))

@@ -84,10 +84,10 @@ async def get_classification_progress(
 
 def add_job(
     db: AsyncSession, version_id: int, image_path: str, *,
-    result_id: str | None = None, binary_result_id: str | None = None,
+    result_id: str | None = None, binary_result_id: str | None = None, binary_repair_id: str | None = None,
 ) -> InferenceJob:
     job = InferenceJob(
-        id=uuid4().hex, result_id=result_id, binary_result_id=binary_result_id,
+        id=uuid4().hex, result_id=result_id, binary_result_id=binary_result_id, binary_repair_id=binary_repair_id,
         version_id=version_id, image_path=image_path, status="QUEUED",
     )
     db.add(job)

@@ -120,17 +120,23 @@ async def binary_task_options(db: AsyncSession, row: BinaryChangeResult, job: In
             retry_reason = "原任务的临时文件尚未清理，请稍后核对"
         elif rejection is not None:
             retry_reason = rejection.message
-    current_model = None
-    if model is not None and current is not None:
-        current_options = (options if current.id == row.model["version_id"] else
-                           assess_version(model, current, "change-detection"))
-        if "new_task" in current_options.allowed_actions:
-            assert current.manifest is not None
-            current_model = {"id": model.id, "name": model.model_name, "version_id": current.id,
-                             "version": current.version, "threshold": current.manifest["threshold"], "status": "CURRENT"}
+    current_model = current_binary_model(model, current, options if current is not None and
+                                         current.id == row.model["version_id"] else None)
     return {"original_version_status": options.status, "current_model": current_model,
             "input_unavailable_reason": input_reason, "retry_unavailable_reason": retry_reason or input_reason,
             "retry_original_allowed": eligible and job.can_retry and retry_reason is None and input_reason is None}
+
+
+def current_binary_model(
+    model: SystemModel | None, current: SystemModelVersion | None, decision: VersionDecision | None = None,
+) -> dict | None:
+    if model is not None and current is not None:
+        current_options = decision if decision is not None else assess_version(model, current, "change-detection")
+        if "new_task" in current_options.allowed_actions:
+            assert current.manifest is not None
+            return {"id": model.id, "name": model.model_name, "version_id": current.id, "version": current.version,
+                    "threshold": current.manifest["threshold"], "status": "CURRENT"}
+    return None
 
 
 def serialize_task(row: BinaryChangeResult, job: InferenceJob) -> dict:

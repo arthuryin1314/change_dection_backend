@@ -136,6 +136,7 @@ def test_comparison_registers_only_independent_attempts_and_clusters_retry(infer
                 Json({"periods": {"before": {"status": "FAILED", "reason": "TIMEOUT: 私有诊断"}}}), request_id,
             ))
         upgrade = Path("migrations/027_personal_tasks.sql").read_text(encoding="utf-8")
+        cursor.execute(Path("migrations/rollback/047_binary_result_repairs.sql").read_text(encoding="utf-8"))
         cursor.execute(Path("migrations/rollback/027_personal_tasks.sql").read_text(encoding="utf-8"))
         cursor.execute(upgrade)
         cursor.execute("""
@@ -157,6 +158,7 @@ def test_comparison_registers_only_independent_attempts_and_clusters_retry(infer
         assert cursor.fetchall() == [("classification_change", 2)]
         # Restore the current attempt schema before the Web reads the backfilled tasks.
         cursor.execute(Path("migrations/046_running_task_stops.sql").read_text(encoding="utf-8"))
+        cursor.execute(Path("migrations/047_binary_result_repairs.sql").read_text(encoding="utf-8"))
 
     listed = env.client.get("/api/tasks")
     assert listed.status_code == 200, listed.text

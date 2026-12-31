@@ -9,10 +9,10 @@ from config.db_config import get_db
 from models.users import User
 from schemas.binary_change.contracts import (
     BinaryHistoryPage, BinaryHistoryPageSize, BinaryReportUnit, BinaryRequestId, BinaryTaskId,
-    CreateBinaryChangeTask, RetryBinaryChangeTask,
+    CreateBinaryChangeTask, CreateBinaryRepair, RetryBinaryChangeTask,
 )
 from schemas.resource.heavy_tasks import HeavyTaskId
-from services.binary_change import results, tasks
+from services.binary_change import repairs, results, tasks
 from services.binary_change.errors import BinaryTaskError
 from services.binary_change.submissions import retry_binary_task, submit_binary_task
 from utils.security.get_user_by_token import get_current_user
@@ -99,9 +99,22 @@ async def retry_task(task_id: BinaryTaskId, payload: RetryBinaryChangeTask, db: 
 @router.get("/{task_id}/result")
 async def get_result(task_id: BinaryTaskId, db: Database, current_user: CurrentUser):
     try:
-        data = await results.get_summary(db, current_user.id, task_id)
+        data = await repairs.get_result(db, current_user.id, task_id)
     except BinaryTaskError as exc:
         raise _http_error(exc) from exc
+    return _result_response(data)
+
+
+@router.post("/{task_id}/result/check")
+async def recheck_result(task_id: BinaryTaskId, db: Database, current_user: CurrentUser):
+    try:
+        data = await repairs.get_result(db, current_user.id, task_id, recheck=True)
+    except BinaryTaskError as exc:
+        raise _http_error(exc) from exc
+    return _result_response(data)
+
+
+def _result_response(data: dict):
     result_url = f"{router.prefix}/{data['task_id']}/result"
     raster_available = data["raster_status"] == "available"
     return api_response(200, "查询成功", jsonable_encoder({
@@ -109,7 +122,26 @@ async def get_result(task_id: BinaryTaskId, db: Database, current_user: CurrentU
         "preview_url": f"{result_url}/preview" if raster_available else None,
         "raster_url": f"{result_url}/raster" if raster_available else None,
         "report_url": f"{result_url}/report.pdf" if raster_available else None,
-    }))
+    }), headers={"Cache-Control": "no-store"})
+
+
+@router.post("/{task_id}/result/repairs")
+async def repair_result(task_id: BinaryTaskId, payload: CreateBinaryRepair, db: Database, current_user: CurrentUser):
+    try:
+        repair = await repairs.submit(db, current_user.id, task_id, payload.request_id)
+    except BinaryTaskError as exc:
+        raise _http_error(exc) from exc
+    code = 202 if repair.status in {"QUEUED", "RUNNING", "STOPPING"} else 200
+    return api_response(code, "已找到这次成果修复", repair.model_dump(mode="json"), headers={"Cache-Control": "no-store"})
+
+
+@router.get("/{task_id}/result/repairs/requests/{request_id}")
+async def get_repair_request(task_id: BinaryTaskId, request_id: BinaryRequestId, db: Database, current_user: CurrentUser):
+    try:
+        repair = await repairs.get_request(db, current_user.id, task_id, request_id)
+    except BinaryTaskError as exc:
+        raise _http_error(exc) from exc
+    return api_response(200, "查询成功", repair.model_dump(mode="json"), headers={"Cache-Control": "no-store"})
 
 
 @router.get("/{task_id}/result/preview")

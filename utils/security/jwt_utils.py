@@ -116,18 +116,21 @@ def verify_signed_token(token: str, token_type: str) -> dict:
         raise ValueError("Invalid token claims") from exc
 
 
-def create_history_deletion_token(user_id: int, history: str, result_ids: list[str | int]) -> str:
+def create_history_deletion_token(
+    user_id: int, history: str, result_ids: list[str | int], *, scope: dict[str, list[int]] | None = None,
+) -> str:
     return sign_token("history-deletion", {
         "sub": str(user_id), "history": history, "result_ids": result_ids,
         "exp": int((_utc_now() + timedelta(minutes=15)).timestamp()),
+        **({"scope": scope} if scope else {}),
     })
 
 
-def verify_history_deletion_token(token: str, user_id: int, history: str) -> list[str | int]:
+def verify_history_deletion_token(token: str, user_id: int, history: str) -> tuple[list[str | int], dict[str, list[int]]]:
     try:
         payload = verify_signed_token(token, "history-deletion")
         if payload["sub"] != str(user_id) or payload["history"] != history:
             raise ValueError("Token belongs to another account or history")
-        return payload["result_ids"]
+        return payload["result_ids"], payload.get("scope", {})
     except (ValueError, KeyError, binascii.Error) as exc:
         raise HTTPException(status_code=422, detail="删除预览已失效，请关闭窗口后再点“查看可删除的记录”") from exc

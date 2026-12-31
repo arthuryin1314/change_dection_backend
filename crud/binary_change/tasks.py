@@ -6,7 +6,7 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.inference.jobs import add_job
-from models.binary_change_results import BinaryAreaSummary, BinaryArtifactMetadata, BinaryChangeResult
+from models.binary_change_results import BinaryAreaSummary, BinaryArtifactMetadata, BinaryChangeRepair, BinaryChangeResult
 from models.inference_jobs import InferenceJob
 from models.personal_tasks import PersonalTask, PersonalTaskAttempt
 
@@ -35,8 +35,8 @@ async def list_succeeded(db: AsyncSession, user_id: int, *, offset: int, limit: 
     return tasks, total
 
 
-async def get_inference_result(db: AsyncSession, result_id: str) -> BinaryChangeResult | None:
-    return await db.get(BinaryChangeResult, result_id)
+async def get_inference_result(db: AsyncSession, result_id: str, *, lock: bool = False) -> BinaryChangeResult | None:
+    return await db.get(BinaryChangeResult, result_id, with_for_update=lock, populate_existing=lock)
 
 
 def save_inference_artifact(row: BinaryChangeResult, artifact: BinaryArtifactMetadata) -> None:
@@ -105,10 +105,13 @@ def requeue_task(job: InferenceJob, row: BinaryChangeResult) -> None:
 
 
 async def has_unfinished_binary_tasks(db: AsyncSession, user_id: int) -> bool:
-    task_id = await db.scalar(select(InferenceJob.id).join(
+    task_id = await db.scalar(select(InferenceJob.id).outerjoin(
         BinaryChangeResult, BinaryChangeResult.id == InferenceJob.binary_result_id,
+    ).outerjoin(
+        BinaryChangeRepair, BinaryChangeRepair.id == InferenceJob.binary_repair_id,
     ).where(
-        BinaryChangeResult.user_id == user_id, InferenceJob.finished_at.is_(None),
+        or_(BinaryChangeResult.user_id == user_id, BinaryChangeRepair.user_id == user_id),
+        InferenceJob.finished_at.is_(None),
     ).limit(1))
     return task_id is not None
 

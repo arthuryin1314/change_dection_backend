@@ -44,7 +44,9 @@ async def record_inference_outcome(db: AsyncSession, job: InferenceJob) -> None:
     failure = None
     if job.failure is not None:
         code = job.failure["code"]
-        failure = {"code": code, "message": inference_failure_message(code, binary=job.binary_result_id is not None)}
+        failure = {"code": code, "message": inference_failure_message(
+            code, binary=job.binary_result_id is not None, binary_repair=job.binary_repair_id is not None,
+        )}
     rows = await attempts.fetch_pending_attempts(db, inference_job_id=job.id)
     for attempt, task in rows:
         await finish_attempt(db, attempt, task, cast(AttemptStatus, job.status),

@@ -4,7 +4,7 @@ from sqlalchemy import String, and_, case, cast, delete, func, literal, select, 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, load_only
 
-from models.binary_change_results import BinaryChangeResult
+from models.binary_change_results import BinaryChangeRepair, BinaryChangeResult
 from models.change_results import ChangeResult, comparison_has_history
 from models.classification_results import ClassificationResult
 from models.inference_jobs import InferenceJob
@@ -165,13 +165,13 @@ async def list_model_version_references(db: AsyncSession, version_ids: list[int]
         else_="identification_cleanup_pending",
     )
     binary_type = case(
-        (successful_job, "binary_change_history"),
+        (successful_job & InferenceJob.binary_repair_id.is_(None), "binary_change_history"),
         (active_job, "binary_change_task"),
         else_="binary_change_cleanup_pending",
     )
     jobs = select(
         InferenceJob.version_id.label("version_id"),
-        func.coalesce(ClassificationResult.user_id, BinaryChangeResult.user_id).label("user_id"),
+        func.coalesce(ClassificationResult.user_id, BinaryChangeResult.user_id, BinaryChangeRepair.user_id).label("user_id"),
         case((InferenceJob.result_id.is_not(None), identification_type), else_=binary_type).label("record_type"),
         case((active_job, InferenceJob.status)).label("status"),
     ).select_from(InferenceJob).outerjoin(
@@ -179,7 +179,9 @@ async def list_model_version_references(db: AsyncSession, version_ids: list[int]
         (ClassificationResult.id == InferenceJob.result_id)
         | (successful_job & (ClassificationResult.status == "SUCCEEDED")
            & (ClassificationResult.inference_job_id == InferenceJob.id)),
-    ).outerjoin(BinaryChangeResult, BinaryChangeResult.id == InferenceJob.binary_result_id).where(
+    ).outerjoin(BinaryChangeResult, BinaryChangeResult.id == InferenceJob.binary_result_id).outerjoin(
+        BinaryChangeRepair, BinaryChangeRepair.id == InferenceJob.binary_repair_id,
+    ).where(
         InferenceJob.version_id.in_(version_ids),
     )
     # A later execution can release its version while history still points to the saved version.

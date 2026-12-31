@@ -21,10 +21,12 @@ from schemas.binary_change.contracts import CreateBinaryChangeTask, RetryBinaryC
 from schemas.model.manifest import ModelManifest
 from services.binary_change.artifacts import binary_artifact_path, binary_storage_root, inspect_binary_artifact
 from services.binary_change.errors import BinaryTaskError
-from services.binary_change.receipts import check_fingerprint, rejection_error, request_result, source_identity, temporarily_rejected
+from services.binary_change.receipts import (
+    binary_result_identity, check_fingerprint, rejection_error, request_result, source_identity, temporarily_rejected,
+)
 from services.image.errors import WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError
 from services.image.inputs import lock_inputs, prepare_inputs
-from services.model.availability import prepare_version_assets, recheck_version
+from services.model.availability import VersionAction, prepare_version_assets, recheck_version
 from services.model.storage import VerifiedModelAssets, get_model_asset_store
 from services.personal_tasks.attempts import accept_task
 
@@ -37,13 +39,14 @@ def _hash(values: object) -> str:
     return sha256(json.dumps(values, separators=(",", ":")).encode()).hexdigest()
 
 
-async def _lock_account(db: AsyncSession, user_id: int) -> None:
+async def lock_account(db: AsyncSession, user_id: int) -> None:
     if await get_user_by_id(db, user_id, lock=True) is None:
         raise BinaryTaskError(404, "未找到当前账号，请重新登录")
 
 
-async def _resolve_model(
+async def resolve_model(
     db: AsyncSession, model_id: int, assets: VerifiedModelAssets | None, *, exact_version_id: int | None = None,
+    action: VersionAction = "retry_original",
 ) -> dict:
     # Production switching, offlining and deletion take the same model lock.
     model, version = await get_model_and_version(db, model_id, version_id=exact_version_id, lock=True)
@@ -51,7 +54,7 @@ async def _resolve_model(
         raise BinaryTaskError(404, "未找到所选模型，请重新选择检测模型", error_code="MODEL_VERSION_NOT_FOUND")
     exact = exact_version_id is not None
     decision = await recheck_version(model, version, "change-detection", get_model_asset_store(), assets, exact=exact)
-    rejection = decision.rejection_for("retry_original" if exact else "new_task")
+    rejection = decision.rejection_for(action if exact else "new_task")
     if rejection is not None:
         status = 422 if rejection.code == "MODEL_VERSION_INCOMPATIBLE" else 409
         raise BinaryTaskError(status, rejection.message, error_code=rejection.code)
@@ -103,7 +106,7 @@ async def _submit(
             assert selection is not None
             fingerprint = _hash(selection.model_dump(exclude={"request_id"}))
         if await requests.get_request(db, user_id, request_id) is not None:
-            await _lock_account(db, user_id)
+            await lock_account(db, user_id)
             receipt = await requests.get_request(db, user_id, request_id)
             assert receipt is not None
             replay = await _replay(db, receipt, fingerprint)
@@ -117,7 +120,7 @@ async def _submit(
             raise
         # Another copy may have committed while this copy was checking files.
         await db.rollback()
-        await _lock_account(db, user_id)
+        await lock_account(db, user_id)
         receipt = await requests.get_request(db, user_id, request_id)
         if receipt is not None:
             replay = await _replay(db, receipt, fingerprint)
@@ -180,7 +183,7 @@ async def _accept(
             catalog, version = await get_model_and_version(db, model_id, version_id=exact_version_id)
             checked_version_id = version.id if version is not None else None
             assets = await prepare_version_assets(db, catalog, version, "change-detection", exact=retry is not None)
-            await _lock_account(db, user_id)
+            await lock_account(db, user_id)
             if request_id is not None:
                 receipt = await requests.get_request(db, user_id, request_id)
                 if receipt is not None:
@@ -189,7 +192,7 @@ async def _accept(
                         return replay
             images = await lock_inputs(db, user_id, prepared)
             try:
-                model = await _resolve_model(db, model_id, assets, exact_version_id=exact_version_id)
+                model = await resolve_model(db, model_id, assets, exact_version_id=exact_version_id)
             except BinaryTaskError as exc:
                 if resolution or retry is not None or exc.data.get("error_code") != "MODEL_VERSION_UNAVAILABLE":
                     raise
@@ -214,8 +217,7 @@ async def _accept(
         "path": str(source.path), "sha256": source.sha256, "mask_sha256": source.mask_sha256,
         "content_version": source.content_version,
     } for image, source in zip(images, prepared, strict=True)]
-    identity = _hash([*((source["id"], source["sha256"], source["mask_sha256"]) for source in inputs),
-                      model["version_id"], model["threshold"]])
+    identity = binary_result_identity(inputs, model)
     sources = source_identity(prepared)
     pinned_model = [model_id, model["version_id"]]
     if receipt is not None:

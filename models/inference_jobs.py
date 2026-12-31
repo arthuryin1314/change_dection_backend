@@ -20,11 +20,15 @@ class InferenceJob(Base):
         ),
         CheckConstraint("last_execution_stage IN ('PREPARING', 'INFERENCING')", name="ck_inference_jobs_last_stage"),
         CheckConstraint(
-            "(result_id IS NULL) <> (binary_result_id IS NULL)",
+            "(CASE WHEN result_id IS NULL THEN 0 ELSE 1 END) + "
+            "(CASE WHEN binary_result_id IS NULL THEN 0 ELSE 1 END) + "
+            "(CASE WHEN binary_repair_id IS NULL THEN 0 ELSE 1 END) = 1",
             name="ck_inference_jobs_single_target",
         ),
         CheckConstraint(
-            "(version_id IS NOT NULL OR (status IN ('FAILED', 'TIMEOUT', 'CANCELLED', 'STOPPED') AND finished_at IS NOT NULL)) "
+            "(version_id IS NOT NULL OR (finished_at IS NOT NULL AND "
+            "(status IN ('FAILED', 'TIMEOUT', 'CANCELLED', 'STOPPED') OR "
+            "(status = 'SUCCEEDED' AND binary_repair_id IS NOT NULL)))) "
             "AND (status <> 'CANCELLED' OR (version_id IS NULL AND finished_at IS NOT NULL AND started_at IS NULL))",
             name="ck_inference_jobs_pinned_version",
         ),
@@ -34,6 +38,9 @@ class InferenceJob(Base):
     result_id: Mapped[str | None] = mapped_column(ForeignKey("classification_results.id", ondelete="CASCADE"), unique=True)
     binary_result_id: Mapped[str | None] = mapped_column(
         ForeignKey("binary_change_results.id", ondelete="CASCADE"), unique=True,
+    )
+    binary_repair_id: Mapped[str | None] = mapped_column(
+        ForeignKey("binary_change_repairs.id", ondelete="CASCADE"), unique=True,
     )
     version_id: Mapped[int | None] = mapped_column(ForeignKey("system_model_versions.id", ondelete="RESTRICT"))
     image_path: Mapped[str] = mapped_column(Text)
@@ -111,7 +118,7 @@ class InferenceJob(Base):
     def finish_cleanup(self) -> None:
         self.execution_stage = None
         self.finished_at = datetime.now(timezone.utc)
-        if self.has_failed:
+        if self.has_failed or self.binary_repair_id is not None:
             self.version_id = None
 
     def requeue(self, *, version_id: int, image_path: str, preserve_started_at: bool = False) -> None:

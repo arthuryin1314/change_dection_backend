@@ -14,7 +14,7 @@ from services.binary_change.artifacts import (
 )
 from services.binary_change.errors import BinaryTaskError
 from services.binary_change.report import BinaryReportSourceError, build_binary_change_report
-from services.binary_change.tasks import binary_model_versions, get_task, serialize_history_task
+from services.binary_change.tasks import get_task, serialize_history_task
 from services.resource.heavy_tasks import heavy_tasks
 
 
@@ -26,7 +26,7 @@ _RASTER_MESSAGES = {
 }
 
 
-def _inspect_raster(
+def inspect_saved_raster(
     task_id: str, artifact: BinaryArtifactMetadata | None, *, read_areas: bool = False,
 ) -> BinaryRasterInspection:
     try:
@@ -40,7 +40,7 @@ def _raster_error(status: BinaryRasterStatus) -> BinaryTaskError:
     return BinaryTaskError(409, _RASTER_MESSAGES[status], missing_items=[{"resource": "raster"}], raster_status=status)
 
 
-async def _get_completed_task(
+async def get_completed_task(
     db: AsyncSession, user_id: int, task_id: str,
 ) -> tuple[BinaryChangeResult, InferenceJob]:
     row, job = await get_task(db, user_id, task_id)
@@ -51,22 +51,21 @@ async def _get_completed_task(
 
 
 async def _require_raster(row: BinaryChangeResult, *, read_areas: bool = False) -> tuple[Path, BinaryAreaSummary | None]:
-    status, path, calculated_areas = await asyncio.to_thread(_inspect_raster, row.id, row.artifact, read_areas=read_areas)
+    status, path, calculated_areas = await asyncio.to_thread(inspect_saved_raster, row.id, row.artifact, read_areas=read_areas)
     if path is None:
         raise _raster_error(status)
     return path, calculated_areas
 
 
 def _read_failure_status(task_id: str, artifact: BinaryArtifactMetadata | None) -> BinaryRasterStatus:
-    status = _inspect_raster(task_id, artifact).status
+    status = inspect_saved_raster(task_id, artifact).status
     return "temporarily_unreadable" if status == "available" else status
 
 
-async def get_summary(db: AsyncSession, user_id: int, task_id: str) -> dict:
-    row, job = await _get_completed_task(db, user_id, task_id)
+async def summarize(db: AsyncSession, row: BinaryChangeResult, job: InferenceJob) -> dict:
     artifact = row.artifact
     areas = artifact.get("areas") if artifact is not None else None
-    inspection = await asyncio.to_thread(_inspect_raster, row.id, artifact, read_areas=areas is None)
+    inspection = await asyncio.to_thread(inspect_saved_raster, row.id, artifact, read_areas=areas is None)
     if inspection.calculated_areas is not None and artifact is not None:
         areas = inspection.calculated_areas
         await task_crud.backfill_result_areas(db, row.id, artifact, areas)
@@ -74,10 +73,8 @@ async def get_summary(db: AsyncSession, user_id: int, task_id: str) -> dict:
     public_metadata = None
     if artifact is not None and BinaryArtifactMetadata.__required_keys__ <= artifact.keys():
         public_metadata = {key: value for key, value in artifact.items() if key not in ("sha256", "changed_pixels", "areas")}
-    _, _, original_version = await binary_model_versions(db, row.model, verify_assets=True)
     return {
         **serialize_history_task(row, job),
-        "original_version_status": original_version.status,
         "raster_status": inspection.status,
         "raster_message": _RASTER_MESSAGES.get(inspection.status),
         "artifact": public_metadata,
@@ -89,7 +86,7 @@ async def get_summary(db: AsyncSession, user_id: int, task_id: str) -> dict:
 
 
 async def get_preview(db: AsyncSession, user_id: int, task_id: str) -> bytes:
-    row, _ = await _get_completed_task(db, user_id, task_id)
+    row, _ = await get_completed_task(db, user_id, task_id)
     path, _ = await _require_raster(row)
     try:
         return await asyncio.to_thread(render_binary_preview, path)
@@ -98,7 +95,7 @@ async def get_preview(db: AsyncSession, user_id: int, task_id: str) -> bytes:
 
 
 async def get_raster_path(db: AsyncSession, user_id: int, task_id: str) -> Path:
-    row, _ = await _get_completed_task(db, user_id, task_id)
+    row, _ = await get_completed_task(db, user_id, task_id)
     path, _ = await _require_raster(row)
     return path
 
@@ -108,13 +105,13 @@ async def get_report(
 ) -> bytes:
     await db.close()
     async with heavy_tasks.slot("cpu", user_id, heavy_task_id) as slot:
-        row, _ = await _get_completed_task(db, user_id, task_id)
+        row, _ = await get_completed_task(db, user_id, task_id)
         artifact, inputs, model = row.artifact, row.inputs, row.model
         await db.close()
 
         def render():
             areas = artifact.get("areas") if artifact is not None else None
-            status, path, calculated_areas = _inspect_raster(task_id, artifact, read_areas=areas is None)
+            status, path, calculated_areas = inspect_saved_raster(task_id, artifact, read_areas=areas is None)
             if path is None:
                 raise _raster_error(status)
             if areas is None:

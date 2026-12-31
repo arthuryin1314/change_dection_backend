@@ -9,12 +9,13 @@ from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.Base import Base
-from models.binary_change_results import BinaryChangeResult
+from models.binary_change_results import BinaryChangeRepair, BinaryChangeResult
 from models.change_results import ChangeRequest, ChangeResult
 from models.classification_results import ClassificationResult
 from models.exports import VectorExport
 from models.images import Image
 from models.inference_jobs import InferenceJob
+from models.personal_tasks import PersonalTask
 from models.system_models import SystemModelVersion
 from models.users import User
 from router.history import routes as history_routes
@@ -47,7 +48,8 @@ def closure_env(account_database, monkeypatch, tmp_path):
         async with sessions.begin() as db:
             connection = await db.connection()
             await connection.run_sync(Base.metadata.create_all, tables=[
-                BinaryChangeResult.__table__, ChangeResult.__table__, ChangeRequest.__table__, InferenceJob.__table__,
+                BinaryChangeResult.__table__, PersonalTask.__table__, BinaryChangeRepair.__table__,
+                ChangeResult.__table__, ChangeRequest.__table__, InferenceJob.__table__,
                 VectorExport.__table__,
             ], checkfirst=False)
 

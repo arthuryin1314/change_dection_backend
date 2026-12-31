@@ -17,7 +17,7 @@ from pypdf import PdfReader
 from rasterio.transform import from_origin
 
 from config.db_config import get_db
-from crud.binary_change import tasks as task_crud
+from crud.binary_change import repairs as repair_crud, tasks as task_crud
 from models.binary_change_results import BinaryChangeResult
 from models.inference_jobs import InferenceJob
 from router.binary_change.routes import router
@@ -67,6 +67,7 @@ def binary_result(tmp_path, monkeypatch):
         side_effect=lambda db, user_id, task_id: (row, job) if (user_id, task_id) == (7, TASK_ID) else None,
     ))
     monkeypatch.setattr(task_crud, "task_for_result", AsyncMock(return_value=None))
+    monkeypatch.setattr(repair_crud, "latest_repair", AsyncMock(return_value=None))
     monkeypatch.setattr(task_service, "get_model_and_version", AsyncMock(return_value=(None, None)))
     monkeypatch.setattr(task_service, "get_version", AsyncMock(return_value=None))
     app = FastAPI()
@@ -98,6 +99,12 @@ def test_binary_report_uses_each_requested_unit_and_defaults_to_hectares(binary_
     invalid = client.get(f"{RESULT_URL}/report.pdf?unit=acre")
     assert invalid.status_code == 422
     assert invalid.json()["code"] == 422
+
+
+def test_binary_repair_requires_a_valid_request_number(binary_result):
+    client, _, _, _ = binary_result
+    response = client.post(f"{RESULT_URL}/repairs", json={"request_id": "invalid"})
+    assert response.status_code == 422, response.text
 
 
 def test_binary_report_waits_without_holding_database_connection(binary_result):

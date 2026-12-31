@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -36,3 +37,24 @@ class RetryBinaryChangeTask(BaseModel):
     request_id: UUID
     personal_task_id: int = Field(gt=0, le=2**31 - 1)
     expected_attempt_no: int = Field(gt=0, le=2**31 - 1)
+
+
+class CreateBinaryRepair(BaseModel):
+    request_id: UUID
+
+
+class BinaryRepairFailure(BaseModel):
+    code: str
+    message: str
+
+
+class BinaryRepairStatus(BaseModel):
+    id: str
+    task_id: str
+    request_id: UUID
+    personal_task_id: int
+    status: Literal["QUEUED", "RUNNING", "SUCCEEDED", "FAILED", "TIMEOUT", "CANCELLED", "STOPPING", "STOPPED"]
+    execution_stage: Literal["PREPARING", "INFERENCING", "RECOVERING"] | None
+    failure: BinaryRepairFailure | None
+    created_at: datetime
+    finished_at: datetime | None

@@ -7,6 +7,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.accounts.users import get_user_by_id
+from crud.binary_change.repairs import deletion_scope as binary_repair_deletion_scope
 from crud.binary_change.requests import mark_deleted as retire_binary_requests
 from crud.change import results as comparison_crud
 from crud.exports.records import invalidate_results
@@ -20,6 +21,8 @@ from models.classification_results import ClassificationResult
 from models.personal_tasks import AttemptStatus
 from schemas.exports.contracts import ExportSource
 from schemas.history.contracts import HistoryDeletionKind
+from services.binary_change.repairs import stop_deleted_repairs
+from services.image.errors import WorkflowConflictError
 from services.personal_tasks.exports import record_export_outcome
 from services.resource import cleanup, recovery
 from utils.security.jwt_utils import create_history_deletion_token, verify_history_deletion_token
@@ -89,20 +92,37 @@ async def preview_history_deletion(
 ):
     candidates, excluded = await _select_candidates(db, user_id, history, result_ids, lock=False)
     deletable_ids = [result_id for result_id, _ in candidates]
-    confirmation_token = create_history_deletion_token(user_id, history, deletable_ids) if deletable_ids else None
-    return {"deletable_ids": deletable_ids, "excluded": excluded, "confirmation_token": confirmation_token}
+    binary_ids = [row.id for _, row in candidates if isinstance(row, BinaryChangeResult)]
+    scope = {}
+    affected_repairs = {}
+    if binary_ids:
+        active, published = await binary_repair_deletion_scope(db, user_id, binary_ids)
+        scope = {"active_binary_repairs": active, "published_binary_repairs": published}
+        affected_repairs = {"binary_repairs_to_stop": len(active)}
+    confirmation_token = create_history_deletion_token(user_id, history, deletable_ids, scope=scope) if deletable_ids else None
+    return {"deletable_ids": deletable_ids, "excluded": excluded, "confirmation_token": confirmation_token,
+            **affected_repairs}
 
 
 async def confirm_history_deletion(
     db: AsyncSession, user_id: int, history: HistoryDeletionKind, token: str,
 ):
-    result_ids = verify_history_deletion_token(token, user_id, history)
+    result_ids, scope = verify_history_deletion_token(token, user_id, history)
     await get_user_by_id(db, user_id, lock=True)
     if history == "identification":
         await lock_classification_staging(db, user_id)
     candidates, skipped = await _select_candidates(db, user_id, history, result_ids, lock=True)
     if not candidates:
         return {"deleted_ids": [], "skipped": skipped}
+    binary_result_ids = [row.id for _, row in candidates if isinstance(row, BinaryChangeResult)]
+    if binary_result_ids:
+        active, published = await binary_repair_deletion_scope(db, user_id, binary_result_ids)
+        if (set(active).difference(scope.get("active_binary_repairs", ()))
+                or set(published).difference(scope.get("published_binary_repairs", ()))):
+            raise WorkflowConflictError(
+                "二值检测修复已改变删除范围。请重新查看可删除的记录和受影响的修复，再确认删除。",
+                error_code="BINARY_REPAIR_DELETE_PREVIEW_CHANGED",
+            )
 
     comparison_ids = tuple(cast(int, result_id) for result_id, row in candidates if isinstance(row, ChangeResult))
     failed_attempt_ids = await comparison_crud.related_failed_attempts(db, user_id, comparison_ids) if comparison_ids else ()
@@ -119,7 +139,6 @@ async def confirm_history_deletion(
             )
             failed_identifications = [row for row in previous if row.id not in protected]
     identification = [(row.id, row.classes_path, row.valid_mask_path) for row in (*identification_rows, *failed_identifications)]
-    binary_result_ids = [row.id for _, row in candidates if isinstance(row, BinaryChangeResult)]
     binary_tasks = await history_crud.tasks_ending_at(
         db, user_id, "binary_change", binary_result_ids,
     ) if binary_result_ids else set()
@@ -148,6 +167,7 @@ async def confirm_history_deletion(
         if identification_tasks:
             await history_crud.delete_owned_tasks(db, user_id, "identification", identification_tasks)
         if binary_ids:
+            await stop_deleted_repairs(db, user_id, binary_ids)
             await retire_binary_requests(db, user_id, result_ids=binary_ids, task_ids=binary_tasks)
         if binary_tasks:
             await history_crud.delete_owned_tasks(db, user_id, "binary_change", binary_tasks)

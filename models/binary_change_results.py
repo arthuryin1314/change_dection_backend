@@ -61,3 +61,24 @@ class BinaryChangeRequest(Base):
     is_primary: Mapped[bool] = mapped_column(server_default=false())
     selection: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
     rejection: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
+
+
+class BinaryChangeRepair(Base):
+    __tablename__ = "binary_change_repairs"
+    __table_args__ = (Index("ix_binary_change_repairs_owner_result", "user_id", "result_id"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("user_info.id", ondelete="CASCADE"))
+    # Keep the original reference to recognize delayed requests after history deletion.
+    result_id: Mapped[str] = mapped_column(String(32))
+    personal_task_id: Mapped[int] = mapped_column(ForeignKey("personal_tasks.id", ondelete="CASCADE"), unique=True)
+    primary_request_id: Mapped[UUID] = mapped_column(Uuid)
+    comparison: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
+
+
+class BinaryChangeRepairRequest(Base):
+    __tablename__ = "binary_change_repair_requests"
+
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("user_info.id", ondelete="CASCADE"), primary_key=True)
+    request_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    repair_id: Mapped[str] = mapped_column(ForeignKey("binary_change_repairs.id", ondelete="CASCADE"), index=True)

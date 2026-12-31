@@ -250,7 +250,7 @@ def test_production_switch_while_version_is_pinned_but_task_is_not_written(infer
     v2 = register_binary(env, model_id=v1["model_id"], version="2.0.0", threshold=0.85, weight=b"second")
     request = {**pair(env), "model_id": v1["model_id"]}
     pinned, allow_create, switching = Event(), Event(), Event()
-    resolve, lock = binary_change_tasks._resolve_model, catalog.lock_system_model
+    resolve, lock = binary_change_tasks.resolve_model, catalog.lock_system_model
 
     async def pause_creation(db, model_id, assets, *, exact_version_id):
         resolved = await resolve(db, model_id, assets, exact_version_id=exact_version_id)
@@ -262,7 +262,7 @@ def test_production_switch_while_version_is_pinned_but_task_is_not_written(infer
         switching.set()
         return await lock(db, model_id)
 
-    monkeypatch.setattr(binary_change_tasks, "_resolve_model", pause_creation)
+    monkeypatch.setattr(binary_change_tasks, "resolve_model", pause_creation)
     switch_url = f'/api/models/{v1["model_id"]}/versions/{v2["version_id"]}/production'
     with ThreadPoolExecutor(max_workers=2) as pool:
         submit_v1 = pool.submit(submit, env, request)

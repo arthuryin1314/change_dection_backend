@@ -10,7 +10,7 @@ from sqlalchemy.sql import ColumnElement
 
 from crud.inference.jobs import QUEUE_ORDER, classification_job_reference
 from crud.inference.worker_status import WorkerAvailability, select_availability
-from models.binary_change_results import BinaryChangeResult
+from models.binary_change_results import BinaryChangeRepair, BinaryChangeResult
 from models.change_results import ChangeRequest, ChangeResult, comparison_has_saved_matrix
 from models.classification_results import ClassificationResult
 from models.exports import VectorExport
@@ -59,6 +59,7 @@ class TaskSnapshot:
     identification_request_id: UUID | None
     identification_selection: dict | None
     export: VectorExport | None
+    repair: BinaryChangeRepair | None = None
 
 
 def _owned_classification_job(result, job):
@@ -95,18 +96,29 @@ def _current_tasks(user_id: int, task_id: int | None):
             task.id, task.kind, task.created_at, attempt.attempt_no, status,
             identification.id.label("identification_id"), binary.id.label("binary_id"),
             change.id.label("change_id"), job.id.label("job_id"), VectorExport.id.label("export_id"),
+            BinaryChangeRepair.id.label("repair_id"),
         ).select_from(task).join(attempt, and_(attempt.task_id == task.id, attempt.attempt_no == task.current_attempt_no))
         .outerjoin(identification, and_(task.kind == "identification", attempt.business_id == identification.id,
                                        identification.user_id == task.user_id))
-        .outerjoin(binary, and_(task.kind == "binary_change", attempt.business_id == binary.id, binary.user_id == task.user_id))
+        .outerjoin(BinaryChangeRepair, and_(
+            task.kind == "binary_repair", BinaryChangeRepair.personal_task_id == task.id,
+            BinaryChangeRepair.user_id == task.user_id, BinaryChangeRepair.result_id == attempt.business_id,
+        ))
+        .outerjoin(binary, and_(task.kind.in_(("binary_change", "binary_repair")), attempt.business_id == binary.id,
+                                binary.user_id == task.user_id))
         .outerjoin(change, and_(change.id == cast(case((task.kind == "classification_change", attempt.business_id)), BigInteger),
                                change.user_id == task.user_id))
-        .outerjoin(job, or_(_owned_classification_job(identification, job), job.binary_result_id == binary.id))
+        .outerjoin(job, or_(
+            _owned_classification_job(identification, job),
+            and_(task.kind == "binary_change", job.binary_result_id == binary.id),
+            job.binary_repair_id == BinaryChangeRepair.id,
+        ))
         .outerjoin(VectorExport, and_(task.kind == "vector_export", VectorExport.task_id == task.id,
                                       VectorExport.user_id == task.user_id))
         .where(
             task.user_id == user_id, or_(change.id.is_(None), change.phase != "MERGED"),
-            or_(task.kind != "binary_change", binary.id.is_not(None)),
+            or_(task.kind.not_in(("binary_change", "binary_repair")), binary.id.is_not(None)),
+            or_(task.kind != "binary_repair", and_(BinaryChangeRepair.id.is_not(None), binary.succeeded_at.is_not(None))),
             or_(task.kind != "classification_change", change.id.is_not(None)),
             or_(task.kind != "vector_export", VectorExport.id.is_not(None)),
             or_(attempt.status != "SUCCEEDED", identification.id.is_not(None), binary.id.is_not(None),
@@ -182,7 +194,7 @@ async def snapshots(
             Image.img_path, last_image.img_path, Image.image_name, last_image.image_name,
             SystemModel, SystemModelVersion, select_availability(), page.c.status,
             func.statement_timestamp(), _attempt_history() if task_id is not None else cast(None, String),
-            IdentificationRequest.request_id, IdentificationRequest.selection, VectorExport,
+            IdentificationRequest.request_id, IdentificationRequest.selection, VectorExport, BinaryChangeRepair,
         ).select_from(stats.outerjoin(page, true()))
         .outerjoin(task, task.id == page.c.id)
         .outerjoin(attempt, and_(attempt.task_id == page.c.id, attempt.attempt_no == page.c.attempt_no))
@@ -195,6 +207,7 @@ async def snapshots(
         .outerjoin(binary, binary.id == page.c.binary_id)
         .outerjoin(change, change.id == page.c.change_id)
         .outerjoin(VectorExport, VectorExport.id == page.c.export_id)
+        .outerjoin(BinaryChangeRepair, BinaryChangeRepair.id == page.c.repair_id)
         .outerjoin(ChangeRequest, and_(ChangeRequest.user_id == task.user_id, ChangeRequest.request_id == change.request_id,
                                        ChangeRequest.change_result_id == change.id))
         .outerjoin(job, job.id == page.c.job_id)
