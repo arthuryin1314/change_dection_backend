@@ -39,7 +39,24 @@ _BINARY_FAILURE_MESSAGES = {
 }
 
 
-def inference_failure_message(code: str, *, binary: bool) -> str:
+_BINARY_REPAIR_FAILURE_MESSAGES = {
+    "BINARY_REPAIR_EVIDENCE_MISSING": "原成果缺少完整校验资料，无法确认修复一致性。已保留原历史。",
+    "BINARY_REPAIR_MISMATCH": "重推栅格的文件校验值、空间范围或统计与原成果不一致。已保留原历史。",
+    "BINARY_REPAIR_RECHECK": "暂时无法确认修复文件，请重新核对成果。已保留原历史。",
+    "INPUT_CHANGED": "原影像或有效掩膜已改变，无法按原条件修复。已保留原历史。",
+    "ASSET_CHANGED": "原模型版本的文件已改变，无法按原条件修复。已保留原历史。",
+    "ASSET_MISSING": "原模型版本的文件缺失，无法按原条件修复。已保留原历史。",
+    "TIMEOUT": "原成果修复超时，请重新核对成果。已保留原历史。",
+    "OOM": "原成果修复时内存不足，请联系开发人员。已保留原历史。",
+    "NONZERO_EXIT": "原模型运行中断，请重新核对成果。已保留原历史。",
+    "WORKER_INTERRUPTED": "原成果修复已中断，请重新核对成果。已保留原历史。",
+    "OWNERSHIP_LOST": "修复条件发生变化，请重新核对成果。",
+}
+
+
+def inference_failure_message(code: str, *, binary: bool, binary_repair: bool = False) -> str:
+    if binary_repair:
+        return _BINARY_REPAIR_FAILURE_MESSAGES.get(code, "无法按原条件修复成果，请重新核对。已保留原历史。")
     messages = _BINARY_FAILURE_MESSAGES if binary else FAILURE_MESSAGES
     return messages.get(code, _INFERENCE_ERROR_MESSAGE)
 

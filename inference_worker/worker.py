@@ -13,6 +13,9 @@ from model_worker.runtime import RuntimeFailure, materialize_assets, run_blockin
 from rs_runner import INFERENCE_STARTED_MARKER
 from services.binary_change.artifacts import BinaryArtifactError, binary_artifact_path, persist_binary_artifact, reuse_binary_artifact
 from services.binary_change.artifacts import binary_storage_root as configured_binary_storage_root
+from services.binary_change.repair_artifacts import (
+    BinaryRepairArtifactError, cleanup_binary_repair_stage, prepare_binary_repair,
+)
 from services.image.source_files import external_mask_path
 from services.identification.generation import read_spatial_metadata
 from services.inference.errors import FAILURE_MESSAGES
@@ -85,7 +88,7 @@ class InferenceWorker:
         return await run_blocking(self._recover_report, job, row, manifest, workspace)
 
     def _recover_report(self, job, row, manifest, workspace):
-        if job.binary_result_id is None:
+        if job.binary_result_id is None and job.binary_repair_id is None:
             hashes = [(row.image_content_sha256, row.inference_parameters.get("mask_sha256"))]
         else:
             hashes = [(item["sha256"], item["mask_sha256"]) for item in row.inputs]
@@ -125,7 +128,10 @@ class InferenceWorker:
                     raise RuntimeFailure("CLEANUP_FAILED", "原推理容器仍存在，正在核对资源释放")
             elif job.runtime_identity is None:
                 raise RuntimeFailure("OWNERSHIP_LOST", "原推理缺少可核验的容器服务标识")
-        await self.remove_output_staging(job.container_name, job.result_id, job.binary_result_id, scope="stopped")
+        if job.binary_repair_id is not None:
+            await self.remove_binary_repair_staging(job.container_name)
+        else:
+            await self.remove_output_staging(job.container_name, job.result_id, job.binary_result_id, scope="stopped")
         await self.remove_workspace(job.container_name)
 
     def assign_devices(self, devices):
@@ -179,6 +185,19 @@ class InferenceWorker:
         staged = binary_artifact_path(stage.parent, stage.name)
         if staged.is_file():
             await run_blocking(self._promote_output, staged.parent, target.parent, name, allow_empty=True)
+
+    async def prepare_binary_repair(self, workspace, result_id, report, expected):
+        source = workspace / "output" / "mask.tif"
+        target = binary_artifact_path(self.binary_storage_root, result_id)
+        try:
+            return await run_blocking(prepare_binary_repair, source, target, attempt_name=workspace.name,
+                                      expected=expected, report=report)
+        except OSError as error:
+            raise BinaryRepairArtifactError("BINARY_REPAIR_RECHECK", "修复文件暂时无法读写，请重新核对") from error
+
+    async def remove_binary_repair_staging(self, name):
+        self._workspace(name)
+        await run_blocking(cleanup_binary_repair_stage, self.binary_storage_root, name)
 
     @classmethod
     def _stage_binary_inputs(cls, workspace, snapshots):

@@ -57,7 +57,7 @@ def binary_cleanup_directory(result_id: str) -> Path:
     return binary_storage_root() / result_id
 
 
-def _check_raster(path: Path, metadata: BinaryArtifactMetadata) -> None:
+def check_binary_raster(path: Path, metadata: BinaryArtifactMetadata) -> None:
     grid = RasterGrid(metadata["width"], metadata["height"], metadata["crs"], Affine(*metadata["transform"]))
     if not 0 < metadata["valid_pixels"] <= grid.width * grid.height or metadata["nodata"] != 255:
         raise BinaryArtifactError("二值结果的有效像素元数据不符合契约")
@@ -95,7 +95,7 @@ def _binary_metadata(path: Path, report: dict, sha256: str) -> BinaryArtifactMet
         "width": width, "height": height, "crs": report["crs"], "transform": report["transform"],
         "nodata": 255, "valid_pixels": report["valid_pixels"], "sha256": sha256,
     }
-    _check_raster(path, metadata)
+    check_binary_raster(path, metadata)
     metadata["areas"] = summarize_binary_areas(path, sha256)
     return metadata
 
@@ -131,7 +131,7 @@ def inspect_binary_artifact(
         digest, identity = resolve_stable_content_sha256(path)
         if digest != metadata["sha256"]:
             return BinaryRasterInspection("corrupt")
-        _check_raster(path, metadata)
+        check_binary_raster(path, metadata)
         areas = summarize_binary_areas(path, digest) if read_areas else None
         if FileIdentity.from_path(path) != identity:
             return BinaryRasterInspection("temporarily_unreadable")
