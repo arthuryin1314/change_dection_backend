@@ -33,6 +33,8 @@ from router.resource import routes as resource_routes  # noqa: E402  # Wait for 
 from services.identification.lifecycle import recover_expired_processing_results
 from services.notifications.retention import run_retention_cleanup
 from services.exports.lifecycle import VectorExportLifecycle  # noqa: E402
+from services.exports.pdf_lifecycle import PdfReportLifecycle  # noqa: E402
+from services.resource.heavy_tasks import LIMITS as HEAVY_TASK_LIMITS  # noqa: E402
 from services.sms.verification import SmsVerificationService
 from services.change.orchestration import (
     scan_stale_changes,
@@ -62,9 +64,15 @@ async def lifespan(app: FastAPI):
         app.state.sms_verification = SmsVerificationService(AsyncSessionLocal, sms_http)
         app.state.geoserver_map_http = map_http
         app.state.vector_exports = VectorExportLifecycle(AsyncSessionLocal)
+        app.state.pdf_reports = PdfReportLifecycle(AsyncSessionLocal)
         await app.state.vector_exports.recover()
-        export_worker = asyncio.create_task(app.state.vector_exports.run_queue())
-        export_cleanup = asyncio.create_task(app.state.vector_exports.run_cleanup())
+        await app.state.pdf_reports.recover()
+        export_workers = [
+            asyncio.create_task(app.state.vector_exports.run_queue()),
+            asyncio.create_task(app.state.vector_exports.run_cleanup()),
+            asyncio.create_task(app.state.pdf_reports.run_cleanup()),
+            *(asyncio.create_task(app.state.pdf_reports.run_queue()) for _ in range(HEAVY_TASK_LIMITS["shared_cpu"])),
+        ]
         upload_sessions.start_tmp_cleanup_task(AsyncSessionLocal)
         recovery.start_cleanup_task(AsyncSessionLocal)
         notification_cleanup = asyncio.create_task(run_retention_cleanup(AsyncSessionLocal))
@@ -73,9 +81,9 @@ async def lifespan(app: FastAPI):
             start_stale_scan()
             yield
         finally:
-            export_worker.cancel()
-            export_cleanup.cancel()
-            await asyncio.gather(export_worker, export_cleanup, return_exceptions=True)
+            for worker in export_workers:
+                worker.cancel()
+            await asyncio.gather(*export_workers, return_exceptions=True)
             notification_cleanup.cancel()
             with suppress(asyncio.CancelledError):
                 await notification_cleanup

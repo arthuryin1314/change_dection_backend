@@ -9,6 +9,10 @@ import { pathToFileURL } from 'node:url'
 import { estimateClock, loadPlaywright, openSession, probeBrowserClock } from './browser.mjs'
 import { measuredClick, observeClassificationDraws, paintedClassification, paintedEpoch } from './business/page_timing.mjs'
 import { fillLogin, loginCatalogReady, selectChangeInputs } from './business/pages.mjs'
+import {
+  acceptedReport, closeReportPreview, existingReport, previewReport, reportControls, reportQuery,
+  reportResponse, selectReportUnit,
+} from './business/pdf_reports.mjs'
 import { clickTiming } from './business/comparison_result.mjs'
 import { calibrationCriteria } from './calibration/criteria.mjs'
 import { expectedHistoryId, historyDetailUrl } from './imagery_ui.mjs'
@@ -32,7 +36,6 @@ const button = (page, name) => page.getByRole('button', { name, exact: true })
 const changePath = '/api/change-results'
 const history = '/changeDetection/change-history'
 const report = { runId: fixture.runId, requests: [], attempts: [], clocks: {} }
-const reportTimeout = 125_000
 const changeTimeout = 720_000
 
 async function login(browser, account, sessionNumber = 1) {
@@ -226,20 +229,23 @@ function readWhileActive(reader, progress, condition) {
   }
 }
 
-async function pdf(session, sample, path, { closeAndReopen = false, reader, progress, dispatch } = {}) {
+async function pdf(session, sample, mode, { closeAndReopen = false, reader, progress, dispatch } = {}) {
   const { page } = session
-  const dialog = page.getByRole('dialog', { name: 'PDF 报告预览' })
-  const choose = button(page, '预览 PDF 报告')
-  const exportButton = button(dialog, '导出 PDF')
-  const errorNotice = dialog.getByRole('alert')
-  async function checkError() {
-    if (await errorNotice.isVisible()) {
-      sample.errorFeedback = { message: await errorNotice.innerText(), visibleEpochMs: await paintedEpoch(page) }
-      throw new Error('ReportGenerationFailed')
-    }
+  const controls = reportControls(page)
+  const defaultReport = reportQuery(session.account, mode)
+  const query = closeAndReopen ? { ...defaultReport, unit: 'm2' } : defaultReport
+  if (closeAndReopen) {
+    const firstUnit = reportResponse(page, 'GET', defaultReport)
+    void firstUnit.catch(() => null)
+    await controls.open.click()
+    assert.equal((await existingReport(firstUnit)).status, 'ready')
+    const secondUnit = reportResponse(page, 'GET', query)
+    void secondUnit.catch(() => null)
+    await selectReportUnit(page, controls.panel, '平方米')
+    assert.equal(await existingReport(secondUnit), null)
   }
-  const firstRequest = page.waitForRequest(value => new URL(value.url()).pathname === path)
-  void firstRequest.catch(() => null)
+  const receipt = reportResponse(page, 'POST', query)
+  void receipt.catch(() => null)
   let stopReading
   try {
     if (dispatch) {
@@ -249,37 +255,42 @@ async function pdf(session, sample, path, { closeAndReopen = false, reader, prog
       if (Number.isFinite(sample.clickedEpochMs)) {
         sample.clickOffsetMs = sample.clickedEpochMs + dispatch.browserOffset - dispatch.serverTarget
       }
-    } else {
-      sample.clickedEpochMs = await measuredClick(choose, page)
-    }
-    await firstRequest
-    if (closeAndReopen) {
-      const waiting = dialog.getByRole('status')
-      await waiting.or(exportButton).or(errorNotice).first().waitFor()
-      await checkError()
-      if (await waiting.isVisible()) sample.waitingVisibleEpochMs = await paintedEpoch(page)
+    } else if (closeAndReopen) {
       stopReading = readWhileActive(reader, progress, 'during-pdf')
-      sample.closedEpochMs = await measuredClick(button(dialog, '关闭'), page)
-      await dialog.waitFor({ state: 'hidden' })
-      sample.reopenedEpochMs = await measuredClick(choose, page)
+      sample.clickedEpochMs = await measuredClick(controls.submit, page)
+    } else {
+      sample.clickedEpochMs = await measuredClick(controls.open, page)
     }
-    await exportButton.or(errorNotice).first().waitFor({ timeout: reportTimeout })
-    await checkError()
-    const iframe = dialog.locator('iframe[title="PDF 报告预览"][src^="blob:"]')
-    await iframe.waitFor()
+    const accepted = await acceptedReport(receipt, query)
+    sample.reportId = accepted.id
+    sample.unit = accepted.unit
+    sample.created = accepted.created
+    sample.acceptedEpochMs = await paintedEpoch(page)
+    if (closeAndReopen) {
+      if (await controls.waiting.isVisible()) sample.waitingVisibleEpochMs = await paintedEpoch(page)
+      sample.closedEpochMs = await measuredClick(controls.close, page)
+      await controls.panel.waitFor({ state: 'hidden' })
+      sample.reopenedEpochMs = await measuredClick(controls.open, page)
+      const reopened = reportResponse(page, 'GET', query)
+      void reopened.catch(() => null)
+      await selectReportUnit(page, controls.panel, '平方米')
+      await existingReport(reopened, accepted.id)
+    }
+    await previewReport(controls)
     sample.previewAndDownloadEpochMs = await paintedEpoch(page)
+    await closeReportPreview(controls)
     const target = join(output, `${sample.business}${dispatch ? `-${sample.account}` : ''}.pdf`)
-    await downloadFile(page, exportButton, target, Buffer.from('%PDF-'), sample, { clickField: 'exportClickedEpochMs' })
-    await button(dialog, '关闭').click()
+    await downloadFile(page, controls.download, target, Buffer.from('%PDF-'), sample, { clickField: 'exportClickedEpochMs' })
+    await controls.close.click()
+  } catch (error) {
+    if (await controls.error.isVisible()) {
+      sample.errorFeedback = { message: await controls.error.innerText(), visibleEpochMs: await paintedEpoch(page) }
+    }
+    throw error
   } finally {
     if (stopReading !== undefined) sample.readerOutcome = (await stopReading()).failure ?? 'success'
   }
   if (closeAndReopen) assert.equal(sample.readerOutcome, 'success')
-}
-
-function reportPath(account, mode) {
-  return mode === 'binary' ? `/api/binary-change-tasks/${account.binaryTaskId}/result/report.pdf`
-    : `${changePath}/history/${account.historyResultId}/report.pdf`
 }
 
 async function pdfGroup(browser, mode) {
@@ -288,9 +299,9 @@ async function pdfGroup(browser, mode) {
   const business = `${mode}-pdf-ten`
   assert.equal(accounts.length, required)
   assert.equal(new Set(accounts.map(account => account.id)).size, required)
-  assert.equal(new Set(accounts.map(account => reportPath(account, mode))).size, required)
-  const group = { business, expected: required, gaps: [], expectedPaths: Object.fromEntries(
-    accounts.map(account => [account.alias, reportPath(account, mode)])), attempts: [] }
+  assert.equal(new Set(accounts.map(account => reportQuery(account, mode).result_id)).size, required)
+  const group = { business, expected: required, gaps: [], expectedReports: Object.fromEntries(
+    accounts.map(account => [account.alias, reportQuery(account, mode)])), attempts: [] }
   report.pdfGroup = group
   function checkMemory() {
     if (freemem() < memoryReserveBytes(totalmem())) throw new Error('HostMemoryReserveReached')
@@ -301,7 +312,7 @@ async function pdfGroup(browser, mode) {
       checkMemory()
       const session = await login(browser, account)
       await openHistory(session, mode)
-      const buttonLocator = button(session.page, '预览 PDF 报告')
+      const buttonLocator = reportControls(session.page).open
       await buttonLocator.click({ trial: true })
       // The history detail starts map or binary preview reads. Finish this preparation before arming a new report.
       await session.page.waitForLoadState('networkidle', { timeout: 60_000 })
@@ -353,7 +364,7 @@ async function pdfGroup(browser, mode) {
   }, 250)
   try {
     group.attempts = await Promise.all(armed.map(({ session, box, browserOffset }) => attempt(session, business,
-      sample => pdf(session, sample, reportPath(session.account, mode), { dispatch: { box, browserOffset, target, serverTarget } }))))
+      sample => pdf(session, sample, mode, { dispatch: { box, browserOffset, target, serverTarget } }))))
   } finally {
     clearInterval(guard)
     if (memoryStop !== undefined) await memoryStop
@@ -483,16 +494,16 @@ async function individualReports(browser, writer, reader) {
   await stopIdle()
   await attempt(writer, 'classification-pdf-new', async sample => {
     await openHistory(writer, 'classification')
-    await pdf(writer, sample, `${changePath}/history/${writer.account.historyResultId}/report.pdf`)
+    await pdf(writer, sample, 'classification')
   })
   await attempt(writer, 'classification-pdf-close-reopen', async sample => {
     await openHistory(writer, 'classification')
-    await pdf(writer, sample, `${changePath}/history/${writer.account.historyResultId}/report.pdf`,
+    await pdf(writer, sample, 'classification',
       { closeAndReopen: true, reader, progress })
   })
   if (writer.account.binaryTaskId) await attempt(writer, 'binary-pdf-new', async sample => {
     await openHistory(writer, 'binary')
-    await pdf(writer, sample, `/api/binary-change-tasks/${writer.account.binaryTaskId}/result/report.pdf`)
+    await pdf(writer, sample, 'binary')
   })
   await progress.context.close()
 }

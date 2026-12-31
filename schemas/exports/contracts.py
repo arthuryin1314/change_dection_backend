@@ -7,6 +7,13 @@ from pydantic import BaseModel, Field, model_validator
 ExportSource = Literal["identification", "classification_change", "binary_change"]
 ExportFormat = Literal["gpkg", "shp"]
 ExportStatus = Literal["queued", "running", "ready", "failed", "expired", "unavailable"]
+MAX_COMPARISON_RESULT_ID = 2**63 - 1
+
+
+def normalize_comparison_id(value: str) -> str:
+    if not value.isascii() or not value.isdecimal() or not 0 < int(value) <= MAX_COMPARISON_RESULT_ID:
+        raise ValueError("分类对比结果编号无效")
+    return str(int(value))
 
 
 class VectorExportRequest(BaseModel):
@@ -17,12 +24,7 @@ class VectorExportRequest(BaseModel):
     @model_validator(mode="after")
     def normalize_result_id(self):
         if self.source == "classification_change":
-            if not self.result_id.isascii() or not self.result_id.isdecimal():
-                raise ValueError("分类对比结果编号无效")
-            result_id = int(self.result_id)
-            if not 0 < result_id < 2**63:
-                raise ValueError("分类对比结果编号无效")
-            self.result_id = str(result_id)
+            self.result_id = normalize_comparison_id(self.result_id)
         return self
 
 

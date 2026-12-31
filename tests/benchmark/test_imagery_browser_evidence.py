@@ -74,3 +74,30 @@ def test_group_requires_a_completed_layout_for_the_expected_result_of_each_accou
     assert group['max_concurrent_layout_windows'] == 2
     assert group['missing_or_unmatched_accounts'] == ['u003']
     assert set(group['windows']) == {'u001', 'u002'}
+
+
+def test_async_group_counts_only_new_matching_report_operations():
+    from tests.benchmark.imagery_browser import report_group_evidence
+
+    business = 'binary-pdf-ten'
+    expected = {
+        account: {'source': 'binary_change', 'result_id': str(index), 'unit': 'ha'}
+        for index, account in enumerate(('u001', 'u002', 'u003'), 1)
+    }
+    stages = [('binary_pdf_generation_started', 10), ('binary_pdf_layout_finished', 20)]
+    rows = []
+    for index, account in enumerate(expected, 1):
+        common = {
+            'business': business, 'account': account, 'path': '/api/exports/pdf', 'requestId': f'request-{account}',
+            'reportId': index, 'reportSource': 'binary_change',
+            'reportResultId': 'wrong-result' if index == 3 else str(index), 'reportUnit': 'ha',
+        }
+        if index != 2:
+            rows.append(common | {'event': 'pdf_report_accepted', 'serverMonotonicNs': 5})
+        rows.extend(common | {'event': stage, 'serverMonotonicNs': time, 'succeeded': True} for stage, time in stages)
+
+    group = report_group_evidence(rows, business, expected)
+
+    assert group['max_concurrent_layout_windows'] == 1
+    assert group['missing_or_unmatched_accounts'] == ['u002', 'u003']
+    assert set(group['windows']) == {'u001'}

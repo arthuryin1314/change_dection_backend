@@ -1,5 +1,6 @@
 import asyncio
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
+from decimal import Decimal
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
@@ -21,7 +22,7 @@ from crud.binary_change import repairs as repair_crud, tasks as task_crud
 from models.binary_change_results import BinaryChangeResult
 from models.inference_jobs import InferenceJob
 from router.binary_change.routes import router
-from services.binary_change import tasks as task_service
+from services.binary_change import report as binary_report, tasks as task_service
 from services.resource.heavy_tasks import heavy_tasks
 from utils.security.get_user_by_token import get_current_user
 from utils.web.exception_handler import register_exception_handlers
@@ -67,6 +68,7 @@ def binary_result(tmp_path, monkeypatch):
         side_effect=lambda db, user_id, task_id: (row, job) if (user_id, task_id) == (7, TASK_ID) else None,
     ))
     monkeypatch.setattr(task_crud, "task_for_result", AsyncMock(return_value=None))
+    monkeypatch.setattr(binary_report.image_crud, "get_image_by_id", AsyncMock(return_value=None))
     monkeypatch.setattr(repair_crud, "latest_repair", AsyncMock(return_value=None))
     monkeypatch.setattr(task_service, "get_model_and_version", AsyncMock(return_value=(None, None)))
     monkeypatch.setattr(task_service, "get_version", AsyncMock(return_value=None))
@@ -75,6 +77,7 @@ def binary_result(tmp_path, monkeypatch):
     register_exception_handlers(app)
     app.dependency_overrides[get_db] = lambda: SimpleNamespace(
         rollback=AsyncMock(), execute=AsyncMock(), commit=AsyncMock(), close=AsyncMock(),
+        scalar=AsyncMock(return_value=None),
     )
     app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=7)
     return TestClient(app, raise_server_exceptions=False), row, job, raster
@@ -101,6 +104,32 @@ def test_binary_report_uses_each_requested_unit_and_defaults_to_hectares(binary_
     assert invalid.json()["code"] == 422
 
 
+def test_binary_report_uses_catalog_at_acceptance_and_saved_detection_threshold(binary_result, monkeypatch):
+    _, row, _, _ = binary_result
+    image = SimpleNamespace(
+        image_name="第一次导出前的名称", capture_date=date(2026, 7, 2), satellite="SAT-1",
+        resolution=None, resolution_x=Decimal("0.7999999999998872"), resolution_y=Decimal("0.00004"),
+    )
+    monkeypatch.setattr(binary_report.image_crud, "get_image_by_id", AsyncMock(return_value=image))
+
+    async def capture():
+        captured = await binary_report.capture_report(SimpleNamespace(), 7, TASK_ID, "ha")
+        image.image_name = "受理后修改的名称"
+        image.capture_date = date(2026, 7, 3)
+        return captured, await binary_report.report_context(SimpleNamespace(), 7, TASK_ID)
+
+    captured, current = asyncio.run(capture())
+    assert current.source_key == captured.source_key
+    assert current.metadata["before"]["capture_date"] == "2026-07-03"
+    binary_report.verify_captured_report(captured.snapshot)
+    pdf = binary_report.render_captured_report(captured.snapshot, lambda *_: None)
+    page = PdfReader(BytesIO(pdf)).pages[0].extract_text()
+    assert "第一次导出前的名称" in page and "2026-07-02" in page
+    assert "受理后修改的名称" not in page and "2026-07-03" not in page
+    assert "0.8 × <0.0001 米/像素" in page
+    assert f"阈值 {row.model['threshold']}" in page
+
+
 def test_binary_repair_requires_a_valid_request_number(binary_result):
     client, _, _, _ = binary_result
     response = client.post(f"{RESULT_URL}/repairs", json={"request_id": "invalid"})
@@ -110,7 +139,7 @@ def test_binary_repair_requires_a_valid_request_number(binary_result):
 def test_binary_report_waits_without_holding_database_connection(binary_result):
     async def exercise():
         client, _, _, _ = binary_result
-        db = SimpleNamespace(close=AsyncMock())
+        db = SimpleNamespace(close=AsyncMock(), scalar=AsyncMock(return_value=None))
         client.app.dependency_overrides[get_db] = lambda: db
         task_id = uuid4()
         async with AsyncClient(transport=ASGITransport(app=client.app), base_url="http://test") as http:

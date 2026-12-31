@@ -436,6 +436,7 @@ def test_current_role_hides_restricted_result_and_expiry_disables_the_target(acc
         "classification_change",
         "identification",
         "image_map_publication",
+        "pdf_report",
         "vector_export",
     ]
     assert unread(client, first)["allowed_types"] == sorted([*user_types, "model_validation"])

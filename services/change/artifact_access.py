@@ -79,7 +79,7 @@ def check_mapping_access(row: ChangeResult, purpose: Literal["report", "vector",
 
 def readable_artifact_path(
     result_id: int, metadata: dict | None, kind: str, grid: RasterGrid | None, *,
-    verify_all: bool = False, allow_legacy_diagonal: bool = False,
+    verify_all: bool = False, allow_legacy_diagonal: bool = False, scan_transition_pixels: bool = True,
 ) -> Path:
     """Resolve and read the saved product, preserving missing and unreadable meanings."""
     try:
@@ -94,7 +94,7 @@ def readable_artifact_path(
                     raise ValueError("成果文件与已保存的校验信息不一致")
         if kind == "transition_geotiff":
             with open_transition_raster(path, grid) as raster:
-                if verify_all:
+                if verify_all and scan_transition_pixels:
                     for _, window in raster.block_windows(1):
                         pixels = raster.read(1, window=window)
                         invalid = pixels >= CLASS_COUNT**2

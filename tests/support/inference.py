@@ -77,6 +77,7 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
     from services.change import mapping_execution
     from services.image import upload_sessions
     from services.exports.lifecycle import VectorExportLifecycle
+    from services.exports.pdf_lifecycle import PdfReportLifecycle
     from services.resource import cleanup
     from utils.security.get_user_by_token import get_current_user
     from services.model.storage import LocalModelAssetStore, get_model_asset_store
@@ -111,6 +112,7 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
             cursor.execute(Path("migrations/039_binary_change_requests.sql").read_text(encoding="utf-8"))
             cursor.execute(Path("migrations/046_running_task_stops.sql").read_text(encoding="utf-8"))
             cursor.execute(Path("migrations/047_binary_result_repairs.sql").read_text(encoding="utf-8"))
+            cursor.execute(Path("migrations/048_pdf_report_exports.sql").read_text(encoding="utf-8"))
     async_engine = create_async_engine(os.environ["DATABASE_URL"], poolclass=NullPool,
                                      connect_args={"server_settings": {"search_path": schema + ",public"}})
     sessions = async_sessionmaker(async_engine, expire_on_commit=False)
@@ -135,6 +137,7 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
                    personal_tasks.router, notifications.router, vector_exports.router):
         application.include_router(router)
     application.state.vector_exports = VectorExportLifecycle(sessions)
+    application.state.pdf_reports = PdfReportLifecycle(sessions)
 
     async def db():
         async with sessions() as session:
@@ -152,6 +155,7 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
     monkeypatch.setattr(cleanup, "OPERATION_DIR", tmp_path / "operations")
     monkeypatch.setenv("CLASSIFICATION_RESULT_DIR", str(tmp_path / "results"))
     monkeypatch.setenv("VECTOR_EXPORT_DIR", str(tmp_path / "vector_exports"))
+    monkeypatch.setenv("PDF_EXPORT_DIR", str(tmp_path / "pdf_report_exports"))
     try:
         with TestClient(application) as client:
             yield SimpleNamespace(connection=connection, client=client, sessions=sessions, store=store,

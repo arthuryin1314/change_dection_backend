@@ -10,6 +10,10 @@ import { pathToFileURL } from 'node:url'
 import { loadPlaywright, openSession, probeBrowserClock } from './browser.mjs'
 import { measuredClick, observeClassificationDraws, paintedClassification, paintedEpoch } from './business/page_timing.mjs'
 import { fillLogin, loginCatalogReady, selectChangeInputs } from './business/pages.mjs'
+import {
+  acceptedReport, closeReportPreview, existingReport, previewReport, reportControls, reportEndpoint,
+  reportQuery, reportResponse,
+} from './business/pdf_reports.mjs'
 import { historyDetailUrl } from './imagery_ui.mjs'
 import { startResourceSampler, summarizeResources } from './measurement_resources.mjs'
 
@@ -27,7 +31,6 @@ const now = () => Date.now()
 const changePath = '/api/change-results'
 const historyPage = '/changeDetection/change-history?mode=classification'
 const historyPath = `${changePath}/history/unified`
-const writerReportPath = `${changePath}/history/${writerAccount.historyResultId}/report.pdf`
 const readerMapPath = `/api/identification-results/${readerAccount.beforeResult}/render`
 const pendingPhases = ['WAITING_BEFORE', 'ENSURING_BEFORE', 'ENSURING_AFTER']
 let sequence = 0
@@ -75,7 +78,7 @@ async function login(browser, account, drawsMap = false) {
     const path = new URL(request.url()).pathname
     const method = request.method()
     if (/\/uploads\/[^/]+\/chunks\/\d+$/.test(path)) return
-    const business = path === writerReportPath ? 'report'
+    const business = path === reportEndpoint || path.startsWith(`${reportEndpoint}/`) ? 'report'
       : method === 'POST' && path === '/api/images' ? 'merge'
         : path.startsWith('/api/heavy-tasks/') ? 'queue'
           : path === historyPath ? 'history' : path === readerMapPath ? 'map' : 'other'
@@ -261,24 +264,25 @@ function keepSampling(operation, interval) {
   return async () => { active = false; await work }
 }
 
-async function openReport(page, step) {
-  const dialog = page.getByRole('dialog', { name: 'PDF 报告预览' })
-  const requested = page.waitForRequest(request => new URL(request.url()).pathname === writerReportPath)
-  const clicked = await measuredClick(button(page, '预览 PDF 报告'), page)
-  await requested
-  await dialog.waitFor()
-  const row = { step, clicked, opened: now() }
+async function openReport(page, step, originalId) {
+  const controls = reportControls(page)
+  const query = reportQuery(writerAccount, 'classification')
+  const first = originalId === undefined
+  const receipt = reportResponse(page, first ? 'POST' : 'GET', query)
+  void receipt.catch(() => null)
+  const clicked = await measuredClick(controls.open, page)
+  const item = first ? await acceptedReport(receipt, query) : await existingReport(receipt, originalId)
+  await controls.panel.waitFor()
+  const row = { step, clicked, opened: now(), reportId: item.id, status: item.status, created: first }
   report.operations.push(row)
-  return { page, dialog, row }
+  return { page, controls, row }
 }
 
-async function downloadReport({ page, dialog, row }, filename) {
-  const exportButton = button(dialog, '导出 PDF')
-  const error = dialog.getByRole('alert')
-  await exportButton.or(error).first().waitFor({ timeout: 130_000 })
-  if (await error.isVisible()) throw new Error(await error.innerText())
-  await dialog.locator('iframe[title="PDF 报告预览"][src^="blob:"]').waitFor()
-  const [download] = await Promise.all([page.waitForEvent('download'), exportButton.click()])
+async function downloadReport({ page, controls, row }, filename) {
+  await previewReport(controls)
+  row.previewAndDownloadReady = await paintedEpoch(page)
+  await closeReportPreview(controls)
+  const [download] = await Promise.all([page.waitForEvent('download'), controls.download.click()])
   const target = join(output, filename)
   await download.saveAs(target)
   const file = await open(target)
@@ -291,7 +295,7 @@ async function downloadReport({ page, dialog, row }, filename) {
   } finally {
     await file.close()
   }
-  await button(dialog, '关闭').click()
+  await controls.close.click()
 }
 
 async function reportScenarios(writer) {
@@ -300,18 +304,22 @@ async function reportScenarios(writer) {
   const detail = historyDetailUrl(origin, writer.account, 'classification')
   await Promise.all([page.goto(detail), other.goto(detail)])
   const first = await openReport(page, 'report-open')
-  const waiting = await openReport(other, 'report-second-tab')
+  const originalId = first.row.reportId
+  const waiting = await openReport(other, 'report-second-tab', originalId)
   await delay(1100)
-  first.row.closed = await measuredClick(button(first.dialog, '关闭'), page)
-  await first.dialog.waitFor({ state: 'hidden' })
-  const reopened = await openReport(page, 'report-reopened')
+  first.row.closed = await measuredClick(first.controls.close, page)
+  await first.controls.panel.waitFor({ state: 'hidden' })
+  const reopened = await openReport(page, 'report-reopened', originalId)
   waiting.row.navigated = now()
   await other.goto(`${origin}/database`)
   await other.goto(origin + historyPage)
   await other.locator('.result-card').filter({ hasText: writer.account.historyTitle }).click()
   await other.waitForURL(url => url.searchParams.get('resultId') === String(writer.account.historyResultId))
-  const retry = await openReport(other, 'report-from-history-after-navigation')
+  const retry = await openReport(other, 'report-from-history-after-navigation', originalId)
   await Promise.all([downloadReport(reopened, 'reopened.pdf'), downloadReport(retry, 'history-retry.pdf')])
+  const fingerprints = await Promise.all(['reopened.pdf', 'history-retry.pdf'].map(async filename =>
+    createHash('sha256').update(await readFile(join(output, filename))).digest('hex')))
+  assert.equal(fingerprints[0], fingerprints[1])
   await other.close()
 }
 

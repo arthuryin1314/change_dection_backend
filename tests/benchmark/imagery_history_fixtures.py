@@ -155,11 +155,12 @@ async def seed_binary_asset(sessions, account, config, originals):
         await db.flush()
         model = {'id': saved_model.id, 'version_id': version.id, 'threshold': 0.5,
                  'name': saved_model.model_name, 'version': version.version}
+        finished_at = datetime.now(timezone.utc)
         db.add(BinaryChangeResult(id=task_id, user_id=account['id'], identity_sha256=digest,
-                                 inputs=originals, model=model, artifact=metadata))
+                                 inputs=originals, model=model, artifact=metadata, succeeded_at=finished_at))
         await db.flush()
         job = InferenceJob(id=uuid4().hex, binary_result_id=task_id, version_id=version.id,
-                           status='SUCCEEDED', image_path=originals[0]['path'], finished_at=datetime.now(timezone.utc))
+                           status='SUCCEEDED', image_path=originals[0]['path'], finished_at=finished_at)
         db.add(job)
         await db.commit()
     account['binaryTaskId'] = task_id
@@ -168,12 +169,13 @@ async def seed_binary_asset(sessions, account, config, originals):
 
 async def seed_progress_inputs(sessions, account, scratch):
     from models.images import Image
+    from services.image.storage import IMAGE_DIR
     from tests.benchmark.server.fixtures import _write_image
 
     async with sessions() as db:
         for index, period in enumerate(('before', 'after')):
             name = f'A2-{account["alias"]}-progress-{period}'
-            path = scratch / 'progress-inputs' / f'{name}.tif'
+            path = scratch / IMAGE_DIR / str(account['id']) / f'{name}.tif'
             bounds = _write_image(path, 92, index)
             db.add(Image(user_id=account['id'], image_name=name, capture_date=date(2024 + index, 3, 1),
                          image_type='RGB', resolution=0.8, satellite='A2 progress fixture', img_path=str(path), bbox=bounds))

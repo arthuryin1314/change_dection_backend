@@ -5,7 +5,7 @@ from uuid import UUID
 from sqlalchemy import BigInteger, String, and_, case, cast, func, or_, select, true
 from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import InstrumentedAttribute, aliased, load_only
+from sqlalchemy.orm import InstrumentedAttribute, aliased, load_only, undefer
 from sqlalchemy.sql import ColumnElement
 
 from crud.inference.jobs import QUEUE_ORDER, classification_job_reference
@@ -17,6 +17,7 @@ from models.exports import VectorExport
 from models.images import Image
 from models.identification_requests import IdentificationRequest
 from models.inference_jobs import InferenceJob
+from models.pdf_report_exports import PdfReportExport
 from models.personal_tasks import PersonalTask, PersonalTaskAttempt
 from models.system_models import SystemModel, SystemModelVersion
 from schemas.change.status import ACTIVE_MAPPING_STATES
@@ -60,6 +61,7 @@ class TaskSnapshot:
     identification_selection: dict | None
     export: VectorExport | None
     repair: BinaryChangeRepair | None = None
+    pdf_report: PdfReportExport | None = None
 
 
 def _owned_classification_job(result, job):
@@ -85,7 +87,7 @@ def _current_tasks(user_id: int, task_id: int | None):
         (change.mapping_status == "SUCCEEDED", "SUCCEEDED"),
         (attempt.status.in_(("FAILED", "TIMEOUT")), "FAILED"),
         (attempt.status == "SUCCEEDED", "SUCCEEDED"),
-        (VectorExport.status == "queued", "QUEUED"),
+        (or_(VectorExport.status == "queued", PdfReportExport.status == "queued"), "QUEUED"),
         (or_(identification.status == "FAILED", change.status == "FAILED", job.status.in_(("FAILED", "TIMEOUT"))), "FAILED"),
         (or_(identification.status == "SUCCEEDED", change.status == "SUCCEEDED", and_(binary.id.is_not(None), job.status == "SUCCEEDED")), "SUCCEEDED"),
         (job.status == "QUEUED", "QUEUED"),
@@ -97,6 +99,7 @@ def _current_tasks(user_id: int, task_id: int | None):
             identification.id.label("identification_id"), binary.id.label("binary_id"),
             change.id.label("change_id"), job.id.label("job_id"), VectorExport.id.label("export_id"),
             BinaryChangeRepair.id.label("repair_id"),
+            PdfReportExport.id.label("pdf_report_id"),
         ).select_from(task).join(attempt, and_(attempt.task_id == task.id, attempt.attempt_no == task.current_attempt_no))
         .outerjoin(identification, and_(task.kind == "identification", attempt.business_id == identification.id,
                                        identification.user_id == task.user_id))
@@ -115,14 +118,17 @@ def _current_tasks(user_id: int, task_id: int | None):
         ))
         .outerjoin(VectorExport, and_(task.kind == "vector_export", VectorExport.task_id == task.id,
                                       VectorExport.user_id == task.user_id))
+        .outerjoin(PdfReportExport, and_(task.kind == "pdf_report", PdfReportExport.task_id == task.id,
+                                         PdfReportExport.user_id == task.user_id))
         .where(
             task.user_id == user_id, or_(change.id.is_(None), change.phase != "MERGED"),
             or_(task.kind.not_in(("binary_change", "binary_repair")), binary.id.is_not(None)),
             or_(task.kind != "binary_repair", and_(BinaryChangeRepair.id.is_not(None), binary.succeeded_at.is_not(None))),
             or_(task.kind != "classification_change", change.id.is_not(None)),
             or_(task.kind != "vector_export", VectorExport.id.is_not(None)),
+            or_(task.kind != "pdf_report", PdfReportExport.id.is_not(None)),
             or_(attempt.status != "SUCCEEDED", identification.id.is_not(None), binary.id.is_not(None),
-                change.id.is_not(None), VectorExport.id.is_not(None)),
+                change.id.is_not(None), VectorExport.id.is_not(None), PdfReportExport.id.is_not(None)),
         )
     )
     if task_id is not None:
@@ -194,7 +200,7 @@ async def snapshots(
             Image.img_path, last_image.img_path, Image.image_name, last_image.image_name,
             SystemModel, SystemModelVersion, select_availability(), page.c.status,
             func.statement_timestamp(), _attempt_history() if task_id is not None else cast(None, String),
-            IdentificationRequest.request_id, IdentificationRequest.selection, VectorExport, BinaryChangeRepair,
+            IdentificationRequest.request_id, IdentificationRequest.selection, VectorExport, BinaryChangeRepair, PdfReportExport,
         ).select_from(stats.outerjoin(page, true()))
         .outerjoin(task, task.id == page.c.id)
         .outerjoin(attempt, and_(attempt.task_id == page.c.id, attempt.attempt_no == page.c.attempt_no))
@@ -207,6 +213,7 @@ async def snapshots(
         .outerjoin(binary, binary.id == page.c.binary_id)
         .outerjoin(change, change.id == page.c.change_id)
         .outerjoin(VectorExport, VectorExport.id == page.c.export_id)
+        .outerjoin(PdfReportExport, PdfReportExport.id == page.c.pdf_report_id)
         .outerjoin(BinaryChangeRepair, BinaryChangeRepair.id == page.c.repair_id)
         .outerjoin(ChangeRequest, and_(ChangeRequest.user_id == task.user_id, ChangeRequest.request_id == change.request_id,
                                        ChangeRequest.change_result_id == change.id))
@@ -252,6 +259,8 @@ async def snapshots(
             load_only(*version_columns),
         ).order_by(page.c.created_at.desc(), page.c.id.desc())
     )
+    if task_id is not None:
+        query = query.options(undefer(PdfReportExport.snapshot))
     rows = (await db.execute(query)).all()
     total, active_count = rows[0][:2]
     return [TaskSnapshot(*row[2:]) for row in rows if row[2] is not None], total, active_count

@@ -1,3 +1,5 @@
+from typing import cast
+
 from anyio import CancelScope
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import FileResponse
@@ -6,6 +8,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.types import Receive, Scope, Send
 
 from config.db_config import get_db
+from router.exports.responses import LeasedDownload, export_http_error
 from router.identification.errors import raise_http_error
 from schemas.change.contracts import (
     ChangeArtifactName,
@@ -13,15 +16,19 @@ from schemas.change.contracts import (
     ChangeResultId,
     CreateChangeResultRequest,
     RegenerateChangeMappingRequest,
+    REPORT_UNITS,
     ReportUnitQuery,
     RetryChangeResultRequest,
     StopChangeMappingRequest,
 )
 from schemas.change.status import ACTIVE_MAPPING_STATES
 from schemas.history.contracts import HistoryPage, HistoryPageSize
+from schemas.exports.pdf import PdfComparisonResultId, PdfReportRequest, ReportUnit
 from schemas.resource.heavy_tasks import HeavyTaskId
 from services.change import downloads, mapping_actions, report, results, submissions
 from services.change.errors import ChangeResultError
+from services.exports import downloads as export_downloads
+from services.exports.artifacts import ExportError
 from services.identification.errors import IdentificationError
 from services.inference.queue import QueuedInferenceRuntime, get_inference_runtime
 from utils.security.get_user_by_token import get_current_user
@@ -75,7 +82,7 @@ async def list_change_history(
 
 @router.get("/history/{result_id}/report.pdf")
 async def get_change_history_report(
-    result_id: ChangeResultId,
+    result_id: PdfComparisonResultId,
     request: Request,
     unit: ReportUnitQuery = "ha",
     db: AsyncSession = Depends(get_db),
@@ -83,11 +90,20 @@ async def get_change_history_report(
     heavy_task_id: HeavyTaskId = None,
 ):
     try:
+        if unit in REPORT_UNITS:
+            saved = await export_downloads.existing_pdf_preview(
+                db, current_user,
+                PdfReportRequest(source="classification_change", result_id=str(result_id), unit=cast(ReportUnit, unit)),
+            )
+            if saved is not None:
+                return LeasedDownload(saved, export_downloads.pdf, disposition="inline")
         content = await while_connected(request, report.build_change_report(
             db, result_id, current_user.id, unit, task_id=heavy_task_id,
         ))
     except report.ReportError as exc:
         return api_response(exc.status, exc.message, exc.data)
+    except ExportError as exc:
+        raise export_http_error(exc) from exc
     return Response(content=content, media_type="application/pdf", headers={"Cache-Control": "no-store"})
 
 

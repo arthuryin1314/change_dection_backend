@@ -13,7 +13,7 @@ from services.binary_change.artifacts import (
     render_binary_preview,
 )
 from services.binary_change.errors import BinaryTaskError
-from services.binary_change.report import BinaryReportSourceError, build_binary_change_report
+from services.binary_change import report
 from services.binary_change.tasks import get_task, serialize_history_task
 from services.resource.heavy_tasks import heavy_tasks
 
@@ -105,23 +105,7 @@ async def get_report(
 ) -> bytes:
     await db.close()
     async with heavy_tasks.slot("cpu", user_id, heavy_task_id) as slot:
-        row, _ = await get_completed_task(db, user_id, task_id)
-        artifact, inputs, model = row.artifact, row.inputs, row.model
+        captured = await report.capture_report(db, user_id, task_id, unit)
         await db.close()
-
-        def render():
-            areas = artifact.get("areas") if artifact is not None else None
-            status, path, calculated_areas = inspect_saved_raster(task_id, artifact, read_areas=areas is None)
-            if path is None:
-                raise _raster_error(status)
-            if areas is None:
-                assert calculated_areas is not None
-                areas = calculated_areas
-            try:
-                return build_binary_change_report(task_id, inputs, model, path, areas, unit)
-            except BinaryReportSourceError as exc:
-                raise BinaryTaskError(409, str(exc), missing_items=exc.missing_items) from exc
-            except (OSError, RasterioError) as exc:
-                raise _raster_error(_read_failure_status(task_id, artifact)) from exc
-
-        return await slot.run_sync(render)
+        await slot.run_sync(report.verify_captured_report, captured.snapshot)
+        return await slot.run_sync(report.render_captured_report, captured.snapshot, lambda *_: None)

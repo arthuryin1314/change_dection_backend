@@ -28,7 +28,7 @@ from shapely.geometry import box, shape
 from config.db_config import get_db
 from router.change import routes as change_results
 from services.change import report as change_report
-from services.change.artifacts import write_change_artifacts
+from services.change.artifacts import VERIFICATION_VERSION, write_change_artifacts
 from services.change.transition_matrix import compute_transition_matrix_m2
 from utils.report.pdf import format_crs_label, format_report_datetime
 from utils.gis.classification_area import summarize_classification_area_m2
@@ -76,7 +76,7 @@ def report_case(tmp_path, monkeypatch):
             area_status='SUCCEEDED', class_area_m2=[0, 3200, 0, 0, 0, 0],
             source={'image': {'id': index, 'name': 'image<font>&test',
                               'crs': grid.crs, 'width': 40, 'height': 20},
-                    'model': {'name': 'model'}},
+                    'model': {'name': 'model', 'version': '2.1.0'}},
         )
     row = SimpleNamespace(id=150, user_id=7, status='SUCCEEDED', calculated_at=now,
                           matrix_m2=[[0]*6 for _ in range(6)], common_valid_area_m2=None,
@@ -93,7 +93,9 @@ def report_case(tmp_path, monkeypatch):
     app.include_router(change_results.router)
     register_exception_handlers(app)
     app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=7)
-    app.dependency_overrides[get_db] = lambda: SimpleNamespace(rollback=AsyncMock(), close=AsyncMock())
+    app.dependency_overrides[get_db] = lambda: SimpleNamespace(
+        rollback=AsyncMock(), close=AsyncMock(), scalar=AsyncMock(return_value=None),
+    )
     return TestClient(app, raise_server_exceptions=False), row, records, images
 
 
@@ -105,6 +107,7 @@ def test_missing_saved_area_is_explained_not_500(report_case):
     assert response.status_code == 409
     assert response.headers['content-type'].startswith('application/json')
     assert 'before' in response.text and 'area' in response.text
+    assert response.json()['message'] == '无法生成报告，请核对前期分类面积统计。'
 
 
 def test_report_does_not_treat_missing_artifact_metadata_as_verified_legacy(report_case):
@@ -216,7 +219,64 @@ def test_report_uses_current_image_catalog_metadata(report_case, monkeypatch):
     assert captured["generated_at"][4] == "-" and captured["generated_at"][10] == " "
 
 
-@pytest.mark.parametrize(("legacy_resolution", "expected"), [(Decimal("10"), "10 米/像素"), (None, "未记录")])
+def test_report_freezes_catalog_metadata_at_acceptance(report_case):
+    _, _, _, images = report_case
+    images[1].image_name = '受理前已改名'
+    db = SimpleNamespace(close=AsyncMock())
+
+    async def capture():
+        original = await change_report.capture_report(db, 7, '150', 'ha')
+        images[1].image_name = '受理后再次改名'
+        current = await change_report.report_context(db, 7, '150')
+        renewed = await change_report.capture_report(db, 7, '150', 'ha', snapshot=original.snapshot)
+        return original, current, renewed
+
+    original, current, renewed = asyncio.run(capture())
+    assert current.source_key == original.source_key == renewed.source_key
+    assert current.metadata["before"]["name"] == '受理后再次改名'
+    frozen = json.loads(json.dumps(renewed.snapshot))
+    pdf = change_report.render_captured_report(frozen, lambda *_: None)
+    first_page = PdfReader(BytesIO(pdf)).pages[0].extract_text()
+    assert '受理前已改名' in first_page
+    assert '受理后再次改名' not in first_page
+    assert '实际模型版本\n2.1.0\n2.1.0' in first_page
+
+
+def test_report_reuses_verified_thumbnails_across_units_and_rejects_original_replacement(report_case, tmp_path):
+    _, _, _, images = report_case
+    db = SimpleNamespace(close=AsyncMock())
+    directory = tmp_path / "report-thumbnails"
+
+    first = asyncio.run(change_report.capture_report(db, 7, "150", "ha"))
+    change_report.verify_captured_report(first.snapshot)
+    first_pdf = change_report.render_captured_report(first.snapshot, lambda *_: None, thumbnail_dir=directory)
+    assert b"/DCTDecode" in first_pdf
+    cache = {path.name: path.stat().st_mtime_ns for path in directory.iterdir()}
+    assert len(cache) == 3  # One shared original and the two classification rasters.
+
+    second = asyncio.run(change_report.capture_report(db, 7, "150", "m2"))
+    change_report.verify_captured_report(second.snapshot)
+    second_pdf = change_report.render_captured_report(second.snapshot, lambda *_: None, thumbnail_dir=directory)
+    assert {path.name: path.stat().st_mtime_ns for path in directory.iterdir()} == cache
+    first_images = PdfReader(BytesIO(first_pdf)).pages[1].images
+    second_images = PdfReader(BytesIO(second_pdf)).pages[1].images
+    assert [image.data for image in first_images] == [image.data for image in second_images]
+
+    original = Path(images[1].img_path)
+    before = original.stat()
+    with rasterio.open(original, "r+") as raster:
+        raster.write(np.zeros((20, 40), dtype="uint16"), 1)
+    os.utime(original, ns=(before.st_atime_ns, before.st_mtime_ns))
+    with pytest.raises(change_report.ReportError) as exc:
+        change_report.render_captured_report(first.snapshot, lambda *_: None, thumbnail_dir=directory)
+    assert exc.value.data["missing_items"] == [{"period": "before", "resource": "original"}]
+
+
+@pytest.mark.parametrize(("legacy_resolution", "expected"), [
+    (Decimal("10"), "10 米/像素"), (None, "未记录"),
+    (Decimal("0.7999999999998872457496190691"), "0.8 米/像素"),
+    (Decimal("0.00004"), "<0.0001 米/像素"),
+])
 def test_pdf_prints_horizontal_before_vertical_and_preserves_legacy_resolution(report_case, legacy_resolution, expected):
     client, row, _, images = report_case
     images[1].resolution = None
@@ -257,13 +317,25 @@ def test_report_falls_back_to_classification_area_when_snapshot_area_is_missing(
 
 
 def test_report_allows_legacy_snapshot_without_image_hash(report_case, monkeypatch):
-    client, row, _, _ = report_case
+    client, row, records, _ = report_case
     row.before_snapshot.pop('image_content_sha256')
+    row.before_snapshot['inference_parameters'] = None
+    records['before'].inference_parameters = None
     monkeypatch.setattr(change_report, 'build_pdf', lambda report: b'%PDF-1.4')
 
     response = client.get('/api/change-results/history/150/report.pdf')
 
     assert response.status_code == 200
+
+
+def test_failed_mapping_attempt_keeps_existing_report_context(known_spatial_case):
+    _, row, _, _ = known_spatial_case
+    previous = asyncio.run(change_report.report_context(SimpleNamespace(), 7, "150"))
+
+    row.mapping_status, row.mapping_attempt_id = 'FAILED', 'new-attempt'
+
+    current = asyncio.run(change_report.report_context(SimpleNamespace(), 7, "150"))
+    assert current.source_key == previous.source_key
 
 
 def test_report_rejects_mismatched_image_hash(report_case, monkeypatch):
@@ -446,6 +518,31 @@ def test_report_requires_all_completed_mapping_files(known_spatial_case, filenam
     assert response.json()["data"]["missing_items"] == [{"resource": "transition_artifact"}]
     assert response.json()["data"]["error_code"] == "CHANGE_MAPPING_MISSING"
     assert response.json()["data"]["status"] == "SUCCEEDED"
+
+
+def test_verified_mapping_shortcut_still_requires_matching_raster_bytes(known_spatial_case):
+    _, row, _, directory = known_spatial_case
+    row.analysis_identity_sha256 = "a" * 64
+    row.artifact_metadata.update(
+        verification_version=VERIFICATION_VERSION, source_version={"analysis_identity_sha256": row.analysis_identity_sha256},
+    )
+    path = directory / "transition.tif"
+    original_stat = path.stat()
+    row.artifact_metadata["transition_geotiff"].update(
+        sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
+        size_bytes=original_stat.st_size, mtime_ns=original_stat.st_mtime_ns,
+    )
+    captured = asyncio.run(change_report.capture_report(SimpleNamespace(), 7, "150", "ha"))
+    change_report.verify_captured_report(captured.snapshot)
+    with rasterio.open(path, "r+") as raster:
+        values = raster.read(1)
+        values[0, 0] = 2  # Still a legal transition code, but differs from the published result.
+        raster.write(values, 1)
+    os.utime(path, ns=(original_stat.st_atime_ns, original_stat.st_mtime_ns))
+
+    with pytest.raises(change_report.ReportError) as exc:
+        change_report.render_captured_report(captured.snapshot, lambda *_: None)
+    assert exc.value.data["error_code"] == "CHANGE_MAPPING_UNREADABLE"
 
 
 def test_report_checks_history_owner_before_opening_files(report_case):

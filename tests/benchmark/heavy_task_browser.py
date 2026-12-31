@@ -40,8 +40,10 @@ def tag_browser_requests(app, run_id, accounts):
             alias = dict(scope["headers"]).get(b"x-a6-actor")
             if alias in aliases:
                 path = scope["path"]
-                if path.endswith("/report.pdf"):
+                if path.endswith("/report.pdf") or (scope["method"] == "POST" and path == "/api/exports/pdf"):
                     business = "report"
+                elif path == "/api/exports/pdf" or path.startswith("/api/exports/pdf/"):
+                    business = "report-read"
                 elif CHUNK_PATH.fullmatch(path):
                     business = "chunk"
                 elif scope["method"] == "POST" and path == "/api/images":
@@ -142,6 +144,7 @@ def test_collect_heavy_task_browser(monkeypatch, tmp_path):
     for key, value in {
         "CHANGE_RESULT_ARTIFACT_DIR": artifacts, "CLASSIFICATION_RESULT_DIR": classifications,
         "CHANGE_INPUT_SNAPSHOT_DIR": tmp_path / "snapshots", "MODEL_ASSET_DIR": tmp_path / "models",
+        "PDF_EXPORT_DIR": tmp_path / "pdf-exports",
         "PYTHON_DOTENV_DISABLED": "1", "SQL_ECHO": "false", "JWT_SECRET_KEY": token_hex(32),
         "JWT_ALGORITHM": "HS256", "JWT_ACCESS_TOKEN_EXPIRE_HOURS": "1",
     }.items():

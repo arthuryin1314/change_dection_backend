@@ -1,0 +1,342 @@
+{
+  "run": "fe813dcc8e00429ca9d83108ce0b1db0",
+  "sourceBytes": [
+    1445073721,
+    2261866770
+  ],
+  "binarySource": {
+    "model": {
+      "name": "LCD-Net",
+      "id": 2,
+      "version_id": 2,
+      "version": "1.1.0",
+      "threshold": 0.5,
+      "package_sha256": "ba982cd8558c0faf5f4ffc0ee92b3e4d6f5b2d3bdf602f1718a77db46384a2c5",
+      "weight_sha256": "9b87cb21c6f3be12ccc585812f812d5768e1768540d3111be406a31a1b2f894e",
+      "code_config_sha256": "2a1e8470dcfc11289c332c6dba7bfb17c546eaff39842016c789f000d75ff635",
+      "image_digest": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7"
+    },
+    "artifact": {
+      "width": 21141,
+      "height": 22649,
+      "crs": "EPSG:4528",
+      "transform": [
+        1.0,
+        0.0,
+        40591232.5,
+        0.0,
+        -1.0,
+        3565276.5
+      ],
+      "nodata": 255,
+      "valid_pixels": 478778711,
+      "sha256": "b18ab4ac7aa0092259f3a4e5f0a229fe618ad5aa5c12966a174265baef45e785",
+      "areas": {
+        "changed_pixels": 4762970,
+        "changed_area_m2": 4761734.352206549,
+        "valid_area_m2": 478655959.17808276,
+        "change_ratio": 0.009948135525948728
+      }
+    },
+    "source": [
+      "f9c9e1c14fba564418be5b69d30a8f6ae124076aa15467eb4079b4caf120c0cc",
+      "b8782ac548e55076bb693f0b219b8811f091de5d28321dc834706c57e049cb31"
+    ]
+  },
+  "samples": [
+    {
+      "filename": "classification.pdf",
+      "sha256": "79b758a7cee102ec1c176cd235c492157c331a660566891df23447893fd5d295",
+      "bytes": 8691375,
+      "pages": 6,
+      "imagesByPage": [
+        0,
+        4,
+        1,
+        0,
+        0,
+        0
+      ],
+      "found": [
+        "u013-受理前改名",
+        "2024-02-05",
+        "A1-u013-after",
+        "2025-03-01",
+        "0.8 米/像素",
+        "DeepLabV3+ Xception",
+        "1.0.0",
+        "前期分类图",
+        "后期分类图",
+        "有向转移结果",
+        "统一图例",
+        "面积与转移矩阵",
+        "47865.5959 公顷"
+      ],
+      "absent": [
+        "u013-受理后改名",
+        "2024-01-08"
+      ]
+    },
+    {
+      "filename": "classification-again.pdf",
+      "sha256": "beaa77e2e0f06d9f378980fd7fe926ad5b4f1de7c91ca909450fc44fdec819b5",
+      "bytes": 8691377,
+      "pages": 6,
+      "imagesByPage": [
+        0,
+        4,
+        1,
+        0,
+        0,
+        0
+      ],
+      "found": [
+        "u013-受理前改名",
+        "2024-02-05",
+        "A1-u013-after",
+        "2025-03-01",
+        "0.8 米/像素",
+        "DeepLabV3+ Xception",
+        "1.0.0",
+        "前期分类图",
+        "后期分类图",
+        "有向转移结果",
+        "统一图例",
+        "面积与转移矩阵",
+        "47865.5959 公顷"
+      ],
+      "absent": [
+        "u013-受理后改名",
+        "2024-01-08"
+      ]
+    },
+    {
+      "filename": "binary.pdf",
+      "sha256": "f6dd16b8f65df750fd6d24ed1ff393b328a7f2d89b2b35dc7f0b3b609bcb81d9",
+      "bytes": 6380209,
+      "pages": 1,
+      "imagesByPage": [
+        3
+      ],
+      "found": [
+        "u013-受理后改名",
+        "2024-01-08",
+        "LCD-Net",
+        "1.1.0",
+        "阈值 0.5",
+        "黑白变化图",
+        "476.1734 公顷",
+        "47865.5959 公顷",
+        "0.99%"
+      ],
+      "absent": [
+        "u013-受理前改名",
+        "2024-02-05"
+      ]
+    }
+  ],
+  "classification": {
+    "original": {
+      "source": "classification_change",
+      "result_id": "12",
+      "unit": "ha",
+      "id": 1,
+      "task_id": 57,
+      "status": "queued",
+      "phase": "QUEUED",
+      "progress": 0,
+      "reason": null,
+      "expires_at": null,
+      "generated_at": null,
+      "size_bytes": null,
+      "material_changes": [],
+      "created": true,
+      "at": 1798729152188.9,
+      "accepted": 1798729152320
+    },
+    "afterRename": {
+      "source": "classification_change",
+      "result_id": "12",
+      "unit": "ha",
+      "id": 1,
+      "task_id": 57,
+      "status": "running",
+      "phase": "PREPARING_IMAGES",
+      "progress": 45,
+      "reason": null,
+      "expires_at": null,
+      "generated_at": null,
+      "size_bytes": null,
+      "material_changes": [
+        {
+          "period": "before",
+          "field": "name",
+          "label": "影像名称",
+          "before": "u013-受理前改名",
+          "after": "u013-受理后改名"
+        },
+        {
+          "period": "before",
+          "field": "capture_date",
+          "label": "拍摄日期",
+          "before": "2024-02-05",
+          "after": "2024-01-08"
+        }
+      ],
+      "created": false
+    },
+    "task": {
+      "transferMs": 160,
+      "size": 8691375,
+      "sha256": "79b758a7cee102ec1c176cd235c492157c331a660566891df23447893fd5d295"
+    },
+    "notification": {
+      "transferMs": 135,
+      "size": 8691375,
+      "sha256": "79b758a7cee102ec1c176cd235c492157c331a660566891df23447893fd5d295"
+    },
+    "history": {
+      "transferMs": 165,
+      "size": 8691375,
+      "sha256": "79b758a7cee102ec1c176cd235c492157c331a660566891df23447893fd5d295"
+    },
+    "expiredThenReissued": {
+      "transferMs": 161,
+      "size": 8691377,
+      "sha256": "beaa77e2e0f06d9f378980fd7fe926ad5b4f1de7c91ca909450fc44fdec819b5"
+    }
+  },
+  "binary": {
+    "interrupted": {
+      "source": "binary_change",
+      "result_id": "89e324abe586415094e3c8a3c30ce937",
+      "unit": "ha",
+      "id": 4,
+      "task_id": 60,
+      "status": "queued",
+      "phase": "QUEUED",
+      "progress": 0,
+      "reason": null,
+      "expires_at": null,
+      "generated_at": null,
+      "size_bytes": null,
+      "material_changes": [],
+      "created": true,
+      "at": 1798729178110.1,
+      "accepted": 1798729178476
+    },
+    "recovered": {
+      "transferMs": 176,
+      "size": 6380209,
+      "sha256": "f6dd16b8f65df750fd6d24ed1ff393b328a7f2d89b2b35dc7f0b3b609bcb81d9"
+    },
+    "retryAfterFailure": {
+      "transferMs": 2201,
+      "size": 6380210,
+      "sha256": "fd6d0e3d17b5ed30e9675f5fc00bc6b1ab37b193c38d0293fbd331650a4a1cf8"
+    }
+  },
+  "foreign404s": {
+    "classification": 4,
+    "binary": 4
+  },
+  "deletedDuringRender": {
+    "id": 7,
+    "user": 14,
+    "task": 63,
+    "source": "binary_change",
+    "unit": "ha",
+    "status": "unavailable",
+    "progress": 45,
+    "phase": "UNAVAILABLE",
+    "created": 1798729246.092732,
+    "generated": null,
+    "expires": null,
+    "bytes": null,
+    "cleaned": false,
+    "product": false,
+    "sha256": null,
+    "reason": "原检测历史已删除，PDF 报告不可查看或下载。"
+  },
+  "afterCleanup": {
+    "cleanup": [
+      {
+        "id": 1,
+        "user": 13,
+        "task": 57,
+        "source": "classification_change",
+        "unit": "ha",
+        "status": "expired",
+        "progress": 100,
+        "phase": "EXPIRED",
+        "created": 1798729152.300398,
+        "generated": 1798729161.955169,
+        "expires": 1798729171.778205,
+        "bytes": 8691375,
+        "cleaned": true,
+        "product": false,
+        "sha256": "79b758a7cee102ec1c176cd235c492157c331a660566891df23447893fd5d295",
+        "reason": "PDF 报告已超过 24 小时，可按原资料重新导出。"
+      },
+      {
+        "id": 5,
+        "user": 12,
+        "task": 61,
+        "source": "binary_change",
+        "unit": "ha",
+        "status": "failed",
+        "progress": 45,
+        "phase": "FAILED",
+        "created": 1798729194.415584,
+        "generated": null,
+        "expires": null,
+        "bytes": null,
+        "cleaned": true,
+        "product": false,
+        "sha256": null,
+        "reason": "二值检测结果文件已确认丢失"
+      },
+      {
+        "id": 7,
+        "user": 14,
+        "task": 63,
+        "source": "binary_change",
+        "unit": "ha",
+        "status": "unavailable",
+        "progress": 45,
+        "phase": "UNAVAILABLE",
+        "created": 1798729246.092732,
+        "generated": null,
+        "expires": null,
+        "bytes": null,
+        "cleaned": true,
+        "product": false,
+        "sha256": null,
+        "reason": "原检测历史已删除，PDF 报告不可查看或下载。"
+      }
+    ],
+    "active": [],
+    "thumbnails": 8,
+    "messages": [
+      7,
+      7
+    ],
+    "res": {
+      "slots": {},
+      "active": 0,
+      "checkedOut": 0,
+      "locks": 0,
+      "busy": [],
+      "temporary": 0
+    },
+    "completed": true
+  },
+  "finalStatusTotals": {
+    "tasks": 51,
+    "messages": 51
+  },
+  "resultPageSharedIds": [
+    8,
+    30
+  ]
+}

@@ -1,0 +1,155 @@
+import asyncio
+import logging
+from datetime import datetime, timezone
+
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from crud.accounts.users import get_user_by_id
+from crud.exports import pdf_reports
+from crud.exports.records import ACTIVE_STATUSES
+from schemas.exports.contracts import ExportStatus
+from schemas.exports.pdf import PdfSource
+from services.exports import downloads, pdf_artifacts, storage
+from services.exports.pdf_requests import REPORT_ERRORS, source_error
+from services.exports.pdf_renderers import report_service
+from services.exports.worker import ExportWorker
+from services.personal_tasks.pdf_reports import record_report_outcome
+from services.resource.heavy_tasks import heavy_tasks
+from utils.content_hash import ContentHash
+
+
+logger = logging.getLogger(f"uvicorn.error.{__name__}")
+
+
+class ReportWithdrawn(Exception):
+    """The accepted operation was ended by deletion."""
+
+
+class PdfReportLifecycle(ExportWorker):
+    def __init__(self, sessions: async_sessionmaker[AsyncSession]):
+        super().__init__(logger, "PDF 报告")
+        self.sessions = sessions
+        self._dispatch = asyncio.Lock()
+        self.generating: dict[int, tuple[int, PdfSource, str]] = {}
+
+    async def recover(self) -> None:
+        async with self.sessions.begin() as db:
+            await pdf_reports.requeue_interrupted(db, datetime.now(timezone.utc))
+            scopes = await pdf_reports.pending_thumbnail_scopes(db)
+        for scope in scopes:
+            try:
+                await asyncio.to_thread(pdf_artifacts.remove_interrupted_thumbnails, *scope)
+            except OSError:
+                logger.exception("清理中断的 PDF 缩略图失败 user_id=%s source=%s result_id=%s", *scope)
+        await self.cleanup_once()
+
+    async def process_next(self) -> bool:
+        async with self._dispatch:
+            async with self.sessions() as db:
+                pending = await pdf_reports.next_pending(db, tuple(self.generating))
+            if pending is None:
+                return False
+            export_id, user_id, source, result_id = pending
+            self.generating[export_id] = user_id, source, result_id
+        try:
+            async with heavy_tasks.slot("raster", user_id) as slot:
+                snapshot = await self._claim(export_id, user_id)
+                if snapshot is None:
+                    return True
+                service = report_service(source)
+                loop = asyncio.get_running_loop()
+
+                def progress(percent: int, phase: str) -> None:
+                    active = asyncio.run_coroutine_threadsafe(self._progress(export_id, percent, phase), loop).result()
+                    if not active:
+                        raise ReportWithdrawn
+
+                def render() -> bytes:
+                    return service.render_captured_report(
+                        snapshot, progress, thumbnail_dir=pdf_artifacts.thumbnail_directory(user_id, source, result_id),
+                    )
+
+                try:
+                    content, generated_at = await slot.run_sync(pdf_artifacts.build, export_id, render, progress)
+                except ReportWithdrawn:
+                    pass
+                except REPORT_ERRORS as exc:
+                    await self._finish(export_id, user_id, "failed", reason=str(source_error(exc)))
+                except Exception:
+                    logger.exception("PDF 报告生成失败 export_id=%s", export_id)
+                    await self._finish(export_id, user_id, "failed", reason="PDF 报告生成失败，请重新导出。")
+                else:
+                    await self._finish(export_id, user_id, "ready", content=content, generated_at=generated_at)
+            return True
+        finally:
+            del self.generating[export_id]
+
+    async def _claim(self, export_id: int, user_id: int) -> dict | None:
+        async with self.sessions.begin() as db:
+            user = await get_user_by_id(db, user_id, lock=True)
+            row = await pdf_reports.get_owned(db, user_id, export_id, lock=True)
+            if row is None or row.status not in ACTIVE_STATUSES:
+                return None
+            now = datetime.now(timezone.utc)
+            if user is None or not await pdf_reports.history_exists(db, user_id, row.source, row.result_id):
+                row.status, row.phase, row.reason = "unavailable", "UNAVAILABLE", pdf_reports.SOURCE_DELETED
+                row.updated_at, row.snapshot = now, None
+                if user is not None:
+                    await record_report_outcome(db, row, now)
+                return None
+            row.status, row.phase, row.progress, row.updated_at = "running", "PREPARING", 5, now
+            assert row.snapshot is not None
+            return row.snapshot
+
+    async def _progress(self, export_id: int, progress: int, phase: str) -> bool:
+        async with self.sessions.begin() as db:
+            return await pdf_reports.update_stage(db, export_id, progress, phase, datetime.now(timezone.utc))
+
+    async def _finish(
+        self, export_id: int, user_id: int, status: ExportStatus, *, reason: str | None = None,
+        content: ContentHash | None = None, generated_at: datetime | None = None,
+    ) -> None:
+        async with self.sessions.begin() as db:
+            user = await get_user_by_id(db, user_id, lock=True)
+            row = await pdf_reports.get_owned(db, user_id, export_id, lock=True, include_snapshot=False)
+            if user is None or row is None or row.status != "running":
+                return
+            if not await pdf_reports.history_exists(db, user_id, row.source, row.result_id):
+                status, reason = "unavailable", pdf_reports.SOURCE_DELETED
+                row.snapshot = None
+            now = datetime.now(timezone.utc)
+            row.status, row.phase, row.reason, row.updated_at = status, status.upper(), reason, now
+            if status == "ready":
+                assert content is not None and generated_at is not None
+                row.size_bytes, row.content_sha256 = content.size, content.sha256
+                row.content_mtime_ns = content.mtime_ns
+                row.progress, row.generated_at, row.expires_at = 100, generated_at, generated_at + storage.RETENTION
+            await record_report_outcome(db, row, now)
+
+    async def cleanup_once(self) -> None:
+        downloads.pdf.prune_grants()
+        async with self.sessions.begin() as db:
+            await pdf_reports.expire_ready(db, datetime.now(timezone.utc))
+            pending = await pdf_reports.needing_cleanup(db)
+        cleaned = []
+        removed_thumbnails = set()
+        for row in pending:
+            if row.id in self.generating or downloads.pdf.downloading(row.id):
+                continue
+            try:
+                await asyncio.to_thread(storage.remove_directory, pdf_artifacts.directory(row.id))
+                if row.reason == pdf_reports.SOURCE_DELETED:
+                    scope = (row.user_id, row.source, row.result_id)
+                    if scope in self.generating.values():
+                        continue
+                    if scope not in removed_thumbnails:
+                        await asyncio.to_thread(storage.remove_directory, pdf_artifacts.thumbnail_directory(*scope))
+                        removed_thumbnails.add(scope)
+            except OSError:
+                logger.exception("清理 PDF 报告文件失败 export_id=%s", row.id)
+            else:
+                cleaned.append((row.id, row.status, row.reason))
+        async with self.sessions.begin() as db:
+            if cleaned:
+                await pdf_reports.record_cleaned(db, cleaned, datetime.now(timezone.utc))
+            await pdf_reports.remove_orphan_records(db)

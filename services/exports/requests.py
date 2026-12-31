@@ -8,7 +8,7 @@ from crud.exports import records as exports
 from models.exports import VectorExport
 from models.users import User
 from schemas.exports.contracts import ExportItem, VectorExportRequest
-from services.exports import artifacts
+from services.exports import artifacts, storage
 from services.exports.presentation import to_item
 from services.personal_tasks.exports import accept_export_task, record_export_outcome
 
@@ -21,11 +21,7 @@ async def current_item(row: VectorExport, now: datetime) -> ExportItem:
 
 
 def product_matches(row: VectorExport) -> bool:
-    try:
-        info = artifacts.product(row.id, row.format).stat()
-        return info.st_size == row.size_bytes and info.st_mtime_ns == row.content_mtime_ns
-    except OSError:
-        return False
+    return storage.product_matches(artifacts.product(row.id, row.format), row.size_bytes, row.content_mtime_ns)
 
 
 async def get_owned(db: AsyncSession, user_id: int, export_id: int, *, lock: bool = False) -> VectorExport:

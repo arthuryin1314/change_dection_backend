@@ -20,16 +20,20 @@ from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
 from tests.benchmark.performance_baseline import ROOT, loopback_server
-from tests.benchmark.server.events import ServerEvents
+from tests.benchmark.server.events import ServerEvents, request_context
 
 
 @contextmanager
 def observe_imagery(events, worker, pool):
     from services.binary_change import report as binary_report, results as binary_results
     from services.change import downloads, report
+    from services.exports import pdf_artifacts, pdf_requests
     from services.identification import raster
     from tests.benchmark.server.stages import observe_service_stages
     from utils.gis import classification_result_lock
+    report_contexts = {}
+    submit_report = pdf_requests.submit
+    build_report = pdf_artifacts.build
 
     def timed(original, name):
         @wraps(original)
@@ -61,23 +65,52 @@ def observe_imagery(events, worker, pool):
                 yield
         return measured
 
+    async def capture_report_acceptance(db, user, payload):
+        item, created = await submit_report(db, user, payload)
+        context = request_context.get()
+        if created and context is not None:
+            fields = {
+                'kind': 'pdf_report', 'reportId': item.id, 'reportSource': item.source,
+                'reportResultId': item.result_id, 'reportUnit': item.unit,
+            }
+            report_contexts[item.id] = context | fields
+            events.emit('pdf_report_accepted', **fields)
+        return item, created
+
+    def measure_report_generation(export_id, render, progress):
+        context = report_contexts.get(export_id)
+        if context is None:
+            return build_report(export_id, render, progress)
+        mode = 'binary' if context['reportSource'] == 'binary_change' else 'classification'
+        token = request_context.set(context)
+        try:
+            return timed(build_report, f'{mode}_pdf_generation')(export_id, render, progress)
+        finally:
+            request_context.reset(token)
+
     with ExitStack() as stack:
         stack.enter_context(observe_service_stages(events, worker, pool=pool))
+        stack.enter_context(patch.object(pdf_requests, 'submit', capture_report_acceptance))
+        stack.enter_context(patch.object(pdf_artifacts, 'build', measure_report_generation))
         for module, name, stage in [
-            (report, 'read_report_rgb', 'classification_pdf_original_read'),
+            (report, 'read_original_thumbnail', 'classification_pdf_original_read'),
             (report, 'read_report_classification', 'classification_pdf_classification_read'),
             (report, 'build_pdf', 'classification_pdf_layout'),
-            (binary_report, 'read_report_rgb', 'binary_pdf_original_read'),
-            (binary_report, 'resolve_content_sha256', 'binary_pdf_digest'),
+            (binary_report, 'read_original_thumbnail', 'binary_pdf_original_read'),
             (binary_report, 'build_binary_pdf', 'binary_pdf_layout'),
             (binary_results, 'inspect_saved_raster', 'binary_pdf_raster_check'),
             (downloads, '_write_zip', 'zip_build'),
-            (downloads, 'export_classification_change_vector', 'classification_vector'),
             (raster, 'render_classification_png', 'classification_render'),
             (raster, 'summarize_classification_area_m2', 'classification_area_scan'),
-            (raster, 'export_identification_vector', 'identification_vector'),
         ]:
             stack.enter_context(patch.object(module, name, timed(getattr(module, name), stage)))
+        # Earlier synchronous vector exports were instrumented in the Web process.
+        for module, name, stage in [
+            (downloads, 'export_classification_change_vector', 'classification_vector'),
+            (raster, 'export_identification_vector', 'identification_vector'),
+        ]:
+            if (export := getattr(module, name, None)) is not None:
+                stack.enter_context(patch.object(module, name, timed(export, stage)))
         stack.enter_context(patch.object(
             classification_result_lock, 'classification_result_lock',
             lock(classification_result_lock.classification_result_lock),
@@ -90,14 +123,28 @@ def report_group_evidence(rows, business, expected):
     start_name = 'classification_pdf_original_read_started' if mode == 'classification' else 'binary_pdf_raster_check_started'
     end_name = f'{mode}_pdf_layout_finished'
     windows = {}
-    for account, path in expected.items():
-        events = [row for row in rows if row.get('business') == business
-                  and row.get('account') == account and row.get('path') == path]
+    for account, identity in expected.items():
+        events = [row for row in rows if row.get('business') == business and row.get('account') == account]
+        if isinstance(identity, str):
+            events = [row for row in events if row.get('path') == identity]
+            started = start_name
+        else:
+            events = [
+                row for row in events
+                if row.get('reportSource') == identity['source'] and row.get('reportResultId') == identity['result_id']
+                and row.get('reportUnit') == identity['unit']
+            ]
+            accepted = [row for row in events if row['event'] == 'pdf_report_accepted']
+            if len(accepted) != 1 or not accepted[0].get('reportId'):
+                continue
+            events = [row for row in events if row.get('reportId') == accepted[0]['reportId']
+                      and row['requestId'] == accepted[0]['requestId']]
+            started = f'{mode}_pdf_generation_started'
         ends = [row for row in events if row['event'] == end_name and row.get('succeeded')]
         if len(ends) != 1:
             continue
         end = ends[0]
-        start = next((row for row in events if row['event'] == start_name and row['requestId'] == end['requestId']), None)
+        start = next((row for row in events if row['event'] == started and row['requestId'] == end['requestId']), None)
         if start is not None and start['serverMonotonicNs'] < end['serverMonotonicNs']:
             windows[account] = {'request_id': end['requestId'], 'started_monotonic_ns': start['serverMonotonicNs'],
                                 'finished_monotonic_ns': end['serverMonotonicNs']}
@@ -138,7 +185,12 @@ def coactivity(stream_path, group=None):
         windows = []
         for events in by_request.values():
             relevant = [row for row in events if row['business'] == heavy]
-            start = next((row['serverMonotonicNs'] for row in relevant if row['event'] == started), None)
+            work_start = (
+                'classification_pdf_generation_started'
+                if any(row['event'] == 'pdf_report_accepted' for row in relevant)
+                else started
+            )
+            start = next((row['serverMonotonicNs'] for row in relevant if row['event'] == work_start), None)
             finish = next((row['serverMonotonicNs'] for row in relevant if row['event'] == finished), None)
             if start is not None and finish is not None:
                 windows.append((start, finish))
@@ -210,7 +262,8 @@ def test_collect_imagery_browser(monkeypatch, tmp_path):
         config['pair'] = json.loads(Path(config['pair_evidence']).read_text(encoding='utf-8'))
     artifacts, classifications = tmp_path / 'artifacts', tmp_path / 'classifications'
     for key, directory in (('CHANGE_RESULT_ARTIFACT_DIR', artifacts), ('CLASSIFICATION_RESULT_DIR', classifications),
-                           ('CHANGE_INPUT_SNAPSHOT_DIR', tmp_path / 'snapshots'), ('MODEL_ASSET_DIR', tmp_path / 'models')):
+                           ('CHANGE_INPUT_SNAPSHOT_DIR', tmp_path / 'snapshots'), ('MODEL_ASSET_DIR', tmp_path / 'models'),
+                           ('PDF_EXPORT_DIR', tmp_path / 'pdf-exports')):
         monkeypatch.setenv(key, str(directory))
     for key, value in (('PYTHON_DOTENV_DISABLED', '1'), ('SQL_ECHO', 'false'), ('JWT_SECRET_KEY', token_hex(32)),
                        ('JWT_ALGORITHM', 'HS256'), ('JWT_ACCESS_TOKEN_EXPIRE_HOURS', '1'),
@@ -290,15 +343,15 @@ def test_collect_imagery_browser(monkeypatch, tmp_path):
     if report_group:
         business = f'{report_group}-pdf-ten'
         if report_group == 'classification':
-            paths = {account['alias']: f'/api/change-results/history/{account["historyResultId"]}/report.pdf'
-                     for account in fixture['accounts']}
+            reports = {account['alias']: {'source': 'classification_change', 'result_id': str(account['historyResultId']),
+                                           'unit': 'ha'} for account in fixture['accounts']}
             marker = '变化检测结果报告'
         else:
-            paths = {account['alias']: f'/api/binary-change-tasks/{account["binaryTaskId"]}/result/report.pdf'
-                     for account in fixture['accounts']}
+            reports = {account['alias']: {'source': 'binary_change', 'result_id': account['binaryTaskId'], 'unit': 'ha'}
+                       for account in fixture['accounts']}
             marker = '黑白变化图'
-        group = business, paths
-        expected = {f'{business}-{alias}.pdf': marker for alias in paths}
+        group = business, reports
+        expected = {f'{business}-{alias}.pdf': marker for alias in reports}
     elif fixture['downloads']:
         expected |= {'zip-history.zip': None, 'vector-history.gpkg': None}
         if fixture['maps']:
@@ -308,7 +361,7 @@ def test_collect_imagery_browser(monkeypatch, tmp_path):
     concurrent = coactivity(output / 'server.jsonl', group)
     (output / 'coactivity.json').write_text(json.dumps(concurrent, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
     missing_layouts = (concurrent['pdf_group']['missing_or_unmatched_accounts'] if group else
-                       [name for name in pdfs if not any(row['succeeded'] for row in concurrent['pdf_generation'][name])])
+                       [name for name in pdfs if sum(row['succeeded'] for row in concurrent['pdf_generation'][name]) != 1])
     invalid_files = [name for name, details in files.items() if details['status'] != 'passed']
     assert not (result.returncode or missing_layouts or invalid_files), (
         f'浏览器退出码 {result.returncode}，缺少排版 {missing_layouts}，文件校验未通过 {invalid_files}，原始证据 {output}'

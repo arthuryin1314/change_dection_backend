@@ -8,6 +8,7 @@ from models.personal_tasks import AttemptStatus, TaskKind
 from schemas.change.contracts import ChangePeriodFailure, ComparisonModelVersion, PeriodSource, PeriodTaskStatus
 from schemas.change.status import MappingStage, MappingStatus
 from schemas.exports.contracts import ExportItem
+from schemas.exports.pdf import PdfReportItem
 from schemas.inference.progress import InferenceWaitReason
 
 
@@ -91,6 +92,7 @@ class TaskItem(TaskStopProgress):
     wait_reason: InferenceWaitReason | None
     target: TaskTarget | None
     export_item: ExportItem | None = None
+    report_item: PdfReportItem | None = None
     failure_reason: str | None
     retry_unavailable_reason: str | None
     input_unavailable_reason: str | None = None

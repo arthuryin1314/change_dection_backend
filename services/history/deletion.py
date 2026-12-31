@@ -11,6 +11,7 @@ from crud.accounts.users import get_user_by_id
 from crud.binary_change.repairs import deletion_scope as binary_repair_deletion_scope
 from crud.binary_change.requests import mark_deleted as retire_binary_requests
 from crud.change import results as comparison_crud
+from crud.exports import pdf_reports
 from crud.exports.records import invalidate_results
 from crud.identification.requests import mark_deleted as retire_identification_requests
 from crud.identification.results import lock_classification_staging
@@ -21,11 +22,13 @@ from models.change_results import ChangeResult
 from models.classification_results import ClassificationResult
 from models.personal_tasks import AttemptStatus
 from schemas.exports.contracts import ExportSource
+from schemas.exports.pdf import PdfSource
 from schemas.history.contracts import HistoryDeletionKind
 from services.binary_change.repair_artifacts import deletion_raster_signatures
 from services.binary_change.repairs import stop_deleted_repairs
 from services.image.errors import WorkflowConflictError
 from services.personal_tasks.exports import record_export_outcome
+from services.personal_tasks.pdf_reports import record_report_outcome
 from services.resource import cleanup, recovery
 from utils.security.jwt_utils import create_history_deletion_token, verify_history_deletion_token
 
@@ -95,6 +98,7 @@ async def preview_history_deletion(
     candidates, excluded = await _select_candidates(db, user_id, history, result_ids, lock=False)
     deletable_ids = [result_id for result_id, _ in candidates]
     binary_ids = [row.id for _, row in candidates if isinstance(row, BinaryChangeResult)]
+    comparison_ids = [row.id for _, row in candidates if isinstance(row, ChangeResult)]
     scope = {}
     affected_repairs = {}
     if binary_ids:
@@ -104,9 +108,19 @@ async def preview_history_deletion(
                  "binary_raster_signatures": rasters}
         affected_repairs = {"binary_repairs_to_stop": len(active),
                             "binary_rasters_to_delete": sum(signature != 0 for signature in rasters)}
+    latest_report, products_to_delete, reports_to_stop = await pdf_reports.deletion_scope(
+        db, user_id, comparison_ids, binary_ids,
+    )
+    affected_reports = {}
+    if latest_report is not None:
+        scope["latest_pdf_report_id"] = [latest_report]
+        affected_reports = {
+            "pdf_reports_to_delete": products_to_delete,
+            "pdf_reports_to_stop": reports_to_stop,
+        }
     confirmation_token = create_history_deletion_token(user_id, history, deletable_ids, scope=scope) if deletable_ids else None
     return {"deletable_ids": deletable_ids, "excluded": excluded, "confirmation_token": confirmation_token,
-            **affected_repairs}
+            **affected_repairs, **affected_reports}
 
 
 async def confirm_history_deletion(
@@ -140,6 +154,12 @@ async def confirm_history_deletion(
             )
 
     comparison_ids = tuple(cast(int, result_id) for result_id, row in candidates if isinstance(row, ChangeResult))
+    latest_report, _, _ = await pdf_reports.deletion_scope(db, user_id, comparison_ids, binary_result_ids)
+    if latest_report is not None and latest_report > scope.get("latest_pdf_report_id", [0])[0]:
+        raise WorkflowConflictError(
+            "已有新的 PDF 报告申请。请重新核对受影响的报告和任务，再确认删除。",
+            error_code="PDF_REPORT_DELETE_PREVIEW_CHANGED",
+        )
     failed_attempt_ids = await comparison_crud.related_failed_attempts(db, user_id, comparison_ids) if comparison_ids else ()
     identification_rows = [row for _, row in candidates if isinstance(row, ClassificationResult)]
     identification_tasks = set()
@@ -175,6 +195,12 @@ async def confirm_history_deletion(
         for source, ids in export_sources:
             for export in await invalidate_results(db, user_id, source, ids):
                 await record_export_outcome(db, export, export.updated_at)
+        pdf_sources: tuple[tuple[PdfSource, Sequence[str | int]], ...] = (
+            ("classification_change", comparison_ids), ("binary_change", binary_result_ids),
+        )
+        for pdf_source, ids in pdf_sources:
+            for pdf in await pdf_reports.invalidate_results(db, user_id, pdf_source, ids):
+                await record_report_outcome(db, pdf, pdf.updated_at)
         if identification:
             identification_ids = [result_id for result_id, _, _ in identification]
             await history_crud.keep_shared_identification_jobs(db, user_id, identification_ids)

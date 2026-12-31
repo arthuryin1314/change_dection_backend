@@ -105,6 +105,7 @@ def run_isolated(level: str, arguments: list[str], status) -> int:
                         ("CHANGE_INPUT_SNAPSHOT_DIR", "snapshots"),
                         ("CHANGE_RESULT_ARTIFACT_DIR", "artifacts"),
                         ("VECTOR_EXPORT_DIR", "vector-exports"),
+                        ("PDF_EXPORT_DIR", "pdf-exports"),
                     ):
                         os.environ[variable] = str(Path(scratch) / directory)
                     with phase(status, "无 Torch Web 启停"):

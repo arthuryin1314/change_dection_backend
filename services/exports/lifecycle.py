@@ -1,6 +1,6 @@
 import asyncio
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -10,23 +10,22 @@ from models.exports import VectorExport
 from schemas.exports.contracts import ExportFormat, ExportStatus
 from services.exports import artifacts, downloads
 from services.exports.sources import MISSING_RASTER, MissingSourceRaster, UnavailableSourceRaster, VectorSource
+from services.exports.storage import RETENTION
+from services.exports.worker import ExportWorker
 from services.personal_tasks.exports import record_export_outcome
 from services.resource.heavy_tasks import heavy_tasks
 from utils.content_hash import ContentHash
 
 
 logger = logging.getLogger(f"uvicorn.error.{__name__}")
-RETENTION = timedelta(hours=24)
-_WORKER_POLL_SECONDS = 3
-_CLEANUP_SECONDS = 60
 
 
-class VectorExportLifecycle:
+class VectorExportLifecycle(ExportWorker):
     """Run one durable queue and an independent cleanup loop in the Web lifespan."""
 
     def __init__(self, sessions: async_sessionmaker[AsyncSession]):
+        super().__init__(logger, "矢量导出")
         self.sessions = sessions
-        self.wake = asyncio.Event()
         self.generating: int | None = None
 
     async def recover(self) -> None:
@@ -117,13 +116,13 @@ class VectorExportLifecycle:
         await record_export_outcome(db, row, now)
 
     async def cleanup_once(self) -> None:
-        downloads.prune_grants()
+        downloads.vector.prune_grants()
         async with self.sessions.begin() as db:
             await exports.expire_ready(db, datetime.now(timezone.utc))
             pending = await exports.needing_cleanup(db)
         cleaned = []
         for export_id in pending:
-            if self.generating == export_id or downloads.downloading(export_id):
+            if self.generating == export_id or downloads.vector.downloading(export_id):
                 continue
             try:
                 await asyncio.to_thread(artifacts.remove, export_id)
@@ -137,24 +136,3 @@ class VectorExportLifecycle:
             await exports.remove_orphan_records(db)
         for export_id in cleaned:
             logger.info("矢量导出文件已清理 export_id=%s", export_id)
-
-    async def run_queue(self) -> None:
-        while True:
-            self.wake.clear()
-            try:
-                if await self.process_next():
-                    continue
-            except Exception:
-                logger.exception("推进矢量导出队列失败")
-            try:
-                await asyncio.wait_for(self.wake.wait(), timeout=_WORKER_POLL_SECONDS)
-            except TimeoutError:
-                pass
-
-    async def run_cleanup(self) -> None:
-        while True:
-            await asyncio.sleep(_CLEANUP_SECONDS)
-            try:
-                await self.cleanup_once()
-            except Exception:
-                logger.exception("扫描到期矢量成果失败")

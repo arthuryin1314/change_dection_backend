@@ -1,0 +1,11 @@
+{
+  "runId": "1daed2907eb6404db64ed25991d2f370",
+  "baseline": "4617caec",
+  "upgrade": true,
+  "replay": true,
+  "legacyTaskPreserved": true,
+  "rollbackBeforeUse": true,
+  "reapply": true,
+  "unsafeRollbackBlocked": true,
+  "cleaned": true
+}

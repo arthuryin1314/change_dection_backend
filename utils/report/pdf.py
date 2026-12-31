@@ -171,7 +171,7 @@ def _image_grid(report, paragraph):
     rows = []
     for period, label in (("before", "前期"), ("after", "后期")):
         rows.append([
-            [paragraph(f"{label}原始影像"), Spacer(1, 3), _fit_image(report[period]["original_png"], 78 * mm, 92 * mm)],
+            [paragraph(f"{label}原始影像"), Spacer(1, 3), _fit_image(report[period]["original_image"], 78 * mm, 92 * mm)],
             [paragraph(f"{label}分类图"), Spacer(1, 3), _fit_image(report[period]["classification_png"], 78 * mm, 92 * mm)],
         ])
     table = Table(rows, colWidths=[82 * mm, 82 * mm], rowHeights=None, repeatRows=0)
@@ -196,7 +196,12 @@ def build_pdf(report):
     rows = [[p("字段"),p("前期"),p("后期")]]
     for key,label in [("name","影像名称"),("capture_date","采集日期"),("satellite","卫星"),("resolution","分辨率"),("crs","坐标系"),("size","源像素宽高")]:
         rows.append([p(label),p(report["before"][key]),p(report["after"][key])])
-    rows.append([p("模型"),p(report["model"]),p(report["model"])])
+    models = report["period_models"]
+    rows.append([p("模型"), *(p(model.get("name")) for model in models)])
+    rows.append([p("实际模型版本"), *(p(model.get("version")) for model in models)])
+    thresholds = report["period_thresholds"]
+    if any(threshold is not None for threshold in thresholds):
+        rows.append([p("实际阈值"), *(p(threshold) for threshold in thresholds)])
     story.append(_table(rows,[35*mm,65*mm,65*mm]))
     story += [PageBreak(), p("两期影像与分类图", heading), _image_grid(report, p)]
     story += [PageBreak(), p("有向转移结果", heading)]
@@ -253,7 +258,8 @@ def build_binary_pdf(task_id, model, periods, change_png, areas, *, unit="ha"):
     story = [
         p(report_title, title),
         p(f"结果编号 {task_id}"),
-        p(f"模型 {model['name']}　版本 {model['version']}　阈值 {model['threshold']}"),
+        p(f"模型 {model.get('name') or '未记录'}　版本 {model.get('version') or '未记录'}"
+          f"　阈值 {model.get('threshold') if model.get('threshold') is not None else '未记录'}"),
         Spacer(1, 8),
     ]
     if areas["change_ratio"] is None:
@@ -273,6 +279,8 @@ def build_binary_pdf(task_id, model, periods, change_png, areas, *, unit="ha"):
     for label, (source, png) in zip(("前期原图", "后期原图"), periods):
         photo_cells.append([
             p(label, heading), p(source["name"]), p(source["capture_date"]),
+            p(f"卫星 {source.get('satellite') or '未记录'}"),
+            p(f"分辨率 {source.get('resolution') or '未记录'}"),
             _fit_image(png, 76 * mm, 65 * mm),
         ])
     photos = Table([photo_cells], colWidths=[82 * mm] * 2, style=[("VALIGN", (0, 0), (-1, -1), "TOP")])

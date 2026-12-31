@@ -7,14 +7,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.db_config import get_db
 from models.users import User
+from router.exports.responses import LeasedDownload, export_http_error
 from schemas.binary_change.contracts import (
     BinaryHistoryPage, BinaryHistoryPageSize, BinaryReportUnit, BinaryRequestId, BinaryTaskId,
     CreateBinaryChangeTask, CreateBinaryRepair, RetryBinaryChangeTask,
 )
 from schemas.resource.heavy_tasks import HeavyTaskId
+from schemas.exports.pdf import PdfBinaryResultId, PdfReportRequest
 from services.binary_change import repairs, results, tasks
 from services.binary_change.errors import BinaryTaskError
 from services.binary_change.submissions import retry_binary_task, submit_binary_task
+from services.exports import downloads as export_downloads
+from services.exports.artifacts import ExportError
 from utils.security.get_user_by_token import get_current_user
 from utils.web.disconnect import while_connected
 from utils.web.response import api_response
@@ -170,10 +174,15 @@ async def retired_vector_export(task_id: BinaryTaskId, current_user: CurrentUser
 @router.get("/{task_id}/result/report.pdf", response_class=Response,
             responses={200: {"content": {"application/pdf": {}}}})
 async def get_report(
-    task_id: BinaryTaskId, request: Request, db: Database, current_user: CurrentUser,
+    task_id: PdfBinaryResultId, request: Request, db: Database, current_user: CurrentUser,
     unit: BinaryReportUnit = "ha", heavy_task_id: HeavyTaskId = None,
 ) -> Response:
     try:
+        saved = await export_downloads.existing_pdf_preview(
+            db, current_user, PdfReportRequest(source="binary_change", result_id=task_id, unit=unit),
+        )
+        if saved is not None:
+            return LeasedDownload(saved, export_downloads.pdf, disposition="inline")
         pdf = await while_connected(request, results.get_report(
             db, current_user.id, task_id, unit, heavy_task_id=heavy_task_id,
         ))
@@ -181,4 +190,6 @@ async def get_report(
         if "missing_items" in exc.data:
             return api_response(exc.status, str(exc), {**exc.data, "error_code": "REPORT_ITEMS_MISSING"})
         raise _http_error(exc) from exc
+    except ExportError as exc:
+        raise export_http_error(exc) from exc
     return Response(content=pdf, media_type="application/pdf", headers={"Cache-Control": "no-store"})

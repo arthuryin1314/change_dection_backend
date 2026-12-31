@@ -1,6 +1,5 @@
 import logging
 import os
-import shutil
 from collections.abc import Awaitable, Callable
 from concurrent.futures import ProcessPoolExecutor
 from multiprocessing import get_context
@@ -20,6 +19,7 @@ from services.change.vector_export import (
     verify_legacy_vector_source,
 )
 from services.exports.sources import VectorSource
+from services.exports import storage
 from services.identification.vector_export import get_vector_source as identification_source
 from utils.content_hash import ContentHash, resolve_stable_content_sha256
 
@@ -35,10 +35,11 @@ _SOURCE_LOADERS = {
 
 
 class ExportError(Exception):
-    def __init__(self, status: int, message: str, *, error_code: str | None = None):
+    def __init__(self, status: int, message: str, *, error_code: str | None = None, data: dict | None = None):
         super().__init__(message)
         self.status = status
-        self.error_code = error_code
+        self.data = {"error_code": error_code} if error_code is not None else data
+        self.error_code = self.data.get("error_code") if self.data is not None else None
 
 
 async def get_source(db: AsyncSession, user_id: int, source: ExportSource, result_id: str) -> VectorSource:
@@ -80,10 +81,7 @@ def product(export_id: int, file_format: ExportFormat) -> Path:
 
 
 def remove(export_id: int) -> None:
-    try:
-        shutil.rmtree(directory(export_id))
-    except FileNotFoundError:
-        pass
+    storage.remove_directory(directory(export_id))
 
 
 def build(source: VectorSource, export_id: int, file_format: ExportFormat) -> ContentHash:
@@ -98,7 +96,7 @@ def build(source: VectorSource, export_id: int, file_format: ExportFormat) -> Co
             else:
                 for staging in final_path.parent.glob(".staging-*"):
                     try:
-                        shutil.rmtree(staging)
+                        storage.remove_directory(staging)
                     except FileNotFoundError:
                         pass
                     except OSError as exc:

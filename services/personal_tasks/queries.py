@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from crud.binary_change.requests import request_for_attempt as binary_request_for_attempt
 from crud.binary_change.tasks import latest_success_for_task
 from crud.change.results import STALE_AFTER
+from crud.exports import pdf_reports
 from crud.inference.jobs import ClassificationProgress
 from crud.identification.requests import request_for_attempt
 from crud.personal_tasks import queries
@@ -34,12 +35,14 @@ from services.identification.retry_options import CLEANUP_PENDING, failed_identi
 from services.change.results import apply_period_source, live_period_status, public_period_failure, retry_unavailable_reason
 from services.exports.presentation import to_item as export_item
 from services.exports.requests import detail_from_record as export_detail
+from services.exports.pdf_requests import detail_from_record as report_detail, to_item as report_item
 from services.inference.errors import FAILURE_MESSAGES, identification_failure_detail, inference_failure_message
 from services.inference.progress import wait_reason
 from services.model.availability import assess_version, inspect_version
 from services.model.storage import get_model_asset_store
 from services.model.task_versions import public_model_snapshot, task_model_versions
 from services.personal_tasks.exports import export_title
+from services.personal_tasks.pdf_reports import report_title
 from services.personal_tasks.attempts import stop_progress
 
 
@@ -244,6 +247,18 @@ def _item(snapshot: TaskSnapshot) -> TaskItem:
             failure_reason=(snapshot.attempt.failure or {}).get("message"), retry_unavailable_reason=None,
             legacy_unverified=snapshot.task.legacy_unverified,
         )
+    if snapshot.pdf_report is not None:
+        report = report_item(snapshot.pdf_report, snapshot.observed_at)
+        return TaskItem(
+            id=snapshot.task.id, kind="pdf_report", status=status, title=report_title(snapshot.pdf_report),
+            created_at=snapshot.task.created_at, updated_at=snapshot.pdf_report.updated_at,
+            revision=int(snapshot.observed_at.timestamp()) * 1_000_000 + snapshot.observed_at.microsecond,
+            current_attempt_no=snapshot.attempt.attempt_no, phase=report.phase, periods=None,
+            queue_position=None, wait_reason=None,
+            target=TaskTarget(kind="pdf_report", id=str(report.id), result_id=report.result_id),
+            report_item=report, failure_reason=(snapshot.attempt.failure or {}).get("message"),
+            retry_unavailable_reason=None, legacy_unverified=snapshot.task.legacy_unverified,
+        )
     change, job = snapshot.change, snapshot.job
     phase: str = status
     reason: InferenceWaitReason | None = None
@@ -349,6 +364,9 @@ async def get_detail(db: AsyncSession, user_id: int, task_id: int) -> TaskDetail
     if snapshot.export is not None:
         item.export_item = await export_detail(db, snapshot.export, snapshot.observed_at)
         item.phase = item.export_item.status.upper()
+    if snapshot.pdf_report is not None:
+        item.report_item = await report_detail(db, snapshot.pdf_report, snapshot.observed_at)
+        item.phase = item.report_item.phase
     assert snapshot.attempts is not None
     attempts = []
     for attempt in snapshot.attempts:
@@ -404,7 +422,7 @@ async def get_detail(db: AsyncSession, user_id: int, task_id: int) -> TaskDetail
             item.target.current_model = ComparisonModelVersion.model_validate(current)
         item.input_unavailable_reason = options["input_unavailable_reason"]
         item.retry_unavailable_reason = options["retry_unavailable_reason"]
-    elif item.kind != "vector_export" and item.status == "FAILED" and item.retry_unavailable_reason is None:
+    elif item.kind not in ("vector_export", "pdf_report") and item.status == "FAILED" and item.retry_unavailable_reason is None:
         paths = tuple(path for path in (snapshot.image_path, snapshot.after_path) if path)
         model, version = snapshot.model, snapshot.version
         assert model is not None and version is not None
@@ -428,6 +446,11 @@ def can_view_task_notification(_is_admin: bool) -> bool:
 async def resolve_task_notification(
     db: AsyncSession, task_id: int, user_id: int, *, kind: str,
 ) -> NotificationTarget | NotificationTaskTarget:
+    if kind == "pdf_report":
+        report = await pdf_reports.get_for_task(db, user_id, task_id)
+        if report is None or not await pdf_reports.history_exists(db, user_id, report.source, report.result_id):
+            return NotificationTarget(status="deleted")
+        return NotificationTaskTarget(task_id=task_id)
     attempt_no = await queries.owned_task_attempt_number(db, user_id, task_id, kind)
     if attempt_no is None:
         return NotificationTarget(status="deleted")

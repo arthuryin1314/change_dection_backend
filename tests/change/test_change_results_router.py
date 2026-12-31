@@ -43,6 +43,9 @@ class FakeDatabase:
     async def close(self):
         pass
 
+    async def scalar(self, _statement):
+        return None
+
     @asynccontextmanager
     async def begin_nested(self):
         yield
