@@ -1,7 +1,9 @@
 """Run inference containers and manage their local inputs, outputs and workspaces."""
+import errno
 import logging
 from pathlib import Path
 import shutil
+from typing import Literal
 
 import numpy as np
 import rasterio
@@ -25,6 +27,7 @@ from utils.web.errors import CLASSIFICATION_AREA_ERROR_MESSAGE
 
 
 logger = logging.getLogger(__name__)
+StagingCleanup = Literal["worker", "attempt", "published", "stopped"]
 
 
 class InferenceWorker:
@@ -122,7 +125,7 @@ class InferenceWorker:
                     raise RuntimeFailure("CLEANUP_FAILED", "原推理容器仍存在，正在核对资源释放")
             elif job.runtime_identity is None:
                 raise RuntimeFailure("OWNERSHIP_LOST", "原推理缺少可核验的容器服务标识")
-        await self.remove_output_staging(job.container_name, job.result_id, job.binary_result_id, stopped=True)
+        await self.remove_output_staging(job.container_name, job.result_id, job.binary_result_id, scope="stopped")
         await self.remove_workspace(job.container_name)
 
     def assign_devices(self, devices):
@@ -259,7 +262,11 @@ class InferenceWorker:
         )
 
     def _output_staging(self, directory, name):
-        return directory.parent / f".{name}.{self.worker_id[:8]}.stage"
+        return self._output_staging_root(directory, name) / self.worker_id[:8]
+
+    @staticmethod
+    def _output_staging_root(directory, name):
+        return directory.parent / f".{name}.stage"
 
     @staticmethod
     def _classification_staging_temp(stage):
@@ -278,20 +285,21 @@ class InferenceWorker:
         (staged / f".pending-{name}").touch(exist_ok=False)
         staged.rename(destination)
 
-    async def remove_output_staging(self, name, result_id, binary_result_id, *, stopped=False, published=False):
+    async def remove_output_staging(self, name, result_id, binary_result_id, *, scope: StagingCleanup = "worker"):
+        await run_blocking(self._remove_output_staging, name, result_id, binary_result_id, scope=scope)
+
+    def _remove_output_staging(self, name, result_id, binary_result_id, *, scope: StagingCleanup):
         self._workspace(name)
         target = (binary_artifact_path(self.binary_storage_root, binary_result_id).parent
                   if binary_result_id is not None else self.storage_root / result_id)
-        if stopped or published:
-            stages = list(target.parent.glob(f".{name}.*.stage"))
-            if binary_result_id is None:
-                stages.extend(target.parent.glob(f"..{name}.*.stage.prepare.tmp"))
-            for stage in stages:
-                await run_blocking(shutil.rmtree, stage)
+        root = self._output_staging_root(target, name)
+        if scope != "worker":
+            if root.exists():
+                shutil.rmtree(root)
             marker = target / f".pending-{name}"
-            if not target.is_symlink() and marker.is_file() and not marker.is_symlink():
-                if stopped:
-                    await run_blocking(shutil.rmtree, target)
+            if scope in ("published", "stopped") and not target.is_symlink() and marker.is_file() and not marker.is_symlink():
+                if scope == "stopped":
+                    shutil.rmtree(target)
                 else:
                     marker.unlink()
         else:
@@ -299,7 +307,12 @@ class InferenceWorker:
             stages = (stage, self._classification_staging_temp(stage)) if binary_result_id is None else (stage,)
             for temporary in stages:
                 if temporary.exists():
-                    await run_blocking(shutil.rmtree, temporary)
+                    shutil.rmtree(temporary)
+            try:
+                root.rmdir()
+            except OSError as error:
+                if error.errno not in (errno.ENOENT, errno.ENOTEMPTY, errno.EEXIST):
+                    raise
 
     async def cleanup_container(self, name):
         await run_blocking(self.runtime.cleanup, name)

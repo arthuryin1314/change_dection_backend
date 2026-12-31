@@ -63,6 +63,10 @@ class InferenceExecution:
             version = await get_version(db, job.version_id)
             manifest = ModelManifest.model_validate(version.manifest)
             row = await self._result(db, job, version, manifest)
+            if job.has_failed:
+                # Failure is durable. Keep the per-job advisory lock during
+                # cleanup without blocking a business stop waiting for release.
+                await db.commit()
             state = await self.worker.inspect_attempt(job, version)
             if not job.has_failed and job.runtime_identity is None and state is not None:
                 job = await self._lock_recovering_attempt(db, job_id, name)
@@ -188,7 +192,7 @@ class InferenceExecution:
             return True
         try:
             await self.worker.remove_output_staging(job.container_name, job.result_id, job.binary_result_id,
-                                                    published=job.status == "SUCCEEDED")
+                                                    scope="published" if job.status == "SUCCEEDED" else "attempt")
             await self.worker.remove_workspace(job.container_name)
         except (OSError, RuntimeFailure) as error:
             await self._pending_verification(db, job, error)
@@ -208,11 +212,11 @@ class InferenceExecution:
         current = await self._lock_for_outcome(db, job)
         if current is None:
             return
-        from services.personal_tasks.stops import confirm_inference_stop
+        from services.personal_tasks.stops import confirm_inference_release
 
         finished_at = datetime.now(timezone.utc)
         current.record_stopped(finished_at)
-        await confirm_inference_stop(db, current, finished_at)
+        await confirm_inference_release(db, current, finished_at)
         await db.commit()
         logger.info("已停止推理并确认资源释放 job=%s container=%s gpu=%s",
                     current.id, current.container_name, current.gpu_devices)
@@ -467,9 +471,19 @@ class InferenceExecution:
         return current if current is not None and self._attempt_claim(current) == expected else None
 
     async def _finish_publication(self, db, job):
-        if await self._remove_workspace(db, job):
+        if not await self._remove_workspace(db, job):
+            return
+        if job.has_failed:
+            job = await self._lock_for_outcome(db, job)
+            if job is None:
+                return
+            from services.personal_tasks.stops import confirm_inference_release
+
             job.finish_cleanup()
-            await db.commit()
+            await confirm_inference_release(db, job, job.finished_at)
+        else:
+            job.finish_cleanup()
+        await db.commit()
 
     async def _mark_inference_started(self, job_id, container_name):
         async with self.sessions() as db:
