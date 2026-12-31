@@ -111,7 +111,7 @@ def uploads(catalog, tmp_path, request):
         cursor.execute("ALTER TABLE classification_results ADD COLUMN user_id BIGINT, ADD COLUMN status VARCHAR(16), "
                        "ADD COLUMN identity_sha256 VARCHAR(64)")
         cursor.execute("ALTER TABLE change_results ADD COLUMN user_id BIGINT, ADD COLUMN status VARCHAR(16), "
-                       "ADD COLUMN submitted_inputs JSON")
+                       "ADD COLUMN submitted_inputs JSON, ADD COLUMN mapping_status VARCHAR(20)")
         cursor.execute(Path("migrations/013_inference_jobs.sql").read_text(encoding="utf-8"))
         cursor.execute(Path("migrations/014_binary_change_tasks.sql").read_text(encoding="utf-8"))
         cursor.execute(Path("migrations/019_inference_job_execution_stage.sql").read_text(encoding="utf-8"))
