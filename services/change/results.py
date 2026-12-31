@@ -13,7 +13,7 @@ from models.inference_jobs import InferenceJob
 from schemas.change.contracts import ChangePeriodProgress
 from schemas.change.errors import IDENTIFICATION_EXECUTION_FAILED, INVALID_CHANGE_AREA
 from schemas.change.status import FAILED, PROCESSING, SUCCEEDED
-from services.change.cancellation import comparison_can_cancel
+from services.change.cancellation import comparison_can_cancel, comparison_can_stop
 from services.change.artifacts import ARTIFACT_FILES
 from services.change.errors import ChangeResultError, deleted_submission, unbound_submission_error
 from services.change.inputs import comparison_input_unavailable, submitted_image_snapshot
@@ -26,6 +26,7 @@ from services.identification.artifacts import ArtifactCheck, check_artifacts
 from services.inference.errors import FAILURE_MESSAGES, inference_failure_message
 from services.inference.progress import wait_reason
 from services.model.availability import VersionDecision
+from services.personal_tasks.attempts import stop_progress
 from schemas.model.classification import ordered_class_definitions
 from utils.web.errors import CLASSIFICATION_AREA_ERROR_MESSAGE, INTERNAL_ERROR_MESSAGE
 
@@ -63,11 +64,16 @@ def period_status(row: ChangeResult, period: str) -> dict:
     result_id = getattr(row, f"{period}_result_id")
     identity = getattr(row, f"{period}_identity_sha256")
     if result_id is not None:
-        return {
+        data = {
             "status": "SUCCEEDED",
             "result_id": result_id,
             "identity_sha256": identity,
         }
+        if row.status in ("STOPPING", "STOPPED"):
+            data["task_status"] = "SUCCEEDED"
+        return data
+    if row.status in ("STOPPING", "STOPPED"):
+        return {"status": "PENDING", "task_status": row.status}
     phase = row.phase
     if phase == f"ENSURING_{period.upper()}" and "result_id" not in row.submitted_inputs.get(period, {}):
         return {"status": "PROCESSING"}
@@ -389,6 +395,11 @@ async def serialize_request(
     data["latest_request_id"] = latest.request_id if latest is not None and latest.result_id != row.id else request_id
     data["can_cancel"] = (latest is not None and latest.result_id == row.id and not latest.legacy_unverified
                           and latest.status == "PROCESSING" and periods_can_cancel)
+    current = latest if latest is not None and latest.result_id == row.id else None
+    data.update(stop_progress(current, can_stop=(
+        current is not None and not current.legacy_unverified and current.status == "PROCESSING"
+        and comparison_can_stop(row, can_cancel=periods_can_cancel)
+    )).model_dump(mode="json"))
     reference = row.submitted_inputs.get("model", {})
     if row.status == FAILED and not has_saved_matrix(row):
         model, current_model, decision = await task_model_versions(db, reference, "land-cover")
@@ -445,6 +456,10 @@ async def get_request_response(db: AsyncSession, request_id: str, user_id: int) 
     data = await serialize_request(db, row, request_id, binding)
     if row.status == PROCESSING:
         return 202, "变化分析处理中", data
+    if row.status == "STOPPING":
+        return 202, "变化分析正在停止", data
+    if row.status == "STOPPED":
+        return 200, "变化分析已停止", data
     if row.status == FAILED and has_saved_matrix(row):
         return 200, "转移矩阵已保存，制图待补齐", data
     if row.status == FAILED:

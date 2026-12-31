@@ -24,7 +24,7 @@ from schemas.personal_tasks.contracts import TaskKind, TaskStatus, TaskStatusFil
 
 
 STATUSES = {
-    "active": ("QUEUED", "RUNNING"),
+    "active": ("QUEUED", "RUNNING", "STOPPING"),
     "complete": ("SUCCEEDED", "PARTIAL"),
     "failed": ("FAILED",),
 }
@@ -78,7 +78,7 @@ def _current_tasks(user_id: int, task_id: int | None):
     task, attempt = PersonalTask, PersonalTaskAttempt
     identification, binary, change, job = ClassificationResult, BinaryChangeResult, ChangeResult, InferenceJob
     status = case(
-        (attempt.status == "CANCELLED", "CANCELLED"),
+        (attempt.status.in_(("CANCELLED", "STOPPING", "STOPPED")), attempt.status),
         (change.mapping_status.in_(ACTIVE_MAPPING_STATES), "RUNNING"),
         (and_(change.status == "FAILED", comparison_has_saved_matrix()), "PARTIAL"),
         (change.mapping_status == "SUCCEEDED", "SUCCEEDED"),

@@ -72,7 +72,7 @@ async def task_for_result(
     if personal_task_id is not None:
         query = query.where(PersonalTask.id == personal_task_id)
     if current_only:
-        query = query.where(is_current, PersonalTaskAttempt.status != "CANCELLED")
+        query = query.where(is_current, PersonalTaskAttempt.status.not_in(("CANCELLED", "STOPPING", "STOPPED")))
     return await db.scalar(query.order_by(is_current.desc(), PersonalTaskAttempt.attempt_no, PersonalTask.id).limit(1)
                            .execution_options(populate_existing=True))
 
@@ -81,7 +81,8 @@ async def latest_success_for_task(db: AsyncSession, user_id: int, personal_task_
     return await db.scalar(select(BinaryChangeResult.id).join(
         PersonalTaskAttempt, PersonalTaskAttempt.business_id == BinaryChangeResult.id,
     ).where(BinaryChangeResult.user_id == user_id, BinaryChangeResult.succeeded_at.is_not(None),
-            PersonalTaskAttempt.task_id == personal_task_id, PersonalTaskAttempt.status != "CANCELLED")
+            PersonalTaskAttempt.task_id == personal_task_id,
+            PersonalTaskAttempt.status.not_in(("CANCELLED", "STOPPING", "STOPPED")))
         .order_by(PersonalTaskAttempt.attempt_no.desc()).limit(1))
 
 

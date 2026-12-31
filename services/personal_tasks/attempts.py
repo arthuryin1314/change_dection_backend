@@ -9,6 +9,7 @@ from crud.personal_tasks import attempts
 from models.inference_jobs import InferenceJob
 from models.notifications import NotificationOutcome
 from models.personal_tasks import AttemptStatus, PersonalTask, PersonalTaskAttempt, TASK_TITLES, TaskKind
+from schemas.personal_tasks.contracts import TaskStopProgress
 from services.inference.errors import inference_failure_message
 from services.notifications.operations import finish_operation, register_operation
 
@@ -25,6 +26,17 @@ async def accept_task(
         task=task, operation_id=operation_id, status=status, now=now if now is not None else datetime.now(timezone.utc),
     )
     return attempt
+
+
+def stop_progress(
+    attempt: PersonalTaskAttempt | attempts.ComparisonAttempt | None, *, can_stop: bool = False,
+) -> TaskStopProgress:
+    return TaskStopProgress(
+        can_stop=can_stop,
+        stop_requested_at=attempt.stop_requested_at if attempt is not None else None,
+        stop_confirmed_at=attempt.finished_at if attempt is not None and attempt.status == "STOPPED" else None,
+        stop_preserves_shared_work=attempt.stop_preserves_shared_work if attempt is not None else False,
+    )
 
 
 async def record_inference_outcome(db: AsyncSession, job: InferenceJob) -> None:
@@ -60,6 +72,8 @@ async def finish_attempt(
         outcome, description = "partial", "部分完成"
     elif status == "CANCELLED":
         outcome, description = "cancelled", "已取消"
+    elif status == "STOPPED":
+        outcome, description = "stopped", "已停止"
     elif status == "SUCCEEDED":
         outcome, description = "success", "已完成"
     else:

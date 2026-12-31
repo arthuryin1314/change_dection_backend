@@ -13,10 +13,11 @@ from crud.exports.records import invalidate_results
 from crud.identification.requests import mark_deleted as retire_identification_requests
 from crud.identification.results import lock_classification_staging
 from crud.history import deletion as history_crud
-from crud.personal_tasks.attempts import cancelled_task_results
+from crud.personal_tasks.attempts import withdrawn_task_results
 from models.binary_change_results import BinaryChangeResult
 from models.change_results import ChangeResult
 from models.classification_results import ClassificationResult
+from models.personal_tasks import AttemptStatus
 from schemas.exports.contracts import ExportSource
 from schemas.history.contracts import HistoryDeletionKind
 from services.personal_tasks.exports import record_export_outcome
@@ -61,12 +62,12 @@ async def _select_candidates(
         binary = await history_crud.list_owned_succeeded_binary(db, user_id, binary_ids, lock=lock)
         owned.update((f"binary:{row.id}", row) for row in binary)
     references = await _identification_references(db, user_id, owned) if owned and history == "identification" else {}
-    cancelled: set[str] = set()
+    withdrawn: dict[str, AttemptStatus] = {}
     if owned and history == "identification":
-        cancelled = await cancelled_task_results(db, user_id, "identification", [str(key) for key in owned])
+        withdrawn = await withdrawn_task_results(db, user_id, "identification", [str(key) for key in owned])
     elif binary_ids:
-        cancelled = {f"binary:{result_id}" for result_id in
-                     await cancelled_task_results(db, user_id, "binary_change", binary_ids)}
+        withdrawn = {f"binary:{result_id}": status for result_id, status in
+                     (await withdrawn_task_results(db, user_id, "binary_change", binary_ids)).items()}
 
     candidates = []
     excluded: list[dict] = []
@@ -75,8 +76,9 @@ async def _select_candidates(
             excluded.append({"result_id": result_id, "reason": "NOT_AVAILABLE", "references": []})
         elif result_id in references:
             excluded.append({"result_id": result_id, "reason": "REFERENCED", "references": references[result_id]})
-        elif result_id in cancelled:
-            excluded.append({"result_id": result_id, "reason": "CANCELLED_TASK", "references": []})
+        elif isinstance(result_id, str) and result_id in withdrawn:
+            reason = "CANCELLED_TASK" if withdrawn[result_id] == "CANCELLED" else "STOPPED_TASK"
+            excluded.append({"result_id": result_id, "reason": reason, "references": []})
         else:
             candidates.append((result_id, owned[result_id]))
     return candidates, excluded

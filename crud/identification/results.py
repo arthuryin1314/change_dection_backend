@@ -41,10 +41,12 @@ async def records_for_computation(db: AsyncSession, user_id: int, identity_sha25
     return list(rows)
 
 
-async def pending_job_records(db: AsyncSession, job: InferenceJob) -> list[ClassificationResult]:
+async def pending_job_records(
+    db: AsyncSession, job: InferenceJob, *, status: str = PROCESSING,
+) -> list[ClassificationResult]:
     owner = aliased(ClassificationResult)
     rows = await db.scalars(select(ClassificationResult).join(owner, owner.id == job.result_id).where(
-        ClassificationResult.status == PROCESSING,
+        ClassificationResult.status == status,
         ClassificationResult.user_id == owner.user_id,
         ClassificationResult.identity_sha256 == owner.identity_sha256,
         or_(ClassificationResult.inference_job_id == job.id, ClassificationResult.id == job.result_id),
@@ -268,7 +270,7 @@ async def result_ids_for_owner(db: AsyncSession, user_id: int) -> tuple[str, ...
 async def has_unfinished_classification(db: AsyncSession, user_id: int) -> bool:
     return await db.scalar(select(ClassificationResult.id).where(
         ClassificationResult.user_id == user_id,
-        or_(ClassificationResult.status == PROCESSING, exists().where(
+        or_(ClassificationResult.status.in_((PROCESSING, "STOPPING")), exists().where(
             InferenceJob.result_id == ClassificationResult.id,
             InferenceJob.finished_at.is_(None),
         )),

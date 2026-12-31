@@ -56,7 +56,7 @@ async def list_image_references(db: AsyncSession, image_id: int) -> list[ImageRe
     ).exists()
     rows = await db.execute(
         select(candidates.c.kind, candidates.c.business_id, candidates.c.user_id, owner.c.task_id,
-               case((owner.c.status == "CANCELLED", owner.c.status), else_=candidates.c.status))
+               case((owner.c.status.in_(("CANCELLED", "STOPPING", "STOPPED")), owner.c.status), else_=candidates.c.status))
         .select_from(candidates.outerjoin(owner, true()))
         .where(or_(candidates.c.kind != "identification", candidates.c.status == "SUCCEEDED",
                    owner.c.task_id.is_not(None), ~covered_by_comparison))

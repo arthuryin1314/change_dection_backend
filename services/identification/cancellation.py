@@ -10,14 +10,22 @@ from crud.change import results as comparisons
 from crud.identification import results as identifications
 from crud.image.records import get_image_by_id
 from crud.personal_tasks.attempts import active_identification_results
+from models.classification_results import ClassificationResult
 from models.inference_jobs import InferenceJob
 
 
-async def release_classification_users(db: AsyncSession, user_id: int, job: InferenceJob, now: datetime) -> None:
-    records = await identifications.pending_job_records(db, job)
+async def _classification_users(
+    db: AsyncSession, user_id: int, job: InferenceJob, *, record_status: str = "PROCESSING",
+) -> tuple[list[ClassificationResult], set[str]]:
+    records = await identifications.pending_job_records(db, job, status=record_status)
     result_ids = {record.id for record in records}
     users = await active_identification_results(db, user_id, result_ids)
     users |= await comparisons.list_classification_sources_in_use(db, user_id, result_ids, processing_only=True)
+    return records, users
+
+
+async def release_classification_users(db: AsyncSession, user_id: int, job: InferenceJob, now: datetime) -> None:
+    records, users = await _classification_users(db, user_id, job)
 
     if not users:
         job.cancel_queued(now)
@@ -39,3 +47,29 @@ async def release_classification_users(db: AsyncSession, user_id: int, job: Infe
             record.status, record.completed_at = "CANCELLED", now
             if users:
                 record.inference_job_id = None
+
+
+async def stop_classification_if_unused(
+    db: AsyncSession, user_id: int, job: InferenceJob, now: datetime,
+) -> bool:
+    """Keep the worker's original target while any live task shares this calculation."""
+    if job.has_failed:
+        _, users = await _classification_users(db, user_id, job, record_status="FAILED")
+        return bool(users)
+    records, users = await _classification_users(db, user_id, job)
+    if not users:
+        if job.can_cancel_queued:
+            job.cancel_queued(now)
+        elif job.can_request_stop:
+            job.request_stop(now)
+
+    for record in records:
+        if record.id in users or (users and record.id == job.result_id):
+            continue
+        if job.status == "STOPPING":
+            record.status = "STOPPING"
+        else:
+            record.status, record.completed_at = "STOPPED", now
+            if users:
+                record.inference_job_id = None
+    return bool(users)

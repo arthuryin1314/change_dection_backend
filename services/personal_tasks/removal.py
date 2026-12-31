@@ -26,7 +26,7 @@ from utils.security.jwt_utils import sign_token, verify_signed_token
 
 
 _REMOVAL_TOKEN_TYPE = "task-removal"
-REMOVABLE_ATTEMPTS = ("FAILED", "TIMEOUT", "CANCELLED")
+REMOVABLE_ATTEMPTS = ("FAILED", "TIMEOUT", "CANCELLED", "STOPPED")
 
 
 class TaskRemovalError(Exception):
@@ -89,7 +89,7 @@ async def _binary_plan(
             continue
         result, job = owned
         is_current = business_id == current.business_id
-        if is_current and result.succeeded_at is not None and current.status != "CANCELLED":
+        if is_current and result.succeeded_at is not None and current.status not in ("CANCELLED", "STOPPED"):
             raise _not_removable()
         if is_current:
             current_removable = current_removable or job.can_remove
@@ -114,7 +114,7 @@ async def _comparison_plan(
         db, task.user_id, sorted(int(business_id) for business_id in business_ids), lock=lock,
     )
     for row in rows:
-        if (row.status not in ("FAILED", "CANCELLED") or has_saved_matrix(row)
+        if (row.status not in ("FAILED", "CANCELLED", "STOPPED") or has_saved_matrix(row)
                 or row.calculated_at is not None or row.matrix_m2 is not None):
             raise _not_removable()
         if str(row.id) == current.business_id:
@@ -137,7 +137,11 @@ async def _comparison_plan(
             _retain_classification(plan, record)
         elif record.id not in protected:
             job = await get_classification_job(db, record.id, lock=lock)
-            if record.status != "CANCELLED" and not (job.can_remove if job is not None else record.status == "FAILED"):
+            if (current.stop_preserves_shared_work and job is not None and record.id == job.result_id
+                    and job.status in ("QUEUED", "RUNNING")):
+                continue
+            if (record.status not in ("CANCELLED", "STOPPED")
+                    and not (job.can_remove if job is not None else record.status == "FAILED")):
                 # A job that succeeded after the result read needs a fresh preview of the saved result.
                 raise TaskRemovalError("TASK_REMOVAL_PENDING", "这条任务的单期识别仍在处理，请稍后重新预览。")
             plan.identification_results.append(record)
@@ -154,18 +158,21 @@ async def _identification_plan(
     protected = await _protected_classification_ids(db, plan, business_ids)
     for record in records:
         is_current = record.id == current.business_id
-        is_cancelled = is_current and current.status == "CANCELLED"
+        is_withdrawn = is_current and current.status in ("CANCELLED", "STOPPED")
         image_id = cast(int | None, record.source_image_id)
         if image_id is not None:
             image_ids.add(image_id)
-        if record.status == "SUCCEEDED" and is_cancelled:
+        if record.status == "SUCCEEDED" and is_withdrawn:
             _retain_classification(plan, record)
             continue
         job = await get_classification_job(db, record.id, lock=lock)
-        removable = record.status == "CANCELLED" or (job.can_remove if job is not None else record.status == "FAILED")
+        removable = record.status in ("CANCELLED", "STOPPED") or (job.can_remove if job is not None else record.status == "FAILED")
         if not removable or record.status == "SUCCEEDED":
             # A shared job may still need its primary result row while running.
-            if is_cancelled and record.id in protected:
+            if is_withdrawn and (record.id in protected or (
+                current.stop_preserves_shared_work and job is not None and record.id == job.result_id
+                and job.status in ("QUEUED", "RUNNING")
+            )):
                 continue
             raise _not_removable()
         current_removable = current_removable or is_current
@@ -181,7 +188,7 @@ async def _plan(db: AsyncSession, user_id: int, task_id: int, *, lock: bool) -> 
     if not attempts:
         raise _not_found()
     task, current_attempt = attempts[-1]
-    if task.kind == "vector_export" or current_attempt.status == "SUCCEEDED":
+    if task.kind == "vector_export" or current_attempt.status in ("SUCCEEDED", "STOPPING"):
         raise _not_removable()
     business_ids = {attempt.business_id for _, attempt in attempts}
     plan = RemovalPlan(task)

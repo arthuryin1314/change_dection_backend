@@ -183,6 +183,8 @@ async def create_change_result(
         return _error_response(exc)
     if data["status"] == "CANCELLED":
         return api_response(200, "排队任务已取消", data)
+    if data["status"] in ("STOPPING", "STOPPED"):
+        return api_response(200, "已找到原分类对比任务", data)
     return api_response(202, _SUBMISSION_ACCEPTED_MESSAGE, data)
 
 
@@ -202,6 +204,8 @@ async def retry_change_result(
         return _error_response(exc)
     if data["status"] == "CANCELLED":
         return api_response(200, "排队任务已取消", data)
+    if data["status"] in ("STOPPING", "STOPPED"):
+        return api_response(200, "已找到原分类对比任务", data)
     return api_response(202, _SUBMISSION_ACCEPTED_MESSAGE, data)
 
 

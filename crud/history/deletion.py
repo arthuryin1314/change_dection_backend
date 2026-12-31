@@ -23,14 +23,14 @@ def _snapshot_name(period: str):
 async def list_identification_references(db: AsyncSession, result_ids: Collection[str | int]):
     before = ChangeResult.before_result_id
     after = ChangeResult.after_result_id
-    processing: ColumnElement[bool] = ChangeResult.status == "PROCESSING"
-    staged_before = case((processing, ChangeResult.submitted_inputs["before"]["result_id"].as_string()))
-    staged_after = case((processing, ChangeResult.submitted_inputs["after"]["result_id"].as_string()))
+    holds_sources: ColumnElement[bool] = ChangeResult.status.in_(("PROCESSING", "STOPPING", "STOPPED"))
+    staged_before = case((holds_sources, ChangeResult.submitted_inputs["before"]["result_id"].as_string()))
+    staged_after = case((holds_sources, ChangeResult.submitted_inputs["after"]["result_id"].as_string()))
     sources = (before, after, staged_before, staged_after)
     rows = await db.execute(select(
         ChangeResult.id, ChangeResult.user_id, *sources, _snapshot_name("before"), _snapshot_name("after"),
     ).where(
-        or_(processing, comparison_has_history()),
+        or_(holds_sources, comparison_has_history()),
         before.in_(result_ids) | after.in_(result_ids) | staged_before.in_(result_ids) | staged_after.in_(result_ids),
     ).order_by(ChangeResult.id))
     return rows.all()

@@ -26,7 +26,7 @@ from schemas.personal_tasks.contracts import (
     TaskTarget,
 )
 from services.binary_change.tasks import binary_task_options
-from services.change.cancellation import comparison_can_cancel
+from services.change.cancellation import comparison_can_cancel, comparison_can_stop
 from services.change.inputs import comparison_input_unavailable
 from services.change.mapping import mapping_actions, mapping_details
 from services.change.recovery import is_checking
@@ -40,6 +40,7 @@ from services.model.availability import assess_version, inspect_version
 from services.model.storage import get_model_asset_store
 from services.model.task_versions import public_model_snapshot, task_model_versions
 from services.personal_tasks.exports import export_title
+from services.personal_tasks.attempts import stop_progress
 
 
 _FAILED = ("FAILED", "TIMEOUT")
@@ -107,7 +108,7 @@ def _target(snapshot: TaskSnapshot) -> TaskTarget | None:
         )
     if binary is not None and snapshot.job is not None:
         model_status = assess_version(snapshot.model, snapshot.version, "change-detection", exact=True).status
-        succeeded = binary.succeeded_at is not None and snapshot.status != "CANCELLED"
+        succeeded = binary.succeeded_at is not None and snapshot.status not in ("CANCELLED", "STOPPING", "STOPPED")
         return TaskTarget(
             kind="binary_change", id=binary.id, result_id=binary.id if succeeded else None,
             before_image_id=binary.inputs[0]["id"],
@@ -237,6 +238,7 @@ def _item(snapshot: TaskSnapshot) -> TaskItem:
     reason: InferenceWaitReason | None = None
     periods = None
     can_cancel = False
+    can_stop = False
     position = snapshot.position if status == "QUEUED" else None
     if status in ("QUEUED", "RUNNING"):
         if change is not None:
@@ -265,6 +267,7 @@ def _item(snapshot: TaskSnapshot) -> TaskItem:
             snapshot.before_job if periods.before.status == "PENDING" else None,
             snapshot.after_job if periods.after.status == "PENDING" else None,
         )
+        can_stop = comparison_can_stop(change, can_cancel=can_cancel)
         if status == "RUNNING" and phase in ("PREPARING", "WAITING_BEFORE", "ENSURING_BEFORE", "ENSURING_AFTER"):
             running_periods = [p for p in (periods.before, periods.after) if p.task_status == "RUNNING"]
             queued_periods = [p for p in (periods.before, periods.after) if p.task_status == "QUEUED"]
@@ -276,12 +279,17 @@ def _item(snapshot: TaskSnapshot) -> TaskItem:
     elif status == "QUEUED" and job is not None and job.can_cancel_queued:
         can_cancel = (snapshot.identification is not None and snapshot.identification.status == "PROCESSING"
                       or snapshot.binary is not None and snapshot.binary.succeeded_at is None)
+    elif job is not None and job.can_request_stop:
+        can_stop = (snapshot.identification is not None and snapshot.identification.status == "PROCESSING"
+                    or snapshot.binary is not None and snapshot.binary.succeeded_at is None)
 
     updated_at = snapshot.attempt.finished_at
     if change is not None and has_saved_matrix(change) and updated_at is not None:
         updated_at = max(updated_at, change.heartbeat_at)
     if updated_at is None:
         times = [snapshot.attempt.started_at]
+        if snapshot.attempt.stop_requested_at is not None:
+            times.append(snapshot.attempt.stop_requested_at)
         results: tuple[ClassificationResult | ChangeResult | None, ...] = (snapshot.identification, snapshot.change)
         if change is not None and change.status == "PROCESSING":
             results += (snapshot.before, snapshot.after)
@@ -297,6 +305,9 @@ def _item(snapshot: TaskSnapshot) -> TaskItem:
     return TaskItem(
         id=snapshot.task.id, kind=kind, status=status, title=_title(snapshot), created_at=snapshot.task.created_at,
         can_cancel=can_cancel and snapshot.attempt.status == "PROCESSING" and not snapshot.task.legacy_unverified,
+        **stop_progress(snapshot.attempt, can_stop=(
+            can_stop and snapshot.attempt.status == "PROCESSING" and not snapshot.task.legacy_unverified
+        )).model_dump(),
         updated_at=updated_at, revision=int(snapshot.observed_at.timestamp()) * 1_000_000 + snapshot.observed_at.microsecond,
         current_attempt_no=snapshot.attempt.attempt_no,
         phase=phase,

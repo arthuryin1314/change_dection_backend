@@ -11,7 +11,7 @@ from schemas.exports.contracts import ExportItem
 from schemas.inference.progress import InferenceWaitReason
 
 
-TaskStatus = Literal["QUEUED", "RUNNING", "SUCCEEDED", "PARTIAL", "FAILED", "CANCELLED"]
+TaskStatus = Literal["QUEUED", "RUNNING", "SUCCEEDED", "PARTIAL", "FAILED", "CANCELLED", "STOPPING", "STOPPED"]
 TaskStatusFilter = Literal["active", "complete", "failed"]
 TaskId = Annotated[int, Path(ge=1, le=2**31 - 1)]
 TaskPage = Annotated[int, Query(ge=1, le=2**31 - 1)]
@@ -68,7 +68,14 @@ class TaskPeriods(BaseModel):
     after: TaskPeriodProgress
 
 
-class TaskItem(BaseModel):
+class TaskStopProgress(BaseModel):
+    can_stop: bool = False
+    stop_requested_at: datetime | None = None
+    stop_confirmed_at: datetime | None = None
+    stop_preserves_shared_work: bool = False
+
+
+class TaskItem(TaskStopProgress):
     id: int
     kind: TaskKind
     status: TaskStatus

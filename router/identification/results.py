@@ -43,6 +43,8 @@ async def create_identification_result(
         raise_http_error(exc)
     if data["status"] == "CANCELLED":
         return api_response(200, "排队任务已取消", data)
+    if data["status"] in ("STOPPING", "STOPPED"):
+        return api_response(200, "已找到原识别任务", data)
     reused = data["status"] == SUCCEEDED
     message = "已有匹配的识别结果，无需重新识别" if reused else "已受理识别任务"
     return api_response(200 if reused else 202, message, data)
@@ -76,6 +78,8 @@ async def retry_identification_result(
         raise_http_error(exc)
     if data["status"] == "CANCELLED":
         return api_response(200, "排队任务已取消", data)
+    if data["status"] in ("STOPPING", "STOPPED"):
+        return api_response(200, "已找到原识别任务", data)
     reused = data["status"] == SUCCEEDED
     return api_response(200 if reused else 202, "已使用匹配的识别结果" if reused else "已受理原任务重试", data)
 

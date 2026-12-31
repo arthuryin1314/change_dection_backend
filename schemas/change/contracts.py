@@ -13,7 +13,7 @@ ChangeArtifactName = Annotated[str, Path()]
 ReportUnitQuery = Annotated[str, Query()]
 REPORT_UNITS = ("m2", "ha", "km2")
 PeriodSource = Literal["REUSED", "CREATED", "WAITING"]
-PeriodTaskStatus = Literal["QUEUED", "RUNNING", "SUCCEEDED", "FAILED", "TIMEOUT"]
+PeriodTaskStatus = Literal["QUEUED", "RUNNING", "SUCCEEDED", "FAILED", "TIMEOUT", "STOPPING", "STOPPED"]
 
 
 class ComparisonModelVersion(BaseModel):

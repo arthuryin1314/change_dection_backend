@@ -10,7 +10,7 @@ from models.Base import Base
 
 
 TaskKind = Literal["identification", "binary_change", "classification_change", "vector_export"]
-AttemptStatus = Literal["PROCESSING", "SUCCEEDED", "FAILED", "TIMEOUT", "CANCELLED"]
+AttemptStatus = Literal["PROCESSING", "SUCCEEDED", "FAILED", "TIMEOUT", "CANCELLED", "STOPPING", "STOPPED"]
 TASK_TITLES: dict[TaskKind, str] = {
     "identification": "地物识别", "binary_change": "二值变化检测", "classification_change": "地物分类对比",
     "vector_export": "矢量导出",
@@ -39,7 +39,7 @@ class PersonalTaskAttempt(Base):
     __tablename__ = "personal_task_attempts"
     __table_args__ = (
         CheckConstraint(
-            "status IN ('PROCESSING', 'SUCCEEDED', 'FAILED', 'TIMEOUT', 'CANCELLED')",
+            "status IN ('PROCESSING', 'SUCCEEDED', 'FAILED', 'TIMEOUT', 'CANCELLED', 'STOPPING', 'STOPPED')",
             name="ck_personal_attempt_status",
         ),
         Index("ix_personal_attempt_business", "business_id"),
@@ -56,3 +56,7 @@ class PersonalTaskAttempt(Base):
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     failure: Mapped[dict | None] = mapped_column(JSON)
+    stop_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    stop_preserves_shared_work: Mapped[bool] = mapped_column(server_default=false())
+    stop_pending_job_ids: Mapped[list[str] | None] = mapped_column(JSON)
+    stop_waits_for_orchestration: Mapped[bool] = mapped_column(server_default=false())

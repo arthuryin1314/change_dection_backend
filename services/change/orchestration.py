@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from config.db_config import AsyncSessionLocal
 from crud.change import results as change_crud
 from crud.notifications.operations import lock_recipient
+from crud.personal_tasks.attempts import comparisons_awaiting_stop
 from models.change_results import ChangeResult, has_saved_matrix
 from services.change.inputs import ResolvedChangeInputs, ResolvedPeriod, ResultSourceSnapshot, comparison_identity, submitted_image_snapshot
 from services.change.recovery import (
@@ -25,7 +26,7 @@ from services.change.reuse import prepare_saved_reuse
 from services.identification.artifacts import check_artifacts
 from services.personal_tasks.attempts import discard_merged_comparison, record_comparison_outcome
 from services.resource.heavy_tasks import heavy_tasks
-from schemas.change.status import FAILED, PROCESSING, SUCCEEDED
+from schemas.change.status import FAILED, PROCESSING
 from schemas.change.errors import (
     CHANGE_MAPPING_FAILED,
     CHANGE_RESULT_FAILED,
@@ -53,6 +54,7 @@ DATABASE_UNAVAILABLE = (OperationalError, InterfaceError, DatabaseTimeout, Conne
 _tasks: dict[int, asyncio.Task] = {}
 _claiming: set[int] = set()
 _scheduled_owners: dict[int, str] = {}
+_stop_tasks: dict[int, asyncio.Task] = {}
 _stale_scan_task: asyncio.Task | None = None
 
 
@@ -366,6 +368,10 @@ async def _publish_result(row: ChangeResult, owner: str, period_results: dict) -
         after=_resolved_period(period_results["after"], row.submitted_inputs, "after"),
     )
     async with heavy_tasks.slot("cpu", row.user_id, UUID(row.request_id)) as slot:
+        async with AsyncSessionLocal() as db:
+            current = await change_crud.get_by_id(db, row.id)
+            if current is None or current.status != PROCESSING or current.lease_owner != owner:
+                return
         result = await slot.run_sync(_compute_frozen_matrix, resolved)
     if await _await_artifact_task(asyncio.create_task(_save_matrix(row, owner, resolved, result))):
         async with AsyncSessionLocal() as db:
@@ -515,12 +521,37 @@ def schedule_change_orchestration(result_id: int, user_id: int, owner: str) -> N
     task.add_done_callback(lambda done: _task_done(result_id, done))
 
 
+async def _settle_comparison_stop(result_id: int, user_id: int) -> None:
+    from services.personal_tasks.stops import confirm_comparison_stop
+
+    try:
+        execution = _tasks.get(result_id)
+        if execution is not None:
+            execution.cancel()
+            # The slot keeps owning its thread until any started matrix work exits.
+            await asyncio.gather(execution, return_exceptions=True)
+        async with AsyncSessionLocal() as db:
+            await confirm_comparison_stop(db, user_id, result_id)
+    except Exception:
+        logger.exception("暂时无法确认分类对比已停止 result_id=%s", result_id)
+    finally:
+        _stop_tasks.pop(result_id, None)
+
+
+def schedule_comparison_stop(result_id: int, user_id: int) -> None:
+    if result_id not in _stop_tasks:
+        _stop_tasks[result_id] = asyncio.create_task(_settle_comparison_stop(result_id, user_id))
+
+
 async def scan_stale_changes(*, include_recent: bool = False) -> None:
     # The Web application runs in one process. Its local tasks own their work
     # even when a long operation has no new progress to persist.
     cutoff = None if include_recent else _now() - change_crud.STALE_AFTER
     async with AsyncSessionLocal() as db:
         candidates = await change_crud.list_recoverable_results(db, last_update_before=cutoff)
+        stopping = await comparisons_awaiting_stop(db)
+    for result_id, user_id in stopping:
+        schedule_comparison_stop(result_id, user_id)
     for row in candidates:
         if row.id in _tasks or row.id in _claiming:
             continue
@@ -565,3 +596,5 @@ async def stop_change_orchestration() -> None:
         task.cancel()
     if tasks:
         await asyncio.gather(*tasks, return_exceptions=True)
+    if _stop_tasks:
+        await asyncio.gather(*list(_stop_tasks.values()))

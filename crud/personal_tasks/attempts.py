@@ -4,6 +4,7 @@ from typing import NamedTuple
 from uuid import UUID
 
 from sqlalchemy import String, and_, cast, select
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -43,14 +44,15 @@ async def find_identification_attempt(
     ).order_by(PersonalTask.id, PersonalTaskAttempt.attempt_no.desc()).limit(1))
 
 
-async def cancelled_task_results(
+async def withdrawn_task_results(
     db: AsyncSession, user_id: int, kind: TaskKind, result_ids: Collection[str],
-) -> set[str]:
+) -> dict[str, AttemptStatus]:
     task, attempt = PersonalTask, PersonalTaskAttempt
-    return set(await db.scalars(select(attempt.business_id).join(task).where(
+    rows = await db.execute(select(attempt.business_id, attempt.status).join(task).where(
         task.user_id == user_id, task.kind == kind, attempt.attempt_no == task.current_attempt_no,
-        attempt.status == "CANCELLED", attempt.business_id.in_(result_ids),
-    )))
+        attempt.status.in_(("CANCELLED", "STOPPING", "STOPPED")), attempt.business_id.in_(result_ids),
+    ).order_by(attempt.status))
+    return {result_id: status for result_id, status in rows}
 
 
 async def current_identification_attempt(
@@ -71,12 +73,16 @@ class ComparisonAttempt(NamedTuple):
     attempt_no: int
     status: AttemptStatus
     legacy_unverified: bool
+    stop_requested_at: datetime | None
+    finished_at: datetime | None
+    stop_preserves_shared_work: bool
 
 
 async def latest_comparison_attempt(db: AsyncSession, user_id: int, result_id: int) -> ComparisonAttempt | None:
     current = aliased(PersonalTaskAttempt)
     query = (select(PersonalTask.id, ChangeResult.id, ChangeResult.request_id, current.attempt_no, current.status,
-                    PersonalTask.legacy_unverified)
+                    PersonalTask.legacy_unverified, current.stop_requested_at, current.finished_at,
+                    current.stop_preserves_shared_work)
              .join(PersonalTaskAttempt, PersonalTaskAttempt.task_id == PersonalTask.id)
              .join(current, and_(current.task_id == PersonalTask.id, current.attempt_no == PersonalTask.current_attempt_no))
              .join(ChangeResult, and_(cast(ChangeResult.id, String) == current.business_id, ChangeResult.user_id == user_id))
@@ -102,6 +108,37 @@ def pending_attempts(
 
 async def fetch_pending_attempts(db: AsyncSession, *, inference_job_id: str | None = None, comparison_id: int | None = None):
     return (await db.execute(pending_attempts(inference_job_id=inference_job_id, comparison_id=comparison_id))).all()
+
+
+def _stopping_attempts():
+    return select(PersonalTaskAttempt, PersonalTask).join(PersonalTask).where(
+        PersonalTaskAttempt.status == "STOPPING", PersonalTaskAttempt.attempt_no == PersonalTask.current_attempt_no,
+    )
+
+
+async def stopping_attempts_for_job(db: AsyncSession, job_id: str) -> Sequence[tuple[PersonalTaskAttempt, PersonalTask]]:
+    rows = await db.execute(_stopping_attempts().where(cast(PersonalTaskAttempt.stop_pending_job_ids, JSONB).has_key(job_id)))
+    return [(attempt, task) for attempt, task in rows]
+
+
+async def stopping_comparison_attempt(
+    db: AsyncSession, result_id: int,
+) -> tuple[PersonalTaskAttempt, PersonalTask] | None:
+    row = (await db.execute(_stopping_attempts().where(
+        PersonalTask.kind == "classification_change", PersonalTaskAttempt.business_id == str(result_id),
+    ))).one_or_none()
+    return (row[0], row[1]) if row is not None else None
+
+
+async def comparisons_awaiting_stop(db: AsyncSession) -> Sequence[tuple[int, int]]:
+    rows = await db.execute(select(ChangeResult.id, ChangeResult.user_id).join(
+        PersonalTaskAttempt, cast(ChangeResult.id, String) == PersonalTaskAttempt.business_id,
+    ).join(PersonalTask).where(
+        PersonalTask.kind == "classification_change", PersonalTaskAttempt.attempt_no == PersonalTask.current_attempt_no,
+        PersonalTaskAttempt.status == "STOPPING", PersonalTaskAttempt.stop_waits_for_orchestration.is_(True),
+        ChangeResult.user_id == PersonalTask.user_id, ChangeResult.status == "STOPPING",
+    ))
+    return [(result_id, user_id) for result_id, user_id in rows]
 
 
 def finish_attempt(attempt: PersonalTaskAttempt, status: AttemptStatus, now: datetime, failure: dict | None) -> None:

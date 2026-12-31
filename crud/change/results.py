@@ -9,7 +9,7 @@ from sqlalchemy.orm import aliased
 
 from models.change_results import (
     ChangeRequest, ChangeResult, DELETED_REQUEST_FINGERPRINT, comparison_has_history, comparison_has_saved_matrix,
-    comparison_history_timestamp, has_saved_matrix,
+    comparison_history_timestamp,
 )
 from models.classification_results import ClassificationResult
 from schemas.change.status import FAILED, PROCESSING, SUCCEEDED
@@ -199,7 +199,7 @@ async def related_failed_attempts(db: AsyncSession, user_id: int, result_ids: Se
 
 async def delete_removable_attempts(db: AsyncSession, user_id: int, result_ids: Sequence[int]) -> None:
     await db.execute(delete(ChangeResult).where(
-        ChangeResult.id.in_(result_ids), ChangeResult.user_id == user_id, ChangeResult.status.in_((FAILED, "CANCELLED")),
+        ChangeResult.id.in_(result_ids), ChangeResult.user_id == user_id, ChangeResult.status.in_((FAILED, "CANCELLED", "STOPPED")),
         ~comparison_has_saved_matrix(),
     ))
 
@@ -523,7 +523,7 @@ async def result_ids_for_owner(db: AsyncSession, user_id: int) -> tuple[int, ...
 
 async def has_processing_comparison(db: AsyncSession, user_id: int) -> bool:
     return await db.scalar(select(ChangeResult.id).where(
-        ChangeResult.user_id == user_id, ChangeResult.status == PROCESSING,
+        ChangeResult.user_id == user_id, ChangeResult.status.in_((PROCESSING, "STOPPING")),
     ).limit(1)) is not None
 
 

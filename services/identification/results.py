@@ -30,6 +30,7 @@ from services.inference.errors import identification_failure_detail, inference_f
 from services.inference.progress import get_wait_reason
 from services.model.availability import assess_version
 from services.model.task_versions import inspect_saved_versions, model_version_pair, public_model_snapshot, task_model_versions
+from services.personal_tasks.attempts import stop_progress
 from schemas.model.classification import ordered_class_definitions
 from utils.web.errors import CLASSIFICATION_AREA_ERROR_MESSAGE
 
@@ -264,15 +265,21 @@ async def get_result(
     data["model"] = public_model_snapshot(reference, model_status)
     current_attempt, attempt = await _add_attempt_state(db, data, row, user_id, receipt)
     data["can_cancel"] = False
-    if attempt is not None and attempt.status == "CANCELLED":
+    if attempt is not None and attempt.status in ("CANCELLED", "STOPPING", "STOPPED"):
         finished = _iso(attempt.finished_at)
-        data.update(status="CANCELLED", task_status="CANCELLED", completed_at=finished, updated_at=finished)
+        data.update(status=attempt.status, task_status=attempt.status, completed_at=finished,
+                    updated_at=finished or _iso(attempt.stop_requested_at))
+        data.update(stop_progress(attempt).model_dump(mode="json"))
         return data
     if row.status == SUCCEEDED:
         artifacts = await asyncio.to_thread(check_artifacts, row)
         data["artifact_check"] = artifacts.to_dict()
         data["render_status"] = artifacts.status
     job = await crud_jobs.get_classification_job(db, result_id)
+    data.update(stop_progress(attempt, can_stop=(
+        current_attempt and attempt is not None and attempt.status == "PROCESSING" and row.status == "PROCESSING"
+        and job is not None and job.can_request_stop
+    )).model_dump(mode="json"))
     updated_at = row.completed_at or row.heartbeat_at
     if job is not None:
         data["can_cancel"] = (current_attempt and attempt is not None and attempt.status == "PROCESSING"
@@ -325,9 +332,12 @@ async def submit_background(
     row, job = await runtime.submit(db, payload.image_id, payload.model_id, user_id, **options)
     assert job is not None
     data = {"result_id": row.id, "status": row.status, "task_status": job.status, "can_cancel": False}
-    if job.status == "QUEUED" and row.status == "PROCESSING":
+    if job.status in ("QUEUED", "RUNNING") and row.status == "PROCESSING":
         is_current, attempt = await _add_attempt_state(db, data, row, user_id)
         data["can_cancel"] = is_current and attempt is not None and attempt.status == "PROCESSING" and job.can_cancel_queued
+        data.update(stop_progress(attempt, can_stop=(
+            is_current and attempt is not None and attempt.status == "PROCESSING" and job.can_request_stop
+        )).model_dump(mode="json"))
     reason = await get_wait_reason(db, job)
     if reason is not None:
         data["wait_reason"] = reason

@@ -156,7 +156,7 @@ async def get_model_and_version(
 
 
 async def list_model_version_references(db: AsyncSession, version_ids: list[int], viewer_id: int):
-    active_job = InferenceJob.status.in_(("QUEUED", "RUNNING"))
+    active_job = InferenceJob.status.in_(("QUEUED", "RUNNING", "STOPPING"))
     successful_job = InferenceJob.status == "SUCCEEDED"
     identification_type = case(
         (successful_job & (ClassificationResult.status == "SUCCEEDED"), "identification_history"),
@@ -192,13 +192,14 @@ async def list_model_version_references(db: AsyncSession, version_ids: list[int]
     # A comparison can remain active after its failed inference jobs release their FKs.
     # Its submitted version still needs protection until the orchestration ends.
     comparison_version = ChangeResult.submitted_inputs["model"]["version_id"].as_string()
+    active_comparison = ChangeResult.status.in_(("PROCESSING", "STOPPING"))
     comparisons = select(
         SystemModelVersion.id, ChangeResult.user_id,
         case((comparison_has_history(), "classification_comparison_history"),
              else_="classification_comparison_task"),
-        case(((ChangeResult.status == "PROCESSING") & ~comparison_has_history(), ChangeResult.status)),
+        case((active_comparison & ~comparison_has_history(), ChangeResult.status)),
     ).select_from(ChangeResult).join(SystemModelVersion, cast(SystemModelVersion.id, String) == comparison_version).where(
-        (ChangeResult.status == "PROCESSING") | comparison_has_history(), SystemModelVersion.id.in_(version_ids),
+        active_comparison | comparison_has_history(), SystemModelVersion.id.in_(version_ids),
     )
     records = union_all(jobs, comparisons, binary_histories).subquery()
     scope = case(
