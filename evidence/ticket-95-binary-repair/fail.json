@@ -1,0 +1,463 @@
+{
+  "actions": [
+    {
+      "step": "sent",
+      "data": [
+        "binary-change",
+        "QUEUED"
+      ]
+    },
+    {
+      "step": "original",
+      "data": {
+        "id": "d6358d15393c449ea5732d32cb0ec5bb",
+        "model": {
+          "id": 2,
+          "name": "LCD-Net",
+          "version_id": 2,
+          "version": "1.1.0",
+          "threshold": 0.5
+        },
+        "grid": {
+          "width": 256,
+          "height": 256,
+          "crs": "EPSG:4528",
+          "transform": [
+            1,
+            0,
+            40601532.5,
+            0,
+            -1,
+            3554676.5
+          ],
+          "nodata": 255,
+          "valid_pixels": 65536
+        },
+        "areas": {
+          "changed_pixels": 230,
+          "changed_area_m2": 229.94136063669492,
+          "valid_area_m2": 65519.304647660414,
+          "change_ratio": 0.003509520772133313
+        },
+        "sha256": "b21c44b08f2e01a4f3b5ddbd51ddb7402d0fb99cc365f3106a57480a73dffd75",
+        "length": 66006
+      }
+    },
+    {
+      "step": "temporarily_unreadable",
+      "data": {
+        "allowed": false,
+        "reason": "暂时无法确认成果缺损，请重新检查。",
+        "repair": null
+      }
+    },
+    {
+      "step": "unlock",
+      "data": {
+        "jobs": 1,
+        "unchanged": true
+      }
+    },
+    {
+      "step": "different-original",
+      "data": [
+        "d6358d15393c449ea5732d32cb0ec5bb",
+        "af3985716128c9e8952d6689eff0590fc07118d808773c132fd7943a41861f86",
+        "2026-12-31 09:38:38.332536+00",
+        {
+          "changed_pixels": 230,
+          "changed_area_m2": 229.94136063669492,
+          "valid_area_m2": 65519.304647660414,
+          "change_ratio": 0.003509520772133313
+        }
+      ]
+    },
+    {
+      "step": "missing",
+      "data": {
+        "allowed": true,
+        "reason": null,
+        "repair": null
+      }
+    },
+    {
+      "step": "accepted",
+      "data": {
+        "id": "0b3561acf1df4e4aac3f77c22868f8bc",
+        "task_id": "d6358d15393c449ea5732d32cb0ec5bb",
+        "request_id": "a41bb571-425c-4289-812b-bb7f18f9287e",
+        "personal_task_id": 2,
+        "status": "QUEUED",
+        "execution_stage": null,
+        "failure": null,
+        "created_at": "2026-12-31T09:38:42.777257Z",
+        "finished_at": null
+      }
+    },
+    {
+      "step": "duplicate and closure",
+      "data": {
+        "requests": [
+          [
+            202,
+            "0b3561acf1df4e4aac3f77c22868f8bc"
+          ],
+          [
+            202,
+            "0b3561acf1df4e4aac3f77c22868f8bc"
+          ],
+          [
+            202,
+            "0b3561acf1df4e4aac3f77c22868f8bc"
+          ]
+        ],
+        "closure": 409
+      }
+    },
+    {
+      "step": "missing",
+      "data": {
+        "allowed": false,
+        "reason": "上一项修复仍在处理，请查看最新状态。",
+        "repair": {
+          "id": "0b3561acf1df4e4aac3f77c22868f8bc",
+          "task_id": "d6358d15393c449ea5732d32cb0ec5bb",
+          "request_id": "a41bb571-425c-4289-812b-bb7f18f9287e",
+          "personal_task_id": 2,
+          "status": "QUEUED",
+          "execution_stage": null,
+          "failure": null,
+          "created_at": "2026-12-31T09:38:42.777257Z",
+          "finished_at": null
+        }
+      }
+    },
+    {
+      "step": "missing",
+      "data": {
+        "allowed": false,
+        "reason": "上一项修复仍在处理，请查看最新状态。",
+        "repair": {
+          "id": "0b3561acf1df4e4aac3f77c22868f8bc",
+          "task_id": "d6358d15393c449ea5732d32cb0ec5bb",
+          "request_id": "a41bb571-425c-4289-812b-bb7f18f9287e",
+          "personal_task_id": 2,
+          "status": "RUNNING",
+          "execution_stage": null,
+          "failure": null,
+          "created_at": "2026-12-31T09:38:42.777257Z",
+          "finished_at": null
+        }
+      }
+    },
+    {
+      "step": "evidence",
+      "data": [
+        "0b3561acf1df4e4aac3f77c22868f8bc",
+        {
+          "source": "inference",
+          "method": "sha256_all_bytes",
+          "expected_sha256": "af3985716128c9e8952d6689eff0590fc07118d808773c132fd7943a41861f86",
+          "actual_sha256": "b21c44b08f2e01a4f3b5ddbd51ddb7402d0fb99cc365f3106a57480a73dffd75",
+          "bytes_match": false,
+          "spatial_match": true,
+          "statistics_match": true
+        }
+      ]
+    },
+    {
+      "step": "missing",
+      "data": {
+        "allowed": true,
+        "reason": null,
+        "repair": {
+          "id": "0b3561acf1df4e4aac3f77c22868f8bc",
+          "task_id": "d6358d15393c449ea5732d32cb0ec5bb",
+          "request_id": "a41bb571-425c-4289-812b-bb7f18f9287e",
+          "personal_task_id": 2,
+          "status": "FAILED",
+          "execution_stage": null,
+          "failure": {
+            "code": "BINARY_REPAIR_MISMATCH",
+            "message": "重推栅格的文件字节与原成果不一致。已保留原历史。"
+          },
+          "created_at": "2026-12-31T09:38:42.777257Z",
+          "finished_at": "2026-12-31T09:39:02.202791Z"
+        }
+      }
+    },
+    {
+      "step": "opened message",
+      "data": [
+        200,
+        {
+          "item": {
+            "id": 2,
+            "operation_type": "binary_repair",
+            "outcome": "failed",
+            "title": "二值检测成果修复任务 #2 失败",
+            "reason": "重推栅格的文件校验值、空间范围或统计与原成果不一致。已保留原历史。",
+            "created_at": "2026-12-31T09:39:02.215300Z",
+            "read_at": "2026-12-31T09:39:03.303487Z"
+          },
+          "target": {
+            "status": "available",
+            "task_id": 2
+          },
+          "unread_count": 1
+        }
+      ]
+    },
+    {
+      "step": "passed",
+      "data": "fail"
+    }
+  ],
+  "events": [
+    {
+      "time": 1798709894.3367617,
+      "tag": "web_start"
+    },
+    {
+      "time": 1798709897.1168878,
+      "tag": "db",
+      "tasks": [],
+      "jobs": [],
+      "messages": [],
+      "history": []
+    },
+    {
+      "time": 1798709899.501052,
+      "tag": "db",
+      "tasks": [
+        [
+          1,
+          "PROCESSING"
+        ]
+      ],
+      "jobs": [
+        [
+          "0b0dcf008ec84927a1f5767b704f723d",
+          "QUEUED",
+          null,
+          null,
+          2
+        ]
+      ],
+      "messages": [],
+      "history": []
+    },
+    {
+      "time": 1798709899.9413133,
+      "tag": "db",
+      "tasks": [
+        [
+          1,
+          "PROCESSING"
+        ]
+      ],
+      "jobs": [
+        [
+          "0b0dcf008ec84927a1f5767b704f723d",
+          "RUNNING",
+          null,
+          "rs-infer-a6145c110f724001a2ce9d28ffce3571",
+          2
+        ]
+      ],
+      "messages": [],
+      "history": []
+    },
+    {
+      "time": 1798709918.472261,
+      "tag": "db",
+      "tasks": [
+        [
+          1,
+          "SUCCEEDED"
+        ]
+      ],
+      "jobs": [
+        [
+          "0b0dcf008ec84927a1f5767b704f723d",
+          "SUCCEEDED",
+          null,
+          "rs-infer-a6145c110f724001a2ce9d28ffce3571",
+          2
+        ]
+      ],
+      "messages": [
+        [
+          1,
+          "binary_change",
+          "success"
+        ]
+      ],
+      "history": [
+        "d6358d15393c449ea5732d32cb0ec5bb"
+      ]
+    },
+    {
+      "time": 1798709922.1144323,
+      "tag": "db",
+      "tasks": [
+        [
+          1,
+          "SUCCEEDED"
+        ]
+      ],
+      "jobs": [
+        [
+          "0b0dcf008ec84927a1f5767b704f723d",
+          "SUCCEEDED",
+          null,
+          "rs-infer-a6145c110f724001a2ce9d28ffce3571",
+          2
+        ]
+      ],
+      "messages": [
+        [
+          1,
+          "binary_change",
+          "success"
+        ]
+      ],
+      "history": [
+        "d6358d15393c449ea5732d32cb0ec5bb"
+      ]
+    },
+    {
+      "time": 1798709922.8402653,
+      "tag": "db",
+      "tasks": [
+        [
+          1,
+          "SUCCEEDED"
+        ],
+        [
+          2,
+          "PROCESSING"
+        ]
+      ],
+      "jobs": [
+        [
+          "0b0dcf008ec84927a1f5767b704f723d",
+          "SUCCEEDED",
+          null,
+          "rs-infer-a6145c110f724001a2ce9d28ffce3571",
+          2
+        ],
+        [
+          "294f44d219204663b187466480f9448f",
+          "QUEUED",
+          null,
+          null,
+          2
+        ]
+      ],
+      "messages": [
+        [
+          1,
+          "binary_change",
+          "success"
+        ]
+      ],
+      "history": [
+        "d6358d15393c449ea5732d32cb0ec5bb"
+      ]
+    },
+    {
+      "time": 1798709923.8208246,
+      "tag": "db",
+      "tasks": [
+        [
+          1,
+          "SUCCEEDED"
+        ],
+        [
+          2,
+          "PROCESSING"
+        ]
+      ],
+      "jobs": [
+        [
+          "0b0dcf008ec84927a1f5767b704f723d",
+          "SUCCEEDED",
+          null,
+          "rs-infer-a6145c110f724001a2ce9d28ffce3571",
+          2
+        ],
+        [
+          "294f44d219204663b187466480f9448f",
+          "RUNNING",
+          null,
+          "rs-infer-c4da35b348954454a329abb480d753d7",
+          2
+        ]
+      ],
+      "messages": [
+        [
+          1,
+          "binary_change",
+          "success"
+        ]
+      ],
+      "history": [
+        "d6358d15393c449ea5732d32cb0ec5bb"
+      ]
+    },
+    {
+      "time": 1798709942.2832897,
+      "tag": "db",
+      "tasks": [
+        [
+          1,
+          "SUCCEEDED"
+        ],
+        [
+          2,
+          "FAILED"
+        ]
+      ],
+      "jobs": [
+        [
+          "0b0dcf008ec84927a1f5767b704f723d",
+          "SUCCEEDED",
+          null,
+          "rs-infer-a6145c110f724001a2ce9d28ffce3571",
+          2
+        ],
+        [
+          "294f44d219204663b187466480f9448f",
+          "FAILED",
+          null,
+          "rs-infer-c4da35b348954454a329abb480d753d7",
+          null
+        ]
+      ],
+      "messages": [
+        [
+          1,
+          "binary_change",
+          "success"
+        ],
+        [
+          2,
+          "binary_repair",
+          "failed"
+        ]
+      ],
+      "history": [
+        "d6358d15393c449ea5732d32cb0ec5bb"
+      ]
+    }
+  ],
+  "docker": [
+    "1798709900407854857 start rs-infer-a6145c110f724001a2ce9d28ffce3571",
+    "1798709918076640486 die rs-infer-a6145c110f724001a2ce9d28ffce3571",
+    "1798709918276771379 destroy rs-infer-a6145c110f724001a2ce9d28ffce3571",
+    "1798709924121112951 start rs-infer-c4da35b348954454a329abb480d753d7",
+    "1798709941864681238 die rs-infer-c4da35b348954454a329abb480d753d7",
+    "1798709942168732651 destroy rs-infer-c4da35b348954454a329abb480d753d7"
+  ]
+}

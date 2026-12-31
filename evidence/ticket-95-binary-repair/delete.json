@@ -1,0 +1,449 @@
+{
+  "actions": [
+    {
+      "step": "sent",
+      "data": [
+        "binary-change",
+        "QUEUED"
+      ]
+    },
+    {
+      "step": "original",
+      "data": {
+        "id": "41c8e13ee4574d6db14de6725d70800b",
+        "model": {
+          "id": 2,
+          "name": "LCD-Net",
+          "version_id": 2,
+          "version": "1.1.0",
+          "threshold": 0.5
+        },
+        "grid": {
+          "width": 256,
+          "height": 256,
+          "crs": "EPSG:4528",
+          "transform": [
+            1,
+            0,
+            40601532.5,
+            0,
+            -1,
+            3554676.5
+          ],
+          "nodata": 255,
+          "valid_pixels": 65536
+        },
+        "areas": {
+          "changed_pixels": 230,
+          "changed_area_m2": 229.94136063669492,
+          "valid_area_m2": 65519.304647660414,
+          "change_ratio": 0.003509520772133313
+        },
+        "sha256": "b21c44b08f2e01a4f3b5ddbd51ddb7402d0fb99cc365f3106a57480a73dffd75",
+        "length": 66006
+      }
+    },
+    {
+      "step": "temporarily_unreadable",
+      "data": {
+        "allowed": false,
+        "reason": "暂时无法确认成果缺损，请重新检查。",
+        "repair": null
+      }
+    },
+    {
+      "step": "unlock",
+      "data": {
+        "jobs": 1,
+        "unchanged": true
+      }
+    },
+    {
+      "step": "missing",
+      "data": {
+        "allowed": true,
+        "reason": null,
+        "repair": null
+      }
+    },
+    {
+      "step": "accepted",
+      "data": {
+        "id": "09be18429c394561849fdab27f07cbd6",
+        "task_id": "41c8e13ee4574d6db14de6725d70800b",
+        "request_id": "57d6e6b7-d5e0-4d4d-aeda-c1e6612072db",
+        "personal_task_id": 2,
+        "status": "QUEUED",
+        "execution_stage": null,
+        "failure": null,
+        "created_at": "2026-12-31T09:40:30.421680Z",
+        "finished_at": null
+      }
+    },
+    {
+      "step": "duplicate and closure",
+      "data": {
+        "requests": [
+          [
+            202,
+            "09be18429c394561849fdab27f07cbd6"
+          ],
+          [
+            202,
+            "09be18429c394561849fdab27f07cbd6"
+          ],
+          [
+            202,
+            "09be18429c394561849fdab27f07cbd6"
+          ]
+        ],
+        "closure": 409
+      }
+    },
+    {
+      "step": "missing",
+      "data": {
+        "allowed": false,
+        "reason": "上一项修复仍在处理，请查看最新状态。",
+        "repair": {
+          "id": "09be18429c394561849fdab27f07cbd6",
+          "task_id": "41c8e13ee4574d6db14de6725d70800b",
+          "request_id": "57d6e6b7-d5e0-4d4d-aeda-c1e6612072db",
+          "personal_task_id": 2,
+          "status": "QUEUED",
+          "execution_stage": null,
+          "failure": null,
+          "created_at": "2026-12-31T09:40:30.421680Z",
+          "finished_at": null
+        }
+      }
+    },
+    {
+      "step": "missing",
+      "data": {
+        "allowed": false,
+        "reason": "上一项修复仍在处理，请查看最新状态。",
+        "repair": {
+          "id": "09be18429c394561849fdab27f07cbd6",
+          "task_id": "41c8e13ee4574d6db14de6725d70800b",
+          "request_id": "57d6e6b7-d5e0-4d4d-aeda-c1e6612072db",
+          "personal_task_id": 2,
+          "status": "RUNNING",
+          "execution_stage": null,
+          "failure": null,
+          "created_at": "2026-12-31T09:40:30.421680Z",
+          "finished_at": null
+        }
+      }
+    },
+    {
+      "step": "removed",
+      "data": {
+        "deleted_ids": [
+          "binary:41c8e13ee4574d6db14de6725d70800b"
+        ],
+        "skipped": []
+      }
+    },
+    {
+      "step": "opened message",
+      "data": [
+        200,
+        {
+          "item": {
+            "id": 2,
+            "operation_type": "binary_repair",
+            "outcome": "stopped",
+            "title": "二值检测成果修复任务 #2 已停止",
+            "reason": null,
+            "created_at": "2026-12-31T09:40:33.825239Z",
+            "read_at": "2026-12-31T09:40:34.398126Z"
+          },
+          "target": {
+            "status": "deleted",
+            "model_id": null,
+            "version_id": null
+          },
+          "unread_count": 1
+        }
+      ]
+    },
+    {
+      "step": "deleted",
+      "data": {
+        "repairs": [
+          [
+            "09be18429c394561849fdab27f07cbd6",
+            null
+          ]
+        ],
+        "results": [],
+        "tasks": [
+          [
+            2,
+            "STOPPED"
+          ]
+        ],
+        "jobs": [
+          [
+            "4aa942214b384aeea6427cd23101b22b",
+            "STOPPED",
+            null,
+            "rs-infer-b55b7254767f4c77a5890b73d2271c12",
+            null
+          ]
+        ],
+        "builds": [],
+        "messages": [
+          [
+            1,
+            "binary_change",
+            "success"
+          ],
+          [
+            2,
+            "binary_repair",
+            "stopped"
+          ]
+        ],
+        "matrices": []
+      }
+    },
+    {
+      "step": "passed",
+      "data": "delete"
+    }
+  ],
+  "events": [
+    {
+      "time": 1798710002.1524763,
+      "tag": "web_start"
+    },
+    {
+      "time": 1798710005.1864023,
+      "tag": "db",
+      "tasks": [],
+      "jobs": [],
+      "messages": [],
+      "history": []
+    },
+    {
+      "time": 1798710007.4237628,
+      "tag": "db",
+      "tasks": [
+        [
+          1,
+          "PROCESSING"
+        ]
+      ],
+      "jobs": [
+        [
+          "5793db634b364e2f8d8a4a8b9388817e",
+          "QUEUED",
+          null,
+          null,
+          2
+        ]
+      ],
+      "messages": [],
+      "history": []
+    },
+    {
+      "time": 1798710007.8535912,
+      "tag": "db",
+      "tasks": [
+        [
+          1,
+          "PROCESSING"
+        ]
+      ],
+      "jobs": [
+        [
+          "5793db634b364e2f8d8a4a8b9388817e",
+          "RUNNING",
+          null,
+          "rs-infer-d15aa7d3b6594060afd6b9c727dcc112",
+          2
+        ]
+      ],
+      "messages": [],
+      "history": []
+    },
+    {
+      "time": 1798710026.7157636,
+      "tag": "db",
+      "tasks": [
+        [
+          1,
+          "SUCCEEDED"
+        ]
+      ],
+      "jobs": [
+        [
+          "5793db634b364e2f8d8a4a8b9388817e",
+          "SUCCEEDED",
+          null,
+          "rs-infer-d15aa7d3b6594060afd6b9c727dcc112",
+          2
+        ]
+      ],
+      "messages": [
+        [
+          1,
+          "binary_change",
+          "success"
+        ]
+      ],
+      "history": [
+        "41c8e13ee4574d6db14de6725d70800b"
+      ]
+    },
+    {
+      "time": 1798710030.438394,
+      "tag": "db",
+      "tasks": [
+        [
+          1,
+          "SUCCEEDED"
+        ],
+        [
+          2,
+          "PROCESSING"
+        ]
+      ],
+      "jobs": [
+        [
+          "5793db634b364e2f8d8a4a8b9388817e",
+          "SUCCEEDED",
+          null,
+          "rs-infer-d15aa7d3b6594060afd6b9c727dcc112",
+          2
+        ],
+        [
+          "4aa942214b384aeea6427cd23101b22b",
+          "QUEUED",
+          null,
+          null,
+          2
+        ]
+      ],
+      "messages": [
+        [
+          1,
+          "binary_change",
+          "success"
+        ]
+      ],
+      "history": [
+        "41c8e13ee4574d6db14de6725d70800b"
+      ]
+    },
+    {
+      "time": 1798710031.4014654,
+      "tag": "db",
+      "tasks": [
+        [
+          1,
+          "SUCCEEDED"
+        ],
+        [
+          2,
+          "PROCESSING"
+        ]
+      ],
+      "jobs": [
+        [
+          "5793db634b364e2f8d8a4a8b9388817e",
+          "SUCCEEDED",
+          null,
+          "rs-infer-d15aa7d3b6594060afd6b9c727dcc112",
+          2
+        ],
+        [
+          "4aa942214b384aeea6427cd23101b22b",
+          "RUNNING",
+          null,
+          "rs-infer-b55b7254767f4c77a5890b73d2271c12",
+          2
+        ]
+      ],
+      "messages": [
+        [
+          1,
+          "binary_change",
+          "success"
+        ]
+      ],
+      "history": [
+        "41c8e13ee4574d6db14de6725d70800b"
+      ]
+    },
+    {
+      "time": 1798710033.0641663,
+      "tag": "db",
+      "tasks": [
+        [
+          2,
+          "STOPPING"
+        ]
+      ],
+      "jobs": [
+        [
+          "4aa942214b384aeea6427cd23101b22b",
+          "STOPPING",
+          null,
+          "rs-infer-b55b7254767f4c77a5890b73d2271c12",
+          2
+        ]
+      ],
+      "messages": [
+        [
+          1,
+          "binary_change",
+          "success"
+        ]
+      ],
+      "history": []
+    },
+    {
+      "time": 1798710033.938141,
+      "tag": "db",
+      "tasks": [
+        [
+          2,
+          "STOPPED"
+        ]
+      ],
+      "jobs": [
+        [
+          "4aa942214b384aeea6427cd23101b22b",
+          "STOPPED",
+          null,
+          "rs-infer-b55b7254767f4c77a5890b73d2271c12",
+          null
+        ]
+      ],
+      "messages": [
+        [
+          1,
+          "binary_change",
+          "success"
+        ],
+        [
+          2,
+          "binary_repair",
+          "stopped"
+        ]
+      ],
+      "history": []
+    }
+  ],
+  "docker": [
+    "1798710008289116433 start rs-infer-d15aa7d3b6594060afd6b9c727dcc112",
+    "1798710026276946578 die rs-infer-d15aa7d3b6594060afd6b9c727dcc112",
+    "1798710026585615317 destroy rs-infer-d15aa7d3b6594060afd6b9c727dcc112",
+    "1798710031853251478 start rs-infer-b55b7254767f4c77a5890b73d2271c12",
+    "1798710033522899755 die rs-infer-b55b7254767f4c77a5890b73d2271c12",
+    "1798710033538037277 destroy rs-infer-b55b7254767f4c77a5890b73d2271c12"
+  ]
+}

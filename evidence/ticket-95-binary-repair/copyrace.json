@@ -1,0 +1,225 @@
+{
+  "actions": [
+    {
+      "step": "sent",
+      "data": [
+        "binary-change",
+        "QUEUED"
+      ]
+    },
+    {
+      "step": "original",
+      "data": {
+        "id": "4d3294f8ec63476fbaf57f17aacbf654",
+        "model": {
+          "id": 2,
+          "name": "LCD-Net",
+          "version_id": 2,
+          "version": "1.1.0",
+          "threshold": 0.5
+        },
+        "grid": {
+          "width": 256,
+          "height": 256,
+          "crs": "EPSG:4528",
+          "transform": [
+            1,
+            0,
+            40601532.5,
+            0,
+            -1,
+            3554676.5
+          ],
+          "nodata": 255,
+          "valid_pixels": 65536
+        },
+        "areas": {
+          "changed_pixels": 230,
+          "changed_area_m2": 229.94136063669492,
+          "valid_area_m2": 65519.304647660414,
+          "change_ratio": 0.003509520772133313
+        },
+        "sha256": "b21c44b08f2e01a4f3b5ddbd51ddb7402d0fb99cc365f3106a57480a73dffd75",
+        "length": 66006
+      }
+    },
+    {
+      "step": "temporarily_unreadable",
+      "data": {
+        "allowed": false,
+        "reason": "暂时无法确认成果缺损，请重新检查。",
+        "repair": null
+      }
+    },
+    {
+      "step": "unlock",
+      "data": {
+        "jobs": 1,
+        "unchanged": true
+      }
+    },
+    {
+      "step": "comparison",
+      "data": {
+        "model": "LCD-Net",
+        "original": "b21c44b08f2e01a4f3b5ddbd51ddb7402d0fb99cc365f3106a57480a73dffd75",
+        "repaired": "b21c44b08f2e01a4f3b5ddbd51ddb7402d0fb99cc365f3106a57480a73dffd75",
+        "identical": true,
+        "bytes": 66006,
+        "areas": {
+          "changed_pixels": 230,
+          "changed_area_m2": 229.94136063669492,
+          "valid_area_m2": 65519.304647660414,
+          "change_ratio": 0.003509520772133313
+        }
+      }
+    },
+    {
+      "step": "available",
+      "data": {
+        "allowed": false,
+        "reason": null,
+        "repair": null
+      }
+    },
+    {
+      "step": "stale after copy",
+      "data": [
+        "二值检测修复已改变删除范围。请重新查看可删除的记录和受影响的修复，再确认删除。",
+        409
+      ]
+    },
+    {
+      "step": "available",
+      "data": {
+        "allowed": false,
+        "reason": null,
+        "repair": null
+      }
+    },
+    {
+      "step": "passed",
+      "data": "copyrace"
+    }
+  ],
+  "events": [
+    {
+      "time": 1798710919.2537344,
+      "tag": "web_start"
+    },
+    {
+      "time": 1798710922.4926603,
+      "tag": "db",
+      "tasks": [],
+      "jobs": [],
+      "messages": [],
+      "history": []
+    },
+    {
+      "time": 1798710925.906216,
+      "tag": "db",
+      "tasks": [
+        [
+          1,
+          "PROCESSING"
+        ]
+      ],
+      "jobs": [
+        [
+          "531e7211b944445f99fa458e4e6e93ef",
+          "QUEUED",
+          null,
+          null,
+          2
+        ]
+      ],
+      "messages": [],
+      "history": []
+    },
+    {
+      "time": 1798710926.3297536,
+      "tag": "db",
+      "tasks": [
+        [
+          1,
+          "PROCESSING"
+        ]
+      ],
+      "jobs": [
+        [
+          "531e7211b944445f99fa458e4e6e93ef",
+          "RUNNING",
+          null,
+          "rs-infer-9745f413206441fe867f2d83d52467fe",
+          2
+        ]
+      ],
+      "messages": [],
+      "history": []
+    },
+    {
+      "time": 1798710945.3161888,
+      "tag": "db",
+      "tasks": [
+        [
+          1,
+          "SUCCEEDED"
+        ]
+      ],
+      "jobs": [
+        [
+          "531e7211b944445f99fa458e4e6e93ef",
+          "SUCCEEDED",
+          null,
+          "rs-infer-9745f413206441fe867f2d83d52467fe",
+          2
+        ]
+      ],
+      "messages": [
+        [
+          1,
+          "binary_change",
+          "success"
+        ]
+      ],
+      "history": [
+        "4d3294f8ec63476fbaf57f17aacbf654"
+      ]
+    },
+    {
+      "time": 1798710948.0490894,
+      "tag": "db",
+      "tasks": [
+        [
+          1,
+          "SUCCEEDED"
+        ]
+      ],
+      "jobs": [
+        [
+          "531e7211b944445f99fa458e4e6e93ef",
+          "SUCCEEDED",
+          null,
+          "rs-infer-9745f413206441fe867f2d83d52467fe",
+          2
+        ]
+      ],
+      "messages": [
+        [
+          1,
+          "binary_change",
+          "success"
+        ]
+      ],
+      "history": [
+        "087e53d77c524435a96e843c4fe7e752",
+        "4d3294f8ec63476fbaf57f17aacbf654"
+      ]
+    }
+  ],
+  "docker": [
+    "1798710926841784208 start rs-infer-9745f413206441fe867f2d83d52467fe",
+    "1798710944628212481 die rs-infer-9745f413206441fe867f2d83d52467fe",
+    "1798710945093797117 destroy rs-infer-9745f413206441fe867f2d83d52467fe"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "runId": "5f946c19e51b426e8980424ffeec0fe5",
+  "baseline": "69de0bcd",
+  "upgrade": true,
+  "replay": true,
+  "legacyBinaryResultAndJobPreserved": true,
+  "rollbackBeforeUse": true,
+  "reapply": true,
+  "activeReplayAndRead": true,
+  "unsafeRollbackBlocked": true,
+  "cleaned": true
+}
