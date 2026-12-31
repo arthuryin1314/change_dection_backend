@@ -18,6 +18,7 @@ class BinaryChangeVectorSource:
     name: str | None
     result_id: str
     metadata: BinaryArtifactMetadata | None
+    generation_block = None
 
     def generate(self, stage: Path, file_format: VectorFormat) -> Path:
         raster = binary_artifact_path(binary_storage_root(), self.result_id)

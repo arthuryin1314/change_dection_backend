@@ -11,7 +11,7 @@ from crud.change import results
 from services.change.artifact_access import check_mapping_access
 from services.change.artifacts import NODATA_VALUE, open_transition_raster, resolve_saved_artifact
 from services.change.errors import ChangeResultError
-from services.exports.sources import MissingSourceRaster, UnavailableSourceRaster, fingerprint
+from services.exports.sources import MissingSourceRaster, UnavailableSourceRaster, VectorGenerationBlock, fingerprint
 from schemas.model.classification import CLASS_NAMES
 from utils.gis.raster_vector_export import VectorFormat, raster_polygons, write_vector_file
 from utils.gis.classification_storage import RasterGrid, saved_raster_grid
@@ -28,11 +28,11 @@ class ClassificationChangeVectorSource:
     transform: list[float] | None
     raster_width: int | None
     raster_height: int | None
-    generation_wait_reason: str | None
+    generation_block: VectorGenerationBlock | None
 
     def generate(self, stage: Path, file_format: VectorFormat) -> Path:
-        if self.generation_wait_reason is not None:
-            raise UnavailableSourceRaster(self.generation_wait_reason)
+        if self.generation_block is not None:
+            raise UnavailableSourceRaster(self.generation_block.message)
         try:
             path = resolve_saved_artifact(self.result_id, self.metadata, "transition_geotiff")
         except ChangeResultError as exc:
@@ -61,16 +61,16 @@ async def get_vector_source(db: AsyncSession, user_id: int, result_id: str) -> C
     transform = cast(list[float] | None, row.transform)
     width = cast(int | None, row.raster_width)
     height = cast(int | None, row.raster_height)
-    wait_reason = None
+    generation_block = None
     try:
         check_mapping_access(row, "vector")
     except ChangeResultError as exc:
-        wait_reason = str(exc)
+        generation_block = VectorGenerationBlock(exc.status, str(exc), (exc.data or {}).get("error_code"))
     return ClassificationChangeVectorSource(
         fingerprint(row.analysis_identity_sha256, metadata, calculated_at.isoformat() if calculated_at else None,
                     crs, transform, width, height),
         " → ".join(names) if len(names) == 2 else None,
-        row.id, metadata, crs, transform, width, height, wait_reason,
+        row.id, metadata, crs, transform, width, height, generation_block,
     )
 
 

@@ -1,5 +1,6 @@
 import hashlib
 import json
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
@@ -17,12 +18,22 @@ class UnavailableSourceRaster(ValueError):
     pass
 
 
+@dataclass(frozen=True)
+class VectorGenerationBlock:
+    status: int
+    message: str
+    error_code: str | None
+
+
 class VectorSource(Protocol):
     @property
     def fingerprint(self) -> str: ...
 
     @property
     def name(self) -> str | None: ...
+
+    @property
+    def generation_block(self) -> VectorGenerationBlock | None: ...
 
     def generate(self, stage: Path, file_format: ExportFormat) -> Path: ...
 

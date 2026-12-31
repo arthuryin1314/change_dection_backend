@@ -3,6 +3,7 @@ import os
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from threading import Event
+from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 import pytest
@@ -22,6 +23,21 @@ def test_vector_export_endpoints_require_owner_authentication():
     assert client.get("/api/exports/1").status_code == 401
     assert client.post("/api/exports/1/download").status_code == 401
     assert client.get("/api/exports/1/download/file/claim").status_code == 401
+
+
+def test_generation_admission_preserves_the_source_blocking_error():
+    from services.exports import artifacts
+    from services.exports.sources import VectorGenerationBlock
+
+    block = VectorGenerationBlock(status=409, message="该来源仍在准备栅格。", error_code="SOURCE_PREPARING")
+    source = SimpleNamespace(generation_block=block)
+
+    with pytest.raises(artifacts.ExportError) as rejected:
+        artifacts.require_generation_available(source)
+
+    assert (rejected.value.status, str(rejected.value), rejected.value.error_code) == (
+        409, "该来源仍在准备栅格。", "SOURCE_PREPARING",
+    )
 
 
 @pytest.mark.postgres

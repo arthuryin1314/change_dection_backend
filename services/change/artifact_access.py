@@ -22,15 +22,12 @@ from services.change.transition_matrix import CLASS_COUNT
 from utils.gis.classification_storage import RasterGrid
 
 
-CHANGE_MAPPING_PENDING = "CHANGE_MAPPING_PENDING"
-
-
 def check_mapping_access(row: ChangeResult, purpose: Literal["report", "vector", "zip"]) -> MappingStatus:
     status = mapping_status(row)
     product = {"report": "报告", "vector": "矢量", "zip": "ZIP"}[purpose]
     if status in ("NOT_STARTED", "RUNNING", "RECOVERY_PENDING"):
         raise ChangeResultError(409, f"变化图还在处理或核对中，请等制图完成后再生成{product}。", {
-            "error_code": CHANGE_MAPPING_PENDING, "mapping_status": status, "actions": ["check_result"],
+            "error_code": "CHANGE_MAPPING_PENDING", "mapping_status": status, "actions": ["check_result"],
         })
     if purpose == "report" and status in ("FAILED", "STOPPED"):
         raise ChangeResultError(409, "变化图尚未生成，需补齐变化图后才能生成报告。", {

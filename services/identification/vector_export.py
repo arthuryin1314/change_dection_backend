@@ -28,6 +28,7 @@ class IdentificationVectorSource:
     name: str | None
     classes: Path | None
     valid_mask: Path | None
+    generation_block = None
 
     def generate(self, stage: Path, file_format: VectorFormat) -> Path:
         if self.classes is None or self.valid_mask is None:
