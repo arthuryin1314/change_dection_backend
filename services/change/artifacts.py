@@ -6,7 +6,7 @@ PNG is only a display derivative and must never be used for statistics.
 
 import json
 import shutil
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import ExitStack, contextmanager
 from hashlib import sha256
 from pathlib import Path
@@ -24,7 +24,7 @@ from schemas.model.classification import (
 )
 from services.change.errors import ChangeResultError
 from schemas.change.status import SUCCEEDED
-from services.change.storage import resolve_artifact_file
+from services.change.storage import artifact_root, resolve_artifact_file
 from utils.gis.classification_render import CLASS_COLORS
 from utils.gis.classification_result_lock import classification_raster_read_lock
 from utils.gis.classification_storage import RasterGrid, dataset_matches_grid
@@ -36,6 +36,7 @@ from services.change.transition_matrix import (
 
 
 ARTIFACT_VERSION = "change-artifacts-v1"
+VERIFICATION_VERSION = 1
 NODATA_VALUE = 255
 MAX_VISUAL_EDGE = 1600
 ARTIFACT_FILES = {
@@ -83,12 +84,74 @@ _TRANSITION_COLORS = {
 }
 
 
-class UnverifiedChangeArtifacts(RuntimeError):
+class ChangeArtifactVerificationError(RuntimeError):
+    def __init__(self, message: str, *missing_items: str):
+        super().__init__(message)
+        self.missing_items = list(missing_items)
+
+
+class UnverifiedChangeArtifacts(ChangeArtifactVerificationError):
     pass
 
 
-class InvalidChangeArtifacts(RuntimeError):
+class InvalidChangeArtifacts(ChangeArtifactVerificationError):
     pass
+
+
+def vector_source_artifact_metadata(metadata: dict | None) -> dict | None:
+    """Keep the source key of already-generated vector exports across file verification and repair."""
+    if metadata is None:
+        return None
+    if "vector_source_metadata" in metadata:
+        return metadata["vector_source_metadata"]
+    return {
+        key: {field: value for field, value in item.items() if field not in {"sha256", "size_bytes", "mtime_ns"}}
+        if key in ARTIFACT_FILES and isinstance(item, dict) else item
+        for key, item in metadata.items()
+        if key not in {"verification_version", "source_version", "transition_pixel_counts"}
+    }
+
+
+def inspect_artifact_files(result_id: int, metadata: dict | None) -> dict[str, str]:
+    """Check registered file availability without decoding rasters or holding a database connection."""
+    directory = artifact_root() / str(result_id)
+    statuses = {}
+    for kind, (filename, _) in ARTIFACT_FILES.items():
+        item = metadata.get(kind) if isinstance(metadata, dict) else None
+        try:
+            path = resolve_artifact_file(result_id, filename)
+            if path is None:
+                directory.parent.stat()
+                status = "MISSING"
+            elif not isinstance(item, dict) or item.get("filename") != filename:
+                status = "UNVERIFIED"
+            elif isinstance(item.get("sha256"), str):
+                info = path.stat()
+                status = "AVAILABLE" if (
+                    info.st_size == item.get("size_bytes") and info.st_mtime_ns == item.get("mtime_ns")
+                ) else "CHANGED"
+            else:
+                status = _inspect_legacy_artifact(path, kind, metadata.get("artifact_version"))
+        except OSError:
+            status = "UNREADABLE"
+        statuses[filename] = status
+    return statuses
+
+
+def _inspect_legacy_artifact(path: Path, kind: str, version: str | None) -> str:
+    try:
+        if kind == "legend":
+            read_artifact_legend(path)
+        else:
+            with path.open("rb") as stream:
+                if kind == "transition_geotiff":
+                    if stream.read(4) not in (b"II*\0", b"MM\0*", b"II+\0", b"MM\0+"):
+                        return "CHANGED"
+                elif stream.read(8) != b"\x89PNG\r\n\x1a\n":
+                    return "CHANGED"
+    except ValueError:
+        return "CHANGED"
+    return "AVAILABLE" if version == ARTIFACT_VERSION else "UNVERIFIED"
 
 
 def resolve_saved_artifact(result_id: int, metadata, kind: str) -> Path:
@@ -250,11 +313,9 @@ def _legend(actual_codes: list[int]) -> dict:
     }
 
 
-def _visualization(transition_path: Path) -> Image.Image:
+def render_artifact_visualization(transition_path: Path) -> Image.Image:
     with rasterio.open(transition_path) as dataset:
-        scale = min(1.0, MAX_VISUAL_EDGE / max(dataset.width, dataset.height))
-        width = max(1, round(dataset.width * scale))
-        height = max(1, round(dataset.height * scale))
+        width, height = artifact_preview_size(dataset.width, dataset.height)
         values = dataset.read(
             1,
             out_shape=(height, width),
@@ -269,8 +330,13 @@ def _visualization(transition_path: Path) -> Image.Image:
     return Image.fromarray(rgba, mode="RGBA")
 
 
+def artifact_preview_size(width: int, height: int) -> tuple[int, int]:
+    scale = min(1.0, MAX_VISUAL_EDGE / max(width, height))
+    return max(1, round(width * scale)), max(1, round(height * scale))
+
+
 @contextmanager
-def _open_classification_sources(
+def open_classification_sources(
     paths: tuple[str | Path, ...],
 ) -> Iterator[tuple[DatasetReader, DatasetReader, DatasetReader, DatasetReader]]:
     with classification_raster_read_lock(*paths, timeout_seconds=2), bounded_gdal_cache(), ExitStack() as stack:
@@ -300,77 +366,116 @@ def write_change_artifacts(
     temporary_directory.mkdir()
     try:
         transition_path = temporary_directory / "transition.tif"
-        profile = {
-            "driver": "GTiff",
-            "width": result.grid.width,
-            "height": result.grid.height,
-            "count": 1,
-            "dtype": "uint8",
-            "crs": result.grid.crs,
-            "transform": result.grid.transform,
-            "nodata": NODATA_VALUE,
-            "compress": "deflate",
-            "tiled": True,
-            "blockxsize": 256,
-            "blockysize": 256,
-            "BIGTIFF": "IF_SAFER",
-        }
-        expected_pixels = sha256()
-        counts = np.zeros(256, dtype=np.int64)
         source_paths = (
             before_classes_path,
             before_valid_mask_path,
             after_classes_path,
             after_valid_mask_path,
         )
-        with _open_classification_sources(source_paths) as sources, rasterio.open(transition_path, "w", **profile) as output:
-            for row_off, col_off, height, width in _windows(result):
-                transition = _read_transition_window(*sources, result, row_off, col_off, height, width)
-                output.write(transition, 1, window=Window(col_off, row_off, width, height))
-                expected_pixels.update(transition)
-                counts += np.bincount(transition.ravel(), minlength=len(counts))
-
-        if not np.array_equal(counts[:CLASS_COUNT**2], result.transition_pixel_counts):
-            raise InvalidChangeArtifacts("制图像元数量与已保存矩阵不一致")
-        with bounded_gdal_cache(), open_transition_raster(transition_path, result.grid) as saved:
-            written_pixels = sha256()
-            for row_off, col_off, height, width in _windows(result):
-                written_pixels.update(saved.read(1, window=Window(col_off, row_off, width, height)))
-            if written_pixels.digest() != expected_pixels.digest():
-                raise InvalidChangeArtifacts("保存的转移栅格像元校验失败")
+        with open_classification_sources(source_paths) as sources:
+            write_transition_raster(transition_path, result, sources)
 
         visualization_path = temporary_directory / "visualization.png"
-        with _visualization(transition_path) as visualization:
+        with render_artifact_visualization(transition_path) as visualization:
             visual_width, visual_height = visualization.size
             visualization.save(visualization_path, format="PNG", optimize=True)
-            _verify_visualization(visualization_path, visualization)
+            verify_artifact_visualization(visualization_path, visualization)
         legend_path = temporary_directory / "legend.json"
-        legend = _legend(sorted(code for code in _TRANSITION_COLORS if counts[code] > 0))
+        legend = build_result_legend(result)
         legend_path.write_text(
             json.dumps(legend, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
         )
-        _verify_legend(legend_path, legend)
+        verify_artifact_legend(legend_path, legend)
         temporary_directory.replace(final_directory)
     except BaseException:
         shutil.rmtree(temporary_directory, ignore_errors=True)
         raise
 
-    return _artifact_metadata(result, visual_width, visual_height)
+    return artifact_layout_metadata(result, visual_width, visual_height)
 
 
-def _verify_visualization(path: Path, expected: Image.Image) -> None:
+def write_transition_raster(path: Path, result, sources, checkpoint: Callable[[], None] | None = None) -> None:
+    profile = {
+        "driver": "GTiff",
+        "width": result.grid.width,
+        "height": result.grid.height,
+        "count": 1,
+        "dtype": "uint8",
+        "crs": result.grid.crs,
+        "transform": result.grid.transform,
+        "nodata": NODATA_VALUE,
+        "compress": "deflate",
+        "tiled": True,
+        "blockxsize": 256,
+        "blockysize": 256,
+        "BIGTIFF": "IF_SAFER",
+    }
+    expected_pixels = sha256()
+    counts = np.zeros(256, dtype=np.int64)
+    with rasterio.open(path, "w", **profile) as output:
+        for row_off, col_off, height, width in _windows(result):
+            if checkpoint is not None:
+                checkpoint()
+            transition = _read_transition_window(*sources, result, row_off, col_off, height, width)
+            output.write(transition, 1, window=Window(col_off, row_off, width, height))
+            expected_pixels.update(transition)
+            counts += np.bincount(transition.ravel(), minlength=len(counts))
+
+    _verify_transition_counts(counts, result)
+    with open_transition_raster(path, result.grid) as saved:
+        written_pixels = sha256()
+        for row_off, col_off, height, width in _windows(result):
+            if checkpoint is not None:
+                checkpoint()
+            written_pixels.update(saved.read(1, window=Window(col_off, row_off, width, height)))
+        if written_pixels.digest() != expected_pixels.digest():
+            raise InvalidChangeArtifacts("保存的转移栅格像元校验失败", "transition.tif")
+
+
+def _verify_transition_counts(counts: np.ndarray, result) -> None:
+    if not np.array_equal(counts[:CLASS_COUNT**2], result.transition_pixel_counts):
+        raise InvalidChangeArtifacts("两期识别文件的转移像元数与已保存统计不一致", "transition.tif")
+
+
+def transition_raster_matches(path: Path, result, sources, checkpoint: Callable[[], None] | None) -> bool:
+    with ExitStack() as opened:
+        try:
+            raster = opened.enter_context(open_transition_raster(path, result.grid))
+        except (ValueError, rasterio.errors.RasterioIOError):
+            return False
+        counts = np.zeros(256, dtype=np.int64)
+        for row_off, col_off, height, width in _windows(result):
+            if checkpoint is not None:
+                checkpoint()
+            try:
+                saved = raster.read(1, window=Window(col_off, row_off, width, height))
+            except rasterio.errors.RasterioIOError:
+                return False
+            expected = _read_transition_window(*sources, result, row_off, col_off, height, width)
+            if not np.array_equal(saved, expected):
+                return False
+            counts += np.bincount(saved.ravel(), minlength=len(counts))
+        _verify_transition_counts(counts, result)
+        return True
+
+
+def build_result_legend(result) -> dict:
+    return _legend(sorted(code for code in _TRANSITION_COLORS if result.transition_pixel_counts[code] > 0))
+
+
+def verify_artifact_visualization(path: Path, expected: Image.Image) -> None:
     with Image.open(path, formats=["PNG"]) as saved:
         if saved.mode != expected.mode or saved.size != expected.size or saved.tobytes() != expected.tobytes():
             raise InvalidChangeArtifacts("已保存的缩略图与转移栅格不一致")
 
 
-def _verify_legend(path: Path, expected: dict) -> None:
+def verify_artifact_legend(path: Path, expected: dict) -> None:
     if json.loads(path.read_text(encoding="utf-8")) != expected:
         raise InvalidChangeArtifacts("已保存的转移图例与原任务无法匹配")
 
 
-def _artifact_metadata(result, visual_width: int, visual_height: int) -> dict:
+def artifact_layout_metadata(result, visual_width: int, visual_height: int) -> dict:
     return {
         "artifact_version": ARTIFACT_VERSION,
         "transition_geotiff": {
@@ -392,48 +497,6 @@ def _artifact_metadata(result, visual_width: int, visual_height: int) -> dict:
             "media_type": "application/json",
         },
     }
-
-
-def recover_change_artifacts(
-    storage_root: Path, result_id: int, result, *, source_paths: tuple[str | Path, ...],
-) -> dict | None:
-    """Verify the original publication, or remove staging remnants of the interrupted writer."""
-    target = storage_root / str(result_id)
-    try:
-        target.stat()
-    except FileNotFoundError:
-        try:
-            for staging in storage_root.glob(f".{result_id}.*.tmp"):
-                shutil.rmtree(staging)
-        except OSError as exc:
-            raise UnverifiedChangeArtifacts("暂不能清理原变化成果的制图残件") from exc
-        return None
-    except OSError as exc:
-        raise UnverifiedChangeArtifacts("暂不能读取原变化成果目录") from exc
-
-    try:
-        transition_path, visualization_path, legend_path = (target / name for name, _ in ARTIFACT_FILES.values())
-        for part in (transition_path, visualization_path, legend_path):
-            part.stat()
-        with (
-            _open_classification_sources(source_paths) as sources,
-            open_transition_raster(transition_path, result.grid) as raster,
-        ):
-            for row_off, col_off, height, width in _windows(result):
-                expected = _read_transition_window(*sources, result, row_off, col_off, height, width)
-                saved = raster.read(1, window=Window(col_off, row_off, width, height))
-                if not np.array_equal(expected, saved):
-                    raise InvalidChangeArtifacts("已保存的转移栅格与两期识别结果不一致")
-        with _visualization(transition_path) as expected:
-            _verify_visualization(visualization_path, expected)
-            width, height = expected.size
-        codes = sorted(code for code in _TRANSITION_COLORS if result.transition_pixel_counts[code] > 0)
-        _verify_legend(legend_path, _legend(codes))
-    except (FileNotFoundError, ValueError, Image.UnidentifiedImageError) as exc:
-        raise InvalidChangeArtifacts("已保存的变化制图不完整或格式无效") from exc
-    except (OSError, rasterio.errors.RasterioError) as exc:
-        raise UnverifiedChangeArtifacts("暂不能核实已保存的变化成果") from exc
-    return _artifact_metadata(result, width, height)
 
 
 def remove_change_artifacts(storage_root: str | Path, result_id: str | int) -> None:

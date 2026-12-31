@@ -1,3 +1,4 @@
+import asyncio
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -8,8 +9,13 @@ from pyproj import CRS
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.change import results
-from services.change.artifact_access import check_mapping_access
-from services.change.artifacts import NODATA_VALUE, open_transition_raster, resolve_saved_artifact
+from services.change.artifact_access import (
+    check_mapping_access,
+    needs_legacy_artifact_verification,
+    readable_artifact_path,
+    verify_legacy_artifact_metadata,
+)
+from services.change.artifacts import NODATA_VALUE, inspect_artifact_files, open_transition_raster, vector_source_artifact_metadata
 from services.change.errors import ChangeResultError
 from services.exports.sources import MissingSourceRaster, UnavailableSourceRaster, VectorGenerationBlock, fingerprint
 from schemas.model.classification import CLASS_NAMES
@@ -29,17 +35,21 @@ class ClassificationChangeVectorSource:
     raster_width: int | None
     raster_height: int | None
     generation_block: VectorGenerationBlock | None
+    needs_legacy_verification: bool = False
 
     def generate(self, stage: Path, file_format: VectorFormat) -> Path:
         if self.generation_block is not None:
             raise UnavailableSourceRaster(self.generation_block.message)
         try:
-            path = resolve_saved_artifact(self.result_id, self.metadata, "transition_geotiff")
+            grid = saved_raster_grid(self)
+            path = readable_artifact_path(self.result_id, self.metadata, "transition_geotiff", grid,
+                                          verify_all=True, allow_legacy_diagonal=True)
+            return export_classification_change_vector(path, stage, file_format, grid)
         except ChangeResultError as exc:
+            if (exc.data or {}).get("artifact_status") == "UNREADABLE":
+                raise UnavailableSourceRaster("地物分类对比结果栅格暂不可读，请检查原结果后重试。") from exc
             raise MissingSourceRaster from exc
-        try:
-            return export_classification_change_vector(path, stage, file_format, saved_raster_grid(self))
-        except (TypeError, ValueError, rasterio.errors.RasterioError) as exc:
+        except (OSError, TypeError, ValueError, rasterio.errors.RasterioError) as exc:
             raise UnavailableSourceRaster("地物分类对比结果栅格暂不可读，请检查原结果后重试。") from exc
 
 
@@ -66,12 +76,29 @@ async def get_vector_source(db: AsyncSession, user_id: int, result_id: str) -> C
         check_mapping_access(row, "vector")
     except ChangeResultError as exc:
         generation_block = VectorGenerationBlock(exc.status, str(exc), (exc.data or {}).get("error_code"))
+    if generation_block is None and metadata is not None and metadata.get("verification_version"):
+        files = await asyncio.to_thread(inspect_artifact_files, row.id, metadata)
+        if files["transition.tif"] != "AVAILABLE":
+            generation_block = VectorGenerationBlock(
+                409, "缺少可用的转移栅格，请补图后再生成矢量。", "CHANGE_MAPPING_RASTER_REQUIRED",
+            )
     return ClassificationChangeVectorSource(
-        fingerprint(row.analysis_identity_sha256, metadata, calculated_at.isoformat() if calculated_at else None,
+        fingerprint(row.analysis_identity_sha256, vector_source_artifact_metadata(metadata),
+                    calculated_at.isoformat() if calculated_at else None,
                     crs, transform, width, height),
         " → ".join(names) if len(names) == 2 else None,
-        row.id, metadata, crs, transform, width, height, generation_block,
+        row.id, metadata, crs, transform, width, height, generation_block, needs_legacy_artifact_verification(row),
     )
+
+
+async def verify_legacy_vector_source(db: AsyncSession, user_id: int, result_id: str) -> None:
+    row = await results.get_history_by_id(db, int(result_id), user_id)
+    if row is None:
+        raise ChangeResultError(404, "历史记录不存在或无权访问", {"error_code": "NOT_FOUND"})
+    check_mapping_access(row, "vector")
+    files = await asyncio.to_thread(inspect_artifact_files, row.id, row.artifact_metadata)
+    if "MISSING" not in files.values():
+        await verify_legacy_artifact_metadata(db, row)
 
 
 def export_classification_change_vector(

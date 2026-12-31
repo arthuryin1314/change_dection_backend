@@ -13,8 +13,8 @@ from models.change_results import ChangeResult
 from schemas.change.contracts import REPORT_UNITS
 from schemas.change.status import MappingStatus, SUCCEEDED
 from schemas.image.resolution import read_resolution
-from services.change.artifact_access import check_mapping_access, readable_artifact_path
-from services.change.artifacts import MAX_VISUAL_EDGE, read_artifact_legend, read_artifact_visualization, resolve_saved_artifact
+from services.change.artifact_access import check_mapping_access, readable_artifact_path, verify_legacy_artifact_metadata
+from services.change.artifacts import MAX_VISUAL_EDGE, read_artifact_legend, read_artifact_visualization
 from services.change.errors import ChangeResultError
 from services.resource.heavy_tasks import HeavyTaskSlot, heavy_tasks
 from utils.report.images import read_report_classification, read_report_rgb
@@ -89,8 +89,8 @@ def _load_transition_artifact(row):
         if not isinstance(row.transition_snapshot, dict):
             raise ChangeResultError(404, "转移统计来源不完整")
         readable_artifact_path(row.id, row.artifact_metadata, "transition_geotiff", saved_raster_grid(row), verify_all=True)
-        image_path = resolve_saved_artifact(row.id, row.artifact_metadata, "visualization_png")
-        legend_path = resolve_saved_artifact(row.id, row.artifact_metadata, "legend")
+        image_path = readable_artifact_path(row.id, row.artifact_metadata, "visualization_png", None, verify_all=True)
+        legend_path = readable_artifact_path(row.id, row.artifact_metadata, "legend", None, verify_all=True)
         legend = read_artifact_legend(legend_path)
         image = _read_artifact_image(image_path)
     except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
@@ -128,7 +128,12 @@ async def _resolve_report_period(db, name, row, user_id):
 
 async def build_change_report(db, result_id, user_id, unit, *, task_id: UUID | None = None):
     # Reject requests waiting on the map before joining the same CPU queue as mapping.
-    await _report_history(db, result_id, user_id, unit)
+    row, mapping = await _report_history(db, result_id, user_id, unit)
+    if mapping != "LEGACY_NO_MAP":
+        try:
+            await verify_legacy_artifact_metadata(db, row)
+        except ChangeResultError as exc:
+            raise ReportError(exc.status, str(exc), **(exc.data or {})) from exc
     await db.close()
     async with heavy_tasks.slot("cpu", user_id, task_id) as slot:
         return await _build_change_report(db, result_id, user_id, unit, slot)

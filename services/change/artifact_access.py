@@ -5,12 +5,15 @@ from typing import Literal
 
 from PIL import Image
 from rasterio.errors import RasterioError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.change_results import ChangeResult
 from schemas.change.status import MappingStatus
 from services.change.artifacts import (
     ARTIFACT_FILES,
+    ARTIFACT_VERSION,
     NODATA_VALUE,
+    VERIFICATION_VERSION,
     open_transition_raster,
     read_artifact_legend,
     read_artifact_visualization,
@@ -19,13 +22,39 @@ from services.change.artifacts import (
 from services.change.errors import ChangeResultError
 from services.change.mapping import mapping_status
 from services.change.transition_matrix import CLASS_COUNT
+from utils.content_hash import resolve_stable_content_sha256
 from utils.gis.classification_storage import RasterGrid
+
+
+def needs_legacy_artifact_verification(row: ChangeResult) -> bool:
+    metadata = row.artifact_metadata
+    if not isinstance(metadata, dict) or metadata.get("verification_version") == VERIFICATION_VERSION:
+        return False
+    if not all(
+        isinstance(metadata.get(kind), dict) and metadata[kind].get("filename") == filename
+        for kind, (filename, _) in ARTIFACT_FILES.items()
+    ):
+        return False
+    version = metadata.get("artifact_version")
+    return version is None or (
+        version == ARTIFACT_VERSION and bool(getattr(row, "analysis_identity_sha256", None))
+        and all(isinstance(snapshot, dict) and snapshot.get("completed_at") and snapshot.get("identity_sha256")
+                for snapshot in (row.before_snapshot, row.after_snapshot))
+    )
+
+
+async def verify_legacy_artifact_metadata(db: AsyncSession, row: ChangeResult) -> dict | None:
+    if needs_legacy_artifact_verification(row):
+        from services.change.mapping_execution import verify_legacy_mapping
+
+        return await verify_legacy_mapping(db, row)
+    return row.artifact_metadata
 
 
 def check_mapping_access(row: ChangeResult, purpose: Literal["report", "vector", "zip"]) -> MappingStatus:
     status = mapping_status(row)
     product = {"report": "报告", "vector": "矢量", "zip": "ZIP"}[purpose]
-    if status in ("NOT_STARTED", "RUNNING", "RECOVERY_PENDING"):
+    if status in ("NOT_STARTED", "RUNNING", "RECOVERY_PENDING", "STOPPING"):
         raise ChangeResultError(409, f"变化图还在处理或核对中，请等制图完成后再生成{product}。", {
             "error_code": "CHANGE_MAPPING_PENDING", "mapping_status": status, "actions": ["check_result"],
         })
@@ -41,7 +70,7 @@ def check_mapping_access(row: ChangeResult, purpose: Literal["report", "vector",
                 "error_code": "CHANGE_MAPPING_RASTER_REQUIRED", "mapping_status": status,
                 "actions": ["check_result"],
             }) from exc
-    if purpose == "report" and status == "UNVERIFIED":
+    if purpose == "report" and status == "UNVERIFIED" and not needs_legacy_artifact_verification(row):
         raise ChangeResultError(409, "暂时无法确认这条历史的变化图来源，核实后才能生成报告。", {
             "error_code": "CHANGE_MAPPING_UNVERIFIED", "mapping_status": status, "actions": ["check_result"],
         })
@@ -49,17 +78,28 @@ def check_mapping_access(row: ChangeResult, purpose: Literal["report", "vector",
 
 
 def readable_artifact_path(
-    result_id: int, metadata: dict | None, kind: str, grid: RasterGrid | None, *, verify_all: bool = False,
+    result_id: int, metadata: dict | None, kind: str, grid: RasterGrid | None, *,
+    verify_all: bool = False, allow_legacy_diagonal: bool = False,
 ) -> Path:
     """Resolve and read the saved product, preserving missing and unreadable meanings."""
     try:
         path = resolve_saved_artifact(result_id, metadata, kind)
+        item = metadata[kind]
+        saved_digest = item.get("sha256")
+        if saved_digest is not None:
+            info = path.stat()
+            if verify_all or info.st_size != item.get("size_bytes") or info.st_mtime_ns != item.get("mtime_ns"):
+                digest, _ = resolve_stable_content_sha256(path)
+                if digest != saved_digest:
+                    raise ValueError("成果文件与已保存的校验信息不一致")
         if kind == "transition_geotiff":
             with open_transition_raster(path, grid) as raster:
                 if verify_all:
                     for _, window in raster.block_windows(1):
                         pixels = raster.read(1, window=window)
-                        invalid = (pixels >= CLASS_COUNT**2) | (pixels // CLASS_COUNT == pixels % CLASS_COUNT)
+                        invalid = pixels >= CLASS_COUNT**2
+                        if saved_digest is not None or not allow_legacy_diagonal:
+                            invalid |= pixels // CLASS_COUNT == pixels % CLASS_COUNT
                         if ((pixels != NODATA_VALUE) & invalid).any():
                             raise ValueError("转移栅格包含无效转移编码")
                 else:

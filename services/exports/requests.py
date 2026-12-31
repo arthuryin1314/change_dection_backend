@@ -8,6 +8,8 @@ from crud.exports import records as exports
 from models.exports import VectorExport
 from models.users import User
 from schemas.exports.contracts import ExportItem, VectorExportRequest
+from services.change.errors import ChangeResultError
+from services.change.vector_export import ClassificationChangeVectorSource, verify_legacy_vector_source
 from services.exports import artifacts
 from services.exports.presentation import to_item
 from services.personal_tasks.exports import accept_export_task, record_export_outcome
@@ -72,15 +74,26 @@ async def lookup(db: AsyncSession, user_id: int, request: VectorExportRequest) -
 
 async def submit(db: AsyncSession, user: User, request: VectorExportRequest) -> tuple[ExportItem, bool]:
     # History deletion, logout and account closure serialize against this transaction.
-    await lock_account(db, user.id, user.token_version)
-    source = await artifacts.get_source(db, user.id, request.source, request.result_id)
-    now = datetime.now(timezone.utc)
-    previous = await exports.latest(db, user.id, request, lock=True)
-    if previous is not None:
-        current = await current_item(previous, now)
-        if current.status in (*exports.ACTIVE_STATUSES, "ready") and previous.source_key == source.fingerprint:
-            return current, False
-    artifacts.require_generation_available(source)
+    user_id, token_version = user.id, user.token_version
+    checked_legacy_map = False
+    while True:
+        await lock_account(db, user_id, token_version)
+        source = await artifacts.get_source(db, user_id, request.source, request.result_id)
+        now = datetime.now(timezone.utc)
+        previous = await exports.latest(db, user_id, request, lock=True)
+        if previous is not None:
+            current = await current_item(previous, now)
+            if current.status in (*exports.ACTIVE_STATUSES, "ready") and previous.source_key == source.fingerprint:
+                return current, False
+        artifacts.require_generation_available(source)
+        if not isinstance(source, ClassificationChangeVectorSource) or not source.needs_legacy_verification or checked_legacy_map:
+            break
+        await db.rollback()
+        try:
+            await verify_legacy_vector_source(db, user_id, request.result_id)
+        except ChangeResultError as exc:
+            raise artifacts.ExportError(exc.status, str(exc), error_code=(exc.data or {}).get("error_code")) from exc
+        checked_legacy_map = True
     if previous is not None:
         if previous.status in (*exports.ACTIVE_STATUSES, "ready"):
             was_active = previous.status in exports.ACTIVE_STATUSES
@@ -90,8 +103,8 @@ async def submit(db: AsyncSession, user: User, request: VectorExportRequest) -> 
             if was_active:
                 await record_export_outcome(db, previous, now)
 
-    task_id = await accept_export_task(db, user_id=user.id, now=now)
-    row = VectorExport(user_id=user.id, task_id=task_id, source=request.source, result_id=request.result_id,
+    task_id = await accept_export_task(db, user_id=user_id, now=now)
+    row = VectorExport(user_id=user_id, task_id=task_id, source=request.source, result_id=request.result_id,
                        format=request.format, status="queued", source_key=source.fingerprint, source_name=source.name,
                        created_at=now, updated_at=now)
     db.add(row)

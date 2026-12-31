@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
 from schemas.change.status import SUCCEEDED
-from services.change.artifact_access import check_mapping_access, readable_artifact_path
+from services.change.artifact_access import check_mapping_access, readable_artifact_path, verify_legacy_artifact_metadata
 from services.change.artifacts import ARTIFACT_FILES
 from services.change.errors import ChangeResultError
 from services.change.storage import artifact_root
@@ -38,18 +38,18 @@ def artifact_path(row, artifact_name: str) -> tuple[Path, str]:
 
 async def create_zip(db: AsyncSession, row) -> GeneratedDownload:
     check_mapping_access(row, "zip")
-    metadata = row.artifact_metadata
+    result_id = row.id
+    user_id = row.user_id
+    grid = saved_raster_grid(row)
+    metadata = await verify_legacy_artifact_metadata(db, row)
     if not isinstance(metadata, dict) or metadata.get("artifact_version") is None:
         raise ChangeResultError(404, "这条历史记录未保存可下载的文件，仍可查看已有结果")
     if not ARTIFACT_FILES.keys() <= metadata.keys():
         missing = [filename for kind, (filename, _) in ARTIFACT_FILES.items() if kind not in metadata]
         raise ChangeResultError(404, "这条记录缺少部分结果文件，无法下载完整的 ZIP。请尝试单独下载需要的文件。", {
-            "error_code": "ARTIFACT_UNAVAILABLE", "status": SUCCEEDED, "result_id": row.id,
+            "error_code": "ARTIFACT_UNAVAILABLE", "status": SUCCEEDED, "result_id": result_id,
             "missing_items": missing, "actions": ["check_result"],
         })
-    result_id = row.id
-    user_id = row.user_id
-    grid = saved_raster_grid(row)
     await db.rollback()
     async with heavy_tasks.slot("cpu", user_id) as slot:
         compression = asyncio.create_task(slot.run_sync(_write_zip, result_id, metadata, grid))
