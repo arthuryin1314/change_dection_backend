@@ -1,0 +1,57 @@
+{
+  "run": "cshared",
+  "method": "DELETE /api/images/delete/{beforeImageId}",
+  "after": "POST /api/tasks/1/remove",
+  "status": 200,
+  "snapshot": {
+    "tasks": [
+      [
+        1,
+        "STOPPED"
+      ],
+      [
+        2,
+        "SUCCEEDED"
+      ]
+    ],
+    "jobs": [
+      [
+        "08acbe55c70645f4b34fc57eab92345a",
+        "SUCCEEDED",
+        null,
+        "rs-infer-f8bb15aa66464bf381c9253980f300a7",
+        1
+      ],
+      [
+        "26e991f30ab4454095c25185e026d17e",
+        "SUCCEEDED",
+        null,
+        "rs-infer-6db1c8f27e3e402c8c760949a4f20dc6",
+        1
+      ]
+    ],
+    "builds": [],
+    "messages": [
+      [
+        1,
+        "identification",
+        "stopped"
+      ],
+      [
+        2,
+        "classification_change",
+        "success"
+      ]
+    ],
+    "matrices": [
+      [
+        1,
+        "SUCCEEDED",
+        "SUCCEEDED",
+        true,
+        "SUCCEEDED"
+      ]
+    ]
+  },
+  "followup": 102
+}

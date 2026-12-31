@@ -1,0 +1,46 @@
+{
+  "run": "frestart",
+  "browser": [
+    {"step": "accepted", "data": [1, "change", "2026-12-31T12:01:29.642+08:00"]},
+    {"step": "preview", "data": [1, "停止任务\n\n停止本项任务（编号 1）的前期影像分类、后期影像分类、变化面积统计、制图。\n\n保留原选择和已完整保存的成果。\n\n如果其他任务仍需要同一计算，该计算会继续。\n\n如果变化面积表已保存而制图仍未完成，只会停止本次制图。\n\n继续执行\n确认停止"]},
+    {"step": "preview", "data": [1, "停止任务\n\n停止本项任务（编号 1）的前期影像分类、后期影像分类、变化面积统计、制图。\n\n保留原选择和已完整保存的成果。\n\n如果其他任务仍需要同一计算，该计算会继续。\n\n如果变化面积表已保存而制图仍未完成，只会停止本次制图。\n\n继续执行\n确认停止"]},
+    {"step": "stop response", "data": ["2026-12-31T12:01:33.851+08:00", 1, 200, "STOPPING"]},
+    {"step": "stop response", "data": ["2026-12-31T12:01:33.859+08:00", 1, 200, "STOPPING"]},
+    {"step": "before crash", "data": {"tasks": [[1, "STOPPING"]], "jobs": [["2abab30f3dbb4056884d53bd75d5d688", "STOPPING", "INFERENCING", "rs-infer-30ac06456bac4b059837d8d54ceecd46", 1], ["c3c0e37f487242afb49bddec9c40ddca", "CANCELLED", null, null, null]], "builds": [], "messages": [], "matrices": [[1, "STOPPING", "STOPPING", false, null]]}},
+    {"step": "network", "data": ["GET", "/api/notifications/unread", 500]},
+    {"step": "network", "data": ["GET", "/api/tasks", 500]},
+    {"step": "network", "data": ["GET", "/api/change-results/<request>", 500]},
+    {"step": "outcome", "data": [1, "STOPPED", "2026-12-31T04:01:33.786442Z", "2026-12-31T04:01:36.657618Z", false]},
+    {"step": "after restart", "data": {"tasks": [[1, "STOPPED"]], "jobs": [["2abab30f3dbb4056884d53bd75d5d688", "STOPPED", null, "rs-infer-30ac06456bac4b059837d8d54ceecd46", null], ["c3c0e37f487242afb49bddec9c40ddca", "CANCELLED", null, null, null]], "builds": [], "messages": [[1, "classification_change", "stopped"]], "matrices": [[1, "STOPPED", "STOPPED", false, null]]}},
+    {"step": "passed", "data": "restart"}
+  ],
+  "docker": [
+    ["2026-12-31T12:01:30.721+08:00", "start", "rs-infer-30ac06456bac4b059837d8d54ceecd46"],
+    ["2026-12-31T12:01:36.409+08:00", "die", "rs-infer-30ac06456bac4b059837d8d54ceecd46"],
+    ["2026-12-31T12:01:36.421+08:00", "destroy", "rs-infer-30ac06456bac4b059837d8d54ceecd46"]
+  ],
+  "events": [
+    {"time": "2026-12-31T12:01:24.502+08:00", "tag": "web_start"},
+    {"time": "2026-12-31T12:01:26.971+08:00", "tag": "references", "image": "before", "refs": []},
+    {"time": "2026-12-31T12:01:26.971+08:00", "tag": "db", "tasks": [], "jobs": [], "builds": [], "messages": [], "matrices": []},
+    {"time": "2026-12-31T12:01:29.634+08:00", "tag": "references", "image": "before", "refs": [["classification_change", 1, "PROCESSING"]]},
+    {"time": "2026-12-31T12:01:29.634+08:00", "tag": "db", "tasks": [[1, "PROCESSING"]], "jobs": [["2abab30f3dbb4056884d53bd75d5d688", "QUEUED", null, null, 1], ["c3c0e37f487242afb49bddec9c40ddca", "QUEUED", null, null, 1]], "builds": [], "messages": [], "matrices": [[1, "PROCESSING", "PREPARING", false, null]]},
+    {"time": "2026-12-31T12:01:29.778+08:00", "tag": "references", "image": "before", "refs": [["classification_change", 1, "PROCESSING"]]},
+    {"time": "2026-12-31T12:01:29.784+08:00", "tag": "db", "tasks": [[1, "PROCESSING"]], "jobs": [["2abab30f3dbb4056884d53bd75d5d688", "QUEUED", null, null, 1], ["c3c0e37f487242afb49bddec9c40ddca", "QUEUED", null, null, 1]], "builds": [], "messages": [], "matrices": [[1, "PROCESSING", "ENSURING_BEFORE", false, null]]},
+    {"time": "2026-12-31T12:01:30.047+08:00", "tag": "references", "image": "before", "refs": [["classification_change", 1, "PROCESSING"]]},
+    {"time": "2026-12-31T12:01:30.048+08:00", "tag": "db", "tasks": [[1, "PROCESSING"]], "jobs": [["2abab30f3dbb4056884d53bd75d5d688", "RUNNING", "PREPARING", "rs-infer-30ac06456bac4b059837d8d54ceecd46", 1], ["c3c0e37f487242afb49bddec9c40ddca", "QUEUED", null, null, 1]], "builds": [], "messages": [], "matrices": [[1, "PROCESSING", "ENSURING_BEFORE", false, null]]},
+    {"time": "2026-12-31T12:01:33.693+08:00", "tag": "references", "image": "before", "refs": [["classification_change", 1, "PROCESSING"]]},
+    {"time": "2026-12-31T12:01:33.694+08:00", "tag": "db", "tasks": [[1, "PROCESSING"]], "jobs": [["2abab30f3dbb4056884d53bd75d5d688", "RUNNING", "INFERENCING", "rs-infer-30ac06456bac4b059837d8d54ceecd46", 1], ["c3c0e37f487242afb49bddec9c40ddca", "QUEUED", null, null, 1]], "builds": [], "messages": [], "matrices": [[1, "PROCESSING", "ENSURING_BEFORE", false, null]]},
+    {"time": "2026-12-31T12:01:33.954+08:00", "tag": "references", "image": "before", "refs": [["classification_change", 1, "STOPPING"]]},
+    {"time": "2026-12-31T12:01:33.955+08:00", "tag": "db", "tasks": [[1, "STOPPING"]], "jobs": [["2abab30f3dbb4056884d53bd75d5d688", "STOPPING", "INFERENCING", "rs-infer-30ac06456bac4b059837d8d54ceecd46", 1], ["c3c0e37f487242afb49bddec9c40ddca", "CANCELLED", null, null, null]], "builds": [], "messages": [], "matrices": [[1, "STOPPING", "STOPPING", false, null]]},
+    {"time": "2026-12-31T12:01:34.294+08:00", "tag": "remove_requested", "force": true, "id": "e95629624dd5"},
+    {"time": "2026-12-31T12:01:34.377+08:00", "tag": "crash"},
+    {"time": "2026-12-31T12:01:35.441+08:00", "tag": "web_start"},
+    {"time": "2026-12-31T12:01:35.877+08:00", "tag": "references", "image": "before", "refs": [["classification_change", 1, "STOPPING"]]},
+    {"time": "2026-12-31T12:01:35.877+08:00", "tag": "db", "tasks": [[1, "STOPPING"]], "jobs": [["2abab30f3dbb4056884d53bd75d5d688", "STOPPING", "INFERENCING", "rs-infer-30ac06456bac4b059837d8d54ceecd46", 1], ["c3c0e37f487242afb49bddec9c40ddca", "CANCELLED", null, null, null]], "builds": [], "messages": [], "matrices": [[1, "STOPPING", "STOPPING", false, null]]},
+    {"time": "2026-12-31T12:01:36.276+08:00", "tag": "remove_requested", "force": true, "id": "e95629624dd5"},
+    {"time": "2026-12-31T12:01:36.428+08:00", "tag": "removed", "id": "e95629624dd5"},
+    {"time": "2026-12-31T12:01:36.818+08:00", "tag": "references", "image": "before", "refs": [["classification_change", 1, "STOPPED"]]},
+    {"time": "2026-12-31T12:01:36.818+08:00", "tag": "db", "tasks": [[1, "STOPPED"]], "jobs": [["2abab30f3dbb4056884d53bd75d5d688", "STOPPED", null, "rs-infer-30ac06456bac4b059837d8d54ceecd46", null], ["c3c0e37f487242afb49bddec9c40ddca", "CANCELLED", null, null, null]], "builds": [], "messages": [[1, "classification_change", "stopped"]], "matrices": [[1, "STOPPED", "STOPPED", false, null]]}
+  ]
+}

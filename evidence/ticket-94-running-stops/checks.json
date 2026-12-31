@@ -1,0 +1,118 @@
+{
+  "initial": 1686,
+  "final": 1692,
+  "added": [
+    "tests/inference/test_inference_running_stops.py::test_ambiguous_validation_environment_does_not_reserve_the_gpu[no-device-orm]",
+    "tests/inference/test_inference_running_stops.py::test_ambiguous_validation_environment_does_not_reserve_the_gpu[same-device-orm]",
+    "tests/inference/test_inference_running_stops.py::test_validation_retry_has_priority_when_its_pinned_image_selects_one_environment[orm]",
+    "tests/personal_tasks/test_running_stops.py::test_comparison_waits_for_cleanup_after_one_period_failed[orm]",
+    "tests/personal_tasks/test_running_stops.py::test_stopped_comparison_rebuilds_only_unfinished_periods[False-False-False-orm]",
+    "tests/personal_tasks/test_running_stops.py::test_stopped_comparison_rebuilds_only_unfinished_periods[True-False-False-orm]",
+    "tests/personal_tasks/test_running_stops.py::test_stopped_comparison_rebuilds_only_unfinished_periods[True-False-True-orm]",
+    "tests/personal_tasks/test_running_stops.py::test_stopped_comparison_rebuilds_only_unfinished_periods[True-True-False-orm]",
+    "tests/personal_tasks/test_running_stops.py::test_stopping_one_running_binary_attempt_preserves_the_other_attempt_and_its_result[False-orm]",
+    "tests/personal_tasks/test_running_stops.py::test_stopping_one_running_binary_attempt_preserves_the_other_attempt_and_its_result[True-orm]"
+  ],
+  "removed": [
+    "tests/personal_tasks/test_running_stops.py::test_stopped_comparison_rebuilds_only_unfinished_periods[False-False-orm]",
+    "tests/personal_tasks/test_running_stops.py::test_stopped_comparison_rebuilds_only_unfinished_periods[True-False-orm]",
+    "tests/personal_tasks/test_running_stops.py::test_stopped_comparison_rebuilds_only_unfinished_periods[True-True-orm]",
+    "tests/personal_tasks/test_running_stops.py::test_stopping_one_running_binary_attempt_preserves_the_other_attempt_and_its_result[orm]"
+  ],
+  "runs": {
+    "full": {
+      "counts": {
+        "PASSED": 1674,
+        "FAILED": 12
+      },
+      "exceptions": [
+        "tests/change/test_change_results_router.py::test_stop_mapping_cannot_read_another_accounts_history",
+        "tests/history/test_history_cleanup.py::test_identification_cleanup_resumes_after_file_occupancy",
+        "tests/notification/test_task_outcomes.py::test_comparison_registers_only_independent_attempts_and_clusters_retry[migration-structured-periods]",
+        "tests/notification/test_task_outcomes.py::test_comparison_registers_only_independent_attempts_and_clusters_retry[migration-legacy-periods]",
+        "tests/notification/test_task_outcomes.py::test_comparison_registers_only_independent_attempts_and_clusters_retry[orm-structured-periods]",
+        "tests/notification/test_task_outcomes.py::test_comparison_registers_only_independent_attempts_and_clusters_retry[orm-legacy-periods]",
+        "tests/personal_tasks/test_removal.py::test_removing_a_failed_binary_task_keeps_the_other_tasks_shared_result_and_receipt[orm]",
+        "tests/personal_tasks/test_running_stops.py::test_exclusive_task_stays_stopping_until_the_worker_releases_it[orm-identification]",
+        "tests/personal_tasks/test_running_stops.py::test_exclusive_task_stays_stopping_until_the_worker_releases_it[migration-identification]",
+        "tests/personal_tasks/test_running_stops.py::test_exclusive_task_stays_stopping_until_the_worker_releases_it[orm-binary]",
+        "tests/personal_tasks/test_running_stops.py::test_a_stopped_single_task_leaves_a_shared_period_and_can_create_a_new_task[orm]",
+        "tests/personal_tasks/test_running_stops.py::test_stopping_one_running_binary_attempt_preserves_the_other_attempt_and_its_result[orm]"
+      ],
+      "cleaned": true,
+      "startup": true
+    },
+    "final-pg": {
+      "counts": {
+        "PASSED": 531
+      },
+      "exceptions": [],
+      "cleaned": true,
+      "startup": true
+    },
+    "final-notify": {
+      "counts": {
+        "PASSED": 85
+      },
+      "exceptions": [],
+      "cleaned": true,
+      "startup": true
+    }
+  },
+  "coverage": 1692,
+  "formalAndGpu": {
+    "tests/inference/test_inference_containers.py::test_formal_xception_runs_business_image_to_native_grid[migration]": "PASSED",
+    "tests/inference/test_inference_containers.py::test_formal_xception_runs_business_image_to_native_grid[orm]": "PASSED",
+    "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[migration-classes-CLASS_OUT_OF_RANGE]": "PASSED",
+    "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[migration-missing-OUTPUT_MISSING]": "PASSED",
+    "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[migration-nonzero-NONZERO_EXIT]": "PASSED",
+    "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[migration-oom-OOM]": "PASSED",
+    "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[migration-spatial-SPATIAL_METADATA_MISMATCH]": "PASSED",
+    "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[migration-success-None]": "PASSED",
+    "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[migration-timeout-TIMEOUT]": "PASSED",
+    "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[orm-classes-CLASS_OUT_OF_RANGE]": "PASSED",
+    "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[orm-missing-OUTPUT_MISSING]": "PASSED",
+    "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[orm-nonzero-NONZERO_EXIT]": "PASSED",
+    "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[orm-oom-OOM]": "PASSED",
+    "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[orm-spatial-SPATIAL_METADATA_MISMATCH]": "PASSED",
+    "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[orm-success-None]": "PASSED",
+    "tests/inference/test_inference_containers.py::test_real_inference_isolation_failure_codes_and_cleanup[orm-timeout-TIMEOUT]": "PASSED",
+    "tests/inference/test_standalone_workers.py::test_standalone_workers_build_and_run_business_inference[migration-formal-binary-change]": "PASSED",
+    "tests/inference/test_standalone_workers.py::test_standalone_workers_build_and_run_business_inference[migration-formal-land-cover]": "PASSED",
+    "tests/inference/test_standalone_workers.py::test_standalone_workers_build_and_run_business_inference[orm-formal-binary-change]": "PASSED",
+    "tests/inference/test_standalone_workers.py::test_standalone_workers_build_and_run_business_inference[orm-formal-land-cover]": "PASSED",
+    "tests/model/test_external_model_package_containers.py::test_formal_upload_becomes_technically_available_and_first_production[migration]": "PASSED",
+    "tests/model/test_external_model_package_containers.py::test_formal_upload_becomes_technically_available_and_first_production[orm]": "PASSED",
+    "tests/model/test_external_model_package_containers.py::test_lcd_upload_is_available_in_binary_business_catalog[migration]": "PASSED",
+    "tests/model/test_external_model_package_containers.py::test_lcd_upload_is_available_in_binary_business_catalog[orm]": "PASSED",
+    "tests/model/test_external_model_package_containers.py::test_models_validate_fail_and_offline_independently_in_binary_business_catalog[migration-changer]": "PASSED",
+    "tests/model/test_external_model_package_containers.py::test_models_validate_fail_and_offline_independently_in_binary_business_catalog[migration-hanet]": "PASSED",
+    "tests/model/test_external_model_package_containers.py::test_models_validate_fail_and_offline_independently_in_binary_business_catalog[orm-changer]": "PASSED",
+    "tests/model/test_external_model_package_containers.py::test_models_validate_fail_and_offline_independently_in_binary_business_catalog[orm-hanet]": "PASSED",
+    "tests/model/test_external_model_packages.py::test_built_package_contains_only_the_archived_checkpoint_and_inference_assets": "PASSED",
+    "tests/model/test_external_model_packages.py::test_formal_package_contains_only_inference_assets_and_verified_weights": "PASSED",
+    "tests/model/test_external_model_packages.py::test_formal_packages_are_independent_and_share_only_runtime[changer]": "PASSED",
+    "tests/model/test_external_model_packages.py::test_formal_packages_are_independent_and_share_only_runtime[hanet]": "PASSED",
+    "tests/model/test_model_worker_containers.py::test_gpu_timeout_retry_uses_same_assets_and_same_environment[migration]": "PASSED",
+    "tests/model/test_model_worker_containers.py::test_gpu_timeout_retry_uses_same_assets_and_same_environment[orm]": "PASSED",
+    "tests/model/test_model_worker_containers.py::test_real_archived_deeplab_weights_through_worker[migration]": "PASSED",
+    "tests/model/test_model_worker_containers.py::test_real_archived_deeplab_weights_through_worker[orm]": "PASSED",
+    "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[migration-bad-probabilities-False-NONZERO_EXIT]": "PASSED",
+    "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[migration-load-failure-False-NONZERO_EXIT]": "PASSED",
+    "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[migration-missing-False-OUTPUT_MISSING]": "PASSED",
+    "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[migration-nonzero-False-NONZERO_EXIT]": "PASSED",
+    "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[migration-oom-False-OOM]": "PASSED",
+    "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[migration-success-False-None]": "PASSED",
+    "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[migration-success-True-None]": "PASSED",
+    "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[migration-timeout-False-TIMEOUT]": "PASSED",
+    "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[orm-bad-probabilities-False-NONZERO_EXIT]": "PASSED",
+    "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[orm-load-failure-False-NONZERO_EXIT]": "PASSED",
+    "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[orm-missing-False-OUTPUT_MISSING]": "PASSED",
+    "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[orm-nonzero-False-NONZERO_EXIT]": "PASSED",
+    "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[orm-oom-False-OOM]": "PASSED",
+    "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[orm-success-False-None]": "PASSED",
+    "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[orm-success-True-None]": "PASSED",
+    "tests/model/test_model_worker_containers.py::test_real_gpu_worker_contract_and_cleanup[orm-timeout-False-TIMEOUT]": "PASSED",
+    "tests/model/test_model_worker_containers.py::test_real_offline_environment_build_and_dependency_rejection": "PASSED"
+  }
+}
