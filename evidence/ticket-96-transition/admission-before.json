@@ -1,0 +1,116 @@
+{
+  "sample": "A2 异网格整图，优化提交核验前",
+  "phase": "开发预检；同机后端回归在运行",
+  "browser": {
+    "account": "u001",
+    "group": "single",
+    "requestId": "bc70bb76-caa5-490a-8721-ad36506529e1",
+    "resultId": 3,
+    "created": true,
+    "receivedEpochMs": 1798717845946.1938,
+    "readyEpochMs": 1798717845946.1938,
+    "submitEpochMs": 1798717845943.7002,
+    "gpu": [],
+    "disposition": [
+      "REUSED",
+      "REUSED"
+    ],
+    "slots": [
+      {
+        "resource": "raster",
+        "taskId": "bc70bb76-caa5-490a-8721-ad36506529e1",
+        "waiting": 1798717850045.534,
+        "acquired": 1798717850045.534,
+        "released": 1798717856606.014,
+        "queueMs": 0.0
+      },
+      {
+        "resource": "raster",
+        "taskId": "bc70bb76-caa5-490a-8721-ad36506529e1",
+        "waiting": 1798717856626.468,
+        "acquired": 1798717856626.9824,
+        "released": 1798717867932.496,
+        "queueMs": 0.514404296875
+      }
+    ],
+    "stages": [
+      {
+        "stage": "matrix",
+        "operation": "_compute_frozen_matrix",
+        "start": 1798717850048.7375,
+        "end": 1798717856606.014,
+        "ms": 6557.2764
+      },
+      {
+        "stage": "map",
+        "operation": "_prepare",
+        "start": 1798717856626.9436,
+        "end": 1798717867932.496,
+        "ms": 11305.5524
+      }
+    ],
+    "gpuAndPreparationMs": 0.0,
+    "matrixServiceCommitMs": 10672.370361328125,
+    "mapServiceCommitMs": 22047.86669921875,
+    "matrixRenderedMs": 11312.059326171875,
+    "mapRenderedMs": 22744.1591796875,
+    "clickToMatrixMs": 11314.900146484375,
+    "clickToMapMs": 22747.0,
+    "matrixDisplayLagMs": 639.68896484375,
+    "mapDisplayLagMs": 696.29248046875,
+    "matrixCommitEpochMs": 1798717856618.5642,
+    "mapCommitEpochMs": 1798717867994.0605,
+    "matrixWithinLimit": false,
+    "mapWithinLimit": true
+  },
+  "sourceVerification": [
+    {
+      "event": "source_identity_check_finished",
+      "fromRequestMs": 8.864
+    },
+    {
+      "event": "source_identity_recheck_started",
+      "fromRequestMs": 3962.161
+    },
+    {
+      "event": "business_accepted",
+      "fromRequestMs": 4036.677
+    },
+    {
+      "event": "response_sent",
+      "fromRequestMs": 4061.334
+    },
+    {
+      "event": "slot_waiting",
+      "fromRequestMs": 4099.34
+    },
+    {
+      "event": "matrix_committed",
+      "fromRequestMs": 10672.37
+    },
+    {
+      "event": "slot_waiting",
+      "fromRequestMs": 10680.274
+    },
+    {
+      "event": "business_published",
+      "fromRequestMs": 22047.867
+    }
+  ],
+  "baselineReads": {
+    "history": {
+      "baseline": {
+        "count": 7,
+        "p95Ms": 227.5,
+        "maxMs": 227.5
+      }
+    },
+    "progress": {
+      "baseline": {
+        "count": 7,
+        "p95Ms": 65.97802734375,
+        "maxMs": 65.97802734375
+      }
+    }
+  }
+}

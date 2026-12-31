@@ -1,0 +1,762 @@
+{
+  "mode": "gpu",
+  "modelRuntime": {
+    "archive": "地物识别/01-DeepLabV3+/03-发布包/deeplab-xception-1.0.0.zip",
+    "archiveSha256": "f62a0bc51c2226311ee8135b7dcd11b1d3c36a4cc511a6d0b5e19fb0a93f9825",
+    "inferenceProfile": "torch271-cu128",
+    "imageDigest": "sha256:41aee04dd50c079d38ab47f5810b54919a8433990cb4817f50efe23ab536ace7",
+    "gpuCount": 1,
+    "rasterio": "1.4.4",
+    "gdal": "3.10.3"
+  },
+  "rows": [
+    {
+      "account": "u001",
+      "group": "gpu-two-periods",
+      "requestId": "2e2967f6-57e8-4830-8087-b2e8e675aa3d",
+      "resultId": 1,
+      "created": true,
+      "receivedEpochMs": 1798718763210.5642,
+      "readyEpochMs": 1798718791121.6074,
+      "submitEpochMs": 1798718763208.2,
+      "gpu": [
+        {
+          "id": "d4cffa08bb304421908fdb5b5c16ded9",
+          "userId": 1,
+          "status": "SUCCEEDED",
+          "jobId": "b9f10db1aac84aadb936331ce052900b",
+          "completedAt": "2026-12-31T12:06:17.218950+00:00",
+          "gpu": {
+            "id": "b9f10db1aac84aadb936331ce052900b",
+            "status": "SUCCEEDED",
+            "containerName": "rs-infer-90243bfadb024a21a1e68c5246dafc3a",
+            "queuedAt": "2026-12-31T12:06:03.283867+00:00",
+            "startedAt": "2026-12-31T12:06:03.710142+00:00",
+            "finishedAt": "2026-12-31T12:06:17.246044+00:00",
+            "gpuDeviceCount": 1
+          },
+          "queueMs": 426.27490234375,
+          "workerPrepareMs": 3670.095703125,
+          "gpuInferenceStartedEpochMs": 1798718767380.2375,
+          "gpuPredictionFinishedEpochMs": 1798718777054.212,
+          "gpuInferenceMs": 9674.0144,
+          "publishedEpochMs": 1798718777230.1,
+          "publicationTimestamp": "first-job-transaction-after-artifact-promotion",
+          "cleanupCommittedEpochMs": 1798718777251.09
+        },
+        {
+          "id": "f3c277bd692547f894d4ae4e1676c0d3",
+          "userId": 1,
+          "status": "SUCCEEDED",
+          "jobId": "c33a568cd88d4990935cc572035f1cd2",
+          "completedAt": "2026-12-31T12:06:31.111946+00:00",
+          "gpu": {
+            "id": "c33a568cd88d4990935cc572035f1cd2",
+            "status": "SUCCEEDED",
+            "containerName": "rs-infer-2114b058e6684e039e7fa0b9646b31f3",
+            "queuedAt": "2026-12-31T12:06:03.287994+00:00",
+            "startedAt": "2026-12-31T12:06:17.612173+00:00",
+            "finishedAt": "2026-12-31T12:06:31.137114+00:00",
+            "gpuDeviceCount": 1
+          },
+          "queueMs": 14324.17919921875,
+          "workerPrepareMs": 3693.661865234375,
+          "gpuInferenceStartedEpochMs": 1798718781305.835,
+          "gpuPredictionFinishedEpochMs": 1798718790961.6084,
+          "gpuInferenceMs": 9655.3103,
+          "publishedEpochMs": 1798718791121.6074,
+          "publicationTimestamp": "first-job-transaction-after-artifact-promotion",
+          "cleanupCommittedEpochMs": 1798718791140.622
+        }
+      ],
+      "disposition": [
+        "CREATED",
+        "CREATED"
+      ],
+      "slots": [
+        {
+          "resource": "raster",
+          "taskId": "2e2967f6-57e8-4830-8087-b2e8e675aa3d",
+          "sequence": 0,
+          "waiting": 1798718791629.1582,
+          "waitingMonotonicNs": 12256554163400,
+          "acquired": 1798718791629.1582,
+          "acquiredMonotonicNs": 12256554213900,
+          "released": 1798718791659.001,
+          "releasedMonotonicNs": 12256583790600,
+          "queueMs": 0.0505,
+          "stages": [
+            "matrix"
+          ]
+        },
+        {
+          "resource": "raster",
+          "taskId": "2e2967f6-57e8-4830-8087-b2e8e675aa3d",
+          "sequence": 1,
+          "waiting": 1798718791765.989,
+          "waitingMonotonicNs": 12256690461000,
+          "acquired": 1798718791765.989,
+          "acquiredMonotonicNs": 12256691258500,
+          "released": 1798718791890.985,
+          "releasedMonotonicNs": 12256815551900,
+          "queueMs": 0.7975,
+          "stages": [
+            "map"
+          ]
+        }
+      ],
+      "stages": [
+        {
+          "stage": "matrix",
+          "operation": "_compute_frozen_matrix",
+          "start": 1798718791632.349,
+          "end": 1798718791659.001,
+          "startMonotonicNs": 12256557215600,
+          "endMonotonicNs": 12256583378800,
+          "ms": 26.161
+        },
+        {
+          "stage": "map",
+          "operation": "_prepare",
+          "start": 1798718791766.9868,
+          "end": 1798718791890.985,
+          "startMonotonicNs": 12256691650100,
+          "endMonotonicNs": 12256815328200,
+          "ms": 123.6831
+        }
+      ],
+      "inspections": [
+        {
+          "event": "source_identity_check_finished",
+          "fromReceiveMs": 28.564208984375,
+          "ms": 4.0286,
+          "classificationFolder": null
+        },
+        {
+          "event": "inspect_model_assets_finished",
+          "fromReceiveMs": 41.078369140625,
+          "ms": 4.9166,
+          "classificationFolder": null
+        },
+        {
+          "event": "classification_reuse_preparation_finished",
+          "fromReceiveMs": 41.078369140625,
+          "ms": 13.0176,
+          "classificationFolder": null
+        },
+        {
+          "event": "source_identity_recheck_started",
+          "fromReceiveMs": 54.638671875,
+          "ms": 0.0,
+          "classificationFolder": null
+        }
+      ],
+      "publishedFiles": {},
+      "gpuAndPreparationMs": 27911.043212890625,
+      "matrixServiceCommitMs": 631.345458984375,
+      "mapServiceCommitMs": 791.021728515625,
+      "matrixRenderedMs": 681.124755859375,
+      "mapRenderedMs": 1748.82470703125,
+      "clickToMatrixMs": 28595,
+      "clickToMapMs": 29662.699951171875,
+      "readyToUnitSwitchMs": 1264.024658203125,
+      "matrixDisplayLagMs": 49.779296875,
+      "mapDisplayLagMs": 957.802978515625,
+      "matrixCommitEpochMs": 1798718791752.953,
+      "mapCommitEpochMs": 1798718791912.6292,
+      "matrixWithinLimit": true,
+      "mapWithinLimit": true,
+      "browser": {
+        "click": 1798718763208,
+        "matrix": {
+          "name": "classification-change:matrix-visible",
+          "epochMs": 1798718791803,
+          "detail": {
+            "requestId": "2e2967f6-57e8-4830-8087-b2e8e675aa3d",
+            "resultId": 1
+          }
+        },
+        "unitSwitch": {
+          "previous": "公顷",
+          "target": "平方米",
+          "old": "58.9673",
+          "value": "589,672.98",
+          "completedEpochMs": 1798718792385.9
+        },
+        "map": {
+          "name": "classification-change:transition-map-visible",
+          "epochMs": 1798718792870.7,
+          "detail": {
+            "requestId": "2e2967f6-57e8-4830-8087-b2e8e675aa3d",
+            "resultId": 1,
+            "mappingAttemptId": "2e2967f6-57e8-4830-8087-b2e8e675aa3d"
+          }
+        },
+        "supplement": 2,
+        "selected": [
+          1,
+          2
+        ],
+        "cellCount": 36
+      }
+    },
+    {
+      "account": "u002",
+      "group": "gpu-one-period",
+      "requestId": "912436f5-cea8-412a-8555-da5ba4297c63",
+      "resultId": 2,
+      "created": true,
+      "receivedEpochMs": 1798718809974.1238,
+      "readyEpochMs": 1798718823703.9268,
+      "submitEpochMs": 1798718809972.9,
+      "gpu": [
+        {
+          "id": "e42f16b32daf4ee1a68d66588b286641",
+          "userId": 2,
+          "status": "SUCCEEDED",
+          "jobId": "382ae28180324b41aff47bf80c24224a",
+          "completedAt": "2026-12-31T12:07:03.690316+00:00",
+          "gpu": {
+            "id": "382ae28180324b41aff47bf80c24224a",
+            "status": "SUCCEEDED",
+            "containerName": "rs-infer-7d017aae6c1141c6be7448ae8646a44e",
+            "queuedAt": "2026-12-31T12:06:50.047124+00:00",
+            "startedAt": "2026-12-31T12:06:50.438395+00:00",
+            "finishedAt": "2026-12-31T12:07:03.721465+00:00",
+            "gpuDeviceCount": 1
+          },
+          "queueMs": 391.27099609375,
+          "workerPrepareMs": 3424.8759765625,
+          "gpuInferenceStartedEpochMs": 1798718813863.271,
+          "gpuPredictionFinishedEpochMs": 1798718823538.5498,
+          "gpuInferenceMs": 9675.437,
+          "publishedEpochMs": 1798718823703.9268,
+          "publicationTimestamp": "first-job-transaction-after-artifact-promotion",
+          "cleanupCommittedEpochMs": 1798718823725.506
+        }
+      ],
+      "disposition": [
+        "REUSED",
+        "CREATED"
+      ],
+      "slots": [
+        {
+          "resource": "raster",
+          "taskId": null,
+          "sequence": 2,
+          "waiting": 1798718809995.2583,
+          "waitingMonotonicNs": 12274919741500,
+          "acquired": 1798718809995.2583,
+          "acquiredMonotonicNs": 12274919789500,
+          "released": 1798718810000.765,
+          "releasedMonotonicNs": 12274925657000,
+          "queueMs": 0.048,
+          "stages": [
+            "source-inspection"
+          ]
+        },
+        {
+          "resource": "raster",
+          "taskId": "912436f5-cea8-412a-8555-da5ba4297c63",
+          "sequence": 3,
+          "waiting": 1798718824296.2117,
+          "waitingMonotonicNs": 12289221019400,
+          "acquired": 1798718824296.2117,
+          "acquiredMonotonicNs": 12289221066900,
+          "released": 1798718824321.2578,
+          "releasedMonotonicNs": 12289246206700,
+          "queueMs": 0.0475,
+          "stages": [
+            "matrix"
+          ]
+        },
+        {
+          "resource": "raster",
+          "taskId": "912436f5-cea8-412a-8555-da5ba4297c63",
+          "sequence": 4,
+          "waiting": 1798718824347.9377,
+          "waitingMonotonicNs": 12289272262300,
+          "acquired": 1798718824347.9377,
+          "acquiredMonotonicNs": 12289272327500,
+          "released": 1798718824441.843,
+          "releasedMonotonicNs": 12289366175300,
+          "queueMs": 0.0652,
+          "stages": [
+            "map"
+          ]
+        }
+      ],
+      "stages": [
+        {
+          "stage": "source-inspection",
+          "operation": "594b2e23c3c244b2b0ed6314e056150a",
+          "start": 1798718809995.2583,
+          "end": 1798718810000.765,
+          "startMonotonicNs": 12274919858900,
+          "endMonotonicNs": 12274925472500,
+          "ms": 5.6129
+        },
+        {
+          "stage": "matrix",
+          "operation": "_compute_frozen_matrix",
+          "start": 1798718824299.2102,
+          "end": 1798718824321.2578,
+          "startMonotonicNs": 12289224294400,
+          "endMonotonicNs": 12289245995100,
+          "ms": 21.6981
+        },
+        {
+          "stage": "map",
+          "operation": "_prepare",
+          "start": 1798718824347.9377,
+          "end": 1798718824440.8435,
+          "startMonotonicNs": 12289272406600,
+          "endMonotonicNs": 12289365543400,
+          "ms": 93.1375
+        }
+      ],
+      "inspections": [
+        {
+          "event": "source_identity_check_finished",
+          "fromReceiveMs": 9.10791015625,
+          "ms": 3.528,
+          "classificationFolder": null
+        },
+        {
+          "event": "inspect_model_assets_finished",
+          "fromReceiveMs": 21.134521484375,
+          "ms": 5.6343,
+          "classificationFolder": null
+        },
+        {
+          "event": "inspect_classification_finished",
+          "fromReceiveMs": 26.64111328125,
+          "ms": 5.6129,
+          "classificationFolder": "594b2e23c3c244b2b0ed6314e056150a"
+        },
+        {
+          "event": "classification_reuse_preparation_finished",
+          "fromReceiveMs": 27.26416015625,
+          "ms": 17.3501,
+          "classificationFolder": null
+        },
+        {
+          "event": "source_identity_recheck_started",
+          "fromReceiveMs": 38.779541015625,
+          "ms": 0.0,
+          "classificationFolder": null
+        }
+      ],
+      "publishedFiles": {},
+      "gpuAndPreparationMs": 13729.802978515625,
+      "matrixServiceCommitMs": 635.292236328125,
+      "mapServiceCommitMs": 755.015380859375,
+      "matrixRenderedMs": 1698.50537109375,
+      "mapRenderedMs": 1749.805419921875,
+      "clickToMatrixMs": 15430.0,
+      "clickToMapMs": 15481.300048828125,
+      "readyToUnitSwitchMs": 2281.10546875,
+      "matrixDisplayLagMs": 1063.213134765625,
+      "mapDisplayLagMs": 994.7900390625,
+      "matrixCommitEpochMs": 1798718824339.219,
+      "mapCommitEpochMs": 1798718824458.9421,
+      "matrixWithinLimit": true,
+      "mapWithinLimit": true,
+      "browser": {
+        "click": 1798718809972.7,
+        "matrix": {
+          "name": "classification-change:matrix-visible",
+          "epochMs": 1798718825402.7,
+          "detail": {
+            "requestId": "912436f5-cea8-412a-8555-da5ba4297c63",
+            "resultId": 2
+          }
+        },
+        "unitSwitch": {
+          "previous": "公顷",
+          "target": "平方米",
+          "old": "58.9673",
+          "value": "589,672.98",
+          "completedEpochMs": 1798718825985.3
+        },
+        "map": {
+          "name": "classification-change:transition-map-visible",
+          "epochMs": 1798718825454,
+          "detail": {
+            "requestId": "912436f5-cea8-412a-8555-da5ba4297c63",
+            "resultId": 2,
+            "mappingAttemptId": "912436f5-cea8-412a-8555-da5ba4297c63"
+          }
+        },
+        "supplement": 1,
+        "selected": [
+          3,
+          4
+        ],
+        "cellCount": 36
+      }
+    }
+  ],
+  "probes": {},
+  "taggedProbes": [],
+  "timingVerdict": {
+    "allMatrixLimitsMet": true,
+    "allMapLimitsMet": true,
+    "numberOfMeasuredComparisons": 2
+  },
+  "clock": [
+    {
+      "label": "before-inference",
+      "offsetMs": -0.267822265625,
+      "roundTripMs": 1.60009765625,
+      "samples": [
+        {
+          "offsetMs": -0.21044921875,
+          "roundTripMs": 3.39990234375,
+          "before": 1798718762334.9001,
+          "after": 1798718762338.3,
+          "server": {
+            "runId": "1b0aa87412824ceabba7817e4d65b450",
+            "detailedTiming": true,
+            "serverReceivedEpochMs": 1798718762336.3896,
+            "serverSentEpochMs": 1798718762336.3896,
+            "serverMonotonicNs": 12227261414000
+          }
+        },
+        {
+          "offsetMs": 0.048828125,
+          "roundTripMs": 2.2998046875,
+          "before": 1798718762339.7002,
+          "after": 1798718762342,
+          "server": {
+            "runId": "1b0aa87412824ceabba7817e4d65b450",
+            "detailedTiming": true,
+            "serverReceivedEpochMs": 1798718762340.899,
+            "serverSentEpochMs": 1798718762340.899,
+            "serverMonotonicNs": 12227265424800
+          }
+        },
+        {
+          "offsetMs": -0.573486328125,
+          "roundTripMs": 2.39990234375,
+          "before": 1798718762342.9001,
+          "after": 1798718762345.3,
+          "server": {
+            "runId": "1b0aa87412824ceabba7817e4d65b450",
+            "detailedTiming": true,
+            "serverReceivedEpochMs": 1798718762343.5266,
+            "serverSentEpochMs": 1798718762343.5266,
+            "serverMonotonicNs": 12227268762600
+          }
+        },
+        {
+          "offsetMs": -0.4224853515625,
+          "roundTripMs": 1.900146484375,
+          "before": 1798718762346,
+          "after": 1798718762347.9001,
+          "server": {
+            "runId": "1b0aa87412824ceabba7817e4d65b450",
+            "detailedTiming": true,
+            "serverReceivedEpochMs": 1798718762346.5276,
+            "serverSentEpochMs": 1798718762346.5276,
+            "serverMonotonicNs": 12227271413400
+          }
+        },
+        {
+          "offsetMs": -0.267822265625,
+          "roundTripMs": 1.60009765625,
+          "before": 1798718762348.5,
+          "after": 1798718762350.1,
+          "server": {
+            "runId": "1b0aa87412824ceabba7817e4d65b450",
+            "detailedTiming": true,
+            "serverReceivedEpochMs": 1798718762349.0322,
+            "serverSentEpochMs": 1798718762349.0322,
+            "serverMonotonicNs": 12227273747300
+          }
+        },
+        {
+          "offsetMs": -0.5113525390625,
+          "roundTripMs": 1.699951171875,
+          "before": 1798718762350.7002,
+          "after": 1798718762352.4001,
+          "server": {
+            "runId": "1b0aa87412824ceabba7817e4d65b450",
+            "detailedTiming": true,
+            "serverReceivedEpochMs": 1798718762351.0388,
+            "serverSentEpochMs": 1798718762351.0388,
+            "serverMonotonicNs": 12227276046400
+          }
+        },
+        {
+          "offsetMs": -0.3519287109375,
+          "roundTripMs": 1.800048828125,
+          "before": 1798718762353,
+          "after": 1798718762354.8,
+          "server": {
+            "runId": "1b0aa87412824ceabba7817e4d65b450",
+            "detailedTiming": true,
+            "serverReceivedEpochMs": 1798718762353.548,
+            "serverSentEpochMs": 1798718762353.548,
+            "serverMonotonicNs": 12227278329800
+          }
+        },
+        {
+          "offsetMs": -0.8519287109375,
+          "roundTripMs": 1.800048828125,
+          "before": 1798718762355.5,
+          "after": 1798718762357.3,
+          "server": {
+            "runId": "1b0aa87412824ceabba7817e4d65b450",
+            "detailedTiming": true,
+            "serverReceivedEpochMs": 1798718762355.548,
+            "serverSentEpochMs": 1798718762355.548,
+            "serverMonotonicNs": 12227280813100
+          }
+        },
+        {
+          "offsetMs": 0.1920166015625,
+          "roundTripMs": 2.099853515625,
+          "before": 1798718762357.9001,
+          "after": 1798718762360,
+          "server": {
+            "runId": "1b0aa87412824ceabba7817e4d65b450",
+            "detailedTiming": true,
+            "serverReceivedEpochMs": 1798718762359.142,
+            "serverSentEpochMs": 1798718762359.142,
+            "serverMonotonicNs": 12227283538800
+          }
+        }
+      ]
+    },
+    {
+      "label": "after-inference",
+      "offsetMs": -0.252197265625,
+      "roundTripMs": 2,
+      "samples": [
+        {
+          "offsetMs": 0.187744140625,
+          "roundTripMs": 3.2998046875,
+          "before": 1798718826305.1,
+          "after": 1798718826308.4,
+          "server": {
+            "runId": "1b0aa87412824ceabba7817e4d65b450",
+            "detailedTiming": true,
+            "serverReceivedEpochMs": 1798718826306.9377,
+            "serverSentEpochMs": 1798718826306.9377,
+            "serverMonotonicNs": 12291231352800
+          }
+        },
+        {
+          "offsetMs": -0.053466796875,
+          "roundTripMs": 2.39990234375,
+          "before": 1798718826309.3,
+          "after": 1798718826311.7,
+          "server": {
+            "runId": "1b0aa87412824ceabba7817e4d65b450",
+            "detailedTiming": true,
+            "serverReceivedEpochMs": 1798718826310.4465,
+            "serverSentEpochMs": 1798718826310.4465,
+            "serverMonotonicNs": 12291234959700
+          }
+        },
+        {
+          "offsetMs": 0.950927734375,
+          "roundTripMs": 4.2001953125,
+          "before": 1798718826312.4,
+          "after": 1798718826316.6,
+          "server": {
+            "runId": "1b0aa87412824ceabba7817e4d65b450",
+            "detailedTiming": true,
+            "serverReceivedEpochMs": 1798718826315.451,
+            "serverSentEpochMs": 1798718826315.451,
+            "serverMonotonicNs": 12291239797800
+          }
+        },
+        {
+          "offsetMs": -1.0985107421875,
+          "roundTripMs": 2.300048828125,
+          "before": 1798718826317.4,
+          "after": 1798718826319.7,
+          "server": {
+            "runId": "1b0aa87412824ceabba7817e4d65b450",
+            "detailedTiming": true,
+            "serverReceivedEpochMs": 1798718826317.4514,
+            "serverSentEpochMs": 1798718826317.4514,
+            "serverMonotonicNs": 12291242927400
+          }
+        },
+        {
+          "offsetMs": -0.252197265625,
+          "roundTripMs": 2,
+          "before": 1798718826320.4,
+          "after": 1798718826322.4,
+          "server": {
+            "runId": "1b0aa87412824ceabba7817e4d65b450",
+            "detailedTiming": true,
+            "serverReceivedEpochMs": 1798718826321.1477,
+            "serverSentEpochMs": 1798718826321.1477,
+            "serverMonotonicNs": 12291245849000
+          }
+        },
+        {
+          "offsetMs": -0.103759765625,
+          "roundTripMs": 2.2998046875,
+          "before": 1798718826323.1,
+          "after": 1798718826325.4,
+          "server": {
+            "runId": "1b0aa87412824ceabba7817e4d65b450",
+            "detailedTiming": true,
+            "serverReceivedEpochMs": 1798718826324.1462,
+            "serverSentEpochMs": 1798718826324.1462,
+            "serverMonotonicNs": 12291248799800
+          }
+        },
+        {
+          "offsetMs": -0.2037353515625,
+          "roundTripMs": 2.300048828125,
+          "before": 1798718826326.2,
+          "after": 1798718826328.5,
+          "server": {
+            "runId": "1b0aa87412824ceabba7817e4d65b450",
+            "detailedTiming": true,
+            "serverReceivedEpochMs": 1798718826327.1462,
+            "serverSentEpochMs": 1798718826327.1462,
+            "serverMonotonicNs": 12291251782800
+          }
+        },
+        {
+          "offsetMs": 0.1121826171875,
+          "roundTripMs": 2.300048828125,
+          "before": 1798718826329.4,
+          "after": 1798718826331.7,
+          "server": {
+            "runId": "1b0aa87412824ceabba7817e4d65b450",
+            "detailedTiming": true,
+            "serverReceivedEpochMs": 1798718826330.662,
+            "serverSentEpochMs": 1798718826330.662,
+            "serverMonotonicNs": 12291255018600
+          }
+        },
+        {
+          "offsetMs": -0.2967529296875,
+          "roundTripMs": 2.800048828125,
+          "before": 1798718826332.8,
+          "after": 1798718826335.6,
+          "server": {
+            "runId": "1b0aa87412824ceabba7817e4d65b450",
+            "detailedTiming": true,
+            "serverReceivedEpochMs": 1798718826333.9033,
+            "serverSentEpochMs": 1798718826333.9033,
+            "serverMonotonicNs": 12291258692200
+          }
+        }
+      ]
+    }
+  ],
+  "notes": [
+    {
+      "name": "visible",
+      "value": {
+        "account": "u001",
+        "group": "gpu-two-periods",
+        "requestId": "2e2967f6-57e8-4830-8087-b2e8e675aa3d",
+        "resultId": 1,
+        "clickToMatrixMs": 28595,
+        "clickToMapMs": 29662.699951171875
+      },
+      "timestamp": 1798718792924
+    },
+    {
+      "name": "gpu-two-idle",
+      "value": {
+        "checkedOut": 0,
+        "slots": {},
+        "activeRequests": 0,
+        "advisoryLocks": 0,
+        "temporary": [],
+        "classificationLocksStillHeld": [],
+        "jobWorkspace": []
+      },
+      "timestamp": 1798718793402
+    },
+    {
+      "name": "visible",
+      "value": {
+        "account": "u002",
+        "group": "gpu-one-period",
+        "requestId": "912436f5-cea8-412a-8555-da5ba4297c63",
+        "resultId": 2,
+        "clickToMatrixMs": 15430,
+        "clickToMapMs": 15481.300048828125
+      },
+      "timestamp": 1798718826015
+    },
+    {
+      "name": "gpu-one-idle",
+      "value": {
+        "checkedOut": 0,
+        "slots": {},
+        "activeRequests": 0,
+        "advisoryLocks": 0,
+        "temporary": [],
+        "classificationLocksStillHeld": [],
+        "jobWorkspace": []
+      },
+      "timestamp": 1798718826302
+    },
+    {
+      "name": "completed",
+      "value": true,
+      "timestamp": 1798718826336
+    }
+  ],
+  "versions": {
+    "backend": "8a7b423d7693879c881a6ad54b58618965d622b2",
+    "frontend": "d76fd07ac49610ad7c8738673bdc2e464ef4758c",
+    "build": "dist-d76fd07"
+  },
+  "cleanup": {
+    "checkedOut": 0,
+    "slots": {},
+    "activeRequests": 0,
+    "advisoryLocks": 0,
+    "temporary": [],
+    "classificationLocksStillHeld": [],
+    "jobWorkspace": []
+  },
+  "containers": {
+    "recordedContainerCount": 4,
+    "remaining": []
+  },
+  "byGroup": {
+    "gpu-two-periods": {
+      "requestSpreadMs": 0.0,
+      "activeRequestsPeak": 1,
+      "GPUJobCount": 2,
+      "gpuInferencePeak": 1,
+      "gpuWorkerBusyPeak": 1,
+      "gpuWaitingPeak": 2,
+      "gpuJobMaxQueueMs": 14324.17919921875,
+      "rasterSlotPeak": 1,
+      "maxRasterQueueMs": 0.7975,
+      "publicationSources": {
+        "first-job-transaction-after-artifact-promotion": 2
+      }
+    },
+    "gpu-one-period": {
+      "requestSpreadMs": 0.0,
+      "activeRequestsPeak": 1,
+      "GPUJobCount": 1,
+      "gpuInferencePeak": 1,
+      "gpuWorkerBusyPeak": 1,
+      "gpuWaitingPeak": 1,
+      "gpuJobMaxQueueMs": 391.27099609375,
+      "rasterSlotPeak": 1,
+      "maxRasterQueueMs": 0.0652,
+      "publicationSources": {
+        "first-job-transaction-after-artifact-promotion": 1
+      }
+    }
+  }
+}

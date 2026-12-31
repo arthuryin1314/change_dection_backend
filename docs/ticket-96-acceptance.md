@@ -1,5 +1,7 @@
 # #96 跨入口并发、自动化回归与配置切换
 
+前端仓库同号工单的记录见 [#96 分类对比矩阵与转移图耗时](ticket-96-transition-acceptance.md)。
+
 2026-12-16 按 [#88](https://github.com/arthuryin1314/change_dection_backend/issues/88) 的 T1～T8 和 [#96](https://github.com/arthuryin1314/change_dection_backend/issues/96) 第 3.2 节验收。所有账号均为隔离样本，PNVS 由 HTTP 传输替身响应。下文的 A、B 表示同一账号先后使用的两个号码，下标表示绑定版本。
 
 ## 复跑组合场景

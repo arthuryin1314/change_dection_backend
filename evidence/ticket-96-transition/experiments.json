@@ -1,0 +1,302 @@
+{
+  "sample": "Frozen A2 warped whole-image classifications and valid masks, 478822509 output pixels",
+  "purpose": "Isolated backend stage microbenchmarks. No request dispatch, database commits, queue wait or browser display. Candidate wall time includes instrumentation and is a single observation unless repeated.",
+  "baseline": {
+    "matrix_seconds": 34.104,
+    "map_seconds_after_matrix": 38.66,
+    "source": "frozen/warped-baseline.json"
+  },
+  "read_alignment_slice": {
+    "matrix_seconds": 10.4542494,
+    "map_seconds_after_matrix": 15.1931198,
+    "matrix_areas_bit_equal": true,
+    "geotiff_bytes_equal": true,
+    "different_output_pixels": 0,
+    "runtime": "repository .venv with rasterio 1.5.0 / GDAL 3.12.1; subsequent measurements use the project's Web environment"
+  },
+  "matrix_square_windows": [
+    {
+      "edge": 256,
+      "matrix_seconds": 7.295082,
+      "source_read_seconds": 3.528517,
+      "encoding_seconds": 0.653175,
+      "statistics_seconds": 0.952301
+    },
+    {
+      "edge": 512,
+      "matrix_seconds": 6.691195,
+      "source_read_seconds": 3.123646,
+      "encoding_seconds": 0.571814,
+      "statistics_seconds": 1.143501
+    },
+    {
+      "edge": 1024,
+      "matrix_seconds": 6.918313,
+      "source_read_seconds": 3.21078,
+      "encoding_seconds": 0.666327,
+      "statistics_seconds": 1.124996
+    },
+    {
+      "edge": 2048,
+      "matrix_seconds": 7.044771,
+      "source_read_seconds": 3.180539,
+      "encoding_seconds": 0.675946,
+      "statistics_seconds": 1.272078
+    },
+    {
+      "edge": 1024,
+      "matrix_seconds": 7.511201,
+      "source_read_seconds": 3.375179,
+      "encoding_seconds": 0.755126,
+      "statistics_seconds": 1.347993
+    }
+  ],
+  "matrix_comparison": "Every reported window matched the frozen per-cell and directed areas at rtol 1e-12, atol 1e-6 m²",
+  "map_candidates": [
+    {
+      "width": 256,
+      "height": 256,
+      "num_threads": 1,
+      "zlevel": "default",
+      "map_seconds": 14.520836,
+      "write_seconds": 4.780712,
+      "geotiff_bytes_equal": true
+    },
+    {
+      "width": 512,
+      "height": 256,
+      "num_threads": 1,
+      "zlevel": "default",
+      "map_seconds": 14.848966,
+      "write_seconds": 4.713024,
+      "geotiff_bytes_equal": true
+    },
+    {
+      "width": 1024,
+      "height": 256,
+      "num_threads": 1,
+      "zlevel": "default",
+      "map_seconds": 14.483787,
+      "write_seconds": 4.649251,
+      "geotiff_bytes_equal": true
+    },
+    {
+      "width": 2048,
+      "height": 256,
+      "num_threads": 1,
+      "zlevel": "default",
+      "map_seconds": 14.66203,
+      "write_seconds": 4.730878,
+      "geotiff_bytes_equal": true
+    },
+    {
+      "width": 512,
+      "height": 256,
+      "num_threads": 2,
+      "zlevel": "default",
+      "map_seconds": 11.963009,
+      "write_seconds": 0.358167,
+      "geotiff_bytes_equal": true
+    },
+    {
+      "width": 512,
+      "height": 256,
+      "num_threads": 4,
+      "zlevel": "default",
+      "map_seconds": 10.876942,
+      "write_seconds": 0.278199,
+      "geotiff_bytes_equal": true
+    },
+    {
+      "width": 512,
+      "height": 256,
+      "num_threads": 1,
+      "zlevel": 1,
+      "map_seconds": 12.050682,
+      "write_seconds": 1.336021,
+      "geotiff_bytes_equal": false,
+      "geotiff_bytes": 42328066,
+      "different_output_pixels": 0
+    },
+    {
+      "width": 512,
+      "height": 256,
+      "num_threads": 4,
+      "zlevel": 1,
+      "map_seconds": 11.277473,
+      "write_seconds": 0.306949,
+      "geotiff_bytes_equal": false,
+      "geotiff_bytes": 42328066,
+      "different_output_pixels": 0
+    }
+  ],
+  "map_comparison": "Default compression produced the same 27316381-byte GeoTIFF for all measured widths and thread counts. Candidate write time includes calls and dataset close, and threaded work may overlap the intervening code, read and verification operations.",
+  "temporary_stream_candidates": [
+    {
+      "storage": "uncompressed mapped codes, temporary file",
+      "edge": 512,
+      "bytes": 478822509,
+      "matrix_seconds": 8.217362,
+      "encode_spool_write_seconds": 1.469825,
+      "map_seconds": 7.792511,
+      "different_output_pixels": 0,
+      "geotiff_bytes_equal": false
+    },
+    {
+      "storage": "zlib level 1 per mapped window, temporary file",
+      "edge": 512,
+      "bytes": 43508580,
+      "matrix_seconds": 9.327024,
+      "encode_spool_write_seconds": 2.555914,
+      "map_seconds": 8.058552,
+      "different_output_pixels": 0,
+      "geotiff_bytes_equal": false
+    }
+  ],
+  "temporary_stream_comparison": "Stream map tests wrote 512 by 512 windows to a single-threaded GeoTIFF. The tile write ordering changed the byte hash while preserving every pixel. Source reads for the map were eliminated, but precomputing and writing the stream delayed the matrix. Keeping uncompressed streams for ten waiting maps could temporarily use about 4.46 GiB.",
+  "selected_initial_configuration": {
+    "matrix_window_edge": 512,
+    "map_window_width": 1024,
+    "map_window_height": 256,
+    "map_tiff_tile_edge": 256,
+    "map_num_threads": 2,
+    "map_zlevel": "default",
+    "classification_raster_slots": 4,
+    "temporary_stream": false
+  },
+  "gather_microbenchmark": {
+    "purpose": "One NumPy source array, 100 repetitions per method, equal outputs, valid row and column index arrays with 5/4 stride. Pure array timing only.",
+    "np_ix": "source[np.ix_(rows, cols)]",
+    "rows_then_cols": "source[rows][:, cols]",
+    "axes": "rows and cols are the source-window-relative indices",
+    "contiguity": {
+      "np_ix": "C",
+      "rows_then_cols": "F"
+    },
+    "milliseconds_per_call": [
+      {
+        "height": 256,
+        "width": 256,
+        "np_ix": 0.144,
+        "rows_then_cols": 0.029
+      },
+      {
+        "height": 512,
+        "width": 512,
+        "np_ix": 0.563,
+        "rows_then_cols": 0.316
+      },
+      {
+        "height": 256,
+        "width": 1024,
+        "np_ix": 0.563,
+        "rows_then_cols": 0.176
+      }
+    ],
+    "limitation": "Array-only timing excludes layout effects. Later whole-image timings include both classes and masks, independent matrix and map calls, exact matrix and TIFF comparison, no queue or browser.",
+    "later_whole_image_backend_s": [
+      {
+        "matrix": 6.312829700000293,
+        "map": 10.830189399999654
+      },
+      {
+        "matrix": 5.933692500000689,
+        "map": 10.576594000000114
+      }
+    ]
+  },
+  "capacity_matrix": {
+    "window_size": 512,
+    "cores": 16,
+    "time_utc": "2026-12-31T11:41:15.279377+00:00",
+    "files": {
+      "transition_matrix": "da5ba5579ef69f2a75ebe1ce567fb0d26caa21fc041ae2aca8696521fc339356",
+      "transition_raster": "61f9e7dea2ef7fc381541c2f7eb93d0f8f82ad187e0ce7527010868012ea608f"
+    },
+    "waves": [
+      {
+        "parallel": 1,
+        "elapsed_s": 6.52140430000145,
+        "process_cpu_s": 6.421875,
+        "per_task_s": [
+          6.520728200001031
+        ],
+        "matrices_per_s": 0.15334120597304138
+      },
+      {
+        "parallel": 2,
+        "elapsed_s": 7.499767799999972,
+        "process_cpu_s": 14.296875,
+        "per_task_s": [
+          7.472393599999123,
+          7.499029900000096
+        ],
+        "matrices_per_s": 0.26667492292228134
+      },
+      {
+        "parallel": 4,
+        "elapsed_s": 9.04927029999999,
+        "process_cpu_s": 31.6875,
+        "per_task_s": [
+          9.04793360000076,
+          9.00265219999892,
+          9.031648799998948,
+          9.01421449999907
+        ],
+        "matrices_per_s": 0.44202459064572364
+      }
+    ]
+  },
+  "capacity_map": {
+    "timestamp": "2026-12-31T11:44:04.033757+00:00",
+    "logical_cpus": 16,
+    "map_window": [
+      1024,
+      256
+    ],
+    "threads_comparison": [
+      {
+        "gdal_threads": 1,
+        "elapsed_s": 20.234120099999927,
+        "process_cpu_s": 70.421875,
+        "per_task_s": [
+          20.214608400001453,
+          20.205073699999048,
+          20.205452399999558,
+          20.206974900000205
+        ],
+        "peak_working_set": 1932263424,
+        "peak_private": 2459119616,
+        "samples": 367,
+        "sha256_matches": 4
+      },
+      {
+        "gdal_threads": 2,
+        "elapsed_s": 20.419824000000517,
+        "process_cpu_s": 79.5,
+        "per_task_s": [
+          20.356856100001096,
+          20.413293699999485,
+          20.352625100000296,
+          20.353263299999526
+        ],
+        "peak_working_set": 1682436096,
+        "peak_private": 2212384768,
+        "samples": 384,
+        "sha256_matches": 4
+      }
+    ],
+    "files": {
+      "transition_matrix": "360885044488c47ead92332de244fc0d661705ccbb9a76774598d2c929bbb3c6",
+      "transition_raster": "a0cf71c0c6d8ee84e806d931ee951f266a40bbf26e5150f20d6ec28c969cf226",
+      "artifacts": "ae5968b4131099bc1d42f3da865dd27f149f8f82a82d4be953190e642547711a"
+    }
+  },
+  "capacity_note": "Independent temporary input copies, one process. Compare one-wave load, not full service. Four parallel writers, 1024 x 256 read windows. Peak bytes from process memory counters at 50 ms intervals. Background regressions were running.",
+  "two_period_inspection_s": {
+    "old_sequential": 3.7414249000012205,
+    "new_sequential": 3.0203242000006867,
+    "new_parallel": 1.8789820000001782,
+    "new_parallel_repeat": 1.8695095000002766
+  }
+}

@@ -1,0 +1,513 @@
+{
+  "mode": "edges",
+  "rows": [
+    {
+      "account": "u002",
+      "group": "zero-change",
+      "requestId": "58dd911a-159b-405f-a874-c01ee470bf3b",
+      "resultId": 2,
+      "created": true,
+      "receivedEpochMs": 1798718479522.5203,
+      "readyEpochMs": 1798718479522.5203,
+      "submitEpochMs": 1798718479520,
+      "gpu": [],
+      "disposition": [
+        "REUSED",
+        "REUSED"
+      ],
+      "slots": [
+        {
+          "resource": "raster",
+          "taskId": null,
+          "sequence": 4,
+          "waiting": 1798718479541.0496,
+          "waitingMonotonicNs": 11944465930100,
+          "acquired": 1798718479541.0496,
+          "acquiredMonotonicNs": 11944465950700,
+          "released": 1798718479551.0984,
+          "releasedMonotonicNs": 11944476498700,
+          "queueMs": 0.0206,
+          "stages": [
+            "source-inspection"
+          ]
+        },
+        {
+          "resource": "raster",
+          "taskId": null,
+          "sequence": 3,
+          "waiting": 1798718479541.0496,
+          "waitingMonotonicNs": 11944465839000,
+          "acquired": 1798718479541.0496,
+          "acquiredMonotonicNs": 11944465885900,
+          "released": 1798718479551.0984,
+          "releasedMonotonicNs": 11944476834800,
+          "queueMs": 0.0469,
+          "stages": [
+            "source-inspection"
+          ]
+        },
+        {
+          "resource": "raster",
+          "taskId": "58dd911a-159b-405f-a874-c01ee470bf3b",
+          "sequence": 5,
+          "waiting": 1798718479640.9617,
+          "waitingMonotonicNs": 11944565484700,
+          "acquired": 1798718479640.9617,
+          "acquiredMonotonicNs": 11944565568600,
+          "released": 1798718479660.6133,
+          "releasedMonotonicNs": 11944585406400,
+          "queueMs": 0.0839,
+          "stages": [
+            "matrix"
+          ]
+        },
+        {
+          "resource": "raster",
+          "taskId": "58dd911a-159b-405f-a874-c01ee470bf3b",
+          "sequence": 6,
+          "waiting": 1798718479681.1448,
+          "waitingMonotonicNs": 11944606418100,
+          "acquired": 1798718479682.143,
+          "acquiredMonotonicNs": 11944606485100,
+          "released": 1798718479752.0728,
+          "releasedMonotonicNs": 11944676650300,
+          "queueMs": 0.067,
+          "stages": [
+            "map"
+          ]
+        }
+      ],
+      "stages": [
+        {
+          "stage": "source-inspection",
+          "operation": "1ac163f60d0345a3907d01a442121492",
+          "start": 1798718479541.0496,
+          "end": 1798718479551.0984,
+          "startMonotonicNs": 11944466197700,
+          "endMonotonicNs": 11944476116600,
+          "ms": 10.063
+        },
+        {
+          "stage": "source-inspection",
+          "operation": "b6de25447d534e979c13eeafb370a6b3",
+          "start": 1798718479541.0496,
+          "end": 1798718479551.0984,
+          "startMonotonicNs": 11944466051400,
+          "endMonotonicNs": 11944476655400,
+          "ms": 10.6666
+        },
+        {
+          "stage": "matrix",
+          "operation": "_compute_frozen_matrix",
+          "start": 1798718479643.961,
+          "end": 1798718479660.6133,
+          "startMonotonicNs": 11944568721800,
+          "endMonotonicNs": 11944585090700,
+          "ms": 16.3758
+        },
+        {
+          "stage": "map",
+          "operation": "_prepare",
+          "start": 1798718479682.143,
+          "end": 1798718479751.5454,
+          "startMonotonicNs": 11944606582500,
+          "endMonotonicNs": 11944676312100,
+          "ms": 69.734
+        }
+      ],
+      "inspections": [
+        {
+          "event": "source_identity_check_finished",
+          "fromReceiveMs": 7.51025390625,
+          "ms": 2.8855,
+          "classificationFolder": null
+        },
+        {
+          "event": "inspect_model_assets_finished",
+          "fromReceiveMs": 18.529296875,
+          "ms": 5.3327,
+          "classificationFolder": null
+        },
+        {
+          "event": "inspect_classification_finished",
+          "fromReceiveMs": 28.578125,
+          "ms": 10.063,
+          "classificationFolder": "1ac163f60d0345a3907d01a442121492"
+        },
+        {
+          "event": "inspect_classification_finished",
+          "fromReceiveMs": 28.578125,
+          "ms": 10.6666,
+          "classificationFolder": "b6de25447d534e979c13eeafb370a6b3"
+        },
+        {
+          "event": "classification_reuse_preparation_finished",
+          "fromReceiveMs": 30.08203125,
+          "ms": 21.7982,
+          "classificationFolder": null
+        },
+        {
+          "event": "source_identity_recheck_started",
+          "fromReceiveMs": 40.59716796875,
+          "ms": 0.0,
+          "classificationFolder": null
+        }
+      ],
+      "publishedFiles": {},
+      "gpuAndPreparationMs": 0.0,
+      "matrixServiceCommitMs": 149.60546875,
+      "mapServiceCommitMs": 246.5517578125,
+      "matrixRenderedMs": 2157.1796875,
+      "mapRenderedMs": 2209.879638671875,
+      "clickToMatrixMs": 2159.900146484375,
+      "clickToMapMs": 2212.60009765625,
+      "readyToUnitSwitchMs": 2743.6796875,
+      "matrixDisplayLagMs": 2007.57421875,
+      "mapDisplayLagMs": 1963.327880859375,
+      "matrixCommitEpochMs": 1798718479672.1257,
+      "mapCommitEpochMs": 1798718479769.072,
+      "matrixWithinLimit": true,
+      "mapWithinLimit": true
+    }
+  ],
+  "probes": {},
+  "taggedProbes": [],
+  "timingVerdict": {
+    "allMatrixLimitsMet": true,
+    "allMapLimitsMet": true,
+    "numberOfMeasuredComparisons": 1
+  },
+  "overlap": {
+    "requestSpreadMs": 0,
+    "activeRequestsPeak": 0,
+    "activeStagesPeak": 0,
+    "slotPeak": 0,
+    "queuedPeak": 0,
+    "stageAndSlotOverlapClock": "serverMonotonicNs, using emitted start and end events",
+    "webSampledPeakWorkingSetBytes": null,
+    "webProcessPeakWorkingSetBytes": null
+  },
+  "clock": [],
+  "notes": [
+    {
+      "name": "no-overlap",
+      "value": {
+        "retryable": false,
+        "periods": {
+          "before": {
+            "status": "SUCCEEDED",
+            "result_id": "7d4eff2184104f40a1070c2636d6bd49",
+            "identity_sha256": "ad840e57668db535455e53266956c4c6e316c07e040488f94d7da28ab984d803",
+            "source": "REUSED",
+            "task_status": "SUCCEEDED",
+            "artifact_check": {
+              "status": "AVAILABLE",
+              "missing": []
+            },
+            "result_source": {
+              "image": {
+                "id": 1,
+                "name": "A1-u001-before",
+                "capture_date": "2024-03-01",
+                "satellite": "A1 synthetic",
+                "resolution": "1.0000",
+                "resolution_x": "1.0000",
+                "resolution_y": "1.0000"
+              },
+              "model": {
+                "id": 1,
+                "name": "DeepLabV3+ Xception",
+                "version": "1.0.0",
+                "version_id": 1
+              }
+            },
+            "area_status": "SUCCEEDED",
+            "class_area_m2": [
+              72839.33915297344,
+              330570.31407547963,
+              143309.32511738315,
+              30743.135099148632,
+              5547.579449965297,
+              6663.290646953774
+            ],
+            "classes": [
+              {
+                "id": 0,
+                "name": "其他／背景"
+              },
+              {
+                "id": 1,
+                "name": "水系"
+              },
+              {
+                "id": 2,
+                "name": "林地"
+              },
+              {
+                "id": 3,
+                "name": "道路"
+              },
+              {
+                "id": 4,
+                "name": "种植土地"
+              },
+              {
+                "id": 5,
+                "name": "房屋建筑"
+              }
+            ]
+          },
+          "after": {
+            "status": "SUCCEEDED",
+            "result_id": "0dc5521a37704e5eb644ac19963d96db",
+            "identity_sha256": "239a84b64efee421b54a8902c6b6f37d100221824306fdefdac33363bcdb564a",
+            "source": "REUSED",
+            "task_status": "SUCCEEDED",
+            "artifact_check": {
+              "status": "AVAILABLE",
+              "missing": []
+            },
+            "result_source": {
+              "image": {
+                "id": 2,
+                "name": "A1-u001-after",
+                "capture_date": "2025-03-01",
+                "satellite": "A1 synthetic",
+                "resolution": "1.0000",
+                "resolution_x": "1.0000",
+                "resolution_y": "1.0000"
+              },
+              "model": {
+                "id": 1,
+                "name": "DeepLabV3+ Xception",
+                "version": "1.0.0",
+                "version_id": 1
+              }
+            },
+            "area_status": "SUCCEEDED",
+            "class_area_m2": [
+              37181.090049347906,
+              288701.13366747205,
+              223784.41868546806,
+              27336.725715614455,
+              7468.0135315030675,
+              5195.617757537259
+            ],
+            "classes": [
+              {
+                "id": 0,
+                "name": "其他／背景"
+              },
+              {
+                "id": 1,
+                "name": "水系"
+              },
+              {
+                "id": 2,
+                "name": "林地"
+              },
+              {
+                "id": 3,
+                "name": "道路"
+              },
+              {
+                "id": 4,
+                "name": "种植土地"
+              },
+              {
+                "id": 5,
+                "name": "房屋建筑"
+              }
+            ]
+          }
+        },
+        "request_id": "ad7b89ca-a84b-4309-8e79-2baf7d90a42e",
+        "result_id": 1,
+        "status": "FAILED",
+        "phase": "FAILED",
+        "error_code": "NO_COMMON_VALID_AREA",
+        "inputs": {
+          "before_image_id": 1,
+          "after_image_id": 2,
+          "model_id": 1,
+          "before_image_content_version": "a8478e546ab84e25b207c85806747562",
+          "after_image_content_version": "3a11e5c143ad475a87065ec60618f9d1",
+          "selected_model_version_id": 1,
+          "selected_model_version": "1.0.0"
+        },
+        "task_id": 9,
+        "latest_request_id": "ad7b89ca-a84b-4309-8e79-2baf7d90a42e",
+        "model": {
+          "id": 1,
+          "name": "DeepLabV3+ Xception",
+          "version": "1.0.0",
+          "version_id": 1,
+          "status": "CURRENT"
+        },
+        "current_model": {
+          "id": 1,
+          "name": "DeepLabV3+ Xception",
+          "version": "1.0.0",
+          "version_id": 1,
+          "status": "CURRENT"
+        },
+        "retry_unavailable_reason": "原任务已无法继续，请核对影像和模型后新建任务。",
+        "disposition": "ACCEPTED",
+        "canonical_request_id": "ad7b89ca-a84b-4309-8e79-2baf7d90a42e",
+        "can_cancel": false,
+        "http": 422,
+        "envelope": 422,
+        "message": "两张影像覆盖的地区没有重叠。请选择覆盖同一地区的两张影像。"
+      },
+      "timestamp": 1798718477964
+    },
+    {
+      "name": "no-overlap-idle",
+      "value": {
+        "checkedOut": 0,
+        "slots": {},
+        "activeRequests": 0,
+        "advisoryLocks": 0,
+        "temporary": [],
+        "classificationLocksStillHeld": [],
+        "jobWorkspace": []
+      },
+      "timestamp": 1798718478158
+    },
+    {
+      "name": "visible",
+      "value": {
+        "account": "u002",
+        "group": "zero-change",
+        "requestId": "58dd911a-159b-405f-a874-c01ee470bf3b",
+        "resultId": 2,
+        "clickToMatrixMs": 2159.900146484375,
+        "clickToMapMs": 2212.60009765625
+      },
+      "timestamp": 1798718482295
+    },
+    {
+      "name": "mapping-failure-idle",
+      "value": {
+        "checkedOut": 0,
+        "slots": {},
+        "activeRequests": 0,
+        "advisoryLocks": 0,
+        "temporary": [],
+        "classificationLocksStillHeld": [],
+        "jobWorkspace": []
+      },
+      "timestamp": 1798718486741
+    },
+    {
+      "name": "repaired-map-idle",
+      "value": {
+        "checkedOut": 0,
+        "slots": {},
+        "activeRequests": 0,
+        "advisoryLocks": 0,
+        "temporary": [],
+        "classificationLocksStillHeld": [],
+        "jobWorkspace": []
+      },
+      "timestamp": 1798718488573
+    },
+    {
+      "name": "repair-completed",
+      "value": {
+        "requestId": "8fad429d-15e0-4156-8912-4966dd20a63f",
+        "resultId": 3,
+        "originalAttempt": "8fad429d-15e0-4156-8912-4966dd20a63f",
+        "mappingAttempt": "6992f8d7-f454-454f-8a7c-d20aeb7f29b2"
+      },
+      "timestamp": 1798718488574
+    },
+    {
+      "name": "old-single-period-maps-readable",
+      "value": [
+        {
+          "period": "before",
+          "resultId": "f165dede8d1a421ab72328348e5a91c8",
+          "status": 200,
+          "wallMs": 522.300048828125,
+          "renderMs": 199.611083984375
+        },
+        {
+          "period": "after",
+          "resultId": "09e72cd06f96440c804d10614309d44a",
+          "status": 200,
+          "wallMs": 542.199951171875,
+          "renderMs": 185.345947265625
+        }
+      ],
+      "timestamp": 1798718493262
+    },
+    {
+      "name": "mapping-stopped-idle",
+      "value": {
+        "checkedOut": 0,
+        "slots": {},
+        "activeRequests": 0,
+        "advisoryLocks": 0,
+        "temporary": [],
+        "classificationLocksStillHeld": [],
+        "jobWorkspace": []
+      },
+      "timestamp": 1798718494231
+    },
+    {
+      "name": "next-mapping-idle",
+      "value": {
+        "checkedOut": 0,
+        "slots": {},
+        "activeRequests": 0,
+        "advisoryLocks": 0,
+        "temporary": [],
+        "classificationLocksStillHeld": [],
+        "jobWorkspace": []
+      },
+      "timestamp": 1798718496821
+    },
+    {
+      "name": "old-map-readable",
+      "value": {
+        "transition.tif": "38028354c75628cac523d7407825d0b9bc54c67c2eef08de1898ae30bb531bfc",
+        "visualization.png": "0e26583befa8bbc5e6626e1576860114f05317e0d5264a6d28891b183d6d0c77",
+        "legend.json": "57a43584c27b30b02bea029ceb03f0e881a8e3fd208bd78e936ecfd526d17b13"
+      },
+      "timestamp": 1798718497516
+    },
+    {
+      "name": "old-map-repair-idle",
+      "value": {
+        "checkedOut": 0,
+        "slots": {},
+        "activeRequests": 0,
+        "advisoryLocks": 0,
+        "temporary": [],
+        "classificationLocksStillHeld": [],
+        "jobWorkspace": []
+      },
+      "timestamp": 1798718497631
+    },
+    {
+      "name": "completed",
+      "value": true,
+      "timestamp": 1798718497632
+    }
+  ],
+  "versions": {
+    "backend": "8a7b423d7693879c881a6ad54b58618965d622b2",
+    "frontend": "d76fd07ac49610ad7c8738673bdc2e464ef4758c",
+    "build": "dist-d76fd07"
+  },
+  "cleanup": {
+    "checkedOut": 0,
+    "slots": {},
+    "activeRequests": 0,
+    "advisoryLocks": 0,
+    "temporary": [],
+    "classificationLocksStillHeld": [],
+    "jobWorkspace": []
+  }
+}

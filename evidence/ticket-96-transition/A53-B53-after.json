@@ -1,0 +1,389 @@
+{
+  "inputs": {
+    "before_classes_path": {
+      "sha256": "cae84f7c5d8bfc41b58485f9049706f1bf86abfac94a2c79f0030a19f84b5b38",
+      "bytes": 7070
+    },
+    "before_valid_mask_path": {
+      "sha256": "c69b95b42d4931a8d1106387b205f68d59276d3e01d4e15aea04f5177727ebf1",
+      "bytes": 806
+    },
+    "after_classes_path": {
+      "sha256": "38f38939c6c30c9c0ff20c5e56ee94dbd50fdcefede0986affa13b04aaf7ba92",
+      "bytes": 10478
+    },
+    "after_valid_mask_path": {
+      "sha256": "45eb2d6028f85bb6511d948dcec27bfda82455c31063411cabedfec2bf839803",
+      "bytes": 1768
+    }
+  },
+  "stages": {
+    "matrix": {
+      "total": {
+        "calls": 1,
+        "seconds": 0.030444999998508138
+      },
+      "lock_acquire": {
+        "calls": 1,
+        "seconds": 0.0012569999998959247
+      },
+      "source_open": {
+        "calls": 4,
+        "seconds": 0.0046261999996204395
+      },
+      "source_read": {
+        "calls": 4,
+        "seconds": 0.002520300000469433
+      },
+      "analysis_grid": {
+        "calls": 1,
+        "seconds": 0.003531700000166893
+      },
+      "alignment": {
+        "calls": 1,
+        "seconds": 0.0006558999994012993
+      },
+      "transition_encoding": {
+        "calls": 1,
+        "seconds": 0.0003066000008402625
+      },
+      "matrix_accumulation": {
+        "calls": 1,
+        "seconds": 0.0005938000012974953
+      }
+    },
+    "transition_artifacts": {
+      "total": {
+        "calls": 1,
+        "seconds": 0.06769059999896854
+      },
+      "lock_acquire": {
+        "calls": 1,
+        "seconds": 0.001116100000217557
+      },
+      "source_open": {
+        "calls": 4,
+        "seconds": 0.004600700001901714
+      },
+      "source_read": {
+        "calls": 8,
+        "seconds": 0.0022856999985378934
+      },
+      "alignment": {
+        "calls": 2,
+        "seconds": 0.000638100002106512
+      },
+      "transition_encoding": {
+        "calls": 4,
+        "seconds": 0.0009312999991379911
+      },
+      "raster_write": {
+        "calls": 3,
+        "seconds": 0.006474699999671429
+      },
+      "visualization_png": {
+        "calls": 1,
+        "seconds": 0.003366200000527897
+      }
+    }
+  },
+  "gdal_cache_bytes": 134217728,
+  "matrix_started_epoch_ns": 1798718106820304700,
+  "matrix_finished_epoch_ns": 1798718106850726300,
+  "matrix": {
+    "matrix_m2": [
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        56.985429082917705,
+        21092.588915799643,
+        257.9335213080697,
+        198.94917423730564,
+        8497.81820269551,
+        2505.3581300531373
+      ],
+      [
+        357.90835449280854,
+        308.9207728220542,
+        14490.269498267953,
+        0.0,
+        1480.620128634754,
+        4362.8822835540905
+      ],
+      [
+        0.0,
+        230.94074112723985,
+        0.0,
+        512.8686756151528,
+        893.7708108230853,
+        967.752291929032
+      ],
+      [
+        226.94152946290654,
+        1758.5480232835976,
+        2693.306224318679,
+        304.9217687803542,
+        52085.63272706334,
+        14000.409417784898
+      ],
+      [
+        251.93555106405853,
+        3378.13386656471,
+        53.986114001578684,
+        1598.5899733058393,
+        7986.948964221917,
+        113843.82532366253
+      ]
+    ],
+    "common_valid_area_m2": 254398.74641395715,
+    "transition_pixel_counts": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      57,
+      0,
+      258,
+      199,
+      8500,
+      2506,
+      358,
+      309,
+      0,
+      0,
+      1481,
+      4364,
+      0,
+      231,
+      0,
+      0,
+      894,
+      968,
+      227,
+      1759,
+      2694,
+      305,
+      0,
+      14004,
+      252,
+      3379,
+      54,
+      1599,
+      7989,
+      0
+    ],
+    "transition_area_m2": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      56.985429082917705,
+      0.0,
+      257.9335213080697,
+      198.94917423730564,
+      8497.81820269551,
+      2505.3581300531373,
+      357.90835449280854,
+      308.9207728220542,
+      0.0,
+      0.0,
+      1480.620128634754,
+      4362.8822835540905,
+      0.0,
+      230.94074112723985,
+      0.0,
+      0.0,
+      893.7708108230853,
+      967.752291929032,
+      226.94152946290654,
+      1758.5480232835976,
+      2693.306224318679,
+      304.9217687803542,
+      0.0,
+      14000.409417784898,
+      251.93555106405853,
+      3378.13386656471,
+      53.986114001578684,
+      1598.5899733058393,
+      7986.948964221917,
+      0.0
+    ],
+    "unchanged_pixel_count": 202077,
+    "unchanged_area_m2": 202025.18514040863,
+    "nodata_pixel_count": 512,
+    "nodata_area_m2": 511.86934548077505,
+    "nodata_value": 255,
+    "classification_scheme_version": "land-cover-6/v1",
+    "grid": {
+      "width": 498,
+      "height": 512,
+      "crs": "EPSG:4528",
+      "transform": [
+        1.0,
+        0.0,
+        40601746.5,
+        0.0,
+        -1.0,
+        3554276.5
+      ]
+    },
+    "bounds": [
+      40601746.5,
+      3553764.5,
+      40602244.5,
+      3554276.5
+    ],
+    "before_window": null,
+    "after_window": null,
+    "analysis": {
+      "alignment_mode": "WARPED",
+      "reference_period": "before",
+      "resolution": [
+        1.0,
+        1.0
+      ],
+      "resampling": "nearest",
+      "coordinate_transform_tolerance": 0.0,
+      "alignment_tolerance_pixels": 1e-06,
+      "pixel_size_rtol": 1e-09,
+      "edge_rule": "target_pixel_center_full_cell"
+    }
+  },
+  "metadata": {
+    "artifact_version": "change-artifacts-v1",
+    "transition_geotiff": {
+      "filename": "transition.tif",
+      "media_type": "image/tiff",
+      "width": 498,
+      "height": 512,
+      "nodata_value": 255
+    },
+    "visualization_png": {
+      "filename": "visualization.png",
+      "media_type": "image/png",
+      "width": 498,
+      "height": 512,
+      "max_edge": 1600
+    },
+    "legend": {
+      "filename": "legend.json",
+      "media_type": "application/json"
+    }
+  },
+  "artifacts_finished_epoch_ns": 1798718106925365300,
+  "artifacts": {
+    "legend.json": {
+      "sha256": "34f26875099737d0110fadd96849ad26a8db13a68cf46d7f5506b51612e55146",
+      "bytes": 6705
+    },
+    "transition.tif": {
+      "sha256": "40409719616e9b8eac2ee24552dadb1a1d0cf886143d00573c49ca85af5d3925",
+      "bytes": 11944
+    },
+    "visualization.png": {
+      "sha256": "a457e21361e27950e83232d3fb156cdd922fe0c0edc785d0006a9c0d98790792",
+      "bytes": 17273
+    }
+  },
+  "comparison": {
+    "reference": "92263c2525d14f72c07b3add3dd808c728729d53ffa45f47b537c210bd722a77",
+    "actual": "92263c2525d14f72c07b3add3dd808c728729d53ffa45f47b537c210bd722a77",
+    "different_pixels": 0
+  },
+  "identical_files": {
+    "legend.json": true,
+    "transition.tif": true,
+    "visualization.png": true
+  },
+  "counts": [
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      57,
+      21098,
+      258,
+      199,
+      8500,
+      2506
+    ],
+    [
+      358,
+      309,
+      14494,
+      0,
+      1481,
+      4364
+    ],
+    [
+      0,
+      231,
+      0,
+      513,
+      894,
+      968
+    ],
+    [
+      227,
+      1759,
+      2694,
+      305,
+      52099,
+      14004
+    ],
+    [
+      252,
+      3379,
+      54,
+      1599,
+      7989,
+      113873
+    ]
+  ],
+  "common_mask_sha256": "e77f634571b4a9c4ddb641ad6e58b3a839b0739341a5d0dac268c8f90509c6d5",
+  "common_mask_differences": 0,
+  "valid_pair_differences": 0,
+  "max_area_abs_delta_m2": {
+    "matrix_m2": 0.0,
+    "common_valid_area_m2": 0.0,
+    "transition_area_m2": 1.3278622645884752e-10,
+    "unchanged_area_m2": 0.0,
+    "nodata_area_m2": 1.1368683772161603e-13,
+    "area_rows": 0.0,
+    "area_columns": 0.0
+  },
+  "area_rows": [
+    0.0,
+    32609.633373176584,
+    21000.60103777166,
+    2605.33251949451,
+    71069.75969069378,
+    127113.41979282064
+  ],
+  "area_columns": [
+    893.7708641026913,
+    26769.132319597244,
+    17495.49535789628,
+    2615.329591938652,
+    70944.7908334386,
+    135680.22744698368
+  ],
+  "finished": "2026-12-31T11:55:06.970397+00:00",
+  "gdal_difference_positions_identical": true,
+  "gdal_difference_count": 961
+}

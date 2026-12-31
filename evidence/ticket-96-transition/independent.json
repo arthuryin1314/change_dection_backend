@@ -1,0 +1,25 @@
+{
+  "before": "28236b16",
+  "seed": 96,
+  "windows": [
+    1,
+    4,
+    9,
+    256
+  ],
+  "reference_window": 7,
+  "shape": [
+    17,
+    31
+  ],
+  "cases": {
+    "direct": 10,
+    "half_shift": 10,
+    "irregular": 10,
+    "rotated": 10,
+    "cross_crs": 10,
+    "reversed: NO_COMMON_VALID_AREA": 10
+  },
+  "max_area_delta_m2": 0,
+  "transition_pixel_differences": 0
+}
