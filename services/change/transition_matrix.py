@@ -27,7 +27,6 @@ from services.change.transition_raster import (
     TRANSITION_COUNT,
     TransitionMatrixError as TransitionMatrixError,
     TransitionRaster,
-    encode_transition,
     open_classification_sources,
     require_raster_contract,
     same_crs,
@@ -450,7 +449,7 @@ def compute_transition_matrix_m2(
                 for col_off in range(0, grid.width, window_size):
                     width = min(window_size, grid.width - col_off)
                     target_window = Window(col_off, row_off, width, height)
-                    codes = encode_transition(*raster.read(target_window))
+                    codes = raster.read_codes(target_window)
                     _accumulate_window(
                         counts, nodata_counts, codes,
                         axis=axis, row_off=row_off, col_off=col_off, positions=positions,

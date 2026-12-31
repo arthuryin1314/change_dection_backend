@@ -85,31 +85,64 @@ def test_cancelling_running_work_keeps_its_slot_until_the_thread_exits():
     asyncio.run(exercise())
 
 
-def test_raster_work_waits_for_its_own_capacity_and_preserves_cpu_status():
+def test_raster_and_other_cpu_work_share_capacity_and_preserve_cpu_status():
     async def exercise():
-        task_id = uuid4()
-        entered = asyncio.Event()
+        raster_id, cpu_id = uuid4(), uuid4()
+        entered = []
 
-        async def raster_job():
-            async with heavy_tasks.slot("raster", 7, task_id):
-                entered.set()
+        async def job(resource, task_id):
+            async with heavy_tasks.slot(resource, 7, task_id):
+                entered.append(resource)
 
-        async with asyncio.timeout(2):
+        async with asyncio.timeout(2), asyncio.TaskGroup() as tasks:
             async with AsyncExitStack() as holders:
                 for user_id in range(8, 12):
                     await holders.enter_async_context(heavy_tasks.slot("raster", user_id))
-                pending = asyncio.create_task(raster_job())
+                tasks.create_task(job("raster", raster_id))
+                pending_cpu = tasks.create_task(job("cpu", cpu_id))
                 await asyncio.sleep(0)
-                status = heavy_tasks.status(7, task_id)
-                assert status is not None
-                assert (status.state, status.reason) == ("waiting", "cpu")
-                async with heavy_tasks.slot("cpu", 7):
-                    assert not entered.is_set()
+                assert entered == []
+                for task_id in (raster_id, cpu_id):
+                    status = heavy_tasks.status(7, task_id)
+                    assert status is not None
+                    assert (status.state, status.reason) == ("waiting", "cpu")
                     assert heavy_tasks.status(8, task_id) is None
 
-            await pending
-            assert entered.is_set()
-            assert heavy_tasks.status(7, task_id) is None
+                pending_cpu.cancel()
+                with pytest.raises(asyncio.CancelledError):
+                    await pending_cpu
+                assert heavy_tasks.status(7, cpu_id) is None
+                tasks.create_task(job("cpu", cpu_id))
+
+        assert entered == ["raster", "cpu"]
+        assert heavy_tasks.status(7, raster_id) is None
+        assert heavy_tasks.status(7, cpu_id) is None
+
+    asyncio.run(exercise())
+
+
+def test_waiting_for_cpu_sublimit_leaves_capacity_available_for_rasters():
+    async def exercise():
+        cpu_id = uuid4()
+        entered = asyncio.Event()
+
+        async def other_cpu_job():
+            async with heavy_tasks.slot("cpu", 7, cpu_id):
+                entered.set()
+
+        async with asyncio.timeout(2), asyncio.TaskGroup() as tasks:
+            async with heavy_tasks.slot("cpu", 7), AsyncExitStack() as holders:
+                tasks.create_task(other_cpu_job())
+                await asyncio.sleep(0)
+                for user_id in range(8, 11):
+                    await holders.enter_async_context(heavy_tasks.slot("raster", user_id))
+                assert not entered.is_set()
+                status = heavy_tasks.status(7, cpu_id)
+                assert status is not None
+                assert status.state == "waiting"
+
+        assert entered.is_set()
+        assert heavy_tasks.status(7, cpu_id) is None
 
     asyncio.run(exercise())
 

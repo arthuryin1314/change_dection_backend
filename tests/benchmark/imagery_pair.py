@@ -104,7 +104,7 @@ def observe(module, paths, stages):
             (transition_raster.AlignedClassification, '_read_separable', 'alignment'),
             (transition_raster, '_read_general', 'alignment'),
             (module, '_accumulate_window', 'matrix_accumulation'),
-            (module, 'encode_transition', 'transition_encoding'),
+            (transition_raster, '_encode_transition', 'transition_encoding'),
             (module, 'map_transition_codes', 'transition_encoding'),
             (module, 'render_artifact_visualization', 'visualization_png'),
         ):

@@ -56,8 +56,8 @@ def open_classification_sources(paths: tuple[str | Path, ...]) -> Iterator[Class
         yield before_classes, before_valid, after_classes, after_valid
 
 
-def encode_transition(before_classes: np.ndarray, before_valid: np.ndarray,
-                      after_classes: np.ndarray, after_valid: np.ndarray) -> np.ndarray:
+def _encode_transition(before_classes: np.ndarray, before_valid: np.ndarray,
+                       after_classes: np.ndarray, after_valid: np.ndarray) -> np.ndarray:
     if before_valid.max() > 1 or after_valid.max() > 1:
         raise TransitionMatrixError(
             RESULT_CONTRACT_BROKEN,
@@ -92,10 +92,10 @@ class TransitionRaster:
         self.before = AlignedClassification(before_classes, before_valid, grid, before_window)
         self.after = AlignedClassification(after_classes, after_valid, grid, after_window)
 
-    def read(self, window: Window) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    def read_codes(self, window: Window) -> np.ndarray:
         before_classes, before_valid = self.before.read(window)
         after_classes, after_valid = self.after.read(window)
-        return before_classes, before_valid, after_classes, after_valid
+        return _encode_transition(before_classes, before_valid, after_classes, after_valid)
 
 
 class AlignedClassification:
@@ -157,9 +157,10 @@ class AlignedClassification:
             source_col, source_row,
             int(columns.max()) - source_col + 1, int(rows.max()) - source_row + 1,
         )
-        source_indices = np.ix_(rows - source_row, columns - source_col)
-        classes = self.classes.read(1, window=source_window)[source_indices]
-        valid = self.valid.read(1, window=source_window)[source_indices]
+        rows = rows - source_row
+        columns = columns - source_col
+        classes = _gather_samples(self.classes.read(1, window=source_window), rows, columns)
+        valid = _gather_samples(self.valid.read(1, window=source_window), rows, columns)
         if classes.shape == (height, width):
             return classes, valid
         aligned_classes = np.zeros((height, width), dtype=np.uint8)
@@ -167,6 +168,13 @@ class AlignedClassification:
         aligned_classes[first_row:last_row, first_col:last_col] = classes
         aligned_valid[first_row:last_row, first_col:last_col] = valid
         return aligned_classes, aligned_valid
+
+
+def _gather_samples(values: np.ndarray, rows: np.ndarray, columns: np.ndarray) -> np.ndarray:
+    # Gathering complete rows is faster when their width is close to the output width.
+    if values.shape[1] <= 2 * columns.size:
+        return values[rows][:, columns]
+    return values[np.ix_(rows, columns)]
 
 
 def _sample_axis(length: int, source_length: int, scale: float, origin: float,

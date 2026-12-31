@@ -30,7 +30,6 @@ from services.change.transition_raster import (
     CLASS_COUNT,
     NODATA_VALUE as NODATA_VALUE,
     TransitionRaster,
-    encode_transition,
     map_transition_codes,
     open_classification_sources,
 )
@@ -342,7 +341,7 @@ def write_transition_raster(path: Path, result, sources, checkpoint: Callable[[]
             if checkpoint is not None:
                 checkpoint()
             window = Window(col_off, row_off, width, height)
-            transition = map_transition_codes(encode_transition(*source.read(window)))
+            transition = map_transition_codes(source.read_codes(window))
             output.write(transition, 1, window=window)
             expected_pixels.update(transition.tobytes())
             counts += np.bincount(transition.ravel(), minlength=len(counts))
@@ -379,7 +378,7 @@ def transition_raster_matches(path: Path, result, sources, checkpoint: Callable[
                 saved = raster.read(1, window=window)
             except rasterio.errors.RasterioIOError:
                 return False
-            expected = map_transition_codes(encode_transition(*source.read(window)))
+            expected = map_transition_codes(source.read_codes(window))
             if not np.array_equal(saved, expected):
                 return False
             counts += np.bincount(saved.ravel(), minlength=len(counts))
