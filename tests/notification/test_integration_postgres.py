@@ -429,7 +429,14 @@ def test_current_role_hides_restricted_result_and_expiry_disables_the_target(acc
 
     asyncio.run(seed_results(acceptance, ["failed"], target_id=received["version_id"]))
     restricted = messages(client, first)["items"][0]
-    user_types = ["binary_change", "classification_change", "identification", "image_map_publication", "vector_export"]
+    user_types = [
+        "binary_change",
+        "change_mapping",
+        "classification_change",
+        "identification",
+        "image_map_publication",
+        "vector_export",
+    ]
     assert unread(client, first)["allowed_types"] == sorted([*user_types, "model_validation"])
     execute_sql(acceptance, "UPDATE user_info SET is_admin = false WHERE phone = :phone", phone=PHONES[0])
     assert unread(client, first) == {"unread_count": 1, "latest_id": restricted["id"], "allowed_types": user_types}
