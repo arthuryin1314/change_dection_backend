@@ -13,11 +13,15 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Index,
+    case,
+    or_,
 )
 
 from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.sql.expression import Grouping
 
 from models.Base import Base
+from schemas.change.status import MATRIX_MAPPING_STATES, SUCCEEDED
 
 
 DELETED_REQUEST_FINGERPRINT = "deleted"
@@ -30,6 +34,10 @@ class ChangeResult(Base):
         CheckConstraint(
             "status IN ('PROCESSING', 'SUCCEEDED', 'FAILED', 'CANCELLED')",
             name="ck_change_results_status",
+        ),
+        CheckConstraint(
+            "mapping_status IN ('RUNNING', 'RECOVERY_PENDING', 'FAILED', 'STOPPED', 'SUCCEEDED', 'LEGACY_NO_MAP')",
+            name="ck_change_results_mapping_status",
         ),
         Index(
             "uq_change_results_active_preparation",
@@ -72,6 +80,7 @@ class ChangeResult(Base):
     analysis_identity_sha256 = Column(String(64))
     analysis_metadata = Column(JSON)
     status: Mapped[str] = mapped_column(String(16), nullable=False)
+    mapping_status: Mapped[str | None] = mapped_column(String(20))
     lease_owner: Mapped[str] = mapped_column(String(128), nullable=False)
     started_at = Column(DateTime(timezone=True), nullable=False)
     heartbeat_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
@@ -109,12 +118,28 @@ class ChangeResult(Base):
     )
 
 
+def has_saved_matrix(row: ChangeResult) -> bool:
+    return getattr(row, "mapping_status", None) in MATRIX_MAPPING_STATES
+
+
+def comparison_has_saved_matrix():
+    return ChangeResult.mapping_status.is_not(None) & ChangeResult.mapping_status.in_(MATRIX_MAPPING_STATES)
+
+
+def comparison_has_history():
+    return or_(ChangeResult.status == SUCCEEDED, comparison_has_saved_matrix())
+
+
+def comparison_history_timestamp():
+    return case((comparison_has_saved_matrix(), ChangeResult.calculated_at), else_=ChangeResult.completed_at)
+
+
 Index(
     "ix_change_results_user_history",
     ChangeResult.user_id,
-    ChangeResult.completed_at.desc(),
+    Grouping(comparison_history_timestamp()).desc().nulls_last(),
     ChangeResult.id.desc(),
-    postgresql_where=ChangeResult.status == "SUCCEEDED",
+    postgresql_where=comparison_has_history(),
 )
 
 

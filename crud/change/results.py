@@ -7,9 +7,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import aliased
 
-from models.change_results import ChangeRequest, ChangeResult, DELETED_REQUEST_FINGERPRINT
+from models.change_results import (
+    ChangeRequest, ChangeResult, DELETED_REQUEST_FINGERPRINT, comparison_has_history, comparison_has_saved_matrix,
+    comparison_history_timestamp, has_saved_matrix,
+)
 from models.classification_results import ClassificationResult
-from crud.history.succeeded import get_for_user, list_for_user
 from schemas.change.status import FAILED, PROCESSING, SUCCEEDED
 from schemas.change.versions import CALCULATION_VERSION, GRID_POLICY_VERSION
 from schemas.identification.status import (
@@ -66,28 +68,29 @@ async def get_by_id(db: AsyncSession, result_id: int, *, lock: bool = False) -> 
     return await db.scalar(query)
 
 
-async def list_succeeded_history(
+async def list_history(
     db: AsyncSession,
     user_id: int,
     *,
     offset: int,
     limit: int,
 ) -> tuple[list[ChangeResult], int]:
-    return await list_for_user(
-        db,
-        ChangeResult,
-        user_id,
-        offset=offset,
-        limit=limit,
-    )
+    filters = (ChangeResult.user_id == user_id, comparison_has_history())
+    total = await db.scalar(select(func.count()).select_from(ChangeResult).where(*filters))
+    rows = await db.scalars(select(ChangeResult).where(*filters).order_by(
+        comparison_history_timestamp().desc().nulls_last(), ChangeResult.id.desc(),
+    ).offset(offset).limit(limit))
+    return list(rows), total
 
 
-async def get_succeeded_history_by_id(
+async def get_history_by_id(
     db: AsyncSession,
     result_id: int,
     user_id: int,
 ) -> ChangeResult | None:
-    return await get_for_user(db, ChangeResult, result_id, user_id)
+    return await db.scalar(select(ChangeResult).where(
+        ChangeResult.id == result_id, ChangeResult.user_id == user_id, comparison_has_history(),
+    ))
 
 
 async def get_request_binding(db: AsyncSession, request_id: str, user_id: int):
@@ -183,7 +186,7 @@ async def related_failed_attempts(db: AsyncSession, user_id: int, result_ids: Se
             JOIN links ON attempts.id IN (links.attempt_id, links.parent_id)
             JOIN change_results related
                 ON related.id = CASE WHEN attempts.id = links.attempt_id THEN links.parent_id ELSE links.attempt_id END
-                AND related.user_id = :user_id AND related.status = 'FAILED'
+                AND related.user_id = :user_id AND related.status = 'FAILED' AND related.mapping_status IS NULL
         )
         SELECT id FROM attempts WHERE id <> ALL(CAST(:result_ids AS bigint[])) ORDER BY id
     """), {"user_id": user_id, "result_ids": list(result_ids)})).all()
@@ -192,6 +195,7 @@ async def related_failed_attempts(db: AsyncSession, user_id: int, result_ids: Se
 async def delete_removable_attempts(db: AsyncSession, user_id: int, result_ids: Sequence[int]) -> None:
     await db.execute(delete(ChangeResult).where(
         ChangeResult.id.in_(result_ids), ChangeResult.user_id == user_id, ChangeResult.status.in_((FAILED, "CANCELLED")),
+        ~comparison_has_saved_matrix(),
     ))
 
 
@@ -316,6 +320,20 @@ async def get_reuse_candidate(db: AsyncSession, user_id: int, identity: str) -> 
         ChangeResult.status == SUCCEEDED, ChangeResult.calculated_at.is_not(None),
         func.json_typeof(ChangeResult.matrix_m2) == "array",
     ).order_by(ChangeResult.completed_at.desc()).limit(1))
+
+
+async def lock_partial_matrix(
+    db: AsyncSession, user_id: int, identity: str, before_identity: str, after_identity: str, model_version_id: int,
+) -> ChangeResult | None:
+    return await db.scalar(select(ChangeResult).where(
+        ChangeResult.user_id == user_id,
+        ChangeResult.orchestration_identity_sha256 == identity,
+        ChangeResult.before_identity_sha256 == before_identity,
+        ChangeResult.after_identity_sha256 == after_identity,
+        ChangeResult.submitted_inputs["model"]["version_id"].as_integer() == model_version_id,
+        ChangeResult.status != SUCCEEDED,
+        comparison_has_saved_matrix(),
+    ).order_by(ChangeResult.calculated_at.desc(), ChangeResult.id.desc()).limit(1).with_for_update(read=True))
 
 
 async def lock_direct_reuse(
@@ -538,7 +556,7 @@ async def take_over_processing_result(
     changed = await db.scalar(
         _owned_processing_request_by_id(previous.id, previous.user_id, previous.lease_owner)
         .where(ChangeResult.heartbeat_at == previous.heartbeat_at)
-        .values(lease_owner=owner)
+        .values(lease_owner=owner, **({"mapping_status": "RECOVERY_PENDING"} if has_saved_matrix(previous) else {}))
         .returning(ChangeResult.id)
     )
     return changed is not None
@@ -562,8 +580,7 @@ def _owned_processing_request_by_id(result_id: int, user_id: int, owner: str):
     )
 
 
-async def mark_succeeded(
-    db,
+def _owned_publication(
     *,
     request_id: str,
     user_id: int,
@@ -574,18 +591,31 @@ async def mark_succeeded(
     after_identity_sha256: str,
     before_completed_at: datetime,
     after_completed_at: datetime,
-    values: dict,
-) -> bool:
-    changed = await db.execute(
-        _owned_processing_request(request_id, user_id, owner)
-        .where(
-            ChangeResult.before_result_id == before_result_id,
-            ChangeResult.after_result_id == after_result_id,
-            _classification_is_current(user_id, before_result_id, before_identity_sha256, before_completed_at),
-            _classification_is_current(user_id, after_result_id, after_identity_sha256, after_completed_at),
-        )
-        .values(**values)
+):
+    return _owned_processing_request(request_id, user_id, owner).where(
+        ChangeResult.before_result_id == before_result_id,
+        ChangeResult.after_result_id == after_result_id,
+        _classification_is_current(user_id, before_result_id, before_identity_sha256, before_completed_at),
+        _classification_is_current(user_id, after_result_id, after_identity_sha256, after_completed_at),
     )
+
+
+async def mark_succeeded(db: AsyncSession, *, values: dict, **ownership) -> bool:
+    result = _owned_publication(**ownership).where(comparison_has_saved_matrix())
+    changed = await db.execute(result.values(**values))
+    return changed.rowcount == 1
+
+
+async def commit_matrix(
+    db: AsyncSession, *, row: ChangeResult, owner: str, before, after, values: dict,
+) -> bool:
+    result = _owned_publication(
+        request_id=row.request_id, user_id=row.user_id, owner=owner,
+        before_result_id=before.id, after_result_id=after.id,
+        before_identity_sha256=before.identity_sha256, after_identity_sha256=after.identity_sha256,
+        before_completed_at=before.completed_at, after_completed_at=after.completed_at,
+    ).where(~comparison_has_saved_matrix())
+    changed = await db.execute(result.values(**values))
     return changed.rowcount == 1
 
 
@@ -610,9 +640,11 @@ async def mark_failed(
     message,
     error_data,
     now,
+    partial: bool = False,
 ) -> bool:
+    matrix = comparison_has_saved_matrix() if partial else ~comparison_has_saved_matrix()
     changed = await db.execute(
-        _owned_processing_request(request_id, user_id, owner).values(
+        _owned_processing_request(request_id, user_id, owner).where(matrix).values(
             status=FAILED,
             phase="FAILED",
             heartbeat_at=now,
@@ -621,6 +653,7 @@ async def mark_failed(
             error_code=error_code,
             error_message=message[:4000],
             error_data=error_data,
+            **({"mapping_status": "FAILED"} if partial else {}),
         )
     )
     return changed.rowcount == 1

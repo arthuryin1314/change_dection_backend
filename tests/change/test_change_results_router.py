@@ -200,7 +200,7 @@ def test_post_always_returns_202_and_schedules_new_task():
     ), patch.object(
         submissions,
         "_submitted_registry_inputs",
-        new=AsyncMock(return_value=(_submitted(), ("CREATED", "CREATED"))),
+        new=AsyncMock(return_value=(_submitted(), ("CREATED", "CREATED"), None)),
     ), patch.object(
         submissions,
         "claim_submission",
@@ -527,6 +527,28 @@ def test_get_other_users_request_returns_404():
     assert response.status_code == 404
 
 
+def test_current_comparison_displays_saved_matrix_while_mapping_runs(monkeypatch):
+    client, db = _client()
+    row = _succeeded()
+    row.status = "PROCESSING"
+    row.phase = "GENERATING_ARTIFACTS"
+    row.mapping_status = "RUNNING"
+    row.completed_at = None
+    row.heartbeat_at = datetime.now(timezone.utc)
+    monkeypatch.setattr(crud_results, "get_request_submission", AsyncMock(return_value=(None, row)))
+
+    response = client.get(f"/api/change-results/{REQUEST_ID}")
+
+    assert response.status_code == 202, response.text
+    data = response.json()["data"]
+    assert data["matrix_status"] == "READY"
+    assert data["mapping_status"] == "RUNNING"
+    assert data["matrix_m2"] == row.matrix_m2
+    assert data["calculated_at"] == row.calculated_at.isoformat()
+    assert data["artifacts"] is None
+    assert db.commits == 0
+
+
 def test_history_lists_complete_and_legacy_results_without_writing():
     client, db = _client()
     complete = _succeeded()
@@ -537,7 +559,7 @@ def test_history_lists_complete_and_legacy_results_without_writing():
 
     with patch.object(
         crud_results,
-        "list_succeeded_history",
+        "list_history",
         new=AsyncMock(return_value=([complete, legacy], 2)),
         create=True,
     ):
@@ -551,6 +573,8 @@ def test_history_lists_complete_and_legacy_results_without_writing():
                 "request_id": REQUEST_ID,
                 "completed_at": "2026-09-10T00:00:00+00:00",
                 "calculated_at": "2026-09-10T00:00:00+00:00",
+                "matrix_status": "READY",
+                "mapping_status": "UNVERIFIED",
                 "result_status": "AVAILABLE",
                 "model_available": True,
                 "model": {"id": 11, "name": "分类模型", "version": "1.0.0", "version_id": 31, "status": "CURRENT"},
@@ -562,6 +586,8 @@ def test_history_lists_complete_and_legacy_results_without_writing():
                 "request_id": REQUEST_ID,
                 "completed_at": "2026-09-10T00:00:00+00:00",
                 "calculated_at": None,
+                "matrix_status": "NOT_READY",
+                "mapping_status": "UNVERIFIED",
                 "result_status": "INCOMPLETE",
                 "model_available": False,
                 "model": {"id": None, "name": None, "version": None, "version_id": None, "status": "LEGACY_UNVERIFIED"},
@@ -584,7 +610,7 @@ def test_history_detail_rejects_incomplete_legacy_result_before_serializing():
 
     with patch.object(
         crud_results,
-        "get_succeeded_history_by_id",
+        "get_history_by_id",
         new=AsyncMock(return_value=legacy),
         create=True,
     ):
@@ -604,7 +630,7 @@ def test_history_detail_returns_optional_grid_without_writing(model_available):
 
     with patch.object(
         crud_results,
-        "get_succeeded_history_by_id",
+        "get_history_by_id",
         new=AsyncMock(return_value=row),
         create=True,
     ):
@@ -626,7 +652,7 @@ def test_change_history_keeps_saved_horizontal_and_vertical_resolution(monkeypat
     row = _succeeded()
     row.before_snapshot["source"] = {"image": {"id": 1, "resolution": "0.8000"}}
     row.after_snapshot["source"] = {"image": {"id": 2, "raster_resolution": [1.0, 1.0]}}
-    monkeypatch.setattr(crud_results, "get_succeeded_history_by_id", AsyncMock(return_value=row))
+    monkeypatch.setattr(crud_results, "get_history_by_id", AsyncMock(return_value=row))
 
     response = client.get(f"/api/change-results/history/{row.id}")
 
@@ -643,7 +669,7 @@ def test_history_hides_old_area_diagnostic_without_losing_saved_comparison(monke
     client, _ = _client()
     row = _succeeded()
     row.before_snapshot.update(area_status="FAILED", area_failure_detail="Traceback in /private/area")
-    monkeypatch.setattr(crud_results, "get_succeeded_history_by_id", AsyncMock(return_value=row))
+    monkeypatch.setattr(crud_results, "get_history_by_id", AsyncMock(return_value=row))
 
     response = client.get("/api/change-results/history/41")
 
@@ -663,7 +689,7 @@ def test_history_keeps_legacy_model_name_without_exposing_a_selectable_model_id(
         source_model_id=11,
         source={"image": {"id": 1, "name": "历史影像"}, "model": {"id": 11, "name": "旧个人模型"}},
     )
-    monkeypatch.setattr(crud_results, "get_succeeded_history_by_id", AsyncMock(return_value=row))
+    monkeypatch.setattr(crud_results, "get_history_by_id", AsyncMock(return_value=row))
 
     response = client.get("/api/change-results/history/41")
 
@@ -734,7 +760,7 @@ def test_report_validates_the_unit_after_the_history_record(availability, status
         row.calculated_at = None
     with patch.object(
         crud_results,
-        "get_succeeded_history_by_id",
+        "get_history_by_id",
         new=AsyncMock(return_value=row),
     ):
         response = client.get('/api/change-results/history/41/report.pdf?unit=acre')

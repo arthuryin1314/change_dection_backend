@@ -13,7 +13,7 @@ from crud.accounts.users import get_user_by_id
 from crud.change import results as crud_results
 from crud.identification.results import lock_classification_staging
 from crud.personal_tasks.attempts import find_task_for_result, latest_comparison_attempt
-from models.change_results import ChangeRequest, ChangeResult, DELETED_REQUEST_FINGERPRINT
+from models.change_results import ChangeRequest, ChangeResult, DELETED_REQUEST_FINGERPRINT, has_saved_matrix
 from schemas.change.contracts import CreateChangeResultRequest, RetryChangeResultRequest
 from schemas.change.status import FAILED
 from schemas.change.errors import (
@@ -33,7 +33,7 @@ from services.image.errors import WorkflowConflictError, WorkflowInputError, Wor
 from services.image.inputs import PreparedInput, lock_inputs, prepare_inputs
 from services.image.snapshots import image_snapshot
 from services.identification.errors import IdentificationConflictError, IdentificationInvalidError, IdentificationNotFoundError
-from services.identification.submissions import ClassificationPreparation, prepare_classifications
+from services.identification.submissions import ClassificationPreparation, classification_identity, prepare_classifications
 from schemas.change.versions import (
     CALCULATION_VERSION as ANALYSIS_CALCULATION_VERSION,
     GRID_POLICY_VERSION as ANALYSIS_GRID_POLICY_VERSION,
@@ -66,7 +66,7 @@ def _request_fingerprint(payload: CreateChangeResultRequest) -> str:
 async def _submitted_registry_inputs(
     db: AsyncSession, user_id: int, model_id: int, prepared: tuple[PreparedInput, ...],
     runtime: QueuedInferenceRuntime, preparation: ClassificationPreparation, *, version_id: int | None = None,
-) -> tuple[dict, tuple[str, str]]:
+) -> tuple[dict, tuple[str, str], ChangeResult | None]:
     try:
         before, after = await lock_inputs(db, user_id, prepared)
     except WorkflowNotFoundError as exc:
@@ -83,6 +83,23 @@ async def _submitted_registry_inputs(
         raise _InvalidSubmissionInputs(409, str(exc), error_code=exc.data["error_code"]) from exc
     except IdentificationInvalidError as exc:
         raise _InvalidSubmissionInputs(422, str(exc), error_code=exc.data["error_code"]) from exc
+    contract = {
+        "calculation_version": ANALYSIS_CALCULATION_VERSION,
+        "grid_policy_version": ANALYSIS_GRID_POLICY_VERSION,
+    }
+    content_versions = {
+        f"{period}_image_content_version": source.content_version
+        for period, source in zip(("before", "after"), prepared, strict=True)
+    }
+    before_identity, after_identity = (
+        classification_identity(user_id, source.sha256, version, mask_sha256=source.mask_sha256).sha256()
+        for source in prepared
+    )
+    identity = comparison_identity(before_identity, after_identity, contract, before.id, after.id)
+    partial = await crud_results.lock_partial_matrix(db, user_id, identity, before_identity, after_identity, version.id)
+    if partial is not None:
+        return {**partial.submitted_inputs, "content_versions": content_versions}, ("REUSED", "REUSED"), partial
+
     await lock_classification_staging(db, user_id)
     before_staged = await runtime.stage(db, before, model, version, user_id, prepared[0], preparation)
     after_staged = await runtime.stage(db, after, model, version, user_id, prepared[1], preparation)
@@ -91,8 +108,7 @@ async def _submitted_registry_inputs(
         "before_image_id": before.id,
         "after_image_id": after.id,
         "model_id": model.id,
-        "content_versions": {f"{period}_image_content_version": source.content_version
-                             for period, source in zip(("before", "after"), prepared, strict=True)},
+        "content_versions": content_versions,
         "source_contents": {period: {"sha256": source.sha256, "mask_sha256": source.mask_sha256}
                             for period, source in zip(("before", "after"), prepared, strict=True)},
         "snapshot_metadata": {"before": image_snapshot(before), "after": image_snapshot(after)},
@@ -102,11 +118,8 @@ async def _submitted_registry_inputs(
             "id": model.id, "name": model.model_name,
             "version": version.version, "version_id": version.id,
         },
-        "analysis_contract": {
-            "calculation_version": ANALYSIS_CALCULATION_VERSION,
-            "grid_policy_version": ANALYSIS_GRID_POLICY_VERSION,
-        },
-    }, (before_staged.disposition, after_staged.disposition)
+        "analysis_contract": contract,
+    }, (before_staged.disposition, after_staged.disposition), None
 
 
 def _preparation_key(user_id: int, submitted: dict) -> str:
@@ -173,10 +186,11 @@ async def claim_submission(
         if binding.unaccepted_inputs_sha256 != unaccepted_input_hash:
             raise _request_conflict(request_id)
 
-    staged_ids = [submitted_inputs.get(period, {}).get("result_id") for period in ("before", "after")]
-    await crud_results.lock_classification_sources(
-        db, user_id, (*staged_ids, before_result_id, after_result_id), staged=True,
-    )
+    if reused is None or not has_saved_matrix(reused):
+        staged_ids = [submitted_inputs.get(period, {}).get("result_id") for period in ("before", "after")]
+        await crud_results.lock_classification_sources(
+            db, user_id, (*staged_ids, before_result_id, after_result_id), staged=True,
+        )
     created = None
     row = reused
     if row is None:
@@ -243,7 +257,7 @@ async def _claim(
     try:
         async with db.begin_nested():
             version_id = retry.submitted_inputs["model"]["version_id"] if retry is not None else None
-            submitted, period_sources = await _submitted_registry_inputs(
+            submitted, period_sources, reused = await _submitted_registry_inputs(
                 db, user_id, payload.model_id, prepared, runtime, preparation, version_id=version_id,
             )
             staged_hash = _canonical_sha256({
@@ -271,8 +285,7 @@ async def _claim(
                     selection["selected_model_version"] = submitted["model"]["version"]
                 elif payload.selected_model_version is not None:
                     selection["selected_model_version"] = payload.selected_model_version
-            reused = None
-            if saved is not None and period_sources == ("REUSED", "REUSED") and await asyncio.to_thread(saved.matches):
+            if reused is None and saved is not None and period_sources == ("REUSED", "REUSED") and await asyncio.to_thread(saved.matches):
                 reused = await crud_results.lock_direct_reuse(
                     db, user_id, saved.id, saved.identity, submitted["before"]["result_id"], submitted["after"]["result_id"],
                 )
@@ -453,7 +466,7 @@ async def _prepare_and_claim(
             _, current = await crud_results.get_request_submission(db, retry.request_id, user_id, refresh=True)
             if current is None:
                 raise deleted_submission(request_id)
-            if current.id != retry.result_id or current.status != FAILED:
+            if current.id != retry.result_id or current.status != FAILED or has_saved_matrix(current):
                 raise _InvalidSubmissionInputs(409, "原任务状态已变化，请先查看最新进度。", error_code=CHANGE_RESULT_NOT_RETRYABLE)
             latest = await latest_comparison_attempt(db, user_id, current.id)
             if latest is not None and latest.result_id != current.id:
@@ -533,6 +546,11 @@ async def retry_change_result(
                 raise ChangeResultError(409, "原任务尚未受理，请先核对原提交。",
                                         {"error_code": CHANGE_RESULT_NOT_RETRYABLE}) from exc
             raise
+        if has_saved_matrix(row):
+            raise ChangeResultError(
+                409, "转移矩阵已保存，请查看原结果的制图状态。",
+                {"request_id": original_request_id, "error_code": CHANGE_RESULT_NOT_RETRYABLE},
+            )
         if row.status != FAILED:
             raise ChangeResultError(
                 409, "只有失败的变化分析任务才能重试，请先查看原任务的状态",

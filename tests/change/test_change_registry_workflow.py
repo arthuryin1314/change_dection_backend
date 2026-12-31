@@ -494,6 +494,110 @@ def test_comparison_restart_associates_saved_files_when_publication_was_unconfir
         assert cursor.fetchone() == (2,)
 
 
+def test_comparison_exposes_one_complete_matrix_before_and_after_mapping_failure(comparison_env, monkeypatch):
+    env = comparison_env
+    mapping_started = Event()
+    release_mapping = Event()
+
+    def disk_write_failure(**kwargs):
+        mapping_started.set()
+        assert release_mapping.wait(15)
+        raise OSError("受控制图写入失败")
+
+    monkeypatch.setattr(change_orchestration, "write_change_artifacts", disk_write_failure)
+    worker = InferenceWorker(env.sessions, env.store, ComparisonContainers(), env.root / "jobs", env.root / "results")
+    payload = {"model_id": register(env)["model_id"], **pair(env), "request_id": str(uuid4())}
+    request_id = payload["request_id"]
+    accepted = env.client.post(RESULTS, json=payload)
+    assert accepted.status_code == 202, accepted.text
+    result_id = accepted.json()["data"]["result_id"]
+    try:
+        assert asyncio.run(worker.run_once())
+        assert asyncio.run(worker.run_once())
+        assert mapping_started.wait(8)
+        current = _result(env, request_id, status_code=202)
+        assert current["matrix_status"] == "READY"
+        assert current["mapping_status"] == "RUNNING"
+        assert len(current["matrix_m2"]) == 6
+        assert all(len(line) == 6 for line in current["matrix_m2"])
+        history = env.client.get(f"{RESULTS}/history/{result_id}")
+        assert history.status_code == 200, history.text
+        assert history.json()["data"]["matrix_m2"] == current["matrix_m2"]
+        assert history.json()["data"]["calculated_at"] == current["calculated_at"]
+        vector = env.client.post("/api/exports/vector", json={
+            "source": "classification_change", "result_id": str(result_id), "format": "gpkg",
+        })
+        assert vector.status_code == 409, vector.text
+        assert vector.json()["data"]["error_code"] == "CHANGE_MAPPING_PENDING"
+        duplicate = env.client.post(RESULTS, json={**payload, "request_id": str(uuid4())})
+        assert duplicate.status_code == 202, duplicate.text
+        assert duplicate.json()["data"]["result_id"] == result_id
+        messages = env.client.get("/api/notifications").json()["data"]["items"]
+        assert not any(item["operation_type"] == "classification_change" for item in messages)
+    finally:
+        release_mapping.set()
+    partial = _result(env, request_id)
+    assert partial["mapping_status"] == "FAILED"
+    assert partial["retryable"] is False
+    assert partial["matrix_m2"] == current["matrix_m2"]
+    duplicate = env.client.post(RESULTS, json={**payload, "request_id": str(uuid4())})
+    assert duplicate.status_code == 202, duplicate.text
+    assert duplicate.json()["data"]["result_id"] == result_id
+    assert duplicate.json()["data"]["mapping_status"] == "FAILED"
+    retry = env.client.post(f"{RESULTS}/{request_id}/retry", json={"request_id": str(uuid4())})
+    assert retry.status_code == 409, retry.text
+    assert env.client.get(f"{RESULTS}/history").json()["data"]["total"] == 1
+    messages = env.client.get("/api/notifications").json()["data"]["items"]
+    assert len([item for item in messages if item["operation_type"] == "classification_change"]) == 1
+
+
+def test_comparison_restart_without_map_keeps_one_matrix_waiting_for_recovery(comparison_env, monkeypatch):
+    env = comparison_env
+    matrix_persisted = Event()
+    save = change_orchestration._save_matrix
+
+    async def interrupt_after_matrix_commit(*args):
+        saved = await save(*args)
+        if saved:
+            matrix_persisted.set()
+            raise asyncio.CancelledError
+        return saved
+
+    worker = InferenceWorker(env.sessions, env.store, ComparisonContainers(), env.root / "jobs", env.root / "results")
+    payload = {"model_id": register(env)["model_id"], **pair(env), "request_id": str(uuid4())}
+    with monkeypatch.context() as interrupted:
+        interrupted.setattr(change_orchestration, "_save_matrix", interrupt_after_matrix_commit)
+        accepted = env.client.post(RESULTS, json=payload)
+        assert accepted.status_code == 202, accepted.text
+        assert asyncio.run(worker.run_once())
+        assert asyncio.run(worker.run_once())
+        assert matrix_persisted.wait(8)
+        env.client.portal.call(change_orchestration.stop_change_orchestration)
+    original = _result(env, payload["request_id"], status_code=202)
+    row_id = original["result_id"]
+    assert original["matrix_status"] == "READY"
+
+    def unexpected_work(*args, **kwargs):
+        raise AssertionError("已保存矩阵的重启核对不能重算矩阵或重新出图")
+
+    monkeypatch.setattr(change_orchestration, "compute_transition_matrix_m2", unexpected_work)
+    monkeypatch.setattr(change_orchestration, "write_change_artifacts", unexpected_work)
+    env.client.portal.call(lambda: change_orchestration.scan_stale_changes(include_recent=True))
+    recovered = _result(env, payload["request_id"], status_code=202)
+    assert recovered["mapping_status"] == "RECOVERY_PENDING"
+    assert recovered["matrix_m2"] == original["matrix_m2"]
+    assert recovered["calculated_at"] == original["calculated_at"]
+    duplicate = env.client.post(RESULTS, json={**payload, "request_id": str(uuid4())})
+    assert duplicate.status_code == 202, duplicate.text
+    assert duplicate.json()["data"]["result_id"] == row_id
+    assert duplicate.json()["data"]["mapping_status"] == "RECOVERY_PENDING"
+    history = env.client.get(f"{RESULTS}/history").json()["data"]
+    assert [item["result_id"] for item in history["items"]] == [row_id]
+    assert history["items"][0]["mapping_status"] == "RECOVERY_PENDING"
+    messages = env.client.get("/api/notifications").json()["data"]["items"]
+    assert not any(item["operation_type"] == "classification_change" for item in messages)
+
+
 def test_comparison_keeps_stale_progress_until_original_execution_resources_can_be_verified(comparison_env, monkeypatch):
     env = comparison_env
     monkeypatch.setattr(change_orchestration, "STALE_SCAN_INTERVAL_SECONDS", 0.05)

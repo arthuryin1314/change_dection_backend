@@ -5,15 +5,16 @@ import logging
 from contextlib import suppress
 from datetime import datetime, timezone
 from typing import cast
-from uuid import uuid4
+from uuid import UUID, uuid4
 
+from affine import Affine
 from sqlalchemy.exc import InterfaceError, OperationalError, TimeoutError as DatabaseTimeout
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.db_config import AsyncSessionLocal
 from crud.change import results as change_crud
 from crud.notifications.operations import lock_recipient
-from models.change_results import ChangeResult
+from models.change_results import ChangeResult, has_saved_matrix
 from services.change.inputs import ResolvedChangeInputs, ResolvedPeriod, ResultSourceSnapshot, comparison_identity, submitted_image_snapshot
 from services.change.recovery import (
     PERIODS, IdentificationExecutionError, InputVersionError, RecoveryPending,
@@ -23,22 +24,28 @@ from services.change.results import snapshot_failure_periods
 from services.change.reuse import prepare_saved_reuse
 from services.identification.artifacts import check_artifacts
 from services.personal_tasks.attempts import discard_merged_comparison, record_comparison_outcome
+from services.resource.heavy_tasks import heavy_tasks
 from schemas.change.status import FAILED, PROCESSING, SUCCEEDED
 from schemas.change.errors import (
+    CHANGE_MAPPING_FAILED,
     CHANGE_RESULT_FAILED,
     IDENTIFICATION_EXECUTION_FAILED,
     IDENTIFICATION_RESULT_BUSY,
     INPUT_VERSION_UNAVAILABLE,
     INVALID_CHANGE_AREA,
 )
-from services.change.artifacts import UnverifiedChangeArtifacts, recover_change_artifacts, write_change_artifacts
+from services.change.artifacts import (
+    UnverifiedChangeArtifacts, recover_change_artifacts, write_change_artifacts,
+)
 from services.change.storage import artifact_root
 from schemas.change.versions import CALCULATION_VERSION, GRID_POLICY_VERSION
 from services.change.transition_matrix import (
     InvalidTransitionAreaError,
     TransitionMatrixError,
+    TransitionMatrixResult,
     compute_transition_matrix_m2,
 )
+from utils.gis.classification_storage import RasterGrid
 from utils.web.errors import INTERNAL_ERROR_MESSAGE
 
 
@@ -108,6 +115,12 @@ async def _mark_failure(
         row = await change_crud.get_by_id(db, result_id)
         if row is None:
             return
+        partial = has_saved_matrix(row)
+        if partial:
+            error_data = {"retryable": False}
+            error_code = CHANGE_MAPPING_FAILED
+            message = "转移矩阵已保存，制图未完成。"
+            http_status = 409
         error_data = await snapshot_failure_periods(db, row, error_data)
         if not await lock_recipient(db, user_id):
             return
@@ -122,6 +135,7 @@ async def _mark_failure(
             message=message,
             error_data=error_data,
             now=now,
+            partial=partial,
         )
         if not marked:
             await db.rollback()
@@ -130,6 +144,7 @@ async def _mark_failure(
                            if "failure" in progress}
         await record_comparison_outcome(
             db, result_id, now, failure={"code": error_code, "message": message, "periods": period_failures},
+            partial=partial,
         )
         await db.commit()
         await change_crud.get_by_request(db, row.request_id, user_id)
@@ -140,7 +155,10 @@ async def _execute(result_id: int, user_id: int, owner: str) -> None:
         row = await change_crud.get_by_id(db, result_id)
         if row is None or row.status != PROCESSING or row.lease_owner != owner:
             return
-    await _execute_registry(row, user_id, owner)
+    if has_saved_matrix(row):
+        await _check_saved_mapping(row, owner)
+    else:
+        await _execute_registry(row, user_id, owner)
 
 
 async def set_frozen_identity(
@@ -267,10 +285,10 @@ async def _execute_registry(row: ChangeResult, user_id: int, owner: str) -> None
                 await discard_merged_comparison(db, user_id, result_id)
                 await db.commit()
                 return
-    await _publish_result(result_id, user_id, owner, submitted, period_results, current.phase)
+    await _publish_result(current, owner, period_results)
 
 
-def _succeeded_values(resolved, result, now: datetime) -> dict:
+def _matrix_values(resolved, result, now: datetime) -> dict:
     transition_snapshot = {
         "classification_scheme_version": result.classification_scheme_version,
         "nodata_value": result.nodata_value,
@@ -306,9 +324,8 @@ def _succeeded_values(resolved, result, now: datetime) -> dict:
         ).encode("utf-8")
     ).hexdigest()
     return {
-        "status": SUCCEEDED,
-        "phase": "SUCCEEDED",
-        "completed_at": now,
+        "phase": "GENERATING_ARTIFACTS",
+        "mapping_status": "RUNNING",
         "calculated_at": now,
         "heartbeat_at": now,
         "before_snapshot": resolved.before_snapshot,
@@ -338,53 +355,98 @@ def _succeeded_values(resolved, result, now: datetime) -> dict:
     }
 
 
-async def _publish_result(
-    result_id: int, user_id: int, owner: str, submitted: dict, period_results: dict, phase: str,
-) -> None:
-    if PHASES.index(phase) < PHASES.index("COMPUTING_MATRIX"):
+async def _publish_result(row: ChangeResult, owner: str, period_results: dict) -> None:
+    if PHASES.index(row.phase) < PHASES.index("COMPUTING_MATRIX"):
         async with AsyncSessionLocal() as db:
             if not await set_phase(
-                db, result_id=result_id, user_id=user_id, owner=owner, phase="COMPUTING_MATRIX", now=_now(),
+                db, result_id=row.id, user_id=row.user_id, owner=owner, phase="COMPUTING_MATRIX", now=_now(),
             ):
                 return
 
     resolved = ResolvedChangeInputs(
-        before=_resolved_period(period_results["before"], submitted, "before"),
-        after=_resolved_period(period_results["after"], submitted, "after"),
+        before=_resolved_period(period_results["before"], row.submitted_inputs, "before"),
+        after=_resolved_period(period_results["after"], row.submitted_inputs, "after"),
     )
-    result = await _await_artifact_task(
-        asyncio.create_task(asyncio.to_thread(
+    async with heavy_tasks.slot("cpu", row.user_id, UUID(row.request_id)) as slot:
+        result = await slot.run_sync(
             compute_transition_matrix_m2,
             resolved.before.classes_path, resolved.before.valid_mask_path,
             resolved.after.classes_path, resolved.after.valid_mask_path,
-        ))
+        )
+    if await _await_artifact_task(asyncio.create_task(_save_matrix(row, owner, resolved, result))):
+        await _finish_mapping(row, owner, resolved, result, allow_write=True)
+
+
+async def _save_matrix(row: ChangeResult, owner: str, resolved: ResolvedChangeInputs, result: TransitionMatrixResult) -> bool:
+    values = _matrix_values(resolved, result, _now())
+    async with AsyncSessionLocal() as db:
+        if not await lock_recipient(db, row.user_id):
+            return False
+        current = await change_crud.get_by_id(db, row.id)
+        if current is None or current.status != PROCESSING or current.lease_owner != owner:
+            return False
+        await change_crud.lock_classification_sources(db, row.user_id, (resolved.before.id, resolved.after.id))
+        saved = await change_crud.commit_matrix(db, row=row, owner=owner, before=resolved.before, after=resolved.after, values=values)
+        if not saved:
+            raise RecoveryPending("保存矩阵时原识别结果发生变化，需重新核对")
+        await db.commit()
+    return True
+
+
+async def _check_saved_mapping(row: ChangeResult, owner: str) -> None:
+    async with AsyncSessionLocal() as db:
+        periods = await verify_classification_periods(db, row)
+    if len(periods) != len(PERIODS):
+        raise RecoveryPending("暂不能核实已保存矩阵的两期分类记录")
+    resolved = ResolvedChangeInputs(
+        before=_resolved_period(periods["before"], row.submitted_inputs, "before"),
+        after=_resolved_period(periods["after"], row.submitted_inputs, "after"),
     )
-    if phase != "GENERATING_ARTIFACTS":
-        async with AsyncSessionLocal() as db:
-            if not await set_phase(
-                db, result_id=result_id, user_id=user_id, owner=owner, phase="GENERATING_ARTIFACTS", now=_now(),
-            ):
-                return
+    for period in PERIODS:
+        source = getattr(resolved, period)
+        if source.completed_at.isoformat() != getattr(row, f"{period}_snapshot")["completed_at"]:
+            raise InputVersionError(f"原{period}期识别结果已更新")
+        artifacts = await asyncio.to_thread(check_artifacts, periods[period])
+        if artifacts.status == "MISSING":
+            raise InputVersionError(f"原{period}期识别文件已缺失")
+        if artifacts.status != "AVAILABLE":
+            raise RecoveryPending(f"暂不能核实原{period}期识别文件: {artifacts.status}")
+    result = TransitionMatrixResult(
+        matrix_m2=row.matrix_m2, common_valid_area_m2=row.common_valid_area_m2,
+        transition_pixel_counts=row.transition_pixel_counts, transition_area_m2=row.transition_area_m2,
+        unchanged_pixel_count=row.unchanged_pixel_count, unchanged_area_m2=row.unchanged_area_m2,
+        nodata_pixel_count=row.nodata_pixel_count, nodata_area_m2=row.nodata_area_m2, nodata_value=row.nodata_value,
+        classification_scheme_version=row.classification_scheme_version,
+        grid=RasterGrid(row.raster_width, row.raster_height, row.crs, Affine(*row.transform)),
+        bounds=row.bounds, before_window=row.before_window, after_window=row.after_window, analysis=row.analysis_metadata,
+    )
+    await _finish_mapping(row, owner, resolved, result, allow_write=row.mapping_status == "RUNNING")
+
+
+async def _finish_mapping(
+    row: ChangeResult, owner: str, resolved: ResolvedChangeInputs, result: TransitionMatrixResult, *, allow_write: bool,
+) -> None:
     while True:
         try:
-            artifact_metadata = await _await_artifact_task(
-                asyncio.create_task(asyncio.to_thread(_prepare_artifacts, result_id, resolved, result)),
-            )
+            async with heavy_tasks.slot("cpu", row.user_id, UUID(row.request_id)) as slot:
+                artifact_metadata = await slot.run_sync(_prepare_artifacts, row.id, resolved, result, allow_write=allow_write)
             break
         except (UnverifiedChangeArtifacts, PermissionError, FileExistsError, TimeoutError) as exc:
-            await _wait_to_verify_again(result_id, owner, exc)
+            await _wait_to_verify_again(row.id, owner, exc)
+    if artifact_metadata is None:
+        return
 
     while True:
         try:
             await _await_artifact_task(asyncio.create_task(
-                _save_result(result_id, user_id, owner, resolved, result, artifact_metadata),
+                _save_result(row.id, row.user_id, owner, resolved, artifact_metadata),
             ))
             return
         except DATABASE_UNAVAILABLE as exc:
-            await _wait_to_verify_again(result_id, owner, exc)
+            await _wait_to_verify_again(row.id, owner, exc)
 
 
-def _prepare_artifacts(result_id: int, resolved: ResolvedChangeInputs, result) -> dict:
+def _prepare_artifacts(result_id: int, resolved: ResolvedChangeInputs, result, *, allow_write: bool) -> dict | None:
     storage_root = artifact_root()
     source_paths = (
         resolved.before.classes_path, resolved.before.valid_mask_path,
@@ -394,6 +456,8 @@ def _prepare_artifacts(result_id: int, resolved: ResolvedChangeInputs, result) -
     if existing is not None:
         logger.info("分类对比关联已保存成果 result_id=%s", result_id)
         return existing
+    if not allow_write:
+        return None
     return write_change_artifacts(
         before_classes_path=resolved.before.classes_path,
         before_valid_mask_path=resolved.before.valid_mask_path,
@@ -406,10 +470,13 @@ def _prepare_artifacts(result_id: int, resolved: ResolvedChangeInputs, result) -
 
 
 async def _save_result(
-    result_id: int, user_id: int, owner: str, resolved: ResolvedChangeInputs, result, artifact_metadata: dict,
+    result_id: int, user_id: int, owner: str, resolved: ResolvedChangeInputs, artifact_metadata: dict,
 ) -> None:
-    values = _succeeded_values(resolved, result, _now())
-    values["artifact_metadata"] = artifact_metadata
+    now = _now()
+    values = {
+        "status": SUCCEEDED, "phase": SUCCEEDED, "mapping_status": SUCCEEDED,
+        "completed_at": now, "heartbeat_at": now, "artifact_metadata": artifact_metadata,
+    }
     async with AsyncSessionLocal() as db:
         if not await lock_recipient(db, user_id):
             return
@@ -431,7 +498,7 @@ async def _save_result(
             values=values,
         )
         if published:
-            await record_comparison_outcome(db, result_id, values["completed_at"])
+            await record_comparison_outcome(db, result_id, now)
             await db.commit()
         else:
             raise RecoveryPending("发布时原识别结果发生变化，需重新核对")

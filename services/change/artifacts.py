@@ -8,6 +8,7 @@ import json
 import shutil
 from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
+from hashlib import sha256
 from pathlib import Path
 from uuid import uuid4
 
@@ -83,6 +84,10 @@ _TRANSITION_COLORS = {
 
 
 class UnverifiedChangeArtifacts(RuntimeError):
+    pass
+
+
+class InvalidChangeArtifacts(RuntimeError):
     pass
 
 
@@ -310,7 +315,8 @@ def write_change_artifacts(
             "blockysize": 256,
             "BIGTIFF": "IF_SAFER",
         }
-        actual_codes: set[int] = set()
+        expected_pixels = sha256()
+        counts = np.zeros(256, dtype=np.int64)
         source_paths = (
             before_classes_path,
             before_valid_mask_path,
@@ -321,23 +327,47 @@ def write_change_artifacts(
             for row_off, col_off, height, width in _windows(result):
                 transition = _read_transition_window(*sources, result, row_off, col_off, height, width)
                 output.write(transition, 1, window=Window(col_off, row_off, width, height))
-                actual_codes.update(int(code) for code in np.unique(transition) if code != NODATA_VALUE)
+                expected_pixels.update(transition)
+                counts += np.bincount(transition.ravel(), minlength=len(counts))
+
+        if not np.array_equal(counts[:CLASS_COUNT**2], result.transition_pixel_counts):
+            raise InvalidChangeArtifacts("制图像元数量与已保存矩阵不一致")
+        with bounded_gdal_cache(), open_transition_raster(transition_path, result.grid) as saved:
+            written_pixels = sha256()
+            for row_off, col_off, height, width in _windows(result):
+                written_pixels.update(saved.read(1, window=Window(col_off, row_off, width, height)))
+            if written_pixels.digest() != expected_pixels.digest():
+                raise InvalidChangeArtifacts("保存的转移栅格像元校验失败")
 
         visualization_path = temporary_directory / "visualization.png"
         with _visualization(transition_path) as visualization:
             visual_width, visual_height = visualization.size
             visualization.save(visualization_path, format="PNG", optimize=True)
+            _verify_visualization(visualization_path, visualization)
         legend_path = temporary_directory / "legend.json"
+        legend = _legend(sorted(code for code in _TRANSITION_COLORS if counts[code] > 0))
         legend_path.write_text(
-            json.dumps(_legend(sorted(actual_codes)), ensure_ascii=False, indent=2) + "\n",
+            json.dumps(legend, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
         )
+        _verify_legend(legend_path, legend)
         temporary_directory.replace(final_directory)
     except BaseException:
         shutil.rmtree(temporary_directory, ignore_errors=True)
         raise
 
     return _artifact_metadata(result, visual_width, visual_height)
+
+
+def _verify_visualization(path: Path, expected: Image.Image) -> None:
+    with Image.open(path, formats=["PNG"]) as saved:
+        if saved.mode != expected.mode or saved.size != expected.size or saved.tobytes() != expected.tobytes():
+            raise InvalidChangeArtifacts("已保存的缩略图与转移栅格不一致")
+
+
+def _verify_legend(path: Path, expected: dict) -> None:
+    if json.loads(path.read_text(encoding="utf-8")) != expected:
+        raise InvalidChangeArtifacts("已保存的转移图例与原任务无法匹配")
 
 
 def _artifact_metadata(result, visual_width: int, visual_height: int) -> dict:
@@ -382,7 +412,9 @@ def recover_change_artifacts(
         raise UnverifiedChangeArtifacts("暂不能读取原变化成果目录") from exc
 
     try:
-        transition_path = target / "transition.tif"
+        transition_path, visualization_path, legend_path = (target / name for name, _ in ARTIFACT_FILES.values())
+        for part in (transition_path, visualization_path, legend_path):
+            part.stat()
         with (
             _open_classification_sources(source_paths) as sources,
             open_transition_raster(transition_path, result.grid) as raster,
@@ -391,16 +423,15 @@ def recover_change_artifacts(
                 expected = _read_transition_window(*sources, result, row_off, col_off, height, width)
                 saved = raster.read(1, window=Window(col_off, row_off, width, height))
                 if not np.array_equal(expected, saved):
-                    raise UnverifiedChangeArtifacts("已保存的转移栅格与两期识别结果不一致")
-        with _visualization(transition_path) as expected, Image.open(target / "visualization.png", formats=["PNG"]) as png:
-            if png.mode != expected.mode or png.size != expected.size or png.tobytes() != expected.tobytes():
-                raise UnverifiedChangeArtifacts("已保存的缩略图与转移栅格不一致")
-            width, height = png.size
-        legend = json.loads((target / "legend.json").read_text(encoding="utf-8"))
+                    raise InvalidChangeArtifacts("已保存的转移栅格与两期识别结果不一致")
+        with _visualization(transition_path) as expected:
+            _verify_visualization(visualization_path, expected)
+            width, height = expected.size
         codes = sorted(code for code in _TRANSITION_COLORS if result.transition_pixel_counts[code] > 0)
-        if legend != _legend(codes):
-            raise UnverifiedChangeArtifacts("已保存的转移图例与原任务无法匹配")
-    except (OSError, ValueError, KeyError, TypeError, rasterio.errors.RasterioError) as exc:
+        _verify_legend(legend_path, _legend(codes))
+    except (FileNotFoundError, ValueError, Image.UnidentifiedImageError) as exc:
+        raise InvalidChangeArtifacts("已保存的变化制图不完整或格式无效") from exc
+    except (OSError, rasterio.errors.RasterioError) as exc:
         raise UnverifiedChangeArtifacts("暂不能核实已保存的变化成果") from exc
     return _artifact_metadata(result, width, height)
 

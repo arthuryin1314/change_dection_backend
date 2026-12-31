@@ -36,7 +36,7 @@ async def seed_history_assets(sessions, account, config, artifact_root, classifi
     from crud.image.records import get_image_by_id
     from models.change_results import ChangeRequest, ChangeResult
     from services.change.inputs import ResolvedChangeInputs, ResolvedPeriod
-    from services.change.orchestration import _succeeded_values
+    from services.change.orchestration import _matrix_values
     from services.change.transition_matrix import TransitionMatrixResult
     from services.inference.queue import QUEUED_RUNTIME
     from utils.gis.classification_area import summarize_classification_area_m2
@@ -96,7 +96,10 @@ async def seed_history_assets(sessions, account, config, artifact_root, classifi
         matrix = TransitionMatrixResult(**matrix_data)
         metadata = config['pair']['metadata']
         request = str(uuid4())
-        values = _succeeded_values(ResolvedChangeInputs(**periods), matrix, now) | {'artifact_metadata': metadata}
+        values = _matrix_values(ResolvedChangeInputs(**periods), matrix, now) | {
+            'status': 'SUCCEEDED', 'phase': 'SUCCEEDED', 'mapping_status': 'SUCCEEDED',
+            'completed_at': now, 'artifact_metadata': metadata,
+        }
         change = ChangeResult(request_id=request, user_id=user_id, lease_owner='a2-fixture', started_at=now,
                               before_image_id=account['beforeImageId'], after_image_id=account['afterImageId'],
                               before_result_id=periods['before'].id, after_result_id=periods['after'].id,

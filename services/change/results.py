@@ -8,7 +8,7 @@ from crud.inference import jobs as crud_jobs
 from crud.inference.jobs import ClassificationProgress
 from crud.inference.worker_status import get_availability
 from crud.personal_tasks.attempts import latest_comparison_attempt
-from models.change_results import ChangeRequest, ChangeResult
+from models.change_results import ChangeRequest, ChangeResult, has_saved_matrix
 from models.inference_jobs import InferenceJob
 from schemas.change.contracts import ChangePeriodProgress
 from schemas.change.errors import IDENTIFICATION_EXECUTION_FAILED, INVALID_CHANGE_AREA
@@ -16,6 +16,7 @@ from schemas.change.status import FAILED, PROCESSING, SUCCEEDED
 from services.change.cancellation import comparison_can_cancel
 from services.change.errors import ChangeResultError, deleted_submission, unbound_submission_error
 from services.change.inputs import comparison_input_unavailable, submitted_image_snapshot
+from services.change.mapping import mapping_status, matrix_ready
 from services.change.model_versions import comparison_versions
 from services.model.task_versions import task_model_versions
 from services.change.recovery import is_checking
@@ -95,11 +96,14 @@ def _serialize_transition(row) -> dict | None:
 
 def serialize_result(row, request_id: str, periods: dict | None = None) -> dict:
     model = row.submitted_inputs.get("model", {})
+    ready = matrix_ready(row)
     data = {
         "result_id": row.id,
         "request_id": request_id,
         "status": row.status,
         "phase": row.phase,
+        "matrix_status": "READY" if ready else "NOT_READY",
+        "mapping_status": mapping_status(row),
         "inputs": {
             "before_image_id": row.submitted_inputs.get("before_image_id", row.before_image_id),
             "after_image_id": row.submitted_inputs.get("after_image_id", row.after_image_id),
@@ -114,7 +118,7 @@ def serialize_result(row, request_id: str, periods: dict | None = None) -> dict:
         "heartbeat_at": format_timestamp(row.heartbeat_at),
         "completed_at": format_timestamp(row.completed_at),
     }
-    if row.status == SUCCEEDED:
+    if ready:
         transition = _serialize_transition(row)
         artifacts = serialize_artifacts(row)
         data.update(
@@ -153,7 +157,7 @@ def serialize_result(row, request_id: str, periods: dict | None = None) -> dict:
                 "height": row.raster_height,
                 "bounds": row.bounds,
             }
-    elif row.status == FAILED:
+    if row.status == FAILED:
         data.update(
             {
                 "error_code": row.error_code,
@@ -205,6 +209,8 @@ def _serialize_history_item(row, model: dict) -> dict:
         "request_id": row.request_id,
         "completed_at": format_timestamp(row.completed_at),
         "calculated_at": format_timestamp(row.calculated_at),
+        "matrix_status": "READY" if matrix_ready(row) else "NOT_READY",
+        "mapping_status": mapping_status(row),
         "result_status": _history_result_status(row),
         "model_available": model["status"] == "CURRENT",
         "model": model,
@@ -350,7 +356,7 @@ async def serialize_request(
     else:
         stored_error = row.error_data or {}
         progress = stored_error.get("period_progress", {}) if row.status == FAILED else {}
-    if row.status == FAILED and isinstance(row.submitted_inputs.get("snapshot_metadata"), dict):
+    if row.status == FAILED and not has_saved_matrix(row) and isinstance(row.submitted_inputs.get("snapshot_metadata"), dict):
         live, _ = await _live_periods(db, row, with_artifacts=True)
         progress = {
             period: {
@@ -383,31 +389,36 @@ async def serialize_request(
     data["can_cancel"] = (latest is not None and latest.result_id == row.id and not latest.legacy_unverified
                           and latest.status == "PROCESSING" and periods_can_cancel)
     reference = row.submitted_inputs.get("model", {})
-    if row.status == FAILED:
+    if row.status == FAILED and not has_saved_matrix(row):
         model, current_model, decision = await task_model_versions(db, reference, "land-cover")
         data.update(model=model, current_model=current_model, retry_unavailable_reason=retry_unavailable_reason(row, decision))
     else:
         [model] = await comparison_versions(db, [reference])
         data["model"] = model
+        if has_saved_matrix(row) and row.status == FAILED:
+            data.update(retryable=False, retry_unavailable_reason=retry_unavailable_reason(row, None))
     data["inputs"].update({key: value for key, value in selection.items() if key != "disposition"})
     if row.status == PROCESSING:
         data["checking"] = is_checking(row, stale=row.heartbeat_at <= datetime.now(timezone.utc) - crud_results.STALE_AFTER)
-    elif row.status == SUCCEEDED:
-        await _append_snapshot_artifacts(db, row, data)
+    if data["matrix_status"] == "READY":
+        await _append_snapshot_artifacts(db, row, data, live=progress if row.status == PROCESSING else None)
     return data
 
 
 def retry_unavailable_reason(row: ChangeResult, decision: VersionDecision | None) -> str | None:
+    if has_saved_matrix(row):
+        return "转移矩阵已保存，请查看原结果的制图状态。"
     if decision is None or (row.error_data or {}).get("retryable") is False:
         return "原任务已无法继续，请核对影像和模型后新建任务。"
     rejection = decision.rejection_for("retry_original")
     return rejection.message if rejection is not None else None
 
 
-async def _append_snapshot_artifacts(db: AsyncSession, row: ChangeResult, data: dict) -> None:
+async def _append_snapshot_artifacts(db: AsyncSession, row: ChangeResult, data: dict, *, live: dict | None = None) -> None:
     if not isinstance(row.submitted_inputs.get("snapshot_metadata"), dict):
         return
-    live, _ = await _live_periods(db, row, with_artifacts=True)
+    if live is None:
+        live, _ = await _live_periods(db, row, with_artifacts=True)
     for period in ("before", "after"):
         snapshot = data[period]
         if isinstance(snapshot, dict):
@@ -421,6 +432,8 @@ async def get_request_response(db: AsyncSession, request_id: str, user_id: int) 
     data = await serialize_request(db, row, request_id, binding)
     if row.status == PROCESSING:
         return 202, "变化分析处理中", data
+    if row.status == FAILED and has_saved_matrix(row):
+        return 200, "转移矩阵已保存，制图待补齐", data
     if row.status == FAILED:
         status = row.error_http_status
         assert status is not None and row.error_message is not None
@@ -440,7 +453,7 @@ async def get_request_response(db: AsyncSession, request_id: str, user_id: int) 
 
 
 async def list_history(db: AsyncSession, user_id: int, page: int, page_size: int) -> dict:
-    rows, total = await crud_results.list_succeeded_history(
+    rows, total = await crud_results.list_history(
         db,
         user_id,
         offset=(page - 1) * page_size,
@@ -456,7 +469,7 @@ async def list_history(db: AsyncSession, user_id: int, page: int, page_size: int
 
 
 async def get_history(db: AsyncSession, result_id: int, user_id: int) -> dict:
-    row = await crud_results.get_succeeded_history_by_id(db, result_id, user_id)
+    row = await crud_results.get_history_by_id(db, result_id, user_id)
     if row is None:
         raise ChangeResultError(404, "历史记录不存在或无权访问")
     if _history_result_status(row) == "INCOMPLETE":
@@ -473,7 +486,7 @@ async def get_history(db: AsyncSession, result_id: int, user_id: int) -> dict:
 
 
 async def get_downloadable_history(db: AsyncSession, result_id: int, user_id: int) -> ChangeResult:
-    row = await crud_results.get_succeeded_history_by_id(db, result_id, user_id)
+    row = await crud_results.get_history_by_id(db, result_id, user_id)
     if row is None:
         raise ChangeResultError(404, "历史记录不存在或无权访问")
     return row
@@ -481,7 +494,7 @@ async def get_downloadable_history(db: AsyncSession, result_id: int, user_id: in
 
 async def get_downloadable_result(db: AsyncSession, request_id: str, user_id: int) -> ChangeResult:
     row = await crud_results.get_by_request(db, request_id, user_id)
-    if row is None or row.status != SUCCEEDED:
+    if row is None or (row.status != SUCCEEDED and not has_saved_matrix(row)):
         raise ChangeResultError(404, "暂未找到已完成的变化结果，请先查看检测进度或到“变化历史”核对")
     return row
 
@@ -493,6 +506,7 @@ async def get_artifact_metadata(db: AsyncSession, request_id: str, user_id: int)
     if row.status != SUCCEEDED:
         raise ChangeResultError(409, "制图成果尚不可用，请查看任务进度", {
             "error_code": "RESULT_NOT_READY", "status": row.status, "request_id": request_id,
+            "mapping_status": mapping_status(row),
             "actions": ["check_status"],
         })
     return serialize_artifacts(row)
