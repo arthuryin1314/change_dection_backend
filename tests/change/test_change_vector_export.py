@@ -1,10 +1,12 @@
 from collections import Counter
 from types import SimpleNamespace
 import asyncio
+from uuid import uuid4
 from zipfile import ZipFile
 
 import fiona
 import numpy as np
+from psycopg2.extras import Json
 import pytest
 import rasterio
 from rasterio.transform import from_origin
@@ -15,6 +17,7 @@ from crud.change import results as crud_results
 from services.change.vector_export import get_vector_source
 from services.exports import artifacts
 from services.exports.sources import MissingSourceRaster, UnavailableSourceRaster
+from tests.support.vector_exports import VECTOR_URL, process_export, vector_request
 
 
 
@@ -140,6 +143,7 @@ def test_change_vector_rejects_another_user_and_explains_missing_raster(vector_c
     for metadata in (row.artifact_metadata, None):
         row.artifact_metadata = metadata
         source = asyncio.run(get_vector_source(None, 7, "41"))
+        artifacts.require_generation_available(source)
         with pytest.raises(MissingSourceRaster):
             artifacts.build(source, 41, "gpkg")
         assert not artifacts.product(41, "gpkg").exists()
@@ -155,3 +159,52 @@ def test_saved_grid_damage_fails_generation_without_hiding_the_source(vector_cas
     with pytest.raises(UnavailableSourceRaster):
         artifacts.build(source, 41, "gpkg")
     assert not artifacts.product(41, "gpkg").exists()
+
+
+@pytest.mark.postgres
+@pytest.mark.parametrize("mapping_status", ["FAILED", "STOPPED"])
+def test_partial_comparison_needs_a_registered_raster_for_a_new_vector(inference_env, mapping_status):
+    env = inference_env
+    with env.connection.cursor() as cursor:
+        cursor.execute("""
+            INSERT INTO change_results
+                (request_id, user_id, calculation_version, grid_policy_version, status, phase,
+                 mapping_status, submitted_inputs, lease_owner, started_at, heartbeat_at, created_at,
+                 completed_at, calculated_at, matrix_m2, crs, transform, raster_width, raster_height)
+            VALUES (%s, %s, 'test', 'test', 'FAILED', 'FAILED', %s, '{}', 'test',
+                    now(), now(), now(), now(), now(), %s, 'EPSG:32651', %s, 1, 1)
+            RETURNING id
+        """, (str(uuid4()), env.user.id, mapping_status, Json([[0] * 6 for _ in range(6)]), Json(list(TRANSFORM)[:6])))
+        result_id, = cursor.fetchone()
+    payload = vector_request("classification_change", result_id)
+
+    rejected = env.client.post(VECTOR_URL, json=payload)
+
+    assert rejected.status_code == 409, rejected.text
+    assert rejected.json()["data"]["error_code"] == "CHANGE_MAPPING_RASTER_REQUIRED"
+    assert env.client.get(VECTOR_URL, params=payload).json()["data"] is None
+    assert env.client.get("/api/tasks", params={"kind": "vector_export"}).json()["data"]["items"] == []
+    assert env.client.get("/api/notifications").json()["data"]["items"] == []
+
+    raster = env.binary_root.parent / str(result_id) / "transition.tif"
+    raster.parent.mkdir(parents=True)
+    write_transition(raster, np.array([[15]], dtype=np.uint8))
+    with env.connection.cursor() as cursor:
+        cursor.execute("UPDATE change_results SET artifact_metadata=%s WHERE id=%s", (Json({
+            "artifact_version": "change-artifacts-v1",
+            "transition_geotiff": {"filename": "transition.tif", "media_type": "image/tiff"},
+        }), result_id))
+    item = process_export(env, payload)
+    assert item["status"] == "ready"
+
+    raster.unlink()
+    reused = env.client.post(VECTOR_URL, json=payload)
+    assert reused.status_code == 200, reused.text
+    assert (reused.json()["data"]["id"], reused.json()["data"]["created"]) == (item["id"], False)
+    grant = env.client.post(f"/api/exports/{item['id']}/download")
+    assert grant.status_code == 200, grant.text
+    downloaded = env.client.get(grant.json()["data"]["url"])
+    assert downloaded.status_code == 200 and downloaded.content.startswith(b"SQLite format 3\0")
+    new_format = env.client.post(VECTOR_URL, json=vector_request("classification_change", result_id, "shp"))
+    assert new_format.status_code == 409, new_format.text
+    assert new_format.json()["data"]["error_code"] == "CHANGE_MAPPING_RASTER_REQUIRED"

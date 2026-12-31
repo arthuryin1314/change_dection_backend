@@ -33,6 +33,14 @@ def check_mapping_access(row: ChangeResult, purpose: Literal["report", "vector",
         raise ChangeResultError(409, "变化图尚未生成，需补齐变化图后才能生成报告。", {
             "error_code": "CHANGE_MAPPING_REQUIRED", "mapping_status": status, "actions": ["check_result"],
         })
+    if purpose == "vector" and status in ("FAILED", "STOPPED"):
+        try:
+            resolve_saved_artifact(row.id, row.artifact_metadata, "transition_geotiff")
+        except (ChangeResultError, OSError) as exc:
+            raise ChangeResultError(409, "缺少可用的转移栅格，无法生成矢量。", {
+                "error_code": "CHANGE_MAPPING_RASTER_REQUIRED", "mapping_status": status,
+                "actions": ["check_result"],
+            }) from exc
     if purpose == "report" and status == "UNVERIFIED":
         raise ChangeResultError(409, "暂时无法确认这条历史的变化图来源，核实后才能生成报告。", {
             "error_code": "CHANGE_MAPPING_UNVERIFIED", "mapping_status": status, "actions": ["check_result"],
