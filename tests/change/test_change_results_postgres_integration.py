@@ -72,6 +72,46 @@ def _cleanup(user_id: int) -> None:
         connection.close()
 
 
+def test_matrix_migration_distinguishes_legacy_format_and_protects_partial_history():
+    schema = sql.Identifier(f"change_mapping_{uuid4().hex}")
+    migration = Path("migrations/044_comparison_matrix_before_mapping.sql")
+    upgrade = migration.read_text(encoding="utf-8")
+    rollback = (migration.parent / "rollback" / migration.name).read_text(encoding="utf-8")
+    connection = psycopg2.connect(_database_url())
+    connection.autocommit = True
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(sql.SQL("CREATE SCHEMA {}").format(schema))
+            cursor.execute(sql.SQL("SET search_path TO {}").format(schema))
+            cursor.execute("""
+                CREATE TABLE change_results (
+                    id serial PRIMARY KEY, user_id bigint, status text, calculation_version text,
+                    grid_policy_version text, artifact_metadata json, calculated_at timestamptz,
+                    completed_at timestamptz, matrix_m2 json
+                );
+                INSERT INTO change_results (status, calculation_version, grid_policy_version, matrix_m2)
+                VALUES ('SUCCEEDED', 'transition-matrix-v1', 'same-grid-v0', '[[1]]'),
+                       ('SUCCEEDED', 'other', 'same-grid-v0', '[[2]]');
+            """)
+            cursor.execute(upgrade)
+            cursor.execute(upgrade)
+            cursor.execute("SELECT mapping_status FROM change_results ORDER BY id")
+            assert cursor.fetchall() == [("LEGACY_NO_MAP",), (None,)]
+            cursor.execute(rollback)
+            cursor.execute(upgrade)
+            cursor.execute("UPDATE change_results SET status = 'FAILED', mapping_status = 'FAILED' WHERE id = 2")
+            with pytest.raises(psycopg2.errors.RaiseException, match="无法回退"):
+                cursor.execute(rollback)
+            cursor.execute("ROLLBACK")
+            cursor.execute("SELECT mapping_status, matrix_m2 FROM change_results WHERE id = 2")
+            assert cursor.fetchone() == ("FAILED", [[2]])
+    finally:
+        with connection.cursor() as cursor:
+            cursor.execute("ROLLBACK")
+            cursor.execute(sql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(schema))
+        connection.close()
+
+
 def test_migrations_004_and_005_backfill_legacy_rows_and_are_idempotent():
     schema_name = f"change_migration_{uuid4().hex}"
     connection = psycopg2.connect(_database_url())
