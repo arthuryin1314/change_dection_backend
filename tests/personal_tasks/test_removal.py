@@ -425,6 +425,89 @@ def test_removing_failed_comparison_retires_redirected_retry_but_keeps_its_indep
     assert [ref.task_id for ref in references(env, source["after_image_id"])] == [active["id"]]
 
 
+def test_removing_failed_comparison_keeps_independent_partial_history_and_source_files(inference_env, monkeypatch):
+    import rasterio
+    from rasterio.transform import from_origin
+
+    from services.change import orchestration, submissions
+
+    env = inference_env
+    scheduled = []
+    monkeypatch.setattr(submissions, "schedule_change_orchestration", lambda *args: scheduled.append(args))
+    monkeypatch.setattr(orchestration, "AsyncSessionLocal", env.sessions)
+    with rasterio.open(env.source, "r+") as source:
+        source.crs = "EPSG:4326"
+        source.transform = from_origin(121, 32, 0.00001, 0.00001)
+    images = pair(env)
+    payload = {**images, "model_id": register(env)["model_id"]}
+    results = "/api/change-results"
+
+    def submit_comparison():
+        submitted = env.client.post(results, json={**payload, "request_id": str(uuid4())})
+        assert submitted.status_code == 202, submitted.text
+        return submitted.json()["data"]
+
+    def fail_matrix(*args):
+        raise RuntimeError("受控矩阵计算失败")
+
+    first = submit_comparison()
+    classification = worker(env, Containers())
+    assert asyncio.run(classification.run_once())
+    assert asyncio.run(classification.run_once())
+    with monkeypatch.context() as faults:
+        faults.setattr(orchestration, "compute_transition_matrix_m2", fail_matrix)
+        asyncio.run(orchestration.run_change_orchestration(*scheduled[0]))
+    first_task = f"/api/tasks/{first['task_id']}"
+    assert data(env.client.get(first_task))["status"] == "FAILED"
+
+    def fail_map(**kwargs):
+        raise OSError("受控制图写入失败")
+
+    second = submit_comparison()
+    assert second["result_id"] != first["result_id"]
+    for period in ("before", "after"):
+        assert second["periods"][period]["source"] == "REUSED"
+    assert not asyncio.run(classification.run_once())
+    monkeypatch.setattr(orchestration, "write_change_artifacts", fail_map)
+    asyncio.run(orchestration.run_change_orchestration(*scheduled[1]))
+    history_path = f"{results}/history/{second['result_id']}"
+    saved = data(env.client.get(history_path))
+    assert (saved["matrix_status"], saved["mapping_status"]) == ("READY", "FAILED")
+    assert data(env.client.get(f"/api/tasks/{second['task_id']}"))["status"] == "PARTIAL"
+
+    period_ids = {period: saved["periods"][period]["result_id"] for period in ("before", "after")}
+    protected_files = [env.source, env.root / "after.tif", *(
+        env.root / "results" / result_id / filename for result_id in period_ids.values()
+        for filename in ("classes.tif", "valid_mask.tif")
+    )]
+    original_bytes = {path: path.read_bytes() for path in protected_files}
+    preview = data(env.client.post(f"{first_task}/removal-preview"))
+    assert {item["id"] for item in preview["retained_results"]} == set(period_ids.values())
+    data(env.client.post(f"{first_task}/remove", json={"confirmation_token": preview["confirmation_token"]}))
+
+    assert env.client.get(first_task).status_code == 404
+    assert env.client.get(f"{results}/{first['request_id']}").status_code == 410
+    preserved = data(env.client.get(history_path))
+    assert (preserved["matrix_m2"], preserved["calculated_at"], preserved["mapping_status"]) == (
+        saved["matrix_m2"], saved["calculated_at"], "FAILED",
+    )
+    assert {path: path.read_bytes() for path in protected_files} == original_bytes
+
+    identification = "/api/identification-results/history"
+    for period, result_id in period_ids.items():
+        image_id = images[f"{period}_image_id"]
+        assert {(ref.kind, ref.business_id, ref.task_id, ref.status) for ref in references(env, image_id)} == {
+            ("classification_change", str(second["result_id"]), second["task_id"], "PARTIAL"),
+            ("identification", result_id, None, "SUCCEEDED"),
+        }
+        assert env.client.get(f"{identification}/{result_id}").status_code == 200
+        blocked = data(env.client.post(f"{identification}/delete-preview", json={"result_ids": [result_id]}))
+        assert blocked["deletable_ids"] == []
+        [excluded] = blocked["excluded"]
+        assert excluded["reason"] == "REFERENCED"
+        assert [ref["result_id"] for ref in excluded["references"]] == [second["result_id"]]
+
+
 @pytest.mark.parametrize("shared_after", [False, True])
 def test_failed_comparison_preserves_a_queued_period_until_safe_to_remove(inference_env, monkeypatch, shared_after):
     from model_worker.runtime import RuntimeFailure
