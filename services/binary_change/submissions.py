@@ -21,8 +21,9 @@ from schemas.binary_change.contracts import CreateBinaryChangeTask, RetryBinaryC
 from schemas.model.manifest import ModelManifest
 from services.binary_change.artifacts import binary_artifact_path, binary_storage_root, inspect_binary_artifact
 from services.binary_change.errors import BinaryTaskError
+from services.binary_change.identity import binary_model_identity, binary_result_identity
 from services.binary_change.receipts import (
-    binary_result_identity, check_fingerprint, rejection_error, request_result, source_identity, temporarily_rejected,
+    check_fingerprint, rejection_error, request_result, source_identity, temporarily_rejected,
 )
 from services.image.errors import WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError
 from services.image.inputs import lock_inputs, prepare_inputs
@@ -59,17 +60,10 @@ async def resolve_model(
         status = 422 if rejection.code == "MODEL_VERSION_INCOMPATIBLE" else 409
         raise BinaryTaskError(status, rejection.message, error_code=rejection.code)
     assert version is not None
-    return {
-        "id": model.id,
-        "name": model.model_name,
-        "version_id": version.id,
-        "version": version.version,
-        "threshold": ModelManifest.model_validate(version.manifest).threshold,
-        "package_sha256": version.package_sha256,
-        "weight_sha256": version.weight_sha256,
-        "code_config_sha256": version.code_config_sha256,
-        "image_digest": version.image_digest,
-    }
+    manifest = ModelManifest.model_validate(version.manifest)
+    if version.version != manifest.version:
+        raise BinaryTaskError(409, "模型版本记录与原模型包不一致。", error_code="MODEL_VERSION_UNAVAILABLE")
+    return {"name": model.model_name, **binary_model_identity(version, manifest)}
 
 
 async def submit_binary_task(

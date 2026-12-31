@@ -9,13 +9,14 @@ from sqlalchemy import text
 from tests.support.binary_change import BinaryContainers, TASKS, consumer, pair, register_binary, submit
 from tests.support.inference import switch_owner, wait_for_blocked_request
 from tests.support.postgres import POSTGRES_MARKS
+from utils.security.jwt_utils import create_history_deletion_token
 
 
 pytestmark = POSTGRES_MARKS
 
 
 @pytest.fixture
-def damaged_history(inference_env):
+def saved_history(inference_env):
     env = inference_env
     model = register_binary(env)
     task = submit(env, {**pair(env), "model_id": model["model_id"]})
@@ -24,8 +25,36 @@ def damaged_history(inference_env):
     result_url = f"{TASKS}/{task_id}/result"
     result = env.client.get(result_url).json()["data"]
     assert result["changed_pixels"] > 0
-    (env.binary_root / task_id / "binary.tif").unlink()
     return env, model, task_id, result_url, result
+
+
+@pytest.fixture
+def damaged_history(saved_history):
+    env, _, task_id, _, _ = saved_history
+    (env.binary_root / task_id / "binary.tif").unlink()
+    return saved_history
+
+
+@pytest.fixture
+def same_source_history(saved_history):
+    env, _, task_id, _, _ = saved_history
+    copy_id = uuid4().hex
+    target = env.binary_root / task_id / "binary.tif"
+    copy = env.binary_root / copy_id / "binary.tif"
+    copy.parent.mkdir()
+    copy.write_bytes(target.read_bytes())
+    with env.connection.cursor() as cursor:
+        cursor.execute("""
+            INSERT INTO binary_change_results (id,user_id,identity_sha256,inputs,model,artifact,succeeded_at)
+            SELECT %s,user_id,identity_sha256,inputs,model,artifact,succeeded_at
+            FROM binary_change_results WHERE id=%s
+        """, (copy_id, task_id))
+        cursor.execute("""
+            INSERT INTO inference_jobs (id,binary_result_id,version_id,image_path,status,created_at,finished_at)
+            SELECT %s,%s,version_id,image_path,status,created_at,finished_at
+            FROM inference_jobs WHERE binary_result_id=%s
+        """, (uuid4().hex, copy_id, task_id))
+    return saved_history, copy_id, target
 
 
 def test_repair_acceptance_repeats_one_operation_and_keeps_saved_history(damaged_history):
@@ -150,6 +179,54 @@ def test_deletion_reconfirms_when_repair_changes_the_previewed_scope(damaged_his
     assert updated["binary_repairs_to_stop"] == int(changed_scope != "newly-repaired")
     response = env.client.post(f"{deletion_url}/delete-confirm", json={"confirmation_token": updated["confirmation_token"]})
     assert response.json()["data"]["deleted_ids"] == [f"binary:{task_id}"]
+
+
+@pytest.mark.parametrize("damage", ["missing", "corrupt"])
+def test_deletion_reconfirms_after_recheck_restores_a_same_source_copy(same_source_history, damage):
+    (env, _, task_id, url, _), _, target = same_source_history
+    original_bytes = target.read_bytes()
+    if damage == "missing":
+        target.unlink()
+    else:
+        target.write_bytes(b"corrupt raster")
+    deletion_url = "/api/change-results/history"
+    result_ids = {"result_ids": [f"binary:{task_id}"]}
+    preview = env.client.post(f"{deletion_url}/delete-preview", json=result_ids).json()["data"]
+    checked = env.client.post(f"{url}/check")
+    assert checked.status_code == 200, checked.text
+    assert checked.json()["data"]["raster_status"] == "available"
+    assert checked.json()["data"]["repair"] is None
+
+    stale = env.client.post(f"{deletion_url}/delete-confirm", json={"confirmation_token": preview["confirmation_token"]})
+    assert stale.status_code == 409, stale.text
+    assert stale.json()["data"]["error_code"] == "BINARY_REPAIR_DELETE_PREVIEW_CHANGED"
+    assert target.read_bytes() == original_bytes
+    fresh = env.client.post(f"{deletion_url}/delete-preview", json=result_ids).json()["data"]
+    assert preview["binary_rasters_to_delete"] == int(damage == "corrupt")
+    assert fresh["binary_rasters_to_delete"] == 1
+    assert env.client.post(f"{deletion_url}/delete-confirm", json={
+        "confirmation_token": fresh["confirmation_token"],
+    }).json()["data"]["deleted_ids"] == result_ids["result_ids"]
+
+
+@pytest.mark.parametrize("legacy_token", [False, True], ids=["with-raster-signatures", "legacy"])
+def test_deletion_keeps_the_preview_for_other_unchanged_history_after_one_is_removed(same_source_history, legacy_token):
+    (env, _, task_id, _, _), copy_id, _ = same_source_history
+    deletion_url = "/api/change-results/history"
+    first_id, second_id = f"binary:{task_id}", f"binary:{copy_id}"
+    if legacy_token:
+        batch_token = create_history_deletion_token(env.user.id, "classification", [first_id, second_id])
+    else:
+        batch = env.client.post(f"{deletion_url}/delete-preview", json={"result_ids": [first_id, second_id]}).json()["data"]
+        batch_token = batch["confirmation_token"]
+    first = env.client.post(f"{deletion_url}/delete-preview", json={"result_ids": [first_id]}).json()["data"]
+    assert env.client.post(f"{deletion_url}/delete-confirm", json={
+        "confirmation_token": first["confirmation_token"],
+    }).json()["data"]["deleted_ids"] == [first_id]
+
+    confirmed = env.client.post(f"{deletion_url}/delete-confirm", json={"confirmation_token": batch_token})
+    assert confirmed.status_code == 200, confirmed.text
+    assert confirmed.json()["data"]["deleted_ids"] == [second_id]
 
 
 @pytest.mark.parametrize("repair_wins", [True, False], ids=["repair-lock-first", "closure-lock-first"])

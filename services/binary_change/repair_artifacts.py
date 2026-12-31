@@ -1,6 +1,7 @@
 """Verify and publish only the missing or corrupt raster of a saved binary result."""
 
 from dataclasses import dataclass
+from hashlib import blake2b
 from math import isfinite
 from pathlib import Path
 import re
@@ -12,7 +13,8 @@ from rasterio.errors import CRSError, RasterioError
 
 from models.binary_change_results import BinaryAreaSummary, BinaryArtifactMetadata
 from services.binary_change.artifacts import (
-    BinaryArtifactError, check_binary_raster, inspect_binary_artifact, summarize_binary_areas,
+    BinaryArtifactError, binary_artifact_path, binary_storage_root, check_binary_raster, inspect_binary_artifact,
+    summarize_binary_areas,
 )
 from utils.content_hash import FileIdentity, resolve_stable_content_sha256
 
@@ -75,6 +77,23 @@ def binary_target_signature(target: Path) -> tuple[int, ...] | None:
     except FileNotFoundError:
         return None
     return stat.st_dev, stat.st_ino, stat.st_mode, stat.st_size, stat.st_ctime_ns, stat.st_mtime_ns
+
+
+def deletion_raster_signatures(result_ids: list[str]) -> list[int]:
+    root = binary_storage_root()
+    signatures = []
+    for result_id in result_ids:
+        try:
+            identity = binary_target_signature(binary_artifact_path(root, result_id))
+        except (OSError, BinaryRepairArtifactError):
+            identity = None
+        # Zero means no file identity could be observed. Keep batch preview claims compact.
+        signature = 0
+        if identity is not None:
+            digest = blake2b(str(identity).encode(), digest_size=8).digest()
+            signature = int.from_bytes(digest, "big") + 1
+        signatures.append(signature)
+    return signatures
 
 
 @dataclass

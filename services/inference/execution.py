@@ -17,7 +17,7 @@ from rs_runner import PAIRED_INPUT_FAILURES
 from rs_runner.alignment import ALIGNMENT_VALIDATION_FAILED, AlignmentValidationError
 from schemas.model.manifest import ModelManifest
 from services.binary_change.artifacts import BinaryArtifactError
-from services.binary_change.receipts import binary_result_identity
+from services.binary_change.identity import binary_model_identity, binary_result_identity, original_binary_model_matches
 from services.binary_change.repair_artifacts import BinaryRepairArtifactError
 from services.inference.errors import inference_failure_message
 from services.personal_tasks.attempts import record_inference_outcome
@@ -414,13 +414,8 @@ class InferenceExecution:
             if row is None or row.user_id != repair.user_id or row.succeeded_at is None:
                 raise RuntimeFailure("OWNERSHIP_LOST", "原二值成果已无法访问")
             model = row.model
-            pinned = {
-                "id": version.model_id, "version_id": version.id, "version": manifest.version,
-                "threshold": manifest.threshold, "package_sha256": version.package_sha256,
-                "weight_sha256": version.weight_sha256, "code_config_sha256": version.code_config_sha256,
-                "image_digest": version.image_digest,
-            }
-            if any(pinned[key] is None or model.get(key) != pinned[key] for key in pinned):
+            pinned = binary_model_identity(version, manifest)
+            if version.version != manifest.version or not original_binary_model_matches(model, pinned):
                 raise RuntimeFailure("ASSET_CHANGED", "原推理模型版本、阈值或文件已改变")
             if (len(row.inputs) != 2 or row.inputs[0]["path"] != job.image_path
                     or binary_result_identity(row.inputs, model) != row.identity_sha256):

@@ -1,7 +1,5 @@
 """Replay an accepted binary submission or explain its recorded rejection."""
 
-from hashlib import sha256
-import json
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -34,12 +32,6 @@ def check_fingerprint(receipt: BinaryChangeRequest, fingerprint: str) -> None:
 
 def source_identity(inputs: tuple[PreparedInput, ...]) -> list[list]:
     return [[source.image_id, source.content_version, source.sha256, source.mask_sha256] for source in inputs]
-
-
-def binary_result_identity(inputs: list[dict], model: dict) -> str:
-    ordered_sources = [(source["id"], source["sha256"], source["mask_sha256"]) for source in inputs]
-    values = [*ordered_sources, model["version_id"], model["threshold"]]
-    return sha256(json.dumps(values, separators=(",", ":")).encode()).hexdigest()
 
 
 def temporarily_rejected(request_id: UUID, *, can_resubmit: bool) -> BinaryTaskError:

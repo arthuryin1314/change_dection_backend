@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from collections import defaultdict
 from collections.abc import Collection, Sequence
@@ -21,6 +22,7 @@ from models.classification_results import ClassificationResult
 from models.personal_tasks import AttemptStatus
 from schemas.exports.contracts import ExportSource
 from schemas.history.contracts import HistoryDeletionKind
+from services.binary_change.repair_artifacts import deletion_raster_signatures
 from services.binary_change.repairs import stop_deleted_repairs
 from services.image.errors import WorkflowConflictError
 from services.personal_tasks.exports import record_export_outcome
@@ -97,8 +99,11 @@ async def preview_history_deletion(
     affected_repairs = {}
     if binary_ids:
         active, published = await binary_repair_deletion_scope(db, user_id, binary_ids)
-        scope = {"active_binary_repairs": active, "published_binary_repairs": published}
-        affected_repairs = {"binary_repairs_to_stop": len(active)}
+        rasters = await asyncio.to_thread(deletion_raster_signatures, binary_ids)
+        scope = {"active_binary_repairs": active, "published_binary_repairs": published,
+                 "binary_raster_signatures": rasters}
+        affected_repairs = {"binary_repairs_to_stop": len(active),
+                            "binary_rasters_to_delete": sum(signature != 0 for signature in rasters)}
     confirmation_token = create_history_deletion_token(user_id, history, deletable_ids, scope=scope) if deletable_ids else None
     return {"deletable_ids": deletable_ids, "excluded": excluded, "confirmation_token": confirmation_token,
             **affected_repairs}
@@ -117,7 +122,17 @@ async def confirm_history_deletion(
     binary_result_ids = [row.id for _, row in candidates if isinstance(row, BinaryChangeResult)]
     if binary_result_ids:
         active, published = await binary_repair_deletion_scope(db, user_id, binary_result_ids)
-        if (set(active).difference(scope.get("active_binary_repairs", ()))
+        changed_rasters = False
+        prior_rasters = scope.get("binary_raster_signatures")
+        if prior_rasters is not None:
+            previewed_ids = [result_id.removeprefix("binary:") for result_id in result_ids if isinstance(result_id, str)]
+            previewed_rasters = dict(zip(previewed_ids, prior_rasters, strict=True))
+            rasters = await asyncio.to_thread(deletion_raster_signatures, binary_result_ids)
+            changed_rasters = any(
+                signature != 0 and signature != previewed_rasters[result_id]
+                for result_id, signature in zip(binary_result_ids, rasters, strict=True)
+            )
+        if (changed_rasters or set(active).difference(scope.get("active_binary_repairs", ()))
                 or set(published).difference(scope.get("published_binary_repairs", ()))):
             raise WorkflowConflictError(
                 "二值检测修复已改变删除范围。请重新查看可删除的记录和受影响的修复，再确认删除。",

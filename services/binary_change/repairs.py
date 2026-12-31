@@ -16,7 +16,9 @@ from models.inference_jobs import InferenceJob
 from schemas.binary_change.contracts import BinaryRepairFailure, BinaryRepairStatus
 from services.binary_change.artifacts import BinaryRasterStatus, binary_artifact_path, binary_storage_root
 from services.binary_change.errors import BinaryTaskError
-from services.binary_change.receipts import binary_result_identity
+from services.binary_change.identity import (
+    binary_result_identity, has_original_binary_model_identity, original_binary_model_matches,
+)
 from services.binary_change.repair_artifacts import (
     BinaryRepairArtifactError, binary_target_signature, has_binary_repair_evidence, prepare_binary_repair,
 )
@@ -33,8 +35,6 @@ from services.personal_tasks.attempts import accept_task, finish_attempt
 
 logger = logging.getLogger(__name__)
 DAMAGED = {"missing", "corrupt"}
-_MODEL_EVIDENCE = ("id", "version_id", "version", "threshold", "package_sha256", "weight_sha256", "code_config_sha256",
-                   "image_digest")
 _INPUT_UNAVAILABLE = "原影像或有效掩膜已改变或不可用，无法按原条件修复。"
 
 
@@ -63,7 +63,7 @@ def _require_evidence(inputs: list[dict], model: dict, artifact: BinaryArtifactM
         raise BinaryTaskError(409, "原成果缺少完整校验资料，无法确认重推结果的一致性。",
                               error_code="BINARY_REPAIR_EVIDENCE_MISSING")
     if (len(inputs) != 2 or any(not {"id", "path", "sha256", "mask_sha256"} <= source.keys() for source in inputs)
-            or any(key not in model for key in _MODEL_EVIDENCE) or binary_result_identity(inputs, model) != identity):
+            or not has_original_binary_model_identity(model) or binary_result_identity(inputs, model) != identity):
         raise BinaryTaskError(409, "原记录缺少可核实的影像、有效掩膜或模型参数，无法按原条件重推。",
                               error_code="BINARY_REPAIR_EVIDENCE_MISSING")
 
@@ -250,7 +250,7 @@ async def submit(db: AsyncSession, user_id: int, result_id: str, request_id: UUI
     except (WorkflowNotFoundError, WorkflowInputError, WorkflowConflictError) as exc:
         raise BinaryTaskError(409, _INPUT_UNAVAILABLE, error_code="BINARY_REPAIR_INPUT_UNAVAILABLE") from exc
     resolved = await resolve_model(db, model["id"], assets, exact_version_id=model["version_id"], action="repair_original")
-    if any(resolved[key] != model[key] for key in _MODEL_EVIDENCE):
+    if not original_binary_model_matches(model, resolved):
         raise BinaryTaskError(409, "原模型版本的文件或参数已变化，无法按原条件修复。",
                               error_code="BINARY_REPAIR_MODEL_CHANGED")
 
