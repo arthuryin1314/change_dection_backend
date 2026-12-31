@@ -8,13 +8,15 @@ import rasterio
 from PIL import Image
 from rasterio.transform import from_origin
 
+from crud.change import results as change_crud
+from services.change import vector_export
 from services.change.artifact_access import readable_artifact_path
 from services.change.artifact_recovery import prepare_change_artifacts
-from services.change.artifacts import InvalidChangeArtifacts
+from services.change.artifacts import InvalidChangeArtifacts, vector_source_artifact_metadata
 from services.change.errors import ChangeResultError
 from services.change.transition_matrix import compute_transition_matrix_m2
 from services.change.vector_export import get_vector_source
-from crud.change import results as change_crud
+from services.exports import artifacts as vector_artifacts
 from utils.content_hash import FileIdentity
 
 
@@ -156,3 +158,46 @@ async def test_new_vector_is_blocked_for_damaged_raster_and_existing_source_key_
 
     assert damaged.generation_block.error_code == "CHANGE_MAPPING_RASTER_REQUIRED"
     assert damaged.fingerprint == original.fingerprint
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("damaged,missing", [
+    ("visualization.png", False), ("legend.json", False),
+    ("visualization.png", True), ("legend.json", True), ("transition.tif", False),
+])
+async def test_old_vector_source_uses_the_raster_when_a_derivative_is_unavailable(original_map, monkeypatch, damaged, missing):
+    root, result, _, _, metadata = original_map
+    legacy_metadata = vector_source_artifact_metadata(metadata)
+    del legacy_metadata["artifact_version"]
+    row = SimpleNamespace(
+        id=41, status="SUCCEEDED", mapping_status=None, artifact_metadata=legacy_metadata,
+        before_snapshot=None, after_snapshot=None, analysis_identity_sha256="original", calculated_at=None,
+        crs=str(result.grid.crs), transform=list(result.grid.transform)[:6],
+        raster_width=result.grid.width, raster_height=result.grid.height,
+    )
+
+    async def lookup(*_args):
+        return row
+
+    async def verify(*_args):
+        assert not missing, "缺少派生成品时不需要核实完整三件"
+        raise ChangeResultError(409, "旧变化图文件校验失败", {
+            "error_code": "CHANGE_MAPPING_UNVERIFIED", "missing_items": [damaged],
+        })
+
+    if missing:
+        (root / "41" / damaged).unlink()
+    monkeypatch.setattr(change_crud, "get_history_by_id", lookup)
+    monkeypatch.setattr(vector_export, "verify_legacy_artifact_metadata", verify)
+    source = await vector_artifacts.get_source(None, 1, "classification_change", "41")
+    verify_source = vector_artifacts.generation_verifier(source)
+    assert verify_source is not None
+    if damaged == "transition.tif":
+        with pytest.raises(vector_artifacts.ExportError) as error:
+            await verify_source(None, 1, "41")
+        assert error.value.error_code == "CHANGE_MAPPING_UNVERIFIED"
+    else:
+        await verify_source(None, 1, "41")
+        stage = root / "vector"
+        stage.mkdir()
+        assert source.generate(stage, "gpkg").is_file()

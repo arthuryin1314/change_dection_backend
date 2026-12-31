@@ -66,6 +66,7 @@ def _request_fingerprint(payload: CreateChangeResultRequest) -> str:
 async def _submitted_registry_inputs(
     db: AsyncSession, user_id: int, model_id: int, prepared: tuple[PreparedInput, ...],
     runtime: QueuedInferenceRuntime, preparation: ClassificationPreparation, *, version_id: int | None = None,
+    damaged_result_id: int | None = None,
 ) -> tuple[dict, tuple[str, str], ChangeResult | None]:
     try:
         before, after = await lock_inputs(db, user_id, prepared)
@@ -96,7 +97,9 @@ async def _submitted_registry_inputs(
         for source in prepared
     )
     identity = comparison_identity(before_identity, after_identity, contract, before.id, after.id)
-    partial = await crud_results.lock_partial_matrix(db, user_id, identity, before_identity, after_identity, version.id)
+    partial = await crud_results.lock_partial_matrix(
+        db, user_id, identity, before_identity, after_identity, version.id, damaged_result_id=damaged_result_id,
+    )
     if partial is not None:
         return {**partial.submitted_inputs, "content_versions": content_versions}, ("REUSED", "REUSED"), partial
 
@@ -259,6 +262,7 @@ async def _claim(
             version_id = retry.submitted_inputs["model"]["version_id"] if retry is not None else None
             submitted, period_sources, reused = await _submitted_registry_inputs(
                 db, user_id, payload.model_id, prepared, runtime, preparation, version_id=version_id,
+                damaged_result_id=saved.id if saved is not None and not saved.intact else None,
             )
             staged_hash = _canonical_sha256({
                 "model_version_id": submitted["model"]["version_id"],

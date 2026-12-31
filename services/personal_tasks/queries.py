@@ -28,7 +28,7 @@ from schemas.personal_tasks.contracts import (
 from services.binary_change.tasks import binary_task_options
 from services.change.cancellation import comparison_can_cancel
 from services.change.inputs import comparison_input_unavailable
-from services.change.mapping import mapping_status
+from services.change.mapping import mapping_actions, mapping_details
 from services.change.recovery import is_checking
 from services.identification.retry_options import CLEANUP_PENDING, failed_identification_options
 from services.change.results import apply_period_source, live_period_status, public_period_failure, retry_unavailable_reason
@@ -129,7 +129,7 @@ def _target(snapshot: TaskSnapshot) -> TaskTarget | None:
         return TaskTarget(
             kind="classification_change", id=change.request_id, result_id=str(change.id),
             history_available=change.status == "SUCCEEDED" or has_saved_matrix(change),
-            mapping_status=mapping_status(change),
+            **mapping_actions(change),
             before_image_id=cast(int | None, change.before_image_id), after_image_id=cast(int | None, change.after_image_id),
             model_id=model["id"] if "version_id" in model else None, model_name=model.get("name"), model_version=model.get("version"),
             model=ComparisonModelVersion.model_validate(public_model_snapshot(model, status)), **selection,
@@ -173,7 +173,8 @@ def _failure_reason(kind: TaskKind, failure: dict | None, status: str) -> str | 
 
 def _current_failure(snapshot: TaskSnapshot) -> str | None:
     if snapshot.status == "PARTIAL":
-        return "统计表已保存，变化图尚未完成。请在历史记录中查看统计表。"
+        return (snapshot.change.mapping_message if snapshot.change is not None else None
+                ) or "统计表已保存，变化图尚未完成。请在历史记录中查看统计表。"
     if snapshot.status != "FAILED":
         return None
     kind = snapshot.task.kind
@@ -277,6 +278,8 @@ def _item(snapshot: TaskSnapshot) -> TaskItem:
                       or snapshot.binary is not None and snapshot.binary.succeeded_at is None)
 
     updated_at = snapshot.attempt.finished_at
+    if change is not None and has_saved_matrix(change) and updated_at is not None:
+        updated_at = max(updated_at, change.heartbeat_at)
     if updated_at is None:
         times = [snapshot.attempt.started_at]
         results: tuple[ClassificationResult | ChangeResult | None, ...] = (snapshot.identification, snapshot.change)
@@ -318,6 +321,9 @@ async def get_detail(db: AsyncSession, user_id: int, task_id: int) -> TaskDetail
         return None
     snapshot = snapshots[0]
     item = _item(snapshot)
+    if snapshot.change is not None and item.target is not None and item.target.history_available:
+        mapping = await mapping_details(snapshot.change)
+        item.target = TaskTarget.model_validate({**item.target.model_dump(), **mapping})
     if snapshot.export is not None:
         item.export_item = await export_detail(db, snapshot.export, snapshot.observed_at)
         item.phase = item.export_item.status.upper()

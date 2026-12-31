@@ -58,3 +58,12 @@ class CreateChangeResultRequest(BaseModel):
 
 class RetryChangeResultRequest(BaseModel):
     request_id: UUID
+
+
+class StopChangeMappingRequest(BaseModel):
+    expected_mapping_attempt_id: UUID
+
+
+class RegenerateChangeMappingRequest(BaseModel):
+    request_id: UUID
+    expected_mapping_attempt_id: UUID | None

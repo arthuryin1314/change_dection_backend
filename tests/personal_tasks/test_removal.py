@@ -460,7 +460,9 @@ def test_removing_failed_comparison_keeps_independent_partial_history_and_source
     first_task = f"/api/tasks/{first['task_id']}"
     assert data(env.client.get(first_task))["status"] == "FAILED"
 
-    def fail_map(**kwargs):
+    from services.change import mapping_execution
+
+    def fail_map(*args, **kwargs):
         raise OSError("受控制图写入失败")
 
     second = submit_comparison()
@@ -468,7 +470,7 @@ def test_removing_failed_comparison_keeps_independent_partial_history_and_source
     for period in ("before", "after"):
         assert second["periods"][period]["source"] == "REUSED"
     assert not asyncio.run(classification.run_once())
-    monkeypatch.setattr(orchestration, "write_change_artifacts", fail_map)
+    monkeypatch.setattr(mapping_execution, "_prepare", fail_map)
     asyncio.run(orchestration.run_change_orchestration(*scheduled[1]))
     history_path = f"{results}/history/{second['result_id']}"
     saved = data(env.client.get(history_path))

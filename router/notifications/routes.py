@@ -11,6 +11,8 @@ from crud.notifications import inbox as inbox_records
 from models.personal_tasks import TASK_TITLES
 from models.users import User
 from schemas.notifications.contracts import BeforeNotificationId, NotificationId, NotificationPageSize, ReminderRequest
+from services.change.mapping_actions import resolve_mapping_notification
+from services.change.mapping_execution import MAPPING_OPERATION
 from services.image import map_publications
 from services.model.validation_notifications import (
     MODEL_VALIDATION, can_view_validation_notification, resolve_validation_notification,
@@ -44,6 +46,7 @@ ACCESS_RULES: dict[str, inbox.NotificationAccess] = {
     map_publications.OPERATION_TYPE: inbox.NotificationAccess(
         map_publications.can_view_notification, map_publications.resolve_notification,
     ),
+    MAPPING_OPERATION: inbox.NotificationAccess(can_view_task_notification, resolve_mapping_notification),
     **{kind: inbox.NotificationAccess(can_view_task_notification, partial(resolve_task_notification, kind=kind))
        for kind in TASK_TITLES},
 }

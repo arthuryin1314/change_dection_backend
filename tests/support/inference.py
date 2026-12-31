@@ -74,6 +74,7 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
     from router.history import routes as history
     from router.notifications import routes as notifications
     from router.personal_tasks import routes as personal_tasks
+    from services.change import mapping_execution
     from services.image import upload_sessions
     from services.exports.lifecycle import VectorExportLifecycle
     from services.resource import cleanup
@@ -111,6 +112,7 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
     async_engine = create_async_engine(os.environ["DATABASE_URL"], poolclass=NullPool,
                                      connect_args={"server_settings": {"search_path": schema + ",public"}})
     sessions = async_sessionmaker(async_engine, expire_on_commit=False)
+    monkeypatch.setattr(mapping_execution, "AsyncSessionLocal", sessions)
     with connection.cursor() as cursor:
         cursor.execute("INSERT INTO user_info (username, phone, password, is_admin) VALUES ('inference', '13900000060', 'fixture', true) RETURNING id")
         user_id = cursor.fetchone()[0]

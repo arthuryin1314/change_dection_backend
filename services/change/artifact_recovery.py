@@ -54,6 +54,9 @@ class PreparedChangeArtifacts:
                 (self._stage / name).replace(self._directory / name)
         return self._metadata
 
+    def release(self) -> None:
+        self._lock.close()
+
     def cleanup(self) -> None:
         try:
             shutil.rmtree(self._stage)
@@ -62,7 +65,7 @@ class PreparedChangeArtifacts:
         except OSError:
             logger.warning("清理本次制图暂存目录失败 target=%s", self._stage.name, exc_info=True)
         finally:
-            self._lock.close()
+            self.release()
 
 
 def _batch_stage(storage_root: Path, result_id: int, batch_id: str) -> Path:

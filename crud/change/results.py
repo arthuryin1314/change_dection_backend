@@ -87,10 +87,15 @@ async def get_history_by_id(
     db: AsyncSession,
     result_id: int,
     user_id: int,
+    *,
+    lock: bool = False,
 ) -> ChangeResult | None:
-    return await db.scalar(select(ChangeResult).where(
+    query = select(ChangeResult).where(
         ChangeResult.id == result_id, ChangeResult.user_id == user_id, comparison_has_history(),
-    ))
+    )
+    if lock:
+        query = query.with_for_update().execution_options(populate_existing=True)
+    return await db.scalar(query)
 
 
 async def get_request_binding(db: AsyncSession, request_id: str, user_id: int):
@@ -324,14 +329,18 @@ async def get_reuse_candidate(db: AsyncSession, user_id: int, identity: str) -> 
 
 async def lock_partial_matrix(
     db: AsyncSession, user_id: int, identity: str, before_identity: str, after_identity: str, model_version_id: int,
+    *, damaged_result_id: int | None = None,
 ) -> ChangeResult | None:
+    candidate = ChangeResult.status != SUCCEEDED
+    if damaged_result_id is not None:
+        candidate = candidate | (ChangeResult.id == damaged_result_id)
     return await db.scalar(select(ChangeResult).where(
         ChangeResult.user_id == user_id,
         ChangeResult.orchestration_identity_sha256 == identity,
         ChangeResult.before_identity_sha256 == before_identity,
         ChangeResult.after_identity_sha256 == after_identity,
         ChangeResult.submitted_inputs["model"]["version_id"].as_integer() == model_version_id,
-        ChangeResult.status != SUCCEEDED,
+        candidate,
         comparison_has_saved_matrix(),
     ).order_by(ChangeResult.calculated_at.desc(), ChangeResult.id.desc()).limit(1).with_for_update(read=True))
 
@@ -555,8 +564,10 @@ async def take_over_processing_result(
 ) -> bool:
     changed = await db.scalar(
         _owned_processing_request_by_id(previous.id, previous.user_id, previous.lease_owner)
-        .where(ChangeResult.heartbeat_at == previous.heartbeat_at)
-        .values(lease_owner=owner, **({"mapping_status": "RECOVERY_PENDING"} if has_saved_matrix(previous) else {}))
+        .where(ChangeResult.heartbeat_at == previous.heartbeat_at,
+               ChangeResult.mapping_status.is_not_distinct_from(previous.mapping_status))
+        .values(lease_owner=owner, **({"mapping_status": "RECOVERY_PENDING"}
+                                    if previous.mapping_status == "RUNNING" else {}))
         .returning(ChangeResult.id)
     )
     return changed is not None
@@ -598,12 +609,6 @@ def _owned_publication(
         _classification_is_current(user_id, before_result_id, before_identity_sha256, before_completed_at),
         _classification_is_current(user_id, after_result_id, after_identity_sha256, after_completed_at),
     )
-
-
-async def mark_succeeded(db: AsyncSession, *, values: dict, **ownership) -> bool:
-    result = _owned_publication(**ownership).where(comparison_has_saved_matrix())
-    changed = await db.execute(result.values(**values))
-    return changed.rowcount == 1
 
 
 async def commit_matrix(

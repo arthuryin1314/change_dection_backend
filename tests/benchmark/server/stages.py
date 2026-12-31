@@ -18,7 +18,7 @@ def observe_service_stages(events, worker, *, pool=None):
     from models.inference_jobs import InferenceJob
     from services.image import inputs as image_inputs
     from services.accounts import credentials
-    from services.change import orchestration, submissions
+    from services.change import mapping_execution, orchestration, submissions
     from services.inference.queue import QueuedInferenceRuntime
 
     job_contexts = {}
@@ -28,7 +28,7 @@ def observe_service_stages(events, worker, *, pool=None):
     create_change = submissions.create_change_result
     claim_submission = submissions.claim_submission
     run_change = orchestration.run_change_orchestration
-    mark_succeeded = change_records.mark_succeeded
+    finish_mapping = mapping_execution._finish
     mark_failed = change_records.mark_failed
     run_job = worker.execution._run
     resolve_content = image_inputs.resolve_stable_content_sha256
@@ -142,11 +142,10 @@ def observe_service_stages(events, worker, *, pool=None):
         finally:
             request_context.reset(token)
 
-    async def mark_publication(db, **kwargs):
-        marked = await mark_succeeded(db, **kwargs)
-        if marked and request_context.get() is not None:
-            db.info['a1_commit_phase'] = 'business_publication'
-        return marked
+    async def finish_mapping_with_events(db, row, status, **kwargs):
+        if request_context.get() is not None:
+            db.info['a1_commit_phase'] = 'business_publication' if status == 'SUCCEEDED' else 'business_failure'
+        await finish_mapping(db, row, status, **kwargs)
 
     async def mark_failure(db, **kwargs):
         marked = await mark_failed(db, **kwargs)
@@ -201,7 +200,7 @@ def observe_service_stages(events, worker, *, pool=None):
             (submissions, 'claim_submission', claim_with_identity),
             (submissions, 'schedule_change_orchestration', note_scheduled(submissions.schedule_change_orchestration)),
             (orchestration, 'run_change_orchestration', run_change_with_events),
-            (change_records, 'mark_succeeded', mark_publication),
+            (mapping_execution, '_finish', finish_mapping_with_events),
             (change_records, 'mark_failed', mark_failure),
             (worker.execution, '_run', run_job_with_events),
             (credentials, 'login', note_login(credentials.login)),
@@ -216,7 +215,7 @@ def observe_service_stages(events, worker, *, pool=None):
             (submissions, '_prepare_change_inputs', 'source_identity_check'),
             (submissions, 'lock_inputs', 'source_identity_recheck'),
             (orchestration, 'compute_transition_matrix_m2', 'transition_matrix'),
-            (orchestration, 'write_change_artifacts', 'business_artifact_publish'),
+            (mapping_execution, '_prepare', 'business_artifact_publish'),
             (worker, 'predict_classification', 'internal_predict'),
             (worker, 'publish_classification', 'internal_artifact_publish'),
             (worker.execution, '_mark_inference_started', 'internal_inference_state'),

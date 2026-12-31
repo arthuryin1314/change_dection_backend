@@ -15,7 +15,13 @@ from services.change.artifact_access import (
     readable_artifact_path,
     verify_legacy_artifact_metadata,
 )
-from services.change.artifacts import NODATA_VALUE, inspect_artifact_files, open_transition_raster, vector_source_artifact_metadata
+from services.change.artifacts import (
+    ARTIFACT_FILES,
+    NODATA_VALUE,
+    inspect_artifact_files,
+    open_transition_raster,
+    vector_source_artifact_metadata,
+)
 from services.change.errors import ChangeResultError
 from services.exports.sources import MissingSourceRaster, UnavailableSourceRaster, VectorGenerationBlock, fingerprint
 from schemas.model.classification import CLASS_NAMES
@@ -96,9 +102,26 @@ async def verify_legacy_vector_source(db: AsyncSession, user_id: int, result_id:
     if row is None:
         raise ChangeResultError(404, "历史记录不存在或无权访问", {"error_code": "NOT_FOUND"})
     check_mapping_access(row, "vector")
+    if not needs_legacy_artifact_verification(row):
+        return
     files = await asyncio.to_thread(inspect_artifact_files, row.id, row.artifact_metadata)
-    if "MISSING" not in files.values():
+    available = ("AVAILABLE", "UNVERIFIED")
+    raster = ARTIFACT_FILES["transition_geotiff"][0]
+    if files[raster] not in available:
+        raise ChangeResultError(409, "缺少可用的转移栅格，无法生成矢量。", {
+            "error_code": "CHANGE_MAPPING_RASTER_REQUIRED", "missing_items": [raster],
+        })
+    derivatives = {ARTIFACT_FILES[kind][0] for kind in ("visualization_png", "legend")}
+    if any(files[filename] not in available for filename in derivatives):
+        return
+    try:
         await verify_legacy_artifact_metadata(db, row)
+    except ChangeResultError as exc:
+        details = exc.data or {}
+        failed_files = details.get("missing_items")
+        if (details.get("error_code") != "CHANGE_MAPPING_UNVERIFIED"
+                or not failed_files or not derivatives.issuperset(failed_files)):
+            raise
 
 
 def export_classification_change_vector(

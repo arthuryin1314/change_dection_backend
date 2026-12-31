@@ -4,10 +4,10 @@ import json
 import logging
 from contextlib import suppress
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import cast
 from uuid import UUID, uuid4
 
-from affine import Affine
 from sqlalchemy.exc import InterfaceError, OperationalError, TimeoutError as DatabaseTimeout
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -34,10 +34,7 @@ from schemas.change.errors import (
     INPUT_VERSION_UNAVAILABLE,
     INVALID_CHANGE_AREA,
 )
-from services.change.artifacts import (
-    UnverifiedChangeArtifacts, recover_change_artifacts, write_change_artifacts,
-)
-from services.change.storage import artifact_root
+from services.change.mapping_execution import capture_source_signatures, run_saved_mapping
 from schemas.change.versions import CALCULATION_VERSION, GRID_POLICY_VERSION
 from services.change.transition_matrix import (
     InvalidTransitionAreaError,
@@ -45,7 +42,7 @@ from services.change.transition_matrix import (
     TransitionMatrixResult,
     compute_transition_matrix_m2,
 )
-from utils.gis.classification_storage import RasterGrid
+from utils.gis.classification_result_lock import classification_raster_read_lock
 from utils.web.errors import INTERNAL_ERROR_MESSAGE
 
 
@@ -55,6 +52,7 @@ PHASES = ("PREPARING", "WAITING_BEFORE", "ENSURING_BEFORE", "ENSURING_AFTER", "C
 DATABASE_UNAVAILABLE = (OperationalError, InterfaceError, DatabaseTimeout, ConnectionError)
 _tasks: dict[int, asyncio.Task] = {}
 _claiming: set[int] = set()
+_scheduled_owners: dict[int, str] = {}
 _stale_scan_task: asyncio.Task | None = None
 
 
@@ -156,7 +154,7 @@ async def _execute(result_id: int, user_id: int, owner: str) -> None:
         if row is None or row.status != PROCESSING or row.lease_owner != owner:
             return
     if has_saved_matrix(row):
-        await _check_saved_mapping(row, owner)
+        await run_saved_mapping(row, owner)
     else:
         await _execute_registry(row, user_id, owner)
 
@@ -368,13 +366,26 @@ async def _publish_result(row: ChangeResult, owner: str, period_results: dict) -
         after=_resolved_period(period_results["after"], row.submitted_inputs, "after"),
     )
     async with heavy_tasks.slot("cpu", row.user_id, UUID(row.request_id)) as slot:
-        result = await slot.run_sync(
-            compute_transition_matrix_m2,
-            resolved.before.classes_path, resolved.before.valid_mask_path,
-            resolved.after.classes_path, resolved.after.valid_mask_path,
-        )
+        result = await slot.run_sync(_compute_frozen_matrix, resolved)
     if await _await_artifact_task(asyncio.create_task(_save_matrix(row, owner, resolved, result))):
-        await _finish_mapping(row, owner, resolved, result, allow_write=True)
+        async with AsyncSessionLocal() as db:
+            saved = await change_crud.get_by_id(db, row.id)
+        if saved is not None and saved.status == PROCESSING and saved.lease_owner == owner:
+            await run_saved_mapping(saved, owner)
+
+
+def _compute_frozen_matrix(resolved: ResolvedChangeInputs) -> TransitionMatrixResult:
+    paths = tuple(Path(path) for path in (
+        resolved.before.classes_path, resolved.before.valid_mask_path,
+        resolved.after.classes_path, resolved.after.valid_mask_path,
+    ))
+    with classification_raster_read_lock(*paths, timeout_seconds=2):
+        original = capture_source_signatures(paths)
+        result = compute_transition_matrix_m2(*paths)
+        if capture_source_signatures(paths) != original:
+            raise InputVersionError("计算矩阵期间原识别文件发生变化")
+    result.analysis["source_file_signatures"] = original
+    return result
 
 
 async def _save_matrix(row: ChangeResult, owner: str, resolved: ResolvedChangeInputs, result: TransitionMatrixResult) -> bool:
@@ -391,117 +402,6 @@ async def _save_matrix(row: ChangeResult, owner: str, resolved: ResolvedChangeIn
             raise RecoveryPending("保存矩阵时原识别结果发生变化，需重新核对")
         await db.commit()
     return True
-
-
-async def _check_saved_mapping(row: ChangeResult, owner: str) -> None:
-    async with AsyncSessionLocal() as db:
-        periods = await verify_classification_periods(db, row)
-    if len(periods) != len(PERIODS):
-        raise RecoveryPending("暂不能核实已保存矩阵的两期分类记录")
-    resolved = ResolvedChangeInputs(
-        before=_resolved_period(periods["before"], row.submitted_inputs, "before"),
-        after=_resolved_period(periods["after"], row.submitted_inputs, "after"),
-    )
-    for period in PERIODS:
-        source = getattr(resolved, period)
-        if source.completed_at.isoformat() != getattr(row, f"{period}_snapshot")["completed_at"]:
-            raise InputVersionError(f"原{period}期识别结果已更新")
-        artifacts = await asyncio.to_thread(check_artifacts, periods[period])
-        if artifacts.status == "MISSING":
-            raise InputVersionError(f"原{period}期识别文件已缺失")
-        if artifacts.status != "AVAILABLE":
-            raise RecoveryPending(f"暂不能核实原{period}期识别文件: {artifacts.status}")
-    result = TransitionMatrixResult(
-        matrix_m2=row.matrix_m2, common_valid_area_m2=row.common_valid_area_m2,
-        transition_pixel_counts=row.transition_pixel_counts, transition_area_m2=row.transition_area_m2,
-        unchanged_pixel_count=row.unchanged_pixel_count, unchanged_area_m2=row.unchanged_area_m2,
-        nodata_pixel_count=row.nodata_pixel_count, nodata_area_m2=row.nodata_area_m2, nodata_value=row.nodata_value,
-        classification_scheme_version=row.classification_scheme_version,
-        grid=RasterGrid(row.raster_width, row.raster_height, row.crs, Affine(*row.transform)),
-        bounds=row.bounds, before_window=row.before_window, after_window=row.after_window, analysis=row.analysis_metadata,
-    )
-    await _finish_mapping(row, owner, resolved, result, allow_write=row.mapping_status == "RUNNING")
-
-
-async def _finish_mapping(
-    row: ChangeResult, owner: str, resolved: ResolvedChangeInputs, result: TransitionMatrixResult, *, allow_write: bool,
-) -> None:
-    while True:
-        try:
-            async with heavy_tasks.slot("cpu", row.user_id, UUID(row.request_id)) as slot:
-                artifact_metadata = await slot.run_sync(_prepare_artifacts, row.id, resolved, result, allow_write=allow_write)
-            break
-        except (UnverifiedChangeArtifacts, PermissionError, FileExistsError, TimeoutError) as exc:
-            await _wait_to_verify_again(row.id, owner, exc)
-    if artifact_metadata is None:
-        return
-
-    while True:
-        try:
-            await _await_artifact_task(asyncio.create_task(
-                _save_result(row.id, row.user_id, owner, resolved, artifact_metadata),
-            ))
-            return
-        except DATABASE_UNAVAILABLE as exc:
-            await _wait_to_verify_again(row.id, owner, exc)
-
-
-def _prepare_artifacts(result_id: int, resolved: ResolvedChangeInputs, result, *, allow_write: bool) -> dict | None:
-    storage_root = artifact_root()
-    source_paths = (
-        resolved.before.classes_path, resolved.before.valid_mask_path,
-        resolved.after.classes_path, resolved.after.valid_mask_path,
-    )
-    existing = recover_change_artifacts(storage_root, result_id, result, source_paths=source_paths)
-    if existing is not None:
-        logger.info("分类对比关联已保存成果 result_id=%s", result_id)
-        return existing
-    if not allow_write:
-        return None
-    return write_change_artifacts(
-        before_classes_path=resolved.before.classes_path,
-        before_valid_mask_path=resolved.before.valid_mask_path,
-        after_classes_path=resolved.after.classes_path,
-        after_valid_mask_path=resolved.after.valid_mask_path,
-        result=result,
-        storage_root=storage_root,
-        result_id=result_id,
-    )
-
-
-async def _save_result(
-    result_id: int, user_id: int, owner: str, resolved: ResolvedChangeInputs, artifact_metadata: dict,
-) -> None:
-    now = _now()
-    values = {
-        "status": SUCCEEDED, "phase": SUCCEEDED, "mapping_status": SUCCEEDED,
-        "completed_at": now, "heartbeat_at": now, "artifact_metadata": artifact_metadata,
-    }
-    async with AsyncSessionLocal() as db:
-        if not await lock_recipient(db, user_id):
-            return
-        row = await change_crud.get_by_id(db, result_id)
-        if row is None or row.status != PROCESSING or row.lease_owner != owner:
-            return
-        await change_crud.lock_classification_sources(db, user_id, (resolved.before.id, resolved.after.id))
-        published = await change_crud.mark_succeeded(
-            db,
-            request_id=row.request_id,
-            user_id=user_id,
-            owner=owner,
-            before_result_id=resolved.before.id,
-            after_result_id=resolved.after.id,
-            before_identity_sha256=resolved.before.identity_sha256,
-            after_identity_sha256=resolved.after.identity_sha256,
-            before_completed_at=resolved.before.completed_at,
-            after_completed_at=resolved.after.completed_at,
-            values=values,
-        )
-        if published:
-            await record_comparison_outcome(db, result_id, now)
-            await db.commit()
-        else:
-            raise RecoveryPending("发布时原识别结果发生变化，需重新核对")
 
 
 async def _execute_until_verified(result_id: int, user_id: int, owner: str) -> None:
@@ -591,6 +491,7 @@ async def _run_change_orchestration(result_id: int, user_id: int, owner: str) ->
 
 def _task_done(result_id: int, task: asyncio.Task) -> None:
     _tasks.pop(result_id, None)
+    _scheduled_owners.pop(result_id, None)
     if task.cancelled():
         return
     exception = task.exception()
@@ -603,10 +504,14 @@ def _task_done(result_id: int, task: asyncio.Task) -> None:
 
 
 def schedule_change_orchestration(result_id: int, user_id: int, owner: str) -> None:
-    if result_id in _tasks:
+    existing = _tasks.get(result_id)
+    if existing is not None:
+        if _scheduled_owners[result_id] != owner:
+            existing.add_done_callback(lambda _: schedule_change_orchestration(result_id, user_id, owner))
         return
     task = asyncio.create_task(run_change_orchestration(result_id, user_id, owner))
     _tasks[result_id] = task
+    _scheduled_owners[result_id] = owner
     task.add_done_callback(lambda done: _task_done(result_id, done))
 
 

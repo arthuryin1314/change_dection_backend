@@ -112,6 +112,58 @@ def test_matrix_migration_distinguishes_legacy_format_and_protects_partial_histo
         connection.close()
 
 
+def test_mapping_recovery_migration_preserves_saved_history_and_blocks_unsafe_rollback():
+    schema = sql.Identifier(f"change_mapping_recovery_{uuid4().hex}")
+    migration = Path("migrations/045_comparison_mapping_recovery.sql")
+    upgrade = migration.read_text(encoding="utf-8")
+    rollback = (migration.parent / "rollback" / migration.name).read_text(encoding="utf-8")
+    connection = psycopg2.connect(_database_url())
+    connection.autocommit = True
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(sql.SQL("CREATE SCHEMA {}").format(schema))
+            cursor.execute(sql.SQL("SET search_path TO {}").format(schema))
+            cursor.execute("""
+                CREATE TABLE user_info (id bigint PRIMARY KEY);
+                INSERT INTO user_info VALUES (1);
+                CREATE TABLE change_results (
+                    id bigint PRIMARY KEY, user_id bigint, status text, mapping_status varchar(20),
+                    calculated_at timestamptz, completed_at timestamptz, matrix_m2 json
+                );
+                INSERT INTO change_results (id, user_id, status, mapping_status, matrix_m2)
+                VALUES (1, 1, 'SUCCEEDED', 'LEGACY_NO_MAP', '[[1]]'),
+                       (2, 1, 'PROCESSING', 'RUNNING', '[[2]]');
+            """)
+            cursor.execute(upgrade)
+            cursor.execute(upgrade)
+            cursor.execute(rollback)
+            cursor.execute(upgrade)
+            cursor.execute("SELECT mapping_status, matrix_m2 FROM change_results ORDER BY id")
+            assert cursor.fetchall() == [("LEGACY_NO_MAP", [[1]]), ("RUNNING", [[2]])]
+
+            cursor.execute("UPDATE change_results SET mapping_status='STOPPING' WHERE id=2")
+            with pytest.raises(psycopg2.errors.RaiseException, match="无法回退迁移 045"):
+                cursor.execute(rollback)
+            cursor.execute("ROLLBACK")
+            cursor.execute("SELECT mapping_status, matrix_m2 FROM change_results WHERE id=2")
+            assert cursor.fetchone() == ("STOPPING", [[2]])
+
+            operation = str(uuid4())
+            cursor.execute("UPDATE change_results SET mapping_status='STOPPED' WHERE id=2")
+            cursor.execute("INSERT INTO change_mapping_requests (user_id, request_id, result_id) VALUES (1, %s, 2)", (operation,))
+            cursor.execute("DELETE FROM change_results WHERE id=2")
+            cursor.execute("SELECT result_id FROM change_mapping_requests WHERE request_id=%s", (operation,))
+            assert cursor.fetchone() == (None,)
+            with pytest.raises(psycopg2.errors.RaiseException, match="无法回退迁移 045"):
+                cursor.execute(rollback)
+            cursor.execute("ROLLBACK")
+    finally:
+        with connection.cursor() as cursor:
+            cursor.execute("ROLLBACK")
+            cursor.execute(sql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(schema))
+        connection.close()
+
+
 def test_migrations_004_and_005_backfill_legacy_rows_and_are_idempotent():
     schema_name = f"change_migration_{uuid4().hex}"
     connection = psycopg2.connect(_database_url())

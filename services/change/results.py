@@ -14,9 +14,10 @@ from schemas.change.contracts import ChangePeriodProgress
 from schemas.change.errors import IDENTIFICATION_EXECUTION_FAILED, INVALID_CHANGE_AREA
 from schemas.change.status import FAILED, PROCESSING, SUCCEEDED
 from services.change.cancellation import comparison_can_cancel
+from services.change.artifacts import ARTIFACT_FILES
 from services.change.errors import ChangeResultError, deleted_submission, unbound_submission_error
 from services.change.inputs import comparison_input_unavailable, submitted_image_snapshot
-from services.change.mapping import mapping_status, matrix_ready
+from services.change.mapping import mapping_actions, mapping_details, mapping_status, matrix_ready
 from services.change.model_versions import comparison_versions
 from services.model.task_versions import task_model_versions
 from services.change.recovery import is_checking
@@ -103,7 +104,7 @@ def serialize_result(row, request_id: str, periods: dict | None = None) -> dict:
         "status": row.status,
         "phase": row.phase,
         "matrix_status": "READY" if ready else "NOT_READY",
-        "mapping_status": mapping_status(row),
+        **mapping_actions(row),
         "inputs": {
             "before_image_id": row.submitted_inputs.get("before_image_id", row.before_image_id),
             "after_image_id": row.submitted_inputs.get("after_image_id", row.after_image_id),
@@ -137,7 +138,7 @@ def serialize_result(row, request_id: str, periods: dict | None = None) -> dict:
                     "grid_policy_version": row.grid_policy_version,
                     "identity_sha256": row.analysis_identity_sha256,
                     "resolution": (row.analysis_metadata or {}).get("resolution"),
-                    **(row.analysis_metadata or {}),
+                    **{key: value for key, value in (row.analysis_metadata or {}).items() if key != "source_file_signatures"},
                 },
                 "calculated_at": format_timestamp(row.calculated_at),
             }
@@ -174,7 +175,7 @@ def serialize_artifacts(row) -> dict | None:
         return None
     result = {}
     for name, value in metadata.items():
-        if name == "artifact_version" or not isinstance(value, dict):
+        if name not in ARTIFACT_FILES or not isinstance(value, dict):
             continue
         item = dict(value)
         filename = item.get("filename")
@@ -401,6 +402,7 @@ async def serialize_request(
     if row.status == PROCESSING:
         data["checking"] = is_checking(row, stale=row.heartbeat_at <= datetime.now(timezone.utc) - crud_results.STALE_AFTER)
     if data["matrix_status"] == "READY":
+        await _append_mapping_details(row, data)
         await _append_snapshot_artifacts(db, row, data, live=progress if row.status == PROCESSING else None)
     return data
 
@@ -425,6 +427,17 @@ async def _append_snapshot_artifacts(db: AsyncSession, row: ChangeResult, data: 
             snapshot["artifact_check"] = live[period].get("artifact_check", ArtifactCheck("UNVERIFIED").to_dict())
             if snapshot.get("class_area_m2") is None and live[period].get("class_area_m2") is not None:
                 snapshot.update(area_status=live[period]["area_status"], class_area_m2=live[period]["class_area_m2"])
+
+
+async def _append_mapping_details(row: ChangeResult, data: dict) -> None:
+    details = await mapping_details(row)
+    data.update(details)
+    artifacts = data["artifacts"]
+    files = details.get("mapping_files", {})
+    if artifacts is not None:
+        for kind, (filename, _) in ARTIFACT_FILES.items():
+            if files.get(filename) in ("MISSING", "CHANGED", "UNREADABLE"):
+                artifacts.pop(kind, None)
 
 
 async def get_request_response(db: AsyncSession, request_id: str, user_id: int) -> tuple[int, str, dict]:
@@ -479,6 +492,7 @@ async def get_history(db: AsyncSession, result_id: int, user_id: int) -> dict:
             {"result_id": result_id, "status": "INCOMPLETE"},
         )
     data = serialize_result(row, row.request_id)
+    await _append_mapping_details(row, data)
     await _append_snapshot_artifacts(db, row, data)
     [model] = await comparison_versions(db, [_history_model_reference(row)])
     data.update(model=model, model_available=model["status"] == "CURRENT")

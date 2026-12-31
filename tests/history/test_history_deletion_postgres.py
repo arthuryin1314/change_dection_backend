@@ -27,7 +27,7 @@ from models.users import User
 from router.identification import results as identification_results
 from router.change import routes as change_results
 from router.history import routes as history
-from services.change import orchestration, submissions
+from services.change import mapping_execution, orchestration, submissions
 from services.change.submissions import claim_submission
 from services.image import upload_sessions
 from services.resource import cleanup, recovery
@@ -179,10 +179,10 @@ def test_deleting_comparison_preserves_both_automatically_classified_records(inf
     assert not asyncio.run(classification.run_once())
     [orchestration_args] = scheduled
     if map_fails:
-        def fail_mapping(**kwargs):
+        def fail_mapping(*args, **kwargs):
             raise OSError("isolated mapping volume failed")
 
-        monkeypatch.setattr(orchestration, "write_change_artifacts", fail_mapping)
+        monkeypatch.setattr(mapping_execution, "_prepare", fail_mapping)
     asyncio.run(orchestration.run_change_orchestration(*orchestration_args))
     saved = env.client.get(f"{COMPARISON_HISTORY}/{comparison_id}")
     assert saved.status_code == 200, saved.text

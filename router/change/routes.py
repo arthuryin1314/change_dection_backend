@@ -12,12 +12,15 @@ from schemas.change.contracts import (
     ChangeRequestId,
     ChangeResultId,
     CreateChangeResultRequest,
+    RegenerateChangeMappingRequest,
     ReportUnitQuery,
     RetryChangeResultRequest,
+    StopChangeMappingRequest,
 )
+from schemas.change.status import ACTIVE_MAPPING_STATES
 from schemas.history.contracts import HistoryPage, HistoryPageSize
 from schemas.resource.heavy_tasks import HeavyTaskId
-from services.change import downloads, report, results, submissions
+from services.change import downloads, mapping_actions, report, results, submissions
 from services.change.errors import ChangeResultError
 from services.identification.errors import IdentificationError
 from services.inference.queue import QueuedInferenceRuntime, get_inference_runtime
@@ -99,6 +102,36 @@ async def get_change_history(
     except ChangeResultError as exc:
         return _error_response(exc)
     return api_response(200, "查询成功", data)
+
+
+@router.post("/history/{result_id}/mapping/stop")
+async def stop_change_mapping(
+    result_id: ChangeResultId,
+    payload: StopChangeMappingRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    try:
+        data = await mapping_actions.request_stop(db, current_user.id, result_id, payload.expected_mapping_attempt_id)
+    except ChangeResultError as exc:
+        return _error_response(exc)
+    stopping = data["mapping_status"] == "STOPPING"
+    return api_response(202 if stopping else 200, "正在停止制图" if stopping else "已查询当前制图状态", data)
+
+
+@router.post("/history/{result_id}/mapping/regenerate")
+async def regenerate_change_mapping(
+    result_id: ChangeResultId,
+    payload: RegenerateChangeMappingRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    try:
+        data = await mapping_actions.regenerate(db, current_user.id, result_id, payload)
+    except ChangeResultError as exc:
+        return _error_response(exc)
+    active = data["mapping_status"] in ACTIVE_MAPPING_STATES
+    return api_response(202 if active else 200, "制图任务处理中" if active else "已查询当前制图状态", data)
 
 
 @router.get("/history/{result_id}/artifacts/{artifact_name}")

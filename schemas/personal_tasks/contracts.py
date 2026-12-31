@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 from models.personal_tasks import AttemptStatus, TaskKind
 from schemas.change.contracts import ChangePeriodFailure, ComparisonModelVersion, PeriodSource, PeriodTaskStatus
-from schemas.change.status import MappingStatus
+from schemas.change.status import MappingStage, MappingStatus
 from schemas.exports.contracts import ExportItem
 from schemas.inference.progress import InferenceWaitReason
 
@@ -36,6 +36,13 @@ class TaskTarget(BaseModel):
     history_succeeded: bool | None = None
     history_available: bool | None = None
     mapping_status: MappingStatus | None = None
+    mapping_attempt_id: str | None = None
+    mapping_can_stop: bool | None = None
+    mapping_can_regenerate: bool | None = None
+    mapping_stage: MappingStage | None = None
+    mapping_message: str | None = None
+    mapping_stop_requested_at: datetime | None = None
+    mapping_stop_confirmed_at: datetime | None = None
     model: ComparisonModelVersion | None = None
     current_model: ComparisonModelVersion | None = None
     before_image_content_version: str | None = None

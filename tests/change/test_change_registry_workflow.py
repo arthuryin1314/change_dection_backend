@@ -16,6 +16,7 @@ import rasterio
 from rasterio.transform import from_origin
 
 from inference_worker.worker import InferenceWorker
+from services.change import mapping_execution
 from services.change import orchestration as change_orchestration
 from tests.support.binary_change import BinaryContainers, TASKS, consumer, pair, register_binary, submit
 from tests.support.inference import Containers, pause_input_preparation, register, switch_owner, wait_for_blocked_request
@@ -467,8 +468,8 @@ def test_comparison_restart_associates_saved_files_when_publication_was_unconfir
     payload = {"model_id": register(env)["model_id"], **pair(env), "request_id": str(uuid4())}
     request_id = payload["request_id"]
     with monkeypatch.context() as interrupted:
-        interrupted.setattr(change_orchestration.change_crud, "mark_succeeded", unavailable_database)
-        interrupted.setattr(change_orchestration, "STALE_SCAN_INTERVAL_SECONDS", 0.01)
+        interrupted.setattr(mapping_execution, "_finish", unavailable_database)
+        interrupted.setattr(mapping_execution, "_RETRY_SECONDS", 0.01)
         accepted = env.client.post(RESULTS, json=payload)
         assert accepted.status_code == 202, accepted.text
         result_id = accepted.json()["data"]["result_id"]
@@ -499,12 +500,12 @@ def test_comparison_exposes_one_complete_matrix_before_and_after_mapping_failure
     mapping_started = Event()
     release_mapping = Event()
 
-    def disk_write_failure(**kwargs):
+    def disk_write_failure(*args, **kwargs):
         mapping_started.set()
         assert release_mapping.wait(15)
         raise OSError("受控制图写入失败")
 
-    monkeypatch.setattr(change_orchestration, "write_change_artifacts", disk_write_failure)
+    monkeypatch.setattr(mapping_execution, "_prepare", disk_write_failure)
     worker = InferenceWorker(env.sessions, env.store, ComparisonContainers(), env.root / "jobs", env.root / "results")
     payload = {"model_id": register(env)["model_id"], **pair(env), "request_id": str(uuid4())}
     request_id = payload["request_id"]
@@ -551,7 +552,7 @@ def test_comparison_exposes_one_complete_matrix_before_and_after_mapping_failure
     assert len([item for item in messages if item["operation_type"] == "classification_change"]) == 1
 
 
-def test_comparison_restart_without_map_keeps_one_matrix_waiting_for_recovery(comparison_env, monkeypatch):
+def test_comparison_restart_without_map_resumes_from_the_saved_matrix(comparison_env, monkeypatch):
     env = comparison_env
     matrix_persisted = Event()
     save = change_orchestration._save_matrix
@@ -578,24 +579,263 @@ def test_comparison_restart_without_map_keeps_one_matrix_waiting_for_recovery(co
     assert original["matrix_status"] == "READY"
 
     def unexpected_work(*args, **kwargs):
-        raise AssertionError("已保存矩阵的重启核对不能重算矩阵或重新出图")
+        raise AssertionError("已保存矩阵的重启不能重算矩阵")
 
     monkeypatch.setattr(change_orchestration, "compute_transition_matrix_m2", unexpected_work)
-    monkeypatch.setattr(change_orchestration, "write_change_artifacts", unexpected_work)
     env.client.portal.call(lambda: change_orchestration.scan_stale_changes(include_recent=True))
-    recovered = _result(env, payload["request_id"], status_code=202)
-    assert recovered["mapping_status"] == "RECOVERY_PENDING"
+    recovered = _result(env, payload["request_id"])
+    assert recovered["mapping_status"] == "SUCCEEDED"
     assert recovered["matrix_m2"] == original["matrix_m2"]
     assert recovered["calculated_at"] == original["calculated_at"]
     duplicate = env.client.post(RESULTS, json={**payload, "request_id": str(uuid4())})
     assert duplicate.status_code == 202, duplicate.text
     assert duplicate.json()["data"]["result_id"] == row_id
-    assert duplicate.json()["data"]["mapping_status"] == "RECOVERY_PENDING"
+    assert duplicate.json()["data"]["mapping_status"] == "SUCCEEDED"
     history = env.client.get(f"{RESULTS}/history").json()["data"]
     assert [item["result_id"] for item in history["items"]] == [row_id]
-    assert history["items"][0]["mapping_status"] == "RECOVERY_PENDING"
+    assert history["items"][0]["mapping_status"] == "SUCCEEDED"
     messages = env.client.get("/api/notifications").json()["data"]["items"]
-    assert not any(item["operation_type"] == "classification_change" for item in messages)
+    assert [item["outcome"] for item in messages if item["operation_type"] == "classification_change"] == ["success"]
+
+
+def test_comparison_shutdown_preserves_staged_files_for_restart(comparison_env, monkeypatch):
+    env = comparison_env
+    staging_complete = Event()
+
+    async def pause_before_publish(*_args):
+        staging_complete.set()
+        await asyncio.Future()
+
+    worker = InferenceWorker(env.sessions, env.store, ComparisonContainers(), env.root / "jobs", env.root / "results")
+    payload = {"model_id": register(env)["model_id"], **pair(env), "request_id": str(uuid4())}
+    with monkeypatch.context() as interrupted:
+        interrupted.setattr(mapping_execution, "_publish", pause_before_publish)
+        accepted = env.client.post(RESULTS, json=payload)
+        assert accepted.status_code == 202, accepted.text
+        result_id = accepted.json()["data"]["result_id"]
+        assert asyncio.run(worker.run_once())
+        assert asyncio.run(worker.run_once())
+        assert staging_complete.wait(8)
+        [stage] = (env.root / "artifacts").glob(f".{result_id}.*.tmp")
+        raster = stage / "transition.tif"
+        staged = raster.stat()
+        env.client.portal.call(change_orchestration.stop_change_orchestration)
+
+    assert raster.stat().st_mtime_ns == staged.st_mtime_ns
+    env.client.portal.call(lambda: change_orchestration.scan_stale_changes(include_recent=True))
+    recovered = _result(env, payload["request_id"])
+    assert recovered["mapping_status"] == "SUCCEEDED"
+    published = (env.root / "artifacts" / str(result_id) / "transition.tif").stat()
+    assert (published.st_ino, published.st_mtime_ns) == (staged.st_ino, staged.st_mtime_ns)
+    assert not stage.exists()
+
+
+def test_stop_preserves_matrix_and_two_pages_share_one_manual_regeneration(comparison_env, monkeypatch):
+    env = comparison_env
+    started, release = Event(), Event()
+    prepare = mapping_execution._prepare
+
+    def gated_preparation(*args, **kwargs):
+        started.set()
+        assert release.wait(10)
+        return prepare(*args, **kwargs)
+
+    monkeypatch.setattr(mapping_execution, "_prepare", gated_preparation)
+    model = register(env)
+    request_id = str(uuid4())
+    payload = {"model_id": model["model_id"], **pair(env), "request_id": request_id}
+    worker = InferenceWorker(env.sessions, env.store, ComparisonContainers(), env.root / "jobs", env.root / "results")
+    accepted = env.client.post(RESULTS, json=payload)
+    assert accepted.status_code == 202, accepted.text
+    history_url = f"{RESULTS}/history/{accepted.json()['data']['result_id']}"
+    try:
+        assert asyncio.run(worker.run_once())
+        assert asyncio.run(worker.run_once())
+        assert started.wait(8)
+        pending = _result(env, request_id, status_code=202)
+        assert pending["matrix_status"] == "READY" and pending["mapping_can_stop"]
+        confirmation = {"expected_mapping_attempt_id": pending["mapping_attempt_id"]}
+        stop = env.client.post(f"{history_url}/mapping/stop", json=confirmation)
+        assert stop.status_code == 202, stop.text
+        assert stop.json()["data"]["mapping_status"] == "STOPPING"
+        assert env.client.get(history_url).json()["data"]["mapping_status"] == "STOPPING"
+        assert env.client.delete("/api/users/deleteUser").status_code == 409
+    finally:
+        release.set()
+
+    stopped = _result(env, request_id)
+    assert stopped["mapping_status"] == "STOPPED" and stopped["mapping_can_regenerate"]
+    assert stopped["matrix_m2"] == pending["matrix_m2"]
+    assert stopped["calculated_at"] == pending["calculated_at"]
+    replay = env.client.post(RESULTS, json={**payload, "request_id": str(uuid4())})
+    assert replay.status_code == 202 and replay.json()["data"]["mapping_status"] == "STOPPED"
+    env.client.portal.call(lambda: change_orchestration.scan_stale_changes(include_recent=True))
+    assert _result(env, request_id)["mapping_status"] == "STOPPED"
+    model_url = f"/api/models/{model['model_id']}/versions/{model['version_id']}/offline"
+    assert env.client.post(model_url).status_code == 200
+    started.clear()
+    release.clear()
+    url = f"{history_url}/mapping/regenerate"
+    operations = [{**confirmation, "request_id": str(uuid4())} for _ in range(2)]
+    try:
+        with ThreadPoolExecutor(max_workers=2) as clients:
+            responses = list(clients.map(lambda operation: env.client.post(url, json=operation), operations))
+        assert all(response.status_code == 202 for response in responses)
+        assert started.wait(8)
+        first, second = [response.json()["data"] for response in responses]
+        assert {first["mapping_request_disposition"], second["mapping_request_disposition"]} == {"ACCEPTED", "MERGED"}
+        assert first["mapping_request_attempt_id"] == second["mapping_request_attempt_id"]
+        task = env.client.get(f"/api/tasks/{accepted.json()['data']['task_id']}").json()["data"]
+        assert task["status"] == "RUNNING" and task["target"]["mapping_can_stop"]
+        assert env.client.delete("/api/users/deleteUser").status_code == 409
+    finally:
+        release.set()
+
+    done = _result(env, request_id)
+    assert done["mapping_status"] == "SUCCEEDED"
+    for key in ("result_id", "calculated_at", "matrix_m2", "transition", "before", "after"):
+        assert done[key] == stopped[key]
+    assert not asyncio.run(worker.run_once())
+    assert env.client.get(f"/api/tasks/{accepted.json()['data']['task_id']}").json()["data"]["status"] == "SUCCEEDED"
+    for operation in operations:
+        replay = env.client.post(url, json=operation)
+        assert replay.json()["data"]["mapping_request_disposition"] == "REPLAYED"
+        assert replay.json()["data"]["mapping_status"] == "SUCCEEDED"
+    notifications = env.client.get("/api/notifications").json()["data"]["items"]
+    assert [(item["operation_type"], item["outcome"]) for item in notifications
+            if item["operation_type"] in ("classification_change", "change_mapping")] == [
+        ("change_mapping", "success"), ("classification_change", "partial"),
+    ]
+    [notice] = [item for item in notifications if item["operation_type"] == "change_mapping"]
+    opened = env.client.post(f"/api/notifications/{notice['id']}/open")
+    assert opened.json()["data"]["target"] == {"status": "available", "change_result_id": done["result_id"]}
+    with env.connection.cursor() as cursor:
+        cursor.execute("SELECT count(*) FROM inference_jobs")
+        assert cursor.fetchone() == (2,)
+        cursor.execute("SELECT lease_owner FROM change_results WHERE id=%s", (done["result_id"],))
+        [former_owner] = cursor.fetchone()
+
+    preview = env.client.post(f"{RESULTS}/history/delete-preview", json={"result_ids": [done["result_id"]]})
+    deleted = env.client.post(f"{RESULTS}/history/delete-confirm", json={
+        "confirmation_token": preview.json()["data"]["confirmation_token"],
+    })
+    assert deleted.json()["data"]["deleted_ids"] == [done["result_id"]]
+    env.client.portal.call(change_orchestration.run_change_orchestration, done["result_id"], env.user.id, former_owner)
+    env.client.portal.call(lambda: change_orchestration.scan_stale_changes(include_recent=True))
+    reread = env.client.post(f"/api/notifications/{notice['id']}/open")
+    assert reread.json()["data"]["target"]["status"] == "deleted"
+    assert env.client.post(url, json=operations[0]).status_code == 404
+    assert not (env.root / "artifacts" / str(done["result_id"])).exists()
+
+
+def test_replaced_mapping_source_does_not_publish_or_requeue_after_failure(comparison_env):
+    env = comparison_env
+    payload, result_id = _complete_comparison(env)
+    initial = _result(env, payload["request_id"])
+    directory = env.root / "artifacts" / str(result_id)
+    raster = directory / "transition.tif"
+    original = raster.read_bytes()
+    (directory / "legend.json").unlink()
+    classes = env.root / "results" / initial["before"]["result_id"] / "classes.tif"
+    replacement = classes.with_suffix(".replacement")
+    replacement.write_bytes(classes.read_bytes())
+    replacement.replace(classes)
+
+    history_url = f"{RESULTS}/history/{result_id}"
+    damaged = env.client.get(history_url).json()["data"]
+    assert damaged["mapping_can_regenerate"] and "legend.json" in damaged["mapping_message"]
+    duplicate = env.client.post(RESULTS, json={**payload, "request_id": str(uuid4())})
+    assert duplicate.status_code == 202 and duplicate.json()["data"]["result_id"] == result_id
+    regenerate = env.client.post(f"{history_url}/mapping/regenerate", json={
+        "request_id": str(uuid4()), "expected_mapping_attempt_id": damaged["mapping_attempt_id"],
+    })
+    assert regenerate.status_code in (200, 202), regenerate.text
+    failed = _result(env, payload["request_id"])
+    assert failed["mapping_status"] == "FAILED" and "文件已变更" in failed["mapping_message"]
+    assert failed["matrix_m2"] == initial["matrix_m2"]
+    assert raster.read_bytes() == original and not (directory / "legend.json").exists()
+    env.client.portal.call(lambda: change_orchestration.scan_stale_changes(include_recent=True))
+    assert _result(env, payload["request_id"])["mapping_attempt_id"] == failed["mapping_attempt_id"]
+
+
+def test_account_closure_winning_admission_blocks_regeneration(comparison_env, monkeypatch):
+    from services.change import mapping_actions
+    from services.image import storage
+
+    env = comparison_env
+    _, result_id = _complete_comparison(env)
+    directory = env.root / "artifacts" / str(result_id)
+    (directory / "legend.json").unlink()
+    history = f"{RESULTS}/history/{result_id}"
+    damaged = env.client.get(history).json()["data"]
+    operation = str(uuid4())
+    observed, resume = Event(), Event()
+    lock_history = mapping_actions._lock_owned_history
+
+    async def pause_before_admission(*args):
+        observed.set()
+        assert await asyncio.to_thread(resume.wait, 10)
+        return await lock_history(*args)
+
+    monkeypatch.setattr(mapping_actions, "_lock_owned_history", pause_before_admission)
+    monkeypatch.setattr(storage, "IMAGE_DIR", env.root)
+    with ThreadPoolExecutor(max_workers=2) as clients:
+        queued = clients.submit(env.client.post, f"{history}/mapping/regenerate", json={
+            "request_id": operation, "expected_mapping_attempt_id": damaged["mapping_attempt_id"],
+        })
+        try:
+            assert observed.wait(8)
+            closure = clients.submit(env.client.delete, "/api/users/deleteUser").result(timeout=5)
+            assert closure.status_code == 200, closure.text
+        finally:
+            resume.set()
+        rejected = queued.result(timeout=8)
+    assert rejected.status_code == 404, rejected.text
+    assert not directory.exists()
+    with env.connection.cursor() as cursor:
+        cursor.execute("SELECT count(*) FROM change_mapping_requests WHERE request_id=%s", (operation,))
+        assert cursor.fetchone() == (0,)
+
+
+def test_first_legacy_zip_verifies_and_records_the_three_artifacts_without_replacing_them(comparison_env):
+    env = comparison_env
+    payload, result_id = _complete_comparison(env)
+    directory = env.root / "artifacts" / str(result_id)
+    files = sorted(directory.iterdir())
+    signatures = [(path.stat().st_mtime_ns, path.read_bytes()) for path in files]
+    with env.connection.cursor() as cursor:
+        cursor.execute("""
+            UPDATE change_results
+            SET mapping_status = NULL,
+                analysis_metadata = (analysis_metadata::jsonb - 'source_file_signatures')::json,
+                artifact_metadata = (artifact_metadata::jsonb - ARRAY[
+                    'artifact_version', 'verification_version', 'source_version', 'transition_pixel_counts'
+                ])::json
+            WHERE id=%s
+        """, (result_id,))
+    history = f"{RESULTS}/history/{result_id}"
+    observed = env.client.get(history)
+    assert observed.json()["data"]["mapping_status"] == "UNVERIFIED"
+    with env.connection.cursor() as cursor:
+        cursor.execute("SELECT artifact_metadata->>'verification_version' FROM change_results WHERE id=%s", (result_id,))
+        assert cursor.fetchone() == (None,)
+
+    archive = env.client.get(f"{history}/download.zip")
+    assert archive.status_code == 200, archive.text
+    with ZipFile(BytesIO(archive.content)) as zipped:
+        assert set(zipped.namelist()) == {"transition.tif", "visualization.png", "legend.json"}
+        for path, (_, content) in zip(files, signatures, strict=True):
+            assert zipped.read(path.name) == content
+    assert [(path.stat().st_mtime_ns, path.read_bytes()) for path in files] == signatures
+    verified = _result(env, payload["request_id"])
+    assert verified["mapping_status"] == "SUCCEEDED"
+    with env.connection.cursor() as cursor:
+        cursor.execute("SELECT artifact_metadata FROM change_results WHERE id=%s", (result_id,))
+        [metadata] = cursor.fetchone()
+    assert metadata["source_version"]["before"]["result_id"] == verified["before"]["result_id"]
+    assert metadata["source_version"]["after"]["result_id"] == verified["after"]["result_id"]
+    for kind in ("transition_geotiff", "visualization_png", "legend"):
+        assert metadata[kind]["sha256"]
 
 
 def test_comparison_keeps_stale_progress_until_original_execution_resources_can_be_verified(comparison_env, monkeypatch):

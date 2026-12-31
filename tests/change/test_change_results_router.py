@@ -183,6 +183,20 @@ def _succeeded():
     return row
 
 
+def test_stop_mapping_cannot_read_another_accounts_history(monkeypatch):
+    client, _ = _client(user_id=8)
+    owner_lock = AsyncMock(return_value=True)
+    monkeypatch.setattr('services.change.mapping_actions.lock_recipient', owner_lock)
+    monkeypatch.setattr(crud_results, "get_by_id", AsyncMock(return_value=_row(mapping_status="RUNNING")))
+
+    response = client.post("/api/change-results/history/41/mapping/stop", json={
+        "expected_mapping_attempt_id": REQUEST_ID,
+    })
+
+    assert response.status_code == 404
+    owner_lock.assert_awaited_once_with(ANY, 8)
+
+
 def test_post_always_returns_202_and_schedules_new_task():
     client, _ = _client()
     row = _row()

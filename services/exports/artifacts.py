@@ -1,6 +1,7 @@
 import logging
 import os
 import shutil
+from collections.abc import Awaitable, Callable
 from concurrent.futures import ProcessPoolExecutor
 from multiprocessing import get_context
 from pathlib import Path
@@ -12,7 +13,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from schemas.exports.contracts import ExportFormat, ExportSource
 from services.binary_change.vector_export import get_vector_source as binary_source
-from services.change.vector_export import get_vector_source as classification_change_source
+from services.change.errors import ChangeResultError
+from services.change.vector_export import (
+    ClassificationChangeVectorSource,
+    get_vector_source as classification_change_source,
+    verify_legacy_vector_source,
+)
 from services.exports.sources import VectorSource
 from services.identification.vector_export import get_vector_source as identification_source
 from utils.content_hash import ContentHash, resolve_stable_content_sha256
@@ -46,6 +52,19 @@ def require_generation_available(source: VectorSource) -> None:
     block = source.generation_block
     if block is not None:
         raise ExportError(block.status, block.message, error_code=block.error_code)
+
+
+def generation_verifier(source: VectorSource) -> Callable[[AsyncSession, int, str], Awaitable[None]] | None:
+    if isinstance(source, ClassificationChangeVectorSource) and source.needs_legacy_verification:
+        return _verify_classification_change_source
+    return None
+
+
+async def _verify_classification_change_source(db: AsyncSession, user_id: int, result_id: str) -> None:
+    try:
+        await verify_legacy_vector_source(db, user_id, result_id)
+    except ChangeResultError as exc:
+        raise ExportError(exc.status, str(exc), error_code=(exc.data or {}).get("error_code")) from exc
 
 
 def directory(export_id: int) -> Path:

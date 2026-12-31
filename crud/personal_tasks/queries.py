@@ -19,6 +19,7 @@ from models.identification_requests import IdentificationRequest
 from models.inference_jobs import InferenceJob
 from models.personal_tasks import PersonalTask, PersonalTaskAttempt
 from models.system_models import SystemModel, SystemModelVersion
+from schemas.change.status import ACTIVE_MAPPING_STATES
 from schemas.personal_tasks.contracts import TaskKind, TaskStatus, TaskStatusFilter
 
 
@@ -78,7 +79,9 @@ def _current_tasks(user_id: int, task_id: int | None):
     identification, binary, change, job = ClassificationResult, BinaryChangeResult, ChangeResult, InferenceJob
     status = case(
         (attempt.status == "CANCELLED", "CANCELLED"),
+        (change.mapping_status.in_(ACTIVE_MAPPING_STATES), "RUNNING"),
         (and_(change.status == "FAILED", comparison_has_saved_matrix()), "PARTIAL"),
+        (change.mapping_status == "SUCCEEDED", "SUCCEEDED"),
         (attempt.status.in_(("FAILED", "TIMEOUT")), "FAILED"),
         (attempt.status == "SUCCEEDED", "SUCCEEDED"),
         (VectorExport.status == "queued", "QUEUED"),
@@ -220,7 +223,9 @@ async def snapshots(
                       change.submitted_inputs, change.before_result_id, change.after_result_id,
                       change.before_identity_sha256, change.after_identity_sha256, change.phase, change.heartbeat_at,
                       change.completed_at, change.error_code, change.error_http_status, change.error_message,
-                      change.error_data, change.lease_owner, change.mapping_status, change.artifact_metadata),
+                      change.error_data, change.lease_owner, change.user_id, change.mapping_status,
+                      change.mapping_attempt_id, change.mapping_message, change.mapping_stop_requested_at,
+                      change.analysis_identity_sha256, change.artifact_metadata),
             load_only(ChangeRequest.before_source, ChangeRequest.after_source, ChangeRequest.selection),
             load_only(job.status, job.execution_stage, job.last_execution_stage, job.failure,
                       job.progress_updated_at, job.started_at, job.finished_at),

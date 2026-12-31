@@ -7,7 +7,7 @@ from typing import cast
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.change import results as crud_results
-from models.change_results import ChangeResult
+from models.change_results import ChangeResult, has_saved_matrix
 from services.change.artifacts import ARTIFACT_FILES
 from services.change.downloads import artifact_path
 from services.change.errors import ChangeResultError
@@ -21,7 +21,13 @@ class VerifiedComparison:
     identity: str
     files: tuple[tuple[str, FileIdentity], ...]
 
+    @property
+    def intact(self) -> bool:
+        return bool(self.files)
+
     def matches(self) -> bool:
+        if not self.intact:
+            return False
         try:
             for name, expected in self.files:
                 path = resolve_artifact_file(self.id, name)
@@ -38,15 +44,19 @@ def _verify(row: ChangeResult) -> VerifiedComparison | None:
         for name, _ in ARTIFACT_FILES.values():
             path = resolve_artifact_file(row.id, name)
             if path is None:
-                return None
+                break
             signature = FileIdentity.from_path(path)
             validated, _ = artifact_path(row, name)
             if validated != path or FileIdentity.from_path(validated) != signature:
-                return None
+                break
             files.append((name, signature))
     except (ChangeResultError, OSError):
-        return None
-    return VerifiedComparison(row.id, cast(str, row.orchestration_identity_sha256), tuple(files))
+        pass
+    if len(files) == len(ARTIFACT_FILES):
+        return VerifiedComparison(row.id, cast(str, row.orchestration_identity_sha256), tuple(files))
+    if has_saved_matrix(row):
+        return VerifiedComparison(row.id, cast(str, row.orchestration_identity_sha256), ())
+    return None
 
 
 async def prepare_saved_reuse(db: AsyncSession, user_id: int, identity: str) -> VerifiedComparison | None:

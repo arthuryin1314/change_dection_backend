@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from uuid import UUID
 
 from sqlalchemy import (
     BigInteger,
@@ -12,6 +13,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    Uuid,
     Index,
     case,
     or_,
@@ -36,7 +38,7 @@ class ChangeResult(Base):
             name="ck_change_results_status",
         ),
         CheckConstraint(
-            "mapping_status IN ('RUNNING', 'RECOVERY_PENDING', 'FAILED', 'STOPPED', 'SUCCEEDED', 'LEGACY_NO_MAP')",
+            "mapping_status IN ('RUNNING', 'RECOVERY_PENDING', 'STOPPING', 'FAILED', 'STOPPED', 'SUCCEEDED', 'LEGACY_NO_MAP')",
             name="ck_change_results_mapping_status",
         ),
         Index(
@@ -81,6 +83,10 @@ class ChangeResult(Base):
     analysis_metadata = Column(JSON)
     status: Mapped[str] = mapped_column(String(16), nullable=False)
     mapping_status: Mapped[str | None] = mapped_column(String(20))
+    mapping_attempt_id: Mapped[UUID | None] = mapped_column(Uuid)
+    mapping_operation_id: Mapped[UUID | None] = mapped_column(Uuid)
+    mapping_stop_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    mapping_message: Mapped[str | None] = mapped_column(Text)
     lease_owner: Mapped[str] = mapped_column(String(128), nullable=False)
     started_at = Column(DateTime(timezone=True), nullable=False)
     heartbeat_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
@@ -174,3 +180,14 @@ class ChangeRequest(Base):
         default=lambda: datetime.now(timezone.utc),
         nullable=False,
     )
+
+
+class ChangeMappingRequest(Base):
+    __tablename__ = "change_mapping_requests"
+    __table_args__ = (Index("ix_change_mapping_requests_result", "result_id"),)
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("user_info.id", ondelete="CASCADE"), primary_key=True)
+    request_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    result_id: Mapped[int | None] = mapped_column(ForeignKey("change_results.id", ondelete="SET NULL"))
+    expected_attempt_id: Mapped[UUID | None] = mapped_column(Uuid)
+    attempt_id: Mapped[UUID | None] = mapped_column(Uuid)
