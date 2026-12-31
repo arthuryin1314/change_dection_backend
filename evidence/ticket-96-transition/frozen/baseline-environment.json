@@ -1,0 +1,19 @@
+{
+  "base": "28236b16f1a6e09ece76df64b9c28821629bf0bc",
+  "utc": "2026-12-31T11:32:59.317233+00:00",
+  "python": "3.11.17",
+  "numpy": "2.4.6",
+  "rasterio": "1.4.4",
+  "gdal": "3.10.3",
+  "pyproj": "3.7.2",
+  "proj": "9.5.1",
+  "pillow": "13.0.0",
+  "pixel_tolerance": 0,
+  "area_m2_atol": 1e-06,
+  "area_m2_rtol": 1e-12,
+  "reason": "Same pixel areas and grid. Allow only float64 reduction order errors, tighter than 0.001 square metres even for the full study area. Compare each cell and total separately.",
+  "files": {
+    "transition_matrix": "2e635c9598321d2b5db0c03429b77760a46af4cef76204ea102f78046835a86c",
+    "artifacts": "dbd6ffdcfb7032164eba4364722fb8822acd2f8d89f9e66b81cc342f3a15f574"
+  }
+}
