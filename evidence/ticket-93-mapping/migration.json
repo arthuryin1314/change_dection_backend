@@ -1,0 +1,11 @@
+{
+  "runId": "2d1b195570984d75aebcc61ec490d510",
+  "baseline": "a742a858",
+  "upgrade": true,
+  "replay": true,
+  "legacyRowsPreserved": 2,
+  "rollbackBeforeUse": true,
+  "reapply": true,
+  "rollbackPreventsReceiptLoss": true,
+  "cleaned": true
+}

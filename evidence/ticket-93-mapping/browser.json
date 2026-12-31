@@ -1,0 +1,1464 @@
+{
+  "main": [
+    {
+      "step": "running",
+      "data": [
+        1,
+        "313f952a-a719-4103-a6df-ca2d275b90b0",
+        null
+      ]
+    },
+    {
+      "step": "active-three-pages",
+      "data": true
+    },
+    {
+      "step": "action",
+      "data": {
+        "path": "/api/change-results/history/1/mapping/stop",
+        "status": 202,
+        "attempt": "313f952a-a719-4103-a6df-ca2d275b90b0",
+        "action": {
+          "expected_mapping_attempt_id": "313f952a-a719-4103-a6df-ca2d275b90b0"
+        }
+      }
+    },
+    {
+      "step": "stopping",
+      "data": "STOPPING"
+    },
+    {
+      "step": "stopped-state",
+      "data": {
+        "records": [
+          [
+            1,
+            "FAILED",
+            "FAILED",
+            "STOPPED",
+            "2026-12-31 02:34:30.133516+00:00",
+            "2026-12-31 02:34:35.492309+00:00",
+            "1ba11a6dc189193d318a62ab37e1505a",
+            589672.9835419038,
+            "bd184a2390074830b5ad8a7e50fdd5e1",
+            "e98a6a826d5b43a7abbe8bf3e7dcaeef"
+          ]
+        ],
+        "jobs": [
+          [
+            "SUCCEEDED",
+            2
+          ]
+        ],
+        "messages": [
+          [
+            1,
+            "classification_change",
+            "partial",
+            "地物分类对比任务 #1 部分完成"
+          ]
+        ],
+        "active": [
+          [
+            "idle",
+            4
+          ]
+        ],
+        "locks": [
+          [
+            0
+          ]
+        ],
+        "temp": []
+      }
+    },
+    {
+      "step": "before-STOPPED",
+      "data": {
+        "records": [
+          [
+            1,
+            "FAILED",
+            "FAILED",
+            "STOPPED",
+            "2026-12-31 02:34:30.133516+00:00",
+            "2026-12-31 02:34:35.492309+00:00",
+            "1ba11a6dc189193d318a62ab37e1505a",
+            589672.9835419038,
+            "bd184a2390074830b5ad8a7e50fdd5e1",
+            "e98a6a826d5b43a7abbe8bf3e7dcaeef"
+          ]
+        ],
+        "jobs": [
+          [
+            "SUCCEEDED",
+            2
+          ]
+        ],
+        "messages": [
+          [
+            1,
+            "classification_change",
+            "partial",
+            "地物分类对比任务 #1 部分完成"
+          ]
+        ],
+        "active": [
+          [
+            "idle",
+            4
+          ]
+        ],
+        "locks": [
+          [
+            0
+          ]
+        ],
+        "temp": []
+      }
+    },
+    {
+      "step": "after-STOPPED",
+      "data": {
+        "records": [
+          [
+            1,
+            "FAILED",
+            "FAILED",
+            "STOPPED",
+            "2026-12-31 02:34:30.133516+00:00",
+            "2026-12-31 02:34:35.492309+00:00",
+            "1ba11a6dc189193d318a62ab37e1505a",
+            589672.9835419038,
+            "bd184a2390074830b5ad8a7e50fdd5e1",
+            "e98a6a826d5b43a7abbe8bf3e7dcaeef"
+          ]
+        ],
+        "jobs": [
+          [
+            "SUCCEEDED",
+            2
+          ]
+        ],
+        "messages": [
+          [
+            1,
+            "classification_change",
+            "partial",
+            "地物分类对比任务 #1 部分完成"
+          ]
+        ],
+        "active": [
+          [
+            "idle",
+            4
+          ]
+        ],
+        "locks": [
+          [
+            0
+          ]
+        ],
+        "temp": []
+      }
+    },
+    {
+      "step": "dedup-STOPPED",
+      "data": [
+        1,
+        "STOPPED",
+        null
+      ]
+    },
+    {
+      "step": "action",
+      "data": {
+        "path": "/api/change-results/history/1/mapping/regenerate",
+        "status": 202,
+        "attempt": "95b8c866-8403-4b01-8692-3a7005349022",
+        "action": {
+          "expected_mapping_attempt_id": "313f952a-a719-4103-a6df-ca2d275b90b0",
+          "request_id": "7a0f57f2-a690-4ace-b4c5-af8c5896f3d7"
+        }
+      }
+    },
+    {
+      "step": "action",
+      "data": {
+        "path": "/api/change-results/history/1/mapping/regenerate",
+        "status": 202,
+        "attempt": "95b8c866-8403-4b01-8692-3a7005349022",
+        "action": {
+          "expected_mapping_attempt_id": "313f952a-a719-4103-a6df-ca2d275b90b0",
+          "request_id": "c75323d9-6289-4f32-95b5-ac6f6b0d677f"
+        }
+      }
+    },
+    {
+      "step": "regenerated",
+      "data": {
+        "records": [
+          [
+            1,
+            "SUCCEEDED",
+            "SUCCEEDED",
+            "SUCCEEDED",
+            "2026-12-31 02:34:30.133516+00:00",
+            "2026-12-31 02:34:35.492309+00:00",
+            "1ba11a6dc189193d318a62ab37e1505a",
+            589672.9835419038,
+            "bd184a2390074830b5ad8a7e50fdd5e1",
+            "e98a6a826d5b43a7abbe8bf3e7dcaeef"
+          ]
+        ],
+        "jobs": [
+          [
+            "SUCCEEDED",
+            2
+          ]
+        ],
+        "messages": [
+          [
+            1,
+            "classification_change",
+            "partial",
+            "地物分类对比任务 #1 部分完成"
+          ],
+          [
+            1,
+            "change_mapping",
+            "success",
+            "转移图补图 #1 已完成"
+          ]
+        ],
+        "active": [
+          [
+            "idle",
+            4
+          ]
+        ],
+        "locks": [
+          [
+            0
+          ]
+        ],
+        "temp": []
+      }
+    },
+    {
+      "step": "before-repair",
+      "data": {
+        "records": [
+          [
+            1,
+            "SUCCEEDED",
+            "SUCCEEDED",
+            "SUCCEEDED",
+            "2026-12-31 02:34:30.133516+00:00",
+            "2026-12-31 02:34:35.492309+00:00",
+            "1ba11a6dc189193d318a62ab37e1505a",
+            589672.9835419038,
+            "bd184a2390074830b5ad8a7e50fdd5e1",
+            "e98a6a826d5b43a7abbe8bf3e7dcaeef"
+          ]
+        ],
+        "jobs": [
+          [
+            "SUCCEEDED",
+            2
+          ]
+        ],
+        "messages": [
+          [
+            1,
+            "classification_change",
+            "partial",
+            "地物分类对比任务 #1 部分完成"
+          ],
+          [
+            1,
+            "change_mapping",
+            "success",
+            "转移图补图 #1 已完成"
+          ]
+        ],
+        "active": [
+          [
+            "idle",
+            4
+          ]
+        ],
+        "locks": [
+          [
+            0
+          ]
+        ],
+        "temp": []
+      }
+    },
+    {
+      "step": "initial-files",
+      "data": {
+        "transition.tif": {
+          "sha256": "875697986dc97320a83c834777025a117416bc8bd3bae6517a39b37cab759725",
+          "modified": "1798684481580514100"
+        },
+        "visualization.png": {
+          "sha256": "61054736c52ff3e3add2e2bb57390171ad7e59f5afbf94ff93276adc0f37a19e",
+          "modified": "1798684481662055100"
+        },
+        "legend.json": {
+          "sha256": "0b34337cd153c94f9cf7be1e62ade4afdf2b73209ef7a03877ed9ed04ad96eae",
+          "modified": "1798684481670581800"
+        }
+      }
+    },
+    {
+      "step": "damaged",
+      "data": {
+        "f": "legend.json",
+        "zip": 404,
+        "report": 409,
+        "vector": 202
+      }
+    },
+    {
+      "step": "concurrent-download",
+      "data": {
+        "missing": "legend.json",
+        "kept": "transition.tif",
+        "status": 200
+      }
+    },
+    {
+      "step": "repaired-legend.json",
+      "data": {
+        "transition.tif": {
+          "sha256": "875697986dc97320a83c834777025a117416bc8bd3bae6517a39b37cab759725",
+          "modified": "1798684481580514100"
+        },
+        "visualization.png": {
+          "sha256": "61054736c52ff3e3add2e2bb57390171ad7e59f5afbf94ff93276adc0f37a19e",
+          "modified": "1798684481662055100"
+        },
+        "legend.json": {
+          "sha256": "0b34337cd153c94f9cf7be1e62ade4afdf2b73209ef7a03877ed9ed04ad96eae",
+          "modified": "1798684489225332500"
+        }
+      }
+    },
+    {
+      "step": "damaged",
+      "data": {
+        "f": "visualization.png",
+        "zip": 404,
+        "report": 409,
+        "vector": 200
+      }
+    },
+    {
+      "step": "concurrent-download",
+      "data": {
+        "missing": "visualization.png",
+        "kept": "transition.tif",
+        "status": 200
+      }
+    },
+    {
+      "step": "repaired-visualization.png",
+      "data": {
+        "transition.tif": {
+          "sha256": "875697986dc97320a83c834777025a117416bc8bd3bae6517a39b37cab759725",
+          "modified": "1798684481580514100"
+        },
+        "visualization.png": {
+          "sha256": "61054736c52ff3e3add2e2bb57390171ad7e59f5afbf94ff93276adc0f37a19e",
+          "modified": "1798684489735857100"
+        },
+        "legend.json": {
+          "sha256": "0b34337cd153c94f9cf7be1e62ade4afdf2b73209ef7a03877ed9ed04ad96eae",
+          "modified": "1798684489225332500"
+        }
+      }
+    },
+    {
+      "step": "old-export",
+      "data": 200
+    },
+    {
+      "step": "damaged",
+      "data": {
+        "f": "transition.tif",
+        "zip": 404,
+        "report": 409,
+        "vector": 409
+      }
+    },
+    {
+      "step": "concurrent-download",
+      "data": {
+        "missing": "transition.tif",
+        "kept": "legend.json",
+        "status": 200
+      }
+    },
+    {
+      "step": "repaired-transition.tif",
+      "data": {
+        "transition.tif": {
+          "sha256": "875697986dc97320a83c834777025a117416bc8bd3bae6517a39b37cab759725",
+          "modified": "1798684490109708200"
+        },
+        "visualization.png": {
+          "sha256": "61054736c52ff3e3add2e2bb57390171ad7e59f5afbf94ff93276adc0f37a19e",
+          "modified": "1798684489735857100"
+        },
+        "legend.json": {
+          "sha256": "0b34337cd153c94f9cf7be1e62ade4afdf2b73209ef7a03877ed9ed04ad96eae",
+          "modified": "1798684489225332500"
+        }
+      }
+    },
+    {
+      "step": "after-repair",
+      "data": {
+        "records": [
+          [
+            1,
+            "SUCCEEDED",
+            "SUCCEEDED",
+            "SUCCEEDED",
+            "2026-12-31 02:34:30.133516+00:00",
+            "2026-12-31 02:34:35.492309+00:00",
+            "1ba11a6dc189193d318a62ab37e1505a",
+            589672.9835419038,
+            "bd184a2390074830b5ad8a7e50fdd5e1",
+            "e98a6a826d5b43a7abbe8bf3e7dcaeef"
+          ]
+        ],
+        "jobs": [
+          [
+            "SUCCEEDED",
+            2
+          ]
+        ],
+        "messages": [
+          [
+            1,
+            "classification_change",
+            "partial",
+            "地物分类对比任务 #1 部分完成"
+          ],
+          [
+            1,
+            "change_mapping",
+            "success",
+            "转移图补图 #1 已完成"
+          ],
+          [
+            2,
+            "vector_export",
+            "success",
+            "地物分类对比 · 矢量导出 · A1-u001-before → A1-u001-after · GeoPackage"
+          ],
+          [
+            1,
+            "change_mapping",
+            "success",
+            "转移图补图 #1 已完成"
+          ],
+          [
+            1,
+            "change_mapping",
+            "success",
+            "转移图补图 #1 已完成"
+          ],
+          [
+            1,
+            "change_mapping",
+            "success",
+            "转移图补图 #1 已完成"
+          ]
+        ],
+        "active": [
+          [
+            "idle",
+            4
+          ]
+        ],
+        "locks": [
+          [
+            0
+          ]
+        ],
+        "temp": []
+      }
+    },
+    {
+      "step": "after-failure",
+      "data": {
+        "records": [
+          [
+            1,
+            "SUCCEEDED",
+            "SUCCEEDED",
+            "SUCCEEDED",
+            "2026-12-31 02:34:30.133516+00:00",
+            "2026-12-31 02:34:35.492309+00:00",
+            "1ba11a6dc189193d318a62ab37e1505a",
+            589672.9835419038,
+            "bd184a2390074830b5ad8a7e50fdd5e1",
+            "e98a6a826d5b43a7abbe8bf3e7dcaeef"
+          ],
+          [
+            2,
+            "SUCCEEDED",
+            "SUCCEEDED",
+            "SUCCEEDED",
+            "2026-12-31 02:35:10.114911+00:00",
+            "2026-12-31 02:35:10.148172+00:00",
+            "25de798d08b30c531359b083f43fc559",
+            589672.983541904,
+            "e4f9ccf861924c85b887bcbe6704652f",
+            "bd184a2390074830b5ad8a7e50fdd5e1"
+          ]
+        ],
+        "jobs": [
+          [
+            "SUCCEEDED",
+            3
+          ]
+        ],
+        "messages": [
+          [
+            1,
+            "classification_change",
+            "partial",
+            "地物分类对比任务 #1 部分完成"
+          ],
+          [
+            1,
+            "change_mapping",
+            "success",
+            "转移图补图 #1 已完成"
+          ],
+          [
+            2,
+            "vector_export",
+            "success",
+            "地物分类对比 · 矢量导出 · A1-u001-before → A1-u001-after · GeoPackage"
+          ],
+          [
+            1,
+            "change_mapping",
+            "success",
+            "转移图补图 #1 已完成"
+          ],
+          [
+            1,
+            "change_mapping",
+            "success",
+            "转移图补图 #1 已完成"
+          ],
+          [
+            1,
+            "change_mapping",
+            "success",
+            "转移图补图 #1 已完成"
+          ],
+          [
+            3,
+            "classification_change",
+            "partial",
+            "地物分类对比任务 #3 部分完成"
+          ],
+          [
+            2,
+            "change_mapping",
+            "success",
+            "转移图补图 #2 已完成"
+          ]
+        ],
+        "active": [
+          [
+            "idle",
+            4
+          ]
+        ],
+        "locks": [
+          [
+            0
+          ]
+        ],
+        "temp": []
+      }
+    },
+    {
+      "step": "failed-retried",
+      "data": [
+        [
+          1,
+          "classification_change",
+          "partial",
+          "地物分类对比任务 #1 部分完成"
+        ],
+        [
+          1,
+          "change_mapping",
+          "success",
+          "转移图补图 #1 已完成"
+        ],
+        [
+          2,
+          "vector_export",
+          "success",
+          "地物分类对比 · 矢量导出 · A1-u001-before → A1-u001-after · GeoPackage"
+        ],
+        [
+          1,
+          "change_mapping",
+          "success",
+          "转移图补图 #1 已完成"
+        ],
+        [
+          1,
+          "change_mapping",
+          "success",
+          "转移图补图 #1 已完成"
+        ],
+        [
+          1,
+          "change_mapping",
+          "success",
+          "转移图补图 #1 已完成"
+        ],
+        [
+          3,
+          "classification_change",
+          "partial",
+          "地物分类对比任务 #3 部分完成"
+        ],
+        [
+          2,
+          "change_mapping",
+          "success",
+          "转移图补图 #2 已完成"
+        ]
+      ]
+    },
+    {
+      "step": "restart-state",
+      "data": {
+        "records": [
+          [
+            1,
+            "SUCCEEDED",
+            "SUCCEEDED",
+            "SUCCEEDED",
+            "2026-12-31 02:34:30.133516+00:00",
+            "2026-12-31 02:34:35.492309+00:00",
+            "1ba11a6dc189193d318a62ab37e1505a",
+            589672.9835419038,
+            "bd184a2390074830b5ad8a7e50fdd5e1",
+            "e98a6a826d5b43a7abbe8bf3e7dcaeef"
+          ],
+          [
+            2,
+            "SUCCEEDED",
+            "SUCCEEDED",
+            "SUCCEEDED",
+            "2026-12-31 02:35:10.114911+00:00",
+            "2026-12-31 02:35:10.148172+00:00",
+            "25de798d08b30c531359b083f43fc559",
+            589672.983541904,
+            "e4f9ccf861924c85b887bcbe6704652f",
+            "bd184a2390074830b5ad8a7e50fdd5e1"
+          ],
+          [
+            3,
+            "SUCCEEDED",
+            "SUCCEEDED",
+            "SUCCEEDED",
+            "2026-12-31 02:35:18.862983+00:00",
+            "2026-12-31 02:35:22.772334+00:00",
+            "106c3cb8e039703ee393f99d5d210a11",
+            589672.9835419038,
+            "e4f9ccf861924c85b887bcbe6704652f",
+            "e98a6a826d5b43a7abbe8bf3e7dcaeef"
+          ]
+        ],
+        "jobs": [
+          [
+            "SUCCEEDED",
+            3
+          ]
+        ],
+        "messages": [
+          [
+            1,
+            "classification_change",
+            "partial",
+            "地物分类对比任务 #1 部分完成"
+          ],
+          [
+            1,
+            "change_mapping",
+            "success",
+            "转移图补图 #1 已完成"
+          ],
+          [
+            2,
+            "vector_export",
+            "success",
+            "地物分类对比 · 矢量导出 · A1-u001-before → A1-u001-after · GeoPackage"
+          ],
+          [
+            1,
+            "change_mapping",
+            "success",
+            "转移图补图 #1 已完成"
+          ],
+          [
+            1,
+            "change_mapping",
+            "success",
+            "转移图补图 #1 已完成"
+          ],
+          [
+            1,
+            "change_mapping",
+            "success",
+            "转移图补图 #1 已完成"
+          ],
+          [
+            3,
+            "classification_change",
+            "partial",
+            "地物分类对比任务 #3 部分完成"
+          ],
+          [
+            2,
+            "change_mapping",
+            "success",
+            "转移图补图 #2 已完成"
+          ],
+          [
+            4,
+            "classification_change",
+            "success",
+            "地物分类对比任务 #4 已完成"
+          ]
+        ],
+        "active": [
+          [
+            "idle",
+            3
+          ]
+        ],
+        "locks": [
+          [
+            0
+          ]
+        ],
+        "temp": []
+      }
+    },
+    {
+      "step": "restarted",
+      "data": [
+        [
+          1,
+          "SUCCEEDED",
+          "SUCCEEDED",
+          "SUCCEEDED",
+          "2026-12-31 02:34:30.133516+00:00",
+          "2026-12-31 02:34:35.492309+00:00",
+          "1ba11a6dc189193d318a62ab37e1505a",
+          589672.9835419038,
+          "bd184a2390074830b5ad8a7e50fdd5e1",
+          "e98a6a826d5b43a7abbe8bf3e7dcaeef"
+        ],
+        [
+          2,
+          "SUCCEEDED",
+          "SUCCEEDED",
+          "SUCCEEDED",
+          "2026-12-31 02:35:10.114911+00:00",
+          "2026-12-31 02:35:10.148172+00:00",
+          "25de798d08b30c531359b083f43fc559",
+          589672.983541904,
+          "e4f9ccf861924c85b887bcbe6704652f",
+          "bd184a2390074830b5ad8a7e50fdd5e1"
+        ],
+        [
+          3,
+          "SUCCEEDED",
+          "SUCCEEDED",
+          "SUCCEEDED",
+          "2026-12-31 02:35:18.862983+00:00",
+          "2026-12-31 02:35:22.772334+00:00",
+          "106c3cb8e039703ee393f99d5d210a11",
+          589672.9835419038,
+          "e4f9ccf861924c85b887bcbe6704652f",
+          "e98a6a826d5b43a7abbe8bf3e7dcaeef"
+        ]
+      ]
+    },
+    {
+      "step": "matrix-count",
+      "data": 3
+    }
+  ],
+  "independent": [
+    {
+      "step": "extra-before",
+      "data": {
+        "records": [
+          [
+            1,
+            "FAILED",
+            "FAILED",
+            "FAILED",
+            "2026-12-31 02:34:30.133516+00:00",
+            "2026-12-31 02:34:35.492309+00:00",
+            "1ba11a6dc189193d318a62ab37e1505a",
+            589672.9835419038,
+            "bd184a2390074830b5ad8a7e50fdd5e1",
+            "e98a6a826d5b43a7abbe8bf3e7dcaeef"
+          ],
+          [
+            2,
+            "FAILED",
+            "FAILED",
+            "FAILED",
+            "2026-12-31 02:35:10.114911+00:00",
+            "2026-12-31 02:35:10.148172+00:00",
+            "25de798d08b30c531359b083f43fc559",
+            589672.983541904,
+            "e4f9ccf861924c85b887bcbe6704652f",
+            "bd184a2390074830b5ad8a7e50fdd5e1"
+          ],
+          [
+            3,
+            "SUCCEEDED",
+            "SUCCEEDED",
+            "SUCCEEDED",
+            "2026-12-31 02:35:18.862983+00:00",
+            "2026-12-31 02:35:22.772334+00:00",
+            "106c3cb8e039703ee393f99d5d210a11",
+            589672.9835419038,
+            "e4f9ccf861924c85b887bcbe6704652f",
+            "e98a6a826d5b43a7abbe8bf3e7dcaeef"
+          ]
+        ],
+        "jobs": [
+          [
+            "SUCCEEDED",
+            3
+          ]
+        ],
+        "messages": [
+          [
+            1,
+            "classification_change",
+            "partial",
+            "地物分类对比任务 #1 部分完成"
+          ],
+          [
+            1,
+            "change_mapping",
+            "success",
+            "转移图补图 #1 已完成"
+          ],
+          [
+            2,
+            "vector_export",
+            "success",
+            "地物分类对比 · 矢量导出 · A1-u001-before → A1-u001-after · GeoPackage"
+          ],
+          [
+            1,
+            "change_mapping",
+            "success",
+            "转移图补图 #1 已完成"
+          ],
+          [
+            1,
+            "change_mapping",
+            "success",
+            "转移图补图 #1 已完成"
+          ],
+          [
+            1,
+            "change_mapping",
+            "success",
+            "转移图补图 #1 已完成"
+          ],
+          [
+            3,
+            "classification_change",
+            "partial",
+            "地物分类对比任务 #3 部分完成"
+          ],
+          [
+            2,
+            "change_mapping",
+            "success",
+            "转移图补图 #2 已完成"
+          ],
+          [
+            4,
+            "classification_change",
+            "success",
+            "地物分类对比任务 #4 已完成"
+          ],
+          [
+            1,
+            "change_mapping",
+            "partial",
+            "转移图补图 #1 部分完成"
+          ],
+          [
+            1,
+            "change_mapping",
+            "partial",
+            "转移图补图 #1 部分完成"
+          ],
+          [
+            1,
+            "change_mapping",
+            "partial",
+            "转移图补图 #1 部分完成"
+          ],
+          [
+            2,
+            "change_mapping",
+            "partial",
+            "转移图补图 #2 部分完成"
+          ],
+          [
+            2,
+            "change_mapping",
+            "partial",
+            "转移图补图 #2 部分完成"
+          ],
+          [
+            2,
+            "change_mapping",
+            "partial",
+            "转移图补图 #2 部分完成"
+          ]
+        ],
+        "active": [
+          [
+            "idle",
+            4
+          ]
+        ],
+        "locks": [
+          [
+            0
+          ]
+        ],
+        "temp": []
+      }
+    },
+    {
+      "step": "source-change",
+      "data": "原两期识别文件已变更，无法继续生成原变化图（前期有效掩膜）。转移矩阵已保留。"
+    },
+    {
+      "step": "shared-source",
+      "data": "原两期识别文件已变更，无法继续生成原变化图（后期有效掩膜）。转移矩阵已保留。"
+    },
+    {
+      "step": "queued-stop",
+      "data": true
+    },
+    {
+      "step": "missing-source",
+      "data": "原前期识别结果缺少 classes.tif。 转移矩阵已保留。"
+    },
+    {
+      "step": "restored",
+      "data": {
+        "records": [
+          [
+            1,
+            "FAILED",
+            "FAILED",
+            "FAILED",
+            "2026-12-31 02:34:30.133516+00:00",
+            "2026-12-31 02:34:35.492309+00:00",
+            "1ba11a6dc189193d318a62ab37e1505a",
+            589672.9835419038,
+            "bd184a2390074830b5ad8a7e50fdd5e1",
+            "e98a6a826d5b43a7abbe8bf3e7dcaeef"
+          ],
+          [
+            2,
+            "FAILED",
+            "FAILED",
+            "FAILED",
+            "2026-12-31 02:35:10.114911+00:00",
+            "2026-12-31 02:35:10.148172+00:00",
+            "25de798d08b30c531359b083f43fc559",
+            589672.983541904,
+            "e4f9ccf861924c85b887bcbe6704652f",
+            "bd184a2390074830b5ad8a7e50fdd5e1"
+          ],
+          [
+            3,
+            "SUCCEEDED",
+            "SUCCEEDED",
+            "SUCCEEDED",
+            "2026-12-31 02:35:18.862983+00:00",
+            "2026-12-31 02:35:22.772334+00:00",
+            "106c3cb8e039703ee393f99d5d210a11",
+            589672.9835419038,
+            "e4f9ccf861924c85b887bcbe6704652f",
+            "e98a6a826d5b43a7abbe8bf3e7dcaeef"
+          ]
+        ],
+        "jobs": [
+          [
+            "SUCCEEDED",
+            3
+          ]
+        ],
+        "messages": [
+          [
+            1,
+            "classification_change",
+            "partial",
+            "地物分类对比任务 #1 部分完成"
+          ],
+          [
+            1,
+            "change_mapping",
+            "success",
+            "转移图补图 #1 已完成"
+          ],
+          [
+            2,
+            "vector_export",
+            "success",
+            "地物分类对比 · 矢量导出 · A1-u001-before → A1-u001-after · GeoPackage"
+          ],
+          [
+            1,
+            "change_mapping",
+            "success",
+            "转移图补图 #1 已完成"
+          ],
+          [
+            1,
+            "change_mapping",
+            "success",
+            "转移图补图 #1 已完成"
+          ],
+          [
+            1,
+            "change_mapping",
+            "success",
+            "转移图补图 #1 已完成"
+          ],
+          [
+            3,
+            "classification_change",
+            "partial",
+            "地物分类对比任务 #3 部分完成"
+          ],
+          [
+            2,
+            "change_mapping",
+            "success",
+            "转移图补图 #2 已完成"
+          ],
+          [
+            4,
+            "classification_change",
+            "success",
+            "地物分类对比任务 #4 已完成"
+          ],
+          [
+            1,
+            "change_mapping",
+            "partial",
+            "转移图补图 #1 部分完成"
+          ],
+          [
+            1,
+            "change_mapping",
+            "partial",
+            "转移图补图 #1 部分完成"
+          ],
+          [
+            1,
+            "change_mapping",
+            "partial",
+            "转移图补图 #1 部分完成"
+          ],
+          [
+            2,
+            "change_mapping",
+            "partial",
+            "转移图补图 #2 部分完成"
+          ],
+          [
+            2,
+            "change_mapping",
+            "partial",
+            "转移图补图 #2 部分完成"
+          ],
+          [
+            2,
+            "change_mapping",
+            "partial",
+            "转移图补图 #2 部分完成"
+          ],
+          [
+            3,
+            "change_mapping",
+            "partial",
+            "转移图补图 #3 部分完成"
+          ],
+          [
+            3,
+            "change_mapping",
+            "partial",
+            "转移图补图 #3 部分完成"
+          ],
+          [
+            3,
+            "change_mapping",
+            "success",
+            "转移图补图 #3 已完成"
+          ]
+        ],
+        "active": [
+          [
+            "idle",
+            6
+          ]
+        ],
+        "locks": [
+          [
+            0
+          ]
+        ],
+        "temp": []
+      }
+    },
+    {
+      "step": "extra-outcomes",
+      "data": [
+        [
+          3,
+          "change_mapping",
+          "partial",
+          "转移图补图 #3 部分完成"
+        ],
+        [
+          3,
+          "change_mapping",
+          "partial",
+          "转移图补图 #3 部分完成"
+        ],
+        [
+          3,
+          "change_mapping",
+          "success",
+          "转移图补图 #3 已完成"
+        ]
+      ]
+    }
+  ],
+  "message": [
+    {
+      "step": "notification",
+      "data": "转移图补图 #3 已完成\n2026/12/31 10:37\n成功"
+    },
+    {
+      "step": "opened",
+      "data": [
+        "/changeDetection/change-history?mode=classification&resultId=3",
+        0
+      ]
+    }
+  ],
+  "service": {
+    "events": [
+      {
+        "time": 1798684381.5632973,
+        "tag": "web_start"
+      },
+      {
+        "time": 1798684470.0936797,
+        "tag": "heavy",
+        "name": "_compute_frozen_matrix"
+      },
+      {
+        "time": 1798684470.0966802,
+        "tag": "matrix_start"
+      },
+      {
+        "time": 1798684470.1325173,
+        "tag": "matrix_ready",
+        "area": 589672.9835419038
+      },
+      {
+        "time": 1798684470.1597328,
+        "tag": "heavy",
+        "name": "_prepare"
+      },
+      {
+        "time": 1798684470.1597328,
+        "tag": "map_start"
+      },
+      {
+        "time": 1798684481.2439332,
+        "tag": "heavy",
+        "name": "_prepare"
+      },
+      {
+        "time": 1798684481.2439332,
+        "tag": "map_start"
+      },
+      {
+        "time": 1798684481.6740952,
+        "tag": "map_ready"
+      },
+      {
+        "time": 1798684487.3876197,
+        "tag": "heavy",
+        "name": "_write_zip"
+      },
+      {
+        "time": 1798684487.4167485,
+        "tag": "heavy",
+        "name": "render"
+      },
+      {
+        "time": 1798684487.4707215,
+        "tag": "heavy",
+        "name": "build"
+      },
+      {
+        "time": 1798684489.0509102,
+        "tag": "heavy",
+        "name": "_prepare"
+      },
+      {
+        "time": 1798684489.0524142,
+        "tag": "map_start"
+      },
+      {
+        "time": 1798684489.2283332,
+        "tag": "map_ready"
+      },
+      {
+        "time": 1798684489.4900813,
+        "tag": "heavy",
+        "name": "_write_zip"
+      },
+      {
+        "time": 1798684489.5156894,
+        "tag": "heavy",
+        "name": "render"
+      },
+      {
+        "time": 1798684489.5974317,
+        "tag": "heavy",
+        "name": "_prepare"
+      },
+      {
+        "time": 1798684489.5974317,
+        "tag": "map_start"
+      },
+      {
+        "time": 1798684489.7453852,
+        "tag": "map_ready"
+      },
+      {
+        "time": 1798684489.9261138,
+        "tag": "heavy",
+        "name": "_write_zip"
+      },
+      {
+        "time": 1798684489.944711,
+        "tag": "heavy",
+        "name": "render"
+      },
+      {
+        "time": 1798684490.024545,
+        "tag": "heavy",
+        "name": "_prepare"
+      },
+      {
+        "time": 1798684490.024545,
+        "tag": "map_start"
+      },
+      {
+        "time": 1798684490.1187346,
+        "tag": "map_ready"
+      },
+      {
+        "time": 1798684490.3383331,
+        "tag": "heavy",
+        "name": "_write_zip"
+      },
+      {
+        "time": 1798684490.3693795,
+        "tag": "heavy",
+        "name": "render"
+      },
+      {
+        "time": 1798684510.0839703,
+        "tag": "heavy",
+        "name": "_compute_frozen_matrix"
+      },
+      {
+        "time": 1798684510.0859694,
+        "tag": "matrix_start"
+      },
+      {
+        "time": 1798684510.1139154,
+        "tag": "matrix_ready",
+        "area": 589672.983541904
+      },
+      {
+        "time": 1798684510.138851,
+        "tag": "heavy",
+        "name": "_prepare"
+      },
+      {
+        "time": 1798684510.1398518,
+        "tag": "map_start"
+      },
+      {
+        "time": 1798684514.214565,
+        "tag": "heavy",
+        "name": "_prepare"
+      },
+      {
+        "time": 1798684514.2165644,
+        "tag": "map_start"
+      },
+      {
+        "time": 1798684514.298342,
+        "tag": "map_ready"
+      },
+      {
+        "time": 1798684518.842054,
+        "tag": "heavy",
+        "name": "_compute_frozen_matrix"
+      },
+      {
+        "time": 1798684518.8430595,
+        "tag": "matrix_start"
+      },
+      {
+        "time": 1798684518.8629835,
+        "tag": "matrix_ready",
+        "area": 589672.9835419038
+      },
+      {
+        "time": 1798684518.8782098,
+        "tag": "heavy",
+        "name": "_prepare"
+      },
+      {
+        "time": 1798684518.879211,
+        "tag": "map_start"
+      },
+      {
+        "time": 1798684520.9495232,
+        "tag": "crash"
+      },
+      {
+        "time": 1798684522.031359,
+        "tag": "web_start"
+      },
+      {
+        "time": 1798684522.5377665,
+        "tag": "heavy",
+        "name": "_prepare"
+      },
+      {
+        "time": 1798684522.5387633,
+        "tag": "map_start"
+      },
+      {
+        "time": 1798684522.7607243,
+        "tag": "map_ready"
+      },
+      {
+        "time": 1798684536.0089014,
+        "tag": "heavy",
+        "name": "_prepare"
+      },
+      {
+        "time": 1798684536.0089014,
+        "tag": "map_start"
+      },
+      {
+        "time": 1798684536.8130655,
+        "tag": "heavy",
+        "name": "_prepare"
+      },
+      {
+        "time": 1798684536.8150654,
+        "tag": "map_start"
+      },
+      {
+        "time": 1798684595.1944497,
+        "tag": "heavy",
+        "name": "_prepare"
+      },
+      {
+        "time": 1798684595.1959553,
+        "tag": "map_start"
+      },
+      {
+        "time": 1798684597.2915657,
+        "tag": "heavy",
+        "name": "_prepare"
+      },
+      {
+        "time": 1798684597.2925708,
+        "tag": "map_start"
+      },
+      {
+        "time": 1798684631.7224014,
+        "tag": "heavy",
+        "name": "_prepare"
+      },
+      {
+        "time": 1798684631.7224014,
+        "tag": "map_start"
+      },
+      {
+        "time": 1798684632.5210023,
+        "tag": "heavy",
+        "name": "_prepare"
+      },
+      {
+        "time": 1798684632.5210023,
+        "tag": "map_start"
+      },
+      {
+        "time": 1798684632.5600843,
+        "tag": "map_ready"
+      }
+    ],
+    "maxCPUReservations": 2,
+    "maxBorrowedConnections": 5,
+    "idleSample": {
+      "time": 1798684712.229529,
+      "tag": "resources",
+      "pool": 0,
+      "slots": {}
+    }
+  }
+}
