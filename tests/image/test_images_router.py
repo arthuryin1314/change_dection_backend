@@ -29,7 +29,7 @@ from router.image import routes as images
 from services.image import lifecycle as workflow
 from services.image.content import VerifiedContent
 from services.image.source_metadata import ImageSource
-from services.image import map_publications, storage, upload_sessions
+from services.image import map_publications, mutations, storage, upload_receipts, upload_sessions
 from services.resource import cleanup
 from services.resource.heavy_tasks import heavy_tasks
 from tests.support.rasters import write_raster
@@ -285,7 +285,7 @@ def test_saving_an_image_queues_before_taking_write_locks(tmp_path, monkeypatch,
 
     async def exercise():
         app = _make_client().app
-        db = SimpleNamespace(rollback=AsyncMock(), scalar=AsyncMock(return_value=True))
+        db = SimpleNamespace(rollback=AsyncMock(), scalar=AsyncMock(return_value=True), execute=AsyncMock(return_value=[]))
         app.dependency_overrides[get_db] = lambda: db
         session = upload_sessions.begin_upload_session(
             7, file_name="river.tif", file_size=4, chunk_size=4, total_chunks=1, file_hash="0" * 32,
@@ -304,7 +304,7 @@ def test_saving_an_image_queues_before_taking_write_locks(tmp_path, monkeypatch,
                 assert status is not None and status.state == "waiting" and status.reason == "disk"
                 db.rollback.assert_awaited_once()
                 db.scalar.assert_not_awaited()
-            assert (await asyncio.wait_for(pending, timeout=2)).status_code == 422
+            assert (await asyncio.wait_for(pending, timeout=2)).status_code == (422 if method == "POST" else 409)
 
     monkeypatch.setattr(crud_images, "get_image_by_id", AsyncMock(return_value=_image()))
     asyncio.run(exercise())
@@ -991,7 +991,7 @@ def test_clear_optional_fields_preserves_the_legacy_layer_after_rename(tmp_path,
     assert cleared["wms_url"] == before["wms_url"]
 
 
-def test_replacing_a_legacy_tiff_without_region_reaches_file_validation(tmp_path, monkeypatch):
+def test_unbound_upload_cannot_replace_a_legacy_tiff(tmp_path, monkeypatch):
     monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", tmp_path / "tmp")
     image = _image()
     image.region_code = None
@@ -1003,8 +1003,8 @@ def test_replacing_a_legacy_tiff_without_region_reaches_file_validation(tmp_path
     )
     response = client.put("/api/images/1", files={"uploadId": (None, session["upload_id"])})
 
-    assert response.status_code == 422
-    assert response.json()["data"]["field"] == "imageFile"
+    assert response.status_code == 409
+    assert response.json()["data"]["error_code"] == "IMAGE_VERSION_CHANGED"
 
 
 def test_create_rejects_a_tif_whose_backend_md5_does_not_match():
@@ -1244,8 +1244,8 @@ def test_edit_persists_old_resource_cleanup_before_commit(image_replacement_file
             total_chunks=1,
             file_hash="e2fc714c4727ee9395f324cd2e7f331f",
         )
-        upload_id = session["upload_id"]
-        upload_sessions.save_upload_chunk(7, upload_id, 0, BytesIO(b"abcd"))
+        storage_id = session["upload_id"]
+        upload_sessions.save_upload_chunk(7, storage_id, 0, BytesIO(b"abcd"))
         image = _image()
         image.img_path = str(old_tif)
         image.layer_name = "old-layer"
@@ -1255,6 +1255,11 @@ def test_edit_persists_old_resource_cleanup_before_commit(image_replacement_file
             dbf_path=str(boundaries[1]),
             prj_path=str(boundaries[2]),
         )]
+        upload_id = uuid4().hex
+        meta = upload_sessions.load_session(storage_id)
+        meta.update(has_receipt=True, target_image_version=mutations.image_version(image))
+        upload_sessions.save_session(storage_id, meta)
+        receipt = SimpleNamespace(status="open", target_image_id=image.id, upload_id=upload_id, storage_id=storage_id)
 
         async def update_fields(db, record, updates):
             for field, value in updates.items():
@@ -1262,7 +1267,7 @@ def test_edit_persists_old_resource_cleanup_before_commit(image_replacement_file
             return record
 
         async def commit_after_cleanup_is_durable():
-            meta = upload_sessions.load_session(upload_id)
+            meta = upload_sessions.load_session(storage_id)
             assert meta["old_tif_path"] == str(old_tif)
             assert meta["old_layer_name"] == "old-layer"
             assert "boundary_dir" not in meta
@@ -1273,6 +1278,8 @@ def test_edit_persists_old_resource_cleanup_before_commit(image_replacement_file
             commit=AsyncMock(side_effect=commit_after_cleanup_is_durable),
             rollback=AsyncMock(),
             scalar=AsyncMock(return_value=True),
+            execute=AsyncMock(return_value=[]),
+            scalars=AsyncMock(return_value=[]),
         )
         with (
             patch.object(crud_images, "get_image_by_id", new=AsyncMock(return_value=image)),
@@ -1286,6 +1293,8 @@ def test_edit_persists_old_resource_cleanup_before_commit(image_replacement_file
             patch.object(map_publications, "register", new=AsyncMock(return_value=uuid4())),
             patch.object(map_publications, "start") as start_publication,
             patch.object(cleanup, "delete_geotiff_layer", new=AsyncMock()) as delete_layer,
+            patch.object(upload_receipts, "find_receipt", new=AsyncMock(return_value=receipt)),
+            patch.object(upload_receipts, "lock_for_save", new=AsyncMock(return_value=receipt)),
         ):
             asyncio.run(workflow.edit_image(
                 db,
@@ -1308,7 +1317,7 @@ def test_edit_persists_old_resource_cleanup_before_commit(image_replacement_file
         assert image.layer_name is None
         assert all(path.read_bytes() == b"stored asset" for path in (new_tif, *boundaries))
         delete_layer.assert_not_awaited()
-        assert start_publication.call_args.kwargs == {"replacement_upload_id": upload_id}
+        assert start_publication.call_args.kwargs == {"replacement_upload_id": storage_id}
 
 
 def test_create_does_not_compensate_resources_after_commit_succeeds():

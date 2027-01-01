@@ -6,6 +6,7 @@ from datetime import date, datetime, timezone
 from functools import partial
 from hashlib import sha256
 import json
+import logging
 from pathlib import Path
 from typing import BinaryIO, Literal
 from uuid import UUID, uuid4
@@ -19,11 +20,14 @@ from models.images import Image, ImageUploadReceipt
 from schemas.image.contracts import UploadSessionRequest
 from schemas.image.resolution import Resolution
 from schemas.image.upload_id import UploadId, parse_upload_id
-from services.image import upload_sessions
+from services.image import mutations, upload_sessions
 from services.image.errors import (
     IMAGE_NOT_FOUND_MESSAGE, UPLOAD_NOT_FOUND_MESSAGE, UploadBusyError, WorkflowConflictError, WorkflowNotFoundError,
 )
 from services.resource.heavy_tasks import heavy_tasks
+
+
+logger = logging.getLogger(__name__)
 
 
 def _id_conflict(upload_id: str) -> WorkflowConflictError:
@@ -68,10 +72,27 @@ async def _terminal_snapshot(db: AsyncSession, receipt: ImageUploadReceipt) -> d
             result["result_state"] = "deleted"
         else:
             result["result_state"] = "current" if image.content_version == receipt.result_content_version else "replaced"
-    else:
+    elif await try_asset_record_lock(db, storage_id):
         # Cancellation is committed only after inspecting the locked session for unresolved saves.
-        await asyncio.to_thread(upload_sessions.discard_session, storage_id)
+        await _discard_closed_storage(db, storage_id)
     return result
+
+
+async def _discard_closed_storage(db: AsyncSession, storage_id: UploadId) -> None:
+    if await _processing(db, storage_id):
+        # A rolled-back write may still need its journal to clean up uncommitted assets.
+        await asyncio.to_thread(upload_sessions.discard_uploaded_chunks, storage_id)
+    else:
+        await asyncio.to_thread(upload_sessions.discard_session, storage_id)
+
+
+async def cleanup_expired_replacements(db: AsyncSession, storage_ids: list[UploadId]) -> None:
+    for storage_id in storage_ids:
+        try:
+            if await try_asset_record_lock(db, storage_id):
+                await _discard_closed_storage(db, storage_id)
+        except Exception:
+            logger.exception("过期替换上传等待后台清理 storage_id=%s", storage_id)
 
 
 def _legacy_session(user_id: int, upload_id: UploadId) -> bool:
@@ -114,17 +135,33 @@ async def begin(db: AsyncSession, user_id: int, upload_id: UploadId, payload: Up
         "target_image_id": payload.target_image_id,
     }
     receipt = await receipts.get_receipt(db, user_id, upload_id)
-    if receipt is None:
+    if receipt is None or (payload.target_image_id is not None and receipt.status == "open"):
         if not await keep_user_for_owned_write(db, user_id):
             raise WorkflowNotFoundError("未找到当前账号，请重新登录")
-        if payload.target_image_id is not None and not await records.get_image_by_id(
-            db, payload.target_image_id, user_id,
-        ):
-            raise WorkflowNotFoundError(IMAGE_NOT_FOUND_MESSAGE)
+        if payload.target_image_id is not None:
+            image = await records.get_image_by_id(db, payload.target_image_id, user_id, lock=True)
+            receipt = await receipts.get_receipt(db, user_id, upload_id)
+            if receipt is not None:
+                if any(getattr(receipt, field) != value for field, value in binding.items()):
+                    raise _id_conflict(upload_id)
+                snapshot = await inspect(db, receipt)
+                if snapshot["status"] not in ("uploading", "awaiting_confirmation", "paused"):
+                    return snapshot
+                meta = upload_sessions.find_session(UploadId(receipt.storage_id))
+                if meta is None or meta.get("target_image_version") != payload.target_image_version:
+                    raise _id_conflict(upload_id)
+            if image is None:
+                raise WorkflowNotFoundError(IMAGE_NOT_FOUND_MESSAGE)
+            await mutations.require_unreferenced_version(db, image, payload.target_image_version)
+            if receipt is not None:
+                return snapshot
+    if receipt is None:
         storage_id = UploadId(uuid4().hex)
         receipt = await receipts.insert_receipt(db, user_id, upload_id, storage_id, binding)
         if receipt is not None:
-            upload_sessions.initialize_session(storage_id, {**binding, "user_id": user_id, "has_receipt": True})
+            upload_sessions.initialize_session(storage_id, {
+                **binding, "user_id": user_id, "has_receipt": True, "target_image_version": payload.target_image_version,
+            })
             await db.commit()
             return _snapshot(receipt, "uploading")
         receipt = await require_receipt(db, user_id, upload_id)
@@ -139,9 +176,11 @@ async def inspect(db: AsyncSession, receipt: ImageUploadReceipt) -> dict:
     storage_id = UploadId(receipt.storage_id)
     if await _processing(db, storage_id):
         return await _refresh_snapshot(db, receipt, "processing", upload_sessions.uploaded_chunks(storage_id))
-    if upload_sessions.session_expired(storage_id):
+    if upload_sessions.session_expired(storage_id) or _unbound_replacement(receipt):
         # Do not declare expiry while a concurrent receiver can still confirm its part.
-        if await try_asset_record_lock(db, storage_id) and upload_sessions.session_expired(storage_id):
+        if await try_asset_record_lock(db, storage_id) and (
+            upload_sessions.session_expired(storage_id) or _unbound_replacement(receipt)
+        ):
             return await _refresh_snapshot(db, receipt, "expired")
         if upload_sessions.has_completion_lock(storage_id):
             return await _refresh_snapshot(db, receipt, "processing", upload_sessions.uploaded_chunks(storage_id))
@@ -205,7 +244,10 @@ async def control(
     if action != "cancel" and active:
         upload_sessions.set_session_paused(storage_id, action == "pause")
         parts = current["uploaded_chunks"]
-        return _snapshot(receipt, _transfer_status(storage_id, parts, receipt.total_chunks), parts)
+        updated = _transfer_status(storage_id, parts, receipt.total_chunks)
+        if receipt.target_image_id is not None:
+            return await _refresh_snapshot(db, receipt, updated, parts)
+        return _snapshot(receipt, updated, parts)
     return current
 
 
@@ -234,7 +276,11 @@ async def receive_chunk(
                 upload_sessions.save_upload_chunk, user_id, storage_id, chunk_index, source, public_upload_id=upload_id,
             )
             parts = written["uploaded_chunks"]
-            return _snapshot(receipt, _transfer_status(storage_id, parts, receipt.total_chunks), parts)
+            status = _transfer_status(storage_id, parts, receipt.total_chunks)
+            if receipt.target_image_id is not None:
+                # A concurrent deletion or replacement can retire the receipt during a staged write.
+                return await _refresh_snapshot(db, receipt, status, parts)
+            return _snapshot(receipt, status, parts)
 
 
 async def ensure_open(db: AsyncSession, receipt: ImageUploadReceipt) -> None:
@@ -244,7 +290,7 @@ async def ensure_open(db: AsyncSession, receipt: ImageUploadReceipt) -> None:
         storage_id = UploadId(receipt.storage_id)
         if await _processing(db, storage_id):
             raise UploadBusyError(receipt.upload_id)
-        if upload_sessions.session_expired(storage_id):
+        if upload_sessions.session_expired(storage_id) or _unbound_replacement(receipt):
             status = "expired"
         elif upload_sessions.session_paused(storage_id):
             raise WorkflowConflictError(
@@ -257,6 +303,13 @@ async def ensure_open(db: AsyncSession, receipt: ImageUploadReceipt) -> None:
         "这次上传已结束，请先核对上传结果。",
         error_code="UPLOAD_NOT_OPEN", upload_id=receipt.upload_id, status=status,
     )
+
+
+def _unbound_replacement(receipt: ImageUploadReceipt) -> bool:
+    if receipt.purpose != "replace":
+        return False
+    meta = upload_sessions.find_session(UploadId(receipt.storage_id))
+    return meta is None or not meta.get("target_image_version")
 
 
 @dataclass(frozen=True)

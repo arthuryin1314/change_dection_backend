@@ -102,6 +102,80 @@ def _map_messages(client, owner):
     return [item for item in response.json()["data"]["items"] if item["operation_type"] == "image_map_publication"]
 
 
+def test_replacing_an_image_retires_other_uploads_bound_to_its_old_version(uploads, raster):
+    client, owner, other = uploads
+    created = _payload(raster, chunk_size=512)
+    _upload_all(client, owner, created, raster)
+    image = client.post("/api/images", headers=owner, data=_image_form(created["uploadId"])).json()["data"]
+    path = f"/api/images/{image['id']}"
+    preview = client.get(f"{path}/mutation-preview", headers=owner)
+    assert preview.status_code == 200, preview.text
+    expected = preview.json()["data"]
+    assert expected == {"image_id": image["id"], "image_version": image["image_version"], "references": []}
+    assert client.get(f"{path}/mutation-preview", headers=other).status_code == 404
+
+    files = [{**_payload(raster, chunk_size=512), "purpose": "replace", "targetImageId": image["id"],
+              "targetImageVersion": image["image_version"]} for _ in range(3)]
+    winner, paused, unfinished = files
+    winner_path = _upload_all(client, owner, winner, raster)
+    paused_path = _upload_all(client, owner, paused, raster)
+    assert client.post(f"{paused_path}/pause", headers=owner).json()["data"]["status"] == "paused"
+    assert client.post(UPLOADS, json=unfinished, headers=owner).status_code == 200
+    unfinished_path = f"{UPLOADS}/{unfinished['uploadId']}"
+    assert client.put(f"{unfinished_path}/chunks/0", headers=owner, files={"chunk": ("part", raster[:512])}).status_code == 200
+    result = client.put(path, headers=owner, data={"uploadId": winner["uploadId"]})
+    assert result.status_code == 200, result.text
+    assert result.json()["data"]["image_version"] != image["image_version"]
+    assert client.get(winner_path, headers=owner).json()["data"]["resultState"] == "current"
+
+    for payload, endpoint in ((paused, paused_path), (unfinished, unfinished_path)):
+        assert client.get(endpoint, headers=other).status_code == 404
+        assert client.get(endpoint, headers=owner).json()["data"]["status"] == "expired"
+        assert client.post(f"{endpoint}/resume", headers=owner).json()["data"]["status"] == "expired"
+        assert client.post(UPLOADS, headers=owner, json=payload).json()["data"]["status"] == "expired"
+        for delayed in (client.put(path, headers=owner, data={"uploadId": payload["uploadId"]}),
+                        client.put(f"{endpoint}/chunks/0", headers=owner, files={"chunk": ("part", raster[:512])})):
+            assert delayed.status_code == 409, delayed.text
+            assert delayed.json()["data"]["status"] == "expired"
+    stale = client.delete(f"/api/images/delete/{image['id']}", headers=owner,
+                          params={"image_version": image["image_version"]})
+    assert stale.status_code == 409, stale.text
+    assert stale.json()["data"]["error_code"] == "IMAGE_VERSION_CHANGED"
+
+
+def test_deletion_retires_an_inflight_replacement_part(uploads, raster, monkeypatch):
+    client, owner, _ = uploads
+    source = _payload(raster, chunk_size=512)
+    _upload_all(client, owner, source, raster)
+    image = client.post("/api/images", headers=owner, data=_image_form(source["uploadId"])).json()["data"]
+    replacement = {**_payload(raster, chunk_size=512), "purpose": "replace", "targetImageId": image["id"],
+                   "targetImageVersion": image["image_version"]}
+    assert client.post(UPLOADS, json=replacement, headers=owner).status_code == 200
+    endpoint = f"{UPLOADS}/{replacement['uploadId']}"
+    entered, release = Event(), Event()
+    save = upload_sessions.save_upload_chunk
+
+    def receive_part(*args, **kwargs):
+        entered.set()
+        assert release.wait(10)
+        return save(*args, **kwargs)
+
+    monkeypatch.setattr(upload_sessions, "save_upload_chunk", receive_part)
+    with ThreadPoolExecutor() as pool:
+        landing = pool.submit(client.put, f"{endpoint}/chunks/0", headers=owner, files={"chunk": ("part", raster[:512])})
+        try:
+            assert entered.wait(5)
+            deleted = client.delete(f"/api/images/delete/{image['id']}", headers=owner,
+                                    params={"image_version": image["image_version"]})
+            assert deleted.status_code == 200, deleted.text
+        finally:
+            release.set()
+        late_response = landing.result(timeout=5)
+    assert late_response.status_code == 200, late_response.text
+    assert late_response.json()["data"]["status"] == "expired"
+    assert not list(upload_sessions.TMP_UPLOAD_DIR.rglob("*.part"))
+
+
 def test_receipt_counts_confirmed_bytes_once_including_the_short_last_part(uploads):
     client, owner, _ = uploads
     payload = _payload(b"abcdef")
@@ -265,7 +339,7 @@ def test_saved_receipt_survives_staging_cleanup_and_replays_once(uploads, raster
     catalog = client.get("/api/images", headers=owner).json()["data"]
     assert [row["id"] for row in catalog["items"] if row["image_name"] == form["imageName"]] == [image["id"]]
 
-    removed = client.delete(f"/api/images/delete/{image['id']}", headers=owner)
+    removed = client.delete(f"/api/images/delete/{image['id']}", headers=owner, params={"image_version": image["image_version"]})
     assert removed.status_code == 200, removed.text
     assert client.get(endpoint, headers=owner).json()["data"] == {**receipt, "resultState": "deleted"}
     retry_deleted = client.post("/api/images", headers=owner, data=form)
@@ -404,7 +478,8 @@ def test_map_retry_has_one_final_owner_message_and_preserves_original(uploads, r
     if retry_succeeds:
         assert source.with_suffix(".tif.ovr").exists()
         assert detail["layer_name"] == layer
-        assert client.delete(f"/api/images/delete/{image['id']}", headers=owner).status_code == 200
+        assert client.delete(f"/api/images/delete/{image['id']}", headers=owner,
+                             params={"image_version": image["image_version"]}).status_code == 200
         assert client.post(messages_url, headers=owner).json()["data"]["target"]["status"] == "deleted"
     _wait_for(lambda: not source.with_suffix(".tif.ovr").exists())
     assert _map_messages(client, other) == []
@@ -444,14 +519,15 @@ def test_late_map_can_only_clean_its_batch_after_image_deletion_or_replacement(u
         assert entered.wait(5)
         old_source, old_layer = publications[0]
         if replace:
-            new = {**_payload(raster, chunk_size=512), "purpose": "replace", "targetImageId": image_id}
+            new = {**_payload(raster, chunk_size=512), "purpose": "replace", "targetImageId": image_id,
+                   "targetImageVersion": old["image_version"]}
             _upload_all(client, owner, new, raster)
             action = client.put(f"/api/images/{image_id}", headers=owner, data=_image_form(new["uploadId"]))
             assert action.status_code == 200, action.text
             current = action.json()["data"]
             assert current["content_version"] != old["content_version"] and current["layer_name"] is None
         else:
-            action = client.delete(f"/api/images/delete/{image_id}", headers=owner)
+            action = client.delete(f"/api/images/delete/{image_id}", headers=owner, params={"image_version": old["image_version"]})
             assert action.status_code == 200, action.text
             assert client.get(f"/api/images/{image_id}", headers=owner).status_code == 404
         assert old_source.read_bytes() == raster
@@ -661,9 +737,12 @@ def test_receipt_resolves_uncertain_database_commit(
 
 def test_replacement_checks_target_and_replays_only_the_original_version(uploads, raster):
     client, owner, other = uploads
-    target_id = client.get("/api/images", headers=owner).json()["data"]["items"][0]["id"]
+    source = _payload(raster, chunk_size=512)
+    _upload_all(client, owner, source, raster)
+    target_row = client.post("/api/images", headers=owner, data=_image_form(source["uploadId"])).json()["data"]
+    target_id = target_row["id"]
     payload = _payload(raster, chunk_size=512)
-    payload.update(purpose="replace", targetImageId=target_id)
+    payload.update(purpose="replace", targetImageId=target_id, targetImageVersion=target_row["image_version"])
     payload["hashAlgorithm"] = "sha256-parts-v1"
     payload["fileHash"] = sha256(b"".join(
         sha256(raster[start:start + 512]).digest() for start in range(0, len(raster), 512)
@@ -683,7 +762,7 @@ def test_replacement_checks_target_and_replays_only_the_original_version(uploads
     current = _ready_image(client, owner, target_id)
     assert client.put(target, headers=owner, data=form).json()["data"] == current
 
-    newer = {**payload, "uploadId": uuid4().hex}
+    newer = {**payload, "uploadId": uuid4().hex, "targetImageVersion": image["image_version"]}
     _upload_all(client, owner, newer, raster)
     updated = client.put(target, headers=owner, data=_image_form(newer["uploadId"], "再次替换"))
     assert updated.status_code == 200, updated.text

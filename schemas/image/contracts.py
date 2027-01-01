@@ -14,6 +14,7 @@ from starlette.exceptions import HTTPException
 from starlette.formparsers import MultiPartException
 
 from schemas.image.resolution import ImageFieldError, Resolution, parse_resolution
+from models.personal_tasks import TaskKind
 from utils.date_parser import parse_capture_date
 
 
@@ -29,6 +30,8 @@ ImageKeyword = Annotated[str | None, Query(max_length=100)]
 ImageSuggestionField = Literal["satellite", "imageType", "regionCode"]
 ImageSuggestionQuery = Annotated[str, Query(max_length=200)]
 ExpectedImageSha256 = Annotated[str | None, Query(min_length=64, max_length=64, pattern=r"^[0-9a-f]{64}$")]
+ImageVersion = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
+ExpectedImageVersion = Annotated[str | None, Query(pattern=r"^[0-9a-f]{32}$")]
 
 
 @dataclass
@@ -173,6 +176,7 @@ class ImageResponse(BaseModel):
     resolution_x: ResolutionDecimal | None
     resolution_y: ResolutionDecimal | None
     content_version: str | None
+    image_version: ImageVersion
     capture_date: Optional[date]
     satellite: Optional[str]
     image_type: Optional[str]
@@ -241,11 +245,14 @@ class UploadSessionRequest(BaseModel):
     hash_algorithm: Literal["md5", "sha256-parts-v1"] | None = Field(default=None, alias="hashAlgorithm")
     purpose: Literal["create", "replace"] | None = None
     target_image_id: int | None = Field(default=None, alias="targetImageId", gt=0, le=2**31 - 1)
+    target_image_version: ImageVersion | None = Field(default=None, alias="targetImageVersion")
 
     @model_validator(mode="after")
     def validate_receipt_binding(self) -> "UploadSessionRequest":
         if len(self.file_hash) != (64 if self.hash_algorithm == "sha256-parts-v1" else 32):
             raise ValueError("文件指纹与指纹算法不匹配")
+        if self.target_image_version is not None and self.purpose != "replace":
+            raise ValueError("目标版本只用于替换影像")
         if any(value is not None for value in (self.upload_id, self.hash_algorithm, self.purpose, self.target_image_id)):
             if self.upload_id is None or self.hash_algorithm is None or self.purpose is None:
                 raise ValueError("请提供上传编号、文件指纹算法和上传用途")
@@ -275,3 +282,23 @@ class UploadSessionResponse(BaseModel):
     code: int
     message: str
     data: UploadSessionData
+
+
+class ImageMutationReference(BaseModel):
+    kind: TaskKind
+    business_id: str
+    task_id: int | None
+    status: str
+    history_available: bool
+
+
+class ImageMutationPreview(BaseModel):
+    image_id: int
+    image_version: ImageVersion
+    references: list[ImageMutationReference]
+
+
+class ImageMutationPreviewResponse(BaseModel):
+    code: int
+    message: str
+    data: ImageMutationPreview

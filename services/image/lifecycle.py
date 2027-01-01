@@ -16,12 +16,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.accounts.users import keep_user_for_owned_write
 from crud.image import records as crud_images
+from crud.image.upload_receipts import expire_replacements
 from crud.image.suggestions import remember_preferences
 from crud.resource.cleanup import try_asset_record_lock
 from models.images import Image
 from schemas.image.resolution import Resolution, resolution_fields
 from schemas.image.upload_id import UploadId, disk_upload_id, parse_upload_id
-from services.image import content, map_publications, storage, upload_receipts, upload_sessions
+from services.image import content, map_publications, mutations, storage, upload_receipts, upload_sessions
 from services.image.suggestions import resolve_region_name
 from services.image.errors import (
     IMAGE_NOT_FOUND_MESSAGE, UPLOAD_NOT_FOUND_MESSAGE,
@@ -314,11 +315,15 @@ async def _edit_image(
                 completed = await upload_sessions.reconcile_upload_result(db, user_id, upload_id, meta, f"edit:{image_id}")
                 if completed is not None:
                     return completed
+            await mutations.require_unreferenced_version(
+                db, image, meta.get("target_image_version") if receipt is not None else None,
+            )
 
         old_tif = image.img_path
         old_layer = image.layer_name
         tif_path = None
         publication = None
+        retired_uploads = []
         commit_started = False
         try:
             capture_date = parse_date()
@@ -372,6 +377,7 @@ async def _edit_image(
                 await upload_sessions.save_prepared_assets(upload_id, meta)
                 if receipt is not None and binding is not None:
                     upload_receipts.mark_saved(receipt, image, binding.fingerprint(capture_date))
+                retired_uploads = await expire_replacements(db, user_id, image_id)
             commit_started = True
             await db.commit()
         except Exception as exc:
@@ -403,6 +409,7 @@ async def _edit_image(
 
     if publication is not None:
         map_publications.start(db, user_id, publication, replacement_upload_id=upload_id)
+        await upload_receipts.cleanup_expired_replacements(db, retired_uploads)
     return result
 
 
@@ -421,11 +428,15 @@ async def _rollback_image_write(
             logger.exception("未提交的影像资产回收失败 user_id=%s", user_id)
 
 
-async def delete_image(db, user_id: int, image_id: int) -> bool:
+async def delete_image(db, user_id: int, image_id: int, image_version: str | None = None) -> bool:
+    if not await keep_user_for_owned_write(db, user_id):
+        return False
     image = await crud_images.get_image_by_id(db, image_id, user_id, lock=True)
     if not image:
         return False
+    await mutations.require_unreferenced_version(db, image, image_version)
     assets = await collect_deletion_assets(db, [image])
+    retired_uploads = await expire_replacements(db, user_id, image_id)
     await crud_images.delete_images(db, [image])
     operation_id = await cleanup.prepare_locked_cleanup(
         db,
@@ -444,6 +455,7 @@ async def delete_image(db, user_id: int, image_id: int) -> bool:
         await recovery.recover_operation(db, operation_id)
     except Exception:
         logger.exception("影像已删除，资产清理待恢复 operation_id=%s", operation_id)
+    await upload_receipts.cleanup_expired_replacements(db, retired_uploads)
     return True
 
 

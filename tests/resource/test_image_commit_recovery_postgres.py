@@ -8,6 +8,7 @@ from datetime import date
 from decimal import Decimal
 from io import BytesIO
 from pathlib import Path
+from uuid import uuid4
 
 import numpy as np
 import pytest
@@ -16,9 +17,11 @@ from rasterio.transform import Affine, from_origin
 from sqlalchemy import select
 
 from crud.image import records as crud_images
+from crud.image.upload_receipts import get_receipt
 from models.images import Image
 from models.users import User
-from services.image import lifecycle, map_publications, storage, upload_sessions
+from schemas.image.contracts import UploadSessionRequest
+from services.image import lifecycle, map_publications, mutations, storage, upload_receipts, upload_sessions
 from services.image.errors import WorkflowConflictError
 from services.image.source_metadata import ImageSource
 from services.resource import cleanup, recovery
@@ -123,6 +126,22 @@ async def _upload(user_id, raster=b"uploaded raster"):
     return session["upload_id"]
 
 
+async def _upload_replacement(sessions, user_id, image_id, raster=b"uploaded raster"):
+    upload_id = uuid4().hex
+    async with sessions() as db:
+        preview = await mutations.preview(db, user_id, image_id)
+        await upload_receipts.begin(db, user_id, upload_id, UploadSessionRequest(
+            uploadId=upload_id, purpose="replace", targetImageId=image_id, targetImageVersion=preview.image_version,
+            fileName="new.tif", fileSize=len(raster), chunkSize=len(raster), totalChunks=1,
+            hashAlgorithm="md5", fileHash=hashlib.md5(raster).hexdigest(),
+        ))
+        receipt = await get_receipt(db, user_id, upload_id)
+        assert receipt is not None
+        storage_id = receipt.storage_id
+    upload_sessions.save_upload_chunk(user_id, storage_id, 0, BytesIO(raster))
+    return upload_id, storage_id
+
+
 def _lose_confirmation(monkeypatch, db):
     commit = db.commit
 
@@ -211,7 +230,8 @@ def test_deleting_an_image_preserves_legacy_boundary_files(
                                         dbf_path=str(assets[0]) if overlaps_original else None)
 
         async with sessions() as db:
-            await lifecycle.delete_image(db, user_id, image_id)
+            preview = await mutations.preview(db, user_id, image_id)
+            await lifecycle.delete_image(db, user_id, image_id, preview.image_version)
 
         async with sessions() as db:
             assert await crud_images.get_image_by_id(db, image_id, user_id) is None
@@ -236,7 +256,8 @@ def test_delete_with_lost_commit_confirmation_keeps_recoverable_cleanup(
         async with sessions() as db:
             _lose_confirmation(monkeypatch, db)
             with pytest.raises(OSError, match="commit confirmation lost"):
-                await lifecycle.delete_image(db, user_id, image_id)
+                preview = await mutations.preview(db, user_id, image_id)
+                await lifecycle.delete_image(db, user_id, image_id, preview.image_version)
 
         async with sessions() as db:
             assert await crud_images.get_image_by_id(db, image_id, user_id) is None
@@ -298,7 +319,7 @@ def test_optional_metadata_can_be_empty_and_same_bytes_replacement_changes_versi
     assert (images / original["img_path"]).read_bytes() == raster
     assert updated_details["resolution_x"] == "0.8123"
 
-    replacement_id = asyncio.run(_upload(user_id, raster))
+    replacement_id, _ = asyncio.run(_upload_replacement(sessions, user_id, original["id"], raster))
     replaced = client.put(endpoint, headers=headers, files={"uploadId": (None, replacement_id)})
     assert replaced.status_code == 200, replaced.text
     replacement = _wait_for_ready_detail(client, headers, endpoint)
@@ -366,7 +387,7 @@ def test_original_tiff_readings_follow_the_file_and_confirmed_metadata_remains_e
     )
     with rasterio.open(replacement, "r+") as dataset:
         dataset.update_tags(TIFFTAG_DATETIME="2025:06:19 09:30:00")
-    upload_id = asyncio.run(_upload(user_id, replacement.read_bytes()))
+    upload_id, _ = asyncio.run(_upload_replacement(sessions, user_id, original["id"], replacement.read_bytes()))
     replaced = client.put(endpoint, headers=headers, files={
         "uploadId": (None, upload_id), "captureDate": (None, "2025-07-14"),
         "resolutionX": (None, "1.0"), "resolutionY": (None, "5.6"),
@@ -425,7 +446,9 @@ def test_edit_with_lost_commit_confirmation_keeps_the_new_version(
         image_id, old_assets = await _prepare_image(
             sessions, user_id, image_storage, has_boundary=had_boundary,
         )
-        upload_id = await _upload(user_id) if upload_tiff else None
+        upload_id = None
+        if upload_tiff:
+            upload_id, _ = await _upload_replacement(sessions, user_id, image_id)
         async with sessions() as db:
             _lose_confirmation(monkeypatch, db)
             with pytest.raises(OSError, match="commit confirmation lost"):
@@ -744,7 +767,7 @@ def test_edit_failure_before_commit_compensates_only_uncommitted_assets(
         images, boundaries, journals, layers = image_storage
         user_id = await _owner(sessions)
         image_id, original_assets = await _prepare_image(sessions, user_id, image_storage)
-        upload_id = await _upload(user_id)
+        upload_id, storage_id = await _upload_replacement(sessions, user_id, image_id)
 
         async def fail_metadata(*_args, **_kwargs):
             raise OSError("metadata write interrupted")
@@ -763,7 +786,7 @@ def test_edit_failure_before_commit_compensates_only_uncommitted_assets(
                     None, "NT-ROLLBACK",
                 )
         if failure == "commit":
-            assert upload_sessions.load_session(upload_id)["status"] == "completing"
+            assert upload_sessions.load_session(storage_id)["status"] == "completing"
             await recovery.recover_cleanup_operations(sessions)
         async with sessions() as db:
             image = await crud_images.get_image_by_id(db, image_id, user_id)
@@ -774,7 +797,7 @@ def test_edit_failure_before_commit_compensates_only_uncommitted_assets(
         assert set(boundaries.rglob("*")) == set(original_assets[1:])
         assert layers == {"original-layer"}
         assert not list(journals.glob("*.json"))
-        assert upload_sessions.load_session(upload_id)["status"] == "uploading"
+        assert upload_sessions.load_session(storage_id)["status"] == "uploading"
 
     asyncio.run(exercise())
     response = client.get("/api/images/suggestions", headers=headers, params={"field": "regionCode", "q": "NT-ROLLBACK"})
@@ -791,12 +814,14 @@ def test_superseded_upload_cannot_reapply_an_older_tiff(
     async def exercise():
         images, boundaries, _, layers = image_storage
         user_id = await _owner(sessions)
-        upload_id = await _upload(user_id)
         image_id = None
         original_boundaries = []
         if operation == "edit":
             image_id, original_assets = await _prepare_image(sessions, user_id, image_storage)
             original_boundaries = original_assets[1:]
+            upload_id, storage_id = await _upload_replacement(sessions, user_id, image_id)
+        else:
+            storage_id = upload_id = await _upload(user_id)
 
         async def complete_first_upload(db):
             if operation == "create":
@@ -814,9 +839,9 @@ def test_superseded_upload_cannot_reapply_an_older_tiff(
             with pytest.raises(OSError, match="commit confirmation lost"):
                 await complete_first_upload(db)
 
-        first_result = upload_sessions.load_session(upload_id)
+        first_result = upload_sessions.load_session(storage_id)
         image_id = first_result["result_image_id"]
-        replacement_upload = await _upload(user_id)
+        replacement_upload, _ = await _upload_replacement(sessions, user_id, image_id)
         async with sessions() as db:
             current = await lifecycle.edit_image(
                 db, user_id, image_id, replacement_upload, None, None, lambda: None, None,
@@ -827,10 +852,10 @@ def test_superseded_upload_cannot_reapply_an_older_tiff(
         await recovery.recover_cleanup_operations(sessions)
         await recovery.recover_cleanup_operations(sessions)
         async with sessions() as db:
-            with pytest.raises(WorkflowConflictError, match="未找到上次上传生成的影像记录"):
+            with pytest.raises(WorkflowConflictError, match="未找到上次上传生成的影像记录|原影像版本已变更或删除"):
                 await complete_first_upload(db)
 
-        recovered = upload_sessions.load_session(upload_id)
+        recovered = upload_sessions.load_session(storage_id)
         assert recovered["result_image_id"] == image_id
         assert recovered["tif_path"] == first_result["tif_path"]
         assert {str(path) for path in images.glob("*.tif")} == {current.img_path}

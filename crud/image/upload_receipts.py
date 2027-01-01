@@ -1,6 +1,6 @@
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,3 +25,14 @@ async def insert_receipt(
         .on_conflict_do_nothing(index_elements=[ImageUploadReceipt.user_id, ImageUploadReceipt.upload_id])
         .returning(ImageUploadReceipt),
     )
+
+
+async def expire_replacements(db: AsyncSession, user_id: int, image_id: int) -> list[UploadId]:
+    retired = await db.scalars(
+        update(ImageUploadReceipt).where(
+            ImageUploadReceipt.user_id == user_id,
+            ImageUploadReceipt.target_image_id == image_id,
+            ImageUploadReceipt.status == "open",
+        ).values(status="expired").returning(ImageUploadReceipt.storage_id),
+    )
+    return [UploadId(storage_id) for storage_id in retired]

@@ -12,10 +12,12 @@ from crud.image import records as crud_images
 from models.users import User
 from schemas.image.contracts import (
     ExpectedImageSha256,
+    ExpectedImageVersion,
     ImageCreateForm,
     ImageEditForm,
     ImageKeyword,
     ImageMapQuery,
+    ImageMutationPreviewResponse,
     ImagePageData,
     ImagePageNumber,
     ImagePageResponse,
@@ -37,7 +39,7 @@ from schemas.image.contracts import (
 from schemas.image.upload_id import UploadIdError, parse_upload_id
 from schemas.image.resolution import ImageFieldError, read_resolution
 from schemas.resource.heavy_tasks import HeavyTaskId
-from services.image import content, lifecycle, map as image_map, map_publications, suggestions, upload_receipts, upload_sessions
+from services.image import content, lifecycle, map as image_map, map_publications, mutations, suggestions, upload_receipts, upload_sessions
 from services.image.errors import WorkflowConflictError, WorkflowError, WorkflowNotFoundError
 from utils.date_parser import CaptureDateError
 from utils.gis.geoserver import MapRenderError
@@ -91,6 +93,7 @@ def _serialize_image(image, preview: map_publications.MapPreview) -> dict:
         "resolution_x": resolution_x,
         "resolution_y": resolution_y,
         "content_version": content.current_version(image),
+        "image_version": mutations.image_version(image),
         "capture_date": image.capture_date,
         "satellite": image.satellite,
         "image_type": image.image_type,
@@ -349,14 +352,28 @@ async def get_image_map(
     return Response(png, media_type="image/png", headers=PRIVATE_NO_STORE)
 
 
+@router.get("/{image_id}/mutation-preview", response_model=ImageMutationPreviewResponse, summary="核对影像版本及关联记录")
+async def preview_image_mutation(
+    image_id: int,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+):
+    try:
+        result = await mutations.preview(db, current_user.id, image_id)
+    except WorkflowNotFoundError as exc:
+        _raise_http_error(exc, headers=PRIVATE_NO_STORE)
+    return api_response(200, "已核对影像及关联记录", result.model_dump(mode="json"), headers=PRIVATE_NO_STORE)
+
+
 @router.delete("/delete/{image_id}", summary="删除影像")
 async def delete_image(
     image_id: int,
+    image_version: ExpectedImageVersion = None,
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
     try:
-        deleted = await lifecycle.delete_image(db, current_user.id, image_id)
+        deleted = await lifecycle.delete_image(db, current_user.id, image_id, image_version)
     except WorkflowError as exc:
         _raise_http_error(exc)
     if not deleted:

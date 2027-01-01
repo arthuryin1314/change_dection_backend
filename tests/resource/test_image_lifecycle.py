@@ -10,7 +10,7 @@ from uuid import uuid4
 import pytest
 
 from crud.image import records as crud_images
-from services.image import lifecycle, upload_sessions
+from services.image import lifecycle, mutations, upload_sessions
 from services.image.errors import WorkflowConflictError
 from services.resource import cleanup, recovery
 
@@ -126,6 +126,7 @@ def _asset_environment(tmp_path):
         id=1,
         user_id=7,
         img_path=str(paths["tif"]),
+        content_version=None,
         layer_name="river-layer",
         boundary_files=[boundary],
     )
@@ -149,6 +150,8 @@ def _install_system_seams(monkeypatch, repository, geoserver):
     monkeypatch.setattr(crud_images, "delete_images", repository.delete_images)
     monkeypatch.setattr(crud_images, "referenced_assets", repository.referenced_assets)
     monkeypatch.setattr(crud_images, "legacy_attachment_references", AsyncMock(return_value=set()))
+    monkeypatch.setattr(mutations, "list_image_references", AsyncMock(return_value=[]))
+    monkeypatch.setattr(lifecycle, "expire_replacements", AsyncMock(return_value=[]))
     monkeypatch.setattr(cleanup.map_publications, "sources_in_use", AsyncMock(return_value=set()))
     monkeypatch.setattr(cleanup, "delete_geotiff_layer", geoserver.delete_layer)
 
@@ -177,7 +180,7 @@ def test_delete_image_cleans_the_tiff_and_layer_but_preserves_legacy_boundaries(
 
     monkeypatch.setattr(Path, "unlink", unlink_after_commit)
 
-    result = asyncio.run(lifecycle.delete_image(db, 7, image.id))
+    result = asyncio.run(lifecycle.delete_image(db, 7, image.id, mutations.image_version(image)))
 
     assert result is True
     assert db.committed
@@ -200,7 +203,7 @@ def test_cleanup_failure_is_successfully_retryable(monkeypatch, tmp_path):
 
     geoserver.available = False
 
-    assert asyncio.run(lifecycle.delete_image(db, image.user_id, image.id)) is True
+    assert asyncio.run(lifecycle.delete_image(db, image.user_id, image.id, mutations.image_version(image))) is True
 
     assert db.committed
     assert geoserver.deleted_layers == set()
@@ -229,7 +232,7 @@ def test_delete_image_rejects_assets_outside_upload_root(monkeypatch, tmp_path):
     _install_system_seams(monkeypatch, repository, geoserver)
 
     with pytest.raises(ValueError):
-        asyncio.run(lifecycle.delete_image(db, image.user_id, image.id))
+        asyncio.run(lifecycle.delete_image(db, image.user_id, image.id, mutations.image_version(image)))
 
     assert outside_path.exists()
     assert paths["shp"].exists()
