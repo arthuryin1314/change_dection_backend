@@ -222,6 +222,29 @@ def test_deletion_preview_rechecks_zip_work_and_deleted_messages_cannot_open_it(
 
 
 @pytest.mark.postgres
+def test_a_zip_completed_after_deletion_preview_requires_fresh_confirmation(comparison_env):
+    env = comparison_env
+    client = env.client
+    _, result_id = _complete_comparison(env)
+    export = client.post(URL, json={"result_id": str(result_id)}).json()["data"]
+    history = "/api/change-results/history"
+    payload = {"result_ids": [result_id]}
+    pending = client.post(f"{history}/delete-preview", json=payload).json()["data"]
+    assert (pending["change_zips_to_delete"], pending["change_zips_to_stop"]) == (0, 1)
+    assert client.portal.call(client.app.state.change_zip.process_next)
+    stale = client.post(f"{history}/delete-confirm", json={"confirmation_token": pending["confirmation_token"]})
+    assert stale.status_code == 409 and stale.json()["data"]["error_code"] == "CHANGE_ZIP_DELETE_PREVIEW_CHANGED"
+    assert client.post(f"{URL}/{export['id']}/download").status_code == 200
+    ready = client.post(f"{history}/delete-preview", json=payload).json()["data"]
+    assert (ready["change_zips_to_delete"], ready["change_zips_to_stop"]) == (1, 0)
+    with env.connection.cursor() as cursor:
+        cursor.execute("UPDATE change_zip_exports SET expires_at=now() WHERE id=%s", (export["id"],))
+    client.portal.call(client.app.state.change_zip.cleanup_once)
+    confirmed = client.post(f"{history}/delete-confirm", json={"confirmation_token": ready["confirmation_token"]})
+    assert confirmed.status_code == 200, confirmed.text
+
+
+@pytest.mark.postgres
 @pytest.mark.parametrize("first", ["submission", "closure"])
 def test_zip_admission_and_account_closure_share_the_owner_lock(comparison_env, monkeypatch, first):
     from sqlalchemy import text

@@ -38,15 +38,17 @@ async def has_active(db: AsyncSession, user_id: int, downloading_ids: tuple[int,
     ).limit(1)))
 
 
-async def deletion_scope(db: AsyncSession, user_id: int, result_ids: Collection[int]) -> tuple[int | None, int, int]:
+async def deletion_scope(
+    db: AsyncSession, user_id: int, result_ids: Collection[int],
+) -> tuple[int | None, list[int], int]:
     if not result_ids:
-        return None, 0, 0
+        return None, [], 0
     row = (await db.execute(select(
         func.max(ChangeZipExport.id),
-        func.count().filter(ChangeZipExport.status == "ready"),
+        func.array_agg(ChangeZipExport.id).filter(ChangeZipExport.status == "ready"),
         func.count().filter(ChangeZipExport.status.in_(ACTIVE_STATUSES)),
     ).where(ChangeZipExport.user_id == user_id, ChangeZipExport.result_id.in_(result_ids)))).one()
-    return row[0], row[1], row[2]
+    return row[0], list(row[1] or ()), row[2]
 
 
 async def invalidate_results(db: AsyncSession, user_id: int, result_ids: Collection[int]) -> list[ChangeZipExport]:
@@ -70,11 +72,11 @@ async def invalidate_user(db: AsyncSession, user_id: int) -> None:
     ))
 
 
-async def next_pending(db: AsyncSession) -> tuple[int, int] | None:
-    row = (await db.execute(select(ChangeZipExport.id, ChangeZipExport.user_id).where(
+async def next_pending(db: AsyncSession) -> tuple[int, int, int] | None:
+    row = (await db.execute(select(ChangeZipExport.id, ChangeZipExport.user_id, ChangeZipExport.result_id).where(
         ChangeZipExport.status.in_(ACTIVE_STATUSES),
     ).order_by(ChangeZipExport.id).limit(1))).one_or_none()
-    return None if row is None else (row.id, row.user_id)
+    return None if row is None else (row.id, row.user_id, row.result_id)
 
 
 async def requeue_interrupted(db: AsyncSession, now: datetime) -> None:

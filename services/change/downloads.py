@@ -3,10 +3,11 @@ from pathlib import Path
 
 from models.change_results import ChangeResult
 from schemas.change.status import SUCCEEDED
-from services.change.artifact_access import check_mapping_access, readable_artifact_path
+from services.change.artifact_access import (
+    artifact_source_key, check_mapping_access, readable_artifact_path,
+)
 from services.change.artifacts import ARTIFACT_FILES, ARTIFACT_VERSION, resolve_saved_artifact
 from services.change.errors import ChangeResultError
-from services.exports.sources import fingerprint
 from utils.gis.classification_storage import RasterGrid, saved_raster_grid
 
 
@@ -24,7 +25,7 @@ class ChangeZipSource:
     metadata: dict
     grid: RasterGrid | None
 
-    def files(self, *, verify: bool) -> dict[str, Path]:
+    def files(self, *, verify: bool, allow_unversioned: bool = False) -> dict[str, Path]:
         paths = {}
         missing = []
         for kind, (filename, _) in ARTIFACT_FILES.items():
@@ -41,7 +42,7 @@ class ChangeZipSource:
                 "error_code": "ARTIFACT_UNAVAILABLE", "status": SUCCEEDED, "result_id": self.result_id,
                 "missing_items": missing, "actions": ["check_result"],
             })
-        if self.metadata.get("artifact_version") != ARTIFACT_VERSION:
+        if self.metadata.get("artifact_version") != ARTIFACT_VERSION and not allow_unversioned:
             raise ChangeResultError(404, "无法核实这条历史记录的成果版本，暂时不能打包 ZIP。", {
                 "error_code": "CHANGE_MAPPING_UNVERIFIED", "result_id": self.result_id,
             })
@@ -52,9 +53,12 @@ class ChangeZipSource:
                 if self.metadata[kind].get("sha256") is not None}
 
 
-def zip_source_key(row: ChangeResult) -> str:
-    return fingerprint(row.analysis_identity_sha256, row.artifact_metadata, row.calculated_at.isoformat() if row.calculated_at else None,
-                       row.crs, row.transform, row.raster_width, row.raster_height)
+def matches_zip_source(row: ChangeResult, source_key: str, *, allow_verified_predecessor: bool = False) -> bool:
+    if artifact_source_key(row) == source_key:
+        return True
+    metadata = row.artifact_metadata
+    return (allow_verified_predecessor and isinstance(metadata, dict)
+            and metadata.get("verified_from_source_key") == source_key)
 
 
 def zip_source(row: ChangeResult) -> ChangeZipSource:

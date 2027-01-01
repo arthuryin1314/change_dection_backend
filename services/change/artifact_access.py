@@ -22,8 +22,16 @@ from services.change.artifacts import (
 from services.change.errors import ChangeResultError
 from services.change.mapping import mapping_status
 from services.change.transition_matrix import CLASS_COUNT
+from services.exports.sources import fingerprint
 from utils.content_hash import resolve_stable_content_sha256
 from utils.gis.classification_storage import RasterGrid
+
+
+def artifact_source_key(row: ChangeResult) -> str:
+    calculated_at = row.calculated_at
+    return fingerprint(row.analysis_identity_sha256, row.artifact_metadata,
+                       calculated_at.isoformat() if calculated_at else None,
+                       row.crs, row.transform, row.raster_width, row.raster_height)
 
 
 def needs_legacy_artifact_verification(row: ChangeResult) -> bool:

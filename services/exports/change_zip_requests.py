@@ -9,8 +9,8 @@ from models.change_results import ChangeResult
 from models.change_zip_exports import ChangeZipExport
 from models.users import User
 from schemas.exports.change_zip import ChangeZipItem
-from services.change.artifact_access import needs_legacy_artifact_verification, verify_legacy_artifact_metadata
-from services.change.downloads import zip_source, zip_source_key
+from services.change.artifact_access import artifact_source_key, needs_legacy_artifact_verification
+from services.change.downloads import matches_zip_source, zip_source
 from services.change.errors import ChangeResultError
 from services.exports import change_zip_artifacts, storage
 from services.exports.artifacts import ExportError
@@ -50,7 +50,8 @@ def to_item(row: ChangeZipExport, now: datetime) -> ChangeZipItem:
 
 async def current_item(row: ChangeZipExport, result: ChangeResult, now: datetime) -> ChangeZipItem:
     item = to_item(row, now)
-    if item.status in (*records.ACTIVE_STATUSES, "ready") and row.source_key != zip_source_key(result):
+    active = item.status in records.ACTIVE_STATUSES
+    if (active or item.status == "ready") and not matches_zip_source(result, row.source_key, allow_verified_predecessor=active):
         item.status, item.reason = "unavailable", SOURCE_CHANGED
     elif item.status == "ready" and not await asyncio.to_thread(
         storage.product_matches, change_zip_artifacts.product(row.id), row.size_bytes, row.content_mtime_ns,
@@ -81,25 +82,21 @@ async def lookup(db: AsyncSession, user_id: int, result_id: int) -> ChangeZipIte
 
 
 async def submit(db: AsyncSession, user: User, result_id: int) -> tuple[ChangeZipItem, bool]:
-    user_id, token_version = user.id, user.token_version
-    while True:
-        await lock_account(db, user_id, token_version)
-        result = await get_result(db, user_id, result_id)
-        now = datetime.now(timezone.utc)
-        previous = await records.latest(db, user_id, result_id, lock=True)
-        if previous is not None:
-            current = await current_item(previous, result, now)
-            if current.status in (*records.ACTIVE_STATUSES, "ready"):
-                return current, False
-        try:
-            source = zip_source(result)
-            if not needs_legacy_artifact_verification(result):
-                await asyncio.to_thread(source.files, verify=False)
-                break
-            # Legacy verification releases its transaction while it validates raster provenance.
-            await verify_legacy_artifact_metadata(db, result)
-        except ChangeResultError as exc:
-            raise ExportError(exc.status, str(exc), data=exc.data) from exc
+    user_id = user.id
+    await lock_account(db, user_id, user.token_version)
+    result = await get_result(db, user_id, result_id)
+    now = datetime.now(timezone.utc)
+    previous = await records.latest(db, user_id, result_id, lock=True)
+    if previous is not None:
+        current = await current_item(previous, result, now)
+        if current.status in (*records.ACTIVE_STATUSES, "ready"):
+            return current, False
+    try:
+        source = zip_source(result)
+        # Check the three paths before accepting. Expensive E2 provenance verification runs in the queue.
+        await asyncio.to_thread(source.files, verify=False, allow_unversioned=needs_legacy_artifact_verification(result))
+    except ChangeResultError as exc:
+        raise ExportError(exc.status, str(exc), data=exc.data) from exc
 
     if previous is not None and previous.status in (*records.ACTIVE_STATUSES, "ready"):
         was_active = previous.status in records.ACTIVE_STATUSES
@@ -108,7 +105,7 @@ async def submit(db: AsyncSession, user: User, result_id: int) -> tuple[ChangeZi
             await record_zip_outcome(db, previous, now)
 
     attempt = await accept_task(db, user_id=user_id, kind="change_zip", business_id=str(result_id), now=now)
-    row = ChangeZipExport(user_id=user_id, task_id=attempt.task_id, result_id=result_id, source_key=zip_source_key(result),
+    row = ChangeZipExport(user_id=user_id, task_id=attempt.task_id, result_id=result_id, source_key=artifact_source_key(result),
                           status="queued", progress=0, created_at=now, updated_at=now)
     db.add(row)
     await db.flush()

@@ -114,7 +114,7 @@ def vector_source_artifact_metadata(metadata: dict | None) -> dict | None:
         key: {field: value for field, value in item.items() if field not in {"sha256", "size_bytes", "mtime_ns"}}
         if key in ARTIFACT_FILES and isinstance(item, dict) else item
         for key, item in metadata.items()
-        if key not in {"verification_version", "source_version", "transition_pixel_counts"}
+        if key not in {"verification_version", "source_version", "transition_pixel_counts", "verified_from_source_key"}
     }
 
 

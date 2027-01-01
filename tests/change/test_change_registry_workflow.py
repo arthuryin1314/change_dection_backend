@@ -810,7 +810,12 @@ def test_account_closure_winning_admission_blocks_regeneration(comparison_env, m
         assert cursor.fetchone() == (0,)
 
 
-def test_first_legacy_zip_submission_verifies_and_records_the_artifacts_without_replacing_them(comparison_env):
+@pytest.mark.parametrize("interrupt_after_verification", [False, True])
+def test_first_legacy_zip_submission_verifies_and_records_the_artifacts_without_replacing_them(
+    comparison_env, monkeypatch, interrupt_after_verification,
+):
+    from services.exports import change_zip_lifecycle
+
     env = comparison_env
     payload, result_id = _complete_comparison(env)
     directory = env.root / "artifacts" / str(result_id)
@@ -834,7 +839,48 @@ def test_first_legacy_zip_submission_verifies_and_records_the_artifacts_without_
         assert cursor.fetchone() == (None,)
 
     assert env.client.get(f"{history}/download.zip").status_code == 409
-    archive = _download_zip(env, result_id)
+    requested = {"result_id": str(result_id)}
+    legend = directory / "legend.json"
+    aside = legend.with_suffix(".aside")
+    legend.rename(aside)
+    try:
+        missing = env.client.post(ZIP, json=requested)
+        assert missing.status_code == 404 and missing.json()["data"]["missing_items"] == ["legend.json"]
+    finally:
+        aside.rename(legend)
+    submitted = env.client.post(ZIP, json=requested)
+    assert submitted.status_code == 202, submitted.text
+    queued = submitted.json()["data"]
+    assert queued["status"] == "queued"
+    with env.connection.cursor() as cursor:
+        cursor.execute("SELECT artifact_metadata->>'verification_version' FROM change_results WHERE id=%s", (result_id,))
+        assert cursor.fetchone() == (None,)
+    repeated = env.client.post(ZIP, json=requested)
+    assert repeated.status_code == 200 and repeated.json()["data"]["id"] == queued["id"]
+    (task,) = env.client.get("/api/tasks?kind=change_zip&status=active").json()["data"]["items"]
+    assert task["zip_item"]["id"] == queued["id"]
+    assert env.client.post(f"{ZIP}/{queued['id']}/download").status_code == 409
+    worker = env.client.app.state.change_zip
+    if interrupt_after_verification:
+        verify = change_zip_lifecycle.verify_legacy_artifact_metadata
+
+        async def die_before_packaging(db, result):
+            await verify(db, result)
+            raise RuntimeError("worker interrupted after verifying the legacy source")
+
+        with monkeypatch.context() as crash:
+            crash.setattr(change_zip_lifecycle, "verify_legacy_artifact_metadata", die_before_packaging)
+            with pytest.raises(RuntimeError, match="worker interrupted after verifying the legacy source"):
+                env.client.portal.call(worker.process_next)
+        repeated = env.client.post(ZIP, json=requested)
+        assert repeated.status_code == 200 and repeated.json()["data"]["id"] == queued["id"]
+        assert env.client.post(f"{ZIP}/{queued['id']}/download").status_code == 409
+        worker = change_zip_lifecycle.ChangeZipLifecycle(env.sessions)
+        env.client.portal.call(worker.recover)
+    assert env.client.portal.call(worker.process_next)
+    granted = env.client.post(f"{ZIP}/{queued['id']}/download")
+    assert granted.status_code == 200, granted.text
+    archive = env.client.get(granted.json()["data"]["url"])
     assert archive.status_code == 200, archive.text
     with ZipFile(BytesIO(archive.content)) as zipped:
         assert set(zipped.namelist()) == {"transition.tif", "visualization.png", "legend.json"}

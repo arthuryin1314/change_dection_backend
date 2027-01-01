@@ -119,11 +119,12 @@ async def preview_history_deletion(
             "pdf_reports_to_delete": products_to_delete,
             "pdf_reports_to_stop": reports_to_stop,
         }
-    latest_zip, zips_to_delete, zips_to_stop = await change_zip.deletion_scope(db, user_id, comparison_ids)
+    latest_zip, ready_zips, zips_to_stop = await change_zip.deletion_scope(db, user_id, comparison_ids)
     affected_zips = {}
     if latest_zip is not None:
         scope["latest_change_zip_id"] = [latest_zip]
-        affected_zips = {"change_zips_to_delete": zips_to_delete, "change_zips_to_stop": zips_to_stop}
+        scope["ready_change_zip_ids"] = sorted(ready_zips)
+        affected_zips = {"change_zips_to_delete": len(ready_zips), "change_zips_to_stop": zips_to_stop}
     confirmation_token = create_history_deletion_token(user_id, history, deletable_ids, scope=scope) if deletable_ids else None
     return {"deletable_ids": deletable_ids, "excluded": excluded, "confirmation_token": confirmation_token,
             **affected_repairs, **affected_reports, **affected_zips}
@@ -166,10 +167,11 @@ async def confirm_history_deletion(
             "已有新的 PDF 报告申请。请重新核对受影响的报告和任务，再确认删除。",
             error_code="PDF_REPORT_DELETE_PREVIEW_CHANGED",
         )
-    latest_zip, _, _ = await change_zip.deletion_scope(db, user_id, comparison_ids)
-    if latest_zip is not None and latest_zip > scope.get("latest_change_zip_id", [0])[0]:
+    latest_zip, ready_zips, _ = await change_zip.deletion_scope(db, user_id, comparison_ids)
+    new_request = latest_zip is not None and latest_zip > scope.get("latest_change_zip_id", [0])[0]
+    if new_request or set(ready_zips).difference(scope.get("ready_change_zip_ids", ())):
         raise WorkflowConflictError(
-            "已有新的 ZIP 打包申请，请重新核对受影响的压缩包和任务，再确认删除。",
+            "ZIP 打包任务或成品增加，请重新核对受影响的压缩包和任务，再确认删除。",
             error_code="CHANGE_ZIP_DELETE_PREVIEW_CHANGED",
         )
     failed_attempt_ids = await comparison_crud.related_failed_attempts(db, user_id, comparison_ids) if comparison_ids else ()

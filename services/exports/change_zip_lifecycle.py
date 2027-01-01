@@ -7,7 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from crud.accounts.users import get_user_by_id
 from crud.change import results
 from crud.exports import change_zip as records
-from services.change.downloads import ChangeZipSource, zip_source, zip_source_key
+from services.change.artifact_access import artifact_source_key, needs_legacy_artifact_verification, verify_legacy_artifact_metadata
+from services.change.downloads import ChangeZipSource, matches_zip_source, zip_source
 from services.change.errors import ChangeResultError
 from services.exports import change_zip_artifacts, change_zip_requests, storage
 from services.exports.worker import ExportWorker
@@ -39,9 +40,14 @@ class ChangeZipLifecycle(ExportWorker):
             pending = await records.next_pending(db)
         if pending is None:
             return False
-        export_id, user_id = pending
+        export_id, user_id, result_id = pending
         self.generating = export_id
         try:
+            try:
+                await self._verify_pending_legacy(export_id, user_id, result_id)
+            except ChangeResultError as exc:
+                await self._finish(export_id, user_id, reason=str(exc))
+                return True
             async with heavy_tasks.slot("cpu", user_id) as slot:
                 source = await self._claim(export_id, user_id)
                 if source is None:
@@ -68,7 +74,16 @@ class ChangeZipLifecycle(ExportWorker):
         finally:
             self.generating = None
 
-    async def _claim(self, export_id: int, user_id: int) -> ChangeZipSource | None:
+    async def _verify_pending_legacy(self, export_id: int, user_id: int, result_id: int) -> None:
+        # E2 verification acquires its own raster slot. Complete it before taking a ZIP CPU permit.
+        async with self.sessions() as db:
+            result = await results.get_history_by_id(db, result_id, user_id)
+            if result is not None and needs_legacy_artifact_verification(result):
+                claimed = await self._claim(export_id, user_id, legacy_key=artifact_source_key(result))
+                if claimed is not None:
+                    await verify_legacy_artifact_metadata(db, result)
+
+    async def _claim(self, export_id: int, user_id: int, *, legacy_key: str | None = None) -> ChangeZipSource | None:
         async with self.sessions.begin() as db:
             user = await get_user_by_id(db, user_id, lock=True)
             row = await records.get_owned(db, user_id, export_id, lock=True)
@@ -76,11 +91,15 @@ class ChangeZipLifecycle(ExportWorker):
                 return None
             now = datetime.now(timezone.utc)
             result = await results.get_history_by_id(db, row.result_id, user_id) if user is not None else None
-            if result is None or row.source_key != zip_source_key(result):
+            if result is None or not matches_zip_source(result, row.source_key, allow_verified_predecessor=True):
                 row.status, row.updated_at = "unavailable", now
                 row.reason = records.SOURCE_DELETED if result is None else change_zip_requests.SOURCE_CHANGED
                 if user is not None:
                     await record_zip_outcome(db, row, now)
+                return None
+            current_key = artifact_source_key(result)
+            if legacy_key is not None and current_key != legacy_key:
+                # Another E2 operation already verified this exact source. Claim it later for compression.
                 return None
             try:
                 source = zip_source(result)
@@ -88,7 +107,7 @@ class ChangeZipLifecycle(ExportWorker):
                 row.status, row.reason, row.updated_at = "failed", str(exc), now
                 await record_zip_outcome(db, row, now)
                 return None
-            row.status, row.updated_at = "running", now
+            row.status, row.updated_at, row.source_key = "running", now, current_key
             return source
 
     async def _progress(self, export_id: int, progress: int) -> bool:
@@ -105,7 +124,7 @@ class ChangeZipLifecycle(ExportWorker):
                 return
             now = datetime.now(timezone.utc)
             result = await results.get_history_by_id(db, row.result_id, user_id)
-            if result is None or row.source_key != zip_source_key(result):
+            if result is None or not matches_zip_source(result, row.source_key):
                 row.status = "unavailable"
                 reason = records.SOURCE_DELETED if result is None else change_zip_requests.SOURCE_CHANGED
             elif saved is None:

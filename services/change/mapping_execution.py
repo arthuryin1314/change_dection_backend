@@ -19,6 +19,7 @@ from models.change_results import ChangeResult
 from schemas.change.errors import CHANGE_MAPPING_FAILED
 from schemas.change.status import ACTIVE_MAPPING_STATES
 from schemas.change.versions import CALCULATION_VERSION, GRID_POLICY_VERSION
+from services.change.artifact_access import artifact_source_key
 from services.change.errors import ChangeResultError
 from services.change.mapping import mapping_attempt_id
 from services.change.recovery import PERIODS, InputVersionError, set_checking
@@ -338,6 +339,8 @@ async def verify_legacy_mapping(db: AsyncSession, row: ChangeResult) -> dict:
                 if signatures != capture_source_signatures(paths):
                     raise InputVersionError("原识别文件已变化，请刷新后重新核实。")
                 verified = prepared.publish()
+            # Verification-only preserves the existing product. Record the exact previous version for accepted work.
+            verified["verified_from_source_key"] = artifact_source_key(current)
             mapping_crud.record_verified_artifacts(current, verified)
             await db.commit()
             return verified
