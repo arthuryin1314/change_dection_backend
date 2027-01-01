@@ -101,9 +101,9 @@ def observe_upload_storage(events):
     merge_tif = lifecycle._merge_tif
     publish = map_publications.publish_geotiff_layer
 
-    def merge(meta, chunk_paths):
+    def merge(meta, chunk_paths, *args):
         events.emit('image_merge_started', chunkCount=len(chunk_paths))
-        path, bbox, content = merge_tif(meta, chunk_paths)
+        path, bbox, content = merge_tif(meta, chunk_paths, *args)
         events.emit('image_merge_finished', sha256=content.sha256, bytes=content.raster_identity.size)
         return path, bbox, content
 

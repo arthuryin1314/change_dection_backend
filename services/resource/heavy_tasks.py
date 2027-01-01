@@ -1,7 +1,7 @@
 import asyncio
 from collections import Counter
 from collections.abc import AsyncIterator, Awaitable, Callable
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import AsyncExitStack, asynccontextmanager, suppress
 from contextvars import copy_context
 from dataclasses import dataclass
@@ -47,10 +47,13 @@ class HeavyTaskSlot:
                 task.exception()
             raise
 
-    async def run_sync(self, work: Callable[_P, _T], *args: _P.args, **kwargs: _P.kwargs) -> _T:
+    def submit_sync(self, work: Callable[_P, _T], *args: _P.args, **kwargs: _P.kwargs) -> Future[_T]:
+        """Submit under a reserved slot. The caller must wait before releasing it."""
         call = partial(work, *args, **kwargs)
-        future = asyncio.get_running_loop().run_in_executor(self._executor, copy_context().run, call)
-        return await self.complete(future)
+        return self._executor.submit(copy_context().run, call)
+
+    async def run_sync(self, work: Callable[_P, _T], *args: _P.args, **kwargs: _P.kwargs) -> _T:
+        return await self.complete(asyncio.wrap_future(self.submit_sync(work, *args, **kwargs)))
 
 
 class HeavyTasks:
@@ -80,12 +83,19 @@ class HeavyTasks:
         async with self._acquire("shared_cpu"):
             yield self._slot
 
-    async def _run_on_idle_shared_cpu(self, work: Callable[[], _T]) -> tuple[_T] | tuple[()]:
-        # Only a running raster worker can request a second permit. locked() also checks waiters.
-        if self._resources["shared_cpu"].available.locked():
-            return ()
+    @asynccontextmanager
+    async def try_shared_cpu_slot(self) -> AsyncIterator[HeavyTaskSlot | None]:
+        slots = self._resources.get("shared_cpu")
+        # locked() also checks waiters so borrowing does not displace work already queued.
+        if slots is not None and slots.available.locked():
+            yield None
+            return
         async with self._acquire("shared_cpu"):
-            return (await self._slot.run_sync(work),)
+            yield self._slot
+
+    async def _run_on_idle_shared_cpu(self, work: Callable[[], _T]) -> tuple[_T] | tuple[()]:
+        async with self.try_shared_cpu_slot() as slot:
+            return () if slot is None else (await slot.run_sync(work),)
 
     def map_raster_pair(
         self, loop: asyncio.AbstractEventLoop, work: Callable[[_Input], _T], values: tuple[_Input, _Input],

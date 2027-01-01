@@ -727,11 +727,11 @@ def test_cancel_during_save_reports_processing_then_original_result(uploads, ras
     release = Event()
     merge = lifecycle._merge_tif
 
-    def hold_merge(meta, parts):
+    def hold_merge(*args):
         entered.set()
         if not release.wait(10):
             raise TimeoutError("测试未释放原图合并")
-        return merge(meta, parts)
+        return merge(*args)
 
     monkeypatch.setattr(lifecycle, "_merge_tif", hold_merge)
     with ThreadPoolExecutor(max_workers=1) as callers:

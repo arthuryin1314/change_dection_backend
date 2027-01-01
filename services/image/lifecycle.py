@@ -3,6 +3,7 @@ import hashlib
 import logging
 import re
 from collections.abc import Callable, Sequence
+from concurrent.futures import wait
 from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import date
@@ -62,22 +63,38 @@ def _safe_name(value: str, field: str) -> str:
     return name[:128]
 
 
-def _stream_tif_chunks(meta: dict, chunk_paths: list[Path], output: BinaryIO | None = None) -> str:
+def _stream_tif_chunks(
+    meta: dict, chunk_paths: list[Path], output: BinaryIO | None = None, digest_slot: HeavyTaskSlot | None = None,
+) -> str:
     uses_part_hashes = meta.get("hash_algorithm") == "sha256-parts-v1"
     digest = hashlib.sha256() if uses_part_hashes else hashlib.md5()
     content_digest = hashlib.sha256()
     size = 0
-    for part_path in chunk_paths:
-        part_digest = hashlib.sha256() if uses_part_hashes else digest
-        with part_path.open("rb") as source:
-            while data := source.read(1024 * 1024):
-                if output is not None:
-                    output.write(data)
-                part_digest.update(data)
-                content_digest.update(data)
-                size += len(data)
-        if uses_part_hashes:
-            digest.update(part_digest.digest())
+    pending = None
+    try:
+        for part_path in chunk_paths:
+            part_digest = hashlib.sha256() if uses_part_hashes else digest
+            with part_path.open("rb") as source:
+                while data := source.read(4 * 1024 * 1024):
+                    if digest_slot is None:
+                        part_digest.update(data)
+                    else:
+                        # Let one digest update overlap the file write and whole-TIFF digest.
+                        if pending is not None:
+                            pending.result()
+                        pending = digest_slot.submit_sync(part_digest.update, data)
+                    if output is not None:
+                        output.write(data)
+                    content_digest.update(data)
+                    size += len(data)
+            if pending is not None:
+                pending.result()
+                pending = None
+            if uses_part_hashes:
+                digest.update(part_digest.digest())
+    finally:
+        if pending is not None:
+            wait((pending,))
     if size != meta["file_size"] or digest.hexdigest() != meta["file_hash"]:
         raise UploadFileMismatchError()
     return content_digest.hexdigest()
@@ -98,13 +115,15 @@ def _read_upload_tif(tif_source: Path | str) -> ImageSource:
         raise WorkflowInputError("影像文件无法打开，请重新导出 GeoTIFF 后上传", field="imageFile") from exc
 
 
-def _merge_tif(meta: dict, chunk_paths: list[Path]) -> tuple[Path, ImageSource, content.VerifiedContent]:
+def _merge_tif(
+    meta: dict, chunk_paths: list[Path], digest_slot: HeavyTaskSlot | None = None,
+) -> tuple[Path, ImageSource, content.VerifiedContent]:
     final_path = storage.IMAGE_DIR / f"{uuid4().hex}_{_safe_name(meta['file_name'], 'imageFile')}"
     temp_path = final_path.with_suffix(final_path.suffix + ".tmp")
     final_path.parent.mkdir(parents=True, exist_ok=True)
     try:
         with temp_path.open("wb") as output:
-            content_sha256 = _stream_tif_chunks(meta, chunk_paths, output)
+            content_sha256 = _stream_tif_chunks(meta, chunk_paths, output, digest_slot)
         temp_path.replace(final_path)
         identity = FileIdentity.from_path(final_path)
         return (
@@ -122,6 +141,13 @@ def _validate_upload_without_writing(meta: dict, chunk_paths: list[Path]) -> Non
     _stream_tif_chunks(meta, chunk_paths)
     with virtual_tif_from_chunks(chunk_paths) as tif_source:
         _read_upload_tif(tif_source)
+
+
+async def _merge_uploaded_tif(
+    slot: HeavyTaskSlot, meta: dict, chunk_paths: list[Path],
+) -> tuple[Path, ImageSource, content.VerifiedContent]:
+    async with heavy_tasks.try_shared_cpu_slot() as digest_slot:
+        return await slot.run_sync(_merge_tif, meta, chunk_paths, digest_slot)
 
 
 async def create_image(
@@ -190,7 +216,7 @@ async def _create_image(
                 await slot.run_sync(_validate_upload_without_writing, meta, chunk_paths)
                 raise
             region_name = await resolve_region_name(db, region_code, region_version)
-            tif_path, image_source, verified = await slot.run_sync(_merge_tif, meta, chunk_paths)
+            tif_path, image_source, verified = await _merge_uploaded_tif(slot, meta, chunk_paths)
             image = await crud_images.create_image(
                 db=db,
                 user_id=user_id,
@@ -222,7 +248,7 @@ async def _create_image(
             await db.commit()
         except Exception as exc:
             if receipt is not None and isinstance(exc, UploadFileMismatchError):
-                upload_sessions.discard_uploaded_chunks(upload_id)
+                await slot.run_sync(upload_sessions.discard_uploaded_chunks, upload_id)
             await _rollback_image_write(
                 db, user_id, compensation=tif_path if not commit_started else None,
             )
@@ -239,7 +265,7 @@ async def _create_image(
                 meta["status"] = "completed"
                 upload_sessions.save_session(upload_id, meta)
                 if receipt is not None:
-                    upload_sessions.discard_uploaded_chunks(upload_id)
+                    await slot.run_sync(upload_sessions.discard_uploaded_chunks, upload_id)
         except Exception:
             logger.exception("影像已提交，上传会话待恢复 upload_id=%s", upload_id)
         map_publications.start(db, user_id, publication)
@@ -348,7 +374,7 @@ async def _edit_image(
                 chunk_paths = upload_sessions.require_uploaded_chunks(
                     upload_id, meta["total_chunks"], public_upload_id=public_id,
                 )
-                tif_path, image_source, verified = await slot.run_sync(_merge_tif, meta, chunk_paths)
+                tif_path, image_source, verified = await _merge_uploaded_tif(slot, meta, chunk_paths)
                 await mutations.require_current_session(db, user_id, token_version)
                 updates.update(
                     img_path=str(tif_path),
@@ -383,7 +409,7 @@ async def _edit_image(
             await db.commit()
         except Exception as exc:
             if binding is not None and isinstance(exc, UploadFileMismatchError):
-                upload_sessions.discard_uploaded_chunks(binding.storage_id)
+                await slot.run_sync(upload_sessions.discard_uploaded_chunks, binding.storage_id)
             await _rollback_image_write(
                 db, user_id, compensation=tif_path if not commit_started else None,
             )
@@ -404,7 +430,7 @@ async def _edit_image(
                     durable_meta["status"] = "completed"
                     upload_sessions.save_session(upload_id, durable_meta)
                 if receipt is not None:
-                    upload_sessions.discard_uploaded_chunks(upload_id)
+                    await slot.run_sync(upload_sessions.discard_uploaded_chunks, upload_id)
         except Exception:
             logger.exception("影像已提交，资产清理待恢复 image_id=%s", image_id)
 

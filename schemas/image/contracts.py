@@ -1,5 +1,5 @@
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import aclosing, asynccontextmanager
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
@@ -11,7 +11,7 @@ from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, Field, ConfigDict, PlainSerializer, model_validator
 from starlette.datastructures import UploadFile as ParsedUploadFile
 from starlette.exceptions import HTTPException
-from starlette.formparsers import MultiPartException
+from starlette.formparsers import MultiPartException, MultiPartParser, parse_options_header
 
 from schemas.image.resolution import ImageFieldError, Resolution, parse_resolution
 from models.personal_tasks import TaskKind
@@ -62,13 +62,22 @@ async def read_upload_chunk(request: Request) -> AsyncIterator[BinaryIO]:
             raise MultiPartException("分片上传连接已中断，请选择原文件继续上传")
         return message
 
+    incoming = Request(request.scope, receive)
     try:
-        form = await Request(request.scope, receive).form()
+        content_type, _ = parse_options_header(incoming.headers.get("Content-Type"))
+        if content_type == b"multipart/form-data":
+            # The upload slot and one-file limit bound file buffering per active request.
+            async with aclosing(incoming.stream()) as stream:
+                form = await _ImageChunkMultipartParser(incoming.headers, stream, max_files=1).parse()
+        else:
+            form = await incoming.form()
     except HTTPException:
         raise
     except Exception as exc:
         # Keep the same 400 boundary response as FastAPI's automatic multipart parsing.
-        raise HTTPException(400, "系统无法读取这次上传的数据，请重新上传分片") from exc
+        raise HTTPException(400, detail={
+            "message": "系统无法读取这次上传的数据，请重新上传分片", "data": {"field": "chunk"},
+        }) from exc
     try:
         chunk = form.get("chunk")
         if not isinstance(chunk, ParsedUploadFile):
@@ -79,6 +88,11 @@ async def read_upload_chunk(request: Request) -> AsyncIterator[BinaryIO]:
         yield chunk.file
     finally:
         await form.close()
+
+
+class _ImageChunkMultipartParser(MultiPartParser):
+    # Larger legacy chunks still spool to disk.
+    spool_max_size = 32 * 1024 * 1024
 
 
 @dataclass

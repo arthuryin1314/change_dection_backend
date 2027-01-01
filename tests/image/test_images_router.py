@@ -1,5 +1,5 @@
 import asyncio
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 import hashlib
 import os
 import time
@@ -203,7 +203,9 @@ def test_disconnected_queued_chunk_leaves_the_next_upload_free_to_proceed(tmp_pa
     asyncio.run(exercise())
 
 
-def test_disconnect_during_chunk_reception_closes_the_partial_multipart_spool(tmp_path, monkeypatch):
+@pytest.mark.parametrize(("size_mib", "rolled_to_disk"), [(32, False), (33, True)])
+def test_disconnect_during_chunk_reception_closes_the_partial_multipart_spool(tmp_path, monkeypatch,
+                                                                             size_mib, rolled_to_disk):
     monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", tmp_path / "tmp")
     original_spool = formparsers.SpooledTemporaryFile
     spooled = []
@@ -217,7 +219,7 @@ def test_disconnect_during_chunk_reception_closes_the_partial_multipart_spool(tm
 
     async def exercise():
         task_id = uuid4()
-        chunk = b"x" * (2 * 1024 * 1024)
+        chunk = b"x" * (size_mib * 1024 * 1024)
         session = upload_sessions.begin_upload_session(
             7, file_name="river.tif", file_size=len(chunk), chunk_size=len(chunk), total_chunks=1, file_hash="0" * 32,
         )
@@ -243,7 +245,7 @@ def test_disconnect_during_chunk_reception_closes_the_partial_multipart_spool(tm
             pending = asyncio.create_task(app(scope, receive, send))
             await asyncio.wait_for(part_started.wait(), timeout=2)
             assert len(spooled) == 1 and not spooled[0].closed
-            assert spooled[0].name is not None
+            assert (spooled[0].name is not None) == rolled_to_disk
             disconnect.set()
             await asyncio.wait_for(pending, timeout=2)
             assert spooled[0].closed
@@ -255,6 +257,21 @@ def test_disconnect_during_chunk_reception_closes_the_partial_multipart_spool(tm
             assert response.json()["data"]["uploadedChunks"] == [0]
 
     asyncio.run(exercise())
+
+
+def test_image_chunk_rejects_extra_files_without_publishing_the_part(tmp_path, monkeypatch):
+    monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", tmp_path / "tmp")
+    session = upload_sessions.begin_upload_session(
+        7, file_name="river.tif", file_size=4, chunk_size=4, total_chunks=1, file_hash="0" * 32,
+    )
+    upload_id = session["upload_id"]
+    response = _make_client().put(f"/api/images/uploads/{upload_id}/chunks/0", files={
+        "chunk": ("0.part", b"abcd"), "another": ("another.part", b"abcd"),
+    })
+
+    assert response.status_code == 400
+    assert response.json()["message"] == "系统无法读取这次上传的数据，请重新上传分片"
+    assert upload_sessions.uploaded_chunks(upload_id) == []
 
 
 def test_late_chunk_cannot_replace_a_part_that_image_completion_is_reading(tmp_path, monkeypatch):
@@ -676,7 +693,12 @@ def _image_upload_form(upload_id, capture_date):
     }
 
 
-def test_create_image_accepts_the_multipart_contract_and_reads_each_chunk_once(tmp_path, monkeypatch):
+@pytest.mark.parametrize(("hash_algorithm", "shared_workers_busy"), [
+    ("md5", False), ("sha256-parts-v1", False), ("sha256-parts-v1", True),
+])
+def test_create_image_accepts_the_multipart_contract_and_reads_each_chunk_once(
+    tmp_path, monkeypatch, hash_algorithm, shared_workers_busy,
+):
     monkeypatch.chdir(tmp_path)
     images_dir = tmp_path / "uploads" / "images"
     boundaries_dir = tmp_path / "uploads" / "shapefiles"
@@ -684,13 +706,19 @@ def test_create_image_accepts_the_multipart_contract_and_reads_each_chunk_once(t
         tmp_path / "input.tif", np.zeros((1, 2, 2), dtype=np.uint8),
         crs="EPSG:4326", transform=from_origin(120, 31, 0.5, 0.5),
     ).read_bytes()
+    # A valid TIFF can contain trailing bytes. They also have to survive every block read.
+    tif_bytes += (b"first" * (1024 * 1024)) + (b"second" * (512 * 1024))
     split = (len(tif_bytes) + 1) // 2
+    parts = (tif_bytes[:split], tif_bytes[split:])
+    file_hash = (hashlib.sha256(b"".join(hashlib.sha256(part).digest() for part in parts)).hexdigest()
+                 if hash_algorithm == "sha256-parts-v1" else hashlib.md5(tif_bytes).hexdigest())
     session = upload_sessions.begin_upload_session(
         7, file_name="river.tif", file_size=len(tif_bytes), chunk_size=split, total_chunks=2,
-        file_hash=hashlib.md5(tif_bytes).hexdigest(),
+        file_hash=file_hash,
     )
     upload_id = session["upload_id"]
-    for index, chunk in enumerate((tif_bytes[:split], tif_bytes[split:])):
+    upload_sessions.save_session(upload_id, {**upload_sessions.load_session(upload_id), "hash_algorithm": hash_algorithm})
+    for index, chunk in enumerate(parts):
         upload_sessions.save_upload_chunk(7, upload_id, index, BytesIO(chunk))
     image = _image()
     monkeypatch.setattr(crud_images, "create_image", AsyncMock(return_value=image))
@@ -708,11 +736,24 @@ def test_create_image_accepts_the_multipart_contract_and_reads_each_chunk_once(t
         return open_path(path, mode, *args, **kwargs)
 
     monkeypatch.setattr(Path, "open", track_open)
-    response = _make_client().post("/api/images", files=_image_upload_form(f" {upload_id.upper()} ", "2026-08-29"))
+
+    async def save():
+        app = _make_client().app
+        async with AsyncExitStack() as holders:
+            if shared_workers_busy:
+                for user_id in range(8, 12):
+                    await holders.enter_async_context(heavy_tasks.slot("raster", user_id))
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+                return await asyncio.wait_for(client.post(
+                    "/api/images", files=_image_upload_form(f" {upload_id.upper()} ", "2026-08-29"),
+                ), timeout=5)
+
+    response = asyncio.run(save())
 
     assert response.status_code == 200
     assert response.json()["data"]["image_name"] == "河流影像"
     assert crud_images.create_image.await_args.kwargs["bbox"] == [120.0, 30.0, 121.0, 31.0]
+    assert crud_images.create_image.await_args.kwargs["content_fields"]["content_sha256"] == hashlib.sha256(tif_bytes).hexdigest()
     assert chunk_reads == ["0.part", "1.part"]
     assert [path.read_bytes() for path in images_dir.glob("*.tif")] == [tif_bytes]
     assert not boundaries_dir.exists()
