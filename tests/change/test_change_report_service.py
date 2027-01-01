@@ -99,6 +99,7 @@ def report_case(tmp_path, monkeypatch):
     app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=7)
     app.dependency_overrides[get_db] = lambda: SimpleNamespace(
         rollback=AsyncMock(), close=AsyncMock(), scalar=AsyncMock(return_value=None),
+        execute=AsyncMock(return_value=SimpleNamespace(scalar_one_or_none=lambda: SimpleNamespace(id=7))),
     )
     return TestClient(app, raise_server_exceptions=False), row, records, images
 
