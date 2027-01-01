@@ -1,5 +1,6 @@
 import hashlib
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -35,7 +36,7 @@ class VectorSource(Protocol):
     @property
     def generation_block(self) -> VectorGenerationBlock | None: ...
 
-    def generate(self, stage: Path, file_format: ExportFormat) -> Path: ...
+    def generate(self, stage: Path, file_format: ExportFormat, *, checkpoint: Callable[[], None] | None = None) -> Path: ...
 
 
 def fingerprint(*version_fields) -> str:

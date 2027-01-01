@@ -33,7 +33,7 @@ def observe_imagery(events, worker, pool):
     from utils.gis import classification_result_lock
     report_contexts = {}
     submit_report = pdf_requests.submit
-    build_report = pdf_artifacts.build
+    prepare_report = pdf_artifacts.prepare
 
     def timed(original, name):
         @wraps(original)
@@ -77,21 +77,28 @@ def observe_imagery(events, worker, pool):
             events.emit('pdf_report_accepted', **fields)
         return item, created
 
+    @contextmanager
     def measure_report_generation(export_id, render, progress):
         context = report_contexts.get(export_id)
         if context is None:
-            return build_report(export_id, render, progress)
+            with prepare_report(export_id, render, progress) as prepared:
+                yield prepared
+            return
         mode = 'binary' if context['reportSource'] == 'binary_change' else 'classification'
-        token = request_context.set(context)
-        try:
-            return timed(build_report, f'{mode}_pdf_generation')(export_id, render, progress)
-        finally:
-            request_context.reset(token)
+        with ExitStack() as staging:
+            token = request_context.set(context)
+            try:
+                prepared = timed(staging.enter_context, f'{mode}_pdf_generation')(
+                    prepare_report(export_id, render, progress),
+                )
+            finally:
+                request_context.reset(token)
+            yield prepared
 
     with ExitStack() as stack:
         stack.enter_context(observe_service_stages(events, worker, pool=pool))
         stack.enter_context(patch.object(pdf_requests, 'submit', capture_report_acceptance))
-        stack.enter_context(patch.object(pdf_artifacts, 'build', measure_report_generation))
+        stack.enter_context(patch.object(pdf_artifacts, 'prepare', measure_report_generation))
         for module, name, stage in [
             (report, 'read_original_thumbnail', 'classification_pdf_original_read'),
             (report, 'read_report_classification', 'classification_pdf_classification_read'),

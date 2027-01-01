@@ -1,11 +1,12 @@
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from datetime import datetime, timezone
 
-from sqlalchemy import delete, exists, func, or_, select, update
+from sqlalchemy import and_, delete, exists, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.change_zip_exports import ChangeZipExport
 from models.users import User
+from schemas.exports.contracts import ExportStatus
 
 
 ACTIVE_STATUSES = ("queued", "running")
@@ -39,31 +40,33 @@ async def has_active(db: AsyncSession, user_id: int, downloading_ids: tuple[int,
 
 
 async def deletion_scope(
-    db: AsyncSession, user_id: int, result_ids: Collection[int],
-) -> tuple[int | None, list[int], int]:
+    db: AsyncSession, user_id: int, result_ids: Collection[int], *, lock: bool,
+) -> list[ChangeZipExport]:
     if not result_ids:
-        return None, [], 0
-    row = (await db.execute(select(
-        func.max(ChangeZipExport.id),
-        func.array_agg(ChangeZipExport.id).filter(ChangeZipExport.status == "ready"),
-        func.count().filter(ChangeZipExport.status.in_(ACTIVE_STATUSES)),
-    ).where(ChangeZipExport.user_id == user_id, ChangeZipExport.result_id.in_(result_ids)))).one()
-    return row[0], list(row[1] or ()), row[2]
+        return []
+    query = select(ChangeZipExport).where(
+        ChangeZipExport.user_id == user_id, ChangeZipExport.result_id.in_(result_ids),
+        ChangeZipExport.status.in_(ACTIVE_STATUSES)
+        | (ChangeZipExport.cleaned_at.is_(None)
+           & ((ChangeZipExport.status == "ready") | ChangeZipExport.content_sha256.is_not(None))),
+    ).order_by(ChangeZipExport.id)
+    return list(await db.scalars(query.with_for_update() if lock else query))
 
 
-async def invalidate_results(db: AsyncSession, user_id: int, result_ids: Collection[int]) -> list[ChangeZipExport]:
+async def invalidate_results(
+    db: AsyncSession, user_id: int, result_ids: Collection[int],
+) -> list[tuple[ChangeZipExport, ExportStatus]]:
     if not result_ids:
         return []
     rows = await db.scalars(select(ChangeZipExport).where(
         ChangeZipExport.user_id == user_id, ChangeZipExport.result_id.in_(result_ids),
     ).with_for_update())
     now = datetime.now(timezone.utc)
-    active = []
+    retired = []
     for row in rows:
-        if row.status in ACTIVE_STATUSES:
-            active.append(row)
+        retired.append((row, row.status))
         row.status, row.reason, row.updated_at = "unavailable", SOURCE_DELETED, now
-    return active
+    return retired
 
 
 async def invalidate_user(db: AsyncSession, user_id: int) -> None:
@@ -98,14 +101,18 @@ async def expire_ready(db: AsyncSession, now: datetime) -> None:
     ).values(status="expired", reason=EXPIRED_REASON, updated_at=now))
 
 
-async def needing_cleanup(db: AsyncSession) -> list[int]:
-    return list(await db.scalars(select(ChangeZipExport.id).where(
+async def needing_cleanup(db: AsyncSession) -> list[ChangeZipExport]:
+    return list(await db.scalars(select(ChangeZipExport).where(
         ChangeZipExport.cleaned_at.is_(None), ChangeZipExport.status.in_(("failed", "expired", "unavailable")),
     ).order_by(ChangeZipExport.id)))
 
 
-async def record_cleaned(db: AsyncSession, ids: list[int], now: datetime) -> None:
-    await db.execute(update(ChangeZipExport).where(ChangeZipExport.id.in_(ids)).values(cleaned_at=now))
+async def record_cleaned(db: AsyncSession, products: Sequence[tuple[int, str, str | None]], now: datetime) -> None:
+    await db.execute(update(ChangeZipExport).where(or_(*(
+        and_(ChangeZipExport.id == export_id, ChangeZipExport.status == status,
+             ChangeZipExport.reason.is_not_distinct_from(reason))
+        for export_id, status, reason in products
+    ))).values(cleaned_at=now, cleanup_snapshot=None))
 
 
 async def remove_orphans(db: AsyncSession) -> None:

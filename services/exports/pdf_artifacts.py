@@ -1,5 +1,6 @@
 import os
 from collections.abc import Callable
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -41,16 +42,18 @@ def recover_product(export_id: int) -> tuple[ContentHash, datetime] | None:
     return storage.recover_product(product(export_id))
 
 
-def build(
+@contextmanager
+def prepare(
     export_id: int, render: Callable[[], bytes], progress: Callable[[int, str], None],
-) -> tuple[ContentHash, datetime]:
+):
     # A matching receipt and PDF can be recovered even if the source later disappeared.
     existing = recover_product(export_id)
     if existing is not None:
-        return existing
+        yield storage.PreparedProduct(*existing)
+        return
     final = product(export_id)
-    storage.remove_directory(final.parent)
-    final.parent.mkdir(parents=True)
+    storage.remove_staging(final.parent)
+    final.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix=".staging-", dir=final.parent) as stage_name:
         stage = Path(stage_name)
         data = render()
@@ -59,7 +62,7 @@ def build(
         progress(95, "SAVING")
         staged_pdf = stage / final.name
         _write(staged_pdf, data)
-        return storage.publish_product(staged_pdf, final)
+        yield storage.prepare_product(staged_pdf, final)
 
 
 def _write(path: Path, data: bytes) -> None:

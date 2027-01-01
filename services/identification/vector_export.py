@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -30,11 +31,11 @@ class IdentificationVectorSource:
     valid_mask: Path | None
     generation_block = None
 
-    def generate(self, stage: Path, file_format: VectorFormat) -> Path:
+    def generate(self, stage: Path, file_format: VectorFormat, *, checkpoint: Callable[[], None] | None = None) -> Path:
         if self.classes is None or self.valid_mask is None:
             raise MissingSourceRaster
         try:
-            return _export_identification_vector(self.classes, self.valid_mask, stage, file_format)
+            return _export_identification_vector(self.classes, self.valid_mask, stage, file_format, checkpoint=checkpoint)
         except MissingIdentificationRasterError as exc:
             raise MissingSourceRaster from exc
         except (InvalidIdentificationRasterError, rasterio.errors.RasterioError) as exc:
@@ -56,7 +57,8 @@ async def get_vector_source(db: AsyncSession, user_id: int, result_id: str) -> I
 
 
 def _export_identification_vector(
-    classes_path: Path, valid_mask_path: Path, directory: Path, file_format: VectorFormat,
+    classes_path: Path, valid_mask_path: Path, directory: Path, file_format: VectorFormat, *,
+    checkpoint: Callable[[], None] | None = None,
 ) -> Path:
     with classification_raster_read_lock(classes_path, valid_mask_path), bounded_gdal_cache():
         if not classes_path.is_file() or not valid_mask_path.is_file():
@@ -72,7 +74,8 @@ def _export_identification_vector(
             ):
                 raise InvalidIdentificationRasterError("分类栅格与有效掩膜不匹配")
             crs = CRS.from_wkt(classes.crs.to_wkt())
-            polygons = raster_polygons(rasterio.band(classes, 1), rasterio.band(valid, 1), classes.transform, crs)
+            polygons = raster_polygons(rasterio.band(classes, 1), rasterio.band(valid, 1), classes.transform, crs,
+                                       checkpoint=checkpoint)
             return write_vector_file(
                 directory, "identification", file_format, crs,
                 {"class_name": "str:80", "area_m2": "float"},

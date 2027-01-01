@@ -1,7 +1,7 @@
 from collections.abc import Collection, Sequence
 from datetime import datetime, timezone
 
-from sqlalchemy import and_, delete, exists, func, or_, select, update
+from sqlalchemy import and_, delete, exists, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
@@ -10,6 +10,7 @@ from models.binary_change_results import BinaryChangeResult
 from models.change_results import ChangeResult, comparison_has_history
 from models.pdf_report_exports import PdfReportExport
 from models.users import User
+from schemas.exports.contracts import ExportStatus
 from schemas.exports.pdf import PdfReportRequest, PdfSource
 
 
@@ -91,41 +92,41 @@ def _results_filter(user_id: int, source: PdfSource, result_ids: Collection[str 
 
 
 async def deletion_scope(
-    db: AsyncSession, user_id: int, classification_ids: Sequence[int], binary_ids: Sequence[str],
-) -> tuple[int | None, int, int]:
+    db: AsyncSession, user_id: int, classification_ids: Sequence[int], binary_ids: Sequence[str], *, lock: bool,
+) -> list[PdfReportExport]:
     sources = []
     if classification_ids:
         sources.append(_results_filter(user_id, "classification_change", classification_ids))
     if binary_ids:
         sources.append(_results_filter(user_id, "binary_change", binary_ids))
     if not sources:
-        return None, 0, 0
-    row = (await db.execute(select(
-        func.max(PdfReportExport.id),
-        func.count().filter(PdfReportExport.generated_at.is_not(None), PdfReportExport.cleaned_at.is_(None)),
-        func.count().filter(PdfReportExport.status.in_(ACTIVE_STATUSES)),
-    ).where(or_(*(and_(*filters) for filters in sources))))).one()
-    return row[0], row[1], row[2]
+        return []
+    query = select(PdfReportExport).where(
+        or_(*(and_(*filters) for filters in sources)),
+        PdfReportExport.status.in_(ACTIVE_STATUSES)
+        | (PdfReportExport.cleaned_at.is_(None)
+           & ((PdfReportExport.status == "ready") | PdfReportExport.generated_at.is_not(None))),
+    ).order_by(PdfReportExport.id)
+    return list(await db.scalars(query.with_for_update() if lock else query))
 
 
 async def invalidate_results(
     db: AsyncSession, user_id: int, source: PdfSource, result_ids: Collection[str | int],
-) -> list[PdfReportExport]:
+) -> list[tuple[PdfReportExport, ExportStatus]]:
     if not result_ids:
         return []
     rows = await db.scalars(select(PdfReportExport).where(*_results_filter(user_id, source, result_ids)).with_for_update())
     now = datetime.now(timezone.utc)
-    interrupted = []
+    retired = []
     for row in rows:
-        if row.status in ACTIVE_STATUSES:
-            interrupted.append(row)
+        retired.append((row, row.status))
         _mark_deleted(row, now)
-    return interrupted
+    return retired
 
 
 def _mark_deleted(row: PdfReportExport, now: datetime) -> None:
     row.status, row.phase, row.reason = "unavailable", "UNAVAILABLE", SOURCE_DELETED
-    row.updated_at, row.snapshot, row.cleaned_at = now, None, None
+    row.updated_at, row.snapshot = now, None
 
 
 async def invalidate_user(db: AsyncSession, user_id: int) -> None:
@@ -183,7 +184,7 @@ async def record_cleaned(
         and_(PdfReportExport.id == export_id, PdfReportExport.status == status,
              PdfReportExport.reason.is_not_distinct_from(reason))
         for export_id, status, reason in products
-    ))).values(cleaned_at=now))
+    ))).values(cleaned_at=now, cleanup_snapshot=None))
 
 
 async def remove_orphan_records(db: AsyncSession) -> None:

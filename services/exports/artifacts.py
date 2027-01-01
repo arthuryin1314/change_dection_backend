@@ -1,8 +1,11 @@
 import logging
 import os
 from collections.abc import Awaitable, Callable
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, TimeoutError as PendingVector
+from contextlib import ExitStack, contextmanager
+from datetime import datetime, timezone
 from multiprocessing import get_context
+from multiprocessing.synchronize import Event
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import BadZipFile, ZipFile
@@ -32,6 +35,7 @@ _SOURCE_LOADERS = {
     "classification_change": classification_change_source,
     "binary_change": binary_source,
 }
+_process_stop: Event | None = None
 
 
 class ExportError(Exception):
@@ -40,6 +44,10 @@ class ExportError(Exception):
         self.status = status
         self.data = {"error_code": error_code} if error_code is not None else data
         self.error_code = self.data.get("error_code") if self.data is not None else None
+
+
+class VectorWithdrawn(Exception):
+    pass
 
 
 async def get_source(db: AsyncSession, user_id: int, source: ExportSource, result_id: str) -> VectorSource:
@@ -85,33 +93,73 @@ def remove(export_id: int) -> None:
 
 
 def build(source: VectorSource, export_id: int, file_format: ExportFormat) -> ContentHash:
+    with prepare(source, export_id, file_format) as product:
+        product.publish()
+        return product.content
+
+
+@contextmanager
+def prepare(source: VectorSource, export_id: int, file_format: ExportFormat, *, active: Callable[[], bool] | None = None):
     # A hard shutdown can leave staging data. Only the Web process publishes the final file.
     final_path = product(export_id, file_format)
-    with ProcessPoolExecutor(max_workers=1, mp_context=get_context("spawn")) as process:
-        if final_path.is_file():
-            try:
-                content = process.submit(_verify_product, final_path, file_format).result()
-            except (OSError, ValueError, BadZipFile, fiona.errors.FionaError):
-                pass
-            else:
-                for staging in final_path.parent.glob(".staging-*"):
+    context = get_context("spawn")
+    stop = context.Event() if active is not None else None
+    with ExitStack() as staging:
+        with ProcessPoolExecutor(max_workers=1, mp_context=context, initializer=_configure_stop, initargs=(stop,)) as process:
+            prepared = None
+            if final_path.is_file():
+                try:
+                    content = process.submit(_verify_product, final_path, file_format).result()
+                except (OSError, ValueError, BadZipFile, fiona.errors.FionaError):
+                    pass
+                else:
                     try:
-                        storage.remove_directory(staging)
-                    except FileNotFoundError:
-                        pass
+                        storage.remove_staging(final_path.parent)
                     except OSError as exc:
                         logger.warning("恢复时清理矢量暂存文件失败 export_id=%s errno=%s", export_id, exc.errno)
-                return content
-        remove(export_id)
-        final_path.parent.mkdir(parents=True)
-        with TemporaryDirectory(prefix=".staging-", dir=final_path.parent) as stage:
-            path, content = process.submit(_generate, source, Path(stage), file_format).result()
-            os.replace(path, final_path)
-    return content
+                    prepared = storage.PreparedProduct(content, datetime.now(timezone.utc))
+            if prepared is None:
+                storage.remove_staging(final_path.parent)
+                final_path.parent.mkdir(parents=True, exist_ok=True)
+                stage = staging.enter_context(TemporaryDirectory(prefix=".staging-", dir=final_path.parent))
+                pending = process.submit(_generate, source, Path(stage), file_format)
+                if active is None or stop is None:
+                    path, content = pending.result()
+                else:
+                    try:
+                        while True:
+                            try:
+                                path, content = pending.result(timeout=0.5)
+                                break
+                            except PendingVector:
+                                if pending.done() or stop.is_set():
+                                    path, content = pending.result()
+                                    break
+                                if not active():
+                                    stop.set()
+                    finally:
+                        stop.set()
+                prepared = storage.PreparedProduct(content, datetime.now(timezone.utc), ((path, final_path),))
+        yield prepared
+
+
+def _configure_stop(stop: Event | None) -> None:
+    global _process_stop
+    _process_stop = stop
+
+
+def _checkpoint() -> None:
+    if _process_stop is not None and _process_stop.is_set():
+        raise VectorWithdrawn
 
 
 def _generate(source: VectorSource, stage: Path, file_format: ExportFormat) -> tuple[Path, ContentHash]:
-    path = source.generate(stage, file_format)
+    if _process_stop is None:
+        path = source.generate(stage, file_format)
+    else:
+        _checkpoint()
+        path = source.generate(stage, file_format, checkpoint=_checkpoint)
+        _checkpoint()
     return path, _verify_product(path, file_format)
 
 

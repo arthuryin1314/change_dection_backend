@@ -1,4 +1,4 @@
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from itertools import islice
 from pathlib import Path
 from typing import Literal
@@ -25,7 +25,7 @@ def _transform_xy(matrix: Affine, x: np.ndarray, y: np.ndarray) -> tuple[np.ndar
 
 
 def raster_polygons(
-    values, included, transform: Affine, crs: CRS,
+    values, included, transform: Affine, crs: CRS, *, checkpoint: Callable[[], None] | None = None,
 ) -> Iterator[tuple[int, dict, float]]:
     """Yield one polygon feature per four-connected region of equal values."""
     geodetic = crs.geodetic_crs
@@ -61,7 +61,12 @@ def raster_polygons(
         return np.bincount(owners, weights=areas[~holes] - hole_areas, minlength=len(polygons))
 
     regions = shapes(values, mask=included, connectivity=4, transform=transform)
-    while batch := list(islice(regions, _BATCH_SIZE)):
+    while True:
+        if checkpoint is not None:
+            checkpoint()
+        batch = list(islice(regions, _BATCH_SIZE))
+        if not batch:
+            break
         polygons = np.array([shape(geometry) for geometry, _ in batch])
         invalid = ~shapely.is_valid(polygons)
         if invalid.any():

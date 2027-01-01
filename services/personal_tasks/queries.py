@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from crud.binary_change.requests import request_for_attempt as binary_request_for_attempt
 from crud.binary_change.tasks import latest_success_for_task
 from crud.change.results import STALE_AFTER, get_history_by_id
-from crud.exports import change_zip, pdf_reports
+from crud.exports import change_zip, pdf_reports, records as vector_exports
 from crud.inference.jobs import ClassificationProgress
 from crud.identification.requests import request_for_attempt
 from crud.personal_tasks import queries
@@ -463,6 +463,11 @@ def can_view_task_notification(_is_admin: bool) -> bool:
 async def resolve_task_notification(
     db: AsyncSession, task_id: int, user_id: int, *, kind: str,
 ) -> NotificationTarget | NotificationTaskTarget:
+    if kind == "vector_export":
+        vector = await vector_exports.get_for_task(db, user_id, task_id)
+        if vector is None or vector.reason == vector_exports.SOURCE_DELETED:
+            return NotificationTarget(status="deleted")
+        return NotificationTaskTarget(task_id=task_id)
     if kind == "change_zip":
         export = await change_zip.get_for_task(db, user_id, task_id)
         if export is None or await get_history_by_id(db, export.result_id, user_id) is None:

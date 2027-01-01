@@ -10,8 +10,9 @@ from typing import Protocol
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from crud.exports import pdf_reports
+from crud.exports import pdf_reports, records
 from models.users import User
+from schemas.exports.contracts import EXPORT_SOURCE_DELETED
 from schemas.exports.pdf import PdfReportRequest
 from services.exports import artifacts, pdf_artifacts, pdf_requests, requests
 from services.resource.heavy_tasks import heavy_tasks
@@ -79,6 +80,8 @@ class DownloadDelivery:
             async with heavy_tasks.slot("disk", user_id) as slot:
                 digest, identity = await slot.run_sync(resolve_stable_content_sha256, file.path)
         except OSError as exc:
+            await requests.lock_account(db, user_id, token_version)
+            await self._ready_file(db, user_id, export_id, lock=True)
             raise artifacts.ExportError(409, self._missing_product) from exc
 
         await requests.lock_account(db, user_id, token_version)
@@ -153,13 +156,15 @@ class DownloadDelivery:
 
 async def _ready_vector(db: AsyncSession, user_id: int, export_id: int, *, lock: bool = False) -> DownloadFile:
     row = await requests.get_owned(db, user_id, export_id, lock=lock)
+    if row.reason == records.SOURCE_DELETED:
+        raise artifacts.ExportError(404, records.SOURCE_DELETED, error_code=EXPORT_SOURCE_DELETED)
     item = await requests.current_item(row, datetime.now(timezone.utc))
     if item.status != "ready":
         raise artifacts.ExportError(409, item.reason or "矢量文件正在准备，请稍后下载。")
     try:
         source = await artifacts.get_source(db, user_id, row.source, row.result_id)
     except artifacts.ExportError as exc:
-        raise artifacts.ExportError(409, "原结果已删除，矢量文件不可下载。") from exc
+        raise artifacts.ExportError(404, records.SOURCE_DELETED, error_code=EXPORT_SOURCE_DELETED) from exc
     if source.fingerprint != row.source_key:
         raise artifacts.ExportError(409, artifacts.SOURCE_CHANGED)
     assert row.content_sha256 is not None
@@ -181,7 +186,7 @@ async def _ready_pdf(db: AsyncSession, user_id: int, export_id: int, *, lock: bo
     if row.reason == pdf_reports.SOURCE_DELETED or not await pdf_reports.history_exists(
         db, user_id, row.source, row.result_id,
     ):
-        raise artifacts.ExportError(404, pdf_reports.SOURCE_DELETED)
+        raise artifacts.ExportError(404, pdf_reports.SOURCE_DELETED, error_code=EXPORT_SOURCE_DELETED)
     item = await pdf_requests.current_item(row, datetime.now(timezone.utc))
     if item.status != "ready":
         raise artifacts.ExportError(409, item.reason or "PDF 报告正在生成，请稍后查看。")

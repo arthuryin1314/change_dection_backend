@@ -1,13 +1,26 @@
 import json
 import os
 import shutil
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from services.resource import files
 from utils.content_hash import ContentHash, resolve_stable_content_sha256
 
 
 RETENTION = timedelta(hours=24)
+
+
+@dataclass(frozen=True)
+class PreparedProduct:
+    content: ContentHash
+    generated_at: datetime
+    replacements: tuple[tuple[Path, Path], ...] = ()
+
+    def publish(self) -> None:
+        for staged, final in self.replacements:
+            os.replace(staged, final)
 
 
 def product_matches(path: Path, size: int | None, mtime_ns: int | None) -> bool:
@@ -23,6 +36,20 @@ def remove_directory(path: Path) -> None:
         shutil.rmtree(path)
     except FileNotFoundError:
         pass
+
+
+def remove_staging(directory: Path) -> None:
+    if directory.resolve() == directory:
+        for stage in directory.glob(".staging-*"):
+            if stage.resolve() == stage and stage.is_dir():
+                remove_directory(stage)
+
+
+def remove_snapshot(directory: Path, snapshot: files.DirectorySnapshot) -> bool:
+    # A withdrawn worker may have left an interrupted staging directory after the snapshot.
+    # Only final versions frozen at confirmation can be removed from the product directory.
+    remove_staging(directory)
+    return files.remove_directory(directory, snapshot)
 
 
 def _digest(path: Path) -> ContentHash:
@@ -41,12 +68,11 @@ def recover_product(final: Path) -> tuple[ContentHash, datetime] | None:
             return None
     except (OSError, ValueError, KeyError, TypeError):
         return None
-    for stage in final.parent.glob(".staging-*"):
-        remove_directory(stage)
+    remove_staging(final.parent)
     return content, generated_at
 
 
-def publish_product(staged: Path, final: Path) -> tuple[ContentHash, datetime]:
+def prepare_product(staged: Path, final: Path) -> PreparedProduct:
     content = _digest(staged)
     generated_at = datetime.now(timezone.utc)
     receipt = staged.parent / "receipt.json"
@@ -55,6 +81,4 @@ def publish_product(staged: Path, final: Path) -> tuple[ContentHash, datetime]:
         stream.flush()
         os.fsync(stream.fileno())
     # Publish the verified payload last. A receipt with no matching payload is not recoverable.
-    os.replace(receipt, final.parent / receipt.name)
-    os.replace(staged, final)
-    return content, generated_at
+    return PreparedProduct(content, generated_at, ((receipt, final.parent / receipt.name), (staged, final)))

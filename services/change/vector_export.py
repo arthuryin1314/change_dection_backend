@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -43,14 +44,14 @@ class ClassificationChangeVectorSource:
     generation_block: VectorGenerationBlock | None
     needs_legacy_verification: bool = False
 
-    def generate(self, stage: Path, file_format: VectorFormat) -> Path:
+    def generate(self, stage: Path, file_format: VectorFormat, *, checkpoint: Callable[[], None] | None = None) -> Path:
         if self.generation_block is not None:
             raise UnavailableSourceRaster(self.generation_block.message)
         try:
             grid = saved_raster_grid(self)
             path = readable_artifact_path(self.result_id, self.metadata, "transition_geotiff", grid,
                                           verify_all=True, allow_legacy_diagonal=True)
-            return export_classification_change_vector(path, stage, file_format, grid)
+            return export_classification_change_vector(path, stage, file_format, grid, checkpoint=checkpoint)
         except ChangeResultError as exc:
             if (exc.data or {}).get("artifact_status") == "UNREADABLE":
                 raise UnavailableSourceRaster("地物分类对比结果栅格暂不可读，请检查原结果后重试。") from exc
@@ -125,12 +126,13 @@ async def verify_legacy_vector_source(db: AsyncSession, user_id: int, result_id:
 
 
 def export_classification_change_vector(
-    raster_path: Path, directory: Path, file_format: VectorFormat, grid: RasterGrid | None = None,
+    raster_path: Path, directory: Path, file_format: VectorFormat, grid: RasterGrid | None = None, *,
+    checkpoint: Callable[[], None] | None = None,
 ) -> Path:
     with open_transition_raster(raster_path, grid) as transition:
         crs = CRS.from_wkt(transition.crs.to_wkt())
         polygons = raster_polygons(
-            rasterio.band(transition, 1), transition.read_masks(1), transition.transform, crs,
+            rasterio.band(transition, 1), transition.read_masks(1), transition.transform, crs, checkpoint=checkpoint,
         )
 
         def features():

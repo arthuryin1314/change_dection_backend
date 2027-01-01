@@ -9,6 +9,7 @@ from models.change_results import ChangeResult
 from models.change_zip_exports import ChangeZipExport
 from models.users import User
 from schemas.exports.change_zip import ChangeZipItem
+from schemas.exports.contracts import EXPORT_SOURCE_DELETED
 from services.change.artifact_access import artifact_source_key, needs_legacy_artifact_verification
 from services.change.downloads import matches_zip_source, zip_source
 from services.change.errors import ChangeResultError
@@ -27,7 +28,7 @@ PREPARING = "ZIP 正在准备，请稍后下载。"
 async def get_result(db: AsyncSession, user_id: int, result_id: int) -> ChangeResult:
     row = await results.get_history_by_id(db, result_id, user_id)
     if row is None:
-        raise ExportError(404, records.SOURCE_DELETED)
+        raise ExportError(404, records.SOURCE_DELETED, error_code=EXPORT_SOURCE_DELETED)
     return row
 
 

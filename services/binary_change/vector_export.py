@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -20,14 +21,14 @@ class BinaryChangeVectorSource:
     metadata: BinaryArtifactMetadata | None
     generation_block = None
 
-    def generate(self, stage: Path, file_format: VectorFormat) -> Path:
+    def generate(self, stage: Path, file_format: VectorFormat, *, checkpoint: Callable[[], None] | None = None) -> Path:
         raster = binary_artifact_path(binary_storage_root(), self.result_id)
         inspection = inspect_binary_artifact(raster, self.metadata)
         if inspection.status == "missing":
             raise MissingSourceRaster
         if inspection.path is None:
             raise UnavailableSourceRaster("二值变化检测结果栅格暂不可读，请检查原结果后重试。")
-        return export_binary_change_vector(inspection.path, stage, file_format)
+        return export_binary_change_vector(inspection.path, stage, file_format, checkpoint=checkpoint)
 
 
 async def get_vector_source(db: AsyncSession, user_id: int, result_id: str) -> BinaryChangeVectorSource | None:
@@ -47,7 +48,7 @@ async def get_vector_source(db: AsyncSession, user_id: int, result_id: str) -> B
 
 
 def export_binary_change_vector(
-    raster_path: Path, directory: Path, file_format: VectorFormat,
+    raster_path: Path, directory: Path, file_format: VectorFormat, *, checkpoint: Callable[[], None] | None = None,
 ) -> Path:
     with rasterio.open(raster_path) as raster:
         if raster.crs is None:
@@ -55,7 +56,7 @@ def export_binary_change_vector(
         crs = CRS.from_wkt(raster.crs.to_wkt())
         changed = raster.read(1) == 1
         changed &= raster.read_masks(1) != 0
-        polygons = raster_polygons(rasterio.band(raster, 1), changed, raster.transform, crs)
+        polygons = raster_polygons(rasterio.band(raster, 1), changed, raster.transform, crs, checkpoint=checkpoint)
         return write_vector_file(
             directory, "binary-change", file_format, crs,
             {"change_typ": "str:32", "area_m2": "float"},

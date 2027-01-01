@@ -36,7 +36,8 @@ def export_evidence(pair, artifacts, destination, *, zip_archive, vector, file_e
             with TemporaryDirectory(dir=destination) as work, patch.dict(os.environ, {
                 'CHANGE_RESULT_ARTIFACT_DIR': str(artifacts), 'CHANGE_ZIP_EXPORT_DIR': work,
             }):
-                change_zip_artifacts.build(1, ChangeZipSource(1, metadata, grid), lambda _: None)
+                with change_zip_artifacts.prepare(1, ChangeZipSource(1, metadata, grid), lambda _: None) as prepared:
+                    prepared.publish()
                 elapsed = perf_counter() - started
                 path = change_zip_artifacts.product(1).replace(destination / 'change-result-1.zip')
             with ZipFile(path) as result:

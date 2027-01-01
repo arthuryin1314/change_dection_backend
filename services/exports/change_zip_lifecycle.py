@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from contextlib import ExitStack
 from datetime import datetime, timezone
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -7,14 +8,15 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from crud.accounts.users import get_user_by_id
 from crud.change import results
 from crud.exports import change_zip as records
+from models.change_zip_exports import ChangeZipExport
 from services.change.artifact_access import artifact_source_key, needs_legacy_artifact_verification, verify_legacy_artifact_metadata
 from services.change.downloads import ChangeZipSource, matches_zip_source, zip_source
 from services.change.errors import ChangeResultError
 from services.exports import change_zip_artifacts, change_zip_requests, storage
+from services.exports.history_cleanup import settle_withdrawal
 from services.exports.worker import ExportWorker
 from services.personal_tasks.change_zip import record_zip_outcome
 from services.resource.heavy_tasks import heavy_tasks
-from utils.content_hash import ContentHash
 
 
 logger = logging.getLogger(f"uvicorn.error.{__name__}")
@@ -59,20 +61,22 @@ class ChangeZipLifecycle(ExportWorker):
                     if not active:
                         raise ZipWithdrawn
 
-                try:
-                    saved = await slot.run_sync(change_zip_artifacts.build, export_id, source, progress)
-                except ZipWithdrawn:
-                    pass
-                except ChangeResultError as exc:
-                    await self._finish(export_id, user_id, reason=str(exc))
-                except Exception:
-                    logger.exception("分类对比 ZIP 打包失败 export_id=%s", export_id)
-                    await self._finish(export_id, user_id, reason="ZIP 打包失败，请重新打包。")
-                else:
-                    await self._finish(export_id, user_id, saved=saved)
+                with ExitStack() as staging:
+                    try:
+                        prepared = await slot.run_sync(staging.enter_context, change_zip_artifacts.prepare(export_id, source, progress))
+                    except ZipWithdrawn:
+                        pass
+                    except ChangeResultError as exc:
+                        await self._finish(export_id, user_id, reason=str(exc))
+                    except Exception:
+                        logger.exception("分类对比 ZIP 打包失败 export_id=%s", export_id)
+                        await self._finish(export_id, user_id, reason="ZIP 打包失败，请重新打包。")
+                    else:
+                        await self._finish(export_id, user_id, prepared=prepared)
             return True
         finally:
             self.generating = None
+            await settle_withdrawal(self.sessions, ChangeZipExport, export_id, user_id)
 
     async def _verify_pending_legacy(self, export_id: int, user_id: int, result_id: int) -> None:
         # E2 verification acquires its own raster slot. Complete it before taking a ZIP CPU permit.
@@ -115,7 +119,7 @@ class ChangeZipLifecycle(ExportWorker):
             return await records.update_progress(db, export_id, progress, datetime.now(timezone.utc))
 
     async def _finish(
-        self, export_id: int, user_id: int, *, saved: tuple[ContentHash, datetime] | None = None, reason: str | None = None,
+        self, export_id: int, user_id: int, *, prepared: storage.PreparedProduct | None = None, reason: str | None = None,
     ) -> None:
         async with self.sessions.begin() as db:
             user = await get_user_by_id(db, user_id, lock=True)
@@ -127,12 +131,18 @@ class ChangeZipLifecycle(ExportWorker):
             if result is None or not matches_zip_source(result, row.source_key):
                 row.status = "unavailable"
                 reason = records.SOURCE_DELETED if result is None else change_zip_requests.SOURCE_CHANGED
-            elif saved is None:
+            elif prepared is None:
                 row.status = "failed"
             else:
-                content, generated_at = saved
-                row.status, row.progress, row.expires_at = "ready", 100, generated_at + storage.RETENTION
-                row.size_bytes, row.content_mtime_ns, row.content_sha256 = content.size, content.mtime_ns, content.sha256
+                try:
+                    prepared.publish()
+                except OSError:
+                    logger.exception("分类对比 ZIP 打包失败 export_id=%s", export_id)
+                    row.status, reason = "failed", "ZIP 打包失败，请重新打包。"
+                else:
+                    content, generated_at = prepared.content, prepared.generated_at
+                    row.status, row.progress, row.expires_at = "ready", 100, generated_at + storage.RETENTION
+                    row.size_bytes, row.content_mtime_ns, row.content_sha256 = content.size, content.mtime_ns, content.sha256
             row.reason, row.updated_at = reason, now
             await record_zip_outcome(db, row, now)
 
@@ -143,16 +153,26 @@ class ChangeZipLifecycle(ExportWorker):
             await records.expire_ready(db, datetime.now(timezone.utc))
             pending = await records.needing_cleanup(db)
         cleaned = []
-        for export_id in pending:
+        for row in pending:
+            export_id = row.id
             if self.generating == export_id or delivery.downloading(export_id):
                 continue
             try:
-                await asyncio.to_thread(storage.remove_directory, change_zip_artifacts.product(export_id).parent)
+                directory = change_zip_artifacts.product(export_id).parent
+                if row.cleanup_snapshot is None:
+                    await asyncio.to_thread(storage.remove_directory, directory)
+                else:
+                    await settle_withdrawal(self.sessions, ChangeZipExport, export_id, row.user_id)
+                    if not await asyncio.to_thread(storage.remove_snapshot, directory, row.cleanup_snapshot["product"]):
+                        logger.info("分类对比 ZIP 待清理 export_id=%s", export_id)
+                        continue
             except OSError:
                 logger.exception("清理分类对比 ZIP 失败 export_id=%s", export_id)
             else:
-                cleaned.append(export_id)
+                cleaned.append((export_id, row.status, row.reason))
         async with self.sessions.begin() as db:
             if cleaned:
                 await records.record_cleaned(db, cleaned, datetime.now(timezone.utc))
             await records.remove_orphans(db)
+        for export_id, _, _ in cleaned:
+            logger.info("分类对比 ZIP 已清理 export_id=%s", export_id)

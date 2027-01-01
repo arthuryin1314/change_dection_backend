@@ -1,7 +1,9 @@
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from pathlib import Path
 from threading import Event
+from time import monotonic, sleep
 from uuid import uuid4
 
 import pytest
@@ -9,10 +11,17 @@ from fastapi.responses import FileResponse
 
 from models.change_results import ChangeResult
 from services.change.mapping_execution import MAPPING_OPERATION
+from services.exports import artifacts, storage
+from services.exports.change_zip_artifacts import product as zip_product
+from services.exports.change_zip_lifecycle import ChangeZipLifecycle
 from services.notifications.operations import register_operation
+from services.identification.vector_export import IdentificationVectorSource
 from services.personal_tasks.attempts import accept_task, record_comparison_outcome
+from services.resource import files
 from services.resource.recovery import recover_cleanup_operations
 from tests.change.test_change_artifact_download import download_case
+from tests.identification.test_identification_results_postgres_integration import _seed_legacy_result
+from tests.support.vector_exports import VECTOR_URL, vector_request
 
 
 pytestmark = pytest.mark.postgres
@@ -92,3 +101,129 @@ def test_delete_waits_for_open_result_artifact_stream(download_case, monkeypatch
         assert request.result(timeout=10).content == contents
     env.client.portal.call(recover_cleanup_operations, env.sessions)
     assert not product.exists()
+
+
+def test_delete_during_zip_preparation_stops_without_late_publication(download_case, monkeypatch):
+    env, result_id, _ = download_case
+    history = "/api/change-results/history"
+    export_id = env.client.post("/api/exports/change-zip", json={"result_id": str(result_id)}).json()["data"]["id"]
+    worker = env.client.app.state.change_zip
+    prepared, resume = Event(), Event()
+    prepare = storage.prepare_product
+
+    def pause_after_compression(*args):
+        result = prepare(*args)
+        prepared.set()
+        assert resume.wait(10)
+        return result
+
+    monkeypatch.setattr(storage, "prepare_product", pause_after_compression)
+    with ThreadPoolExecutor(1) as threads:
+        work = threads.submit(env.client.portal.call, worker.process_next)
+        try:
+            assert prepared.wait(10)
+            preview = env.client.post(f"{history}/delete-preview", json={"result_ids": [result_id]})
+            response = env.client.post(f"{history}/delete-confirm", json={
+                "confirmation_token": preview.json()["data"]["confirmation_token"],
+            })
+            assert response.status_code == 200, response.text
+            assert env.client.get("/api/notifications").json()["data"]["items"] == []
+        finally:
+            resume.set()
+        assert work.result(timeout=10)
+    assert not zip_product(export_id).exists()
+    env.client.portal.call(worker.cleanup_once)
+    assert not zip_product(export_id).parent.exists()
+    [message] = env.client.get("/api/notifications").json()["data"]["items"]
+    assert message["outcome"] == "stopped"
+    assert env.client.post(f"/api/notifications/{message['id']}/open").json()["data"]["target"]["status"] == "deleted"
+
+
+def test_restarted_export_cleanup_does_not_unlink_a_same_named_replacement(download_case, monkeypatch):
+    env, result_id, _ = download_case
+    history = "/api/change-results/history"
+    export_id = env.client.post("/api/exports/change-zip", json={"result_id": str(result_id)}).json()["data"]["id"]
+    worker = env.client.app.state.change_zip
+    assert env.client.portal.call(worker.process_next)
+    product = zip_product(export_id)
+    grant = env.client.post(f"/api/exports/change-zip/{export_id}/download").json()["data"]["url"]
+    preview = env.client.post(f"{history}/delete-preview", json={"result_ids": [result_id]})
+    response = env.client.post(f"{history}/delete-confirm", json={
+        "confirmation_token": preview.json()["data"]["confirmation_token"],
+    })
+    assert response.status_code == 200, response.text
+    denied = env.client.get(grant)
+    assert denied.status_code == 404
+    assert denied.json()["data"]["error_code"] == "EXPORT_SOURCE_DELETED"
+    original_remove = files.remove_file
+
+    def occupied(path, identity):
+        return False if path == product else original_remove(path, identity)
+
+    with monkeypatch.context() as busy:
+        busy.setattr(files, "remove_file", occupied)
+        env.client.portal.call(worker.cleanup_once)
+    assert product.is_file()
+    product.unlink()
+    product.write_bytes(b"a different file at the same path")
+    restarted = ChangeZipLifecycle(env.sessions)
+    env.client.portal.call(restarted.recover)
+    assert product.read_bytes() == b"a different file at the same path"
+    assert list(product.parent.iterdir()) == [product]
+
+
+class _VectorWaitingForStop(IdentificationVectorSource):
+    def generate(self, stage, file_format, *, checkpoint=None):
+        assert self.classes is not None
+        marker = self.classes.with_name("vector-started")
+        marker.touch()
+        deadline = monotonic() + 8
+        while monotonic() < deadline:
+            if checkpoint is not None:
+                checkpoint()
+            sleep(0.02)
+        raise AssertionError("取消后矢量计算仍未退出")
+
+
+def test_delete_signals_a_running_vector_process(inference_env, monkeypatch):
+    env = inference_env
+    result_id = _seed_legacy_result(env, status="SUCCEEDED")
+    history = "/api/identification-results/history"
+    load_source = artifacts._SOURCE_LOADERS["identification"]
+
+    async def load_vector_with_interruption(db, user_id, requested_id):
+        source = await load_source(db, user_id, requested_id)
+        if source is None or requested_id != result_id:
+            return source
+        return _VectorWaitingForStop(source.fingerprint, source.name, source.classes, source.valid_mask)
+
+    monkeypatch.setitem(artifacts._SOURCE_LOADERS, "identification", load_vector_with_interruption)
+    export = env.client.post(VECTOR_URL, json=vector_request("identification", result_id))
+    assert export.status_code == 202, export.text
+    other_result = _seed_legacy_result(env, status="SUCCEEDED")
+    other = env.client.post(VECTOR_URL, json=vector_request("identification", other_result))
+    assert other.status_code == 202, other.text
+    other_export_id = other.json()["data"]["id"]
+    with env.connection.cursor() as cursor:
+        cursor.execute("SELECT classes_path FROM classification_results WHERE id=%s", (result_id,))
+        marker = Path(cursor.fetchone()[0]).with_name("vector-started")
+    worker = env.client.app.state.vector_exports
+    with ThreadPoolExecutor(1) as threads:
+        work = threads.submit(env.client.portal.call, worker.process_next)
+        deadline = monotonic() + 10
+        while not marker.is_file() and monotonic() < deadline:
+            sleep(0.02)
+        assert marker.is_file()
+        preview = env.client.post(f"{history}/delete-preview", json={"result_ids": [result_id]})
+        response = env.client.post(f"{history}/delete-confirm", json={
+            "confirmation_token": preview.json()["data"]["confirmation_token"],
+        })
+        assert response.status_code == 200, response.text
+        assert work.result(timeout=4)
+    [message] = env.client.get("/api/notifications").json()["data"]["items"]
+    assert message["outcome"] == "stopped"
+    assert env.client.post(f"/api/notifications/{message['id']}/open").json()["data"]["target"]["status"] == "deleted"
+    env.client.portal.call(worker.cleanup_once)
+    assert not artifacts.directory(export.json()["data"]["id"]).exists()
+    assert env.client.portal.call(worker.process_next)
+    assert env.client.get(f"/api/exports/{other_export_id}").json()["data"]["status"] == "ready"

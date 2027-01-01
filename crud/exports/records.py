@@ -1,12 +1,12 @@
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from datetime import datetime, timezone
 
-from sqlalchemy import delete, exists, select, update
+from sqlalchemy import and_, delete, exists, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.exports import VectorExport
 from models.users import User
-from schemas.exports.contracts import ExportSource, VectorExportRequest
+from schemas.exports.contracts import ExportSource, ExportStatus, VectorExportRequest
 
 
 ACTIVE_STATUSES = ("queued", "running")
@@ -18,6 +18,10 @@ SOURCE_DELETED = "原结果已删除，矢量文件不可下载。"
 async def get_owned(db: AsyncSession, user_id: int, export_id: int, *, lock: bool = False) -> VectorExport | None:
     query = select(VectorExport).where(VectorExport.id == export_id, VectorExport.user_id == user_id)
     return await db.scalar(query.with_for_update() if lock else query)
+
+
+async def get_for_task(db: AsyncSession, user_id: int, task_id: int) -> VectorExport | None:
+    return await db.scalar(select(VectorExport).where(VectorExport.user_id == user_id, VectorExport.task_id == task_id))
 
 
 async def latest(
@@ -36,23 +40,42 @@ async def has_active_exports(db: AsyncSession, user_id: int) -> bool:
     ).limit(1))) is not None
 
 
-async def invalidate_results(
-    db: AsyncSession, user_id: int, source: ExportSource, result_ids: Collection[str | int],
-) -> list[VectorExport]:
-    if not result_ids:
-        return []
-    rows = await db.scalars(select(VectorExport).where(
+def _results_filter(user_id: int, source: ExportSource, result_ids: Collection[str | int]):
+    return (
         VectorExport.user_id == user_id, VectorExport.source == source,
         VectorExport.result_id.in_([str(result_id) for result_id in result_ids]),
         VectorExport.reason.is_distinct_from(SOURCE_DELETED),
+    )
+
+
+async def deletion_scope(
+    db: AsyncSession, user_id: int, source: ExportSource, result_ids: Collection[str | int], *, lock: bool,
+) -> list[VectorExport]:
+    if not result_ids:
+        return []
+    query = select(VectorExport).where(
+        *_results_filter(user_id, source, result_ids),
+        VectorExport.status.in_(ACTIVE_STATUSES)
+        | (VectorExport.cleaned_at.is_(None)
+           & ((VectorExport.status == "ready") | VectorExport.content_sha256.is_not(None))),
+    ).order_by(VectorExport.id)
+    return list((await db.scalars(query.with_for_update() if lock else query)).all())
+
+
+async def invalidate_results(
+    db: AsyncSession, user_id: int, source: ExportSource, result_ids: Collection[str | int],
+) -> list[tuple[VectorExport, ExportStatus]]:
+    if not result_ids:
+        return []
+    rows = await db.scalars(select(VectorExport).where(
+        *_results_filter(user_id, source, result_ids),
     ).with_for_update())
     now = datetime.now(timezone.utc)
-    interrupted = []
+    retired = []
     for row in rows:
-        if row.status in ACTIVE_STATUSES:
-            interrupted.append(row)
+        retired.append((row, row.status))
         row.status, row.reason, row.updated_at = "unavailable", SOURCE_DELETED, now
-    return interrupted
+    return retired
 
 
 async def invalidate_user(db: AsyncSession, user_id: int) -> None:
@@ -77,14 +100,18 @@ async def expire_ready(db: AsyncSession, now: datetime) -> None:
                      .values(status="expired", reason=EXPIRED_REASON, updated_at=now))
 
 
-async def needing_cleanup(db: AsyncSession) -> list[int]:
-    return list(await db.scalars(select(VectorExport.id).where(
+async def needing_cleanup(db: AsyncSession) -> list[VectorExport]:
+    return list(await db.scalars(select(VectorExport).where(
         VectorExport.cleaned_at.is_(None), VectorExport.status.in_(_CLEANUP_STATUSES),
     ).order_by(VectorExport.id)))
 
 
-async def record_cleaned(db: AsyncSession, export_ids: list[int], now: datetime) -> None:
-    await db.execute(update(VectorExport).where(VectorExport.id.in_(export_ids)).values(cleaned_at=now))
+async def record_cleaned(db: AsyncSession, products: Sequence[tuple[int, str, str | None]], now: datetime) -> None:
+    await db.execute(update(VectorExport).where(or_(*(
+        and_(VectorExport.id == export_id, VectorExport.status == status,
+             VectorExport.reason.is_not_distinct_from(reason))
+        for export_id, status, reason in products
+    ))).values(cleaned_at=now, cleanup_snapshot=None))
 
 
 async def remove_orphan_records(db: AsyncSession) -> None:

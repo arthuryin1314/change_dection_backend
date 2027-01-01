@@ -1,7 +1,7 @@
 import hashlib
 import os
 from collections.abc import Callable
-from datetime import datetime
+from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import monotonic
@@ -9,7 +9,6 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from services.change.downloads import ChangeZipSource
 from services.exports import storage
-from utils.content_hash import ContentHash
 
 
 MISSING_PRODUCT = "已打包的 ZIP 文件不可用，请重新打包。"
@@ -21,19 +20,21 @@ def product(export_id: int) -> Path:
     return Path(os.environ.get("CHANGE_ZIP_EXPORT_DIR", "uploads/change_zip_exports")).resolve() / str(export_id) / "result.zip"
 
 
-def build(export_id: int, source: ChangeZipSource, progress: Callable[[int], None]) -> tuple[ContentHash, datetime]:
+@contextmanager
+def prepare(export_id: int, source: ChangeZipSource, progress: Callable[[int], None]):
     final = product(export_id)
     existing = storage.recover_product(final)
     if existing is not None:
-        return existing
-    storage.remove_directory(final.parent)
+        yield storage.PreparedProduct(*existing)
+        return
+    storage.remove_staging(final.parent)
     paths = source.files(verify=True)
     expected_hashes = source.saved_hashes()
     sizes = {name: path.stat().st_size for name, path in paths.items()}
     total = sum(sizes.values())
     processed = 0
     last_update = monotonic()
-    final.parent.mkdir(parents=True)
+    final.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix=".staging-", dir=final.parent) as stage:
         staged = Path(stage) / final.name
         with staged.open("wb") as target:
@@ -59,4 +60,4 @@ def build(export_id: int, source: ChangeZipSource, progress: Callable[[int], Non
         with ZipFile(staged) as archive:
             if archive.namelist() != list(paths) or archive.testzip() is not None:
                 raise ValueError("生成的 ZIP 文件不完整")
-        return storage.publish_product(staged, final)
+        yield storage.prepare_product(staged, final)

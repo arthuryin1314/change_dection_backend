@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import BigInteger, CheckConstraint, DateTime, Index, String, Text, text
+from sqlalchemy import BigInteger, CheckConstraint, DateTime, Index, JSON, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from models.Base import Base
@@ -39,3 +39,4 @@ class ChangeZipExport(Base):
     content_mtime_ns: Mapped[int | None] = mapped_column(BigInteger)
     reason: Mapped[str | None] = mapped_column(Text)
     cleaned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cleanup_snapshot: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))

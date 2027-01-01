@@ -8,6 +8,7 @@ ExportSource = Literal["identification", "classification_change", "binary_change
 ExportFormat = Literal["gpkg", "shp"]
 ExportStatus = Literal["queued", "running", "ready", "failed", "expired", "unavailable"]
 MAX_COMPARISON_RESULT_ID = 2**63 - 1
+EXPORT_SOURCE_DELETED = "EXPORT_SOURCE_DELETED"
 
 
 def normalize_comparison_id(value: str) -> str:
