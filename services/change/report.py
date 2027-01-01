@@ -6,7 +6,7 @@ from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
-from typing import TypeVar
+from typing import TypeVar, cast
 from uuid import UUID
 
 import rasterio
@@ -19,6 +19,7 @@ from crud.image import records as image_crud
 from models.classification_results import ClassificationResult
 from schemas.change.contracts import REPORT_UNITS
 from schemas.change.status import SUCCEEDED
+from schemas.exports.pdf import ReportUnit
 from services.change.artifact_access import (
     check_mapping_access, needs_legacy_artifact_verification, readable_artifact_path, verify_legacy_artifact_metadata,
 )
@@ -28,6 +29,7 @@ from services.change.artifacts import (
 )
 from services.change.errors import ChangeResultError
 from services.change.mapping import mapping_status
+from services.exports import legacy_pdf
 from services.exports.pdf_sources import ReportCapture, ReportContext
 from services.exports.sources import fingerprint
 from services.image.report_sources import (
@@ -111,6 +113,15 @@ async def _owned_history(db, user_id, result_id):
     row = await change_crud.get_history_by_id(db, int(result_id), user_id)
     if row is None:
         raise ReportError(404, "历史记录不存在或无权访问", error_code="NOT_FOUND")
+    return row
+
+
+async def _report_history(db, user_id, result_id, unit):
+    row = await _owned_history(db, user_id, result_id)
+    if row.matrix_m2 is None or row.calculated_at is None:
+        raise ReportError(409, "历史结果数据不完整，无法生成报告。请联系开发人员", error_code="RESULT_INCOMPLETE", status="INCOMPLETE")
+    if unit not in REPORT_UNITS:
+        raise ReportError(422, "请选择平方米、公顷或平方千米作为面积单位", error_code="INVALID_FIELD", field="unit")
     return row
 
 
@@ -205,11 +216,7 @@ def _raise_missing(missing):
 
 
 async def _capture(db, user_id, result_id, unit, snapshot, *, verify_legacy):
-    row = await _owned_history(db, user_id, result_id)
-    if row.matrix_m2 is None or row.calculated_at is None:
-        raise ReportError(409, "历史结果数据不完整，无法生成报告。请联系开发人员", error_code="RESULT_INCOMPLETE", status="INCOMPLETE")
-    if unit not in REPORT_UNITS:
-        raise ReportError(422, "请选择平方米、公顷或平方千米作为面积单位", error_code="INVALID_FIELD", field="unit")
+    row = await _report_history(db, user_id, result_id, unit)
     mapping = _mapping_access(row)
     if verify_legacy and mapping != "LEGACY_NO_MAP" and needs_legacy_artifact_verification(row):
         try:
@@ -500,9 +507,14 @@ def render_captured_report(
 
 
 async def build_change_report(db, result_id, user_id, unit, *, task_id: UUID | None = None):
-    captured = await capture_report(db, user_id, str(result_id), unit)
-    # The compatibility endpoint still exposes the same source checks without holding a read connection.
-    await db.close()
-    async with heavy_tasks.slot("cpu", user_id, task_id) as slot:
-        await slot.run_sync(verify_captured_report, captured.snapshot)
-        return await slot.run_sync(render_captured_report, captured.snapshot, lambda *_: None)
+    async with legacy_pdf.track(
+        db, user_id, "classification_change", str(result_id), cast(ReportUnit, unit),
+        lambda: _report_history(db, user_id, result_id, unit),
+    ) as generation:
+        captured = await capture_report(db, user_id, str(result_id), unit)
+        await db.close()
+        async with heavy_tasks.slot("cpu", user_id, task_id) as slot:
+            generation.checkpoint()
+            generation.status = "running"
+            await slot.run_sync(verify_captured_report, captured.snapshot)
+            return await slot.run_sync(render_captured_report, captured.snapshot, generation.checkpoint)

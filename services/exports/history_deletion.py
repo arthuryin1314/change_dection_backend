@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from crud.exports import change_zip, pdf_reports, records as vector_records
 from schemas.exports.contracts import ExportSource
 from schemas.history.contracts import HistoryDeletionImpact
+from services.exports.legacy_pdf import affected_generations
 
 
 async def deletion_impacts(
@@ -47,4 +48,9 @@ async def deletion_impacts(
             id=package.id, task_id=package.task_id, status=package.status, created_at=package.created_at.isoformat(),
         ))
         identities.append((package.source_key, package.content_sha256, package.content_mtime_ns))
+    for generation in affected_generations(user_id, comparison_ids, binary_ids):
+        result_id = (f"binary:{generation.result_id}" if generation.source == "binary_change"
+                     else int(generation.result_id))
+        impacts.append(dict(result_id=result_id, kind="pdf_report", action="stop", id=generation.id,
+                            unit=generation.unit, status=generation.status))
     return impacts, identities

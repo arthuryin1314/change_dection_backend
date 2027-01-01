@@ -1,9 +1,12 @@
 from fastapi.testclient import TestClient
 import pytest
 
+from tests.change.test_change_registry_workflow import _complete_comparison, comparison_env as comparison_fixture
+
 
 PDF_URL = "/api/exports/pdf"
 REQUEST = {"source": "binary_change", "result_id": "6ca0dce3d0c34566b82cce76d5b3ec7c", "unit": "ha"}
+comparison_env = comparison_fixture
 
 
 def test_pdf_export_endpoints_require_owner_authentication():
@@ -73,6 +76,63 @@ def _report_messages(client):
     response = client.get("/api/notifications")
     assert response.status_code == 200, response.text
     return [item for item in response.json()["data"]["items"] if item["operation_type"] == "pdf_report"]
+
+
+@pytest.mark.postgres
+@pytest.mark.parametrize("source", ["classification_change", "binary_change"])
+def test_legacy_report_render_is_visible_and_cannot_deliver_after_history_deletion(comparison_env, monkeypatch, source):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    from services.binary_change import report as binary_report
+    from services.change import report as comparison_report
+
+    env = comparison_env
+    client = env.client
+    history = "/api/change-results/history"
+    if source == "classification_change":
+        _, result_id = _complete_comparison(env)
+        report_url = f"{history}/{result_id}/report.pdf"
+        report = comparison_report
+    else:
+        binary_id = _seed_binary_history(env)
+        result_id = f"binary:{binary_id}"
+        report_url = f"/api/binary-change-tasks/{binary_id}/result/report.pdf"
+        report = binary_report
+
+    selected = {"result_ids": [result_id]}
+    plan = client.post(f"{history}/delete-preview", json=selected).json()["data"]
+    assert plan["pdf_reports_to_stop"] == 0
+    entered, release = Event(), Event()
+
+    def held_render(snapshot, progress):
+        entered.set()
+        assert release.wait(15)
+        if source == "binary_change":
+            progress(80, "RENDERING_PDF")
+        return b"%PDF-1.4"
+
+    monkeypatch.setattr(report, "render_captured_report", held_render)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        active = pool.submit(client.get, report_url, params={"unit": "km2"})
+        try:
+            assert entered.wait(10), active.result(timeout=1).text
+            stale = client.post(f"{history}/delete-confirm", json={"confirmation_token": plan["confirmation_token"]})
+            assert stale.status_code == 409, stale.text
+            fresh = stale.json()["data"]["preview"]
+            assert fresh["pdf_reports_to_stop"] == 1
+            (impact,) = [item for item in fresh["impacts"] if item["kind"] == "pdf_report"]
+            assert (impact["result_id"], impact["action"], impact["unit"]) == (result_id, "stop", "km2")
+            confirmed = client.post(f"{history}/delete-confirm", json={"confirmation_token": fresh["confirmation_token"]})
+            assert confirmed.status_code == 200, confirmed.text
+        finally:
+            release.set()
+        rejected = active.result(timeout=10)
+
+    assert rejected.status_code == 404, rejected.text
+    assert rejected.json()["data"]["error_code"] == "EXPORT_SOURCE_DELETED"
+    assert client.get(report_url).status_code == 404
+    assert _report_messages(client) == []
 
 
 @pytest.mark.postgres

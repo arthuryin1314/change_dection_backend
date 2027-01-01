@@ -9,6 +9,7 @@ from crud.accounts.users import get_user_by_id
 from crud.binary_change import tasks as task_crud
 from models.binary_change_results import BinaryAreaSummary, BinaryArtifactMetadata, BinaryChangeResult
 from models.inference_jobs import InferenceJob
+from schemas.exports.pdf import ReportUnit
 from services.binary_change.artifacts import (
     BinaryRasterInspection, BinaryRasterStatus, binary_artifact_path, binary_storage_root, inspect_binary_artifact,
     render_binary_preview,
@@ -16,6 +17,7 @@ from services.binary_change.artifacts import (
 from services.binary_change.errors import BinaryTaskError
 from services.binary_change import report
 from services.binary_change.tasks import get_task, serialize_history_task
+from services.exports import legacy_pdf
 from services.resource import downloads
 from services.resource.heavy_tasks import heavy_tasks
 
@@ -114,11 +116,15 @@ async def get_raster_path(db: AsyncSession, user_id: int, task_id: str) -> Path:
 
 
 async def get_report(
-    db: AsyncSession, user_id: int, task_id: str, unit: str, *, heavy_task_id: UUID | None = None,
+    db: AsyncSession, user_id: int, task_id: str, unit: ReportUnit, *, heavy_task_id: UUID | None = None,
 ) -> bytes:
-    await db.close()
-    async with heavy_tasks.slot("cpu", user_id, heavy_task_id) as slot:
-        captured = await report.capture_report(db, user_id, task_id, unit)
-        await db.close()
-        await slot.run_sync(report.verify_captured_report, captured.snapshot)
-        return await slot.run_sync(report.render_captured_report, captured.snapshot, lambda *_: None)
+    async with legacy_pdf.track(
+        db, user_id, "binary_change", task_id, unit, lambda: get_completed_task(db, user_id, task_id),
+    ) as generation:
+        async with heavy_tasks.slot("cpu", user_id, heavy_task_id) as slot:
+            generation.checkpoint()
+            generation.status = "running"
+            captured = await report.capture_report(db, user_id, task_id, unit)
+            await db.close()
+            await slot.run_sync(report.verify_captured_report, captured.snapshot)
+            return await slot.run_sync(report.render_captured_report, captured.snapshot, generation.checkpoint)

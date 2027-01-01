@@ -781,6 +781,10 @@ def test_report_validates_the_unit_after_the_history_record(availability, status
         crud_results,
         "get_history_by_id",
         new=AsyncMock(return_value=row),
+    ), patch.object(
+        report.legacy_pdf,
+        "get_user_by_id",
+        new=AsyncMock(return_value=SimpleNamespace(id=7)),
     ):
         response = client.get('/api/change-results/history/41/report.pdf?unit=acre')
 

@@ -6,7 +6,6 @@ from dataclasses import dataclass
 from hashlib import sha256
 from typing import cast
 
-from fastapi import HTTPException
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -26,6 +25,7 @@ from schemas.history.contracts import HistoryDeletionKind
 from services.binary_change.repairs import stop_deleted_repairs
 from services.change.mapping_execution import settle_deleted_mapping, signal_mapping_stop
 from services.exports.history_cleanup import retire_exports
+from services.exports.legacy_pdf import affected_generations
 from services.history.deletion_impact import HistoryResult, collect_impacts, impact_counts
 from services.image.errors import WorkflowConflictError
 from services.resource import cleanup, recovery
@@ -33,6 +33,10 @@ from utils.security.jwt_utils import create_history_deletion_token, verify_histo
 
 
 logger = logging.getLogger(__name__)
+
+
+class HistorySessionExpired(Exception):
+    pass
 
 
 @dataclass
@@ -158,7 +162,7 @@ async def confirm_history_deletion(
     result_ids, scope = verify_history_deletion_token(token, user_id, history)
     user = await get_user_by_id(db, user_id, lock=True, refresh=True)
     if user is None or user.token_version != token_version:
-        raise HTTPException(401, "登录凭证已失效，请重新登录。")
+        raise HistorySessionExpired("登录凭证已失效，请重新登录。")
     if history == "identification":
         await lock_classification_staging(db, user_id)
     candidates, excluded = await _select_candidates(db, user_id, history, result_ids, lock=True)
@@ -232,6 +236,8 @@ async def confirm_history_deletion(
         except Exception:
             logger.exception("历史删除提交结果待恢复 operation_id=%s", operation_id)
         raise
+    for generation in affected_generations(user_id, comparison_ids, binary_result_ids):
+        generation.stop.set()
     for result_id, owner in mappings_to_stop:
         signal_mapping_stop(result_id, owner)
     try:

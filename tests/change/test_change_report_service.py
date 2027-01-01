@@ -33,6 +33,7 @@ from services.change.artifacts import VERIFICATION_VERSION, write_change_artifac
 from services.change.downloads import zip_source
 from services.change.errors import ChangeResultError
 from services.change.transition_matrix import compute_transition_matrix_m2
+from services.exports import legacy_pdf
 from utils.report.pdf import format_crs_label, format_report_datetime
 from utils.report.thumbnail_cache import ThumbnailCache, cache_scope
 from utils.gis.classification_area import summarize_classification_area_m2
@@ -93,6 +94,9 @@ def report_case(tmp_path, monkeypatch):
     ))
     monkeypatch.setattr(change_report.classification_crud, 'get_result_by_id', AsyncMock(side_effect=lambda db, key, user: records.get(key)))
     monkeypatch.setattr(change_report.image_crud, 'get_image_by_id', AsyncMock(side_effect=lambda db, key, user, **_: images.get(key)))
+    monkeypatch.setattr(legacy_pdf, 'history_exists', AsyncMock(
+        side_effect=lambda db, user, source, key: (user, source, key) == (7, 'classification_change', '150'),
+    ))
     app = FastAPI()
     app.include_router(change_results.router)
     register_exception_handlers(app)

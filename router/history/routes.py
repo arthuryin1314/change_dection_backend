@@ -13,7 +13,7 @@ from schemas.history.contracts import (
     HistoryPageSize,
     IdentificationDeletionPreview,
 )
-from services.history.deletion import confirm_history_deletion, preview_history_deletion
+from services.history.deletion import HistorySessionExpired, confirm_history_deletion, preview_history_deletion
 from services.history.unified import list_unified_history as unified_history
 from services.image.errors import WorkflowConflictError
 from utils.security.get_user_by_token import get_current_user
@@ -57,6 +57,8 @@ async def delete_identification_history(
         data = await confirm_history_deletion(
             db, current_user.id, "identification", payload.confirmation_token, token_version=current_user.token_version,
         )
+    except HistorySessionExpired as exc:
+        raise HTTPException(401, str(exc)) from exc
     except WorkflowConflictError as exc:
         detail = {"message": str(exc), "data": exc.data} if exc.data else str(exc)
         raise HTTPException(409, detail) from exc
@@ -83,6 +85,8 @@ async def delete_comparison_history(
         data = await confirm_history_deletion(
             db, current_user.id, "classification", payload.confirmation_token, token_version=current_user.token_version,
         )
+    except HistorySessionExpired as exc:
+        raise HTTPException(401, str(exc)) from exc
     except WorkflowConflictError as exc:
         detail = {"message": str(exc), "data": exc.data} if exc.data else str(exc)
         raise HTTPException(409, detail) from exc
