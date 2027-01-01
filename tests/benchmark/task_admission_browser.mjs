@@ -8,7 +8,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 
-import { estimateClock, loadPlaywright, openSession } from './browser.mjs'
+import { estimateClock, loadPlaywright } from './browser.mjs'
 import { chooseChangeInputs, fillLogin } from './business/pages.mjs'
 import { armClick } from './calibration/click.mjs'
 import { calibrationCriteria as criteria } from './calibration/criteria.mjs'
@@ -21,16 +21,17 @@ const taskLink = '.task-admission-notice a[href*="/tasks?task="]'
 const workflows = {
   identification: {
     page: '/changeDetection/identification', post: '/api/identification-results', kind: 'identification',
-    progress: '.control-panel [role=status]', button: '地物识别',
+    menu: '地物识别', progress: '.control-panel [role=status]', button: '地物识别',
   },
   classification: {
     page: '/changeDetection/change', post: '/api/change-results', kind: 'classification_change',
+    menu: '地物分类对比',
     progress: '[aria-label="变化分析进度"] [role=status], [aria-label="变化分析进度"] .period-progress-list',
     button: '开始检测',
   },
   binary: {
     page: '/changeDetection/binary-change', post: '/api/binary-change-tasks', kind: 'binary_change',
-    progress: '[aria-label="检测进度"] [role=status]', button: '开始检测',
+    menu: '二值变化检测', progress: '[aria-label="检测进度"] [role=status]', button: '开始检测',
   },
 }
 
@@ -48,7 +49,7 @@ async function clockProbe(ping) {
 
 // Runs in each real application page. Observe its XHR and DOM. The only extra request in the measured window
 // is a fresh, authenticated task-center detail lookup, dispatched as soon as the first receipt supplies an ID.
-function observeSubmission({ workflow, expected, trace, token, requireLink, taskLink }) {
+function observeSubmission({ workflow, expected, trace, token, taskLink }) {
   const epoch = () => performance.timeOrigin + performance.now()
   const state = { posts: [], states: [] }
   window.ticket104 = state
@@ -78,6 +79,9 @@ function observeSubmission({ workflow, expected, trace, token, requireLink, task
     this.addEventListener('readystatechange', () => {
       if (this.readyState === XMLHttpRequest.HEADERS_RECEIVED) post.headersEpochMs = epoch()
     })
+    for (const event of ['abort', 'error', 'timeout']) {
+      this.addEventListener(event, () => { post.networkFailure = event }, { once: true })
+    }
     this.addEventListener('loadend', () => {
       post.completedEpochMs = epoch()
       post.httpStatus = this.status
@@ -98,7 +102,7 @@ function observeSubmission({ workflow, expected, trace, token, requireLink, task
         : payload.before_image_id === expected.before && payload.after_image_id === expected.after
           && (binary ? payload.before_content_version : payload.before_image_content_version) === expected.beforeVersion
           && (binary ? payload.after_content_version : payload.after_image_content_version) === expected.afterVersion
-      post.valid = this.status === 202 && typeof post.taskId === 'number' && data.request_id === post.requestId
+      post.valid = this.status === 202 && Number.isSafeInteger(post.taskId) && post.taskId > 0 && data.request_id === post.requestId
         && sameImages && payload.model_id === expected.model && selectedVersion === expected.versionId
         && !['MERGED', 'REUSED', 'CACHED', 'REPLAYED'].includes(post.disposition)
         && ['QUEUED', 'RUNNING', 'PROCESSING'].includes(post.status)
@@ -140,6 +144,10 @@ function observeSubmission({ workflow, expected, trace, token, requireLink, task
   let pendingFrame = false
   const readProgress = () => Array.from(document.querySelectorAll(workflow.progress))
     .filter(item => item.checkVisibility()).map(item => item.innerText.trim()).filter(Boolean).join(' / ')
+  function visibleTaskId() {
+    const link = document.querySelector(taskLink)
+    return link?.checkVisibility() ? Number(new URL(link.href).searchParams.get('task')) : null
+  }
   function sample() {
     if (state.clickEpochMs === undefined) return
     const value = readProgress()
@@ -151,13 +159,12 @@ function observeSubmission({ workflow, expected, trace, token, requireLink, task
     if (!post?.valid || !value || state.display || pendingFrame) return
     if (!/正在排队|排队第|任务会继续等待|正在准备识别任务|正在准备分类|正在识别|正在检测|正在分类|正在处理|正在计算变化矩阵|正在生成结果文件|变化分析正在后台处理/.test(value)
       || /正在提交|正在确认|无法|暂时查不到|失败|未完成|正在核对原提交|等待确认|正在停止|已取消/.test(value)) return
-    const link = document.querySelector(taskLink)
-    const linkId = link?.checkVisibility() ? Number(new URL(link.href).searchParams.get('task')) : null
-    if ((requireLink || linkId !== null) && linkId !== post.taskId) return
+    const linkId = visibleTaskId()
+    if (linkId !== post.taskId) return
     pendingFrame = true
     requestAnimationFrame(() => requestAnimationFrame(() => {
       pendingFrame = false
-      if (readProgress() === value) {
+      if (readProgress() === value && visibleTaskId() === linkId) {
         state.display = { at: epoch(), text: value, taskId: post.taskId, linkId }
       } else {
         sample()
@@ -166,8 +173,10 @@ function observeSubmission({ workflow, expected, trace, token, requireLink, task
   }
 }
 
-async function prepare(browser, origin, account, row, options) {
-  const { context, page } = await openSession(browser)
+async function prepare(browser, origin, account, row, runId) {
+  const context = await browser.newContext({ viewport: { width: 1100, height: 760 },
+    deviceScaleFactor: 0.5, serviceWorkers: 'block' })
+  const page = await context.newPage()
   page.once('crash', () => { row.crashed = true })
   page.setDefaultTimeout(15000)
   const problems = []
@@ -200,7 +209,13 @@ async function prepare(browser, origin, account, row, options) {
     const catalog = page.waitForResponse(response => new URL(response.url()).pathname === '/api/models/list'
       && response.request().method() === 'GET')
     void catalog.catch(() => null)
-    await page.goto(origin + workflow.page, { waitUntil: 'domcontentloaded' })
+    const sidebar = page.locator('.layout-menu')
+    await sidebar.getByText('遥感影像分析模块', { exact: true }).click()
+    if (account.kind !== 'identification') {
+      await sidebar.getByText('变化检测', { exact: true }).click()
+    }
+    await sidebar.getByRole('menuitem', { name: workflow.menu, exact: true }).click()
+    await page.waitForURL(origin + workflow.page)
     assert.ok((await catalog).ok(), 'Production model catalog could not load')
     const modelOption = () => page.getByRole('option').filter({ hasText: account.modelLabel })
     if (account.kind === 'classification') {
@@ -223,6 +238,12 @@ async function prepare(browser, origin, account, row, options) {
     const submit = button(page, workflow.button)
     await submit.click({ trial: true })
     await submit.evaluate(node => node.setAttribute('data-ticket104-submit', ''))
+    const memory = await context.newCDPSession(page)
+    try {
+      await memory.send('HeapProfiler.collectGarbage')
+    } finally {
+      await memory.detach()
+    }
     row.clock = await clockProbe(() => page.evaluate(() => ({
       serverReceivedEpochMs: performance.timeOrigin + performance.now(),
       serverSentEpochMs: performance.timeOrigin + performance.now(),
@@ -230,7 +251,7 @@ async function prepare(browser, origin, account, row, options) {
     await page.evaluate(observeSubmission, { workflow, token: data.token, taskLink,
       expected: { before: account.beforeImageId, after: account.afterImageId, model: account.modelId,
         beforeVersion: account.beforeVersion, afterVersion: account.afterVersion, versionId: account.versionId },
-      trace: `${options.runId}/${account.alias}/${account.kind}/first`, requireLink: options.requireLink })
+      trace: `${runId}/${account.alias}/${account.kind}/first` })
     row.stage = 'ready'
     return { context, page, token: data.token, row }
   } catch (error) {
@@ -292,6 +313,7 @@ async function recoverReceipt({ row, page }, origin) {
 }
 
 async function run() {
+  // --require-link remains accepted by existing commands. Matching links are now always required.
   const { values } = parseArgs({ options: { fixture: { type: 'string' }, frontend: { type: 'string' },
     dist: { type: 'string' }, port: { type: 'string' }, python: { type: 'string' },
     'require-link': { type: 'boolean' }, 'release-file': { type: 'string' },
@@ -325,7 +347,7 @@ async function run() {
         ...(fixture.geoServer ? { '/geoserver': fixture.geoServer } : {}) } } })
   const origin = server.resolvedUrls.local[0].replace(/\/$/, '')
   const rows = fixture.accounts.map(({ alias: actor, id: ownerId, kind }) => ({ actor, ownerId, kind, posts: [] }))
-  const report = { runId: fixture.runId, rows, requiresTaskLink: Boolean(values['require-link']),
+  const report = { runId: fixture.runId, rows, requiresTaskLink: true, databaseVerification: 'separate_audit_required',
     shape: values.recovery ? 'recovery' : (values.smoke ? 'smoke' : '158'),
     frontendIndexSha256: createHash('sha256').update(await readFile(join(values.dist, 'index.html'))).digest('hex') }
   const sampler = startResourceSampler(values.python, process.pid)
@@ -345,9 +367,8 @@ async function run() {
       assert.ok(latest.hostAvailableBytes >= memoryReserveBytes(latest.hostTotalBytes), 'Browser driver reached host memory reserve')
       const batch = fixture.accounts.slice(index, index + 4).map(async (account, offset) => {
         const row = rows[index + offset]
-        const options = { runId: fixture.runId, requireLink: Boolean(values['require-link']) }
-        const session = await prepare(browser, origin, account, row, options)
-        return session ?? await prepare(browser, origin, account, row, options)
+        const session = await prepare(browser, origin, account, row, fixture.runId)
+        return session ?? await prepare(browser, origin, account, row, fixture.runId)
       })
       sessions.push(...await Promise.all(batch))
       assert.ok(sessions.every(Boolean), 'At least one account could not prepare; no submission was fired')
@@ -383,12 +404,14 @@ async function run() {
         row.error = `${error.name}: unable to arm click`
       }
     }))
-    await delay(Math.max(0, target + 1750 - now()))
-    await Promise.all(sessions.map(getPageEvidence))
-    if (rows.some(row => row.posts.some(post => !post.completedEpochMs)
-      || row.lookup && !row.lookup.completedEpochMs || row.posts[0]?.valid && !row.display)) {
-      await delay(Math.max(0, target + 18000 - now()))
+    for (const elapsed of [1750, 28000, 55000]) {
+      await delay(Math.max(0, target + elapsed - now()))
       await Promise.all(sessions.map(getPageEvidence))
+      const incomplete = rows.some(row => !Number.isFinite(row.clickedAt) || row.posts.length === 0
+        || row.posts.some(post => !post.completedEpochMs)
+        || row.lookup && !row.lookup.completedEpochMs && !row.lookup.error
+        || row.posts[0]?.valid && !row.display)
+      if (!incomplete) break
     }
     const windowEnd = Math.max(target + 1200, ...rows.map(row => Math.max(row.lookup?.completedEpochMs ?? target,
       row.display?.at ?? target, row.posts[0]?.completedEpochMs ?? target) - (row.clock?.offsetMs ?? 0)))
@@ -404,8 +427,8 @@ async function run() {
         try {
           const response = await fetch(`${origin}/api/tasks/${post.taskId}`, { headers: { Authorization: `Bearer ${other.token}` },
             cache: 'no-store', signal: AbortSignal.timeout(10000), redirect: 'error' })
-          row.foreignLookup = response.status
           await response.arrayBuffer()
+          row.foreignLookup = response.status
         } catch (error) {
           row.foreignLookupError = error.name
         }
@@ -415,13 +438,13 @@ async function run() {
       report.resources.complete = false
     }
     report.summary = summarizeAdmission(report)
+    if (!report.summary.browserPassed) process.exitCode = 1
     console.log(JSON.stringify({ ...report.summary, outcomes: undefined }))
   } catch (error) {
     report.error = `${error.name}: ${error.message}`
     if (!values.recovery) {
       report.resources ??= { complete: false, saturated: false, flags: ['measurement_incomplete'] }
       report.summary = summarizeAdmission(report)
-      report.summary.driverValid = false
     }
     process.exitCode = 1
   } finally {
