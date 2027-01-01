@@ -2,7 +2,9 @@
 
 from argparse import ArgumentParser
 import asyncio
+from collections.abc import Callable
 from contextlib import ExitStack, asynccontextmanager, closing, suppress
+from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
@@ -22,6 +24,16 @@ from tests.support.postgres import DATABASE_PREFIX, postgres_url, require_isolat
 
 
 ROOT = Path(__file__).resolve().parents[3]
+
+
+@dataclass(frozen=True)
+class ServerFixture:
+    seed_accounts: Callable
+    create_runtime: Callable
+    work: Callable
+    observe: Callable
+    worker_active: bool
+    inference_boundary: str
 
 
 def _connect(url):
@@ -58,7 +70,7 @@ def _verify_and_enable_postgis(target, run_id):
     require_isolated_postgres(os.environ)
 
 
-async def _serve(directory, scratch, listener, events, args):
+async def _serve(directory, scratch, listener, events, args, fixture=None):
     from config.db_config import AsyncSessionLocal, async_engine
     from inference_worker.worker import InferenceWorker
     from main import app
@@ -68,10 +80,14 @@ async def _serve(directory, scratch, listener, events, args):
 
     original = app.router.lifespan_context
     store = get_model_asset_store()
-    worker = InferenceWorker(AsyncSessionLocal, store, SyntheticContainer(), scratch / 'jobs', scratch / 'classifications')
+    runtime = SyntheticContainer() if fixture is None else fixture.create_runtime()
+    worker = InferenceWorker(AsyncSessionLocal, store, runtime, scratch / 'jobs', scratch / 'classifications')
     api_origin = f'http://127.0.0.1:{listener.getsockname()[1]}'
 
     async def work():
+        if fixture is not None:
+            await fixture.work(AsyncSessionLocal, worker, directory)
+            return
         while True:
             if not await worker.run_once():
                 await asyncio.sleep(0.05)
@@ -80,9 +96,12 @@ async def _serve(directory, scratch, listener, events, args):
     async def lifespan(application):
         async with original(application):
             whole_images = (args.before_image, args.after_image) if args.scenario == 'whole' else None
-            accounts = await seed_accounts(AsyncSessionLocal, store, args.accounts, scratch, whole_images)
-            # Whole-image rounds measure durable acceptance. Keep the heavy inference queue unconsumed in both arms.
-            task = asyncio.create_task(work()) if args.scenario != 'whole' and args.upload_bytes is None else None
+            seed = seed_accounts if fixture is None else fixture.seed_accounts
+            accounts = await seed(AsyncSessionLocal, store, args.accounts, scratch, whole_images)
+            # The A1 whole-image round measures durable acceptance with the queue unconsumed.
+            worker_active = (args.scenario != 'whole' and args.upload_bytes is None
+                             if fixture is None else fixture.worker_active)
+            task = asyncio.create_task(work()) if worker_active else None
             try:
                 if args.scenario == 'a1':
                     await prepare_history(AsyncSessionLocal, accounts[1])
@@ -92,7 +111,7 @@ async def _serve(directory, scratch, listener, events, args):
                 _write_json(directory / 'fixture.json', {
                     'runId': events.run_id, 'apiOrigin': api_origin, 'accounts': accounts,
                     'detailedTiming': events.detailed,
-                    'inferenceBoundary': 'synthetic-container',
+                    'inferenceBoundary': 'synthetic-container' if fixture is None else fixture.inference_boundary,
                     'scenario': args.scenario, 'workerActive': task is not None,
                     **({'uploadBytes': args.upload_bytes, 'geoServer': args.geoserver_url}
                        if args.upload_bytes is not None else {}),
@@ -101,7 +120,8 @@ async def _serve(directory, scratch, listener, events, args):
                 yield
             finally:
                 if task is not None:
-                    task.cancel()
+                    if fixture is None or not (directory / 'stop').exists():
+                        task.cancel()
                     with suppress(asyncio.CancelledError):
                         await task
 
@@ -119,8 +139,11 @@ async def _serve(directory, scratch, listener, events, args):
     try:
         with ExitStack() as observers:
             if events.detailed:
-                pool = async_engine.sync_engine.pool if args.scenario != 'a1' and not args.upload_bytes else None
-                observers.enter_context(observe_service_stages(events, worker, pool=pool))
+                if fixture is not None:
+                    observers.enter_context(fixture.observe(events, async_engine.sync_engine, directory))
+                else:
+                    pool = async_engine.sync_engine.pool if args.scenario != 'a1' and not args.upload_bytes else None
+                    observers.enter_context(observe_service_stages(events, worker, pool=pool))
             if args.upload_bytes is not None:
                 observers.enter_context(observe_upload_storage(events))
             await server.serve(sockets=[listener])
@@ -133,7 +156,7 @@ async def _serve(directory, scratch, listener, events, args):
         await async_engine.dispose()
 
 
-def _serve_run(directory, args, admin, configured):
+def _serve_run(directory, args, admin, configured, fixture=None):
     directory.mkdir(parents=True, exist_ok=False)
     run_id = uuid4().hex
     with socket.socket() as listener:
@@ -161,7 +184,7 @@ def _serve_run(directory, args, admin, configured):
                     os.chdir(scratch)
                     try:
                         events = ServerEvents(run_id, stream, detailed=args.timing == 'on')
-                        asyncio.run(_serve(directory, scratch, listener, events, args))
+                        asyncio.run(_serve(directory, scratch, listener, events, args, fixture))
                     finally:
                         os.chdir(ROOT)
                         (directory / 'fixture.json').unlink(missing_ok=True)
@@ -194,7 +217,10 @@ def main():
     parser.add_argument('--after-image', type=Path)
     parser.add_argument('--upload-bytes', type=int)
     parser.add_argument('--geoserver-loopback-port', type=int)
-    args = parser.parse_args()
+    run(parser, parser.parse_args())
+
+
+def run(parser, args, *, fixture=None):
     directory = args.directory.resolve()
     scratch_root = (ROOT / '.tmp').resolve()
     if scratch_root not in directory.parents:
@@ -233,7 +259,7 @@ def main():
         if args.command == 'check':
             _check_cleanup(directory, admin)
         else:
-            _serve_run(directory, args, admin, configured)
+            _serve_run(directory, args, admin, configured, fixture)
 
 
 if __name__ == '__main__':

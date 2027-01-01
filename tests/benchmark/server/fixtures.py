@@ -79,7 +79,7 @@ def _write_image(path: Path, index: int, period: int) -> list[float]:
         return list(raster.bounds)
 
 
-async def seed_accounts(sessions, store, count, scratch, whole_images=None):
+async def seed_accounts(sessions, store, count, scratch, whole_images=None, *, seed_model=None):
     from models.images import Image
     from models.users import User
     from services.image.storage import IMAGE_DIR
@@ -97,7 +97,7 @@ async def seed_accounts(sessions, store, count, scratch, whole_images=None):
             resolution_m = raster.res[0] * raster.crs.linear_units_factor[1]
             whole_metadata.append((bbox, resolution_m))
     async with sessions() as db:
-        model_id = await _seed_model(db, store)
+        model_id = await (seed_model or _seed_model)(db, store)
         users = [User(username=f'A1-u{index:03d}', phone=f'13958{index:06d}',
                       password=password_hash, is_admin=False) for index in range(1, count + 1)]
         db.add_all(users)
