@@ -1,0 +1,226 @@
+{
+  "transfer": [
+    {
+      "bytes": 1445073721,
+      "size": 10,
+      "parallel": 3,
+      "clicked": 1798795684536.5999,
+      "submitted": 1798795691079,
+      "first": 1798795686248,
+      "transfer": 4831,
+      "ms": 6542.400146484375,
+      "count": 138,
+      "status": 200
+    },
+    {
+      "bytes": 1445073721,
+      "size": 16,
+      "parallel": 3,
+      "clicked": 1798795698473.3,
+      "submitted": 1798795704828,
+      "first": 1798795700148,
+      "transfer": 4680,
+      "ms": 6354.699951171875,
+      "count": 87,
+      "status": 200
+    },
+    {
+      "bytes": 1445073721,
+      "size": 32,
+      "parallel": 3,
+      "clicked": 1798795766674.1,
+      "submitted": 1798795772597,
+      "first": 1798795768225,
+      "transfer": 4372,
+      "ms": 5922.89990234375,
+      "count": 44,
+      "status": 200
+    },
+    {
+      "bytes": 1445073721,
+      "size": 64,
+      "parallel": 3,
+      "clicked": 1798795778328.5999,
+      "submitted": 1798795784669,
+      "first": 1798795779981,
+      "transfer": 4688,
+      "ms": 6340.400146484375,
+      "count": 22,
+      "status": 200
+    },
+    {
+      "bytes": 1445073721,
+      "size": 32,
+      "parallel": 1,
+      "clicked": 1798795790979.0999,
+      "submitted": 1798795799338,
+      "first": 1798795792635,
+      "transfer": 6703,
+      "ms": 8358.900146484375,
+      "count": 44,
+      "status": 200
+    },
+    {
+      "bytes": 1445073721,
+      "size": 32,
+      "parallel": 2,
+      "clicked": 1798795804865.3,
+      "submitted": 1798795811034,
+      "first": 1798795806540,
+      "transfer": 4494,
+      "ms": 6168.699951171875,
+      "count": 44,
+      "status": 200
+    },
+    {
+      "bytes": 1445073721,
+      "size": 32,
+      "parallel": 4,
+      "clicked": 1798795816498.0999,
+      "submitted": 1798795822910,
+      "first": 1798795818265,
+      "transfer": 4645,
+      "ms": 6411.900146484375,
+      "count": 44,
+      "status": 200
+    },
+    {
+      "bytes": 1445073721,
+      "size": 64,
+      "parallel": 2,
+      "clicked": 1798795828473.3,
+      "submitted": 1798795834342,
+      "first": 1798795830134,
+      "transfer": 4208,
+      "ms": 5868.699951171875,
+      "count": 22,
+      "status": 200
+    },
+    {
+      "bytes": 1445073721,
+      "size": 16,
+      "parallel": 2,
+      "clicked": 1798795840586.3,
+      "submitted": 1798795847074,
+      "first": 1798795842339,
+      "transfer": 4735,
+      "ms": 6487.699951171875,
+      "count": 87,
+      "status": 200
+    },
+    {
+      "bytes": 1445073721,
+      "size": 10,
+      "parallel": 2,
+      "clicked": 1798795852192.7,
+      "submitted": 1798795859298,
+      "first": 1798795853992,
+      "transfer": 5306,
+      "ms": 7105.300048828125,
+      "count": 138,
+      "status": 200
+    },
+    {
+      "bytes": 2261866770,
+      "size": 64,
+      "parallel": 2,
+      "clicked": 1798795896494.3,
+      "submitted": 1798795905289,
+      "first": 1798795898868,
+      "transfer": 6421,
+      "ms": 8794.699951171875,
+      "count": 34,
+      "status": 200
+    },
+    {
+      "bytes": 2261866770,
+      "size": 32,
+      "parallel": 3,
+      "clicked": 1798795910946.6,
+      "submitted": 1798795920316,
+      "first": 1798795913455,
+      "transfer": 6861,
+      "ms": 9369.39990234375,
+      "count": 68,
+      "status": 200
+    },
+    {
+      "bytes": 2261866770,
+      "size": 32,
+      "parallel": 2,
+      "clicked": 1798795926680.7002,
+      "submitted": 1798795936157,
+      "first": 1798795929214,
+      "transfer": 6943,
+      "ms": 9476.2998046875,
+      "count": 68,
+      "status": 200
+    },
+    {
+      "bytes": 2261866770,
+      "size": 16,
+      "parallel": 3,
+      "clicked": 1798795942702.1,
+      "submitted": 1798795953562,
+      "first": 1798795945471,
+      "transfer": 8091,
+      "ms": 10859.89990234375,
+      "count": 135,
+      "status": 200
+    },
+    {
+      "bytes": 2261866770,
+      "size": 10,
+      "parallel": 3,
+      "clicked": 1798795960280.2,
+      "submitted": 1798795972531,
+      "first": 1798795963270,
+      "transfer": 9261,
+      "ms": 12250.800048828125,
+      "count": 216,
+      "status": 200
+    }
+  ],
+  "merge": [
+    {
+      "bufferMiB": 1,
+      "overlap": false,
+      "ms": 3203.15
+    },
+    {
+      "bufferMiB": 1,
+      "overlap": true,
+      "ms": 1474.58
+    },
+    {
+      "bufferMiB": 4,
+      "overlap": true,
+      "ms": 1476.75
+    },
+    {
+      "bufferMiB": 8,
+      "overlap": true,
+      "ms": 1465.42
+    },
+    {
+      "bufferMiB": 8,
+      "overlap": true,
+      "ms": 1497.13
+    },
+    {
+      "bufferMiB": 4,
+      "overlap": true,
+      "ms": 1506.55
+    },
+    {
+      "bufferMiB": 1,
+      "overlap": true,
+      "ms": 1599.53
+    },
+    {
+      "bufferMiB": 1,
+      "overlap": false,
+      "ms": 2039.07
+    }
+  ]
+}

@@ -1,0 +1,3992 @@
+{
+  "before-dom": {
+    "tag": "before-dom",
+    "run": "10affbf9b5c9413d8d053e1f97064af1",
+    "browser": "159.0.8154.113",
+    "verifiedSha": "2ae9e410d10dde7bb1ea9bd11d0bff955ee631349e62401dd1eeb99097c6f327",
+    "users": 1,
+    "allOverlapMs": 35731.95,
+    "reader": {
+      "sent": 0,
+      "ok": 0,
+      "max": 0,
+      "p95": null
+    },
+    "cleanup": {
+      "databaseAssetsCredentialsRemoved": true,
+      "geoDataRemoved": true,
+      "samplesRemoved": true,
+      "portsFree": true
+    },
+    "rows": [
+      {
+        "account": "u001",
+        "bytes": 10287220712,
+        "sha256": "2ae9e410d10dde7bb1ea9bd11d0bff955ee631349e62401dd1eeb99097c6f327",
+        "chunks": 982,
+        "requests": 982,
+        "repeatedPayloadBytes": 0,
+        "clickedEpochMs": 1798795410667.7,
+        "selectedToClick": 381.1,
+        "first": 12570.3,
+        "transfer": 35731.95,
+        "collected": 48302.25,
+        "stored": 72701.3,
+        "fromReceiptToStored": 24399.05,
+        "accepted": 73047.3,
+        "fromReceiptToAccepted": 24745.05,
+        "map": null,
+        "fromReceiptToMap": null,
+        "layer": "image_map_5_76c8bb8fcabe4cc49f149b617fdb6a9c",
+        "bbox": [
+          120.620856,
+          31.853222,
+          121.778557,
+          32.265491
+        ],
+        "overlap": null,
+        "paint": null,
+        "direct": 22347.15,
+        "percent": 46.27,
+        "code": 202,
+        "receipt": "saved",
+        "collectedServerEpochMs": 1798795458969.953,
+        "hash": null,
+        "terminal": "post",
+        "browserClock": null,
+        "directClock": null,
+        "directClicked": 1798795496072.3,
+        "directComplete": 1798795518419.4521,
+        "merge": 23429.96,
+        "directBytes": 10287220712,
+        "imageId": 5,
+        "contentVersion": "67f690f009ea4f5199a6423e3f21d9d4",
+        "captureSha256": "c8add5d118c1463dcc59169e44f7945a08d69446b57723e47e3f406ff5e274ca",
+        "chunkSize": 10485760,
+        "businessMBps": 212.976,
+        "finalHashAfterClickMs": null,
+        "toMergeMs": 15.02
+      }
+    ],
+    "folder": "run-large-1798795384635801600",
+    "indexSha256": "999f92b235ec53035e5bbb514402532b8916c0171da04032b70e931476fe6f7d",
+    "raster": {
+      "width": 136067,
+      "height": 55649,
+      "crs": "EPSG:4528",
+      "overviews": [
+        2,
+        4,
+        8,
+        16,
+        32,
+        64,
+        128,
+        256,
+        513
+      ],
+      "bounds": [
+        120.620856,
+        31.853222,
+        121.778557,
+        32.265491
+      ]
+    },
+    "geoRest": [
+      {
+        "serverEpochMs": 1798795483426.1677,
+        "method": "GET",
+        "status": 404,
+        "ms": 63.0,
+        "path": "workspaces/b9_10affbf9b5c9413d8d053e1f97064af1"
+      },
+      {
+        "serverEpochMs": 1798795483493.2559,
+        "method": "POST",
+        "status": 201,
+        "ms": 62.0,
+        "path": "workspaces"
+      },
+      {
+        "serverEpochMs": 1798795483551.8098,
+        "method": "POST",
+        "status": 201,
+        "ms": 63.0,
+        "path": "workspaces/b9_10affbf9b5c9413d8d053e1f97064af1/coveragestores"
+      },
+      {
+        "serverEpochMs": 1798795484314.1426,
+        "method": "POST",
+        "status": 201,
+        "ms": 765.0,
+        "path": "workspaces/b9_10affbf9b5c9413d8d053e1f97064af1/coveragestores/image_map_5_76c8bb8fcabe4cc49f149b617fdb6a9c/coverages"
+      }
+    ],
+    "merges": [
+      1798795458984.9736,
+      1798795482414.9373
+    ]
+  },
+  "before-2024": {
+    "tag": "before-2024",
+    "run": "1c345f539dc14c22a8eaf4c4020f5a6b",
+    "browser": "159.0.8154.113",
+    "verifiedSha": "f9c9e1c14fba564418be5b69d30a8f6ae124076aa15467eb4079b4caf120c0cc",
+    "users": 1,
+    "allOverlapMs": 5275.15,
+    "reader": {
+      "sent": 0,
+      "ok": 0,
+      "max": 0,
+      "p95": null
+    },
+    "cleanup": {
+      "databaseAssetsCredentialsRemoved": true,
+      "geoDataRemoved": true,
+      "samplesRemoved": true,
+      "portsFree": true
+    },
+    "rows": [
+      {
+        "account": "u001",
+        "bytes": 1445073721,
+        "sha256": "f9c9e1c14fba564418be5b69d30a8f6ae124076aa15467eb4079b4caf120c0cc",
+        "chunks": 138,
+        "requests": 138,
+        "repeatedPayloadBytes": 0,
+        "clickedEpochMs": 1798795579499.1,
+        "selectedToClick": 301.5,
+        "first": 1796.9,
+        "transfer": 5275.36,
+        "collected": 7072.26,
+        "stored": 12837.9,
+        "fromReceiptToStored": 5765.64,
+        "accepted": 13236.9,
+        "fromReceiptToAccepted": 6164.64,
+        "map": 15030.6,
+        "fromReceiptToMap": 7958.34,
+        "layer": "image_map_5_03bca2e0d74246798fc18ed3b19789d8",
+        "bbox": [
+          120.965508,
+          32.001416,
+          121.191854,
+          32.207536
+        ],
+        "overlap": true,
+        "paint": {
+          "url": "/api/images/5/map?layer_name=image_map_5_03bca2e0d74246798fc18ed3b19789d8&content_version=c3ca48101a6f484f9a285a6a0d4280fd&bbox=13482268.797052529,3757032.814272983,13501836.676293533,3776600.693513988&width=256&height=256",
+          "count": 1195,
+          "at": 1798795594511.2002
+        },
+        "direct": 2182.92,
+        "percent": 30.87,
+        "code": 202,
+        "receipt": "saved",
+        "collectedServerEpochMs": 1798795586571.1492,
+        "hash": null,
+        "terminal": "post",
+        "browserClock": {
+          "browserSentEpochMs": 1798795579124,
+          "browserReceivedEpochMs": 1798795579125.7002,
+          "runId": "1c345f539dc14c22a8eaf4c4020f5a6b",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798795579124.638,
+          "serverSentEpochMs": 1798795579124.638,
+          "serverMonotonicNs": 22540052187700,
+          "lowerOffsetMs": -1.062,
+          "upperOffsetMs": 0.638,
+          "offsetMs": -0.21200000000000002,
+          "uncertaintyMs": 0.8500000000000001
+        },
+        "directClock": {
+          "browserSentEpochMs": 1798795596377.5,
+          "browserReceivedEpochMs": 1798795596378.7,
+          "runId": "1c345f539dc14c22a8eaf4c4020f5a6b",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798795596377.682,
+          "serverSentEpochMs": 1798795596377.682,
+          "serverMonotonicNs": 22557305313700,
+          "lowerOffsetMs": -1.018,
+          "upperOffsetMs": 0.182,
+          "offsetMs": -0.41800000000000004,
+          "uncertaintyMs": 0.6
+        },
+        "directClicked": 1798795597052.5,
+        "directComplete": 1798795599235.001,
+        "merge": 5558.82,
+        "openedAfterStoredMs": 845,
+        "directBytes": 1445073721,
+        "imageId": 5,
+        "contentVersion": "c3ca48101a6f484f9a285a6a0d4280fd",
+        "captureSha256": "914e8a949ae654dbd730f610f744f9244941f11403edcb89228257893b678ff0",
+        "chunkSize": 10485760,
+        "businessMBps": 204.33,
+        "finalHashAfterClickMs": null,
+        "toMergeMs": 13.01
+      }
+    ],
+    "folder": "run-large-1798795556814298500",
+    "indexSha256": "999f92b235ec53035e5bbb514402532b8916c0171da04032b70e931476fe6f7d",
+    "raster": {
+      "width": 21141,
+      "height": 22649,
+      "crs": "PROJCS[\"CGCS2000 / 3-degree Gauss-Kruger zone 40\",GEOGCS[\"China Geodetic Coordinate System 2000\",DATUM[\"China_2000\",SPHEROID[\"CGCS2000\",6378137,298.257222101004,AUTHORITY[\"EPSG\",\"1024\"]],AUTHORITY[\"EPSG\",\"1043\"]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433,AUTHORITY[\"EPSG\",\"9122\"]],AUTHORITY[\"EPSG\",\"4490\"]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",120],PARAMETER[\"scale_factor\",1],PARAMETER[\"false_easting\",40500000],PARAMETER[\"false_northing\",0],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH],AUTHORITY[\"EPSG\",\"4528\"]]",
+      "overviews": [
+        2,
+        4,
+        8,
+        16,
+        32,
+        64,
+        127
+      ],
+      "bounds": [
+        120.965508,
+        32.001416,
+        121.191854,
+        32.207536
+      ]
+    },
+    "geoRest": [
+      {
+        "serverEpochMs": 1798795592391.4355,
+        "method": "GET",
+        "status": 404,
+        "ms": 46.0,
+        "path": "workspaces/b9_1c345f539dc14c22a8eaf4c4020f5a6b"
+      },
+      {
+        "serverEpochMs": 1798795592448.483,
+        "method": "POST",
+        "status": 201,
+        "ms": 47.0,
+        "path": "workspaces"
+      },
+      {
+        "serverEpochMs": 1798795592494.0325,
+        "method": "POST",
+        "status": 201,
+        "ms": 47.0,
+        "path": "workspaces/b9_1c345f539dc14c22a8eaf4c4020f5a6b/coveragestores"
+      },
+      {
+        "serverEpochMs": 1798795593063.6018,
+        "method": "POST",
+        "status": 201,
+        "ms": 578.0,
+        "path": "workspaces/b9_1c345f539dc14c22a8eaf4c4020f5a6b/coveragestores/image_map_5_03bca2e0d74246798fc18ed3b19789d8/coverages"
+      }
+    ],
+    "merges": [
+      1798795586584.1614,
+      1798795592142.9797
+    ]
+  },
+  "before-2025": {
+    "tag": "before-2025",
+    "run": "a39bc53257f949578bf4e70dac39c512",
+    "browser": "159.0.8154.113",
+    "verifiedSha": "b8782ac548e55076bb693f0b219b8811f091de5d28321dc834706c57e049cb31",
+    "users": 1,
+    "allOverlapMs": 7711.84,
+    "reader": {
+      "sent": 0,
+      "ok": 0,
+      "max": 0,
+      "p95": null
+    },
+    "cleanup": {
+      "databaseAssetsCredentialsRemoved": true,
+      "geoDataRemoved": true,
+      "samplesRemoved": true,
+      "portsFree": true
+    },
+    "rows": [
+      {
+        "account": "u001",
+        "bytes": 2261866770,
+        "sha256": "b8782ac548e55076bb693f0b219b8811f091de5d28321dc834706c57e049cb31",
+        "chunks": 216,
+        "requests": 216,
+        "repeatedPayloadBytes": 0,
+        "clickedEpochMs": 1798795628832.7,
+        "selectedToClick": 389.4,
+        "first": 2837.3,
+        "transfer": 7711.88,
+        "collected": 10549.18,
+        "stored": 15321.3,
+        "fromReceiptToStored": 4772.12,
+        "accepted": 15659.3,
+        "fromReceiptToAccepted": 5110.12,
+        "map": 18095.7,
+        "fromReceiptToMap": 7546.52,
+        "layer": "image_map_5_ffddf4eb3e164481b64900818d835df4",
+        "bbox": [
+          120.965511,
+          32.00142,
+          121.191855,
+          32.207539
+        ],
+        "overlap": true,
+        "paint": {
+          "url": "/api/images/5/map?layer_name=image_map_5_ffddf4eb3e164481b64900818d835df4&content_version=2aa56c9afbb64e39889a1a6b112b3862&bbox=13482268.797052529,3757032.814272983,13501836.676293533,3776600.693513988&width=256&height=256",
+          "count": 1195,
+          "at": 1798795646914
+        },
+        "direct": 3052.41,
+        "percent": 28.94,
+        "code": 202,
+        "receipt": "saved",
+        "collectedServerEpochMs": 1798795639381.8447,
+        "hash": null,
+        "terminal": "post",
+        "browserClock": {
+          "browserSentEpochMs": 1798795628369.4,
+          "browserReceivedEpochMs": 1798795628371.2,
+          "runId": "a39bc53257f949578bf4e70dac39c512",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798795628370.265,
+          "serverSentEpochMs": 1798795628370.265,
+          "serverMonotonicNs": 22589297708700,
+          "lowerOffsetMs": -0.935,
+          "upperOffsetMs": 0.865,
+          "offsetMs": -0.03500000000000003,
+          "uncertaintyMs": 0.9
+        },
+        "directClock": {
+          "browserSentEpochMs": 1798795649152.7,
+          "browserReceivedEpochMs": 1798795649154.2,
+          "runId": "a39bc53257f949578bf4e70dac39c512",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798795649153.032,
+          "serverSentEpochMs": 1798795649153.032,
+          "serverMonotonicNs": 22610080701200,
+          "lowerOffsetMs": -1.168,
+          "upperOffsetMs": 0.332,
+          "offsetMs": -0.4179999999999999,
+          "uncertaintyMs": 0.75
+        },
+        "directClicked": 1798795650201.8,
+        "directComplete": 1798795653253.79,
+        "merge": 4506.98,
+        "openedAfterStoredMs": 358,
+        "directBytes": 2261866770,
+        "imageId": 5,
+        "contentVersion": "2aa56c9afbb64e39889a1a6b112b3862",
+        "captureSha256": "19c66007295b9b028b31421ed67fb03ccd009fb96a1b5e2af4a903d0c890e08a",
+        "chunkSize": 10485760,
+        "businessMBps": 214.412,
+        "finalHashAfterClickMs": null,
+        "toMergeMs": 15.02
+      }
+    ],
+    "folder": "run-large-1798795607972444700",
+    "indexSha256": "999f92b235ec53035e5bbb514402532b8916c0171da04032b70e931476fe6f7d",
+    "raster": {
+      "width": 26426,
+      "height": 28311,
+      "crs": "PROJCS[\"CGCS2000 / 3-degree Gauss-Kruger zone 40\",GEOGCS[\"China Geodetic Coordinate System 2000\",DATUM[\"China_2000\",SPHEROID[\"CGCS2000\",6378137,298.257222101004,AUTHORITY[\"EPSG\",\"1024\"]],AUTHORITY[\"EPSG\",\"1043\"]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433,AUTHORITY[\"EPSG\",\"9122\"]],AUTHORITY[\"EPSG\",\"4490\"]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",120],PARAMETER[\"scale_factor\",1],PARAMETER[\"false_easting\",40500000],PARAMETER[\"false_northing\",0],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH],AUTHORITY[\"EPSG\",\"4528\"]]",
+      "overviews": [
+        2,
+        4,
+        8,
+        16,
+        32
+      ],
+      "bounds": [
+        120.965511,
+        32.00142,
+        121.191855,
+        32.207539
+      ]
+    },
+    "geoRest": [
+      {
+        "serverEpochMs": 1798795644204.5813,
+        "method": "GET",
+        "status": 404,
+        "ms": 63.0,
+        "path": "workspaces/b9_a39bc53257f949578bf4e70dac39c512"
+      },
+      {
+        "serverEpochMs": 1798795644265.622,
+        "method": "POST",
+        "status": 201,
+        "ms": 62.0,
+        "path": "workspaces"
+      },
+      {
+        "serverEpochMs": 1798795644313.6655,
+        "method": "POST",
+        "status": 201,
+        "ms": 47.0,
+        "path": "workspaces/b9_a39bc53257f949578bf4e70dac39c512/coveragestores"
+      },
+      {
+        "serverEpochMs": 1798795644907.0283,
+        "method": "POST",
+        "status": 201,
+        "ms": 594.0,
+        "path": "workspaces/b9_a39bc53257f949578bf4e70dac39c512/coveragestores/image_map_5_ffddf4eb3e164481b64900818d835df4/coverages"
+      }
+    ],
+    "merges": [
+      1798795639396.8645,
+      1798795643903.8438
+    ]
+  },
+  "after-dom": {
+    "tag": "after-dom",
+    "run": "54d4101f277a4daf85655b103b27080f",
+    "browser": "159.0.8154.113",
+    "verifiedSha": "2ae9e410d10dde7bb1ea9bd11d0bff955ee631349e62401dd1eeb99097c6f327",
+    "users": 1,
+    "allOverlapMs": 39650.84,
+    "reader": {
+      "sent": 0,
+      "ok": 0,
+      "max": 0,
+      "p95": null
+    },
+    "cleanup": {
+      "databaseAssetsCredentialsRemoved": true,
+      "geoDataRemoved": true,
+      "samplesRemoved": true,
+      "portsFree": true
+    },
+    "rows": [
+      {
+        "account": "u001",
+        "bytes": 10287220712,
+        "sha256": "2ae9e410d10dde7bb1ea9bd11d0bff955ee631349e62401dd1eeb99097c6f327",
+        "chunks": 307,
+        "requests": 307,
+        "repeatedPayloadBytes": 0,
+        "clickedEpochMs": 1798796041767,
+        "selectedToClick": 439.4,
+        "first": 9182,
+        "transfer": 39650.8,
+        "collected": 48832.8,
+        "stored": 64800,
+        "fromReceiptToStored": 15967.2,
+        "accepted": 65157,
+        "fromReceiptToAccepted": 16324.2,
+        "map": 67505.3,
+        "fromReceiptToMap": 18672.5,
+        "layer": "image_map_5_2986c026f76344738ce6da181ec55001",
+        "bbox": [
+          120.620856,
+          31.853222,
+          121.778557,
+          32.265491
+        ],
+        "overlap": true,
+        "paint": {
+          "url": "/api/images/5/map?layer_name=image_map_5_2986c026f76344738ce6da181ec55001&content_version=75ad06f144b14749ba17540c8ef7add1&bbox=13462700.917811524,3717897.055790974,13501836.676293535,3757032.814272984&width=256&height=256",
+          "count": 276,
+          "at": 1798796109227.8
+        },
+        "direct": 13483.7,
+        "percent": 27.61,
+        "code": 202,
+        "receipt": "saved",
+        "collectedServerEpochMs": 1798796090599.8398,
+        "webIO": {
+          "cpu": 54.7,
+          "read": 10298630480,
+          "write": 20575235934
+        },
+        "hash": {
+          "reads": 307,
+          "hashes": 308,
+          "readMs": 13214.19999999553,
+          "digestMs": 5903.599999960512,
+          "selected": 1798796041327.6,
+          "lastHash": 1798796050917.8
+        },
+        "terminal": "post",
+        "browserClock": {
+          "browserSentEpochMs": 1798796040894.7002,
+          "browserReceivedEpochMs": 1798796040896.1,
+          "runId": "54d4101f277a4daf85655b103b27080f",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798796040895.4358,
+          "serverSentEpochMs": 1798796040895.4358,
+          "serverMonotonicNs": 23001822677900,
+          "lowerOffsetMs": -0.664,
+          "upperOffsetMs": 0.736,
+          "offsetMs": 0.035999999999999976,
+          "uncertaintyMs": 0.7
+        },
+        "directClock": {
+          "browserSentEpochMs": 1798796115059.7,
+          "browserReceivedEpochMs": 1798796115061.3,
+          "runId": "54d4101f277a4daf85655b103b27080f",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798796115060.3286,
+          "serverSentEpochMs": 1798796115060.3286,
+          "serverMonotonicNs": 23075987646700,
+          "lowerOffsetMs": -0.971,
+          "upperOffsetMs": 0.629,
+          "offsetMs": -0.17099999999999999,
+          "uncertaintyMs": 0.8
+        },
+        "directClicked": 1798796119741,
+        "directComplete": 1798796133224.5305,
+        "merge": 14990.94,
+        "openedAfterStoredMs": 452,
+        "directBytes": 10287220712,
+        "imageId": 5,
+        "contentVersion": "75ad06f144b14749ba17540c8ef7add1",
+        "captureSha256": "c8add5d118c1463dcc59169e44f7945a08d69446b57723e47e3f406ff5e274ca",
+        "chunkSize": 33554432,
+        "businessMBps": 210.662,
+        "finalHashAfterClickMs": 9150.8,
+        "toMergeMs": 47.54
+      }
+    ],
+    "folder": "run-large-1798796015411235600",
+    "indexSha256": "cbeb7c72c763a766a43bd35751df04093101b288c26b1935af4c6fa860db2f2a",
+    "raster": {
+      "width": 136067,
+      "height": 55649,
+      "crs": "EPSG:4528",
+      "overviews": [
+        2,
+        4,
+        8,
+        16,
+        32,
+        64,
+        128,
+        256,
+        513
+      ],
+      "bounds": [
+        120.620856,
+        31.853222,
+        121.778557,
+        32.265491
+      ]
+    },
+    "geoRest": [
+      {
+        "serverEpochMs": 1798796106636.631,
+        "method": "GET",
+        "status": 404,
+        "ms": 63.0,
+        "path": "workspaces/b9_54d4101f277a4daf85655b103b27080f"
+      },
+      {
+        "serverEpochMs": 1798796106698.7004,
+        "method": "POST",
+        "status": 201,
+        "ms": 62.0,
+        "path": "workspaces"
+      },
+      {
+        "serverEpochMs": 1798796106753.301,
+        "method": "POST",
+        "status": 201,
+        "ms": 63.0,
+        "path": "workspaces/b9_54d4101f277a4daf85655b103b27080f/coveragestores"
+      },
+      {
+        "serverEpochMs": 1798796107480.2383,
+        "method": "POST",
+        "status": 201,
+        "ms": 719.0,
+        "path": "workspaces/b9_54d4101f277a4daf85655b103b27080f/coveragestores/image_map_5_2986c026f76344738ce6da181ec55001/coverages"
+      }
+    ],
+    "merges": [
+      1798796090647.3752,
+      1798796105638.3154
+    ]
+  },
+  "repeat-before-dom": {
+    "tag": "repeat-before-dom",
+    "run": "8d7e54e40bf64b3a84029345c4829597",
+    "browser": "159.0.8154.113",
+    "verifiedSha": "2ae9e410d10dde7bb1ea9bd11d0bff955ee631349e62401dd1eeb99097c6f327",
+    "users": 1,
+    "allOverlapMs": 36348.61,
+    "reader": {
+      "sent": 0,
+      "ok": 0,
+      "max": 0,
+      "p95": null
+    },
+    "cleanup": {
+      "databaseAssetsCredentialsRemoved": true,
+      "geoDataRemoved": true,
+      "samplesRemoved": true,
+      "portsFree": true
+    },
+    "rows": [
+      {
+        "account": "u001",
+        "bytes": 10287220712,
+        "sha256": "2ae9e410d10dde7bb1ea9bd11d0bff955ee631349e62401dd1eeb99097c6f327",
+        "chunks": 982,
+        "requests": 982,
+        "repeatedPayloadBytes": 0,
+        "clickedEpochMs": 1798796336858.4001,
+        "selectedToClick": 431.1,
+        "first": 13533.6,
+        "transfer": 36348.92,
+        "collected": 49882.52,
+        "stored": 74722.6,
+        "fromReceiptToStored": 24840.08,
+        "accepted": 75037.6,
+        "fromReceiptToAccepted": 25155.08,
+        "map": 77265.5,
+        "fromReceiptToMap": 27382.98,
+        "layer": "image_map_5_9841fe79253c402da582504870dcc1e0",
+        "bbox": [
+          120.620856,
+          31.853222,
+          121.778557,
+          32.265491
+        ],
+        "overlap": true,
+        "paint": {
+          "url": "/api/images/5/map?layer_name=image_map_5_9841fe79253c402da582504870dcc1e0&content_version=c33f7605d217407db31b310b5add7be0&bbox=13462700.917811524,3717897.055790974,13501836.676293535,3757032.814272984&width=256&height=256",
+          "count": 276,
+          "at": 1798796414098.6
+        },
+        "direct": 13221.77,
+        "percent": 26.51,
+        "code": 202,
+        "receipt": "saved",
+        "collectedServerEpochMs": 1798796386740.6143,
+        "webIO": {
+          "cpu": 56.67,
+          "read": 20585704334,
+          "write": 30862925818
+        },
+        "hash": {
+          "reads": 981,
+          "hashes": 983,
+          "readMs": 7693.600000020117,
+          "digestMs": 5697.600000008941,
+          "selected": 1798796336427.3,
+          "lastHash": 1798796350350.1
+        },
+        "terminal": "post",
+        "browserClock": {
+          "browserSentEpochMs": 1798796335982.9001,
+          "browserReceivedEpochMs": 1798796335984.5,
+          "runId": "8d7e54e40bf64b3a84029345c4829597",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798796335983.39,
+          "serverSentEpochMs": 1798796335983.39,
+          "serverMonotonicNs": 23296910875300,
+          "lowerOffsetMs": -1.11,
+          "upperOffsetMs": 0.49,
+          "offsetMs": -0.31000000000000005,
+          "uncertaintyMs": 0.8
+        },
+        "directClock": {
+          "browserSentEpochMs": 1798796419808.8,
+          "browserReceivedEpochMs": 1798796419810.2,
+          "runId": "8d7e54e40bf64b3a84029345c4829597",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798796419809.2383,
+          "serverSentEpochMs": 1798796419809.2383,
+          "serverMonotonicNs": 23380736745100,
+          "lowerOffsetMs": -0.962,
+          "upperOffsetMs": 0.438,
+          "offsetMs": -0.262,
+          "uncertaintyMs": 0.7
+        },
+        "directClicked": 1798796424331.5999,
+        "directComplete": 1798796437553.1123,
+        "merge": 23701.95,
+        "openedAfterStoredMs": 367,
+        "directBytes": 10287220712,
+        "imageId": 5,
+        "contentVersion": "c33f7605d217407db31b310b5add7be0",
+        "captureSha256": "c8add5d118c1463dcc59169e44f7945a08d69446b57723e47e3f406ff5e274ca",
+        "chunkSize": 10485760,
+        "businessMBps": 206.229,
+        "finalHashAfterClickMs": 13491.7,
+        "toMergeMs": 16.03
+      }
+    ],
+    "folder": "run-large-1798796311291850100",
+    "indexSha256": "999f92b235ec53035e5bbb514402532b8916c0171da04032b70e931476fe6f7d",
+    "raster": {
+      "width": 136067,
+      "height": 55649,
+      "crs": "EPSG:4528",
+      "overviews": [
+        2,
+        4,
+        8,
+        16,
+        32,
+        64,
+        128,
+        256,
+        513
+      ],
+      "bounds": [
+        120.620856,
+        31.853222,
+        121.778557,
+        32.265491
+      ]
+    },
+    "geoRest": [
+      {
+        "serverEpochMs": 1798796411620.706,
+        "method": "GET",
+        "status": 404,
+        "ms": 47.0,
+        "path": "workspaces/b9_8d7e54e40bf64b3a84029345c4829597"
+      },
+      {
+        "serverEpochMs": 1798796411675.2803,
+        "method": "POST",
+        "status": 201,
+        "ms": 63.0,
+        "path": "workspaces"
+      },
+      {
+        "serverEpochMs": 1798796411728.3452,
+        "method": "POST",
+        "status": 201,
+        "ms": 47.0,
+        "path": "workspaces/b9_8d7e54e40bf64b3a84029345c4829597/coveragestores"
+      },
+      {
+        "serverEpochMs": 1798796412478.5479,
+        "method": "POST",
+        "status": 201,
+        "ms": 750.0,
+        "path": "workspaces/b9_8d7e54e40bf64b3a84029345c4829597/coveragestores/image_map_5_9841fe79253c402da582504870dcc1e0/coverages"
+      }
+    ],
+    "merges": [
+      1798796386756.6416,
+      1798796410458.587
+    ]
+  },
+  "repeat-after-dom": {
+    "tag": "repeat-after-dom",
+    "run": "ebba3b52223e418f86c32d44afa87794",
+    "browser": "159.0.8154.113",
+    "verifiedSha": "2ae9e410d10dde7bb1ea9bd11d0bff955ee631349e62401dd1eeb99097c6f327",
+    "users": 1,
+    "allOverlapMs": 29645.33,
+    "reader": {
+      "sent": 0,
+      "ok": 0,
+      "max": 0,
+      "p95": null
+    },
+    "cleanup": {
+      "databaseAssetsCredentialsRemoved": true,
+      "geoDataRemoved": true,
+      "samplesRemoved": true,
+      "portsFree": true
+    },
+    "rows": [
+      {
+        "account": "u001",
+        "bytes": 10287220712,
+        "sha256": "2ae9e410d10dde7bb1ea9bd11d0bff955ee631349e62401dd1eeb99097c6f327",
+        "chunks": 307,
+        "requests": 307,
+        "repeatedPayloadBytes": 0,
+        "clickedEpochMs": 1798796478836.1,
+        "selectedToClick": 429.8,
+        "first": 8346.9,
+        "transfer": 29645.28,
+        "collected": 37992.18,
+        "stored": 53280.9,
+        "fromReceiptToStored": 15288.72,
+        "accepted": 53677.9,
+        "fromReceiptToAccepted": 15685.72,
+        "map": 56311.2,
+        "fromReceiptToMap": 18319.02,
+        "layer": "image_map_5_6e407995dc1f449bb4145a41cfdefdb4",
+        "bbox": [
+          120.620856,
+          31.853222,
+          121.778557,
+          32.265491
+        ],
+        "overlap": true,
+        "paint": {
+          "url": "/api/images/5/map?layer_name=image_map_5_6e407995dc1f449bb4145a41cfdefdb4&content_version=0340107dbabb4036af33b45675d4660e&bbox=13423565.159329511,3757032.814272983,13462700.917811522,3796168.572754993&width=256&height=256",
+          "count": 1506,
+          "at": 1798796535132
+        },
+        "direct": 13269.29,
+        "percent": 34.93,
+        "code": 202,
+        "receipt": "saved",
+        "collectedServerEpochMs": 1798796516828.326,
+        "webIO": {
+          "cpu": 44.19,
+          "read": 10298626430,
+          "write": 20575183540
+        },
+        "hash": {
+          "reads": 307,
+          "hashes": 308,
+          "readMs": 11938.40000000596,
+          "digestMs": 5497.799999974668,
+          "selected": 1798796478406.3,
+          "lastHash": 1798796487148.4
+        },
+        "terminal": "receipt",
+        "browserClock": {
+          "browserSentEpochMs": 1798796477973.1,
+          "browserReceivedEpochMs": 1798796477974.2,
+          "runId": "ebba3b52223e418f86c32d44afa87794",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798796477973.6953,
+          "serverSentEpochMs": 1798796477973.6953,
+          "serverMonotonicNs": 23438901055900,
+          "lowerOffsetMs": -0.505,
+          "upperOffsetMs": 0.595,
+          "offsetMs": 0.044999999999999984,
+          "uncertaintyMs": 0.55
+        },
+        "directClock": {
+          "browserSentEpochMs": 1798796540735.5,
+          "browserReceivedEpochMs": 1798796540736.8,
+          "runId": "ebba3b52223e418f86c32d44afa87794",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798796540735.6519,
+          "serverSentEpochMs": 1798796540735.6519,
+          "serverMonotonicNs": 23501663373100,
+          "lowerOffsetMs": -1.148,
+          "upperOffsetMs": 0.152,
+          "offsetMs": -0.49799999999999994,
+          "uncertaintyMs": 0.6499999999999999
+        },
+        "directClicked": 1798796545240.7,
+        "directComplete": 1798796558509.496,
+        "merge": 14423.86,
+        "openedAfterStoredMs": 931,
+        "directBytes": 10287220712,
+        "imageId": 5,
+        "contentVersion": "0340107dbabb4036af33b45675d4660e",
+        "captureSha256": "c8add5d118c1463dcc59169e44f7945a08d69446b57723e47e3f406ff5e274ca",
+        "chunkSize": 33554432,
+        "businessMBps": 270.772,
+        "finalHashAfterClickMs": 8312.3,
+        "toMergeMs": 31.77
+      }
+    ],
+    "folder": "run-large-1798796453842792700",
+    "indexSha256": "fb2d257848c4c3b59a83f69560ff15ca51e470b27288286680483b3d06905567",
+    "raster": {
+      "width": 136067,
+      "height": 55649,
+      "crs": "EPSG:4528",
+      "overviews": [
+        2,
+        4,
+        8,
+        16,
+        32,
+        64,
+        128,
+        256,
+        513
+      ],
+      "bounds": [
+        120.620856,
+        31.853222,
+        121.778557,
+        32.265491
+      ]
+    },
+    "geoRest": [
+      {
+        "serverEpochMs": 1798796532184.6929,
+        "method": "GET",
+        "status": 404,
+        "ms": 63.0,
+        "path": "workspaces/b9_ebba3b52223e418f86c32d44afa87794"
+      },
+      {
+        "serverEpochMs": 1798796532257.3945,
+        "method": "POST",
+        "status": 201,
+        "ms": 78.0,
+        "path": "workspaces"
+      },
+      {
+        "serverEpochMs": 1798796532315.9275,
+        "method": "POST",
+        "status": 201,
+        "ms": 62.0,
+        "path": "workspaces/b9_ebba3b52223e418f86c32d44afa87794/coveragestores"
+      },
+      {
+        "serverEpochMs": 1798796533011.6482,
+        "method": "POST",
+        "status": 201,
+        "ms": 688.0,
+        "path": "workspaces/b9_ebba3b52223e418f86c32d44afa87794/coveragestores/image_map_5_6e407995dc1f449bb4145a41cfdefdb4/coverages"
+      }
+    ],
+    "merges": [
+      1798796516860.0994,
+      1798796531283.9634
+    ]
+  },
+  "single-2024": {
+    "tag": "single-2024",
+    "run": "60c9e0ff36034817b21030db0d9fe7b8",
+    "browser": "159.0.8154.113",
+    "verifiedSha": "f9c9e1c14fba564418be5b69d30a8f6ae124076aa15467eb4079b4caf120c0cc",
+    "users": 1,
+    "allOverlapMs": 4211.32,
+    "reader": {
+      "sent": 0,
+      "ok": 0,
+      "max": 0,
+      "p95": null
+    },
+    "cleanup": {
+      "databaseAssetsCredentialsRemoved": true,
+      "geoDataRemoved": true,
+      "samplesRemoved": true,
+      "portsFree": true
+    },
+    "rows": [
+      {
+        "account": "u001",
+        "bytes": 1445073721,
+        "sha256": "f9c9e1c14fba564418be5b69d30a8f6ae124076aa15467eb4079b4caf120c0cc",
+        "chunks": 44,
+        "requests": 44,
+        "repeatedPayloadBytes": 0,
+        "clickedEpochMs": 1798796596169.7,
+        "selectedToClick": 532.0,
+        "first": 821.3,
+        "transfer": 4211.79,
+        "collected": 5033.09,
+        "stored": 7839.3,
+        "fromReceiptToStored": 2806.21,
+        "accepted": 8168.3,
+        "fromReceiptToAccepted": 3135.21,
+        "map": 10084.7,
+        "fromReceiptToMap": 5051.61,
+        "layer": "image_map_5_37c0cf76fa854b14b5b330212b15d1d4",
+        "bbox": [
+          120.965508,
+          32.001416,
+          121.191854,
+          32.207536
+        ],
+        "overlap": true,
+        "paint": {
+          "url": "/api/images/5/map?layer_name=image_map_5_37c0cf76fa854b14b5b330212b15d1d4&content_version=a505dc3b0bf3421eb1580c5f8b61c9f9&bbox=13462700.917811524,3757032.814272983,13619243.951739565,3913575.848201024&width=256&height=256",
+          "count": 88,
+          "at": 1798796606222
+        },
+        "direct": 2093.97,
+        "percent": 41.6,
+        "code": 202,
+        "receipt": "saved",
+        "collectedServerEpochMs": 1798796601202.322,
+        "webIO": {
+          "cpu": 6.11,
+          "read": 1384459659,
+          "write": 2825105876
+        },
+        "hash": {
+          "reads": 44,
+          "hashes": 45,
+          "readMs": 1838.0000000111759,
+          "digestMs": 771.4999999888241,
+          "selected": 1798796595637.7,
+          "lastHash": 1798796596959.7
+        },
+        "terminal": "post",
+        "browserClock": {
+          "browserSentEpochMs": 1798796595209.7,
+          "browserReceivedEpochMs": 1798796595210.7998,
+          "runId": "60c9e0ff36034817b21030db0d9fe7b8",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798796595209.779,
+          "serverSentEpochMs": 1798796595209.779,
+          "serverMonotonicNs": 23556137467900,
+          "lowerOffsetMs": -1.021,
+          "upperOffsetMs": 0.079,
+          "offsetMs": -0.471,
+          "uncertaintyMs": 0.5499999999999999
+        },
+        "directClock": {
+          "browserSentEpochMs": 1798796608096.7002,
+          "browserReceivedEpochMs": 1798796608097.9001,
+          "runId": "60c9e0ff36034817b21030db0d9fe7b8",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798796608097.221,
+          "serverSentEpochMs": 1798796608097.221,
+          "serverMonotonicNs": 23569024646600,
+          "lowerOffsetMs": -0.679,
+          "upperOffsetMs": 0.521,
+          "offsetMs": -0.07900000000000001,
+          "uncertaintyMs": 0.6000000000000001
+        },
+        "directClicked": 1798796608751.1,
+        "directComplete": 1798796610844.9912,
+        "merge": 2626.29,
+        "openedAfterStoredMs": 360,
+        "directBytes": 1445073721,
+        "imageId": 5,
+        "contentVersion": "a505dc3b0bf3421eb1580c5f8b61c9f9",
+        "captureSha256": "914e8a949ae654dbd730f610f744f9244941f11403edcb89228257893b678ff0",
+        "chunkSize": 33554432,
+        "businessMBps": 287.115,
+        "finalHashAfterClickMs": 790.0,
+        "toMergeMs": 34.37
+      }
+    ],
+    "folder": "run-large-1798796574817417500",
+    "indexSha256": "fb2d257848c4c3b59a83f69560ff15ca51e470b27288286680483b3d06905567",
+    "raster": {
+      "width": 21141,
+      "height": 22649,
+      "crs": "PROJCS[\"CGCS2000 / 3-degree Gauss-Kruger zone 40\",GEOGCS[\"China Geodetic Coordinate System 2000\",DATUM[\"China_2000\",SPHEROID[\"CGCS2000\",6378137,298.257222101004,AUTHORITY[\"EPSG\",\"1024\"]],AUTHORITY[\"EPSG\",\"1043\"]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433,AUTHORITY[\"EPSG\",\"9122\"]],AUTHORITY[\"EPSG\",\"4490\"]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",120],PARAMETER[\"scale_factor\",1],PARAMETER[\"false_easting\",40500000],PARAMETER[\"false_northing\",0],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH],AUTHORITY[\"EPSG\",\"4528\"]]",
+      "overviews": [
+        2,
+        4,
+        8,
+        16,
+        32,
+        64,
+        127
+      ],
+      "bounds": [
+        120.965508,
+        32.001416,
+        121.191854,
+        32.207536
+      ]
+    },
+    "geoRest": [
+      {
+        "serverEpochMs": 1798796604053.8462,
+        "method": "GET",
+        "status": 404,
+        "ms": 47.0,
+        "path": "workspaces/b9_60c9e0ff36034817b21030db0d9fe7b8"
+      },
+      {
+        "serverEpochMs": 1798796604115.9937,
+        "method": "POST",
+        "status": 201,
+        "ms": 62.0,
+        "path": "workspaces"
+      },
+      {
+        "serverEpochMs": 1798796604162.0393,
+        "method": "POST",
+        "status": 201,
+        "ms": 47.0,
+        "path": "workspaces/b9_60c9e0ff36034817b21030db0d9fe7b8/coveragestores"
+      },
+      {
+        "serverEpochMs": 1798796604707.286,
+        "method": "POST",
+        "status": 201,
+        "ms": 547.0,
+        "path": "workspaces/b9_60c9e0ff36034817b21030db0d9fe7b8/coveragestores/image_map_5_37c0cf76fa854b14b5b330212b15d1d4/coverages"
+      }
+    ],
+    "merges": [
+      1798796601236.696,
+      1798796603862.9895
+    ]
+  },
+  "single-2025": {
+    "tag": "single-2025",
+    "run": "386af00117804707838710dcc597850c",
+    "browser": "159.0.8154.113",
+    "verifiedSha": "b8782ac548e55076bb693f0b219b8811f091de5d28321dc834706c57e049cb31",
+    "users": 1,
+    "allOverlapMs": 7161.89,
+    "reader": {
+      "sent": 0,
+      "ok": 0,
+      "max": 0,
+      "p95": null
+    },
+    "cleanup": {
+      "databaseAssetsCredentialsRemoved": true,
+      "geoDataRemoved": true,
+      "samplesRemoved": true,
+      "portsFree": true
+    },
+    "rows": [
+      {
+        "account": "u001",
+        "bytes": 2261866770,
+        "sha256": "b8782ac548e55076bb693f0b219b8811f091de5d28321dc834706c57e049cb31",
+        "chunks": 68,
+        "requests": 68,
+        "repeatedPayloadBytes": 0,
+        "clickedEpochMs": 1798796642809.3,
+        "selectedToClick": 459.4,
+        "first": 1668.7,
+        "transfer": 7162.09,
+        "collected": 8830.79,
+        "stored": 12020.7,
+        "fromReceiptToStored": 3189.91,
+        "accepted": 12369.7,
+        "fromReceiptToAccepted": 3538.91,
+        "map": 14306.5,
+        "fromReceiptToMap": 5475.71,
+        "layer": "image_map_5_efcab9f44378429ba3f693867bcde122",
+        "bbox": [
+          120.965511,
+          32.00142,
+          121.191855,
+          32.207539
+        ],
+        "overlap": true,
+        "paint": {
+          "url": "/api/images/5/map?layer_name=image_map_5_efcab9f44378429ba3f693867bcde122&content_version=770ab885e8344f8c92c68a5e5d5f91d4&bbox=13482268.797052529,3757032.814272983,13501836.676293533,3776600.693513988&width=256&height=256",
+          "count": 1195,
+          "at": 1798796657109.4
+        },
+        "direct": 3352.11,
+        "percent": 37.96,
+        "code": 202,
+        "receipt": "saved",
+        "collectedServerEpochMs": 1798796651639.8882,
+        "webIO": {
+          "cpu": 9.5,
+          "read": 2268787442,
+          "write": 4523899940
+        },
+        "hash": {
+          "reads": 68,
+          "hashes": 69,
+          "readMs": 2907.700000014156,
+          "digestMs": 1229.5000000074506,
+          "selected": 1798796642349.9,
+          "lastHash": 1798796644436.5
+        },
+        "terminal": "receipt",
+        "browserClock": {
+          "browserSentEpochMs": 1798796641916.0999,
+          "browserReceivedEpochMs": 1798796641917.8,
+          "runId": "386af00117804707838710dcc597850c",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798796641916.7478,
+          "serverSentEpochMs": 1798796641916.7478,
+          "serverMonotonicNs": 23602844369300,
+          "lowerOffsetMs": -1.052,
+          "upperOffsetMs": 0.648,
+          "offsetMs": -0.202,
+          "uncertaintyMs": 0.8500000000000001
+        },
+        "directClock": {
+          "browserSentEpochMs": 1798796659344.6,
+          "browserReceivedEpochMs": 1798796659346.3,
+          "runId": "386af00117804707838710dcc597850c",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798796659345.3794,
+          "serverSentEpochMs": 1798796659345.3794,
+          "serverMonotonicNs": 23620272823000,
+          "lowerOffsetMs": -0.921,
+          "upperOffsetMs": 0.779,
+          "offsetMs": -0.07100000000000001,
+          "uncertaintyMs": 0.8500000000000001
+        },
+        "directClicked": 1798796660414.8,
+        "directComplete": 1798796663766.8403,
+        "merge": 2934.59,
+        "openedAfterStoredMs": 894,
+        "directBytes": 2261866770,
+        "imageId": 5,
+        "contentVersion": "770ab885e8344f8c92c68a5e5d5f91d4",
+        "captureSha256": "19c66007295b9b028b31421ed67fb03ccd009fb96a1b5e2af4a903d0c890e08a",
+        "chunkSize": 33554432,
+        "businessMBps": 256.134,
+        "finalHashAfterClickMs": 1627.2,
+        "toMergeMs": 29.53
+      }
+    ],
+    "folder": "run-large-1798796619540866700",
+    "indexSha256": "fb2d257848c4c3b59a83f69560ff15ca51e470b27288286680483b3d06905567",
+    "raster": {
+      "width": 26426,
+      "height": 28311,
+      "crs": "PROJCS[\"CGCS2000 / 3-degree Gauss-Kruger zone 40\",GEOGCS[\"China Geodetic Coordinate System 2000\",DATUM[\"China_2000\",SPHEROID[\"CGCS2000\",6378137,298.257222101004,AUTHORITY[\"EPSG\",\"1024\"]],AUTHORITY[\"EPSG\",\"1043\"]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433,AUTHORITY[\"EPSG\",\"9122\"]],AUTHORITY[\"EPSG\",\"4490\"]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",120],PARAMETER[\"scale_factor\",1],PARAMETER[\"false_easting\",40500000],PARAMETER[\"false_northing\",0],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH],AUTHORITY[\"EPSG\",\"4528\"]]",
+      "overviews": [
+        2,
+        4,
+        8,
+        16,
+        32
+      ],
+      "bounds": [
+        120.965511,
+        32.00142,
+        121.191855,
+        32.207539
+      ]
+    },
+    "geoRest": [
+      {
+        "serverEpochMs": 1798796654870.7612,
+        "method": "GET",
+        "status": 404,
+        "ms": 31.0,
+        "path": "workspaces/b9_386af00117804707838710dcc597850c"
+      },
+      {
+        "serverEpochMs": 1798796654932.881,
+        "method": "POST",
+        "status": 201,
+        "ms": 63.0,
+        "path": "workspaces"
+      },
+      {
+        "serverEpochMs": 1798796654982.9434,
+        "method": "POST",
+        "status": 201,
+        "ms": 47.0,
+        "path": "workspaces/b9_386af00117804707838710dcc597850c/coveragestores"
+      },
+      {
+        "serverEpochMs": 1798796655534.229,
+        "method": "POST",
+        "status": 201,
+        "ms": 562.0,
+        "path": "workspaces/b9_386af00117804707838710dcc597850c/coveragestores/image_map_5_efcab9f44378429ba3f693867bcde122/coverages"
+      }
+    ],
+    "merges": [
+      1798796651669.4219,
+      1798796654604.012
+    ]
+  },
+  "ten-2025": {
+    "tag": "ten-2025",
+    "run": "c4f5f0aac80b4d7a94aa6d8c04fd5208",
+    "browser": "159.0.8154.113",
+    "verifiedSha": "b8782ac548e55076bb693f0b219b8811f091de5d28321dc834706c57e049cb31",
+    "users": 10,
+    "allOverlapMs": 97132.25,
+    "reader": {
+      "sent": 144,
+      "ok": 144,
+      "max": 207,
+      "p95": 39
+    },
+    "cleanup": {
+      "databaseAssetsCredentialsRemoved": true,
+      "geoDataRemoved": true,
+      "samplesRemoved": true,
+      "portsFree": true
+    },
+    "rows": [
+      {
+        "account": "u001",
+        "bytes": 2261866770,
+        "sha256": "b8782ac548e55076bb693f0b219b8811f091de5d28321dc834706c57e049cb31",
+        "chunks": 68,
+        "requests": 68,
+        "repeatedPayloadBytes": 0,
+        "clickedEpochMs": 1798796744875.5,
+        "selectedToClick": 2757.9,
+        "first": 3479.5,
+        "transfer": 98400.81,
+        "collected": 101880.31,
+        "stored": 121847.5,
+        "fromReceiptToStored": 19967.19,
+        "accepted": 122033.5,
+        "fromReceiptToAccepted": 20153.19,
+        "map": 123294.3,
+        "fromReceiptToMap": 21413.99,
+        "layer": "image_map_27_6adbb2984e724b37945c61ee75da0a7c",
+        "bbox": [
+          120.965511,
+          32.00142,
+          121.191855,
+          32.207539
+        ],
+        "overlap": true,
+        "paint": {
+          "url": "/api/images/27/map?layer_name=image_map_27_6adbb2984e724b37945c61ee75da0a7c&content_version=fe98c351deef4ecb968c378e5978899e&bbox=13482268.797052529,3757032.814272983,13501836.676293533,3776600.693513988&width=256&height=256",
+          "count": 1195,
+          "at": 1798796868151.4001
+        },
+        "direct": null,
+        "percent": null,
+        "code": 202,
+        "receipt": "saved",
+        "collectedServerEpochMs": 1798796846755.216,
+        "webIO": {
+          "cpu": 114.42,
+          "read": 11550232693,
+          "write": 33934371216
+        },
+        "hash": {
+          "reads": 68,
+          "hashes": 69,
+          "readMs": 9419.199999988079,
+          "digestMs": 2609.700000014156,
+          "selected": 1798796742117.6,
+          "lastHash": 1798796748178.7
+        },
+        "terminal": "post",
+        "browserClock": {
+          "browserSentEpochMs": 1798796741605.8,
+          "browserReceivedEpochMs": 1798796741610.1,
+          "runId": "c4f5f0aac80b4d7a94aa6d8c04fd5208",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798796741607.3516,
+          "serverSentEpochMs": 1798796741607.3516,
+          "serverMonotonicNs": 23702534899600,
+          "lowerOffsetMs": -2.749,
+          "upperOffsetMs": 1.552,
+          "offsetMs": -0.5985,
+          "uncertaintyMs": 2.1505
+        },
+        "directClock": null,
+        "directClicked": null,
+        "directComplete": null,
+        "openedAfterStoredMs": 369,
+        "imageId": 27,
+        "contentVersion": "fe98c351deef4ecb968c378e5978899e",
+        "captureSha256": "19c66007295b9b028b31421ed67fb03ccd009fb96a1b5e2af4a903d0c890e08a",
+        "chunkSize": 33554432,
+        "businessMBps": 22.201,
+        "finalHashAfterClickMs": 3303.2,
+        "toMergeMs": 16025.19,
+        "merge": 3731.84
+      },
+      {
+        "account": "u003",
+        "bytes": 2261866770,
+        "sha256": "b8782ac548e55076bb693f0b219b8811f091de5d28321dc834706c57e049cb31",
+        "chunks": 68,
+        "requests": 68,
+        "repeatedPayloadBytes": 0,
+        "clickedEpochMs": 1798796744926,
+        "selectedToClick": 2808.5,
+        "first": 3405,
+        "transfer": 97795.49,
+        "collected": 101200.49,
+        "stored": 109946,
+        "fromReceiptToStored": 8745.51,
+        "accepted": 110197,
+        "fromReceiptToAccepted": 8996.51,
+        "map": 111507.2,
+        "fromReceiptToMap": 10306.71,
+        "layer": "image_map_24_88d3b74ce011439a867f3c99d990c092",
+        "bbox": [
+          120.965511,
+          32.00142,
+          121.191855,
+          32.207539
+        ],
+        "overlap": true,
+        "paint": {
+          "url": "/api/images/24/map?layer_name=image_map_24_88d3b74ce011439a867f3c99d990c092&content_version=471ef39255b8460b9388d169e00627cb&bbox=13482268.797052529,3757032.814272983,13501836.676293533,3776600.693513988&width=256&height=256",
+          "count": 1195,
+          "at": 1798796856416.5
+        },
+        "direct": null,
+        "percent": null,
+        "code": 202,
+        "receipt": "saved",
+        "collectedServerEpochMs": 1798796846126.277,
+        "webIO": {
+          "cpu": 102.58,
+          "read": 4756405560,
+          "write": 27148315702
+        },
+        "hash": {
+          "reads": 68,
+          "hashes": 69,
+          "readMs": 9288.699999991804,
+          "digestMs": 2564.1000000163913,
+          "selected": 1798796742117.5,
+          "lastHash": 1798796748073.8
+        },
+        "terminal": "post",
+        "browserClock": {
+          "browserSentEpochMs": 1798796741633,
+          "browserReceivedEpochMs": 1798796741637.2002,
+          "runId": "c4f5f0aac80b4d7a94aa6d8c04fd5208",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798796741634.883,
+          "serverSentEpochMs": 1798796741634.883,
+          "serverMonotonicNs": 23702562497200,
+          "lowerOffsetMs": -2.317,
+          "upperOffsetMs": 1.883,
+          "offsetMs": -0.21700000000000008,
+          "uncertaintyMs": 2.1
+        },
+        "directClock": null,
+        "directClicked": null,
+        "directComplete": null,
+        "openedAfterStoredMs": 377,
+        "imageId": 24,
+        "contentVersion": "471ef39255b8460b9388d169e00627cb",
+        "captureSha256": "19c66007295b9b028b31421ed67fb03ccd009fb96a1b5e2af4a903d0c890e08a",
+        "chunkSize": 33554432,
+        "businessMBps": 22.35,
+        "finalHashAfterClickMs": 3147.8,
+        "toMergeMs": 4369.74,
+        "merge": 4161.87
+      },
+      {
+        "account": "u004",
+        "bytes": 2261866770,
+        "sha256": "b8782ac548e55076bb693f0b219b8811f091de5d28321dc834706c57e049cb31",
+        "chunks": 68,
+        "requests": 68,
+        "repeatedPayloadBytes": 0,
+        "clickedEpochMs": 1798796744701.0999,
+        "selectedToClick": 2584.1,
+        "first": 3689.9,
+        "transfer": 98652.58,
+        "collected": 102342.48,
+        "stored": 125887.9,
+        "fromReceiptToStored": 23545.42,
+        "accepted": 126066.9,
+        "fromReceiptToAccepted": 23724.42,
+        "map": 127419.0,
+        "fromReceiptToMap": 25076.52,
+        "layer": "image_map_28_48ba1103d45243e7a9803171133b23f0",
+        "bbox": [
+          120.965511,
+          32.00142,
+          121.191855,
+          32.207539
+        ],
+        "overlap": true,
+        "paint": {
+          "url": "/api/images/28/map?layer_name=image_map_28_48ba1103d45243e7a9803171133b23f0&content_version=eca28c7664a745ac9ce5d10e3168e956&bbox=13482268.797052529,3757032.814272983,13501836.676293533,3776600.693513988&width=256&height=256",
+          "count": 1195,
+          "at": 1798796872106.5999
+        },
+        "direct": null,
+        "percent": null,
+        "code": 202,
+        "receipt": "saved",
+        "collectedServerEpochMs": 1798796847043.2285,
+        "webIO": {
+          "cpu": 117.91,
+          "read": 13628543541,
+          "write": 36010659478
+        },
+        "hash": {
+          "reads": 68,
+          "hashes": 69,
+          "readMs": 9495.59999999404,
+          "digestMs": 2665.399999987334,
+          "selected": 1798796742117,
+          "lastHash": 1798796748248.5999
+        },
+        "terminal": "post",
+        "browserClock": {
+          "browserSentEpochMs": 1798796741608,
+          "browserReceivedEpochMs": 1798796741612.4,
+          "runId": "c4f5f0aac80b4d7a94aa6d8c04fd5208",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798796741609.8525,
+          "serverSentEpochMs": 1798796741609.8525,
+          "serverMonotonicNs": 23702537425400,
+          "lowerOffsetMs": -2.547,
+          "upperOffsetMs": 1.853,
+          "offsetMs": -0.3470000000000001,
+          "uncertaintyMs": 2.2
+        },
+        "directClock": null,
+        "directClicked": null,
+        "directComplete": null,
+        "openedAfterStoredMs": 437,
+        "imageId": 28,
+        "contentVersion": "eca28c7664a745ac9ce5d10e3168e956",
+        "captureSha256": "19c66007295b9b028b31421ed67fb03ccd009fb96a1b5e2af4a903d0c890e08a",
+        "chunkSize": 33554432,
+        "businessMBps": 22.101,
+        "finalHashAfterClickMs": 3547.5,
+        "toMergeMs": 19673.89,
+        "merge": 3653.24
+      },
+      {
+        "account": "u005",
+        "bytes": 2261866770,
+        "sha256": "b8782ac548e55076bb693f0b219b8811f091de5d28321dc834706c57e049cb31",
+        "chunks": 68,
+        "requests": 68,
+        "repeatedPayloadBytes": 0,
+        "clickedEpochMs": 1798796744993.9,
+        "selectedToClick": 2876.7,
+        "first": 3335.1,
+        "transfer": 97279.52,
+        "collected": 100614.62,
+        "stored": 105513.1,
+        "fromReceiptToStored": 4898.48,
+        "accepted": 105943.1,
+        "fromReceiptToAccepted": 5328.48,
+        "map": 108072.7,
+        "fromReceiptToMap": 7458.08,
+        "layer": "image_map_23_963d580cb55b47629bc71e5fe801b387",
+        "bbox": [
+          120.965511,
+          32.00142,
+          121.191855,
+          32.207539
+        ],
+        "overlap": true,
+        "paint": {
+          "url": "/api/images/23/map?layer_name=image_map_23_963d580cb55b47629bc71e5fe801b387&content_version=8980daed0af449d4978efc3b89431361&bbox=13462700.917811524,3757032.814272983,13540972.434775544,3835304.3312370037&width=256&height=256",
+          "count": 439,
+          "at": 1798796853057
+        },
+        "direct": null,
+        "percent": null,
+        "code": 202,
+        "receipt": "saved",
+        "collectedServerEpochMs": 1798796845608.251,
+        "webIO": {
+          "cpu": 98.34,
+          "read": 2236816384,
+          "write": 24855740685
+        },
+        "hash": {
+          "reads": 68,
+          "hashes": 69,
+          "readMs": 9475.300000015646,
+          "digestMs": 2469.9999999813735,
+          "selected": 1798796742117.2,
+          "lastHash": 1798796748131.5
+        },
+        "terminal": "post",
+        "browserClock": {
+          "browserSentEpochMs": 1798796741625.3,
+          "browserReceivedEpochMs": 1798796741630,
+          "runId": "c4f5f0aac80b4d7a94aa6d8c04fd5208",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798796741627.3835,
+          "serverSentEpochMs": 1798796741627.3835,
+          "serverMonotonicNs": 23702554920400,
+          "lowerOffsetMs": -2.616,
+          "upperOffsetMs": 2.083,
+          "offsetMs": -0.26649999999999996,
+          "uncertaintyMs": 2.3495
+        },
+        "directClock": null,
+        "directClicked": null,
+        "directComplete": null,
+        "openedAfterStoredMs": 460,
+        "imageId": 23,
+        "contentVersion": "8980daed0af449d4978efc3b89431361",
+        "captureSha256": "19c66007295b9b028b31421ed67fb03ccd009fb96a1b5e2af4a903d0c890e08a",
+        "chunkSize": 33554432,
+        "businessMBps": 22.48,
+        "finalHashAfterClickMs": 3137.6,
+        "toMergeMs": 63.6,
+        "merge": 4577.16
+      },
+      {
+        "account": "u006",
+        "bytes": 2261866770,
+        "sha256": "b8782ac548e55076bb693f0b219b8811f091de5d28321dc834706c57e049cb31",
+        "chunks": 68,
+        "requests": 68,
+        "repeatedPayloadBytes": 0,
+        "clickedEpochMs": 1798796744773.9,
+        "selectedToClick": 2656.1,
+        "first": 3580.1,
+        "transfer": 98172.9,
+        "collected": 101753.0,
+        "stored": 118011.1,
+        "fromReceiptToStored": 16258.1,
+        "accepted": 118183.1,
+        "fromReceiptToAccepted": 16430.1,
+        "map": 119400.2,
+        "fromReceiptToMap": 17647.2,
+        "layer": "image_map_26_a4d3da3ba8c944188cc679baa58925a3",
+        "bbox": [
+          120.965511,
+          32.00142,
+          121.191855,
+          32.207539
+        ],
+        "overlap": true,
+        "paint": {
+          "url": "/api/images/26/map?layer_name=image_map_26_a4d3da3ba8c944188cc679baa58925a3&content_version=975ee678daa74614b82a4e80b5c5476d&bbox=13482268.797052529,3757032.814272983,13501836.676293533,3776600.693513988&width=256&height=256",
+          "count": 1195,
+          "at": 1798796864156.5
+        },
+        "direct": null,
+        "percent": null,
+        "code": 202,
+        "receipt": "saved",
+        "collectedServerEpochMs": 1798796846525.881,
+        "webIO": {
+          "cpu": 110.14,
+          "read": 9205346953,
+          "write": 31591530355
+        },
+        "hash": {
+          "reads": 68,
+          "hashes": 69,
+          "readMs": 9447.099999997765,
+          "digestMs": 2644.700000014156,
+          "selected": 1798796742117.8,
+          "lastHash": 1798796748202.3
+        },
+        "terminal": "post",
+        "browserClock": {
+          "browserSentEpochMs": 1798796741630,
+          "browserReceivedEpochMs": 1798796741633.8,
+          "runId": "c4f5f0aac80b4d7a94aa6d8c04fd5208",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798796741630.884,
+          "serverSentEpochMs": 1798796741630.884,
+          "serverMonotonicNs": 23702558606000,
+          "lowerOffsetMs": -2.916,
+          "upperOffsetMs": 0.884,
+          "offsetMs": -1.016,
+          "uncertaintyMs": 1.9
+        },
+        "directClock": null,
+        "directClicked": null,
+        "directComplete": null,
+        "openedAfterStoredMs": 405,
+        "imageId": 26,
+        "contentVersion": "975ee678daa74614b82a4e80b5c5476d",
+        "captureSha256": "19c66007295b9b028b31421ed67fb03ccd009fb96a1b5e2af4a903d0c890e08a",
+        "chunkSize": 33554432,
+        "businessMBps": 22.229,
+        "finalHashAfterClickMs": 3428.4,
+        "toMergeMs": 12299.84,
+        "merge": 3755.8
+      },
+      {
+        "account": "u007",
+        "bytes": 2261866770,
+        "sha256": "b8782ac548e55076bb693f0b219b8811f091de5d28321dc834706c57e049cb31",
+        "chunks": 68,
+        "requests": 68,
+        "repeatedPayloadBytes": 0,
+        "clickedEpochMs": 1798796744716.5999,
+        "selectedToClick": 2506.4,
+        "first": 3748.4,
+        "transfer": 99403.26,
+        "collected": 103151.66,
+        "stored": 137590.4,
+        "fromReceiptToStored": 34438.74,
+        "accepted": 137752.4,
+        "fromReceiptToAccepted": 34600.74,
+        "map": 139100.2,
+        "fromReceiptToMap": 35948.54,
+        "layer": "image_map_31_7744781b80654a72885713bbd4705598",
+        "bbox": [
+          120.965511,
+          32.00142,
+          121.191855,
+          32.207539
+        ],
+        "overlap": true,
+        "paint": {
+          "url": "/api/images/31/map?layer_name=image_map_31_7744781b80654a72885713bbd4705598&content_version=fde7224fa4d944789c095ffe6edec97a&bbox=13482268.797052529,3757032.814272983,13501836.676293533,3776600.693513988&width=256&height=256",
+          "count": 1195,
+          "at": 1798796883801.5999
+        },
+        "direct": null,
+        "percent": null,
+        "code": 202,
+        "receipt": "saved",
+        "collectedServerEpochMs": 1798796847868.4873,
+        "webIO": {
+          "cpu": 128.61,
+          "read": 20493539852,
+          "write": 42863635271
+        },
+        "hash": {
+          "reads": 68,
+          "hashes": 69,
+          "readMs": 9358.599999990314,
+          "digestMs": 2779.5,
+          "selected": 1798796742210.2,
+          "lastHash": 1798796748341.5
+        },
+        "terminal": "post",
+        "browserClock": {
+          "browserSentEpochMs": 1798796741625.4,
+          "browserReceivedEpochMs": 1798796741629.9,
+          "runId": "c4f5f0aac80b4d7a94aa6d8c04fd5208",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798796741627.882,
+          "serverSentEpochMs": 1798796741627.882,
+          "serverMonotonicNs": 23702555137200,
+          "lowerOffsetMs": -2.018,
+          "upperOffsetMs": 2.482,
+          "offsetMs": 0.2320000000000002,
+          "uncertaintyMs": 2.25
+        },
+        "directClock": null,
+        "directClicked": null,
+        "directComplete": null,
+        "openedAfterStoredMs": 408,
+        "imageId": 31,
+        "contentVersion": "fde7224fa4d944789c095ffe6edec97a",
+        "captureSha256": "19c66007295b9b028b31421ed67fb03ccd009fb96a1b5e2af4a903d0c890e08a",
+        "chunkSize": 33554432,
+        "businessMBps": 21.928,
+        "finalHashAfterClickMs": 3624.9,
+        "toMergeMs": 30409.0,
+        "merge": 3815.05
+      },
+      {
+        "account": "u008",
+        "bytes": 2261866770,
+        "sha256": "b8782ac548e55076bb693f0b219b8811f091de5d28321dc834706c57e049cb31",
+        "chunks": 68,
+        "requests": 68,
+        "repeatedPayloadBytes": 0,
+        "clickedEpochMs": 1798796744774.2,
+        "selectedToClick": 2656.5,
+        "first": 3644.8,
+        "transfer": 98849.7,
+        "collected": 102494.5,
+        "stored": 129785.8,
+        "fromReceiptToStored": 27291.3,
+        "accepted": 129947.8,
+        "fromReceiptToAccepted": 27453.3,
+        "map": 131261.5,
+        "fromReceiptToMap": 28767.0,
+        "layer": "image_map_29_9bcbf970b64140d29f4ad8d2b092aadd",
+        "bbox": [
+          120.965511,
+          32.00142,
+          121.191855,
+          32.207539
+        ],
+        "overlap": true,
+        "paint": {
+          "url": "/api/images/29/map?layer_name=image_map_29_9bcbf970b64140d29f4ad8d2b092aadd&content_version=6f055093e2934eb88bca037e633a4b4c&bbox=13482268.797052529,3757032.814272983,13501836.676293533,3776600.693513988&width=256&height=256",
+          "count": 1195,
+          "at": 1798796876025.2
+        },
+        "direct": null,
+        "percent": null,
+        "code": 202,
+        "receipt": "saved",
+        "collectedServerEpochMs": 1798796847267.6858,
+        "webIO": {
+          "cpu": 121.97,
+          "read": 16003244457,
+          "write": 38381684012
+        },
+        "hash": {
+          "reads": 68,
+          "hashes": 69,
+          "readMs": 9724.60000000149,
+          "digestMs": 2578.6000000089407,
+          "selected": 1798796742117.7,
+          "lastHash": 1798796748314.2
+        },
+        "terminal": "post",
+        "browserClock": {
+          "browserSentEpochMs": 1798796741630,
+          "browserReceivedEpochMs": 1798796741633.8,
+          "runId": "c4f5f0aac80b4d7a94aa6d8c04fd5208",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798796741630.884,
+          "serverSentEpochMs": 1798796741630.884,
+          "serverMonotonicNs": 23702558478600,
+          "lowerOffsetMs": -2.916,
+          "upperOffsetMs": 0.884,
+          "offsetMs": -1.016,
+          "uncertaintyMs": 1.9
+        },
+        "directClock": null,
+        "directClicked": null,
+        "directComplete": null,
+        "openedAfterStoredMs": 408,
+        "imageId": 29,
+        "contentVersion": "6f055093e2934eb88bca037e633a4b4c",
+        "captureSha256": "19c66007295b9b028b31421ed67fb03ccd009fb96a1b5e2af4a903d0c890e08a",
+        "chunkSize": 33554432,
+        "businessMBps": 22.068,
+        "finalHashAfterClickMs": 3540.0,
+        "toMergeMs": 23319.35,
+        "merge": 3717.26
+      },
+      {
+        "account": "u009",
+        "bytes": 2261866770,
+        "sha256": "b8782ac548e55076bb693f0b219b8811f091de5d28321dc834706c57e049cb31",
+        "chunks": 68,
+        "requests": 68,
+        "repeatedPayloadBytes": 0,
+        "clickedEpochMs": 1798796744910.5,
+        "selectedToClick": 2792.7,
+        "first": 3420.5,
+        "transfer": 97816.25,
+        "collected": 101236.75,
+        "stored": 113923.5,
+        "fromReceiptToStored": 12686.75,
+        "accepted": 114086.5,
+        "fromReceiptToAccepted": 12849.75,
+        "map": 115535.3,
+        "fromReceiptToMap": 14298.55,
+        "layer": "image_map_25_5d2c65875d894adb8b20cb57310a8b03",
+        "bbox": [
+          120.965511,
+          32.00142,
+          121.191855,
+          32.207539
+        ],
+        "overlap": true,
+        "paint": {
+          "url": "/api/images/25/map?layer_name=image_map_25_5d2c65875d894adb8b20cb57310a8b03&content_version=a1cc99d2a38a4f82931fe953f0181508&bbox=13482268.797052529,3757032.814272983,13501836.676293533,3776600.693513988&width=256&height=256",
+          "count": 1195,
+          "at": 1798796860431.5
+        },
+        "direct": null,
+        "percent": null,
+        "code": 202,
+        "receipt": "saved",
+        "collectedServerEpochMs": 1798796846146.8047,
+        "webIO": {
+          "cpu": 106.89,
+          "read": 7022175692,
+          "write": 29410356331
+        },
+        "hash": {
+          "reads": 68,
+          "hashes": 69,
+          "readMs": 9193.700000021607,
+          "digestMs": 2661.799999989569,
+          "selected": 1798796742117.7998,
+          "lastHash": 1798796748091.9
+        },
+        "terminal": "post",
+        "browserClock": {
+          "browserSentEpochMs": 1798796741608.0999,
+          "browserReceivedEpochMs": 1798796741612.5,
+          "runId": "c4f5f0aac80b4d7a94aa6d8c04fd5208",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798796741609.8525,
+          "serverSentEpochMs": 1798796741609.8525,
+          "serverMonotonicNs": 23702537084900,
+          "lowerOffsetMs": -2.647,
+          "upperOffsetMs": 1.753,
+          "offsetMs": -0.44699999999999995,
+          "uncertaintyMs": 2.1999999999999997
+        },
+        "directClock": null,
+        "directClicked": null,
+        "directComplete": null,
+        "openedAfterStoredMs": 410,
+        "imageId": 25,
+        "contentVersion": "a1cc99d2a38a4f82931fe953f0181508",
+        "captureSha256": "19c66007295b9b028b31421ed67fb03ccd009fb96a1b5e2af4a903d0c890e08a",
+        "chunkSize": 33554432,
+        "businessMBps": 22.342,
+        "finalHashAfterClickMs": 3181.4,
+        "toMergeMs": 8712.94,
+        "merge": 3764.5
+      },
+      {
+        "account": "u010",
+        "bytes": 2261866770,
+        "sha256": "b8782ac548e55076bb693f0b219b8811f091de5d28321dc834706c57e049cb31",
+        "chunks": 68,
+        "requests": 68,
+        "repeatedPayloadBytes": 0,
+        "clickedEpochMs": 1798796744774,
+        "selectedToClick": 2656.2,
+        "first": 3666,
+        "transfer": 99132.67,
+        "collected": 102798.67,
+        "stored": 133512,
+        "fromReceiptToStored": 30713.33,
+        "accepted": 133683,
+        "fromReceiptToAccepted": 30884.33,
+        "map": 135077.3,
+        "fromReceiptToMap": 32278.63,
+        "layer": "image_map_30_c5d98048d8044349b3c30673c2b862a3",
+        "bbox": [
+          120.965511,
+          32.00142,
+          121.191855,
+          32.207539
+        ],
+        "overlap": true,
+        "paint": {
+          "url": "/api/images/30/map?layer_name=image_map_30_c5d98048d8044349b3c30673c2b862a3&content_version=1eb66023bfde4bf7bbafeae85ee6d0a2&bbox=13482268.797052529,3757032.814272983,13501836.676293533,3776600.693513988&width=256&height=256",
+          "count": 1195,
+          "at": 1798796879841
+        },
+        "direct": null,
+        "percent": null,
+        "code": 202,
+        "receipt": "saved",
+        "collectedServerEpochMs": 1798796847571.9995,
+        "webIO": {
+          "cpu": 125.25,
+          "read": 18158239396,
+          "write": 40534584380
+        },
+        "hash": {
+          "reads": 68,
+          "hashes": 69,
+          "readMs": 9861.70000000298,
+          "digestMs": 2565.4999999962747,
+          "selected": 1798796742117.8,
+          "lastHash": 1798796748364.7
+        },
+        "terminal": "post",
+        "browserClock": {
+          "browserSentEpochMs": 1798796741631.6,
+          "browserReceivedEpochMs": 1798796741635.5,
+          "runId": "c4f5f0aac80b4d7a94aa6d8c04fd5208",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798796741632.8838,
+          "serverSentEpochMs": 1798796741632.8838,
+          "serverMonotonicNs": 23702560501800,
+          "lowerOffsetMs": -2.616,
+          "upperOffsetMs": 1.284,
+          "offsetMs": -0.666,
+          "uncertaintyMs": 1.9500000000000002
+        },
+        "directClock": null,
+        "directClicked": null,
+        "directComplete": null,
+        "openedAfterStoredMs": 426,
+        "imageId": 30,
+        "contentVersion": "1eb66023bfde4bf7bbafeae85ee6d0a2",
+        "captureSha256": "19c66007295b9b028b31421ed67fb03ccd009fb96a1b5e2af4a903d0c890e08a",
+        "chunkSize": 33554432,
+        "businessMBps": 22.003,
+        "finalHashAfterClickMs": 3590.7,
+        "toMergeMs": 26978.88,
+        "merge": 3535.65
+      },
+      {
+        "account": "u011",
+        "bytes": 2261866770,
+        "sha256": "b8782ac548e55076bb693f0b219b8811f091de5d28321dc834706c57e049cb31",
+        "chunks": 68,
+        "requests": 68,
+        "repeatedPayloadBytes": 0,
+        "clickedEpochMs": 1798796744926.1,
+        "selectedToClick": 2586.5,
+        "first": 3549.9,
+        "transfer": 99609.46,
+        "collected": 103159.36,
+        "stored": 141264.9,
+        "fromReceiptToStored": 38105.54,
+        "accepted": 141438.9,
+        "fromReceiptToAccepted": 38279.54,
+        "map": 143116.7,
+        "fromReceiptToMap": 39957.34,
+        "layer": "image_map_32_226ca204b2ee409e96557fc82e3d0179",
+        "bbox": [
+          120.965511,
+          32.00142,
+          121.191855,
+          32.207539
+        ],
+        "overlap": true,
+        "paint": {
+          "url": "/api/images/32/map?layer_name=image_map_32_226ca204b2ee409e96557fc82e3d0179&content_version=14ca97ed068a473688ce659ea27c2744&bbox=13482268.797052529,3757032.814272983,13501836.676293533,3776600.693513988&width=256&height=256",
+          "count": 1195,
+          "at": 1798796888027.2
+        },
+        "direct": null,
+        "percent": null,
+        "code": 202,
+        "receipt": "saved",
+        "collectedServerEpochMs": 1798796848085.1436,
+        "webIO": {
+          "cpu": 132.38,
+          "read": 22871922827,
+          "write": 45244138407
+        },
+        "hash": {
+          "reads": 68,
+          "hashes": 69,
+          "readMs": 9457.19999999553,
+          "digestMs": 2592.799999985844,
+          "selected": 1798796742339.6,
+          "lastHash": 1798796748411
+        },
+        "terminal": "receipt",
+        "browserClock": {
+          "browserSentEpochMs": 1798796741628,
+          "browserReceivedEpochMs": 1798796741631.4,
+          "runId": "c4f5f0aac80b4d7a94aa6d8c04fd5208",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798796741629.3848,
+          "serverSentEpochMs": 1798796741629.3848,
+          "serverMonotonicNs": 23702556962200,
+          "lowerOffsetMs": -2.015,
+          "upperOffsetMs": 1.385,
+          "offsetMs": -0.31500000000000006,
+          "uncertaintyMs": 1.7000000000000002
+        },
+        "directClock": null,
+        "directClicked": null,
+        "directComplete": null,
+        "openedAfterStoredMs": 898,
+        "imageId": 32,
+        "contentVersion": "14ca97ed068a473688ce659ea27c2744",
+        "captureSha256": "19c66007295b9b028b31421ed67fb03ccd009fb96a1b5e2af4a903d0c890e08a",
+        "chunkSize": 33554432,
+        "businessMBps": 21.926,
+        "finalHashAfterClickMs": 3484.9,
+        "toMergeMs": 34217.17,
+        "merge": 3697.47
+      }
+    ],
+    "folder": "run-large-1798796715184280200",
+    "indexSha256": "fb2d257848c4c3b59a83f69560ff15ca51e470b27288286680483b3d06905567",
+    "raster": {
+      "width": 26426,
+      "height": 28311,
+      "crs": "PROJCS[\"CGCS2000 / 3-degree Gauss-Kruger zone 40\",GEOGCS[\"China Geodetic Coordinate System 2000\",DATUM[\"China_2000\",SPHEROID[\"CGCS2000\",6378137,298.257222101004,AUTHORITY[\"EPSG\",\"1024\"]],AUTHORITY[\"EPSG\",\"1043\"]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433,AUTHORITY[\"EPSG\",\"9122\"]],AUTHORITY[\"EPSG\",\"4490\"]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",120],PARAMETER[\"scale_factor\",1],PARAMETER[\"false_easting\",40500000],PARAMETER[\"false_northing\",0],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH],AUTHORITY[\"EPSG\",\"4528\"]]",
+      "overviews": [
+        2,
+        4,
+        8,
+        16,
+        32
+      ],
+      "bounds": [
+        120.965511,
+        32.00142,
+        121.191855,
+        32.207539
+      ]
+    },
+    "geoRest": [
+      {
+        "serverEpochMs": 1798796850565.1348,
+        "method": "GET",
+        "status": 404,
+        "ms": 62.0,
+        "path": "workspaces/b9_c4f5f0aac80b4d7a94aa6d8c04fd5208"
+      },
+      {
+        "serverEpochMs": 1798796850643.5952,
+        "method": "POST",
+        "status": 201,
+        "ms": 78.0,
+        "path": "workspaces"
+      },
+      {
+        "serverEpochMs": 1798796850712.7126,
+        "method": "POST",
+        "status": 201,
+        "ms": 63.0,
+        "path": "workspaces/b9_c4f5f0aac80b4d7a94aa6d8c04fd5208/coveragestores"
+      },
+      {
+        "serverEpochMs": 1798796851581.9395,
+        "method": "POST",
+        "status": 201,
+        "ms": 875.0,
+        "path": "workspaces/b9_c4f5f0aac80b4d7a94aa6d8c04fd5208/coveragestores/image_map_23_963d580cb55b47629bc71e5fe801b387/coverages"
+      },
+      {
+        "serverEpochMs": 1798796854922.3784,
+        "method": "GET",
+        "status": 200,
+        "ms": 63.0,
+        "path": "workspaces/b9_c4f5f0aac80b4d7a94aa6d8c04fd5208"
+      },
+      {
+        "serverEpochMs": 1798796854972.9421,
+        "method": "POST",
+        "status": 201,
+        "ms": 47.0,
+        "path": "workspaces/b9_c4f5f0aac80b4d7a94aa6d8c04fd5208/coveragestores"
+      },
+      {
+        "serverEpochMs": 1798796855047.2568,
+        "method": "POST",
+        "status": 201,
+        "ms": 78.0,
+        "path": "workspaces/b9_c4f5f0aac80b4d7a94aa6d8c04fd5208/coveragestores/image_map_24_88d3b74ce011439a867f3c99d990c092/coverages"
+      },
+      {
+        "serverEpochMs": 1798796858866.9072,
+        "method": "GET",
+        "status": 200,
+        "ms": 31.0,
+        "path": "workspaces/b9_c4f5f0aac80b4d7a94aa6d8c04fd5208"
+      },
+      {
+        "serverEpochMs": 1798796858908.973,
+        "method": "POST",
+        "status": 201,
+        "ms": 47.0,
+        "path": "workspaces/b9_c4f5f0aac80b4d7a94aa6d8c04fd5208/coveragestores"
+      },
+      {
+        "serverEpochMs": 1798796858983.1287,
+        "method": "POST",
+        "status": 201,
+        "ms": 63.0,
+        "path": "workspaces/b9_c4f5f0aac80b4d7a94aa6d8c04fd5208/coveragestores/image_map_25_5d2c65875d894adb8b20cb57310a8b03/coverages"
+      },
+      {
+        "serverEpochMs": 1798796862824.9756,
+        "method": "GET",
+        "status": 200,
+        "ms": 31.0,
+        "path": "workspaces/b9_c4f5f0aac80b4d7a94aa6d8c04fd5208"
+      },
+      {
+        "serverEpochMs": 1798796862865.5095,
+        "method": "POST",
+        "status": 201,
+        "ms": 47.0,
+        "path": "workspaces/b9_c4f5f0aac80b4d7a94aa6d8c04fd5208/coveragestores"
+      },
+      {
+        "serverEpochMs": 1798796862935.107,
+        "method": "POST",
+        "status": 201,
+        "ms": 63.0,
+        "path": "workspaces/b9_c4f5f0aac80b4d7a94aa6d8c04fd5208/coveragestores/image_map_26_a4d3da3ba8c944188cc679baa58925a3/coverages"
+      },
+      {
+        "serverEpochMs": 1798796866765.1724,
+        "method": "GET",
+        "status": 200,
+        "ms": 46.0,
+        "path": "workspaces/b9_c4f5f0aac80b4d7a94aa6d8c04fd5208"
+      },
+      {
+        "serverEpochMs": 1798796866811.6992,
+        "method": "POST",
+        "status": 201,
+        "ms": 47.0,
+        "path": "workspaces/b9_c4f5f0aac80b4d7a94aa6d8c04fd5208/coveragestores"
+      },
+      {
+        "serverEpochMs": 1798796866869.878,
+        "method": "POST",
+        "status": 201,
+        "ms": 47.0,
+        "path": "workspaces/b9_c4f5f0aac80b4d7a94aa6d8c04fd5208/coveragestores/image_map_27_6adbb2984e724b37945c61ee75da0a7c/coverages"
+      },
+      {
+        "serverEpochMs": 1798796870639.6045,
+        "method": "GET",
+        "status": 200,
+        "ms": 47.0,
+        "path": "workspaces/b9_c4f5f0aac80b4d7a94aa6d8c04fd5208"
+      },
+      {
+        "serverEpochMs": 1798796870687.6548,
+        "method": "POST",
+        "status": 201,
+        "ms": 47.0,
+        "path": "workspaces/b9_c4f5f0aac80b4d7a94aa6d8c04fd5208/coveragestores"
+      },
+      {
+        "serverEpochMs": 1798796870758.7598,
+        "method": "POST",
+        "status": 201,
+        "ms": 63.0,
+        "path": "workspaces/b9_c4f5f0aac80b4d7a94aa6d8c04fd5208/coveragestores/image_map_28_48ba1103d45243e7a9803171133b23f0/coverages"
+      },
+      {
+        "serverEpochMs": 1798796874600.4358,
+        "method": "GET",
+        "status": 200,
+        "ms": 47.0,
+        "path": "workspaces/b9_c4f5f0aac80b4d7a94aa6d8c04fd5208"
+      },
+      {
+        "serverEpochMs": 1798796874656.5078,
+        "method": "POST",
+        "status": 201,
+        "ms": 62.0,
+        "path": "workspaces/b9_c4f5f0aac80b4d7a94aa6d8c04fd5208/coveragestores"
+      },
+      {
+        "serverEpochMs": 1798796874713.5723,
+        "method": "POST",
+        "status": 201,
+        "ms": 47.0,
+        "path": "workspaces/b9_c4f5f0aac80b4d7a94aa6d8c04fd5208/coveragestores/image_map_29_9bcbf970b64140d29f4ad8d2b092aadd/coverages"
+      },
+      {
+        "serverEpochMs": 1798796878329.664,
+        "method": "GET",
+        "status": 200,
+        "ms": 47.0,
+        "path": "workspaces/b9_c4f5f0aac80b4d7a94aa6d8c04fd5208"
+      },
+      {
+        "serverEpochMs": 1798796878372.7368,
+        "method": "POST",
+        "status": 201,
+        "ms": 31.0,
+        "path": "workspaces/b9_c4f5f0aac80b4d7a94aa6d8c04fd5208/coveragestores"
+      },
+      {
+        "serverEpochMs": 1798796878427.8247,
+        "method": "POST",
+        "status": 201,
+        "ms": 63.0,
+        "path": "workspaces/b9_c4f5f0aac80b4d7a94aa6d8c04fd5208/coveragestores/image_map_30_c5d98048d8044349b3c30673c2b862a3/coverages"
+      },
+      {
+        "serverEpochMs": 1798796882350.4048,
+        "method": "GET",
+        "status": 200,
+        "ms": 47.0,
+        "path": "workspaces/b9_c4f5f0aac80b4d7a94aa6d8c04fd5208"
+      },
+      {
+        "serverEpochMs": 1798796882393.9736,
+        "method": "POST",
+        "status": 201,
+        "ms": 46.0,
+        "path": "workspaces/b9_c4f5f0aac80b4d7a94aa6d8c04fd5208/coveragestores"
+      },
+      {
+        "serverEpochMs": 1798796882448.5293,
+        "method": "POST",
+        "status": 201,
+        "ms": 47.0,
+        "path": "workspaces/b9_c4f5f0aac80b4d7a94aa6d8c04fd5208/coveragestores/image_map_31_7744781b80654a72885713bbd4705598/coverages"
+      },
+      {
+        "serverEpochMs": 1798796886233.5913,
+        "method": "GET",
+        "status": 200,
+        "ms": 47.0,
+        "path": "workspaces/b9_c4f5f0aac80b4d7a94aa6d8c04fd5208"
+      },
+      {
+        "serverEpochMs": 1798796886277.1467,
+        "method": "POST",
+        "status": 201,
+        "ms": 31.0,
+        "path": "workspaces/b9_c4f5f0aac80b4d7a94aa6d8c04fd5208/coveragestores"
+      },
+      {
+        "serverEpochMs": 1798796886336.235,
+        "method": "POST",
+        "status": 201,
+        "ms": 63.0,
+        "path": "workspaces/b9_c4f5f0aac80b4d7a94aa6d8c04fd5208/coveragestores/image_map_32_226ca204b2ee409e96557fc82e3d0179/coverages"
+      }
+    ],
+    "merges": [
+      1798796845671.856,
+      1798796850249.0193,
+      1798796850496.0178,
+      1798796854657.8838,
+      1798796854859.7483,
+      1798796858624.2441,
+      1798796858825.7214,
+      1798796862581.5195,
+      1798796862780.4019,
+      1798796866512.2468,
+      1798796866717.1196,
+      1798796870370.3635,
+      1798796870587.0361,
+      1798796874304.2954,
+      1798796874550.879,
+      1798796878086.529,
+      1798796878277.4854,
+      1798796882092.537,
+      1798796882302.3096,
+      1798796885999.7798
+    ]
+  },
+  "recover-2025": {
+    "tag": "recover-2025",
+    "run": "0082155f981346cba1689d8db57cd249",
+    "browser": "159.0.8154.113",
+    "verifiedSha": "b8782ac548e55076bb693f0b219b8811f091de5d28321dc834706c57e049cb31",
+    "users": 1,
+    "allOverlapMs": 21609.68,
+    "reader": {
+      "sent": 25,
+      "ok": 25,
+      "max": 823,
+      "p95": 734
+    },
+    "cleanup": {
+      "databaseAssetsCredentialsRemoved": true,
+      "geoDataRemoved": true,
+      "samplesRemoved": true,
+      "portsFree": true
+    },
+    "rows": [
+      {
+        "account": "u001",
+        "bytes": 2261866770,
+        "sha256": "b8782ac548e55076bb693f0b219b8811f091de5d28321dc834706c57e049cb31",
+        "chunks": 68,
+        "requests": 71,
+        "repeatedPayloadBytes": 0,
+        "clickedEpochMs": 1798797033513.6,
+        "selectedToClick": 395.0,
+        "first": 2367.4,
+        "transfer": 21609.77,
+        "collected": 23977.17,
+        "stored": 27458.4,
+        "fromReceiptToStored": 3481.23,
+        "accepted": 27840.4,
+        "fromReceiptToAccepted": 3863.23,
+        "map": 29931.7,
+        "fromReceiptToMap": 5954.53,
+        "layer": "image_map_5_d22c4efb27c2456d88b4e8685ce0003d",
+        "bbox": [
+          120.965511,
+          32.00142,
+          121.191855,
+          32.207539
+        ],
+        "overlap": true,
+        "paint": {
+          "url": "/api/images/5/map?layer_name=image_map_5_d22c4efb27c2456d88b4e8685ce0003d&content_version=55648c4b6edf4f1bae4e2a9851e5de9c&bbox=13462700.917811524,3757032.814272983,13501836.676293535,3796168.572754993&width=256&height=256",
+          "count": 1754,
+          "at": 1798797063434.8
+        },
+        "direct": null,
+        "percent": null,
+        "code": 202,
+        "receipt": "saved",
+        "collectedServerEpochMs": 1798797057490.6775,
+        "confirmed": 1342177280,
+        "resumeParts": 28,
+        "resumedBytes": 919689490,
+        "recovery": 6339,
+        "webIO": {
+          "cpu": 10.52,
+          "read": 2268227797,
+          "write": 4523992926
+        },
+        "hash": {
+          "reads": 68,
+          "hashes": 69,
+          "readMs": 2852.699999973178,
+          "digestMs": 1230.3000000081956,
+          "selected": 1798797033118.6,
+          "lastHash": 1798797035177.4001
+        },
+        "terminal": "post",
+        "browserClock": {
+          "browserSentEpochMs": 1798797032690.5,
+          "browserReceivedEpochMs": 1798797032692,
+          "runId": "0082155f981346cba1689d8db57cd249",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798797032691.1604,
+          "serverSentEpochMs": 1798797032691.1604,
+          "serverMonotonicNs": 23993618485900,
+          "lowerOffsetMs": -0.84,
+          "upperOffsetMs": 0.66,
+          "offsetMs": -0.08999999999999997,
+          "uncertaintyMs": 0.75
+        },
+        "directClock": null,
+        "directClicked": null,
+        "directComplete": null,
+        "merge": 3233.25,
+        "openedAfterStoredMs": 89,
+        "imageId": 5,
+        "contentVersion": "55648c4b6edf4f1bae4e2a9851e5de9c",
+        "captureSha256": "19c66007295b9b028b31421ed67fb03ccd009fb96a1b5e2af4a903d0c890e08a",
+        "chunkSize": 33554432,
+        "businessMBps": 94.334,
+        "finalHashAfterClickMs": 1663.8,
+        "offlineMs": 2210,
+        "toMergeMs": 28.53
+      }
+    ],
+    "folder": "run-large-1798797010745834200",
+    "indexSha256": "fb2d257848c4c3b59a83f69560ff15ca51e470b27288286680483b3d06905567",
+    "raster": {
+      "width": 26426,
+      "height": 28311,
+      "crs": "PROJCS[\"CGCS2000 / 3-degree Gauss-Kruger zone 40\",GEOGCS[\"China Geodetic Coordinate System 2000\",DATUM[\"China_2000\",SPHEROID[\"CGCS2000\",6378137,298.257222101004,AUTHORITY[\"EPSG\",\"1024\"]],AUTHORITY[\"EPSG\",\"1043\"]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433,AUTHORITY[\"EPSG\",\"9122\"]],AUTHORITY[\"EPSG\",\"4490\"]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",120],PARAMETER[\"scale_factor\",1],PARAMETER[\"false_easting\",40500000],PARAMETER[\"false_northing\",0],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH],AUTHORITY[\"EPSG\",\"4528\"]]",
+      "overviews": [
+        2,
+        4,
+        8,
+        16,
+        32
+      ],
+      "bounds": [
+        120.965511,
+        32.00142,
+        121.191855,
+        32.207539
+      ]
+    },
+    "geoRest": [
+      {
+        "serverEpochMs": 1798797061024.624,
+        "method": "GET",
+        "status": 404,
+        "ms": 46.0,
+        "path": "workspaces/b9_0082155f981346cba1689d8db57cd249"
+      },
+      {
+        "serverEpochMs": 1798797061100.0718,
+        "method": "POST",
+        "status": 201,
+        "ms": 79.0,
+        "path": "workspaces"
+      },
+      {
+        "serverEpochMs": 1798797061152.6313,
+        "method": "POST",
+        "status": 201,
+        "ms": 46.0,
+        "path": "workspaces/b9_0082155f981346cba1689d8db57cd249/coveragestores"
+      },
+      {
+        "serverEpochMs": 1798797061752.8767,
+        "method": "POST",
+        "status": 201,
+        "ms": 610.0,
+        "path": "workspaces/b9_0082155f981346cba1689d8db57cd249/coveragestores/image_map_5_d22c4efb27c2456d88b4e8685ce0003d/coverages"
+      }
+    ],
+    "merges": [
+      1798797057519.211,
+      1798797060752.4604
+    ]
+  },
+  "slow": {
+    "tag": "slow",
+    "run": "1f2d61f87cb34e868b51deeefc48d630",
+    "browser": "159.0.8154.113",
+    "verifiedSha": "8c31bb0edca2c82a35791e36f6563f67b01ecbe6d79635dcbb806d0143aebc05",
+    "users": 1,
+    "allOverlapMs": 85749.81,
+    "reader": {
+      "sent": 0,
+      "ok": 0,
+      "max": 0,
+      "p95": null
+    },
+    "cleanup": {
+      "databaseAssetsCredentialsRemoved": true,
+      "geoDataRemoved": true,
+      "samplesRemoved": true,
+      "portsFree": true
+    },
+    "rows": [
+      {
+        "account": "u001",
+        "bytes": 36771422,
+        "sha256": "8c31bb0edca2c82a35791e36f6563f67b01ecbe6d79635dcbb806d0143aebc05",
+        "chunks": 2,
+        "requests": 2,
+        "repeatedPayloadBytes": 0,
+        "clickedEpochMs": 1798797099807.4001,
+        "selectedToClick": 418.9,
+        "first": 43.6,
+        "transfer": 85749.92,
+        "collected": 85793.52,
+        "stored": 85983.6,
+        "fromReceiptToStored": 190.08,
+        "accepted": 86346.6,
+        "fromReceiptToAccepted": 553.08,
+        "map": 88548.2,
+        "fromReceiptToMap": 2754.68,
+        "layer": "image_map_5_70d0b22023f4474aa9ea9ccb0ac2ce18",
+        "bbox": [
+          121.066304,
+          32.08025,
+          121.096258,
+          32.105749
+        ],
+        "overlap": true,
+        "paint": {
+          "url": "/api/images/5/map?layer_name=image_map_5_70d0b22023f4474aa9ea9ccb0ac2ce18&content_version=56401afdc20345669a44ccb9e87afe24&bbox=13474930.84233715,3776600.6935139876,13477376.827242276,3779046.678419113&width=256&height=256",
+          "count": 126,
+          "at": 1798797188299.1
+        },
+        "direct": null,
+        "percent": null,
+        "code": 202,
+        "receipt": "saved",
+        "collectedServerEpochMs": 1798797185600.811,
+        "webIO": {
+          "cpu": 1.89,
+          "read": 34365,
+          "write": 3639876
+        },
+        "hash": {
+          "reads": 2,
+          "hashes": 3,
+          "readMs": 40.69999999925494,
+          "digestMs": 19.80000000447035,
+          "selected": 1798797099388.5,
+          "lastHash": 1798797099441.1
+        },
+        "terminal": "post",
+        "browserClock": {
+          "browserSentEpochMs": 1798797098972.4001,
+          "browserReceivedEpochMs": 1798797098973.6,
+          "runId": "1f2d61f87cb34e868b51deeefc48d630",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798797098972.8906,
+          "serverSentEpochMs": 1798797098972.8906,
+          "serverMonotonicNs": 24059900275600,
+          "lowerOffsetMs": -0.709,
+          "upperOffsetMs": 0.49,
+          "offsetMs": -0.10949999999999999,
+          "uncertaintyMs": 0.5994999999999999
+        },
+        "directClock": null,
+        "directClicked": null,
+        "directComplete": null,
+        "merge": 112.71,
+        "openedAfterStoredMs": 384,
+        "imageId": 5,
+        "contentVersion": "56401afdc20345669a44ccb9e87afe24",
+        "captureSha256": "f7fa62912f7242b5f315b32f5218a41820cc217fb7d4376b994778f8eedc64a3",
+        "chunkSize": 33554432,
+        "businessMBps": 0.429,
+        "finalHashAfterClickMs": -366.3,
+        "toMergeMs": 33.81
+      }
+    ],
+    "folder": "run-large-1798797077390032800",
+    "indexSha256": "fb2d257848c4c3b59a83f69560ff15ca51e470b27288286680483b3d06905567",
+    "raster": {
+      "width": 3500,
+      "height": 3500,
+      "crs": "EPSG:4528",
+      "overviews": [],
+      "bounds": [
+        121.066304,
+        32.08025,
+        121.096258,
+        32.105749
+      ]
+    },
+    "geoRest": [
+      {
+        "serverEpochMs": 1798797185830.523,
+        "method": "GET",
+        "status": 404,
+        "ms": 47.0,
+        "path": "workspaces/b9_1f2d61f87cb34e868b51deeefc48d630"
+      },
+      {
+        "serverEpochMs": 1798797185892.588,
+        "method": "POST",
+        "status": 201,
+        "ms": 62.0,
+        "path": "workspaces"
+      },
+      {
+        "serverEpochMs": 1798797185940.6616,
+        "method": "POST",
+        "status": 201,
+        "ms": 47.0,
+        "path": "workspaces/b9_1f2d61f87cb34e868b51deeefc48d630/coveragestores"
+      },
+      {
+        "serverEpochMs": 1798797186684.243,
+        "method": "POST",
+        "status": 201,
+        "ms": 735.0,
+        "path": "workspaces/b9_1f2d61f87cb34e868b51deeefc48d630/coveragestores/image_map_5_70d0b22023f4474aa9ea9ccb0ac2ce18/coverages"
+      }
+    ],
+    "merges": [
+      1798797185634.6162,
+      1798797185747.3306
+    ]
+  },
+  "recover-2024": {
+    "tag": "recover-2024",
+    "run": "4558bc5efdad40cba3ad88958a9a6580",
+    "browser": "159.0.8154.113",
+    "verifiedSha": "f9c9e1c14fba564418be5b69d30a8f6ae124076aa15467eb4079b4caf120c0cc",
+    "users": 1,
+    "allOverlapMs": 14499.42,
+    "reader": {
+      "sent": 20,
+      "ok": 20,
+      "max": 956,
+      "p95": 768
+    },
+    "cleanup": {
+      "databaseAssetsCredentialsRemoved": true,
+      "geoDataRemoved": true,
+      "samplesRemoved": true,
+      "portsFree": true
+    },
+    "rows": [
+      {
+        "account": "u001",
+        "bytes": 1445073721,
+        "sha256": "f9c9e1c14fba564418be5b69d30a8f6ae124076aa15467eb4079b4caf120c0cc",
+        "chunks": 44,
+        "requests": 47,
+        "repeatedPayloadBytes": 0,
+        "clickedEpochMs": 1798797223888.3,
+        "selectedToClick": 402.9,
+        "first": 1642.7,
+        "transfer": 14499.89,
+        "collected": 16142.59,
+        "stored": 19123.7,
+        "fromReceiptToStored": 2981.11,
+        "accepted": 19484.7,
+        "fromReceiptToAccepted": 3342.11,
+        "map": 21224.6,
+        "fromReceiptToMap": 5082.01,
+        "layer": "image_map_5_5115b83f86404aceaeddb07b8cd94d03",
+        "bbox": [
+          120.965508,
+          32.001416,
+          121.191854,
+          32.207536
+        ],
+        "overlap": true,
+        "paint": {
+          "url": "/api/images/5/map?layer_name=image_map_5_5115b83f86404aceaeddb07b8cd94d03&content_version=bfe21fab19f24a62a2d4bd0321556e9f&bbox=13462700.917811524,3757032.814272983,13540972.434775544,3835304.3312370037&width=256&height=256",
+          "count": 439,
+          "at": 1798797245103.0999
+        },
+        "direct": null,
+        "percent": null,
+        "code": 202,
+        "receipt": "saved",
+        "collectedServerEpochMs": 1798797240030.4233,
+        "confirmed": 872415232,
+        "resumeParts": 18,
+        "resumedBytes": 572658489,
+        "recovery": 4725,
+        "webIO": {
+          "cpu": 6.95,
+          "read": 1451985792,
+          "write": 2890327436
+        },
+        "hash": {
+          "reads": 44,
+          "hashes": 45,
+          "readMs": 2036.4999999925494,
+          "digestMs": 787.5000000037253,
+          "selected": 1798797223485.4,
+          "lastHash": 1798797224916.3
+        },
+        "terminal": "post",
+        "browserClock": {
+          "browserSentEpochMs": 1798797223045.4,
+          "browserReceivedEpochMs": 1798797223046.8,
+          "runId": "4558bc5efdad40cba3ad88958a9a6580",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798797223045.63,
+          "serverSentEpochMs": 1798797223045.63,
+          "serverMonotonicNs": 24183973309000,
+          "lowerOffsetMs": -1.17,
+          "upperOffsetMs": 0.23,
+          "offsetMs": -0.47,
+          "uncertaintyMs": 0.7
+        },
+        "directClock": null,
+        "directClicked": null,
+        "directComplete": null,
+        "merge": 2805.72,
+        "openedAfterStoredMs": 62,
+        "imageId": 5,
+        "contentVersion": "bfe21fab19f24a62a2d4bd0321556e9f",
+        "captureSha256": "914e8a949ae654dbd730f610f744f9244941f11403edcb89228257893b678ff0",
+        "chunkSize": 33554432,
+        "businessMBps": 89.519,
+        "finalHashAfterClickMs": 1028.0,
+        "offlineMs": 1819,
+        "toMergeMs": 28.52
+      }
+    ],
+    "folder": "run-large-1798797201422255500",
+    "indexSha256": "fb2d257848c4c3b59a83f69560ff15ca51e470b27288286680483b3d06905567",
+    "raster": {
+      "width": 21141,
+      "height": 22649,
+      "crs": "PROJCS[\"CGCS2000 / 3-degree Gauss-Kruger zone 40\",GEOGCS[\"China Geodetic Coordinate System 2000\",DATUM[\"China_2000\",SPHEROID[\"CGCS2000\",6378137,298.257222101004,AUTHORITY[\"EPSG\",\"1024\"]],AUTHORITY[\"EPSG\",\"1043\"]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433,AUTHORITY[\"EPSG\",\"9122\"]],AUTHORITY[\"EPSG\",\"4490\"]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",120],PARAMETER[\"scale_factor\",1],PARAMETER[\"false_easting\",40500000],PARAMETER[\"false_northing\",0],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH],AUTHORITY[\"EPSG\",\"4528\"]]",
+      "overviews": [
+        2,
+        4,
+        8,
+        16,
+        32,
+        64,
+        127
+      ],
+      "bounds": [
+        120.965508,
+        32.001416,
+        121.191854,
+        32.207536
+      ]
+    },
+    "geoRest": [
+      {
+        "serverEpochMs": 1798797243056.5488,
+        "method": "GET",
+        "status": 404,
+        "ms": 32.0,
+        "path": "workspaces/b9_4558bc5efdad40cba3ad88958a9a6580"
+      },
+      {
+        "serverEpochMs": 1798797243130.4407,
+        "method": "POST",
+        "status": 201,
+        "ms": 78.0,
+        "path": "workspaces"
+      },
+      {
+        "serverEpochMs": 1798797243182.4207,
+        "method": "POST",
+        "status": 201,
+        "ms": 47.0,
+        "path": "workspaces/b9_4558bc5efdad40cba3ad88958a9a6580/coveragestores"
+      },
+      {
+        "serverEpochMs": 1798797243742.08,
+        "method": "POST",
+        "status": 201,
+        "ms": 562.0,
+        "path": "workspaces/b9_4558bc5efdad40cba3ad88958a9a6580/coveragestores/image_map_5_5115b83f86404aceaeddb07b8cd94d03/coverages"
+      }
+    ],
+    "merges": [
+      1798797240058.9412,
+      1798797242864.6648
+    ]
+  },
+  "ten-2024": {
+    "tag": "ten-2024",
+    "run": "1b22f5830cb44c71a2f7b4581cc1173c",
+    "browser": "159.0.8154.113",
+    "verifiedSha": "f9c9e1c14fba564418be5b69d30a8f6ae124076aa15467eb4079b4caf120c0cc",
+    "users": 10,
+    "allOverlapMs": 52476.03,
+    "reader": {
+      "sent": 90,
+      "ok": 90,
+      "max": 279,
+      "p95": 59
+    },
+    "cleanup": {
+      "databaseAssetsCredentialsRemoved": true,
+      "geoDataRemoved": true,
+      "samplesRemoved": true,
+      "portsFree": true
+    },
+    "rows": [
+      {
+        "account": "u001",
+        "bytes": 1445073721,
+        "sha256": "f9c9e1c14fba564418be5b69d30a8f6ae124076aa15467eb4079b4caf120c0cc",
+        "chunks": 44,
+        "requests": 44,
+        "repeatedPayloadBytes": 0,
+        "clickedEpochMs": 1798797287091.7,
+        "selectedToClick": 1453.4,
+        "first": 2825.3,
+        "transfer": 53047.38,
+        "collected": 55872.68,
+        "stored": 66124.3,
+        "fromReceiptToStored": 10251.62,
+        "accepted": 66303.3,
+        "fromReceiptToAccepted": 10430.62,
+        "map": 67433.9,
+        "fromReceiptToMap": 11561.22,
+        "layer": "image_map_25_b1ff9855b9834d07941bad92dfefd3b3",
+        "bbox": [
+          120.965508,
+          32.001416,
+          121.191854,
+          32.207536
+        ],
+        "overlap": true,
+        "paint": {
+          "url": "/api/images/25/map?layer_name=image_map_25_b1ff9855b9834d07941bad92dfefd3b3&content_version=ae54320f22fe4bb1a0b9757f804d90e5&bbox=13482268.797052529,3776600.6935139876,13501836.676293533,3796168.5727549926&width=256&height=256",
+          "count": 1439,
+          "at": 1798797354511.1
+        },
+        "direct": null,
+        "percent": null,
+        "code": 202,
+        "receipt": "saved",
+        "collectedServerEpochMs": 1798797342964.2373,
+        "webIO": {
+          "cpu": 58.09,
+          "read": 4474633216,
+          "write": 18695013751
+        },
+        "hash": {
+          "reads": 44,
+          "hashes": 45,
+          "readMs": 6561.600000008941,
+          "digestMs": 1657.6000000014901,
+          "selected": 1798797285638.3,
+          "lastHash": 1798797289799.7
+        },
+        "terminal": "post",
+        "browserClock": {
+          "browserSentEpochMs": 1798797285144.5,
+          "browserReceivedEpochMs": 1798797285148.7,
+          "runId": "1b22f5830cb44c71a2f7b4581cc1173c",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798797285146.4573,
+          "serverSentEpochMs": 1798797285146.4573,
+          "serverMonotonicNs": 24246073979200,
+          "lowerOffsetMs": -2.243,
+          "upperOffsetMs": 1.957,
+          "offsetMs": -0.1429999999999999,
+          "uncertaintyMs": 2.1
+        },
+        "directClock": null,
+        "directClicked": null,
+        "directComplete": null,
+        "openedAfterStoredMs": 353,
+        "imageId": 25,
+        "contentVersion": "ae54320f22fe4bb1a0b9757f804d90e5",
+        "captureSha256": "914e8a949ae654dbd730f610f744f9244941f11403edcb89228257893b678ff0",
+        "chunkSize": 33554432,
+        "businessMBps": 25.864,
+        "finalHashAfterClickMs": 2708.0,
+        "toMergeMs": 7021.17,
+        "merge": 3065.93
+      },
+      {
+        "account": "u003",
+        "bytes": 1445073721,
+        "sha256": "f9c9e1c14fba564418be5b69d30a8f6ae124076aa15467eb4079b4caf120c0cc",
+        "chunks": 44,
+        "requests": 44,
+        "repeatedPayloadBytes": 0,
+        "clickedEpochMs": 1798797287145,
+        "selectedToClick": 1515,
+        "first": 2741,
+        "transfer": 52973.11,
+        "collected": 55714.11,
+        "stored": 62842,
+        "fromReceiptToStored": 7127.89,
+        "accepted": 63079,
+        "fromReceiptToAccepted": 7364.89,
+        "map": 64830,
+        "fromReceiptToMap": 9115.89,
+        "layer": "image_map_24_ad26212a460743c98480fb4fda6a088b",
+        "bbox": [
+          120.965508,
+          32.001416,
+          121.191854,
+          32.207536
+        ],
+        "overlap": true,
+        "paint": {
+          "url": "/api/images/24/map?layer_name=image_map_24_ad26212a460743c98480fb4fda6a088b&content_version=cc4ee4b672f049a2b84e7ab817489be7&bbox=13462700.917811524,3757032.814272983,13482268.797052529,3776600.693513988&width=256&height=256",
+          "count": 2199,
+          "at": 1798797351960.7
+        },
+        "direct": null,
+        "percent": null,
+        "code": 202,
+        "receipt": "saved",
+        "collectedServerEpochMs": 1798797342859.2676,
+        "webIO": {
+          "cpu": 55.88,
+          "read": 3121934550,
+          "write": 17344314675
+        },
+        "hash": {
+          "reads": 44,
+          "hashes": 45,
+          "readMs": 6597.600000005215,
+          "digestMs": 1700.9000000059605,
+          "selected": 1798797285630,
+          "lastHash": 1798797289799.5999
+        },
+        "terminal": "receipt",
+        "browserClock": {
+          "browserSentEpochMs": 1798797285144.4,
+          "browserReceivedEpochMs": 1798797285148.2,
+          "runId": "1b22f5830cb44c71a2f7b4581cc1173c",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798797285146.4573,
+          "serverSentEpochMs": 1798797285146.4573,
+          "serverMonotonicNs": 24246073870200,
+          "lowerOffsetMs": -1.743,
+          "upperOffsetMs": 2.057,
+          "offsetMs": 0.15699999999999992,
+          "uncertaintyMs": 1.9
+        },
+        "directClock": null,
+        "directClicked": null,
+        "directComplete": null,
+        "openedAfterStoredMs": 928,
+        "imageId": 24,
+        "contentVersion": "cc4ee4b672f049a2b84e7ab817489be7",
+        "captureSha256": "914e8a949ae654dbd730f610f744f9244941f11403edcb89228257893b678ff0",
+        "chunkSize": 33554432,
+        "businessMBps": 25.937,
+        "finalHashAfterClickMs": 2654.6,
+        "toMergeMs": 3502.39,
+        "merge": 3476.36
+      },
+      {
+        "account": "u004",
+        "bytes": 1445073721,
+        "sha256": "f9c9e1c14fba564418be5b69d30a8f6ae124076aa15467eb4079b4caf120c0cc",
+        "chunks": 44,
+        "requests": 44,
+        "repeatedPayloadBytes": 0,
+        "clickedEpochMs": 1798797287092,
+        "selectedToClick": 1462.9,
+        "first": 2933,
+        "transfer": 53635.66,
+        "collected": 56568.66,
+        "stored": 75643,
+        "fromReceiptToStored": 19074.34,
+        "accepted": 75799,
+        "fromReceiptToAccepted": 19230.34,
+        "map": 77475.1,
+        "fromReceiptToMap": 20906.44,
+        "layer": "image_map_28_5d74d9e814a84f01b5ab7ee9ccad0c05",
+        "bbox": [
+          120.965508,
+          32.001416,
+          121.191854,
+          32.207536
+        ],
+        "overlap": true,
+        "paint": {
+          "url": "/api/images/28/map?layer_name=image_map_28_5d74d9e814a84f01b5ab7ee9ccad0c05&content_version=f8e4f9c797294b2bbd1fc32c9acab51f&bbox=13462700.917811524,3776600.6935139876,13482268.797052529,3796168.5727549926&width=256&height=256",
+          "count": 2366,
+          "at": 1798797364551.3
+        },
+        "direct": null,
+        "percent": null,
+        "code": 202,
+        "receipt": "saved",
+        "collectedServerEpochMs": 1798797343660.588,
+        "webIO": {
+          "cpu": 65.84,
+          "read": 8910770980,
+          "write": 23125101551
+        },
+        "hash": {
+          "reads": 44,
+          "hashes": 45,
+          "readMs": 6750.099999990314,
+          "digestMs": 1629.4000000059605,
+          "selected": 1798797285629.1,
+          "lastHash": 1798797289861.4001
+        },
+        "terminal": "receipt",
+        "browserClock": {
+          "browserSentEpochMs": 1798797285154.4001,
+          "browserReceivedEpochMs": 1798797285159.7,
+          "runId": "1b22f5830cb44c71a2f7b4581cc1173c",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798797285156.974,
+          "serverSentEpochMs": 1798797285156.974,
+          "serverMonotonicNs": 24246084289100,
+          "lowerOffsetMs": -2.726,
+          "upperOffsetMs": 2.574,
+          "offsetMs": -0.07600000000000007,
+          "uncertaintyMs": 2.65
+        },
+        "directClock": null,
+        "directClicked": null,
+        "directComplete": null,
+        "openedAfterStoredMs": 904,
+        "imageId": 28,
+        "contentVersion": "f8e4f9c797294b2bbd1fc32c9acab51f",
+        "captureSha256": "914e8a949ae654dbd730f610f744f9244941f11403edcb89228257893b678ff0",
+        "chunkSize": 33554432,
+        "businessMBps": 25.545,
+        "finalHashAfterClickMs": 2769.4,
+        "toMergeMs": 15960.26,
+        "merge": 2973.45
+      },
+      {
+        "account": "u005",
+        "bytes": 1445073721,
+        "sha256": "f9c9e1c14fba564418be5b69d30a8f6ae124076aa15467eb4079b4caf120c0cc",
+        "chunks": 44,
+        "requests": 44,
+        "repeatedPayloadBytes": 0,
+        "clickedEpochMs": 1798797287002.7998,
+        "selectedToClick": 1372.0,
+        "first": 3062.2,
+        "transfer": 53685.67,
+        "collected": 56747.87,
+        "stored": 78713.2,
+        "fromReceiptToStored": 21965.33,
+        "accepted": 78866.2,
+        "fromReceiptToAccepted": 22118.33,
+        "map": 80004.5,
+        "fromReceiptToMap": 23256.63,
+        "layer": "image_map_29_c821301a99564ab4befbb8975d336b25",
+        "bbox": [
+          120.965508,
+          32.001416,
+          121.191854,
+          32.207536
+        ],
+        "overlap": true,
+        "paint": {
+          "url": "/api/images/29/map?layer_name=image_map_29_c821301a99564ab4befbb8975d336b25&content_version=ebfff08256d54c1da07863344316ea1c&bbox=13482268.797052529,3776600.6935139876,13501836.676293533,3796168.5727549926&width=256&height=256",
+          "count": 1439,
+          "at": 1798797366991.5999
+        },
+        "direct": null,
+        "percent": null,
+        "code": 202,
+        "receipt": "saved",
+        "collectedServerEpochMs": 1798797343749.5212,
+        "webIO": {
+          "cpu": 67.8,
+          "read": 10087303652,
+          "write": 24299583857
+        },
+        "hash": {
+          "reads": 44,
+          "hashes": 45,
+          "readMs": 6766.300000011921,
+          "digestMs": 1695.3000000044703,
+          "selected": 1798797285630.7998,
+          "lastHash": 1798797289889
+        },
+        "terminal": "post",
+        "browserClock": {
+          "browserSentEpochMs": 1798797285142.7998,
+          "browserReceivedEpochMs": 1798797285146.4,
+          "runId": "1b22f5830cb44c71a2f7b4581cc1173c",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798797285143.447,
+          "serverSentEpochMs": 1798797285143.447,
+          "serverMonotonicNs": 24246071575600,
+          "lowerOffsetMs": -2.953,
+          "upperOffsetMs": 0.647,
+          "offsetMs": -1.153,
+          "uncertaintyMs": 1.7999999999999998
+        },
+        "directClock": null,
+        "directClicked": null,
+        "directComplete": null,
+        "openedAfterStoredMs": 349,
+        "imageId": 29,
+        "contentVersion": "ebfff08256d54c1da07863344316ea1c",
+        "captureSha256": "914e8a949ae654dbd730f610f744f9244941f11403edcb89228257893b678ff0",
+        "chunkSize": 33554432,
+        "businessMBps": 25.465,
+        "finalHashAfterClickMs": 2886.2,
+        "toMergeMs": 18999.0,
+        "merge": 2812.1
+      },
+      {
+        "account": "u006",
+        "bytes": 1445073721,
+        "sha256": "f9c9e1c14fba564418be5b69d30a8f6ae124076aa15467eb4079b4caf120c0cc",
+        "chunks": 44,
+        "requests": 44,
+        "repeatedPayloadBytes": 0,
+        "clickedEpochMs": 1798797287123.7,
+        "selectedToClick": 1478.2,
+        "first": 2976.3,
+        "transfer": 54191.23,
+        "collected": 57167.53,
+        "stored": 88151.3,
+        "fromReceiptToStored": 30983.77,
+        "accepted": 88269.3,
+        "fromReceiptToAccepted": 31101.77,
+        "map": 89390.0,
+        "fromReceiptToMap": 32222.47,
+        "layer": "image_map_32_bc7bcfdb72cd41d1885e89aa5de40e0d",
+        "bbox": [
+          120.965508,
+          32.001416,
+          121.191854,
+          32.207536
+        ],
+        "overlap": true,
+        "paint": {
+          "url": "/api/images/32/map?layer_name=image_map_32_bc7bcfdb72cd41d1885e89aa5de40e0d&content_version=141eafcfe25e4978a23df26a5f1be4fd&bbox=13482268.797052529,3757032.814272983,13501836.676293533,3776600.693513988&width=256&height=256",
+          "count": 1195,
+          "at": 1798797376502.3
+        },
+        "direct": null,
+        "percent": null,
+        "code": 202,
+        "receipt": "saved",
+        "collectedServerEpochMs": 1798797344290.1794,
+        "webIO": {
+          "cpu": 75.33,
+          "read": 14667989205,
+          "write": 28874069124
+        },
+        "hash": {
+          "reads": 44,
+          "hashes": 45,
+          "readMs": 6723.20000000298,
+          "digestMs": 1773.9000000022352,
+          "selected": 1798797285645.5,
+          "lastHash": 1798797289942.8
+        },
+        "terminal": "post",
+        "browserClock": {
+          "browserSentEpochMs": 1798797285142.7,
+          "browserReceivedEpochMs": 1798797285146.3,
+          "runId": "1b22f5830cb44c71a2f7b4581cc1173c",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798797285143.447,
+          "serverSentEpochMs": 1798797285143.447,
+          "serverMonotonicNs": 24246071240100,
+          "lowerOffsetMs": -2.853,
+          "upperOffsetMs": 0.747,
+          "offsetMs": -1.0530000000000002,
+          "uncertaintyMs": 1.8
+        },
+        "directClock": null,
+        "directClicked": null,
+        "directComplete": null,
+        "openedAfterStoredMs": 342,
+        "imageId": 32,
+        "contentVersion": "141eafcfe25e4978a23df26a5f1be4fd",
+        "captureSha256": "914e8a949ae654dbd730f610f744f9244941f11403edcb89228257893b678ff0",
+        "chunkSize": 33554432,
+        "businessMBps": 25.278,
+        "finalHashAfterClickMs": 2819.1,
+        "toMergeMs": 27948.84,
+        "merge": 2880.01
+      },
+      {
+        "account": "u007",
+        "bytes": 1445073721,
+        "sha256": "f9c9e1c14fba564418be5b69d30a8f6ae124076aa15467eb4079b4caf120c0cc",
+        "chunks": 44,
+        "requests": 44,
+        "repeatedPayloadBytes": 0,
+        "clickedEpochMs": 1798797287145.3,
+        "selectedToClick": 1515.9,
+        "first": 2795.7,
+        "transfer": 53324.14,
+        "collected": 56119.84,
+        "stored": 69383.7,
+        "fromReceiptToStored": 13263.86,
+        "accepted": 69526.7,
+        "fromReceiptToAccepted": 13406.86,
+        "map": 70675.5,
+        "fromReceiptToMap": 14555.66,
+        "layer": "image_map_26_2661339635f447b1847d37626168013a",
+        "bbox": [
+          120.965508,
+          32.001416,
+          121.191854,
+          32.207536
+        ],
+        "overlap": true,
+        "paint": {
+          "url": "/api/images/26/map?layer_name=image_map_26_2661339635f447b1847d37626168013a&content_version=1b4db07010194c26a04705973351dbbf&bbox=13482268.797052529,3757032.814272983,13501836.676293533,3776600.693513988&width=256&height=256",
+          "count": 1195,
+          "at": 1798797357811.5
+        },
+        "direct": null,
+        "percent": null,
+        "code": 202,
+        "receipt": "saved",
+        "collectedServerEpochMs": 1798797343265.2505,
+        "webIO": {
+          "cpu": 60.52,
+          "read": 5766653276,
+          "write": 19985032039
+        },
+        "hash": {
+          "reads": 44,
+          "hashes": 45,
+          "readMs": 6604.500000003725,
+          "digestMs": 1664.4000000059605,
+          "selected": 1798797285629.4,
+          "lastHash": 1798797289815.4
+        },
+        "terminal": "post",
+        "browserClock": {
+          "browserSentEpochMs": 1798797285144.5,
+          "browserReceivedEpochMs": 1798797285148.2,
+          "runId": "1b22f5830cb44c71a2f7b4581cc1173c",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798797285146.4573,
+          "serverSentEpochMs": 1798797285146.4573,
+          "serverMonotonicNs": 24246073802500,
+          "lowerOffsetMs": -1.743,
+          "upperOffsetMs": 1.957,
+          "offsetMs": 0.10699999999999998,
+          "uncertaintyMs": 1.85
+        },
+        "directClock": null,
+        "directClicked": null,
+        "directComplete": null,
+        "openedAfterStoredMs": 416,
+        "imageId": 26,
+        "contentVersion": "1b4db07010194c26a04705973351dbbf",
+        "captureSha256": "914e8a949ae654dbd730f610f744f9244941f11403edcb89228257893b678ff0",
+        "chunkSize": 33554432,
+        "businessMBps": 25.75,
+        "finalHashAfterClickMs": 2670.1,
+        "toMergeMs": 9946.25,
+        "merge": 3161.26
+      },
+      {
+        "account": "u008",
+        "bytes": 1445073721,
+        "sha256": "f9c9e1c14fba564418be5b69d30a8f6ae124076aa15467eb4079b4caf120c0cc",
+        "chunks": 44,
+        "requests": 44,
+        "repeatedPayloadBytes": 0,
+        "clickedEpochMs": 1798797287164.7002,
+        "selectedToClick": 1523.9,
+        "first": 2658.3,
+        "transfer": 52752.73,
+        "collected": 55411.03,
+        "stored": 59206.3,
+        "fromReceiptToStored": 3795.27,
+        "accepted": 59615.3,
+        "fromReceiptToAccepted": 4204.27,
+        "map": 61705.7,
+        "fromReceiptToMap": 6294.67,
+        "layer": "image_map_23_832a048d1c1e4a4f9e4ee62deeecea05",
+        "bbox": [
+          120.965508,
+          32.001416,
+          121.191854,
+          32.207536
+        ],
+        "overlap": true,
+        "paint": {
+          "url": "/api/images/23/map?layer_name=image_map_23_832a048d1c1e4a4f9e4ee62deeecea05&content_version=b49c95401dcf4717bdfe397d9df72059&bbox=13462700.917811524,3757032.814272983,13619243.951739565,3913575.848201024&width=256&height=256",
+          "count": 88,
+          "at": 1798797348838.7002
+        },
+        "direct": null,
+        "percent": null,
+        "code": 202,
+        "receipt": "saved",
+        "collectedServerEpochMs": 1798797342576.035,
+        "webIO": {
+          "cpu": 52.97,
+          "read": 1452511895,
+          "write": 15899082826
+        },
+        "hash": {
+          "reads": 44,
+          "hashes": 45,
+          "readMs": 6425.299999978393,
+          "digestMs": 1606.0000000037253,
+          "selected": 1798797285640.8,
+          "lastHash": 1798797289699.1
+        },
+        "terminal": "post",
+        "browserClock": {
+          "browserSentEpochMs": 1798797285142.7002,
+          "browserReceivedEpochMs": 1798797285146.6,
+          "runId": "1b22f5830cb44c71a2f7b4581cc1173c",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798797285144.959,
+          "serverSentEpochMs": 1798797285144.959,
+          "serverMonotonicNs": 24246072491400,
+          "lowerOffsetMs": -1.641,
+          "upperOffsetMs": 2.259,
+          "offsetMs": 0.30899999999999994,
+          "uncertaintyMs": 1.95
+        },
+        "directClock": null,
+        "directClicked": null,
+        "directComplete": null,
+        "openedAfterStoredMs": 446,
+        "imageId": 23,
+        "contentVersion": "b49c95401dcf4717bdfe397d9df72059",
+        "captureSha256": "914e8a949ae654dbd730f610f744f9244941f11403edcb89228257893b678ff0",
+        "chunkSize": 33554432,
+        "businessMBps": 26.079,
+        "finalHashAfterClickMs": 2534.4,
+        "toMergeMs": 58.1,
+        "merge": 3549.93
+      },
+      {
+        "account": "u009",
+        "bytes": 1445073721,
+        "sha256": "f9c9e1c14fba564418be5b69d30a8f6ae124076aa15467eb4079b4caf120c0cc",
+        "chunks": 44,
+        "requests": 44,
+        "repeatedPayloadBytes": 0,
+        "clickedEpochMs": 1798797287178.0999,
+        "selectedToClick": 1548.1,
+        "first": 2836.9,
+        "transfer": 53336.88,
+        "collected": 56173.78,
+        "stored": 72448.9,
+        "fromReceiptToStored": 16275.12,
+        "accepted": 72597.9,
+        "fromReceiptToAccepted": 16424.12,
+        "map": 73778.4,
+        "fromReceiptToMap": 17604.62,
+        "layer": "image_map_27_92cd70edd771460fb82ed646f1a044e4",
+        "bbox": [
+          120.965508,
+          32.001416,
+          121.191854,
+          32.207536
+        ],
+        "overlap": true,
+        "paint": {
+          "url": "/api/images/27/map?layer_name=image_map_27_92cd70edd771460fb82ed646f1a044e4&content_version=276c1b48e2b34af09385a8276411e6bc&bbox=13482268.797052529,3757032.814272983,13501836.676293533,3776600.693513988&width=256&height=256",
+          "count": 1195,
+          "at": 1798797360942.7
+        },
+        "direct": null,
+        "percent": null,
+        "code": 202,
+        "receipt": "saved",
+        "collectedServerEpochMs": 1798797343351.4832,
+        "webIO": {
+          "cpu": 63.33,
+          "read": 7463564084,
+          "write": 21679930229
+        },
+        "hash": {
+          "reads": 44,
+          "hashes": 45,
+          "readMs": 6651.399999991059,
+          "digestMs": 1707.0999999977648,
+          "selected": 1798797285630,
+          "lastHash": 1798797289861.5
+        },
+        "terminal": "post",
+        "browserClock": {
+          "browserSentEpochMs": 1798797285144.5999,
+          "browserReceivedEpochMs": 1798797285150.0999,
+          "runId": "1b22f5830cb44c71a2f7b4581cc1173c",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798797285146.9573,
+          "serverSentEpochMs": 1798797285146.9573,
+          "serverMonotonicNs": 24246074566200,
+          "lowerOffsetMs": -3.143,
+          "upperOffsetMs": 2.357,
+          "offsetMs": -0.3929999999999998,
+          "uncertaintyMs": 2.75
+        },
+        "directClock": null,
+        "directClicked": null,
+        "directComplete": null,
+        "openedAfterStoredMs": 396,
+        "imageId": 27,
+        "contentVersion": "276c1b48e2b34af09385a8276411e6bc",
+        "captureSha256": "914e8a949ae654dbd730f610f744f9244941f11403edcb89228257893b678ff0",
+        "chunkSize": 33554432,
+        "businessMBps": 25.725,
+        "finalHashAfterClickMs": 2683.4,
+        "toMergeMs": 13171.03,
+        "merge": 2950.29
+      },
+      {
+        "account": "u010",
+        "bytes": 1445073721,
+        "sha256": "f9c9e1c14fba564418be5b69d30a8f6ae124076aa15467eb4079b4caf120c0cc",
+        "chunks": 44,
+        "requests": 44,
+        "repeatedPayloadBytes": 0,
+        "clickedEpochMs": 1798797287155.7,
+        "selectedToClick": 1526.4,
+        "first": 2935.3,
+        "transfer": 53961.66,
+        "collected": 56896.96,
+        "stored": 81712.3,
+        "fromReceiptToStored": 24815.34,
+        "accepted": 81849.3,
+        "fromReceiptToAccepted": 24952.34,
+        "map": 83007.0,
+        "fromReceiptToMap": 26110.04,
+        "layer": "image_map_30_ae6bc6ab9d0f4ba2ad0294615a60585d",
+        "bbox": [
+          120.965508,
+          32.001416,
+          121.191854,
+          32.207536
+        ],
+        "overlap": true,
+        "paint": {
+          "url": "/api/images/30/map?layer_name=image_map_30_ae6bc6ab9d0f4ba2ad0294615a60585d&content_version=56c8d8fc7a33475da25ceb4d7c53f484&bbox=13482268.797052529,3757032.814272983,13501836.676293533,3776600.693513988&width=256&height=256",
+          "count": 1195,
+          "at": 1798797370150.7
+        },
+        "direct": null,
+        "percent": null,
+        "code": 202,
+        "receipt": "saved",
+        "collectedServerEpochMs": 1798797344052.4695,
+        "webIO": {
+          "cpu": 70.77,
+          "read": 11805181153,
+          "write": 26015410676
+        },
+        "hash": {
+          "reads": 44,
+          "hashes": 45,
+          "readMs": 6786.400000013411,
+          "digestMs": 1715.5999999903142,
+          "selected": 1798797285629.3,
+          "lastHash": 1798797289916.8
+        },
+        "terminal": "post",
+        "browserClock": {
+          "browserSentEpochMs": 1798797285144.4001,
+          "browserReceivedEpochMs": 1798797285148.9001,
+          "runId": "1b22f5830cb44c71a2f7b4581cc1173c",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798797285146.4573,
+          "serverSentEpochMs": 1798797285146.4573,
+          "serverMonotonicNs": 24246074084500,
+          "lowerOffsetMs": -2.443,
+          "upperOffsetMs": 2.057,
+          "offsetMs": -0.19300000000000006,
+          "uncertaintyMs": 2.25
+        },
+        "directClock": null,
+        "directClicked": null,
+        "directComplete": null,
+        "openedAfterStoredMs": 346,
+        "imageId": 30,
+        "contentVersion": "56c8d8fc7a33475da25ceb4d7c53f484",
+        "captureSha256": "914e8a949ae654dbd730f610f744f9244941f11403edcb89228257893b678ff0",
+        "chunkSize": 33554432,
+        "businessMBps": 25.398,
+        "finalHashAfterClickMs": 2761.1,
+        "toMergeMs": 21659.87,
+        "merge": 3000.72
+      },
+      {
+        "account": "u011",
+        "bytes": 1445073721,
+        "sha256": "f9c9e1c14fba564418be5b69d30a8f6ae124076aa15467eb4079b4caf120c0cc",
+        "chunks": 44,
+        "requests": 44,
+        "repeatedPayloadBytes": 0,
+        "clickedEpochMs": 1798797287147.2,
+        "selectedToClick": 1474.2,
+        "first": 2949.8,
+        "transfer": 54012.91,
+        "collected": 56962.71,
+        "stored": 85086.8,
+        "fromReceiptToStored": 28124.09,
+        "accepted": 85277.8,
+        "fromReceiptToAccepted": 28315.09,
+        "map": 86886.1,
+        "fromReceiptToMap": 29923.39,
+        "layer": "image_map_31_1ac2b57c40054613933a3f85c0cb70e5",
+        "bbox": [
+          120.965508,
+          32.001416,
+          121.191854,
+          32.207536
+        ],
+        "overlap": true,
+        "paint": {
+          "url": "/api/images/31/map?layer_name=image_map_31_1ac2b57c40054613933a3f85c0cb70e5&content_version=3cee9ffabf0544e08155cc69c8782a7b&bbox=13482268.797052529,3757032.814272983,13501836.676293533,3776600.693513988&width=256&height=256",
+          "count": 1195,
+          "at": 1798797374020.2998
+        },
+        "direct": null,
+        "percent": null,
+        "code": 202,
+        "receipt": "saved",
+        "collectedServerEpochMs": 1798797344109.5737,
+        "webIO": {
+          "cpu": 72.91,
+          "read": 13141095363,
+          "write": 27345064173
+        },
+        "hash": {
+          "reads": 44,
+          "hashes": 45,
+          "readMs": 6746.599999997765,
+          "digestMs": 1682.7999999821186,
+          "selected": 1798797285673,
+          "lastHash": 1798797289918.9
+        },
+        "terminal": "receipt",
+        "browserClock": {
+          "browserSentEpochMs": 1798797285151.9,
+          "browserReceivedEpochMs": 1798797285156.7,
+          "runId": "1b22f5830cb44c71a2f7b4581cc1173c",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798797285153.9646,
+          "serverSentEpochMs": 1798797285153.9646,
+          "serverMonotonicNs": 24246081578000,
+          "lowerOffsetMs": -2.735,
+          "upperOffsetMs": 2.065,
+          "offsetMs": -0.33499999999999996,
+          "uncertaintyMs": 2.4
+        },
+        "directClock": null,
+        "directClicked": null,
+        "directComplete": null,
+        "openedAfterStoredMs": 897,
+        "imageId": 31,
+        "contentVersion": "3cee9ffabf0544e08155cc69c8782a7b",
+        "captureSha256": "914e8a949ae654dbd730f610f744f9244941f11403edcb89228257893b678ff0",
+        "chunkSize": 33554432,
+        "businessMBps": 25.369,
+        "finalHashAfterClickMs": 2771.7,
+        "toMergeMs": 24751.69,
+        "merge": 3221.33
+      }
+    ],
+    "folder": "run-large-1798797256851205000",
+    "indexSha256": "fb2d257848c4c3b59a83f69560ff15ca51e470b27288286680483b3d06905567",
+    "raster": {
+      "width": 21141,
+      "height": 22649,
+      "crs": "PROJCS[\"CGCS2000 / 3-degree Gauss-Kruger zone 40\",GEOGCS[\"China Geodetic Coordinate System 2000\",DATUM[\"China_2000\",SPHEROID[\"CGCS2000\",6378137,298.257222101004,AUTHORITY[\"EPSG\",\"1024\"]],AUTHORITY[\"EPSG\",\"1043\"]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433,AUTHORITY[\"EPSG\",\"9122\"]],AUTHORITY[\"EPSG\",\"4490\"]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",120],PARAMETER[\"scale_factor\",1],PARAMETER[\"false_easting\",40500000],PARAMETER[\"false_northing\",0],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH],AUTHORITY[\"EPSG\",\"4528\"]]",
+      "overviews": [
+        2,
+        4,
+        8,
+        16,
+        32,
+        64,
+        127
+      ],
+      "bounds": [
+        120.965508,
+        32.001416,
+        121.191854,
+        32.207536
+      ]
+    },
+    "geoRest": [
+      {
+        "serverEpochMs": 1798797346421.255,
+        "method": "GET",
+        "status": 404,
+        "ms": 63.0,
+        "path": "workspaces/b9_1b22f5830cb44c71a2f7b4581cc1173c"
+      },
+      {
+        "serverEpochMs": 1798797346486.9014,
+        "method": "POST",
+        "status": 201,
+        "ms": 62.0,
+        "path": "workspaces"
+      },
+      {
+        "serverEpochMs": 1798797346545.9788,
+        "method": "POST",
+        "status": 201,
+        "ms": 63.0,
+        "path": "workspaces/b9_1b22f5830cb44c71a2f7b4581cc1173c/coveragestores"
+      },
+      {
+        "serverEpochMs": 1798797347316.4321,
+        "method": "POST",
+        "status": 201,
+        "ms": 765.0,
+        "path": "workspaces/b9_1b22f5830cb44c71a2f7b4581cc1173c/coveragestores/image_map_23_832a048d1c1e4a4f9e4ee62deeecea05/coverages"
+      },
+      {
+        "serverEpochMs": 1798797350062.5635,
+        "method": "GET",
+        "status": 200,
+        "ms": 47.0,
+        "path": "workspaces/b9_1b22f5830cb44c71a2f7b4581cc1173c"
+      },
+      {
+        "serverEpochMs": 1798797350105.265,
+        "method": "POST",
+        "status": 201,
+        "ms": 32.0,
+        "path": "workspaces/b9_1b22f5830cb44c71a2f7b4581cc1173c/coveragestores"
+      },
+      {
+        "serverEpochMs": 1798797350171.3674,
+        "method": "POST",
+        "status": 201,
+        "ms": 78.0,
+        "path": "workspaces/b9_1b22f5830cb44c71a2f7b4581cc1173c/coveragestores/image_map_24_ad26212a460743c98480fb4fda6a088b/coverages"
+      },
+      {
+        "serverEpochMs": 1798797353257.1467,
+        "method": "GET",
+        "status": 200,
+        "ms": 47.0,
+        "path": "workspaces/b9_1b22f5830cb44c71a2f7b4581cc1173c"
+      },
+      {
+        "serverEpochMs": 1798797353296.1965,
+        "method": "POST",
+        "status": 201,
+        "ms": 47.0,
+        "path": "workspaces/b9_1b22f5830cb44c71a2f7b4581cc1173c/coveragestores"
+      },
+      {
+        "serverEpochMs": 1798797353360.7927,
+        "method": "POST",
+        "status": 201,
+        "ms": 62.0,
+        "path": "workspaces/b9_1b22f5830cb44c71a2f7b4581cc1173c/coveragestores/image_map_25_b1ff9855b9834d07941bad92dfefd3b3/coverages"
+      },
+      {
+        "serverEpochMs": 1798797356563.049,
+        "method": "GET",
+        "status": 200,
+        "ms": 47.0,
+        "path": "workspaces/b9_1b22f5830cb44c71a2f7b4581cc1173c"
+      },
+      {
+        "serverEpochMs": 1798797356598.594,
+        "method": "POST",
+        "status": 201,
+        "ms": 32.0,
+        "path": "workspaces/b9_1b22f5830cb44c71a2f7b4581cc1173c/coveragestores"
+      },
+      {
+        "serverEpochMs": 1798797356653.8105,
+        "method": "POST",
+        "status": 201,
+        "ms": 46.0,
+        "path": "workspaces/b9_1b22f5830cb44c71a2f7b4581cc1173c/coveragestores/image_map_26_2661339635f447b1847d37626168013a/coverages"
+      },
+      {
+        "serverEpochMs": 1798797359662.9182,
+        "method": "GET",
+        "status": 200,
+        "ms": 31.0,
+        "path": "workspaces/b9_1b22f5830cb44c71a2f7b4581cc1173c"
+      },
+      {
+        "serverEpochMs": 1798797359711.4849,
+        "method": "POST",
+        "status": 201,
+        "ms": 47.0,
+        "path": "workspaces/b9_1b22f5830cb44c71a2f7b4581cc1173c/coveragestores"
+      },
+      {
+        "serverEpochMs": 1798797359768.6055,
+        "method": "POST",
+        "status": 201,
+        "ms": 62.0,
+        "path": "workspaces/b9_1b22f5830cb44c71a2f7b4581cc1173c/coveragestores/image_map_27_92cd70edd771460fb82ed646f1a044e4/coverages"
+      },
+      {
+        "serverEpochMs": 1798797362791.064,
+        "method": "GET",
+        "status": 200,
+        "ms": 31.0,
+        "path": "workspaces/b9_1b22f5830cb44c71a2f7b4581cc1173c"
+      },
+      {
+        "serverEpochMs": 1798797362826.103,
+        "method": "POST",
+        "status": 201,
+        "ms": 31.0,
+        "path": "workspaces/b9_1b22f5830cb44c71a2f7b4581cc1173c/coveragestores"
+      },
+      {
+        "serverEpochMs": 1798797362876.6638,
+        "method": "POST",
+        "status": 201,
+        "ms": 63.0,
+        "path": "workspaces/b9_1b22f5830cb44c71a2f7b4581cc1173c/coveragestores/image_map_28_5d74d9e814a84f01b5ab7ee9ccad0c05/coverages"
+      },
+      {
+        "serverEpochMs": 1798797365752.3936,
+        "method": "GET",
+        "status": 200,
+        "ms": 47.0,
+        "path": "workspaces/b9_1b22f5830cb44c71a2f7b4581cc1173c"
+      },
+      {
+        "serverEpochMs": 1798797365792.947,
+        "method": "POST",
+        "status": 201,
+        "ms": 31.0,
+        "path": "workspaces/b9_1b22f5830cb44c71a2f7b4581cc1173c/coveragestores"
+      },
+      {
+        "serverEpochMs": 1798797365844.6118,
+        "method": "POST",
+        "status": 201,
+        "ms": 63.0,
+        "path": "workspaces/b9_1b22f5830cb44c71a2f7b4581cc1173c/coveragestores/image_map_29_c821301a99564ab4befbb8975d336b25/coverages"
+      },
+      {
+        "serverEpochMs": 1798797368897.7964,
+        "method": "GET",
+        "status": 200,
+        "ms": 31.0,
+        "path": "workspaces/b9_1b22f5830cb44c71a2f7b4581cc1173c"
+      },
+      {
+        "serverEpochMs": 1798797368940.5923,
+        "method": "POST",
+        "status": 201,
+        "ms": 47.0,
+        "path": "workspaces/b9_1b22f5830cb44c71a2f7b4581cc1173c/coveragestores"
+      },
+      {
+        "serverEpochMs": 1798797368995.1497,
+        "method": "POST",
+        "status": 201,
+        "ms": 47.0,
+        "path": "workspaces/b9_1b22f5830cb44c71a2f7b4581cc1173c/coveragestores/image_map_30_ae6bc6ab9d0f4ba2ad0294615a60585d/coverages"
+      },
+      {
+        "serverEpochMs": 1798797372288.6013,
+        "method": "GET",
+        "status": 200,
+        "ms": 47.0,
+        "path": "workspaces/b9_1b22f5830cb44c71a2f7b4581cc1173c"
+      },
+      {
+        "serverEpochMs": 1798797372325.6646,
+        "method": "POST",
+        "status": 201,
+        "ms": 31.0,
+        "path": "workspaces/b9_1b22f5830cb44c71a2f7b4581cc1173c/coveragestores"
+      },
+      {
+        "serverEpochMs": 1798797372380.2556,
+        "method": "POST",
+        "status": 201,
+        "ms": 63.0,
+        "path": "workspaces/b9_1b22f5830cb44c71a2f7b4581cc1173c/coveragestores/image_map_31_1ac2b57c40054613933a3f85c0cb70e5/coverages"
+      },
+      {
+        "serverEpochMs": 1798797375300.7544,
+        "method": "GET",
+        "status": 200,
+        "ms": 32.0,
+        "path": "workspaces/b9_1b22f5830cb44c71a2f7b4581cc1173c"
+      },
+      {
+        "serverEpochMs": 1798797375338.8196,
+        "method": "POST",
+        "status": 201,
+        "ms": 31.0,
+        "path": "workspaces/b9_1b22f5830cb44c71a2f7b4581cc1173c/coveragestores"
+      },
+      {
+        "serverEpochMs": 1798797375386.372,
+        "method": "POST",
+        "status": 201,
+        "ms": 47.0,
+        "path": "workspaces/b9_1b22f5830cb44c71a2f7b4581cc1173c/coveragestores/image_map_32_bc7bcfdb72cd41d1885e89aa5de40e0d/coverages"
+      }
+    ],
+    "merges": [
+      1798797342634.132,
+      1798797346184.0625,
+      1798797346361.6592,
+      1798797349838.0188,
+      1798797349985.4043,
+      1798797353051.3328,
+      1798797353211.5015,
+      1798797356372.7622,
+      1798797356522.5083,
+      1798797359472.796,
+      1798797359620.845,
+      1798797362594.2927,
+      1798797362748.5178,
+      1798797365560.622,
+      1798797365712.3347,
+      1798797368713.0508,
+      1798797368861.2622,
+      1798797372082.596,
+      1798797372239.0242,
+      1798797375119.0388
+    ]
+  },
+  "clean-2025": {
+    "tag": "clean-2025",
+    "run": "f26125b0840b4d7f92df7f662c99fae4",
+    "browser": "159.0.8154.113",
+    "verifiedSha": "b8782ac548e55076bb693f0b219b8811f091de5d28321dc834706c57e049cb31",
+    "users": 1,
+    "allOverlapMs": 6813.37,
+    "reader": {
+      "sent": 0,
+      "ok": 0,
+      "max": 0,
+      "p95": null
+    },
+    "cleanup": {
+      "databaseAssetsCredentialsRemoved": true,
+      "geoDataRemoved": true,
+      "samplesRemoved": true,
+      "portsFree": true
+    },
+    "rows": [
+      {
+        "account": "u001",
+        "bytes": 2261866770,
+        "sha256": "b8782ac548e55076bb693f0b219b8811f091de5d28321dc834706c57e049cb31",
+        "chunks": 68,
+        "requests": 68,
+        "repeatedPayloadBytes": 0,
+        "clickedEpochMs": 1798799002819,
+        "selectedToClick": 416.6,
+        "first": 1697,
+        "transfer": 6813.9,
+        "collected": 8510.9,
+        "stored": 12150,
+        "fromReceiptToStored": 3639.1,
+        "accepted": 12703,
+        "fromReceiptToAccepted": 4192.1,
+        "map": 14769.5,
+        "fromReceiptToMap": 6258.6,
+        "layer": "image_map_5_37c8e198b1074d7b975ff633d953f711",
+        "bbox": [
+          120.965511,
+          32.00142,
+          121.191855,
+          32.207539
+        ],
+        "overlap": true,
+        "paint": {
+          "url": "/api/images/5/map?layer_name=image_map_5_37c8e198b1074d7b975ff633d953f711&content_version=8ce794fc22124c9c9ca9965e095218fb&bbox=13462700.917811524,3757032.814272983,13501836.676293535,3796168.572754993&width=256&height=256",
+          "count": 1754,
+          "at": 1798799017541.7998
+        },
+        "direct": 3182.02,
+        "percent": 37.39,
+        "code": 202,
+        "receipt": "saved",
+        "collectedServerEpochMs": 1798799011329.3687,
+        "webIO": {
+          "cpu": 9.78,
+          "read": 2268787040,
+          "write": 4523896970
+        },
+        "hash": {
+          "reads": 68,
+          "hashes": 69,
+          "readMs": 2830.699999988079,
+          "digestMs": 1211.100000012666,
+          "selected": 1798799002402.4,
+          "lastHash": 1798799004436.7
+        },
+        "terminal": "post",
+        "browserClock": {
+          "browserSentEpochMs": 1798799001966.2,
+          "browserReceivedEpochMs": 1798799001967.4,
+          "runId": "f26125b0840b4d7f92df7f662c99fae4",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798799001966.2732,
+          "serverSentEpochMs": 1798799001966.2732,
+          "serverMonotonicNs": 25962893949200,
+          "lowerOffsetMs": -1.127,
+          "upperOffsetMs": 0.073,
+          "offsetMs": -0.527,
+          "uncertaintyMs": 0.6
+        },
+        "directClock": {
+          "browserSentEpochMs": 1798799019816.7,
+          "browserReceivedEpochMs": 1798799019817.9,
+          "runId": "f26125b0840b4d7f92df7f662c99fae4",
+          "detailedTiming": true,
+          "serverReceivedEpochMs": 1798799019816.9375,
+          "serverSentEpochMs": 1798799019816.9375,
+          "serverMonotonicNs": 25980744558600,
+          "lowerOffsetMs": -0.962,
+          "upperOffsetMs": 0.238,
+          "offsetMs": -0.362,
+          "uncertaintyMs": 0.6
+        },
+        "directClicked": 1798799020871.2,
+        "directComplete": 1798799024052.857,
+        "merge": 3343.82,
+        "openedAfterStoredMs": 430,
+        "directBytes": 2261866770,
+        "imageId": 5,
+        "contentVersion": "8ce794fc22124c9c9ca9965e095218fb",
+        "captureSha256": "19c66007295b9b028b31421ed67fb03ccd009fb96a1b5e2af4a903d0c890e08a",
+        "chunkSize": 33554432,
+        "businessMBps": 265.761,
+        "finalHashAfterClickMs": 1617.7,
+        "toMergeMs": 37.79
+      }
+    ],
+    "folder": "run-large-1798798981102525300",
+    "indexSha256": "fb2d257848c4c3b59a83f69560ff15ca51e470b27288286680483b3d06905567",
+    "raster": {
+      "width": 26426,
+      "height": 28311,
+      "crs": "PROJCS[\"CGCS2000 / 3-degree Gauss-Kruger zone 40\",GEOGCS[\"China Geodetic Coordinate System 2000\",DATUM[\"China_2000\",SPHEROID[\"CGCS2000\",6378137,298.257222101004,AUTHORITY[\"EPSG\",\"1024\"]],AUTHORITY[\"EPSG\",\"1043\"]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433,AUTHORITY[\"EPSG\",\"9122\"]],AUTHORITY[\"EPSG\",\"4490\"]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",120],PARAMETER[\"scale_factor\",1],PARAMETER[\"false_easting\",40500000],PARAMETER[\"false_northing\",0],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH],AUTHORITY[\"EPSG\",\"4528\"]]",
+      "overviews": [
+        2,
+        4,
+        8,
+        16,
+        32
+      ],
+      "bounds": [
+        120.965511,
+        32.00142,
+        121.191855,
+        32.207539
+      ]
+    },
+    "geoRest": [
+      {
+        "serverEpochMs": 1798799015077.0928,
+        "method": "GET",
+        "status": 404,
+        "ms": 93.0,
+        "path": "workspaces/b9_f26125b0840b4d7f92df7f662c99fae4"
+      },
+      {
+        "serverEpochMs": 1798799015169.309,
+        "method": "POST",
+        "status": 201,
+        "ms": 94.0,
+        "path": "workspaces"
+      },
+      {
+        "serverEpochMs": 1798799015233.3918,
+        "method": "POST",
+        "status": 201,
+        "ms": 63.0,
+        "path": "workspaces/b9_f26125b0840b4d7f92df7f662c99fae4/coveragestores"
+      },
+      {
+        "serverEpochMs": 1798799015972.3862,
+        "method": "POST",
+        "status": 201,
+        "ms": 735.0,
+        "path": "workspaces/b9_f26125b0840b4d7f92df7f662c99fae4/coveragestores/image_map_5_37c8e198b1074d7b975ff633d953f711/coverages"
+      }
+    ],
+    "merges": [
+      1798799011367.1548,
+      1798799014710.9763
+    ]
+  }
+}
