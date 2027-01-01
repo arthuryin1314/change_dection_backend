@@ -23,6 +23,7 @@ from models.binary_change_results import BinaryChangeResult
 from models.inference_jobs import InferenceJob
 from router.binary_change.routes import router
 from services.binary_change import report as binary_report, tasks as task_service
+from services.exports import legacy_pdf
 from services.resource.heavy_tasks import heavy_tasks
 from utils.security.get_user_by_token import get_current_user
 from utils.report.thumbnail_cache import ThumbnailCache, cache_scope
@@ -73,6 +74,13 @@ def binary_result(tmp_path, monkeypatch):
     monkeypatch.setattr(repair_crud, "latest_repair", AsyncMock(return_value=None))
     monkeypatch.setattr(task_service, "get_model_and_version", AsyncMock(return_value=(None, None)))
     monkeypatch.setattr(task_service, "get_version", AsyncMock(return_value=None))
+    monkeypatch.setattr(legacy_pdf, "get_user_by_id", AsyncMock(
+        side_effect=lambda db, user_id, *, lock: SimpleNamespace(id=user_id) if user_id == row.user_id and lock else None,
+    ))
+    monkeypatch.setattr(legacy_pdf, "history_exists", AsyncMock(
+        side_effect=lambda db, user_id, source, result_id: (user_id, source, result_id) == (row.user_id, "binary_change", row.id)
+        and row.succeeded_at is not None,
+    ))
     app = FastAPI()
     app.include_router(router)
     register_exception_handlers(app)
@@ -173,10 +181,13 @@ def test_binary_report_waits_without_holding_database_connection(binary_result):
                 status = heavy_tasks.status(7, task_id)
                 assert status is not None and status.state == "waiting" and status.reason == "cpu"
                 db.close.assert_awaited_once()
-                task_crud.get_for_owner.assert_not_awaited()
+                legacy_pdf.get_user_by_id.assert_awaited_once_with(db, 7, lock=True)
+                task_crud.get_for_owner.assert_awaited_once_with(db, 7, TASK_ID)
+                legacy_pdf.history_exists.assert_not_awaited()
             response = await asyncio.wait_for(pending, timeout=2)
             assert response.status_code == 200
             assert response.content.startswith(b"%PDF-")
+            legacy_pdf.history_exists.assert_awaited_once_with(db, 7, "binary_change", TASK_ID)
 
     asyncio.run(exercise())
 
@@ -208,7 +219,9 @@ def test_closing_the_page_releases_a_report_that_is_still_queued(binary_result):
             await asyncio.wait_for(pending, timeout=2)
             assert outgoing[0]["status"] == 400
             assert heavy_tasks.status(7, task_id) is None
-            task_crud.get_for_owner.assert_not_awaited()
+            task_crud.get_for_owner.assert_awaited_once()
+            assert task_crud.get_for_owner.await_args.args[1:] == (7, TASK_ID)
+            legacy_pdf.history_exists.assert_not_awaited()
 
     asyncio.run(exercise())
 
