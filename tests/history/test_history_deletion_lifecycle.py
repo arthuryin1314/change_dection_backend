@@ -10,6 +10,8 @@ import pytest
 from fastapi.responses import FileResponse
 
 from models.change_results import ChangeResult
+from services.binary_change import results as binary_results
+from services.change import downloads as comparison_downloads
 from services.change.mapping_execution import MAPPING_OPERATION
 from services.exports import artifacts, storage
 from services.exports.change_zip_artifacts import product as zip_product
@@ -19,8 +21,8 @@ from services.identification.vector_export import IdentificationVectorSource
 from services.personal_tasks.attempts import accept_task, record_comparison_outcome
 from services.resource import files
 from services.resource.recovery import recover_cleanup_operations
-from tests.change.test_change_artifact_download import download_case
-from tests.identification.test_identification_results_postgres_integration import _seed_legacy_result
+from tests.support.binary_change import BinaryContainers, consumer, pair, register_binary, submit
+from tests.support.identification import seed_legacy_result
 from tests.support.vector_exports import VECTOR_URL, vector_request
 
 
@@ -101,6 +103,69 @@ def test_delete_waits_for_open_result_artifact_stream(download_case, monkeypatch
         assert request.result(timeout=10).content == contents
     env.client.portal.call(recover_cleanup_operations, env.sessions)
     assert not product.exists()
+
+
+@pytest.mark.parametrize("kind", ["comparison", "binary"])
+def test_delete_during_artifact_verification_prevents_a_new_download(inference_env, request, monkeypatch, kind):
+    env = inference_env
+    history = "/api/change-results/history"
+    if kind == "binary":
+        model = register_binary(env)
+        task_id = submit(env, {**pair(env), "model_id": model["model_id"]})["task_id"]
+        assert asyncio.run(consumer(env, BinaryContainers()).run_once())
+        result_id = f"binary:{task_id}"
+        url = f"/api/binary-change-tasks/{task_id}/result/raster"
+        product = env.binary_root / task_id / "binary.tif"
+        service, check = binary_results, "inspect_saved_raster"
+    else:
+        _, result_id, directory = request.getfixturevalue("download_case")
+        url = f"{history}/{result_id}/artifacts/legend.json"
+        product = directory / "legend.json"
+        service, check = comparison_downloads, "readable_artifact_path"
+
+    verified, resume = Event(), Event()
+    inspect = getattr(service, check)
+
+    def pause_after_verifying(*args, **kwargs):
+        result = inspect(*args, **kwargs)
+        verified.set()
+        assert resume.wait(10)
+        return result
+
+    monkeypatch.setattr(service, check, pause_after_verifying)
+    preview = env.client.post(f"{history}/delete-preview", json={"result_ids": [result_id]})
+    with ThreadPoolExecutor(2) as threads:
+        download = threads.submit(env.client.get, url)
+        try:
+            assert verified.wait(10)
+            delete = threads.submit(env.client.post, f"{history}/delete-confirm", json={
+                "confirmation_token": preview.json()["data"]["confirmation_token"],
+            })
+            assert delete.result(timeout=5).json()["data"]["deleted_ids"] == [result_id]
+        finally:
+            resume.set()
+        assert download.result(timeout=10).status_code == 404
+    assert not product.exists()
+
+
+def test_artifact_verified_before_same_name_replacement_cannot_start_download(download_case, monkeypatch):
+    env, result_id, directory = download_case
+    url = f"/api/change-results/history/{result_id}/artifacts/legend.json"
+    read = comparison_downloads.readable_artifact_path
+
+    def replace_after_verifying(*args, **kwargs):
+        path = read(*args, **kwargs)
+        renamed = directory / "previous-legend.json"
+        path.replace(renamed)
+        path.write_bytes(renamed.read_bytes())
+        return path
+
+    with monkeypatch.context() as changed:
+        changed.setattr(comparison_downloads, "readable_artifact_path", replace_after_verifying)
+        denied = env.client.get(url)
+    assert denied.status_code == 409, denied.text
+    assert denied.json()["data"]["error_code"] == "ARTIFACT_UNAVAILABLE"
+    assert env.client.get(url).status_code == 200
 
 
 def test_delete_during_zip_preparation_stops_without_late_publication(download_case, monkeypatch):
@@ -187,7 +252,7 @@ class _VectorWaitingForStop(IdentificationVectorSource):
 
 def test_delete_signals_a_running_vector_process(inference_env, monkeypatch):
     env = inference_env
-    result_id = _seed_legacy_result(env, status="SUCCEEDED")
+    result_id = seed_legacy_result(env, status="SUCCEEDED")
     history = "/api/identification-results/history"
     load_source = artifacts._SOURCE_LOADERS["identification"]
 
@@ -200,7 +265,7 @@ def test_delete_signals_a_running_vector_process(inference_env, monkeypatch):
     monkeypatch.setitem(artifacts._SOURCE_LOADERS, "identification", load_vector_with_interruption)
     export = env.client.post(VECTOR_URL, json=vector_request("identification", result_id))
     assert export.status_code == 202, export.text
-    other_result = _seed_legacy_result(env, status="SUCCEEDED")
+    other_result = seed_legacy_result(env, status="SUCCEEDED")
     other = env.client.post(VECTOR_URL, json=vector_request("identification", other_result))
     assert other.status_code == 202, other.text
     other_export_id = other.json()["data"]["id"]

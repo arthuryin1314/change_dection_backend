@@ -1,5 +1,7 @@
 import pytest
 
+from tests.support.identification import seed_legacy_result
+
 
 def _record_source(env, source):
     from crud.image.records import get_image_by_id
@@ -63,11 +65,10 @@ def test_submitted_old_original_version_survives_until_its_binary_history_is_del
     import rasterio
 
     from tests.exports.test_pdf_report_routes import _seed_binary_history
-    from tests.identification.test_identification_results_postgres_integration import _seed_legacy_result
     from utils.report.thumbnail_cache import thumbnail_cleanup_lock
 
     env = inference_env
-    classification_id = _seed_legacy_result(env, status="SUCCEEDED")
+    classification_id = seed_legacy_result(env, status="SUCCEEDED")
     with env.connection.cursor() as cursor:
         cursor.execute("UPDATE classification_results SET completed_at=now() - interval '1 day' WHERE id=%s",
                        (classification_id,))
@@ -119,10 +120,9 @@ def test_submitted_old_original_version_survives_until_its_binary_history_is_del
 
 @pytest.mark.postgres
 def test_an_unreadable_original_does_not_repeatedly_block_saved_classification(inference_env, caplog):
-    from tests.identification.test_identification_results_postgres_integration import _seed_legacy_result
 
     env = inference_env
-    classification_id = _seed_legacy_result(env, status="SUCCEEDED")
+    classification_id = seed_legacy_result(env, status="SUCCEEDED")
     _record_source(env, env.source)
     env.source.rename(env.root / "offloaded.tif")
     root = env.root / "thumbnail-cache"

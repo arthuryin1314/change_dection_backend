@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 
 import pytest
 
-from tests.identification.test_identification_results_postgres_integration import _seed_legacy_result
+from tests.support.identification import seed_legacy_result
 from tests.support.vector_exports import VECTOR_URL, process_export, vector_request
 
 
@@ -19,7 +19,7 @@ def test_first_parallel_downloads_work_without_a_browser_session_cookie(inferenc
 
     env = inference_env
     client = env.client
-    result_id = _seed_legacy_result(env, status="SUCCEEDED")
+    result_id = seed_legacy_result(env, status="SUCCEEDED")
     items = [process_export(env, vector_request("identification", result_id, fmt)) for fmt in ("gpkg", "shp")]
     paths = [f"/api/exports/{item['id']}/download" for item in items]
 
@@ -50,7 +50,7 @@ def test_download_hash_uses_disk_slot_after_releasing_database_transaction(infer
     from services.resource.heavy_tasks import heavy_tasks
 
     env = inference_env
-    item = process_export(env, vector_request("identification", _seed_legacy_result(env, status="SUCCEEDED")))
+    item = process_export(env, vector_request("identification", seed_legacy_result(env, status="SUCCEEDED")))
     session = None
     disk_slot_active = False
 
@@ -88,7 +88,7 @@ def test_download_hash_uses_disk_slot_after_releasing_database_transaction(infer
 
 def test_task_and_export_details_agree_when_source_result_changes(inference_env):
     env = inference_env
-    result_id = _seed_legacy_result(env, status="SUCCEEDED")
+    result_id = seed_legacy_result(env, status="SUCCEEDED")
     received = env.client.post(VECTOR_URL, json=vector_request("identification", result_id))
     assert received.status_code == 202, received.text
     export_path = f"/api/exports/{received.json()['data']['id']}"

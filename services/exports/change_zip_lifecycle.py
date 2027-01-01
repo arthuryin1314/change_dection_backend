@@ -8,7 +8,6 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from crud.accounts.users import get_user_by_id
 from crud.change import results
 from crud.exports import change_zip as records
-from models.change_zip_exports import ChangeZipExport
 from services.change.artifact_access import artifact_source_key, needs_legacy_artifact_verification, verify_legacy_artifact_metadata
 from services.change.downloads import ChangeZipSource, matches_zip_source, zip_source
 from services.change.errors import ChangeResultError
@@ -76,7 +75,7 @@ class ChangeZipLifecycle(ExportWorker):
             return True
         finally:
             self.generating = None
-            await settle_withdrawal(self.sessions, ChangeZipExport, export_id, user_id)
+            await settle_withdrawal(self.sessions, records.get_owned, export_id, user_id)
 
     async def _verify_pending_legacy(self, export_id: int, user_id: int, result_id: int) -> None:
         # E2 verification acquires its own raster slot. Complete it before taking a ZIP CPU permit.
@@ -162,7 +161,7 @@ class ChangeZipLifecycle(ExportWorker):
                 if row.cleanup_snapshot is None:
                     await asyncio.to_thread(storage.remove_directory, directory)
                 else:
-                    await settle_withdrawal(self.sessions, ChangeZipExport, export_id, row.user_id)
+                    await settle_withdrawal(self.sessions, records.get_owned, export_id, row.user_id)
                     if not await asyncio.to_thread(storage.remove_snapshot, directory, row.cleanup_snapshot["product"]):
                         logger.info("分类对比 ZIP 待清理 export_id=%s", export_id)
                         continue

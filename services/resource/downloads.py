@@ -1,9 +1,19 @@
+import asyncio
 from collections import Counter
 from pathlib import Path
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from utils.content_hash import FileIdentity
+
 _active_paths: Counter[Path] = Counter()
+
+
+async def same_file(path: Path, expected: FileIdentity) -> bool:
+    try:
+        return await asyncio.to_thread(FileIdentity.from_path, path) == expected
+    except OSError:
+        return False
 
 
 async def lease(db: AsyncSession, path: Path) -> None:

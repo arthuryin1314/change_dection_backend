@@ -9,7 +9,6 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from crud.accounts.users import get_user_by_id
 from crud.exports import pdf_reports
 from crud.exports.records import ACTIVE_STATUSES
-from models.pdf_report_exports import PdfReportExport
 from schemas.exports.contracts import ExportStatus
 from schemas.exports.pdf import PdfSource
 from services.exports import downloads, pdf_artifacts, storage
@@ -24,6 +23,7 @@ from utils.report.thumbnail_cache import ThumbnailCache
 
 
 logger = logging.getLogger(f"uvicorn.error.{__name__}")
+_get_owned_without_snapshot = partial(pdf_reports.get_owned, include_snapshot=False)
 
 
 class ReportWithdrawn(Exception):
@@ -91,7 +91,7 @@ class PdfReportLifecycle(ExportWorker):
             return True
         finally:
             del self.generating[export_id]
-            await settle_withdrawal(self.sessions, PdfReportExport, export_id, user_id)
+            await settle_withdrawal(self.sessions, _get_owned_without_snapshot, export_id, user_id)
 
     async def _claim(self, export_id: int, user_id: int) -> dict | None:
         async with self.sessions.begin() as db:
@@ -154,7 +154,7 @@ class PdfReportLifecycle(ExportWorker):
                 continue
             try:
                 if row.cleanup_snapshot is not None:
-                    await settle_withdrawal(self.sessions, PdfReportExport, row.id, row.user_id)
+                    await settle_withdrawal(self.sessions, _get_owned_without_snapshot, row.id, row.user_id)
                     await_product = row.cleanup_snapshot.get("product")
                     if await_product is not None and not await asyncio.to_thread(
                         storage.remove_snapshot, pdf_artifacts.directory(row.id), await_product,

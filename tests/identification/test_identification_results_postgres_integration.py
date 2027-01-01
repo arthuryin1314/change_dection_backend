@@ -2,7 +2,6 @@
 
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
-import hashlib
 import json
 import re
 from datetime import datetime, timedelta, timezone
@@ -15,12 +14,10 @@ import rasterio
 from sqlalchemy import event
 
 from services.identification.lifecycle import recover_expired_processing_results
-from services.identification.identity import ResultIdentity
 from services.image import storage
+from tests.support.identification import seed_legacy_result
 from tests.support.postgres import POSTGRES_MARKS
 from tests.support.inference import Containers, pause_input_preparation, register, submit, switch_owner, worker
-from schemas.model.classification import inference_parameters
-from utils.gis.classification_storage import RasterGrid, write_classification_result
 from tests.support.vector_exports import VECTOR_URL, download_product, vector_request
 
 
@@ -203,54 +200,6 @@ def test_repeat_submission_reads_missing_area_outside_the_model_lock(inference_e
     assert not asyncio.run(executor.run_once())
 
 
-def _seed_legacy_result(env, *, status, model_id=11):
-    result_id = uuid4().hex
-    with rasterio.open(env.source, "r+") as source:
-        source.crs = "EPSG:4326"
-        source.transform = rasterio.transform.from_origin(121, 32, 0.00001, 0.00001)
-    identity = ResultIdentity(
-        user_id=env.user.id,
-        image_content_sha256=hashlib.sha256(env.source.read_bytes()).hexdigest(),
-        weight_content_sha256=hashlib.sha256(b"historical weight").hexdigest(),
-        inference_parameters=inference_parameters(),
-    )
-    with rasterio.open(env.source) as source:
-        grid = RasterGrid(source.width, source.height, source.crs, source.transform)
-        valid = (source.read_masks(1) > 0).astype(np.uint8)
-        bounds = source.bounds
-    files = write_classification_result(env.root / "results", result_id, grid, valid, valid)
-    snapshot = {
-        "image": {"id": env.image_id, "name": "计算时影像"},
-        "model": {"id": model_id, "name": "旧识别模型"},
-    }
-    with env.connection.cursor() as cursor:
-        cursor.execute(
-            """
-            INSERT INTO classification_results (
-                id, user_id, source_image_id, source_snapshot, status, identity_sha256,
-                image_content_sha256, weight_content_sha256, inference_parameters,
-                classification_scheme_version, pipeline_version, grid_policy_version,
-                started_at, heartbeat_at, lease_expires_at, lease_owner, created_at,
-                completed_at, classes_path, valid_mask_path, crs, transform, raster_width,
-                raster_height, resolution, bounds
-            ) VALUES (
-                %s, %s, %s, %s::json, %s, %s, %s, %s, %s::json, %s, %s, %s,
-                NOW() - INTERVAL '1 day', NOW() - INTERVAL '1 day', NOW() - INTERVAL '1 day',
-                'legacy-test', NOW(), CASE WHEN %s = 'SUCCEEDED' THEN NOW() END,
-                %s, %s, %s, %s::json, %s, %s, %s::json, %s::json
-            )
-            """,
-            (result_id, env.user.id, env.image_id, json.dumps(snapshot), status, identity.sha256(),
-             identity.image_content_sha256, identity.weight_content_sha256,
-             json.dumps(dict(identity.inference_parameters)), identity.classification_scheme_version,
-             identity.pipeline_version, identity.grid_policy_version, status,
-             str(files.classes_path), str(files.valid_mask_path), str(grid.crs),
-             json.dumps(list(grid.transform)[:6]), grid.width, grid.height,
-             json.dumps([grid.transform.a, -grid.transform.e]), json.dumps(list(bounds))),
-        )
-    return result_id
-
-
 def test_postgres_identification_history_bounds_model_queries_per_page(inference_env, monkeypatch):
     from services.model import availability
 
@@ -347,7 +296,7 @@ def test_postgres_identification_history_bounds_model_queries_per_page(inference
 def test_postgres_retired_model_history_is_owner_scoped_and_keeps_exports(inference_env):
     env = inference_env
     model_id = register(env)["model_id"]
-    result_id = _seed_legacy_result(env, status="SUCCEEDED", model_id=model_id)
+    result_id = seed_legacy_result(env, status="SUCCEEDED", model_id=model_id)
     params = {"image_id": env.image_id, "model_id": model_id}
     assert env.client.get(RESULTS + "/resolve", params=params).status_code == 404
 
@@ -386,7 +335,7 @@ def test_postgres_retired_model_history_is_owner_scoped_and_keeps_exports(infere
 
 def test_postgres_startup_recovery_only_expires_legacy_processing_without_a_job(inference_env):  # noqa: F811
     env = inference_env
-    legacy_id = _seed_legacy_result(env, status="PROCESSING")
+    legacy_id = seed_legacy_result(env, status="PROCESSING")
     queued_id = submit(env, register(env))
     before_expiry = datetime.now(timezone.utc)
     expires_at = before_expiry + timedelta(minutes=1)
@@ -433,7 +382,7 @@ def test_postgres_area_scan_blocks_account_closure_without_queuing_inference(inf
 
     env = inference_env
     monkeypatch.setattr(storage, "IMAGE_DIR", env.root)
-    result_id = _seed_legacy_result(env, status="SUCCEEDED")
+    result_id = seed_legacy_result(env, status="SUCCEEDED")
     result = env.client.get(f"{RESULTS}/{result_id}").json()["data"]
     scan_started, resume = Event(), Event()
     summarize = raster.summarize_classification_area_m2
@@ -466,7 +415,7 @@ def test_area_scan_does_not_write_after_the_mask_is_repaired(inference_env, monk
     from services.identification import raster
 
     env = inference_env
-    result_id = _seed_legacy_result(env, status="SUCCEEDED")
+    result_id = seed_legacy_result(env, status="SUCCEEDED")
     route = f"{RESULTS}/{result_id}"
     result = env.client.get(route).json()["data"]
     scan_finished, resume = Event(), Event()

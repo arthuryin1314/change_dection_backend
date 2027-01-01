@@ -1,6 +1,7 @@
 import asyncio
 from dataclasses import dataclass
 from pathlib import Path
+from typing import cast
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,24 +15,61 @@ from services.change.artifacts import ARTIFACT_FILES, ARTIFACT_VERSION, resolve_
 from services.change.errors import ChangeResultError
 from services.change.results import get_downloadable_history, get_downloadable_result
 from services.resource import downloads
+from utils.content_hash import FileIdentity
 from utils.gis.classification_storage import RasterGrid, saved_raster_grid
 
 
-def artifact_path(row, artifact_name: str) -> tuple[Path, str]:
+def _artifact_kind_and_media_type(artifact_name: str) -> tuple[str, str]:
     for kind, (filename, media_type) in ARTIFACT_FILES.items():
         if filename == artifact_name:
-            grid = saved_raster_grid(row) if kind == "transition_geotiff" else None
-            return readable_artifact_path(row.id, row.artifact_metadata, kind, grid), media_type
+            return kind, media_type
     raise ChangeResultError(404, "找不到所选成果，请返回任务结果查看可用文件")
 
 
+def artifact_path(row, artifact_name: str) -> tuple[Path, str]:
+    kind, media_type = _artifact_kind_and_media_type(artifact_name)
+    grid = saved_raster_grid(row) if kind == "transition_geotiff" else None
+    return readable_artifact_path(row.id, row.artifact_metadata, kind, grid), media_type
+
+
+def _verified_download_path(
+    result_id: int, metadata: dict | None, kind: str, grid: RasterGrid | None,
+) -> tuple[Path, FileIdentity]:
+    path = resolve_saved_artifact(result_id, metadata, kind)
+    try:
+        expected = FileIdentity.from_path(path)
+    except OSError as exc:
+        raise _changed_artifact(result_id, ARTIFACT_FILES[kind][0]) from exc
+    if readable_artifact_path(result_id, metadata, kind, grid) != path:
+        raise _changed_artifact(result_id, ARTIFACT_FILES[kind][0])
+    return path, expected
+
+
+def _changed_artifact(result_id: int, artifact_name: str) -> ChangeResultError:
+    return ChangeResultError(409, "成果文件已变化或暂不可读，请刷新后重试", {
+        "error_code": "ARTIFACT_UNAVAILABLE", "result_id": result_id, "missing_items": [artifact_name],
+    })
+
+
 async def lease_artifact(db: AsyncSession, user_id: int, identity: int | str, artifact_name: str) -> tuple[Path, str]:
+    async def owned_history() -> ChangeResult:
+        if isinstance(identity, int):
+            return await get_downloadable_history(db, identity, user_id)
+        return await get_downloadable_result(db, identity, user_id)
+
+    row = await owned_history()
+    kind, media_type = _artifact_kind_and_media_type(artifact_name)
+    result_id, metadata = row.id, cast(dict | None, row.artifact_metadata)
+    grid = saved_raster_grid(row) if kind == "transition_geotiff" else None
+    await db.rollback()
+    path, expected = await asyncio.to_thread(_verified_download_path, result_id, metadata, kind, grid)
+
     await get_user_by_id(db, user_id, lock=True)
-    if isinstance(identity, int):
-        row = await get_downloadable_history(db, identity, user_id)
-    else:
-        row = await get_downloadable_result(db, identity, user_id)
-    path, media_type = await asyncio.to_thread(artifact_path, row, artifact_name)
+    current = await owned_history()
+    current_grid = saved_raster_grid(current) if kind == "transition_geotiff" else None
+    if (current.id != result_id or current.artifact_metadata != metadata or current_grid != grid
+            or not await downloads.same_file(path, expected)):
+        raise _changed_artifact(result_id, artifact_name)
     await downloads.lease(db, path)
     return path, media_type
 

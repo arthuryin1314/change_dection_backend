@@ -53,10 +53,10 @@ async def get_completed_task(
 
 
 async def _require_raster(row: BinaryChangeResult, *, read_areas: bool = False) -> tuple[Path, BinaryAreaSummary | None]:
-    status, path, calculated_areas = await asyncio.to_thread(inspect_saved_raster, row.id, row.artifact, read_areas=read_areas)
-    if path is None:
-        raise _raster_error(status)
-    return path, calculated_areas
+    inspection = await asyncio.to_thread(inspect_saved_raster, row.id, row.artifact, read_areas=read_areas)
+    if inspection.path is None:
+        raise _raster_error(inspection.status)
+    return inspection.path, inspection.calculated_areas
 
 
 def _read_failure_status(task_id: str, artifact: BinaryArtifactMetadata | None) -> BinaryRasterStatus:
@@ -97,11 +97,20 @@ async def get_preview(db: AsyncSession, user_id: int, task_id: str) -> bytes:
 
 
 async def get_raster_path(db: AsyncSession, user_id: int, task_id: str) -> Path:
-    await get_user_by_id(db, user_id, lock=True)
     row, _ = await get_completed_task(db, user_id, task_id)
-    path, _ = await _require_raster(row)
-    await downloads.lease(db, path)
-    return path
+    result_id, artifact = row.id, row.artifact
+    await db.rollback()
+    inspected = await asyncio.to_thread(inspect_saved_raster, result_id, artifact)
+
+    await get_user_by_id(db, user_id, lock=True)
+    current, _ = await get_completed_task(db, user_id, task_id)
+    if inspected.path is None:
+        raise _raster_error(inspected.status)
+    assert inspected.identity is not None
+    if current.artifact != artifact or not await downloads.same_file(inspected.path, inspected.identity):
+        raise _raster_error("temporarily_unreadable")
+    await downloads.lease(db, inspected.path)
+    return inspected.path
 
 
 async def get_report(

@@ -72,7 +72,7 @@ class VectorExportLifecycle(ExportWorker):
             return True
         finally:
             self.generating = None
-            await settle_withdrawal(self.sessions, VectorExport, export_id, user_id)
+            await settle_withdrawal(self.sessions, exports.get_owned, export_id, user_id)
 
     async def _export_active(self, export_id: int, user_id: int) -> bool:
         async with self.sessions() as db:
@@ -154,7 +154,7 @@ class VectorExportLifecycle(ExportWorker):
                 if row.cleanup_snapshot is None:
                     await asyncio.to_thread(artifacts.remove, export_id)
                 else:
-                    await settle_withdrawal(self.sessions, VectorExport, export_id, row.user_id)
+                    await settle_withdrawal(self.sessions, exports.get_owned, export_id, row.user_id)
                     if not await asyncio.to_thread(storage.remove_snapshot, artifacts.directory(export_id),
                                                    row.cleanup_snapshot["product"]):
                         logger.info("矢量导出文件待清理 export_id=%s", export_id)

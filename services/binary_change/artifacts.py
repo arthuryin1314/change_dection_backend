@@ -40,6 +40,7 @@ class BinaryRasterInspection(NamedTuple):
     status: BinaryRasterStatus
     path: Path | None = None
     calculated_areas: BinaryAreaSummary | None = None
+    identity: FileIdentity | None = None
 
 
 def binary_storage_root() -> Path:
@@ -141,7 +142,7 @@ def inspect_binary_artifact(
         return BinaryRasterInspection("corrupt")
     except (KeyError, RasterioError, TypeError, ValueError):
         return BinaryRasterInspection("pending_verification")
-    return BinaryRasterInspection("available", path, areas)
+    return BinaryRasterInspection("available", path, areas, identity)
 
 
 def _binary_area_axis(raster, crs):

@@ -6,7 +6,7 @@ import fiona
 import pytest
 
 from services.exports import artifacts, lifecycle
-from tests.identification.test_identification_results_postgres_integration import _seed_legacy_result
+from tests.support.identification import seed_legacy_result
 from tests.support.vector_exports import VECTOR_URL, vector_request
 from utils.content_hash import FileIdentity
 
@@ -15,7 +15,7 @@ pytestmark = pytest.mark.postgres
 
 
 def _submit(env):
-    result_id = _seed_legacy_result(env, status="SUCCEEDED")
+    result_id = seed_legacy_result(env, status="SUCCEEDED")
     response = env.client.post(VECTOR_URL, json=vector_request("identification", result_id))
     assert response.status_code == 202, response.text
     item = response.json()["data"]

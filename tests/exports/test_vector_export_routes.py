@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from fastapi.testclient import TestClient
 import pytest
 
+from tests.support.identification import seed_legacy_result
 from tests.support.vector_exports import VECTOR_URL, process_export, vector_request
 
 
@@ -42,11 +43,9 @@ def test_generation_admission_preserves_the_source_blocking_error():
 
 @pytest.mark.postgres
 def test_history_deletion_requires_review_of_vector_work_added_after_preview(inference_env):
-    from tests.identification.test_identification_results_postgres_integration import _seed_legacy_result
-
     env = inference_env
     client = env.client
-    result_id = _seed_legacy_result(env, status="SUCCEEDED")
+    result_id = seed_legacy_result(env, status="SUCCEEDED")
     history = "/api/identification-results/history"
     selected = {"result_ids": [result_id]}
     old = client.post(f"{history}/delete-preview", json=selected).json()["data"]
@@ -74,7 +73,6 @@ def test_history_deletion_requires_review_of_vector_work_added_after_preview(inf
 @pytest.mark.postgres
 def test_queue_deduplication_recovery_and_single_use_native_download(inference_env):
     from services.exports.lifecycle import VectorExportLifecycle
-    from tests.identification.test_identification_results_postgres_integration import _seed_legacy_result
     from tests.support.inference import switch_owner
     from utils.security.get_user_by_token import get_current_user
     from utils.security.jwt_utils import create_access_token
@@ -82,7 +80,7 @@ def test_queue_deduplication_recovery_and_single_use_native_download(inference_e
 
     env = inference_env
     client = env.client
-    result_id = _seed_legacy_result(env, status="SUCCEEDED")
+    result_id = seed_legacy_result(env, status="SUCCEEDED")
     payload = vector_request("identification", result_id, "shp")
     client.app.dependency_overrides.pop(get_current_user)
     initial_user = env.user.id
@@ -145,10 +143,9 @@ def test_queue_deduplication_recovery_and_single_use_native_download(inference_e
 @pytest.mark.postgres
 def test_corrupt_product_of_same_size_requires_regeneration(inference_env):
     from services.exports import artifacts
-    from tests.identification.test_identification_results_postgres_integration import _seed_legacy_result
 
     env = inference_env
-    payload = vector_request("identification", _seed_legacy_result(env, status="SUCCEEDED"))
+    payload = vector_request("identification", seed_legacy_result(env, status="SUCCEEDED"))
     item = process_export(env, payload)
     assert item["status"] == "ready"
     product = artifacts.product(item["id"], "gpkg")
@@ -166,10 +163,9 @@ def test_corrupt_product_of_same_size_requires_regeneration(inference_env):
 
 @pytest.mark.postgres
 def test_updated_result_version_supersedes_the_old_queued_export(inference_env):
-    from tests.identification.test_identification_results_postgres_integration import _seed_legacy_result
 
     env = inference_env
-    result_id = _seed_legacy_result(env, status="SUCCEEDED")
+    result_id = seed_legacy_result(env, status="SUCCEEDED")
     payload = vector_request("identification", result_id)
     first = env.client.post(VECTOR_URL, json=payload)
     assert first.status_code == 202
@@ -187,10 +183,9 @@ def test_updated_result_version_supersedes_the_old_queued_export(inference_env):
 def test_expiry_refuses_new_downloads_but_protects_an_open_stream(inference_env, monkeypatch):
     from router.exports.routes import _LeasedDownload
     from services.exports import artifacts
-    from tests.identification.test_identification_results_postgres_integration import _seed_legacy_result
 
     env = inference_env
-    payload = vector_request("identification", _seed_legacy_result(env, status="SUCCEEDED"))
+    payload = vector_request("identification", seed_legacy_result(env, status="SUCCEEDED"))
     item = process_export(env, payload)
     assert item["status"] == "ready"
     export_id = item["id"]
