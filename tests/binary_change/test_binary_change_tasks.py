@@ -792,6 +792,7 @@ def test_binary_history_cleanup_can_resume_and_retry_after_same_input_replacemen
     assert _deletion_preview(env, f"binary:{replacement_id}") == {
         "deletable_ids": [],
         "excluded": [{"result_id": f"binary:{replacement_id}", "reason": "NOT_AVAILABLE", "references": []}],
+        "impacts": [],
         "confirmation_token": None,
     }
 

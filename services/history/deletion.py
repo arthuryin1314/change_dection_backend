@@ -146,8 +146,9 @@ async def _deletion_preview(
     )
     scope = sha256(json.dumps(scope_payload, sort_keys=True).encode()).hexdigest()
     token = create_history_deletion_token(user_id, history, list(dict.fromkeys(result_ids)), scope=scope) if candidates else None
+    counts = impact_counts(impacts) if candidates else {}
     return {"deletable_ids": deletable_ids, "excluded": excluded, "impacts": impacts,
-            "confirmation_token": token, **impact_counts(impacts)}, scope, related
+            "confirmation_token": token, **counts}, scope, related
 
 
 async def confirm_history_deletion(
