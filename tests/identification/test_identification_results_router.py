@@ -357,11 +357,11 @@ def test_retired_model_history_keeps_saved_result_and_cannot_repair(tmp_path):
     client, db = _make_client(app_handlers=True)
     row = _stored_result(tmp_path)
     row.image_content_sha256 = hashlib.sha256(Path(row.classes_path).read_bytes()).hexdigest()
-    image = ImageRecord(img_path=row.classes_path, content_sha256=row.image_content_sha256)
+    image = ImageRecord(id=1, img_path=row.classes_path, content_sha256=row.image_content_sha256)
     with patch.object(crud_results, "list_succeeded_history", new=AsyncMock(return_value=([row], 1))), patch.object(
         crud_results, "get_succeeded_history_by_id", new=AsyncMock(return_value=row),
     ), patch.object(
-        crud_images, "get_image_by_id", new=AsyncMock(return_value=image),
+        crud_images, "get_task_images", new=AsyncMock(return_value={image.id: image}),
     ), patch.object(
         crud_results, "get_result_by_id", new=AsyncMock(return_value=row),
     ):
