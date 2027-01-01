@@ -10,12 +10,14 @@ from services.personal_tasks.attempts import finish_attempt
 
 
 UNIT_LABELS = {"ha": "公顷", "m2": "平方米", "km2": "平方公里"}
+OPERATION_LABELS = {"initial": "报告", "update": "报告（更新版）", "rebuild": "报告（重建版）",
+                    "retry": "报告（重试）", "reexport": "报告（到期重导）"}
 
 
 def report_title(report: PdfReportExport) -> str:
     source_id = report.result_id if len(report.result_id) <= 12 else f"{report.result_id[:8]}…"
     source = report.source_name or f"成果 #{source_id}"
-    return f"{TASK_TITLES[report.source]} · PDF 报告 · {source} · {UNIT_LABELS[report.unit]}"
+    return f"{TASK_TITLES[report.source]} · PDF {OPERATION_LABELS[report.operation]} · {source} · {UNIT_LABELS[report.unit]}"
 
 
 async def record_report_outcome(db: AsyncSession, report: PdfReportExport, now: datetime) -> None:

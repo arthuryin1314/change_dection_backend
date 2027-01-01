@@ -112,7 +112,9 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
             cursor.execute(Path("migrations/039_binary_change_requests.sql").read_text(encoding="utf-8"))
             cursor.execute(Path("migrations/046_running_task_stops.sql").read_text(encoding="utf-8"))
             cursor.execute(Path("migrations/047_binary_result_repairs.sql").read_text(encoding="utf-8"))
+            cursor.execute("DROP TABLE pdf_report_exports")
             cursor.execute(Path("migrations/048_pdf_report_exports.sql").read_text(encoding="utf-8"))
+            cursor.execute(Path("migrations/050_pdf_report_versions.sql").read_text(encoding="utf-8"))
     async_engine = create_async_engine(os.environ["DATABASE_URL"], poolclass=NullPool,
                                      connect_args={"server_settings": {"search_path": schema + ",public"}})
     sessions = async_sessionmaker(async_engine, expire_on_commit=False)

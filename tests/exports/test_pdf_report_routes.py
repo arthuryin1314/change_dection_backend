@@ -12,6 +12,7 @@ def test_pdf_export_endpoints_require_owner_authentication():
     client = TestClient(app)
     assert client.post(PDF_URL, json=REQUEST).status_code == 401
     assert client.get(PDF_URL, params=REQUEST).status_code == 401
+    assert client.get(f"{PDF_URL}/versions", params=REQUEST).status_code == 401
     assert client.get(f"{PDF_URL}/1").status_code == 401
     assert client.get(f"{PDF_URL}/1/preview").status_code == 401
     assert client.post(f"{PDF_URL}/1/download").status_code == 401
@@ -72,6 +73,250 @@ def _report_messages(client):
     response = client.get("/api/notifications")
     assert response.status_code == 200, response.text
     return [item for item in response.json()["data"]["items"] if item["operation_type"] == "pdf_report"]
+
+
+@pytest.mark.postgres
+def test_confirmed_pdf_update_creates_a_second_version_and_preserves_the_original(inference_env):
+    from concurrent.futures import ThreadPoolExecutor
+
+    env = inference_env
+    client = env.client
+    payload = {**REQUEST, "result_id": _seed_binary_history(env)}
+    lifecycle = client.app.state.pdf_reports
+    _change_image(env, "旧报告影像 ", "2025-02-02")
+    original = _submit(env, payload)
+    assert client.portal.call(lifecycle.process_next)
+    original_path = f"{PDF_URL}/{original['id']}"
+    original_content = client.get(f"{original_path}/preview").content
+    _change_image(env, "旧报告影像", "2025-02-02")
+    unchanged = client.get(original_path).json()["data"]
+    assert unchanged["material_changes"] == [] and unchanged["materials_revision"] is None
+
+    _change_image(env, "确认版影像", "2025-03-03")
+    detail = client.get(original_path).json()["data"]
+    assert detail["generated_at"] and detail["unit"] == "ha"
+    assert {change["field"] for change in detail["material_changes"]} == {"name", "capture_date"}
+    update = {
+        **payload, "operation": "update", "base_export_id": original["id"],
+        "materials_revision": detail["materials_revision"],
+    }
+    with ThreadPoolExecutor(2) as threads:
+        responses = list(threads.map(lambda _: client.post(PDF_URL, json=update), range(2)))
+    assert sorted(response.status_code for response in responses) == [200, 202], [r.text for r in responses]
+    results = [response.json()["data"] for response in responses]
+    newer = results[0]
+    assert results[1]["id"] == newer["id"] != original["id"]
+    assert newer["operation"] == "update" and newer["base_export_id"] == original["id"]
+    assert newer["snapshot_revision"] == update["materials_revision"]
+    assert _submit(env, payload, 200)["id"] == newer["id"]
+    assert client.portal.call(lifecycle.process_next)
+    assert client.get(f"{original_path}/preview").content == original_content
+    text = _report_text(client.get(f"{PDF_URL}/{newer['id']}/preview").content)
+    assert "确认版影像" in text and "2025-03-03" in text and "旧报告影像" not in text
+    versions = client.get(f"{PDF_URL}/versions", params=payload)
+    assert versions.status_code == 200, versions.text
+    assert [version["id"] for version in versions.json()["data"]] == [newer["id"], original["id"]]
+    _change_image(env, "旧报告影像", "2025-02-02")
+    reverted = client.get(f"{PDF_URL}/{newer['id']}").json()["data"]
+    before = _submit(env, {**payload, "operation": "update", "base_export_id": newer["id"],
+                           "materials_revision": reverted["materials_revision"]}, 200)
+    assert before["id"] == original["id"]
+    assert len(_report_messages(client)) == 2
+
+
+@pytest.mark.postgres
+def test_damaged_pdf_rebuild_uses_original_materials_and_leaves_other_versions_available(inference_env):
+    from concurrent.futures import ThreadPoolExecutor
+    from datetime import datetime
+    import os
+
+    from services.exports import pdf_artifacts
+    from tests.support.inference import switch_owner
+
+    env = inference_env
+    client = env.client
+    result_id = _seed_binary_history(env)
+    payload = {**REQUEST, "result_id": result_id}
+    lifecycle = client.app.state.pdf_reports
+    _change_image(env, "需要重建的原名", "2025-02-02")
+    original = _submit(env, payload)
+    assert client.portal.call(lifecycle.process_next)
+    original_path = f"{PDF_URL}/{original['id']}"
+    original_detail = client.get(original_path).json()["data"]
+    reissue = {**payload, "operation": "rebuild", "base_export_id": original["id"]}
+    assert client.post(PDF_URL, json=reissue).status_code == 409
+
+    _change_image(env, "另存的更新名称", "2025-03-03")
+    detail = client.get(original_path).json()["data"]
+    updated = _submit(env, {**payload, "operation": "update", "base_export_id": original["id"],
+                            "materials_revision": detail["materials_revision"]})
+    assert client.portal.call(lifecycle.process_next)
+    updated_path = f"{PDF_URL}/{updated['id']}"
+    updated_content = client.get(f"{updated_path}/preview").content
+    source_file = env.binary_root / result_id / "binary.tif"
+    aside = source_file.with_suffix(".aside")
+    source_file.rename(aside)
+
+    original_product = pdf_artifacts.product(original["id"])
+    signature = original_product.stat()
+    with original_product.open("r+b") as stream:
+        stream.write(b"Broken PDF")
+    os.utime(original_product, ns=(signature.st_atime_ns, signature.st_mtime_ns))
+    assert client.get(f"{original_path}/preview").status_code == 409
+    broken = client.get(original_path).json()["data"]
+    assert broken["status"] == "unavailable" and broken["can_rebuild"]
+    assert broken["generated_at"] == original_detail["generated_at"]
+    blocked = client.post(PDF_URL, json=reissue)
+    assert blocked.status_code == 409, blocked.text
+    assert blocked.json()["data"]["missing_items"] == [{"resource": "raster"}]
+    assert client.get(f"{updated_path}/preview").content == updated_content
+    assert client.get(f"/api/binary-change-tasks/{result_id}/result/report.pdf").content == updated_content
+    assert len(_report_messages(client)) == 2
+    aside.rename(source_file)
+
+    with ThreadPoolExecutor(2) as threads:
+        responses = list(threads.map(lambda _: client.post(PDF_URL, json=reissue), range(2)))
+    assert sorted(response.status_code for response in responses) == [200, 202], [r.text for r in responses]
+    rebuilt = responses[0].json()["data"]
+    assert rebuilt["id"] == responses[1].json()["data"]["id"] and rebuilt["operation"] == "rebuild"
+    assert rebuilt["base_export_id"] == original["id"] and rebuilt["snapshot_revision"] == original["snapshot_revision"]
+    assert client.portal.call(lifecycle.process_next)
+    rebuilt_path = f"{PDF_URL}/{rebuilt['id']}"
+    final = client.get(rebuilt_path).json()["data"]
+    assert datetime.fromisoformat(final["generated_at"]) > datetime.fromisoformat(original_detail["generated_at"])
+    content = client.get(f"{rebuilt_path}/preview")
+    assert content.status_code == 200, content.text
+    text = _report_text(content.content)
+    assert "需要重建的原名" in text and "2025-02-02" in text and "另存的更新名称" not in text
+    assert "报告生成时间" in text
+    assert len(_report_messages(client)) == 3
+    assert client.get(f"{original_path}/preview").status_code == 409
+    assert client.get(f"{updated_path}/preview").content == updated_content
+
+    switch_owner(env)
+    assert client.get(f"{PDF_URL}/versions", params=payload).status_code == 404
+    assert client.get(rebuilt_path).status_code == 404
+    assert client.post(PDF_URL, json=reissue).status_code == 404
+
+
+@pytest.mark.postgres
+@pytest.mark.parametrize("pending_operation", ["rebuild", "retry", "reexport"])
+def test_confirmed_pdf_update_has_its_own_task_during_rebuild(inference_env, pending_operation):
+    from services.exports import pdf_artifacts
+
+    env = inference_env
+    client = env.client
+    result_id = _seed_binary_history(env)
+    payload = {**REQUEST, "result_id": result_id}
+    lifecycle = client.app.state.pdf_reports
+    _change_image(env, "原名称", "2025-01-01")
+    original = _submit(env, payload)
+    assert client.portal.call(lifecycle.process_next)
+
+    _change_image(env, "新名称", "2025-02-02")
+    detail = client.get(f"{PDF_URL}/{original['id']}").json()["data"]
+    newer = _submit(env, {**payload, "operation": "update", "base_export_id": original["id"],
+                          "materials_revision": detail["materials_revision"]})
+    assert client.portal.call(lifecycle.process_next)
+    _change_image(env, "原名称", "2025-01-01")
+
+    pdf_artifacts.product(original["id"]).unlink()
+    rebuild = {**payload, "operation": "rebuild", "base_export_id": original["id"]}
+    rebuilt = _submit(env, rebuild)
+    pending = rebuilt
+    if pending_operation == "retry":
+        raster = env.binary_root / result_id / "binary.tif"
+        aside = raster.with_suffix(".aside")
+        raster.rename(aside)
+        assert client.portal.call(lifecycle.process_next)
+        assert client.get(f"{PDF_URL}/{rebuilt['id']}").json()["data"]["status"] == "failed"
+        aside.rename(raster)
+    if pending_operation == "reexport":
+        assert client.portal.call(lifecycle.process_next)
+        with env.connection.cursor() as cursor:
+            cursor.execute("UPDATE pdf_report_exports SET expires_at=now() WHERE id=%s", (rebuilt["id"],))
+    if pending_operation != "rebuild":
+        pending = _submit(env, {**payload, "retry_export_id": rebuilt["id"]})
+    assert pending["operation"] == pending_operation and pending["status"] == "queued"
+    assert _submit(env, rebuild, 200)["id"] == pending["id"]
+
+    reverted = client.get(f"{PDF_URL}/{newer['id']}").json()["data"]
+    update = {**payload, "operation": "update", "base_export_id": newer["id"],
+              "materials_revision": reverted["materials_revision"]}
+    updated = _submit(env, update)
+    assert updated["operation"] == "update" and updated["id"] != pending["id"]
+    assert updated["snapshot_revision"] == pending["snapshot_revision"]
+    assert _submit(env, update, 200)["id"] == updated["id"]
+
+
+@pytest.mark.postgres
+def test_update_keeps_confirmed_snapshot_for_retry_and_rejects_a_stale_confirmation(inference_env, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    from services.binary_change import report as binary_report
+
+    env = inference_env
+    client = env.client
+    result_id = _seed_binary_history(env)
+    payload = {**REQUEST, "result_id": result_id}
+    lifecycle = client.app.state.pdf_reports
+    _change_image(env, "最初影像", "2025-01-01")
+    original = _submit(env, payload)
+    assert client.portal.call(lifecycle.process_next)
+    path = f"{PDF_URL}/{original['id']}"
+    original_content = client.get(f"{path}/preview").content
+    _change_image(env, "确认时影像", "2025-02-01")
+    revision = client.get(path).json()["data"]["materials_revision"]
+    update = {**payload, "operation": "update", "base_export_id": original["id"], "materials_revision": revision}
+
+    verifying, release = Event(), Event()
+    real_verify = binary_report.verify_captured_report
+
+    def hold_source_verification(snapshot):
+        real_verify(snapshot)
+        verifying.set()
+        assert release.wait(10)
+
+    with monkeypatch.context() as patch, ThreadPoolExecutor(1) as executor:
+        patch.setattr(binary_report, "verify_captured_report", hold_source_verification)
+        submission = executor.submit(client.post, PDF_URL, json=update)
+        try:
+            assert verifying.wait(10)
+            _change_image(env, "未确认影像", "2025-03-01")
+        finally:
+            release.set()
+        stale = submission.result(timeout=10)
+    assert stale.status_code == 409 and stale.json()["data"]["error_code"] == "REPORT_MATERIALS_CHANGED"
+    assert [row["id"] for row in client.get(f"{PDF_URL}/versions", params=payload).json()["data"]] == [original["id"]]
+    assert len(_report_messages(client)) == 1
+
+    _change_image(env, "确认时影像", "2025-02-01")
+    accepted = _submit(env, update)
+    source = env.binary_root / result_id / "binary.tif"
+    moved = source.with_suffix(".aside")
+    source.rename(moved)
+    assert client.portal.call(lifecycle.process_next)
+    failed = client.get(f"{PDF_URL}/{accepted['id']}").json()["data"]
+    assert failed["status"] == "failed" and failed["snapshot_revision"] == revision
+    assert client.get(f"{path}/preview").content == original_content
+    legacy = client.get(f"/api/binary-change-tasks/{result_id}/result/report.pdf")
+    assert legacy.status_code == 200 and legacy.content == original_content
+    assert _submit(env, update, 200)["id"] == failed["id"]
+    moved.rename(source)
+
+    _change_image(env, "未确认影像", "2025-03-01")
+    retry = {**payload, "retry_export_id": failed["id"]}
+    retried = _submit(env, retry)
+    assert retried["operation"] == "retry" and retried["base_export_id"] == failed["id"]
+    assert retried["snapshot_revision"] == revision
+    assert _submit(env, retry, 200)["id"] == retried["id"]
+    assert client.portal.call(lifecycle.process_next)
+    text = _report_text(client.get(f"{PDF_URL}/{retried['id']}/preview").content)
+    assert "确认时影像" in text and "2025-02-01" in text and "未确认影像" not in text
+    _change_image(env, "确认时影像", "2025-02-01")
+    assert _submit(env, update, 200)["id"] == retried["id"]
+    assert sorted(item["outcome"] for item in _report_messages(client)) == ["failed", "success", "success"]
 
 
 @pytest.mark.postgres
@@ -259,7 +504,8 @@ def test_recovery_publishes_already_saved_pdf_once_when_sources_are_unavailable(
 
 @pytest.mark.postgres
 @pytest.mark.parametrize("first", ["report", "closure"])
-def test_pdf_admission_and_account_closure_share_the_owner_lock(inference_env, monkeypatch, first):
+@pytest.mark.parametrize("operation", ["initial", "update", "rebuild"])
+def test_pdf_admission_and_account_closure_share_the_owner_lock(inference_env, monkeypatch, first, operation):
     import asyncio
     from concurrent.futures import ThreadPoolExecutor
     from threading import Event
@@ -268,7 +514,7 @@ def test_pdf_admission_and_account_closure_share_the_owner_lock(inference_env, m
 
     from crud.accounts.users import get_user_by_id
     from services.accounts.account_closure import close_account
-    from services.exports import pdf_requests
+    from services.exports import pdf_artifacts, pdf_requests
     from services.image import storage
     from tests.support.inference import switch_owner, wait_for_blocked_request
 
@@ -276,8 +522,19 @@ def test_pdf_admission_and_account_closure_share_the_owner_lock(inference_env, m
     client = env.client
     result_id = _seed_binary_history(env)
     payload = {**REQUEST, "result_id": result_id}
+    submission = dict(payload)
     owner_id = env.user.id
     monkeypatch.setattr(storage, "IMAGE_DIR", env.root)
+    if operation != "initial":
+        original = _submit(env, payload)
+        assert client.portal.call(client.app.state.pdf_reports.process_next)
+        submission.update(operation=operation, base_export_id=original["id"])
+        if operation == "update":
+            _change_image(env, "注销互斥更新测试", "2025-02-02")
+            detail = client.get(f"{PDF_URL}/{original['id']}").json()["data"]
+            submission["materials_revision"] = detail["materials_revision"]
+        else:
+            pdf_artifacts.product(original["id"]).unlink()
 
     if first == "report":
         ready_to_commit, release = Event(), Event()
@@ -294,7 +551,7 @@ def test_pdf_admission_and_account_closure_share_the_owner_lock(inference_env, m
 
         monkeypatch.setattr(pdf_requests, "accept_task", hold_report_acceptance)
         with ThreadPoolExecutor(max_workers=2) as executor:
-            submitted = executor.submit(client.post, PDF_URL, json=payload)
+            submitted = executor.submit(client.post, PDF_URL, json=submission)
             try:
                 assert ready_to_commit.wait(10)
                 closing = executor.submit(client.delete, "/api/users/deleteUser")
@@ -311,7 +568,7 @@ def test_pdf_admission_and_account_closure_share_the_owner_lock(inference_env, m
                 await get_user_by_id(db, owner_id, lock=True)
                 blocker = await db.scalar(text("SELECT pg_backend_pid()"))
                 with ThreadPoolExecutor(max_workers=1) as executor:
-                    submitted = executor.submit(client.post, PDF_URL, json=payload)
+                    submitted = executor.submit(client.post, PDF_URL, json=submission)
                     try:
                         await asyncio.to_thread(wait_for_blocked_request, env, blocker, submitted)
                         assert (await close_account(db, owner_id))["id"] == owner_id

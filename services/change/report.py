@@ -1,6 +1,7 @@
 import asyncio
 import io
 from collections.abc import Callable, Iterable
+from copy import deepcopy
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -53,6 +54,7 @@ _REPORT_RESOURCE_LABELS = {
 }
 _UNREADABLE_MAPPING = "变化图暂时无法读取，报告尚未生成。请稍后核对结果。"
 _MISSING_MAPPING = "请先重新生成变化转移图，再生成完整报告。"
+_TRANSITION_LABELS = {"transition_geotiff": "转移栅格", "visualization_png": "转移预览图", "legend": "转移图例"}
 
 
 class ReportError(Exception):
@@ -83,10 +85,15 @@ def _resolve_area(snapshot, classification):
     return classification_area if _valid_area(classification_area) else None
 
 
-def _report_path_error(exc):
+def _report_path_error(exc, *, kind=None):
+    label = _TRANSITION_LABELS.get(kind)
+    item = {"resource": "transition_artifact"}
+    details = {"artifact": kind} if label else {}
     if isinstance(exc, ChangeResultError) and (exc.data or {}).get("artifact_status") != "UNREADABLE":
-        return ReportError(409, _MISSING_MAPPING, [{"resource": "transition_artifact"}], error_code="CHANGE_MAPPING_MISSING")
-    return ReportError(409, _UNREADABLE_MAPPING, [{"resource": "transition_artifact"}], error_code="CHANGE_MAPPING_UNREADABLE")
+        message = f"缺少{label}。{_MISSING_MAPPING}" if label else _MISSING_MAPPING
+        return ReportError(409, message, [item], error_code="CHANGE_MAPPING_MISSING", **details)
+    message = f"暂时无法读取{label}。{_UNREADABLE_MAPPING}" if label else _UNREADABLE_MAPPING
+    return ReportError(409, message, [item], error_code="CHANGE_MAPPING_UNREADABLE", **details)
 
 
 def _mapping_access(row):
@@ -95,6 +102,8 @@ def _mapping_access(row):
     except ChangeResultError as exc:
         data = exc.data or {}
         message = _MISSING_MAPPING if data.get("error_code") == "CHANGE_MAPPING_REQUIRED" else str(exc)
+        if data.get("error_code") == "CHANGE_MAPPING_REQUIRED":
+            data = {**data, "missing_items": [{"resource": "transition_artifact"}]}
         raise ReportError(exc.status, message, **data) from exc
 
 
@@ -114,11 +123,11 @@ def _report_image_id(saved):
     return saved.get("source_image_id") or image_reference.get("id")
 
 
-async def _read_images(db, user_id, row):
+async def _read_images(db, user_id, row, *, lock_metadata=False):
     images = {}
     for period in _PERIODS:
         image_id = _report_image_id(_period_snapshot(row, period))
-        images[period] = await image_crud.get_image_by_id(db, image_id, user_id) if image_id is not None else None
+        images[period] = await image_crud.get_image_by_id(db, image_id, user_id, lock=lock_metadata) if image_id is not None else None
     return images
 
 
@@ -135,9 +144,9 @@ def _context(row, images):
     return ReportContext(source_key, " → ".join(name for name in names if name) if all(names) else None, metadata)
 
 
-async def report_context(db, user_id: int, result_id: str) -> ReportContext:
+async def report_context(db, user_id: int, result_id: str, *, lock_metadata: bool = False) -> ReportContext:
     row = await _owned_history(db, user_id, result_id)
-    return _context(row, await _read_images(db, user_id, row))
+    return _context(row, await _read_images(db, user_id, row, lock_metadata=lock_metadata))
 
 
 def _grid_data(row):
@@ -219,9 +228,12 @@ async def _capture(db, user_id, result_id, unit, snapshot, *, verify_legacy):
     if snapshot is not None and snapshot["source_key"] != context.source_key:
         raise ReportError(409, "原报告对应的成果版本已变化，请刷新后查看当前成果。", error_code="REPORT_SOURCE_CHANGED")
     periods = await _period_sources(db, row, user_id, images)
+    if snapshot is not None:
+        # The owned sources must still exist. Rendering uses the frozen evidence from the selected report.
+        return ReportCapture(deepcopy(snapshot), context.source_key, context.source_name)
     captured = {
         "version": 1, "source_key": context.source_key, "result_id": row.id, "unit": unit,
-        "metadata": context.metadata if snapshot is None else snapshot["metadata"],
+        "metadata": context.metadata,
         "periods": periods, "detection_time": format_report_datetime(row.calculated_at),
         "matrix_m2": row.matrix_m2, "common_valid_area_m2": row.common_valid_area_m2,
         "analysis_identity_sha256": getattr(row, "analysis_identity_sha256", None),
@@ -241,13 +253,16 @@ async def capture_report(db, user_id: int, result_id: str, unit: str, *, snapsho
 
 def _transition_paths(snapshot: dict) -> dict[str, Path]:
     transition = snapshot["transition"]
-    try:
-        if not isinstance(transition["statistics"], dict):
-            raise ChangeResultError(404, "转移统计来源不完整")
-        return {kind: resolve_saved_artifact(snapshot["result_id"], transition["metadata"], kind)
-                for kind in ARTIFACT_FILES}
-    except (OSError, ChangeResultError) as exc:
-        raise _report_path_error(exc) from exc
+    if not isinstance(transition["statistics"], dict):
+        raise ReportError(409, f"缺少转移统计资料。{_MISSING_MAPPING}", [{"resource": "transition_artifact"}],
+                          error_code="CHANGE_MAPPING_MISSING")
+    paths = {}
+    for kind in ARTIFACT_FILES:
+        try:
+            paths[kind] = resolve_saved_artifact(snapshot["result_id"], transition["metadata"], kind)
+        except (OSError, ChangeResultError) as exc:
+            raise _report_path_error(exc, kind=kind) from exc
+    return paths
 
 
 def _check_paths(snapshot):
@@ -275,6 +290,7 @@ async def prepare_report(db, user_id: int, result_id: str, unit: str) -> None:
 def _verify_transition(snapshot):
     transition = snapshot["transition"]
     paths = _transition_paths(snapshot)
+    kind = None
     try:
         identities = {kind: asdict(FileIdentity.from_path(path)) for kind, path in paths.items()}
         if identities == transition.get("verified_identities"):
@@ -304,7 +320,7 @@ def _verify_transition(snapshot):
         transition["checked_digests"] = checked_digests
         return paths
     except (OSError, ChangeResultError) as exc:
-        raise _report_path_error(exc) from exc
+        raise _report_path_error(exc, kind=kind) from exc
 
 
 def _classification_busy():

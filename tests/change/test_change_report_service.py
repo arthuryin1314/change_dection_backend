@@ -90,7 +90,7 @@ def report_case(tmp_path, monkeypatch):
         side_effect=lambda db, key, user: row if (key, user) == (150, 7) else None,
     ))
     monkeypatch.setattr(change_report.classification_crud, 'get_result_by_id', AsyncMock(side_effect=lambda db, key, user: records.get(key)))
-    monkeypatch.setattr(change_report.image_crud, 'get_image_by_id', AsyncMock(side_effect=lambda db, key, user: images.get(key)))
+    monkeypatch.setattr(change_report.image_crud, 'get_image_by_id', AsyncMock(side_effect=lambda db, key, user, **_: images.get(key)))
     app = FastAPI()
     app.include_router(change_results.router)
     register_exception_handlers(app)

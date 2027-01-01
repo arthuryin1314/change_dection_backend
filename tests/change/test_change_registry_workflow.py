@@ -1490,6 +1490,77 @@ def _complete_comparison(env):
     return payload, _result(env, payload["request_id"])["result_id"]
 
 
+def test_comparison_pdf_reports_keep_the_saved_matrix_and_require_the_original_legend(comparison_env):
+    from pypdf import PdfReader
+
+    from services.exports import pdf_artifacts
+
+    env = comparison_env
+    client = env.client
+    comparison, result_id = _complete_comparison(env)
+    saved = _result(env, comparison["request_id"])
+    lifecycle = client.app.state.pdf_reports
+    url = "/api/exports/pdf"
+    report = {"source": "classification_change", "result_id": str(result_id), "unit": "ha"}
+    with env.connection.cursor() as cursor:
+        cursor.execute("UPDATE images SET capture_date='2025-02-01' WHERE id=%s", (comparison["before_image_id"],))
+    original = client.post(url, json=report)
+    assert original.status_code == 202, original.text
+    original_id = original.json()["data"]["id"]
+    assert client.portal.call(lifecycle.process_next)
+    with env.connection.cursor() as cursor:
+        cursor.execute("UPDATE images SET capture_date='2025-03-01' WHERE id=%s", (comparison["before_image_id"],))
+    detail = client.get(f"{url}/{original_id}").json()["data"]
+    revised = client.post(url, json={**report, "operation": "update", "base_export_id": original_id,
+                                    "materials_revision": detail["materials_revision"]})
+    assert revised.status_code == 202, revised.text
+    revised_id = revised.json()["data"]["id"]
+    assert client.portal.call(lifecycle.process_next)
+    original_content = client.get(f"{url}/{original_id}/preview").content
+    revised_content = client.get(f"{url}/{revised_id}/preview").content
+    assert "2025-02-01" in PdfReader(BytesIO(original_content)).pages[0].extract_text()
+    assert "2025-03-01" in PdfReader(BytesIO(revised_content)).pages[0].extract_text()
+
+    pdf_artifacts.product(original_id).unlink()
+    legend = env.root / "artifacts" / str(result_id) / "legend.json"
+    held_legend = legend.with_suffix(".aside")
+    legend.rename(held_legend)
+    rebuild = {**report, "operation": "rebuild", "base_export_id": original_id}
+    blocked = client.post(url, json=rebuild)
+    assert blocked.status_code == 409 and "转移图例" in blocked.json()["message"]
+    assert blocked.json()["data"]["missing_items"] == [{"resource": "transition_artifact"}]
+    assert client.get(f"{url}/{revised_id}/preview").content == revised_content
+    held_legend.rename(legend)
+
+    before_image_id = comparison["before_image_id"]
+    classification_id = saved["before"]["result_id"]
+    with env.connection.cursor() as cursor:
+        cursor.execute("INSERT INTO user_info (username,phone,password) VALUES ('other','13900000077','fixture') RETURNING id")
+        other_id = cursor.fetchone()[0]
+        cursor.execute("UPDATE classification_results SET user_id=%s WHERE id=%s", (other_id, classification_id))
+    blocked = client.post(url, json=rebuild)
+    assert blocked.status_code == 409, blocked.text
+    assert blocked.json()["data"]["missing_items"] == [{"period": "before", "resource": "classification"}]
+    with env.connection.cursor() as cursor:
+        cursor.execute("UPDATE classification_results SET user_id=%s WHERE id=%s", (env.user.id, classification_id))
+        cursor.execute("UPDATE images SET user_id=%s WHERE id=%s", (other_id, before_image_id))
+    blocked = client.post(url, json=rebuild)
+    assert blocked.status_code == 409, blocked.text
+    assert blocked.json()["data"]["missing_items"] == [{"period": "before", "resource": "original"}]
+    with env.connection.cursor() as cursor:
+        cursor.execute("UPDATE images SET user_id=%s WHERE id=%s", (env.user.id, before_image_id))
+
+    rebuilt = client.post(url, json=rebuild)
+    assert rebuilt.status_code == 202, rebuilt.text
+    assert client.portal.call(lifecycle.process_next)
+    rebuilt_id = rebuilt.json()["data"]["id"]
+    rebuilt_content = client.get(f"{url}/{rebuilt_id}/preview").content
+    assert "2025-02-01" in PdfReader(BytesIO(rebuilt_content)).pages[0].extract_text()
+    persisted = _result(env, comparison["request_id"])
+    assert persisted["matrix_m2"] == saved["matrix_m2"]
+    assert persisted["mapping_attempt_id"] == saved["mapping_attempt_id"]
+
+
 def test_complete_comparison_is_reused_in_the_acceptance_response(comparison_env):
     env = comparison_env
     payload, saved_id = _complete_comparison(env)

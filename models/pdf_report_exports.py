@@ -5,7 +5,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from models.Base import Base
 from schemas.exports.contracts import ExportStatus
-from schemas.exports.pdf import PdfSource, ReportUnit
+from schemas.exports.pdf import PdfOperation, PdfSource, ReportUnit
 
 
 class PdfReportExport(Base):
@@ -17,7 +17,10 @@ class PdfReportExport(Base):
             "status IN ('queued', 'running', 'ready', 'failed', 'expired', 'unavailable')", name="ck_pdf_report_status",
         ),
         CheckConstraint("progress BETWEEN 0 AND 100", name="ck_pdf_report_progress"),
+        CheckConstraint("operation IN ('initial', 'update', 'rebuild', 'retry', 'reexport')", name="ck_pdf_report_operation"),
         Index("ix_pdf_report_lookup", "user_id", "source", "result_id", "unit", "source_key", "id"),
+        Index("ix_pdf_report_version", "user_id", "source", "result_id", "unit", "version_key", "id",
+              postgresql_where=text("version_key IS NOT NULL")),
         Index("ix_pdf_report_pending", "id", postgresql_where=text("status IN ('queued', 'running')")),
         Index("ix_pdf_report_ready", "expires_at", postgresql_where=text("status = 'ready'")),
         Index("ix_pdf_report_cleanup", "id", postgresql_where=text(
@@ -34,6 +37,9 @@ class PdfReportExport(Base):
     source_key: Mapped[str] = mapped_column(String(64))
     result_id: Mapped[str] = mapped_column(String(32))
     unit: Mapped[ReportUnit] = mapped_column(String(3))
+    operation: Mapped[PdfOperation] = mapped_column(String(8), server_default="initial")
+    base_export_id: Mapped[int | None] = mapped_column(BigInteger)
+    version_key: Mapped[str | None] = mapped_column(String(64))
     status: Mapped[ExportStatus] = mapped_column(String(16))
     phase: Mapped[str] = mapped_column(String(32))
     progress: Mapped[int]

@@ -184,7 +184,7 @@ async def _ready_pdf(db: AsyncSession, user_id: int, export_id: int, *, lock: bo
         raise artifacts.ExportError(409, item.reason or "PDF 报告正在生成，请稍后查看。")
     assert row.content_sha256 is not None
     return DownloadFile(
-        export_id, pdf_artifacts.product(export_id), f"{row.source}-{row.result_id}-{row.unit}.pdf",
+        export_id, pdf_artifacts.product(export_id), f"{row.source}-{row.result_id}-{row.unit}-{export_id}.pdf",
         "application/pdf", row.content_sha256,
     )
 
@@ -203,4 +203,9 @@ async def existing_pdf_preview(db: AsyncSession, user: User, request: PdfReportR
     if await pdf_reports.latest(db, user.id, request) is None:
         return None
     item = await pdf_requests.lookup(db, user.id, request)
+    if item is None or item.status != "ready":
+        now = datetime.now(timezone.utc)
+        for row in await pdf_reports.list_versions(db, user.id, request, ready_at=now):
+            if (await pdf_requests.current_item(row, now)).status == "ready":
+                return await pdf.preview(db, user, row.id)
     return await pdf.preview(db, user, item.id) if item is not None else None

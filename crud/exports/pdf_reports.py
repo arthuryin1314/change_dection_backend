@@ -39,18 +39,38 @@ async def get_owned(
     return await db.scalar(query.with_for_update().execution_options(populate_existing=True) if lock else query)
 
 
+def _by_scope(user_id: int, request: PdfReportRequest):
+    return select(PdfReportExport).options(undefer(PdfReportExport.snapshot)).where(
+        PdfReportExport.user_id == user_id, PdfReportExport.source == request.source,
+        PdfReportExport.result_id == request.result_id, PdfReportExport.unit == request.unit,
+    ).order_by(PdfReportExport.id.desc())
+
+
 async def latest(
     db: AsyncSession, user_id: int, request: PdfReportRequest, source_key: str | None = None, *, ready_only: bool = False,
 ) -> PdfReportExport | None:
-    query = select(PdfReportExport).options(undefer(PdfReportExport.snapshot)).where(
-        PdfReportExport.user_id == user_id, PdfReportExport.source == request.source,
-        PdfReportExport.result_id == request.result_id, PdfReportExport.unit == request.unit,
-    )
+    query = _by_scope(user_id, request)
     if source_key is not None:
         query = query.where(PdfReportExport.source_key == source_key)
     if ready_only:
         query = query.where(PdfReportExport.status == "ready", PdfReportExport.expires_at > datetime.now(timezone.utc))
-    return await db.scalar(query.order_by(PdfReportExport.id.desc()).limit(1))
+    return await db.scalar(query.limit(1))
+
+
+async def list_versions(
+    db: AsyncSession, user_id: int, request: PdfReportRequest, *, source_key: str | None = None,
+    ready_at: datetime | None = None,
+) -> Sequence[PdfReportExport]:
+    query = _by_scope(user_id, request)
+    if source_key is not None:
+        query = query.where(PdfReportExport.source_key == source_key)
+    if ready_at is not None:
+        query = query.where(PdfReportExport.status == "ready", PdfReportExport.expires_at > ready_at)
+    return (await db.scalars(query)).all()
+
+
+async def latest_version(db: AsyncSession, user_id: int, request: PdfReportRequest, key: str) -> PdfReportExport | None:
+    return await db.scalar(_by_scope(user_id, request).where(PdfReportExport.version_key == key).limit(1))
 
 
 async def has_active_reports(db: AsyncSession, user_id: int) -> bool:

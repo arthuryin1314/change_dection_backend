@@ -1,5 +1,6 @@
 import asyncio
 from collections.abc import Callable
+from copy import deepcopy
 from dataclasses import asdict
 from pathlib import Path
 from typing import TypeVar
@@ -26,7 +27,7 @@ _PERIODS = ("before", "after")
 _ThumbnailResult = TypeVar("_ThumbnailResult")
 
 
-async def _report_inputs(db, user_id, result_id):
+async def _report_inputs(db, user_id, result_id, *, lock_metadata=False):
     from services.binary_change.results import get_completed_task
 
     row, _ = await get_completed_task(db, user_id, result_id)
@@ -36,7 +37,7 @@ async def _report_inputs(db, user_id, result_id):
     images = {}
     for period, source in zip(_PERIODS, row.inputs, strict=True):
         image_id = source.get("id")
-        images[period] = await image_crud.get_image_by_id(db, image_id, user_id) if image_id is not None else None
+        images[period] = await image_crud.get_image_by_id(db, image_id, user_id, lock=lock_metadata) if image_id is not None else None
     return row, images
 
 
@@ -51,8 +52,8 @@ def _context(row, images):
     )
 
 
-async def report_context(db, user_id: int, result_id: str) -> ReportContext:
-    row, images = await _report_inputs(db, user_id, result_id)
+async def report_context(db, user_id: int, result_id: str, *, lock_metadata: bool = False) -> ReportContext:
+    row, images = await _report_inputs(db, user_id, result_id, lock_metadata=lock_metadata)
     return _context(row, images)
 
 
@@ -73,9 +74,11 @@ async def capture_report(db, user_id: int, result_id: str, unit: str, *, snapsho
                 images[period], source["path"], source["sha256"], source.get("mask_sha256"), image_id=source.get("id"),
             )
     _raise_missing_originals(missing)
+    if snapshot is not None:
+        return ReportCapture(deepcopy(snapshot), context.source_key, context.source_name)
     frozen = {
         "version": 1, "source_key": context.source_key, "result_id": row.id, "unit": unit,
-        "metadata": context.metadata if snapshot is None else snapshot["metadata"],
+        "metadata": context.metadata,
         "originals": originals, "model": row.model, "artifact": row.artifact,
     }
     return ReportCapture(frozen, context.source_key, context.source_name)

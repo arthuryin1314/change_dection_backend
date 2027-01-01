@@ -19,8 +19,8 @@ FACTORS = {"m2": Decimal("1"), "ha": Decimal("0.0001"), "km2": Decimal("0.000001
 DECIMALS = {"m2": 2, "ha": 4, "km2": 4}
 LABELS = {"m2": "平方米", "ha": "公顷", "km2": "平方公里"}
 
-def safe_text(value):
-    text = "未记录" if value is None else str(value)
+def display_text(value: str | None) -> str:
+    text = "未记录" if value is None else value
     result = []
     for char in text:
         try:
@@ -28,7 +28,11 @@ def safe_text(value):
         except UnicodeEncodeError:
             char = "□"
         result.append(char)
-    return escape("".join(result))
+    return "".join(result)
+
+
+def safe_text(value):
+    return escape(display_text(None if value is None else str(value)))
 
 def format_report_datetime(value):
     if value is None:
@@ -257,7 +261,7 @@ def build_binary_pdf(task_id, model, periods, change_png, areas, *, unit="ha"):
     )
     story = [
         p(report_title, title),
-        p(f"结果编号 {task_id}"),
+        p(f"结果编号 {task_id}　报告生成时间：{format_report_datetime(datetime.now(timezone.utc))}"),
         p(f"模型 {model.get('name') or '未记录'}　版本 {model.get('version') or '未记录'}"
           f"　阈值 {model.get('threshold') if model.get('threshold') is not None else '未记录'}"),
         Spacer(1, 8),

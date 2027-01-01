@@ -66,6 +66,15 @@ async def find_pdf(payload: Annotated[PdfReportRequest, Query()], db: Database, 
     return api_response(200, "查询成功", None if item is None else item.model_dump(mode="json"), headers=NO_STORE)
 
 
+@router.get("/pdf/versions")
+async def list_pdf_versions(payload: Annotated[PdfReportRequest, Query()], db: Database, user: CurrentUser):
+    try:
+        items = await pdf_requests.list_versions(db, user.id, payload)
+    except artifacts.ExportError as exc:
+        raise _http_error(exc) from exc
+    return api_response(200, "查询成功", [item.model_dump(mode="json") for item in items], headers=NO_STORE)
+
+
 @router.get("/pdf/{export_id}")
 async def get_pdf(export_id: ExportId, db: Database, user: CurrentUser):
     try:

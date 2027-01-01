@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 
 export const reportEndpoint = '/api/exports/pdf'
+export const reportVersionsEndpoint = reportEndpoint + '/versions'
 const reportTimeout = 125_000
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 
@@ -29,7 +30,8 @@ export function reportResponse(page, method, query) {
   return page.waitForResponse(response => {
     const request = response.request()
     const url = new URL(request.url())
-    if (request.method() !== method || url.pathname !== reportEndpoint) return false
+    if (request.method() !== method) return false
+    if (url.pathname !== reportEndpoint && !(method === 'GET' && url.pathname === reportVersionsEndpoint)) return false
     const params = method === 'POST' ? request.postDataJSON() : Object.fromEntries(url.searchParams)
     return Object.entries(query).every(([field, value]) => params?.[field] === value)
   }, { timeout: reportTimeout })
@@ -49,8 +51,9 @@ export async function existingReport(receipt, reportId) {
   const response = await receipt
   assert.equal(response.status(), 200)
   const { data } = await response.json()
-  if (reportId !== undefined) assert.equal(data.id, reportId)
-  return data
+  const current = Array.isArray(data) ? data[0] ?? null : data
+  if (reportId !== undefined) assert.equal(current?.id, reportId)
+  return current
 }
 
 export async function selectReportUnit(page, panel, label) {
