@@ -1,0 +1,44 @@
+{
+  "runId": "47b8920da60a49568e587907bcf1ad08",
+  "scenarios": [
+    {
+      "step": "source",
+      "data": {
+        "task": 1,
+        "result": 1
+      }
+    },
+    {
+      "step": "class-pdf 旧确认",
+      "data": 409
+    },
+    {
+      "step": "class-pdf 生成中",
+      "data": "查看可删除的记录\n\n删除影响范围已变化。尚未删除任何记录，请重新核对后再确认。\n\n已选 1 条，可删除 1 条。\n\n将删除 0 份 PDF 报告，停止 1 项 PDF 生成。\n\n另将停止 0 项工作，删除 3 项附属成果。\n\nA1-u001-before → A1-u001-after\n\n地物分类对比 · A1 合成地物模型 · 1.0.0 · 当前版本\n\n记录号 #1 · 完成于 2027/01/01 14:05:15\n\n保留 原始影像 · #1\n保留 原始影像 · #2\n保留 共享识别成果 （2 项）\n删除 转移栅格\n删除 结果预览图\n删除 图例\n停止 PDF 报告 · 公顷\n\n删除后无法恢复。\n\n取消\n确认删除 1 条"
+    },
+    {
+      "step": "class-pdf 旧报告请求被拦截",
+      "data": {
+        "status": 404,
+        "type": "application/json"
+      }
+    },
+    {
+      "step": "binary-pdf 旧确认",
+      "data": 409
+    },
+    {
+      "step": "binary-pdf 生成中",
+      "data": "查看可删除的记录\n\n删除影响范围已变化。尚未删除任何记录，请重新核对后再确认。\n\n已选 1 条，可删除 1 条。\n\n将删除 0 份 PDF 报告，停止 1 项 PDF 生成。\n\n另将停止 0 项工作，删除 1 项附属成果。\n\nA1-u001-before → A1-u001-after\n\n二值变化检测 · A1 合成二值模型\n\n记录号 #…a6c80c3a · 完成于 2027/01/01 14:05:15\n\n保留 原始影像 · #1\n保留 原始影像 · #2\n删除 二值成果栅格\n停止 PDF 报告 · 平方米\n\n删除后无法恢复。\n\n取消\n确认删除 1 条"
+    },
+    {
+      "step": "binary-pdf 旧报告请求被拦截",
+      "data": {
+        "status": 404,
+        "type": "application/json"
+      }
+    }
+  ],
+  "errors": [],
+  "completed": true
+}

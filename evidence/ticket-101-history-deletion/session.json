@@ -1,0 +1,21 @@
+{
+  "runId": "cd5fd1a8f9db4d6f9a592b7f7b074fd8",
+  "scenarios": [
+    {
+      "step": "source",
+      "data": {
+        "task": 1,
+        "result": 1
+      }
+    },
+    {
+      "step": "认证后退出登录，再让确认申请取得锁",
+      "data": {
+        "confirm": 401,
+        "result": 200
+      }
+    }
+  ],
+  "errors": [],
+  "completed": true
+}
