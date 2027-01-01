@@ -32,6 +32,7 @@ from router.exports import routes as export_routes  # noqa: E402
 from router.resource import routes as resource_routes  # noqa: E402  # Wait for database settings from load_dotenv().
 from services.identification.lifecycle import recover_expired_processing_results
 from services.notifications.retention import run_retention_cleanup
+from services.exports.change_zip_lifecycle import ChangeZipLifecycle  # noqa: E402
 from services.exports.lifecycle import VectorExportLifecycle  # noqa: E402
 from services.exports.pdf_lifecycle import PdfReportLifecycle  # noqa: E402
 from services.resource.heavy_tasks import LIMITS as HEAVY_TASK_LIMITS  # noqa: E402
@@ -66,13 +67,17 @@ async def lifespan(app: FastAPI):
         app.state.geoserver_map_http = map_http
         app.state.vector_exports = VectorExportLifecycle(AsyncSessionLocal)
         app.state.pdf_reports = PdfReportLifecycle(AsyncSessionLocal)
+        app.state.change_zip = ChangeZipLifecycle(AsyncSessionLocal)
         app.state.report_thumbnails = ThumbnailPreparation(AsyncSessionLocal)
         await app.state.vector_exports.recover()
         await app.state.pdf_reports.recover()
+        await app.state.change_zip.recover()
         export_workers = [
             asyncio.create_task(app.state.vector_exports.run_queue()),
             asyncio.create_task(app.state.vector_exports.run_cleanup()),
             asyncio.create_task(app.state.pdf_reports.run_cleanup()),
+            asyncio.create_task(app.state.change_zip.run_queue()),
+            asyncio.create_task(app.state.change_zip.run_cleanup()),
             asyncio.create_task(app.state.report_thumbnails.run()),
             asyncio.create_task(app.state.report_thumbnails.run_cleanup()),
             *(asyncio.create_task(app.state.pdf_reports.run_queue()) for _ in range(HEAVY_TASK_LIMITS["shared_cpu"])),

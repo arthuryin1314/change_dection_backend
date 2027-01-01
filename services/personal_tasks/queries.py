@@ -7,8 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.binary_change.requests import request_for_attempt as binary_request_for_attempt
 from crud.binary_change.tasks import latest_success_for_task
-from crud.change.results import STALE_AFTER
-from crud.exports import pdf_reports
+from crud.change.results import STALE_AFTER, get_history_by_id
+from crud.exports import change_zip, pdf_reports
 from crud.inference.jobs import ClassificationProgress
 from crud.identification.requests import request_for_attempt
 from crud.personal_tasks import queries
@@ -33,6 +33,7 @@ from services.change.mapping import mapping_actions, mapping_details
 from services.change.recovery import is_checking
 from services.identification.retry_options import CLEANUP_PENDING, failed_identification_options
 from services.change.results import apply_period_source, live_period_status, public_period_failure, retry_unavailable_reason
+from services.exports import change_zip_requests
 from services.exports.presentation import to_item as export_item
 from services.exports.requests import detail_from_record as export_detail
 from services.exports.pdf_requests import detail_from_record as report_detail, to_item as report_item
@@ -42,6 +43,7 @@ from services.model.availability import assess_version, inspect_version
 from services.model.storage import get_model_asset_store
 from services.model.task_versions import public_model_snapshot, task_model_versions
 from services.personal_tasks.exports import export_title
+from services.personal_tasks.change_zip import zip_title
 from services.personal_tasks.pdf_reports import report_title
 from services.personal_tasks.attempts import stop_progress
 
@@ -259,6 +261,18 @@ def _item(snapshot: TaskSnapshot) -> TaskItem:
             report_item=report, failure_reason=(snapshot.attempt.failure or {}).get("message"),
             retry_unavailable_reason=None, legacy_unverified=snapshot.task.legacy_unverified,
         )
+    if snapshot.change_zip is not None:
+        zip_item = change_zip_requests.to_item(snapshot.change_zip, snapshot.observed_at)
+        return TaskItem(
+            id=snapshot.task.id, kind="change_zip", status=status, title=zip_title(snapshot.change_zip),
+            created_at=snapshot.task.created_at, updated_at=snapshot.change_zip.updated_at,
+            revision=int(snapshot.observed_at.timestamp()) * 1_000_000 + snapshot.observed_at.microsecond,
+            current_attempt_no=snapshot.attempt.attempt_no, phase=zip_item.status.upper(), periods=None,
+            queue_position=None, wait_reason=None,
+            target=TaskTarget(kind="change_zip", id=str(zip_item.id), result_id=zip_item.result_id),
+            zip_item=zip_item, failure_reason=(snapshot.attempt.failure or {}).get("message"),
+            retry_unavailable_reason=None, legacy_unverified=snapshot.task.legacy_unverified,
+        )
     change, job = snapshot.change, snapshot.job
     phase: str = status
     reason: InferenceWaitReason | None = None
@@ -367,6 +381,9 @@ async def get_detail(db: AsyncSession, user_id: int, task_id: int) -> TaskDetail
     if snapshot.pdf_report is not None:
         item.report_item = await report_detail(db, snapshot.pdf_report, snapshot.observed_at)
         item.phase = item.report_item.phase
+    if snapshot.change_zip is not None:
+        item.zip_item = await change_zip_requests.task_item(db, snapshot.change_zip, snapshot.observed_at)
+        item.phase = item.zip_item.status.upper()
     assert snapshot.attempts is not None
     attempts = []
     for attempt in snapshot.attempts:
@@ -422,7 +439,7 @@ async def get_detail(db: AsyncSession, user_id: int, task_id: int) -> TaskDetail
             item.target.current_model = ComparisonModelVersion.model_validate(current)
         item.input_unavailable_reason = options["input_unavailable_reason"]
         item.retry_unavailable_reason = options["retry_unavailable_reason"]
-    elif item.kind not in ("vector_export", "pdf_report") and item.status == "FAILED" and item.retry_unavailable_reason is None:
+    elif item.kind not in ("vector_export", "pdf_report", "change_zip") and item.status == "FAILED" and item.retry_unavailable_reason is None:
         paths = tuple(path for path in (snapshot.image_path, snapshot.after_path) if path)
         model, version = snapshot.model, snapshot.version
         assert model is not None and version is not None
@@ -446,6 +463,11 @@ def can_view_task_notification(_is_admin: bool) -> bool:
 async def resolve_task_notification(
     db: AsyncSession, task_id: int, user_id: int, *, kind: str,
 ) -> NotificationTarget | NotificationTaskTarget:
+    if kind == "change_zip":
+        export = await change_zip.get_for_task(db, user_id, task_id)
+        if export is None or await get_history_by_id(db, export.result_id, user_id) is None:
+            return NotificationTarget(status="deleted")
+        return NotificationTaskTarget(task_id=task_id)
     if kind == "pdf_report":
         report = await pdf_reports.get_for_task(db, user_id, task_id)
         if report is None or not await pdf_reports.history_exists(db, user_id, report.source, report.result_id):

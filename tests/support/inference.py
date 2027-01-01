@@ -76,6 +76,7 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
     from router.personal_tasks import routes as personal_tasks
     from services.change import mapping_execution
     from services.image import upload_sessions
+    from services.exports.change_zip_lifecycle import ChangeZipLifecycle
     from services.exports.lifecycle import VectorExportLifecycle
     from services.exports.pdf_lifecycle import PdfReportLifecycle
     from services.resource import cleanup
@@ -115,6 +116,8 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
             cursor.execute("DROP TABLE pdf_report_exports")
             cursor.execute(Path("migrations/048_pdf_report_exports.sql").read_text(encoding="utf-8"))
             cursor.execute(Path("migrations/050_pdf_report_versions.sql").read_text(encoding="utf-8"))
+            cursor.execute("DROP TABLE change_zip_exports")
+            cursor.execute(Path("migrations/051_change_zip_exports.sql").read_text(encoding="utf-8"))
     async_engine = create_async_engine(os.environ["DATABASE_URL"], poolclass=NullPool,
                                      connect_args={"server_settings": {"search_path": schema + ",public"}})
     sessions = async_sessionmaker(async_engine, expire_on_commit=False)
@@ -140,6 +143,7 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
         application.include_router(router)
     application.state.vector_exports = VectorExportLifecycle(sessions)
     application.state.pdf_reports = PdfReportLifecycle(sessions)
+    application.state.change_zip = ChangeZipLifecycle(sessions)
 
     async def db():
         async with sessions() as session:
@@ -158,6 +162,7 @@ def inference_env(isolated_postgres, tmp_path, request, monkeypatch):
     monkeypatch.setenv("CLASSIFICATION_RESULT_DIR", str(tmp_path / "results"))
     monkeypatch.setenv("VECTOR_EXPORT_DIR", str(tmp_path / "vector_exports"))
     monkeypatch.setenv("PDF_EXPORT_DIR", str(tmp_path / "pdf_report_exports"))
+    monkeypatch.setenv("CHANGE_ZIP_EXPORT_DIR", str(tmp_path / "change_zip_exports"))
     try:
         with TestClient(application) as client:
             yield SimpleNamespace(connection=connection, client=client, sessions=sessions, store=store,

@@ -40,7 +40,7 @@ async def request_stop(db: AsyncSession, user_id: int, task_id: int, expected_at
     if owned is None:
         raise TaskStopError("TASK_NOT_FOUND", "找不到这条任务，请返回个人任务页核对")
     task, attempt = owned
-    if attempt.attempt_no != expected_attempt_no or task.legacy_unverified or task.kind in ("vector_export", "binary_repair", "pdf_report"):
+    if attempt.attempt_no != expected_attempt_no or task.legacy_unverified or task.kind in ("vector_export", "binary_repair", "pdf_report", "change_zip"):
         raise _not_stoppable()
     if attempt.status == "STOPPING":
         await db.commit()

@@ -142,6 +142,9 @@ class DownloadDelivery:
     def downloading(self, export_id: int) -> bool:
         return self._active_downloads[export_id] > 0
 
+    def active_export_ids(self) -> tuple[int, ...]:
+        return tuple(self._active_downloads)
+
     def release(self, export_id: int) -> None:
         self._active_downloads[export_id] -= 1
         if not self._active_downloads[export_id]:

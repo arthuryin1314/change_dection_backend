@@ -9,10 +9,11 @@ from crud.binary_change.tasks import binary_result_ids_for_owner, has_unfinished
 from crud.change.results import has_processing_comparison
 from crud.change.results import result_ids_for_owner as comparison_result_ids_for_owner
 from crud.exports.records import has_active_exports, invalidate_user
-from crud.exports import pdf_reports
+from crud.exports import change_zip, pdf_reports
 from crud.identification.results import has_unfinished_classification, try_area_guard
 from crud.image import records as crud_images
 from crud.image.map_publications import has_pending as has_pending_map_publications
+from services.exports.change_zip_requests import delivery as change_zip_delivery
 from services.image import lifecycle, upload_sessions
 from services.image.errors import WorkflowConflictError
 from services.resource import cleanup, recovery
@@ -47,6 +48,8 @@ async def close_account(db: AsyncSession, user_id: int) -> dict[str, int]:
             raise AccountClosureBlockedError("矢量导出任务还没有结束，暂时不能注销账号。请等任务结束后再试。")
         if await pdf_reports.has_active_reports(db, user_id):
             raise AccountClosureBlockedError("PDF 报告还没有生成完成，暂时不能注销账号。请等任务结束后再试。")
+        if await change_zip.has_active(db, user_id, change_zip_delivery.active_export_ids()):
+            raise AccountClosureBlockedError("分类对比 ZIP 仍在打包或下载，暂时不能注销账号。请等工作结束后再试。")
         if await has_pending_map_publications(db, user_id):
             raise AccountClosureBlockedError("地图预览仍在处理，暂时不能注销账号。请在影像管理查看地图状态，等处理结束后再试。")
         if not await try_area_guard(db, user_id, scanning=False):
@@ -74,6 +77,7 @@ async def close_account(db: AsyncSession, user_id: int) -> dict[str, int]:
     try:
         await invalidate_user(db, user_id)
         await pdf_reports.invalidate_user(db, user_id)
+        await change_zip.invalidate_user(db, user_id)
         await crud_images.delete_images(db, images)
         deleted = await delete_user_record(db, user_id)
         if not deleted:

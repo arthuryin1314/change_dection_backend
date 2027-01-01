@@ -12,6 +12,7 @@ from crud.inference.jobs import QUEUE_ORDER, classification_job_reference
 from crud.inference.worker_status import WorkerAvailability, select_availability
 from models.binary_change_results import BinaryChangeRepair, BinaryChangeResult
 from models.change_results import ChangeRequest, ChangeResult, comparison_has_saved_matrix
+from models.change_zip_exports import ChangeZipExport
 from models.classification_results import ClassificationResult
 from models.exports import VectorExport
 from models.images import Image
@@ -62,6 +63,7 @@ class TaskSnapshot:
     export: VectorExport | None
     repair: BinaryChangeRepair | None = None
     pdf_report: PdfReportExport | None = None
+    change_zip: ChangeZipExport | None = None
 
 
 def _owned_classification_job(result, job):
@@ -87,7 +89,7 @@ def _current_tasks(user_id: int, task_id: int | None):
         (change.mapping_status == "SUCCEEDED", "SUCCEEDED"),
         (attempt.status.in_(("FAILED", "TIMEOUT")), "FAILED"),
         (attempt.status == "SUCCEEDED", "SUCCEEDED"),
-        (or_(VectorExport.status == "queued", PdfReportExport.status == "queued"), "QUEUED"),
+        (or_(VectorExport.status == "queued", PdfReportExport.status == "queued", ChangeZipExport.status == "queued"), "QUEUED"),
         (or_(identification.status == "FAILED", change.status == "FAILED", job.status.in_(("FAILED", "TIMEOUT"))), "FAILED"),
         (or_(identification.status == "SUCCEEDED", change.status == "SUCCEEDED", and_(binary.id.is_not(None), job.status == "SUCCEEDED")), "SUCCEEDED"),
         (job.status == "QUEUED", "QUEUED"),
@@ -100,6 +102,7 @@ def _current_tasks(user_id: int, task_id: int | None):
             change.id.label("change_id"), job.id.label("job_id"), VectorExport.id.label("export_id"),
             BinaryChangeRepair.id.label("repair_id"),
             PdfReportExport.id.label("pdf_report_id"),
+            ChangeZipExport.id.label("change_zip_id"),
         ).select_from(task).join(attempt, and_(attempt.task_id == task.id, attempt.attempt_no == task.current_attempt_no))
         .outerjoin(identification, and_(task.kind == "identification", attempt.business_id == identification.id,
                                        identification.user_id == task.user_id))
@@ -120,6 +123,8 @@ def _current_tasks(user_id: int, task_id: int | None):
                                       VectorExport.user_id == task.user_id))
         .outerjoin(PdfReportExport, and_(task.kind == "pdf_report", PdfReportExport.task_id == task.id,
                                          PdfReportExport.user_id == task.user_id))
+        .outerjoin(ChangeZipExport, and_(task.kind == "change_zip", ChangeZipExport.task_id == task.id,
+                                          ChangeZipExport.user_id == task.user_id))
         .where(
             task.user_id == user_id, or_(change.id.is_(None), change.phase != "MERGED"),
             or_(task.kind.not_in(("binary_change", "binary_repair")), binary.id.is_not(None)),
@@ -127,8 +132,10 @@ def _current_tasks(user_id: int, task_id: int | None):
             or_(task.kind != "classification_change", change.id.is_not(None)),
             or_(task.kind != "vector_export", VectorExport.id.is_not(None)),
             or_(task.kind != "pdf_report", PdfReportExport.id.is_not(None)),
+            or_(task.kind != "change_zip", ChangeZipExport.id.is_not(None)),
             or_(attempt.status != "SUCCEEDED", identification.id.is_not(None), binary.id.is_not(None),
-                change.id.is_not(None), VectorExport.id.is_not(None), PdfReportExport.id.is_not(None)),
+                change.id.is_not(None), VectorExport.id.is_not(None), PdfReportExport.id.is_not(None),
+                ChangeZipExport.id.is_not(None)),
         )
     )
     if task_id is not None:
@@ -201,6 +208,7 @@ async def snapshots(
             SystemModel, SystemModelVersion, select_availability(), page.c.status,
             func.statement_timestamp(), _attempt_history() if task_id is not None else cast(None, String),
             IdentificationRequest.request_id, IdentificationRequest.selection, VectorExport, BinaryChangeRepair, PdfReportExport,
+            ChangeZipExport,
         ).select_from(stats.outerjoin(page, true()))
         .outerjoin(task, task.id == page.c.id)
         .outerjoin(attempt, and_(attempt.task_id == page.c.id, attempt.attempt_no == page.c.attempt_no))
@@ -214,6 +222,7 @@ async def snapshots(
         .outerjoin(change, change.id == page.c.change_id)
         .outerjoin(VectorExport, VectorExport.id == page.c.export_id)
         .outerjoin(PdfReportExport, PdfReportExport.id == page.c.pdf_report_id)
+        .outerjoin(ChangeZipExport, ChangeZipExport.id == page.c.change_zip_id)
         .outerjoin(BinaryChangeRepair, BinaryChangeRepair.id == page.c.repair_id)
         .outerjoin(ChangeRequest, and_(ChangeRequest.user_id == task.user_id, ChangeRequest.request_id == change.request_id,
                                        ChangeRequest.change_result_id == change.id))

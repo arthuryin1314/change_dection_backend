@@ -1,11 +1,9 @@
 from typing import cast
 
-from anyio import CancelScope
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
-from starlette.types import Receive, Scope, Send
 
 from config.db_config import get_db
 from router.exports.responses import LeasedDownload, export_http_error
@@ -27,6 +25,7 @@ from schemas.exports.pdf import PdfComparisonResultId, PdfReportRequest, ReportU
 from schemas.resource.heavy_tasks import HeavyTaskId
 from services.change import downloads, mapping_actions, report, results, submissions
 from services.change.errors import ChangeResultError
+from services.exports import change_zip_requests
 from services.exports import downloads as export_downloads
 from services.exports.artifacts import ExportError
 from services.identification.errors import IdentificationError
@@ -49,24 +48,6 @@ def _error_response(exc: ChangeResultError, *, headers: dict[str, str] | None = 
     if exc.data is None or exc.status >= 500:
         raise _http_error(exc, headers=headers) from exc
     return api_response(exc.status, str(exc), exc.data, headers=headers)
-
-
-class _GeneratedDownloadResponse(FileResponse):
-    def __init__(self, download: downloads.GeneratedDownload) -> None:
-        super().__init__(
-            download.path,
-            media_type=download.media_type,
-            filename=download.filename,
-            headers={"Cache-Control": "no-store"},
-        )
-        self.cleanup = download.cleanup
-
-    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        try:
-            await super().__call__(scope, receive, send)
-        finally:
-            with CancelScope(shield=True):
-                await run_in_threadpool(self.cleanup)
 
 
 @router.get("/history")
@@ -173,10 +154,12 @@ async def download_change_history_artifacts(
 ):
     try:
         row = await results.get_downloadable_history(db, result_id, current_user.id)
-        download = await downloads.create_zip(db, row)
+        download = await change_zip_requests.download_existing(db, current_user, row.id)
     except ChangeResultError as exc:
         raise _http_error(exc) from exc
-    return _GeneratedDownloadResponse(download)
+    except ExportError as exc:
+        raise export_http_error(exc) from exc
+    return LeasedDownload(download, change_zip_requests.delivery)
 
 
 @router.get("/history/{result_id}/vector", deprecated=True)
@@ -262,10 +245,12 @@ async def download_change_result_artifacts(
 ):
     try:
         row = await results.get_downloadable_result(db, str(request_id), current_user.id)
-        download = await downloads.create_zip(db, row)
+        download = await change_zip_requests.download_existing(db, current_user, row.id)
     except ChangeResultError as exc:
         raise _http_error(exc) from exc
-    return _GeneratedDownloadResponse(download)
+    except ExportError as exc:
+        raise export_http_error(exc) from exc
+    return LeasedDownload(download, change_zip_requests.delivery)
 
 
 @router.get("/{request_id}/artifacts")

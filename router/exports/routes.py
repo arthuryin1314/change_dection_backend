@@ -9,9 +9,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from config.db_config import get_db
 from models.users import User
 from router.exports.responses import LeasedDownload as _LeasedDownload, NO_STORE, export_http_error as _http_error
+from schemas.exports.change_zip import ChangeZipRequest
 from schemas.exports.contracts import VectorExportRequest
 from schemas.exports.pdf import PdfReportRequest, SubmitPdfReport
-from services.exports import artifacts, downloads, pdf_requests, requests
+from services.exports import artifacts, change_zip_requests, downloads, pdf_requests, requests
 from utils.security.browser_session import BROWSER_COOKIE
 from utils.security.get_user_by_token import get_current_user
 from utils.web.response import api_response
@@ -42,6 +43,47 @@ async def find_vector(payload: Annotated[VectorExportRequest, Query()], db: Data
     except artifacts.ExportError as exc:
         raise _http_error(exc) from exc
     return api_response(200, "查询成功", None if item is None else item.model_dump(mode="json"), headers=NO_STORE)
+
+
+@router.post("/change-zip")
+async def submit_change_zip(payload: ChangeZipRequest, db: Database, user: CurrentUser, request: Request):
+    try:
+        item, created = await change_zip_requests.submit(db, user, int(payload.result_id))
+    except artifacts.ExportError as exc:
+        raise _http_error(exc) from exc
+    if created:
+        request.app.state.change_zip.wake.set()
+    return api_response(202 if created else 200, "ZIP 打包已受理", {**item.model_dump(mode="json"), "created": created},
+                        headers=NO_STORE)
+
+
+@router.get("/change-zip")
+async def find_change_zip(payload: Annotated[ChangeZipRequest, Query()], db: Database, user: CurrentUser):
+    try:
+        item = await change_zip_requests.lookup(db, user.id, int(payload.result_id))
+    except artifacts.ExportError as exc:
+        raise _http_error(exc) from exc
+    return api_response(200, "查询成功", None if item is None else item.model_dump(mode="json"), headers=NO_STORE)
+
+
+@router.get("/change-zip/{export_id}")
+async def get_change_zip(export_id: ExportId, db: Database, user: CurrentUser):
+    try:
+        item = await change_zip_requests.detail(db, user.id, export_id)
+    except artifacts.ExportError as exc:
+        raise _http_error(exc) from exc
+    return api_response(200, "查询成功", item.model_dump(mode="json"), headers=NO_STORE)
+
+
+@router.post("/change-zip/{export_id}/download")
+async def authorize_change_zip(export_id: ExportId, db: Database, user: CurrentUser, request: Request):
+    return await _authorize_file(export_id, db, user, request, change_zip_requests.delivery, "change_zip_download",
+                                 "/api/exports/change-zip")
+
+
+@router.get("/change-zip/{export_id}/download/file/{claim}", response_class=FileResponse)
+async def change_zip_download_file(export_id: ExportId, claim: str, db: Database, request: Request) -> FileResponse:
+    return await _download_file(export_id, claim, db, request, change_zip_requests.delivery, "change_zip_download")
 
 
 @router.post("/pdf")

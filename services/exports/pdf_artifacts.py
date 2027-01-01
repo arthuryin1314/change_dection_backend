@@ -1,13 +1,12 @@
-import json
 import os
 from collections.abc import Callable
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from schemas.exports.pdf import PdfSource
 from services.exports import storage
-from utils.content_hash import ContentHash, resolve_stable_content_sha256
+from utils.content_hash import ContentHash
 
 
 MISSING_PRODUCT = "已生成的 PDF 文件不可用，请核对报告。"
@@ -38,26 +37,8 @@ def remove_interrupted_thumbnails(user_id: int, source: PdfSource, result_id: st
         path.unlink(missing_ok=True)
 
 
-def _digest(path: Path) -> ContentHash:
-    sha256, identity = resolve_stable_content_sha256(path)
-    return ContentHash(sha256, identity.size, identity.mtime_ns)
-
-
 def recover_product(export_id: int) -> tuple[ContentHash, datetime] | None:
-    final = product(export_id)
-    try:
-        receipt = json.loads((final.parent / "receipt.json").read_text(encoding="utf-8"))
-        content = _digest(final)
-        if content.sha256 != receipt["sha256"] or content.size != receipt["size"]:
-            return None
-        generated_at = datetime.fromisoformat(receipt["generated_at"])
-        if generated_at.tzinfo is None:
-            return None
-    except (OSError, ValueError, KeyError, TypeError):
-        return None
-    for stage in final.parent.glob(".staging-*"):
-        storage.remove_directory(stage)
-    return content, generated_at
+    return storage.recover_product(product(export_id))
 
 
 def build(
@@ -78,15 +59,7 @@ def build(
         progress(95, "SAVING")
         staged_pdf = stage / final.name
         _write(staged_pdf, data)
-        content = _digest(staged_pdf)
-        generated_at = datetime.now(timezone.utc)
-        receipt = stage / "receipt.json"
-        _write(receipt, json.dumps({
-            "sha256": content.sha256, "size": content.size, "generated_at": generated_at.isoformat(),
-        }).encode())
-        os.replace(receipt, final.parent / receipt.name)
-        os.replace(staged_pdf, final)
-    return content, generated_at
+        return storage.publish_product(staged_pdf, final)
 
 
 def _write(path: Path, data: bytes) -> None:

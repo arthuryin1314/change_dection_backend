@@ -11,11 +11,13 @@ from models.Base import Base
 
 TaskKind = Literal[
     "identification", "binary_change", "classification_change", "vector_export", "binary_repair", "pdf_report",
+    "change_zip",
 ]
 AttemptStatus = Literal["PROCESSING", "SUCCEEDED", "FAILED", "TIMEOUT", "CANCELLED", "STOPPING", "STOPPED"]
 TASK_TITLES: dict[TaskKind, str] = {
     "identification": "地物识别", "binary_change": "二值变化检测", "classification_change": "地物分类对比",
     "vector_export": "矢量导出", "binary_repair": "二值检测成果修复", "pdf_report": "PDF 报告",
+    "change_zip": "分类对比 ZIP 打包",
 }
 
 
@@ -23,7 +25,8 @@ class PersonalTask(Base):
     __tablename__ = "personal_tasks"
     __table_args__ = (
         CheckConstraint(
-            "kind IN ('identification', 'binary_change', 'classification_change', 'vector_export', 'binary_repair', 'pdf_report')",
+            "kind IN ('identification', 'binary_change', 'classification_change', 'vector_export', "
+            "'binary_repair', 'pdf_report', 'change_zip')",
             name="ck_personal_task_kind",
         ),
         Index("ix_personal_tasks_owner_created", "user_id", "created_at", "id"),

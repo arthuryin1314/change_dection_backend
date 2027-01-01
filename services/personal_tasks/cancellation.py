@@ -46,7 +46,7 @@ async def cancel_task(db: AsyncSession, user_id: int, task_id: int, expected_att
         raise _not_cancellable()
     if attempt.status == "CANCELLED":
         return
-    if attempt.status != "PROCESSING" or task.legacy_unverified or task.kind in ("vector_export", "binary_repair", "pdf_report"):
+    if attempt.status != "PROCESSING" or task.legacy_unverified or task.kind in ("vector_export", "binary_repair", "pdf_report", "change_zip"):
         raise _not_cancellable()
 
     comparison: ChangeResult | None = None

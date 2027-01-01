@@ -433,6 +433,7 @@ def test_current_role_hides_restricted_result_and_expiry_disables_the_target(acc
         "binary_change",
         "binary_repair",
         "change_mapping",
+        "change_zip",
         "classification_change",
         "identification",
         "image_map_publication",

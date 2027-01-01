@@ -11,7 +11,7 @@ from crud.accounts.users import get_user_by_id
 from crud.binary_change.repairs import deletion_scope as binary_repair_deletion_scope
 from crud.binary_change.requests import mark_deleted as retire_binary_requests
 from crud.change import results as comparison_crud
-from crud.exports import pdf_reports
+from crud.exports import change_zip, pdf_reports
 from crud.exports.records import invalidate_results
 from crud.identification.requests import mark_deleted as retire_identification_requests
 from crud.identification.results import lock_classification_staging
@@ -27,6 +27,7 @@ from schemas.history.contracts import HistoryDeletionKind
 from services.binary_change.repair_artifacts import deletion_raster_signatures
 from services.binary_change.repairs import stop_deleted_repairs
 from services.image.errors import WorkflowConflictError
+from services.personal_tasks.change_zip import record_zip_outcome
 from services.personal_tasks.exports import record_export_outcome
 from services.personal_tasks.pdf_reports import record_report_outcome
 from services.resource import cleanup, recovery
@@ -118,9 +119,14 @@ async def preview_history_deletion(
             "pdf_reports_to_delete": products_to_delete,
             "pdf_reports_to_stop": reports_to_stop,
         }
+    latest_zip, zips_to_delete, zips_to_stop = await change_zip.deletion_scope(db, user_id, comparison_ids)
+    affected_zips = {}
+    if latest_zip is not None:
+        scope["latest_change_zip_id"] = [latest_zip]
+        affected_zips = {"change_zips_to_delete": zips_to_delete, "change_zips_to_stop": zips_to_stop}
     confirmation_token = create_history_deletion_token(user_id, history, deletable_ids, scope=scope) if deletable_ids else None
     return {"deletable_ids": deletable_ids, "excluded": excluded, "confirmation_token": confirmation_token,
-            **affected_repairs, **affected_reports}
+            **affected_repairs, **affected_reports, **affected_zips}
 
 
 async def confirm_history_deletion(
@@ -159,6 +165,12 @@ async def confirm_history_deletion(
         raise WorkflowConflictError(
             "已有新的 PDF 报告申请。请重新核对受影响的报告和任务，再确认删除。",
             error_code="PDF_REPORT_DELETE_PREVIEW_CHANGED",
+        )
+    latest_zip, _, _ = await change_zip.deletion_scope(db, user_id, comparison_ids)
+    if latest_zip is not None and latest_zip > scope.get("latest_change_zip_id", [0])[0]:
+        raise WorkflowConflictError(
+            "已有新的 ZIP 打包申请，请重新核对受影响的压缩包和任务，再确认删除。",
+            error_code="CHANGE_ZIP_DELETE_PREVIEW_CHANGED",
         )
     failed_attempt_ids = await comparison_crud.related_failed_attempts(db, user_id, comparison_ids) if comparison_ids else ()
     identification_rows = [row for _, row in candidates if isinstance(row, ClassificationResult)]
@@ -201,6 +213,8 @@ async def confirm_history_deletion(
         for pdf_source, ids in pdf_sources:
             for pdf in await pdf_reports.invalidate_results(db, user_id, pdf_source, ids):
                 await record_report_outcome(db, pdf, pdf.updated_at)
+        for zip_export in await change_zip.invalidate_results(db, user_id, comparison_ids):
+            await record_zip_outcome(db, zip_export, zip_export.updated_at)
         if identification:
             identification_ids = [result_id for result_id, _, _ in identification]
             await history_crud.keep_shared_identification_jobs(db, user_id, identification_ids)

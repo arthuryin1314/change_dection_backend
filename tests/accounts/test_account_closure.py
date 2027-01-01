@@ -38,6 +38,8 @@ def _stubs(monkeypatch, *, user=True, cleanup=False):
     monkeypatch.setattr(account_closure, "invalidate_user", AsyncMock())
     monkeypatch.setattr(account_closure.pdf_reports, "has_active_reports", AsyncMock(return_value=False))
     monkeypatch.setattr(account_closure.pdf_reports, "invalidate_user", AsyncMock())
+    monkeypatch.setattr(account_closure.change_zip, "has_active", AsyncMock(return_value=False))
+    monkeypatch.setattr(account_closure.change_zip, "invalidate_user", AsyncMock())
     monkeypatch.setattr(
         account_closure, "has_pending_map_publications", AsyncMock(return_value=False),
     )
