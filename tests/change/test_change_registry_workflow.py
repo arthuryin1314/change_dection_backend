@@ -27,6 +27,7 @@ from utils.gis.classification_result_lock import classification_result_lock
 
 pytestmark = POSTGRES_MARKS
 RESULTS = "/api/change-results"
+ZIP = "/api/exports/change-zip"
 
 
 class ComparisonContainers(Containers):
@@ -52,6 +53,18 @@ def _result(env, request_id, *, status_code=200):
         assert response.status_code == 202, response.text
         assert time.monotonic() < deadline, response.text
         time.sleep(0.05)
+
+
+def _download_zip(env, result_id):
+    submitted = env.client.post(ZIP, json={"result_id": str(result_id)})
+    assert submitted.status_code == 202, submitted.text
+    export_id = submitted.json()["data"]["id"]
+    assert env.client.portal.call(env.client.app.state.change_zip.process_next)
+    detail = env.client.get(f"{ZIP}/{export_id}")
+    assert detail.json()["data"]["status"] == "ready", detail.text
+    grant = env.client.post(f"{ZIP}/{export_id}/download")
+    assert grant.status_code == 200, grant.text
+    return env.client.get(grant.json()["data"]["url"])
 
 
 def _stored_weight(env, version_id):
@@ -234,7 +247,7 @@ def test_comparison_reuses_production_classification_and_saves_spatial_swap_and_
     assert matrix.shape == (6, 6)
     assert matrix[0, 1] > 0 and matrix[1, 0] > 0
     assert matrix.sum(axis=0) == pytest.approx(matrix.sum(axis=1))
-    assert env.client.get(f"{RESULTS}/history/{saved['result_id']}/download.zip").status_code == 200
+    assert _download_zip(env, saved["result_id"]).status_code == 200
 
     with env.connection.cursor() as cursor:
         cursor.execute("INSERT INTO images (user_id,image_name,img_path,capture_date) "
@@ -797,7 +810,7 @@ def test_account_closure_winning_admission_blocks_regeneration(comparison_env, m
         assert cursor.fetchone() == (0,)
 
 
-def test_first_legacy_zip_verifies_and_records_the_three_artifacts_without_replacing_them(comparison_env):
+def test_first_legacy_zip_submission_verifies_and_records_the_artifacts_without_replacing_them(comparison_env):
     env = comparison_env
     payload, result_id = _complete_comparison(env)
     directory = env.root / "artifacts" / str(result_id)
@@ -820,7 +833,8 @@ def test_first_legacy_zip_verifies_and_records_the_three_artifacts_without_repla
         cursor.execute("SELECT artifact_metadata->>'verification_version' FROM change_results WHERE id=%s", (result_id,))
         assert cursor.fetchone() == (None,)
 
-    archive = env.client.get(f"{history}/download.zip")
+    assert env.client.get(f"{history}/download.zip").status_code == 409
+    archive = _download_zip(env, result_id)
     assert archive.status_code == 200, archive.text
     with ZipFile(BytesIO(archive.content)) as zipped:
         assert set(zipped.namelist()) == {"transition.tif", "visualization.png", "legend.json"}
@@ -1087,7 +1101,7 @@ def test_comparison_preserves_a_hole_in_only_one_period_in_saved_transition(comp
             time.sleep(0.05)
 
     saved = _result(env, request_id)
-    downloaded = env.client.get(f"{RESULTS}/history/{saved['result_id']}/download.zip")
+    downloaded = _download_zip(env, saved["result_id"])
     assert downloaded.status_code == 200, downloaded.text
     with ZipFile(BytesIO(downloaded.content)) as archive:
         with rasterio.MemoryFile(archive.read("transition.tif")) as memory, memory.open() as transition:

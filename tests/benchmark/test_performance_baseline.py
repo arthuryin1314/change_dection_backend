@@ -1,5 +1,5 @@
 import json
-from threading import Event
+from threading import Lock
 
 import httpx
 from PIL import Image
@@ -26,34 +26,46 @@ def test_zip_sample_produces_reproducible_change_artifacts(tmp_path):
     assert len(legend["transitions"]) == 30
 
 
-def test_zip_round_records_light_request_overlapping_compression_and_download_failure():
-    from tests.benchmark.measurements import RequestObserver, sample_zip_round
+def test_zip_round_records_one_background_job_and_detects_download_failure():
+    from tests.benchmark.measurements import CHANGE_ZIP_PATH, sample_zip_round
 
-    observer = RequestObserver()
-    probed = Event()
+    lock = Lock()
+    submitted = polled = authorized = 0
 
     def handle(request):
-        if request.url.path == "/api/users/info":
-            probed.set()
-            return httpx.Response(200, json={"data": {"is_admin": False}})
-        trace = observer.traces[request.headers["x-baseline-request"]]
-        if request.headers["x-baseline-request"].endswith("-1"):
+        nonlocal submitted, polled, authorized
+        with lock:
+            if request.method == "POST" and request.url.path == CHANGE_ZIP_PATH:
+                assert json.loads(request.content) == {"result_id": "41"}
+                submitted += 1
+                created = submitted == 1
+                return httpx.Response(202 if created else 200, json={"data": {
+                    "id": "12", "status": "queued", "created": created,
+                }})
+            if request.url.path == f"{CHANGE_ZIP_PATH}/12":
+                polled += 1
+                return httpx.Response(200, json={"data": {
+                    "id": "12", "status": "running" if polled == 1 else "ready", "size_bytes": 8,
+                }})
+            if request.url.path == f"{CHANGE_ZIP_PATH}/12/download":
+                authorized += 1
+                return httpx.Response(200, json={"data": {"url": f"/file/{authorized}"}})
+            if request.url.path == "/file/1":
+                return httpx.Response(
+                    200, headers={"content-type": "application/zip", "content-length": "8"}, content=b"download",
+                )
+            assert request.url.path == "/file/2"
             return httpx.Response(500)
-        with trace.measure_compression():
-            assert probed.wait(timeout=5)
-        return httpx.Response(
-            200, headers={"content-type": "application/zip", "content-length": "8"}, content=b"download",
-        )
 
     with httpx.Client(base_url="http://localhost", transport=httpx.MockTransport(handle)) as client:
-        sample = sample_zip_round(client, observer, "/download.zip", "test-1")
+        sample = sample_zip_round(client, "41")
 
-    assert sample["probe"]["http_status"] == 200
-    assert sample["probe"]["sent_during_compression"]
-    first, failed = sample["downloads"]
+    assert sum(item["created"] for item in sample["submissions"]) == 1
+    assert {item["export_id"] for item in sample["submissions"]} == {"12"}
+    assert [item["state"] for item in sample["progress"]] == ["running", "ready"]
+    assert all(item["failure"] is None for item in sample["submissions"])
+    first, failed = sorted(sample["downloads"], key=lambda item: item["http_status"])
     assert first["bytes"] == 8
-    assert first["compression_ms"] > 0
     assert first["failure"] is None
     assert failed["http_status"] == 500
     assert failed["failure"] == "http_status"
-    assert failed["compression_ms"] is None

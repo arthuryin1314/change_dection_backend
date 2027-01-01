@@ -3,7 +3,7 @@
 import json
 import os
 from pathlib import Path
-from shutil import copyfile
+from tempfile import TemporaryDirectory
 from time import perf_counter
 from unittest.mock import patch
 from zipfile import ZipFile
@@ -11,9 +11,11 @@ from zipfile import ZipFile
 from affine import Affine
 import fiona
 
-from services.change import downloads
+from services.change.artifacts import ARTIFACT_FILES
+from services.change.downloads import ChangeZipSource
 from services.change.errors import ChangeResultError
 from services.change.vector_export import export_classification_change_vector
+from services.exports import change_zip_artifacts
 from utils.gis.classification_storage import RasterGrid
 
 
@@ -31,18 +33,16 @@ def export_evidence(pair, artifacts, destination, *, zip_archive, vector, file_e
     if zip_archive:
         started = perf_counter()
         try:
-            with patch.dict(os.environ, {'CHANGE_RESULT_ARTIFACT_DIR': str(artifacts)}):
-                archive = downloads._write_zip(1, metadata, grid)
-            elapsed = perf_counter() - started
-            try:
-                path = destination / archive.filename
-                copyfile(archive.path, path)
-            finally:
-                archive.cleanup()
+            with TemporaryDirectory(dir=destination) as work, patch.dict(os.environ, {
+                'CHANGE_RESULT_ARTIFACT_DIR': str(artifacts), 'CHANGE_ZIP_EXPORT_DIR': work,
+            }):
+                change_zip_artifacts.build(1, ChangeZipSource(1, metadata, grid), lambda _: None)
+                elapsed = perf_counter() - started
+                path = change_zip_artifacts.product(1).replace(destination / 'change-result-1.zip')
             with ZipFile(path) as result:
                 members = result.namelist()
                 bad_member = result.testzip()
-            expected = [item[0] for item in downloads.ARTIFACT_FILES.values()]
+            expected = [item[0] for item in ARTIFACT_FILES.values()]
             if members != expected or bad_member is not None:
                 raise ValueError('ZIP 成员名称或 CRC 校验失败')
             evidence['zip'] = {'file': file_evidence(path), 'members': members, 'seconds': elapsed}

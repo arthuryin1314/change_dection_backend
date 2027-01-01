@@ -375,11 +375,24 @@ async function pdfGroup(browser, mode) {
 
 async function artifactDownload(session, sample, kind) {
   const { page } = session
-  const isZip = kind === 'zip'
-  const trigger = button(page, isZip ? '下载全部 ZIP' : '导出矢量')
-  const prefix = isZip ? Buffer.from([0x50, 0x4b, 3, 4]) : Buffer.from('SQLite format 3\0')
-  const target = join(output, `${sample.business}.${isZip ? 'zip' : 'gpkg'}`)
-  await downloadFile(page, trigger, target, prefix, sample, { timeout: isZip ? 65_000 : 1_805_000 })
+  const timeout = 1_805_000
+  if (kind === 'zip') {
+    const controls = page.locator('[aria-label="分类对比 ZIP"]')
+    const submit = controls.getByRole('button', { name: '打包 ZIP', exact: true })
+    const download = controls.getByRole('button', { name: '下载 ZIP', exact: true })
+    await submit.or(download).waitFor({ timeout })
+    if (await submit.isVisible()) {
+      sample.clickedEpochMs = await measuredClick(submit, page)
+      await download.waitFor({ timeout })
+      sample.zipReadyEpochMs = now()
+    }
+    await downloadFile(page, download, join(output, `${sample.business}.zip`), Buffer.from([0x50, 0x4b, 3, 4]),
+      sample, { timeout: 65_000, clickField: 'downloadClickedEpochMs' })
+    sample.clickedEpochMs ??= sample.downloadClickedEpochMs
+    return
+  }
+  await downloadFile(page, button(page, '导出矢量'), join(output, `${sample.business}.gpkg`),
+    Buffer.from('SQLite format 3\0'), sample, { timeout })
 }
 
 async function existingMap(session, sample) {

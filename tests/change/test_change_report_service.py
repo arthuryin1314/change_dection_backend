@@ -30,6 +30,8 @@ from config.db_config import get_db
 from router.change import routes as change_results
 from services.change import report as change_report
 from services.change.artifacts import VERIFICATION_VERSION, write_change_artifacts
+from services.change.downloads import zip_source
+from services.change.errors import ChangeResultError
 from services.change.transition_matrix import compute_transition_matrix_m2
 from utils.report.pdf import format_crs_label, format_report_datetime
 from utils.report.thumbnail_cache import ThumbnailCache, cache_scope
@@ -616,7 +618,9 @@ def test_invalid_transition_report_resources_fail_report_and_download(known_spat
     assert report.status_code == 409
     assert report.json()["data"]["missing_items"] == [{"resource": "transition_artifact"}]
     assert client.get(f"{url}/artifacts/{artifact_name}").status_code == 404
-    assert client.get(f"{url}/download.zip").status_code == 404
+    with pytest.raises(ChangeResultError) as zip_error:
+        zip_source(row).files(verify=True)
+    assert zip_error.value.data["missing_items"] == [artifact_name]
     assert client.get(f"{url}/artifacts/transition.tif").status_code == 200
     assert export_classification_change_vector(directory / "transition.tif", directory, "gpkg",
                                                saved_raster_grid(row)).exists()
@@ -636,7 +640,9 @@ def test_invalid_transition_rasters_cannot_be_downloaded_or_exported(known_spati
                 raster.nodata = 1
     url = "/api/change-results/history/150"
     assert client.get(f"{url}/artifacts/transition.tif").status_code == 404
-    assert client.get(f"{url}/download.zip").status_code == 404
+    with pytest.raises(ChangeResultError) as zip_error:
+        zip_source(row).files(verify=True)
+    assert zip_error.value.data["missing_items"] == ["transition.tif"]
     with pytest.raises((ValueError, rasterio.errors.RasterioError)):
         export_classification_change_vector(path, directory, "gpkg", saved_raster_grid(row))
     report = client.get(f"{url}/report.pdf")

@@ -13,16 +13,14 @@ import socket
 import subprocess
 from tempfile import TemporaryDirectory
 from time import perf_counter, sleep
-from types import SimpleNamespace
-from zipfile import ZIP_DEFLATED
 
 import httpx
 import pytest
 import uvicorn
 
 from tests.benchmark.measurements import (
-    PROBE_PATH, REQUEST_HEADER, ZIP_CONCURRENCY, RequestObserver, RequestTrace,
-    measured_zip_file, milliseconds, sample_probe, sample_zip_round,
+    CHANGE_ZIP_PATH, REQUEST_HEADER, ZIP_CONCURRENCY, RequestObserver, RequestTrace,
+    milliseconds, sample_zip_round,
 )
 
 
@@ -146,6 +144,7 @@ def test_collect_baseline(monkeypatch, scratch):
     artifact_root = scratch / "artifacts"
     for key, directory in (
         ("CHANGE_RESULT_ARTIFACT_DIR", artifact_root),
+        ("CHANGE_ZIP_EXPORT_DIR", scratch / "change-zip-exports"),
         ("CHANGE_INPUT_SNAPSHOT_DIR", scratch / "snapshots"),
         ("CLASSIFICATION_RESULT_DIR", scratch / "classifications"),
         ("MODEL_ASSET_DIR", scratch / "models"),
@@ -160,7 +159,6 @@ def test_collect_baseline(monkeypatch, scratch):
 
     from config.db_config import AsyncSessionLocal, async_engine
     from main import app
-    from services.change import downloads
 
     fixture = {}
     original_lifespan = app.router.lifespan_context
@@ -178,7 +176,6 @@ def test_collect_baseline(monkeypatch, scratch):
     version_info = version_metadata()
     observer = RequestObserver()
     monkeypatch.setattr(app.router, "lifespan_context", seeded_lifespan)
-    monkeypatch.setattr(downloads, "zipfile", SimpleNamespace(ZipFile=measured_zip_file, ZIP_DEFLATED=ZIP_DEFLATED))
     event.listen(async_engine.sync_engine, "before_cursor_execute", observer.count_sql)
     history = []
     zip_results = []
@@ -200,29 +197,28 @@ def test_collect_baseline(monkeypatch, scratch):
                 "current": f"/api/change-results/{CHANGE_REQUEST}/download.zip",
                 "history": f"/api/change-results/history/{fixture['change_result_id']}/download.zip",
             }
+            result_id = str(fixture["change_result_id"])
             other_credentials = login(base_url, HISTORY_GROUPS["mixed-versions"], password)
             with httpx.Client(base_url=base_url, headers=other_credentials, trust_env=False, timeout=HTTP_TIMEOUT) as other:
                 other_status = {entry: other.get(path).status_code for entry, path in paths.items()}
+                other_status["submit"] = other.post(CHANGE_ZIP_PATH, json={"result_id": result_id}).status_code
             failure_count += sum(status != 404 for status in other_status.values())
 
             credentials = login(base_url, HISTORY_GROUPS["same-version"], password)
             with httpx.Client(base_url=base_url, headers=credentials, trust_env=False, timeout=HTTP_TIMEOUT) as client:
-                for index in range(WARMUPS + REPEATS):
-                    for entry, path in paths.items():
-                        idle = sample_probe(client)
-                        idle.pop("started")
-                        batch = sample_zip_round(client, observer, path, f"zip-{entry}-{index}")
-                        zip_results.append({"entry": entry, "warmup": index < WARMUPS, "iteration": index + 1,
-                                            "idle_probe": idle, **batch})
-                        failure_count += sum(item["failure"] is not None for item in [idle, batch["probe"]])
-                        failure_count += int(not batch["probe"]["sent_during_compression"])
-                        failure_count += sum(
-                            item["failure"] is not None or item["compression_ms"] is None for item in batch["downloads"]
-                        )
+                for index in range(1 + REPEATS):
+                    batch = sample_zip_round(client, result_id)
+                    zip_results.append({"operation": "create" if index == 0 else "reuse", "iteration": index + 1, **batch})
+                    failure_count += int(batch["failure"] is not None)
+                    failure_count += sum(item["failure"] is not None for item in batch["downloads"])
+                    failure_count += int(sum(item.get("created", False) for item in batch["submissions"]) != (index == 0))
+                owner_status = {entry: client.get(path).status_code for entry, path in paths.items()}
+                failure_count += sum(status != 200 for status in owner_status.values())
     finally:
         event.remove(async_engine.sync_engine, "before_cursor_execute", observer.count_sql)
 
-    zip_leftovers = len(list(artifact_root.glob(".change-result-*.zip")))
+    zip_root = scratch / "change-zip-exports"
+    zip_leftovers = sum(path.name not in ("result.zip", "receipt.json") for path in zip_root.glob("*/*"))
     failure_count += zip_leftovers
     timestamp = datetime.now(timezone.utc)
     run_id = timestamp.strftime("%Y%m%dT%H%M%S%fZ")
@@ -249,8 +245,9 @@ def test_collect_baseline(monkeypatch, scratch):
             "current": "/api/change-results/{request_id}/download.zip",
             "history": "/api/change-results/history/{result_id}/download.zip",
         },
-        "sample": fixture["zip_sample"], "zip_concurrency": ZIP_CONCURRENCY, "probe_path": PROBE_PATH,
+        "zip_job_path": CHANGE_ZIP_PATH, "sample": fixture["zip_sample"], "zip_concurrency": ZIP_CONCURRENCY,
+        "warmups_per_case": 0, "repeats_per_case": {"create": 1, "reuse": REPEATS},
         "permission": "authenticated non-admin owner", "other_user_download_http_status": other_status,
-        "leftover_temporary_archives": zip_leftovers, "samples": zip_results,
+        "owner_download_http_status": owner_status, "leftover_temporary_archives": zip_leftovers, "samples": zip_results,
     })
     assert not failure_count, f"存在 {failure_count} 项采集或完整性失败，见性能证据中的对应轮次"
