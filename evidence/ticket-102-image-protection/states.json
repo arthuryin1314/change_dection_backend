@@ -1,0 +1,50 @@
+{
+  "identification": [
+    {
+      "state": "PROCESSING",
+      "replace": 409,
+      "delete": 409,
+      "preserved": true
+    },
+    {
+      "state": "STOPPING",
+      "replace": 409,
+      "delete": 409,
+      "preserved": true
+    },
+    {
+      "state": "STOPPED",
+      "replace": 409,
+      "delete": 409,
+      "preserved": true
+    }
+  ],
+  "binary": [
+    {
+      "state": "QUEUED",
+      "replace": 409,
+      "delete": 409,
+      "preserved": true
+    },
+    {
+      "state": "STOPPING",
+      "replace": 409,
+      "delete": 409,
+      "preserved": true
+    },
+    {
+      "state": "STOPPED",
+      "replace": 409,
+      "delete": 409,
+      "preserved": true
+    }
+  ],
+  "comparison": [
+    {
+      "state": "PARTIAL",
+      "replace": 409,
+      "delete": 409,
+      "preserved": true
+    }
+  ]
+}

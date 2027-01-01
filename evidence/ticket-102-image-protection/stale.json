@@ -1,0 +1,37 @@
+{
+  "runId": "a5d0714287de4f10b254d9f31dea4c91",
+  "scenarios": [
+    {
+      "step": "旧页面原选图版本受保护",
+      "data": {
+        "kind": "identification",
+        "versionMatched": true,
+        "http": 409,
+        "reason": "INPUT_CONTENT_CHANGED"
+      }
+    },
+    {
+      "step": "旧页面原选图版本受保护",
+      "data": {
+        "kind": "binary_change",
+        "versionMatched": true,
+        "http": 409,
+        "reason": "INPUT_CONTENT_CHANGED"
+      }
+    },
+    {
+      "step": "旧页面原选图版本受保护",
+      "data": {
+        "kind": "classification_change",
+        "versionMatched": true,
+        "http": 409,
+        "reason": "INPUT_CONTENT_CHANGED"
+      }
+    },
+    {
+      "step": "浏览器未捕获异常数",
+      "data": 0
+    }
+  ],
+  "errors": []
+}

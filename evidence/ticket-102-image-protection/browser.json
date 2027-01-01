@@ -1,0 +1,215 @@
+{
+  "runId": "c375dcdc1f97413cb9b1808c55711767",
+  "scenarios": [
+    {
+      "step": "三类引用与换号隔离",
+      "data": {
+        "records": [
+          {
+            "kind": "binary_change",
+            "status": "SUCCEEDED",
+            "task": true,
+            "history": true
+          },
+          {
+            "kind": "classification_change",
+            "status": "SUCCEEDED",
+            "task": true,
+            "history": true
+          },
+          {
+            "kind": "identification",
+            "status": "SUCCEEDED",
+            "task": false,
+            "history": true
+          }
+        ],
+        "otherPreview": 404,
+        "otherDelete": 404
+      }
+    },
+    {
+      "step": "旧会话与过时确认",
+      "data": {
+        "before": [
+          "paused",
+          "awaiting_confirmation"
+        ],
+        "after": [
+          "expired",
+          "expired"
+        ],
+        "resume": "expired",
+        "save": 409,
+        "oldDelete": 409
+      }
+    },
+    {
+      "step": "先替换再提交",
+      "data": {
+        "kind": "identification",
+        "oldSubmit": 409,
+        "reason": "INPUT_CONTENT_CHANGED",
+        "createdReferences": 0
+      }
+    },
+    {
+      "step": "先替换再提交",
+      "data": {
+        "kind": "classification_change",
+        "oldSubmit": 409,
+        "reason": "INPUT_CONTENT_CHANGED",
+        "createdReferences": 0
+      }
+    },
+    {
+      "step": "先替换再提交",
+      "data": {
+        "kind": "binary_change",
+        "oldSubmit": 409,
+        "reason": "INPUT_CONTENT_CHANGED",
+        "createdReferences": 0
+      }
+    },
+    {
+      "step": "未完成上传后删除",
+      "data": {
+        "receipt": "expired",
+        "image": 404
+      }
+    },
+    {
+      "step": "先提交再替换或删除",
+      "data": {
+        "kind": "identification",
+        "delete": 409,
+        "replace": 409,
+        "references": [
+          {
+            "kind": "identification",
+            "status": "SUCCEEDED",
+            "task": true,
+            "history": true
+          }
+        ],
+        "versionUnchanged": true
+      }
+    },
+    {
+      "step": "先提交再替换或删除",
+      "data": {
+        "kind": "classification_change",
+        "delete": 409,
+        "replace": 409,
+        "references": [
+          {
+            "kind": "classification_change",
+            "status": "PROCESSING",
+            "task": true,
+            "history": false
+          },
+          {
+            "kind": "identification",
+            "status": "SUCCEEDED",
+            "task": false,
+            "history": true
+          }
+        ],
+        "versionUnchanged": true
+      }
+    },
+    {
+      "step": "先提交再替换或删除",
+      "data": {
+        "kind": "binary_change",
+        "delete": 409,
+        "replace": 409,
+        "references": [
+          {
+            "kind": "binary_change",
+            "status": "RUNNING",
+            "task": true,
+            "history": false
+          }
+        ],
+        "versionUnchanged": true
+      }
+    },
+    {
+      "step": "受保护原图",
+      "data": {
+        "taskLinks": 2,
+        "historyLinks": 3,
+        "confirmDelete": false
+      }
+    },
+    {
+      "step": "任务及三类历史定位",
+      "data": {
+        "loaded": 4,
+        "detailStatus": 200
+      }
+    },
+    {
+      "step": "仅编辑资料",
+      "data": {
+        "originalVersionUnchanged": true
+      }
+    },
+    {
+      "step": "受阻后保留文件作为新影像上传",
+      "data": {
+        "newId": true,
+        "originalVersionUnchanged": true
+      }
+    },
+    {
+      "step": "取消删除及确认前新增引用",
+      "data": {
+        "cancelPreserved": true,
+        "confirm": 409,
+        "listUpdated": true,
+        "history": true
+      }
+    },
+    {
+      "step": "移除最后一项后手动重新确认",
+      "data": {
+        "image": 404,
+        "checkedBytesBeforeDelete": true,
+        "fileRemoved": true,
+        "layerBefore": 200,
+        "layerAfter": 404
+      }
+    },
+    {
+      "step": "仅解除一项",
+      "data": {
+        "before": 3,
+        "after": 2,
+        "stillProtected": true
+      }
+    },
+    {
+      "step": "无引用正常替换",
+      "data": {
+        "sameImageId": true,
+        "status": 200
+      }
+    },
+    {
+      "step": "替换已上传，保存前新增识别任务",
+      "data": {
+        "replacement": 409,
+        "metadataOnly": true,
+        "versionUnchanged": true,
+        "originalPreserved": true
+      }
+    },
+    {
+      "step": "浏览器未捕获异常数",
+      "data": 0
+    }
+  ],
+  "errors": []
+}
