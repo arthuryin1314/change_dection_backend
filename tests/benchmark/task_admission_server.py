@@ -3,22 +3,25 @@
 from argparse import ArgumentParser
 import asyncio
 from collections import defaultdict
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, closing, contextmanager
 from functools import wraps
 from hashlib import file_digest
 from inspect import iscoroutinefunction
 import json
 import os
 from pathlib import Path
+import re
 import shutil
+from tempfile import TemporaryDirectory
 from time import perf_counter
 from unittest.mock import patch
 
+from dotenv import dotenv_values
 from sqlalchemy import event, select
 
 from tests.benchmark.server import __main__ as server, fixtures
 from tests.benchmark.server.events import request_context
-from tests.support.postgres import require_isolated_postgres
+from tests.support.postgres import DATABASE_PREFIX, postgres_url, require_isolated_postgres, verify_postgres_connection
 
 
 RUNTIME_PROFILES = server.ROOT / 'model_worker/runtime-profiles.inference.json'
@@ -27,6 +30,49 @@ MODELS = (
     ('deeplab_xception', 'DeepLabV3+ Xception', 'land-cover'),
     ('lcd_net', 'LCD-Net', 'change-detection'),
 )
+QUEUE_ONLY = 'formal-model-queue-only'
+DOCKER_GPU = 'real-docker-gpu'
+
+LEDGER_QUERIES = {
+    'receipts': """
+        SELECT user_id, request_id::text, result_id, task_id FROM identification_requests
+        UNION ALL
+        SELECT user_id, request_id::text, result_id, personal_task_id FROM binary_change_requests
+        UNION ALL
+        SELECT user_id, request_id, change_result_id::text, NULL FROM change_requests
+        ORDER BY user_id
+    """,
+    'comparisons': """
+        SELECT user_id, id, status, phase, submitted_inputs->'model'->>'version' AS version,
+            submitted_inputs->'before'->>'result_id' AS b, submitted_inputs->'after'->>'result_id' AS a
+        FROM change_results ORDER BY user_id
+    """,
+    'tasks': """
+        SELECT user_id, kind, id, current_attempt_no, attempt_no, business_id, operation_id,
+            status, started_at, finished_at, failure
+        FROM personal_tasks JOIN personal_task_attempts ON task_id = id ORDER BY user_id, attempt_no
+    """,
+    'jobs': """
+        SELECT coalesce(c.user_id, b.user_id) AS user_id, j.id,
+            coalesce(j.result_id, j.binary_result_id) AS result_id, j.version_id, j.status,
+            j.created_at, j.started_at, j.finished_at, j.failure->>'code' AS failure,
+            coalesce(c.source_image_id, (b.inputs->0->>'id')::int) AS image_id,
+            coalesce(c.image_content_sha256, b.inputs->0->>'sha256') AS digest,
+            coalesce(c.source_snapshot->>'image_content_version', b.inputs->0->>'content_version') AS content_version,
+            coalesce(c.inference_parameters->>'mask_sha256', b.inputs->0->>'mask_sha256') AS mask,
+            b.inputs->1->>'id' AS after_id, b.inputs->1->>'sha256' AS after_digest,
+            b.inputs->1->>'content_version' AS after_version, b.inputs->1->>'mask_sha256' AS after_mask
+        FROM inference_jobs j
+        LEFT JOIN classification_results c ON c.id = j.result_id
+        LEFT JOIN binary_change_results b ON b.id = j.binary_result_id
+        ORDER BY user_id, j.created_at
+    """,
+    'notices': """
+        SELECT initiator_id, operation_id, o.outcome, recipient_id, n.target_id, n.outcome AS notice
+        FROM notification_operations o LEFT JOIN operation_notifications n USING (operation_id, operation_type)
+        ORDER BY initiator_id
+    """,
+}
 
 
 def account_kinds(count):
@@ -279,11 +325,58 @@ def observe(events, engine, directory):
             server._write_json(directory / 'timing.json', timing)
 
 
+def read_round_record(directory, name):
+    path = directory / name
+    if path.resolve().parent != directory or not path.is_file():
+        raise ValueError(f'找不到目录内的本轮 G2 {name}，请在 stop 前运行 audit')
+    record = json.loads(path.read_text(encoding='utf-8'))
+    if not isinstance(record, dict):
+        raise ValueError(f'本轮 G2 {name} 格式错误')
+    return record
+
+
+def export_ledger(directory):
+    directory = directory.resolve()
+    if (server.ROOT / '.tmp').resolve() not in directory.parents:
+        raise ValueError('--directory 必须位于后端仓库 .tmp 下')
+    state = read_round_record(directory, 'state.json')
+    run_id = state.get('runId')
+    if not isinstance(run_id, str) or not re.fullmatch(r'[0-9a-f]{32}', run_id):
+        raise ValueError('G2 运行号必须为 32 位小写十六进制字符')
+    database_name = DATABASE_PREFIX + run_id
+    if state.get('database') != database_name:
+        raise ValueError('G2 验收库名与本轮隔离库不一致')
+    fixture = read_round_record(directory, 'fixture.json')
+    if fixture.get('runId') != run_id or fixture.get('inferenceBoundary') not in (QUEUE_ONLY, DOCKER_GPU):
+        raise ValueError('fixture.json 与本轮 G2 夹具不符')
+
+    environment = {**dotenv_values(server.ROOT / '.env', interpolate=False), **os.environ}
+    configured = postgres_url(environment.get('DATABASE_URL') or '', environment)
+    target = configured.set(database=database_name, port=configured.port or 5432)
+    ledger = {'runId': run_id}
+    with closing(server._connect(target)) as db:
+        db.set_session(readonly=True, isolation_level='REPEATABLE READ')
+        verify_postgres_connection(db, database_name, run_id=run_id)
+        with db.cursor() as cursor:
+            for key, query in LEDGER_QUERIES.items():
+                cursor.execute(query)
+                columns = [column[0] for column in cursor.description]
+                ledger[key] = [dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
+
+    destination = directory / 'ledger.json'
+    with TemporaryDirectory(prefix='ledger-', dir=directory) as scratch:
+        temporary = Path(scratch) / destination.name
+        temporary.write_text(json.dumps(ledger, default=str, ensure_ascii=False) + '\n', encoding='utf-8')
+        temporary.replace(destination)
+    return destination
+
+
 def main():
     parser = ArgumentParser(description=__doc__, epilog=(
-        '在本轮目录创建 halt 后，Worker 完成本次在途作业并写入 halted。stop 还会关闭服务并清理隔离资源。'
+        '在本轮目录创建 halt 后，Worker 完成本次在途作业并写入 halted。'
+        '用 audit 从隔离库只读导出 ledger.json，再用 stop 关闭服务并清理隔离资源。'
     ))
-    parser.add_argument('command', choices=('serve', 'stop', 'check'))
+    parser.add_argument('command', choices=('serve', 'audit', 'stop', 'check'))
     parser.add_argument('--directory', required=True, type=Path)
     parser.add_argument('--port', type=int, default=8258)
     parser.add_argument('--accounts', type=int, choices=(3, 158), default=158)
@@ -294,10 +387,17 @@ def main():
     parser.add_argument('--gpu', action='store_true', help='使用真实模型和 Docker GPU 执行已受理任务')
     parser.set_defaults(upload_bytes=None, geoserver_loopback_port=None)
     args = parser.parse_args()
+    if args.command == 'audit':
+        try:
+            output = export_ledger(args.directory)
+        except (OSError, RuntimeError, ValueError) as error:
+            parser.error(str(error))
+        print(f'已从本轮 G2 隔离库导出 {output}')
+        return
     if args.command == 'serve':
         os.environ['DEBUG'] = 'false'
     fixture = server.ServerFixture(seed_accounts, create_runtime, work, observe, args.gpu,
-                                  'real-docker-gpu' if args.gpu else 'formal-model-queue-only')
+                                  DOCKER_GPU if args.gpu else QUEUE_ONLY)
     server.run(parser, args, fixture=fixture)
 
 
