@@ -37,7 +37,7 @@ def test_identification_cleanup_resumes_after_file_occupancy(monkeypatch, tmp_pa
             all=lambda: [result] if statement.column_descriptions[0]["entity"] is ClassificationResult else [],
             first=lambda: None,
         )),
-        execute=AsyncMock(return_value=SimpleNamespace(all=lambda: [], scalar_one_or_none=lambda: User(id=4))),
+        execute=AsyncMock(return_value=SimpleNamespace(all=lambda: [], scalar_one_or_none=lambda: User(id=4, token_version=0))),
         scalar=AsyncMock(side_effect=lambda statement: True if not statement.get_final_froms() else None),
         delete=AsyncMock(), commit=AsyncMock(),
     )
@@ -52,7 +52,9 @@ def test_identification_cleanup_resumes_after_file_occupancy(monkeypatch, tmp_pa
     preview = asyncio.run(deletion.preview_history_deletion(db, 4, "identification", [result_id]))
     with monkeypatch.context() as occupied:
         occupied.setattr(Path, "unlink", remove_while_open)
-        confirmed = asyncio.run(deletion.confirm_history_deletion(db, 4, "identification", preview["confirmation_token"]))
+        confirmed = asyncio.run(deletion.confirm_history_deletion(
+            db, 4, "identification", preview["confirmation_token"], token_version=0,
+        ))
 
     assert confirmed == {"deleted_ids": [result_id], "skipped": []}
     assert classes.exists() and mask.exists()

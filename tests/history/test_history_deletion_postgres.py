@@ -461,6 +461,35 @@ def test_reference_and_deletion_serialize_in_postgres(deletion_env, reference_fi
             assert db.scalar(text("SELECT id FROM change_results WHERE request_id = :id"), {"id": request_id}) is None
 
 
+@pytest.mark.parametrize("history_path", [IDENTIFICATION_HISTORY, COMPARISON_HISTORY])
+def test_confirmation_rechecks_session_after_waiting_for_account_lock(deletion_env, history_path):
+    db, client, _ = deletion_env
+    owner, = _create_users(db, 1)
+    row = _identification(owner.id) if history_path == IDENTIFICATION_HISTORY else _comparison(owner.id, None)
+    db.add(row)
+    db.commit()
+    result_ids = {"result_ids": [row.id]}
+    old_headers = _auth(owner.id)
+    preview = client.post(f"{history_path}/delete-preview", headers=old_headers, json=result_ids).json()["data"]
+    assert preview["deletable_ids"] == [row.id]
+    payload = {"confirmation_token": preview["confirmation_token"]}
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        blocker = db.scalar(text("SELECT pg_backend_pid()"))
+        db.execute(text("UPDATE user_info SET token_version=token_version+1 WHERE id=:id"), {"id": owner.id})
+        pending = pool.submit(client.post, f"{history_path}/delete-confirm", headers=old_headers, json=payload)
+        try:
+            _await_lock(db, blocker, pending)
+        finally:
+            db.commit()
+        response = pending.result(timeout=10)
+
+    assert response.status_code == 401, response.text
+    fresh_headers = {"Authorization": f"Bearer {create_access_token(owner.id, 1)}"}
+    fresh = client.post(f"{history_path}/delete-preview", headers=fresh_headers, json=result_ids).json()["data"]
+    assert fresh["deletable_ids"] == [row.id]
+
+
 def test_deferred_commit_failure_preserves_rows_references_and_files(deletion_env):
     db, client, root = deletion_env
     owner, = _create_users(db, 1)

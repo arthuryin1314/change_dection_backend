@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from hashlib import sha256
 from typing import cast
 
+from fastapi import HTTPException
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -152,10 +153,12 @@ async def _deletion_preview(
 
 
 async def confirm_history_deletion(
-    db: AsyncSession, user_id: int, history: HistoryDeletionKind, token: str,
+    db: AsyncSession, user_id: int, history: HistoryDeletionKind, token: str, *, token_version: int,
 ):
     result_ids, scope = verify_history_deletion_token(token, user_id, history)
-    await get_user_by_id(db, user_id, lock=True)
+    user = await get_user_by_id(db, user_id, lock=True, refresh=True)
+    if user is None or user.token_version != token_version:
+        raise HTTPException(401, "登录凭证已失效，请重新登录。")
     if history == "identification":
         await lock_classification_staging(db, user_id)
     candidates, excluded = await _select_candidates(db, user_id, history, result_ids, lock=True)

@@ -55,7 +55,7 @@ async def delete_identification_history(
 ):
     try:
         data = await confirm_history_deletion(
-            db, current_user.id, "identification", payload.confirmation_token,
+            db, current_user.id, "identification", payload.confirmation_token, token_version=current_user.token_version,
         )
     except WorkflowConflictError as exc:
         detail = {"message": str(exc), "data": exc.data} if exc.data else str(exc)
@@ -81,7 +81,7 @@ async def delete_comparison_history(
 ):
     try:
         data = await confirm_history_deletion(
-            db, current_user.id, "classification", payload.confirmation_token,
+            db, current_user.id, "classification", payload.confirmation_token, token_version=current_user.token_version,
         )
     except WorkflowConflictError as exc:
         detail = {"message": str(exc), "data": exc.data} if exc.data else str(exc)
