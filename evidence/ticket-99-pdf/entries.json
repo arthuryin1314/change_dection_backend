@@ -1,0 +1,38 @@
+{
+  "runId": "dacdbca24e7748b7a92bf4c28b8ceb98",
+  "notes": [
+    {
+      "step": "classification",
+      "data": {
+        "initial": 1,
+        "updated": 2,
+        "result": "1",
+        "task": 4,
+        "original": "eee43231b125a593a2f43c4972b08c0219800e00ba31c0b8b4e2680d59d237e4",
+        "fromResult": "b0a27b7ac475870a3a2878e98b1d50b61008280c94749f4023fd73eb0c700007",
+        "fromMyTasks": "b0a27b7ac475870a3a2878e98b1d50b61008280c94749f4023fd73eb0c700007",
+        "inferenceJobs": 3,
+        "taskOpenedWithoutSubmission": true
+      }
+    },
+    {
+      "step": "binary",
+      "data": {
+        "initial": 3,
+        "updated": 4,
+        "result": "b69574a363b94599b495575dec277112",
+        "task": 6,
+        "original": "23bfa72eaad014d2922aa6557fe8be1363ce8a1efc2287dacb075a8313533586",
+        "fromResult": "5913b57d1929c24979b9bc934add19690db8759a308235c715cc2eb300fdbd6c",
+        "fromMyTasks": "5913b57d1929c24979b9bc934add19690db8759a308235c715cc2eb300fdbd6c",
+        "inferenceJobs": 3,
+        "taskOpenedWithoutSubmission": true
+      }
+    },
+    {
+      "step": "completed",
+      "data": true
+    }
+  ],
+  "errors": []
+}

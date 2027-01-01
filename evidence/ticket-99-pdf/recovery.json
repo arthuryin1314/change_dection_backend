@@ -1,0 +1,70 @@
+{
+  "runId": "e04f2763c80d4aa18135c32e840f773d",
+  "notes": [
+    {
+      "step": "write",
+      "data": {
+        "id": 68,
+        "task": 121,
+        "operation": "update",
+        "base": 67,
+        "saved": 68,
+        "digest": "c19474703fc2dc4c5e26c3a4772397ca7ab07673f7c69955532398be63e224cb",
+        "generated": 1798736034.720408,
+        "messages": 1
+      }
+    },
+    {
+      "step": "res",
+      "data": {
+        "slots": {},
+        "active": 0,
+        "checkedOut": 0,
+        "locks": 0,
+        "busy": [],
+        "temporary": 0
+      }
+    },
+    {
+      "step": "publish",
+      "data": {
+        "id": 69,
+        "task": 122,
+        "operation": "rebuild",
+        "base": 68,
+        "saved": {
+          "id": 69,
+          "sha": "21a5ec14befacd117d3a164d9849d4363dc1bf6a6d203fed20083113ff3f4a76",
+          "generated": 1798736035.524836
+        },
+        "digest": "21a5ec14befacd117d3a164d9849d4363dc1bf6a6d203fed20083113ff3f4a76",
+        "generated": 1798736035.524836,
+        "messages": 1
+      }
+    },
+    {
+      "step": "res",
+      "data": {
+        "slots": {},
+        "active": 0,
+        "checkedOut": 0,
+        "locks": 0,
+        "busy": [],
+        "temporary": 0
+      }
+    },
+    {
+      "step": "preserved",
+      "data": {
+        "id": 67,
+        "sha": "2045f82b9b4f861e97af2506de1323f573044396ff075e2c7a3ff2ea73cb3eb6",
+        "generated": "2026-12-31T16:53:51.900296Z"
+      }
+    },
+    {
+      "step": "completed",
+      "data": true
+    }
+  ],
+  "errors": []
+}

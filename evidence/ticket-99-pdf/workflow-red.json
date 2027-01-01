@@ -1,0 +1,18 @@
+{
+  "runId": "f6fe3a88fa1e417eb051551af25297de",
+  "scenarios": [
+    {
+      "step": "classification-initial",
+      "data": {
+        "id": 1,
+        "generated": "2026-12-31T16:46:10.870522Z",
+        "sha256": "ca0497f6eda5785095eab02bbc6cef848b84ccc09d6472f8fae3d3cbbb7decfd",
+        "bytes": 11732
+      }
+    }
+  ],
+  "errors": [],
+  "failure": "旧版生产构建中，已显示差异后找不到「另存更新版」按钮。",
+  "lastVisibleText": "PDF 报告\n选择报告单位\n公顷\n\nPDF 已导出\n\n生成时间\n2027/1/1 00:46:10\n到期时间\n2027/1/2 00:46:10\n影像资料已修改\n\n这份报告沿用受理时的资料。\n\n前期影像名称：A1-u001-before → 验收-分类更新\n前期拍摄日期：2024-03-01 → 2024-06-03\n预览 PDF\n下载 PDF\n关闭",
+  "isolationCleanupVerified": true
+}

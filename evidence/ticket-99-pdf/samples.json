@@ -1,0 +1,50 @@
+{
+  "classification": {
+    "update": {
+      "sha": "fc5d97295a3a1b7e43b6e6167a1fcb42944107203bc5cdd315e92d02c326ec0d",
+      "pages": 6,
+      "generated": "2027-01-0100:52:34",
+      "images": [
+        "f177bcd7b7c8de8b9e5e72babf9c766ca8d6aa5ff2cb6da61b847058f00d4559",
+        "cfb908cda89187b2d9df2db0409658b1d020a4ec6310ba77aa6f94c9cda8b691",
+        "5c189b9e20b6b249d1b640e9045a1c05b7d043b2107fb6ba8bfb0b95533d150f",
+        "4d5b642926509c9843feb4352cd9b4d12316d8d9157b3f8af91f3224b00c3bee",
+        "4f55f02941a0031ebf941bf2014125da59e02acb5ce3d41d007233d88c833794"
+      ]
+    },
+    "rebuild": {
+      "sha": "4be3355aae38563b9af86fb66aca1ae1b43e893b2db7e68926f00f9f01a5c6c5",
+      "pages": 6,
+      "generated": "2027-01-0100:52:46",
+      "images": [
+        "f177bcd7b7c8de8b9e5e72babf9c766ca8d6aa5ff2cb6da61b847058f00d4559",
+        "cfb908cda89187b2d9df2db0409658b1d020a4ec6310ba77aa6f94c9cda8b691",
+        "5c189b9e20b6b249d1b640e9045a1c05b7d043b2107fb6ba8bfb0b95533d150f",
+        "4d5b642926509c9843feb4352cd9b4d12316d8d9157b3f8af91f3224b00c3bee",
+        "4f55f02941a0031ebf941bf2014125da59e02acb5ce3d41d007233d88c833794"
+      ]
+    }
+  },
+  "binary": {
+    "update": {
+      "sha": "32d7c754d5b0f0dd898cb1d148d177a1c488aa03f048a25821f8de795f481c41",
+      "pages": 1,
+      "generated": "2027-01-0100:53:00",
+      "images": [
+        "5c189b9e20b6b249d1b640e9045a1c05b7d043b2107fb6ba8bfb0b95533d150f",
+        "79aa696d81c68cbe95699153f01a98f4aa55c03040ce206fcbdd7dc34d3000b8",
+        "4d5b642926509c9843feb4352cd9b4d12316d8d9157b3f8af91f3224b00c3bee"
+      ]
+    },
+    "rebuild": {
+      "sha": "3274fd0646b2f429b297967a635340ebaff42325257e88ab18a6bc1d0cac8f18",
+      "pages": 1,
+      "generated": "2027-01-0100:53:12",
+      "images": [
+        "5c189b9e20b6b249d1b640e9045a1c05b7d043b2107fb6ba8bfb0b95533d150f",
+        "79aa696d81c68cbe95699153f01a98f4aa55c03040ce206fcbdd7dc34d3000b8",
+        "4d5b642926509c9843feb4352cd9b4d12316d8d9157b3f8af91f3224b00c3bee"
+      ]
+    }
+  }
+}

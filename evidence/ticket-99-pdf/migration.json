@@ -1,0 +1,11 @@
+{
+  "runId": "9f1bfd6136034b7a86f1f62e46112d00",
+  "baseline": "b4ec1060",
+  "upgrade": true,
+  "replay": true,
+  "rollback": true,
+  "reapply": true,
+  "oldSnapshot": true,
+  "unsafeRollbackBlocked": true,
+  "cleaned": true
+}

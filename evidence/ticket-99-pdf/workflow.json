@@ -1,0 +1,706 @@
+{
+  "runId": "d9d31d21af844976a071d7726aaa9ef4",
+  "scenarios": [
+    {
+      "step": "classification-initial",
+      "data": {
+        "id": 1,
+        "generated": "2027-01-01T03:20:34.316818Z",
+        "sha256": "31f66778ec2e47c62bc5ea96f2d3b0f508bc6c5fb4065cab1cd5ef0475632b3d",
+        "bytes": 11729
+      }
+    },
+    {
+      "step": "classification-no-write",
+      "data": {
+        "hiddenField": "region_name",
+        "unitLookup": "m2",
+        "cancelled": true
+      }
+    },
+    {
+      "step": "classification-stale-confirmation",
+      "data": {
+        "rejected": true,
+        "retryShows": "classification-确认更新"
+      }
+    },
+    {
+      "step": "classification-updated",
+      "data": {
+        "id": 3,
+        "base": 1,
+        "requests": 2,
+        "messageDownloaded": 1,
+        "foreign": [
+          404,
+          404,
+          404,
+          404,
+          404
+        ],
+        "generated": "2027-01-01T03:21:29.557471Z",
+        "sha256": "11c75136b9b8318091a8a559de4989d46efa75c5f17989673890cabbe982af22",
+        "bytes": 11758
+      }
+    },
+    {
+      "step": "classification-failed-and-retried",
+      "data": {
+        "failed": 4,
+        "kept": [
+          1,
+          2
+        ],
+        "retry": 5,
+        "sha256": "99ab870c9dd16947fa6eba1b83f741c95bf39898d59441909039594324a84465",
+        "bytes": 11768
+      }
+    },
+    {
+      "step": "classification-missing-source",
+      "data": {
+        "status": 409,
+        "error": "缺少转移预览图。请先重新生成变化转移图，再生成完整报告。",
+        "available": 3
+      }
+    },
+    {
+      "step": "classification-rebuilt",
+      "data": {
+        "id": 6,
+        "base": 1,
+        "requests": 2,
+        "generated": "2027-01-01T03:23:13.598856Z",
+        "originalMessageDownloaded": 6,
+        "expiredMessage": 3,
+        "sha256": "251ce560d98192c5fd71bcece5fbb60ce8bc8cf122371696191316137ca6921b",
+        "bytes": 11734
+      }
+    },
+    {
+      "step": "binary-initial",
+      "data": {
+        "id": 7,
+        "generated": "2027-01-01T03:23:28.950300Z",
+        "sha256": "af9cd0ecb8fca70b35e44f72d9131f3e85c3631df0888399f1292743a87c7b4c",
+        "bytes": 6536
+      }
+    },
+    {
+      "step": "binary-no-write",
+      "data": {
+        "hiddenField": "region_name",
+        "unitLookup": "m2",
+        "cancelled": true
+      }
+    },
+    {
+      "step": "binary-updated",
+      "data": {
+        "id": 9,
+        "base": 7,
+        "requests": 2,
+        "messageDownloaded": 7,
+        "foreign": [
+          404,
+          404,
+          404,
+          404,
+          404
+        ],
+        "generated": "2027-01-01T03:24:13.401550Z",
+        "sha256": "863e6dbfa09e76e9f099312d93e3b98aacff83d4be9723c4720f4b1be84c064f",
+        "bytes": 6553
+      }
+    },
+    {
+      "step": "binary-failed-and-retried",
+      "data": {
+        "failed": 10,
+        "kept": [
+          7,
+          8
+        ],
+        "retry": 11,
+        "sha256": "4c246426f6ed9270da37a2faecfbeeba6bc4253f82d7940363c2dccbc5713bd9",
+        "bytes": 6560
+      }
+    },
+    {
+      "step": "binary-missing-source",
+      "data": {
+        "status": 409,
+        "error": "二值检测结果文件已确认丢失。请到检测结果点“重新检查”。",
+        "available": 9
+      }
+    },
+    {
+      "step": "binary-rebuilt",
+      "data": {
+        "id": 12,
+        "base": 7,
+        "requests": 2,
+        "generated": "2027-01-01T03:25:55.326797Z",
+        "originalMessageDownloaded": 12,
+        "expiredMessage": 9,
+        "sha256": "68d6a6882516bf6064e259a35ae067e2471de60a83d1c78a3eddacee1e14fe78",
+        "bytes": 6533
+      }
+    },
+    {
+      "step": "classification-history-deleted",
+      "data": {
+        "affected": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "lateReport": 13,
+        "result": {
+          "deleted_ids": [
+            1
+          ],
+          "skipped": []
+        },
+        "consent": "查看可删除的记录\n\n已选 1 条，可删除 1 条。\n\n确认前不会删除任何记录。\n\n将停止 1 项 PDF 导出。\n\n将同时删除 4 份已导出的 PDF 报告。\n\nA1-u001-before → A1-u001-after\n\n删除后无法恢复。\n\n取消\n确认删除 1 条"
+      }
+    },
+    {
+      "step": "binary-history-deleted",
+      "data": {
+        "affected": [
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+        ],
+        "lateReport": 14,
+        "result": {
+          "deleted_ids": [
+            "binary:151259ffdb24494e80d4e050f7641b74"
+          ],
+          "skipped": []
+        },
+        "consent": "查看可删除的记录\n\n已选 1 条，可删除 1 条。\n\n确认前不会删除任何记录。\n\n将同时删除 1 个二值成果栅格文件。\n\n将停止 1 项 PDF 导出。\n\n将同时删除 5 份已导出的 PDF 报告。\n\nA1-u001-before → A1-u001-after\n\n删除后无法恢复。\n\n取消\n确认删除 1 条"
+      }
+    },
+    {
+      "step": "terminal-notifications-and-inference",
+      "data": {
+        "reports": [
+          {
+            "id": 1,
+            "task": 3,
+            "source": "classification_change",
+            "unit": "ha",
+            "status": "unavailable",
+            "snapshot": false,
+            "generated": "2027-01-01T03:20:34.316818+00:00",
+            "product": false,
+            "cleaned": true
+          },
+          {
+            "id": 2,
+            "task": 4,
+            "source": "classification_change",
+            "unit": "m2",
+            "status": "unavailable",
+            "snapshot": false,
+            "generated": "2027-01-01T03:20:53.870456+00:00",
+            "product": false,
+            "cleaned": true
+          },
+          {
+            "id": 3,
+            "task": 5,
+            "source": "classification_change",
+            "unit": "ha",
+            "status": "unavailable",
+            "snapshot": false,
+            "generated": "2027-01-01T03:21:29.557471+00:00",
+            "product": false,
+            "cleaned": true
+          },
+          {
+            "id": 4,
+            "task": 6,
+            "source": "classification_change",
+            "unit": "ha",
+            "status": "unavailable",
+            "snapshot": false,
+            "generated": null,
+            "product": false,
+            "cleaned": true
+          },
+          {
+            "id": 5,
+            "task": 7,
+            "source": "classification_change",
+            "unit": "ha",
+            "status": "unavailable",
+            "snapshot": false,
+            "generated": "2027-01-01T03:22:33.635057+00:00",
+            "product": false,
+            "cleaned": true
+          },
+          {
+            "id": 6,
+            "task": 8,
+            "source": "classification_change",
+            "unit": "ha",
+            "status": "unavailable",
+            "snapshot": false,
+            "generated": "2027-01-01T03:23:13.598856+00:00",
+            "product": false,
+            "cleaned": true
+          },
+          {
+            "id": 7,
+            "task": 9,
+            "source": "binary_change",
+            "unit": "ha",
+            "status": "unavailable",
+            "snapshot": false,
+            "generated": "2027-01-01T03:23:28.950300+00:00",
+            "product": false,
+            "cleaned": true
+          },
+          {
+            "id": 8,
+            "task": 10,
+            "source": "binary_change",
+            "unit": "m2",
+            "status": "unavailable",
+            "snapshot": false,
+            "generated": "2027-01-01T03:23:46.654222+00:00",
+            "product": false,
+            "cleaned": true
+          },
+          {
+            "id": 9,
+            "task": 11,
+            "source": "binary_change",
+            "unit": "ha",
+            "status": "unavailable",
+            "snapshot": false,
+            "generated": "2027-01-01T03:24:13.401550+00:00",
+            "product": false,
+            "cleaned": true
+          },
+          {
+            "id": 10,
+            "task": 12,
+            "source": "binary_change",
+            "unit": "ha",
+            "status": "unavailable",
+            "snapshot": false,
+            "generated": null,
+            "product": false,
+            "cleaned": true
+          },
+          {
+            "id": 11,
+            "task": 13,
+            "source": "binary_change",
+            "unit": "ha",
+            "status": "unavailable",
+            "snapshot": false,
+            "generated": "2027-01-01T03:25:16.440914+00:00",
+            "product": false,
+            "cleaned": true
+          },
+          {
+            "id": 12,
+            "task": 14,
+            "source": "binary_change",
+            "unit": "ha",
+            "status": "unavailable",
+            "snapshot": false,
+            "generated": "2027-01-01T03:25:55.326797+00:00",
+            "product": false,
+            "cleaned": true
+          },
+          {
+            "id": 13,
+            "task": 15,
+            "source": "classification_change",
+            "unit": "ha",
+            "status": "unavailable",
+            "snapshot": false,
+            "generated": null,
+            "product": false,
+            "cleaned": true
+          },
+          {
+            "id": 14,
+            "task": 16,
+            "source": "binary_change",
+            "unit": "ha",
+            "status": "unavailable",
+            "snapshot": false,
+            "generated": null,
+            "product": false,
+            "cleaned": true
+          }
+        ],
+        "notifications": [
+          [
+            3,
+            "success"
+          ],
+          [
+            4,
+            "success"
+          ],
+          [
+            5,
+            "success"
+          ],
+          [
+            6,
+            "failed"
+          ],
+          [
+            7,
+            "success"
+          ],
+          [
+            8,
+            "success"
+          ],
+          [
+            9,
+            "success"
+          ],
+          [
+            10,
+            "success"
+          ],
+          [
+            11,
+            "success"
+          ],
+          [
+            12,
+            "failed"
+          ],
+          [
+            13,
+            "success"
+          ],
+          [
+            14,
+            "success"
+          ],
+          [
+            15,
+            "cancelled"
+          ],
+          [
+            16,
+            "cancelled"
+          ]
+        ],
+        "inferenceJobs": [
+          "303b3bf36fff4333902f53ec561e09a9",
+          "712d2a7652ef4a9192c302cee340461c"
+        ]
+      }
+    }
+  ],
+  "errors": [],
+  "classification": {
+    "initial": {
+      "id": 1,
+      "name": "A1-u001-before",
+      "date": "2024-03-01"
+    },
+    "update": {
+      "id": 3,
+      "name": "classification-确认更新",
+      "date": "2024-06-03"
+    },
+    "retry": {
+      "id": 5,
+      "name": "classification-故障后重试",
+      "date": "2024-07-04"
+    },
+    "rebuild": {
+      "id": 6,
+      "name": "A1-u001-before",
+      "date": "2024-03-01"
+    },
+    "files": {
+      "initial": {
+        "id": 1,
+        "file": "classification-initial.pdf",
+        "sha256": "31f66778ec2e47c62bc5ea96f2d3b0f508bc6c5fb4065cab1cd5ef0475632b3d",
+        "generatedText": "2027-01-01 11:20:34",
+        "pages": 5,
+        "imagesByPage": [
+          0,
+          4,
+          1,
+          0,
+          0
+        ],
+        "found": [
+          "A1-u001-before",
+          "2024-03-01",
+          "2025-03-01",
+          "1.0.0",
+          "A1 合成地物模型",
+          "前期分类图",
+          "后期分类图",
+          "面积与转移矩阵"
+        ],
+        "excluded": [
+          "2024-06-03",
+          "2024-07-04",
+          "classification-故障后重试",
+          "classification-确认更新"
+        ]
+      },
+      "update": {
+        "id": 3,
+        "file": "classification-update.pdf",
+        "sha256": "11c75136b9b8318091a8a559de4989d46efa75c5f17989673890cabbe982af22",
+        "generatedText": "2027-01-01 11:21:29",
+        "pages": 5,
+        "imagesByPage": [
+          0,
+          4,
+          1,
+          0,
+          0
+        ],
+        "found": [
+          "classification-确认更新",
+          "2024-06-03",
+          "2025-03-01",
+          "1.0.0",
+          "A1 合成地物模型",
+          "前期分类图",
+          "后期分类图",
+          "面积与转移矩阵"
+        ],
+        "excluded": [
+          "2024-03-01",
+          "2024-07-04",
+          "A1-u001-before",
+          "classification-故障后重试"
+        ]
+      },
+      "retry": {
+        "id": 5,
+        "file": "classification-retry.pdf",
+        "sha256": "99ab870c9dd16947fa6eba1b83f741c95bf39898d59441909039594324a84465",
+        "generatedText": "2027-01-01 11:22:33",
+        "pages": 5,
+        "imagesByPage": [
+          0,
+          4,
+          1,
+          0,
+          0
+        ],
+        "found": [
+          "classification-故障后重试",
+          "2024-07-04",
+          "2025-03-01",
+          "1.0.0",
+          "A1 合成地物模型",
+          "前期分类图",
+          "后期分类图",
+          "面积与转移矩阵"
+        ],
+        "excluded": [
+          "2024-03-01",
+          "2024-06-03",
+          "A1-u001-before",
+          "classification-确认更新"
+        ]
+      },
+      "rebuild": {
+        "id": 6,
+        "file": "classification-rebuild.pdf",
+        "sha256": "251ce560d98192c5fd71bcece5fbb60ce8bc8cf122371696191316137ca6921b",
+        "generatedText": "2027-01-01 11:23:13",
+        "pages": 5,
+        "imagesByPage": [
+          0,
+          4,
+          1,
+          0,
+          0
+        ],
+        "found": [
+          "A1-u001-before",
+          "2024-03-01",
+          "2025-03-01",
+          "1.0.0",
+          "A1 合成地物模型",
+          "前期分类图",
+          "后期分类图",
+          "面积与转移矩阵"
+        ],
+        "excluded": [
+          "2024-06-03",
+          "2024-07-04",
+          "classification-故障后重试",
+          "classification-确认更新"
+        ]
+      }
+    }
+  },
+  "binary": {
+    "initial": {
+      "id": 7,
+      "name": "A1-u001-before",
+      "date": "2024-03-01"
+    },
+    "update": {
+      "id": 9,
+      "name": "binary-确认更新",
+      "date": "2024-06-03"
+    },
+    "retry": {
+      "id": 11,
+      "name": "binary-故障后重试",
+      "date": "2024-07-04"
+    },
+    "rebuild": {
+      "id": 12,
+      "name": "A1-u001-before",
+      "date": "2024-03-01"
+    },
+    "files": {
+      "initial": {
+        "id": 7,
+        "file": "binary-initial.pdf",
+        "sha256": "af9cd0ecb8fca70b35e44f72d9131f3e85c3631df0888399f1292743a87c7b4c",
+        "generatedText": "2027-01-01 11:23:28",
+        "pages": 1,
+        "imagesByPage": [
+          3
+        ],
+        "found": [
+          "A1-u001-before",
+          "2024-03-01",
+          "2025-03-01",
+          "1.0.0",
+          "A1 合成二值模型",
+          "阈值 0.25",
+          "黑白变化图",
+          "共同有效面积",
+          "0.4158 公顷",
+          "100%"
+        ],
+        "excluded": [
+          "2024-06-03",
+          "2024-07-04",
+          "binary-故障后重试",
+          "binary-确认更新"
+        ]
+      },
+      "update": {
+        "id": 9,
+        "file": "binary-update.pdf",
+        "sha256": "863e6dbfa09e76e9f099312d93e3b98aacff83d4be9723c4720f4b1be84c064f",
+        "generatedText": "2027-01-01 11:24:13",
+        "pages": 1,
+        "imagesByPage": [
+          3
+        ],
+        "found": [
+          "binary-确认更新",
+          "2024-06-03",
+          "2025-03-01",
+          "1.0.0",
+          "A1 合成二值模型",
+          "阈值 0.25",
+          "黑白变化图",
+          "共同有效面积",
+          "0.4158 公顷",
+          "100%"
+        ],
+        "excluded": [
+          "2024-03-01",
+          "2024-07-04",
+          "A1-u001-before",
+          "binary-故障后重试"
+        ]
+      },
+      "retry": {
+        "id": 11,
+        "file": "binary-retry.pdf",
+        "sha256": "4c246426f6ed9270da37a2faecfbeeba6bc4253f82d7940363c2dccbc5713bd9",
+        "generatedText": "2027-01-01 11:25:16",
+        "pages": 1,
+        "imagesByPage": [
+          3
+        ],
+        "found": [
+          "binary-故障后重试",
+          "2024-07-04",
+          "2025-03-01",
+          "1.0.0",
+          "A1 合成二值模型",
+          "阈值 0.25",
+          "黑白变化图",
+          "共同有效面积",
+          "0.4158 公顷",
+          "100%"
+        ],
+        "excluded": [
+          "2024-03-01",
+          "2024-06-03",
+          "A1-u001-before",
+          "binary-确认更新"
+        ]
+      },
+      "rebuild": {
+        "id": 12,
+        "file": "binary-rebuild.pdf",
+        "sha256": "68d6a6882516bf6064e259a35ae067e2471de60a83d1c78a3eddacee1e14fe78",
+        "generatedText": "2027-01-01 11:25:55",
+        "pages": 1,
+        "imagesByPage": [
+          3
+        ],
+        "found": [
+          "A1-u001-before",
+          "2024-03-01",
+          "2025-03-01",
+          "1.0.0",
+          "A1 合成二值模型",
+          "阈值 0.25",
+          "黑白变化图",
+          "共同有效面积",
+          "0.4158 公顷",
+          "100%"
+        ],
+        "excluded": [
+          "2024-06-03",
+          "2024-07-04",
+          "binary-故障后重试",
+          "binary-确认更新"
+        ]
+      }
+    }
+  },
+  "completed": true,
+  "scope": {
+    "browser": "Chrome using the built Vue application",
+    "database": "Disposable local PostgreSQL with PostGIS",
+    "authentication": "Two independent users logged in through the login page",
+    "data": "64 × 64 GeoTIFFs and the actual detection workflows with a synthetic container boundary",
+    "isolationCleanupVerified": true
+  }
+}
