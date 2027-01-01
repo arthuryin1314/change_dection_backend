@@ -1,0 +1,326 @@
+{
+  "scenarios": [
+    {
+      "step": "source",
+      "data": {
+        "task": 1,
+        "result": 1
+      }
+    },
+    {
+      "step": "同一成果两页并发，刷新历史和任务列表",
+      "data": {
+        "id": 1,
+        "progress": "等待打包 · 0%\n可离开此页，在任务中心查看进度。",
+        "task": "分类对比 ZIP 打包 · 成果 #1\n排队中\nZIP 打包 · 2027/1/1 12:50:15 提交\n等待打包 · 0%\n更新于 2027/1/1 12:50:15"
+      }
+    },
+    {
+      "step": "后台已写入，等待最终校验，进度不提前完成",
+      "data": "正在压缩 ZIP · 99%\n可离开此页，在任务中心查看进度。"
+    },
+    {
+      "step": "旧记录核实后完成打包，同编号已生成的成品阻止过期删除预览",
+      "data": "ZIP 打包任务或成品增加，请重新核对受影响的压缩包和任务，再确认删除。"
+    },
+    {
+      "step": "弹窗、历史、当前结果、任务和消息文件一致",
+      "data": {
+        "sha256": "435fca30f6a5931da047a741dfba3a246dc88c2679eeb7258ae45f1db8322703",
+        "stats": {
+          "streams": [],
+          "exports": [
+            {
+              "id": 1,
+              "task": 3,
+              "status": "ready",
+              "present": true,
+              "expires": "2027-01-02 04:50:18.759821+00:00",
+              "created": "2027-01-01 04:50:15.196861+00:00"
+            }
+          ],
+          "notes": [
+            [
+              3,
+              "success"
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "step": "跨账号查询、受理、领票拒绝",
+      "data": [
+        404,
+        404,
+        404,
+        404
+      ]
+    },
+    {
+      "step": "断开实际 HTTP 连接 3",
+      "data": {
+        "bytes": 100,
+        "expired": false,
+        "leaseReleased": true,
+        "present": true
+      }
+    },
+    {
+      "step": "断开后重取同一份压缩包",
+      "data": "435fca30f6a5931da047a741dfba3a246dc88c2679eeb7258ae45f1db8322703"
+    },
+    {
+      "step": "传输已开始 1",
+      "data": "2027-01-01T04:50:28.266Z"
+    },
+    {
+      "step": "传输已开始 2",
+      "data": "2027-01-01T04:50:28.343Z"
+    },
+    {
+      "step": "在途下载阻挡注销",
+      "data": "分类对比 ZIP 仍在打包或下载，暂时不能注销账号。请等工作结束后再试。"
+    },
+    {
+      "step": "调整隔离记录为过期",
+      "data": "2027-01-01T04:50:28.419Z"
+    },
+    {
+      "step": "传输结束 1",
+      "data": {
+        "time": "2027-01-01T04:50:28.716Z",
+        "present": true
+      }
+    },
+    {
+      "step": "传输结束 2",
+      "data": {
+        "time": "2027-01-01T04:50:28.935Z",
+        "present": false
+      }
+    },
+    {
+      "step": "过期拒绝新传输、清理仅普通包、旧消息无自动重打",
+      "data": {
+        "vectorJobs": [
+          1,
+          2
+        ],
+        "posts": 2
+      }
+    },
+    {
+      "step": "来源缺件，重打响应",
+      "data": {
+        "status": 404,
+        "body": "成果缺少可用文件（visualization.png），无法打包 ZIP。还可以单独下载完好的文件。"
+      }
+    },
+    {
+      "step": "恢复后重新打包，丢包后从消息重打，未新增推理",
+      "data": {
+        "streams": [],
+        "exports": [
+          {
+            "id": 1,
+            "task": 3,
+            "status": "expired",
+            "present": false,
+            "expires": "2027-01-01 04:50:27.402149+00:00",
+            "created": "2027-01-01 04:50:15.196861+00:00"
+          },
+          {
+            "id": 2,
+            "task": 6,
+            "status": "unavailable",
+            "present": false,
+            "expires": "2027-01-02 04:50:30.513834+00:00",
+            "created": "2027-01-01 04:50:30.470127+00:00"
+          },
+          {
+            "id": 3,
+            "task": 7,
+            "status": "ready",
+            "present": true,
+            "expires": "2027-01-02 04:50:32.987486+00:00",
+            "created": "2027-01-01 04:50:32.944796+00:00"
+          }
+        ],
+        "notes": [
+          [
+            3,
+            "success"
+          ],
+          [
+            6,
+            "success"
+          ],
+          [
+            7,
+            "success"
+          ]
+        ]
+      }
+    },
+    {
+      "step": "断开实际 HTTP 连接 4",
+      "data": {
+        "bytes": 100,
+        "expired": true,
+        "leaseReleased": true,
+        "present": false
+      }
+    },
+    {
+      "step": "打包期间删除前告知影响",
+      "data": "查看可删除的记录\n\n已选 1 条，可删除 1 条。\n\n确认前不会删除任何记录。\n\n将停止 1 项 ZIP 打包。\n\nA1-u001-before → A1-u001-after\n\n删除后无法恢复。\n\n取消\n确认删除 1 条"
+    },
+    {
+      "step": "删除后消息与旧链接失效",
+      "data": {
+        "streams": [],
+        "exports": [
+          {
+            "id": 1,
+            "task": 3,
+            "status": "unavailable",
+            "present": false,
+            "expires": "2027-01-01 04:50:27.402149+00:00",
+            "created": "2027-01-01 04:50:15.196861+00:00"
+          },
+          {
+            "id": 2,
+            "task": 6,
+            "status": "unavailable",
+            "present": false,
+            "expires": "2027-01-02 04:50:30.513834+00:00",
+            "created": "2027-01-01 04:50:30.470127+00:00"
+          },
+          {
+            "id": 3,
+            "task": 7,
+            "status": "unavailable",
+            "present": false,
+            "expires": "2027-01-01 04:50:33.645382+00:00",
+            "created": "2027-01-01 04:50:32.944796+00:00"
+          },
+          {
+            "id": 4,
+            "task": 8,
+            "status": "unavailable",
+            "present": false,
+            "expires": "None",
+            "created": "2027-01-01 04:50:35.219969+00:00"
+          }
+        ],
+        "notes": [
+          [
+            3,
+            "success"
+          ],
+          [
+            6,
+            "success"
+          ],
+          [
+            7,
+            "success"
+          ],
+          [
+            8,
+            "failed"
+          ]
+        ]
+      }
+    }
+  ],
+  "errors": [],
+  "completed": true,
+  "downloads": {
+    "current.zip": {
+      "sha256": "435fca30f6a5931da047a741dfba3a246dc88c2679eeb7258ae45f1db8322703",
+      "members": [
+        "transition.tif",
+        "visualization.png",
+        "legend.json"
+      ]
+    },
+    "history.zip": {
+      "sha256": "435fca30f6a5931da047a741dfba3a246dc88c2679eeb7258ae45f1db8322703",
+      "members": [
+        "transition.tif",
+        "visualization.png",
+        "legend.json"
+      ]
+    },
+    "message.zip": {
+      "sha256": "435fca30f6a5931da047a741dfba3a246dc88c2679eeb7258ae45f1db8322703",
+      "members": [
+        "transition.tif",
+        "visualization.png",
+        "legend.json"
+      ]
+    },
+    "popup.zip": {
+      "sha256": "435fca30f6a5931da047a741dfba3a246dc88c2679eeb7258ae45f1db8322703",
+      "members": [
+        "transition.tif",
+        "visualization.png",
+        "legend.json"
+      ]
+    },
+    "rebuilt.zip": {
+      "sha256": "435fca30f6a5931da047a741dfba3a246dc88c2679eeb7258ae45f1db8322703",
+      "members": [
+        "transition.tif",
+        "visualization.png",
+        "legend.json"
+      ]
+    },
+    "resume.zip": {
+      "sha256": "435fca30f6a5931da047a741dfba3a246dc88c2679eeb7258ae45f1db8322703",
+      "members": [
+        "transition.tif",
+        "visualization.png",
+        "legend.json"
+      ]
+    },
+    "retry.zip": {
+      "sha256": "435fca30f6a5931da047a741dfba3a246dc88c2679eeb7258ae45f1db8322703",
+      "members": [
+        "transition.tif",
+        "visualization.png",
+        "legend.json"
+      ]
+    },
+    "shp-1.zip": {
+      "sha256": "310eed44c6edaa0dbae6a9ba76d9c1066266dd1292683aef80ed9e473012975a",
+      "members": [
+        "identification.shp",
+        "identification.shx",
+        "identification.dbf",
+        "identification.prj",
+        "identification.cpg"
+      ]
+    },
+    "shp-2.zip": {
+      "sha256": "9c5d190f0531c1637e00a90b947af7632cc3ac68374275f535006e0f5c829ffe",
+      "members": [
+        "classification-change.shp",
+        "classification-change.shx",
+        "classification-change.dbf",
+        "classification-change.prj",
+        "classification-change.cpg"
+      ]
+    },
+    "task.zip": {
+      "sha256": "435fca30f6a5931da047a741dfba3a246dc88c2679eeb7258ae45f1db8322703",
+      "members": [
+        "transition.tif",
+        "visualization.png",
+        "legend.json"
+      ]
+    }
+  }
+}
