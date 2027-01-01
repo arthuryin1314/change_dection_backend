@@ -1,0 +1,266 @@
+{
+  "summary": {
+    "runId": "677c9c0479a445f9b3654ebbe7e2c3ba",
+    "receipts": 3,
+    "tasks": {
+      "PROCESSING": 3
+    },
+    "jobs": {
+      "QUEUED": 4
+    },
+    "post": {
+      "n": 3,
+      "p50": 305.8,
+      "p95": 402.0,
+      "max": 402.0
+    },
+    "owner": {
+      "n": 3,
+      "p50": 446.3,
+      "p95": 485.1,
+      "max": 485.1
+    },
+    "first": 3,
+    "ownerMatches": 3,
+    "foreignDenied": 3,
+    "display": {
+      "n": 3,
+      "p50": 311.1,
+      "p95": 410.7,
+      "max": 410.7
+    },
+    "elapsed": {
+      "n": 3,
+      "p50": 446.3,
+      "p95": 485.1,
+      "max": 485.1
+    },
+    "within": 3,
+    "driverValid": true,
+    "clickSpreadMs": 15.674072265625,
+    "chrome": "159.0.8154.113",
+    "build": "7816c65251183bae3a0015a12eee6f637e3b50ea12f0032bbe0f873010062632",
+    "flags": [],
+    "prepFlags": []
+  },
+  "rows": [
+    {
+      "actor": "u001",
+      "account": 1,
+      "kind": "identification",
+      "model": [
+        1,
+        1,
+        "1.0.0"
+      ],
+      "inputs": [
+        [
+          1,
+          "be639a3ed9914289b0afd87ebfb8e93e",
+          "98c4f8b3b8fdd971a859fcb85a9bcd7e63e8addaf9fc0cb92e01c6a429afbb31",
+          null
+        ]
+      ],
+      "requestId": "a27bd81d-523d-4173-8e5c-a31681f5dc6f",
+      "taskId": 2,
+      "businessId": "11fb7b7c686d450897f82b196dd2a257",
+      "status": "PROCESSING",
+      "notice": null,
+      "jobs": [
+        {
+          "id": "c12f11753199407cb01b34a8fb8210ce",
+          "result_id": "11fb7b7c686d450897f82b196dd2a257",
+          "created_at": "2027-01-01 13:19:37.058665+00:00",
+          "started_at": null,
+          "finished_at": null,
+          "status": "QUEUED",
+          "failure": null
+        }
+      ],
+      "posts": 1,
+      "first": true,
+      "owner": true,
+      "foreign": 404,
+      "click": 1798809576934.8,
+      "state": "排队第 2 位 · 推理服务尚未启动，任务会继续等待，已等待 0 秒",
+      "link": 2,
+      "postStatus": 202,
+      "lookupStatus": 200,
+      "sendMs": 2.2,
+      "postMs": 305.8,
+      "ownerMs": 446.3,
+      "displayMs": 311.1,
+      "elapsedMs": 446.3,
+      "commitMs": 127.805,
+      "responseMs": 136.232,
+      "stages": {
+        "pool": 12.03,
+        "sqlCount": 29.0,
+        "otherSql": 172.201,
+        "files": 0.687,
+        "raster": 0.585,
+        "mask": 0.097,
+        "prepare": 16.582,
+        "lockSql": 18.85,
+        "imageLock": 3.976,
+        "resolve": 12.492,
+        "insertSql": 20.67,
+        "jobInsert": 3.488,
+        "stage": 22.96,
+        "commit": 11.215
+      }
+    },
+    {
+      "actor": "u002",
+      "account": 2,
+      "kind": "classification",
+      "model": [
+        1,
+        1,
+        "1.0.0"
+      ],
+      "inputs": [
+        [
+          3,
+          "b112a48f163f480a96e3f4d16e9ab53d",
+          "1f9b5a1068dd485faadabbaf4a35f0042065e8c924ab832e333f84d08c38f517",
+          null
+        ],
+        [
+          4,
+          "4cccee33b4cb4d33b798a7f503427393",
+          "cbcfb7468a1cddf1c98bb59c3941414c9a8dcc231096d5f0a276f510d46b5de5",
+          null
+        ]
+      ],
+      "requestId": "359dad8d-ce6a-479a-a3bf-71052d6ba5cf",
+      "taskId": 3,
+      "businessId": "1",
+      "status": "PROCESSING",
+      "notice": null,
+      "jobs": [
+        {
+          "id": "3eff14e3523f4699b81c57affb959b33",
+          "result_id": "28c0205a65ba43adb6af9bca894a5398",
+          "created_at": "2027-01-01 13:19:37.084011+00:00",
+          "started_at": null,
+          "finished_at": null,
+          "status": "QUEUED",
+          "failure": null
+        },
+        {
+          "id": "d81c38e389eb434bbe2c6086208a86e2",
+          "result_id": "14c5fcc8a4264b1f93229bec3e689ca0",
+          "created_at": "2027-01-01 13:19:37.093876+00:00",
+          "started_at": null,
+          "finished_at": null,
+          "status": "QUEUED",
+          "failure": null
+        }
+      ],
+      "posts": 1,
+      "first": true,
+      "owner": true,
+      "foreign": 404,
+      "click": 1798809576919.0999,
+      "state": "正在核对任务状态。 / 变化前\n本次需要生成分类结果\n推理服务尚未启动，任务会继续等待\n变化后\n本次需要生成分类结果\n推理服务尚未启动，任务会继续等待",
+      "link": 3,
+      "postStatus": 202,
+      "lookupStatus": 200,
+      "sendMs": 1.1,
+      "postMs": 402.0,
+      "ownerMs": 485.1,
+      "displayMs": 410.7,
+      "elapsedMs": 485.1,
+      "commitMs": 306.672,
+      "responseMs": 79.081,
+      "stages": {
+        "pool": 69.974,
+        "sqlCount": 38.0,
+        "otherSql": 70.934,
+        "files": 1.555,
+        "raster": 1.312,
+        "mask": 0.225,
+        "prepare": 17.382,
+        "lockSql": 23.969,
+        "imageLock": 7.095,
+        "resolve": 15.796,
+        "insertSql": 28.348,
+        "jobInsert": 4.914,
+        "stage": 23.746,
+        "commit": 5.09
+      }
+    },
+    {
+      "actor": "u003",
+      "account": 3,
+      "kind": "binary",
+      "model": [
+        2,
+        2,
+        "1.1.0"
+      ],
+      "inputs": [
+        [
+          5,
+          "dec2d8db069b41028b323e2026d25b09",
+          "f7a72c82d6137d080e71ed57316361a6104cb54786be229fda89b88a679fac71",
+          null
+        ],
+        [
+          6,
+          "ec81e90f96864a11ad4872ea3666d0e1",
+          "9b187392d38127592496f587da54c25dd86d4f77fc43e350de71438487babdf9",
+          null
+        ]
+      ],
+      "requestId": "01fa94e4-036d-48d3-8270-00edef36a5e4",
+      "taskId": 1,
+      "businessId": "a7a382c54232415091eeb757f138f008",
+      "status": "PROCESSING",
+      "notice": null,
+      "jobs": [
+        {
+          "id": "138c719fa6a541ec8f800f698af72881",
+          "result_id": "a7a382c54232415091eeb757f138f008",
+          "created_at": "2027-01-01 13:19:37.033436+00:00",
+          "started_at": null,
+          "finished_at": null,
+          "status": "QUEUED",
+          "failure": null
+        }
+      ],
+      "posts": 1,
+      "first": true,
+      "owner": true,
+      "foreign": 404,
+      "click": 1798809576934.9,
+      "state": "推理服务尚未启动，任务会继续等待 · LCD-Net · 1.1.0 · 实际判断阈值 0.5",
+      "link": 1,
+      "postStatus": 202,
+      "lookupStatus": 200,
+      "sendMs": 1.1,
+      "postMs": 288.2,
+      "ownerMs": 396.3,
+      "displayMs": 294.0,
+      "elapsedMs": 396.3,
+      "commitMs": 121.299,
+      "responseMs": 136.206,
+      "stages": {
+        "pool": 17.368,
+        "sqlCount": 25.0,
+        "otherSql": 151.074,
+        "files": 2.348,
+        "raster": 2.002,
+        "mask": 0.335,
+        "prepare": 7.31,
+        "lockSql": 11.396,
+        "imageLock": 6.753,
+        "resolve": 12.607,
+        "insertSql": 24.364,
+        "jobInsert": 4.301,
+        "commit": 6.031
+      }
+    }
+  ]
+}

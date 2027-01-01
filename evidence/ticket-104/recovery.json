@@ -1,0 +1,176 @@
+{
+  "runId": "4dbc13dc465744d7ab7add5ffcdc3c12",
+  "build": "0d2dfa55fd2198e66686a2ef85a391d1c2ce1d7e2cc528039319a27297b09bb7",
+  "tasks": [
+    {
+      "user_id": 1,
+      "kind": "identification",
+      "id": 2,
+      "current_attempt_no": 1,
+      "attempt_no": 1,
+      "business_id": "5efb0f3b7f3e4a83a7224da149c0e27c",
+      "operation_id": "88cf5a67-3602-4433-b099-412efb239488",
+      "status": "PROCESSING",
+      "started_at": "2027-01-01 11:39:22.019860+00:00",
+      "finished_at": null,
+      "failure": null
+    },
+    {
+      "user_id": 2,
+      "kind": "classification_change",
+      "id": 3,
+      "current_attempt_no": 1,
+      "attempt_no": 1,
+      "business_id": "1",
+      "operation_id": "331962da-54cb-4ce9-8387-41fbaacf8437",
+      "status": "PROCESSING",
+      "started_at": "2027-01-01 11:39:22.065595+00:00",
+      "finished_at": null,
+      "failure": null
+    },
+    {
+      "user_id": 3,
+      "kind": "binary_change",
+      "id": 1,
+      "current_attempt_no": 1,
+      "attempt_no": 1,
+      "business_id": "9731109e76fc48a089797991eb4b1b84",
+      "operation_id": "ce9c60c4-9f27-46f0-85d2-228893ecb717",
+      "status": "PROCESSING",
+      "started_at": "2027-01-01 11:39:22.007549+00:00",
+      "finished_at": null,
+      "failure": null
+    }
+  ],
+  "jobs": [
+    {
+      "user_id": 1,
+      "id": "1e598a4a0da44dfcb702030059140a81",
+      "result_id": "5efb0f3b7f3e4a83a7224da149c0e27c",
+      "version_id": 1,
+      "status": "QUEUED",
+      "created_at": "2027-01-01 11:39:22.019860+00:00",
+      "started_at": null,
+      "finished_at": null,
+      "failure": null,
+      "image_id": 1,
+      "digest": "98c4f8b3b8fdd971a859fcb85a9bcd7e63e8addaf9fc0cb92e01c6a429afbb31",
+      "content_version": "2d80e50892154cadaf49440480947bd7",
+      "mask": null,
+      "after_id": null,
+      "after_digest": null,
+      "after_version": null,
+      "after_mask": null
+    },
+    {
+      "user_id": 2,
+      "id": "191d0a364c3c423a9826baced3267873",
+      "result_id": "222d1b9be9ba438ea32cb4745c62243b",
+      "version_id": 1,
+      "status": "QUEUED",
+      "created_at": "2027-01-01 11:39:22.038504+00:00",
+      "started_at": null,
+      "finished_at": null,
+      "failure": null,
+      "image_id": 3,
+      "digest": "1f9b5a1068dd485faadabbaf4a35f0042065e8c924ab832e333f84d08c38f517",
+      "content_version": "a2e7499d4fec44db86463a8c369ff94b",
+      "mask": null,
+      "after_id": null,
+      "after_digest": null,
+      "after_version": null,
+      "after_mask": null
+    },
+    {
+      "user_id": 2,
+      "id": "4ebea620b4634f52b99dd67404ae4668",
+      "result_id": "70be9879fcf343a3a0c69d34dd2bcd88",
+      "version_id": 1,
+      "status": "QUEUED",
+      "created_at": "2027-01-01 11:39:22.046955+00:00",
+      "started_at": null,
+      "finished_at": null,
+      "failure": null,
+      "image_id": 4,
+      "digest": "cbcfb7468a1cddf1c98bb59c3941414c9a8dcc231096d5f0a276f510d46b5de5",
+      "content_version": "e555d4107d8b4fea8d976afab99e906c",
+      "mask": null,
+      "after_id": null,
+      "after_digest": null,
+      "after_version": null,
+      "after_mask": null
+    },
+    {
+      "user_id": 3,
+      "id": "e4962f99a73343ab82b98dde532809e4",
+      "result_id": "9731109e76fc48a089797991eb4b1b84",
+      "version_id": 2,
+      "status": "QUEUED",
+      "created_at": "2027-01-01 11:39:22.007549+00:00",
+      "started_at": null,
+      "finished_at": null,
+      "failure": null,
+      "image_id": 5,
+      "digest": "f7a72c82d6137d080e71ed57316361a6104cb54786be229fda89b88a679fac71",
+      "content_version": "baf7d7d050584924a2407ac3bd6e7e1c",
+      "mask": null,
+      "after_id": "6",
+      "after_digest": "9b187392d38127592496f587da54c25dd86d4f77fc43e350de71438487babdf9",
+      "after_version": "58a1b052fe63483f821e8cb58e95c7b6",
+      "after_mask": null
+    }
+  ],
+  "recoveries": [
+    {
+      "actor": "u001",
+      "kind": "identification",
+      "posts": [
+        {
+          "status": 202,
+          "requestId": "ea65b716-7343-4571-9a85-1eb69f4bb729",
+          "taskId": 2
+        }
+      ],
+      "taskCenter": {
+        "status": 200,
+        "taskId": 2,
+        "requestId": "ea65b716-7343-4571-9a85-1eb69f4bb729"
+      },
+      "valid": true
+    },
+    {
+      "actor": "u002",
+      "kind": "classification",
+      "posts": [
+        {
+          "status": 202,
+          "requestId": "1ae06738-8d95-4dd7-ad92-f504f48979d7",
+          "taskId": 3
+        }
+      ],
+      "taskCenter": {
+        "status": 200,
+        "taskId": 3,
+        "requestId": "1ae06738-8d95-4dd7-ad92-f504f48979d7"
+      },
+      "valid": true
+    },
+    {
+      "actor": "u003",
+      "kind": "binary",
+      "posts": [
+        {
+          "status": 202,
+          "requestId": "8077b16b-acc8-403e-a27d-7bafc002dfcc",
+          "taskId": 1
+        }
+      ],
+      "taskCenter": {
+        "status": 200,
+        "taskId": 1,
+        "requestId": "8077b16b-acc8-403e-a27d-7bafc002dfcc"
+      },
+      "valid": true
+    }
+  ]
+}

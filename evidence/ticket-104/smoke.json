@@ -1,0 +1,262 @@
+{
+  "summary": {
+    "runId": "594fe0da77f748b7a18b1b1686db79e9",
+    "receipts": 3,
+    "tasks": {
+      "SUCCEEDED": 3
+    },
+    "jobs": {
+      "SUCCEEDED": 4
+    },
+    "post": {
+      "n": 3,
+      "p50": 161.5,
+      "p95": 362.0,
+      "max": 362.0
+    },
+    "owner": {
+      "n": 3,
+      "p50": 392.7,
+      "p95": 440.8,
+      "max": 440.8
+    },
+    "first": 3,
+    "ownerMatches": 2,
+    "foreignDenied": 3,
+    "display": {
+      "n": 2,
+      "p50": 884.3,
+      "p95": 1356.9,
+      "max": 1356.9
+    },
+    "elapsed": {
+      "n": 2,
+      "p50": 884.3,
+      "p95": 1356.9,
+      "max": 1356.9
+    },
+    "within": 1,
+    "driverValid": true,
+    "clickSpreadMs": 0.027587890625,
+    "chrome": "159.0.8154.113",
+    "build": "fb2d257848c4c3b59a83f69560ff15ca51e470b27288286680483b3d06905567",
+    "flags": [],
+    "prepFlags": []
+  },
+  "rows": [
+    {
+      "actor": "u001",
+      "account": 1,
+      "kind": "identification",
+      "model": [
+        1,
+        1,
+        "1.0.0"
+      ],
+      "inputs": [
+        [
+          1,
+          "06f97d649d5b4005aa2d478f893a2c82",
+          "98c4f8b3b8fdd971a859fcb85a9bcd7e63e8addaf9fc0cb92e01c6a429afbb31",
+          null
+        ]
+      ],
+      "requestId": "e600523a-c79e-4a93-a5d2-2f788f302bc7",
+      "taskId": 2,
+      "businessId": "00dccb31bca24616b19369b55c8243b1",
+      "status": "SUCCEEDED",
+      "notice": "success",
+      "jobs": [
+        {
+          "id": "1d3bcf08ae304f6281841b81bf3f0602",
+          "result_id": "00dccb31bca24616b19369b55c8243b1",
+          "created_at": "2027-01-01 11:32:52.585110+00:00",
+          "started_at": "2027-01-01 11:33:13.941294+00:00",
+          "finished_at": "2027-01-01 11:33:27.477811+00:00",
+          "status": "SUCCEEDED",
+          "failure": null
+        }
+      ],
+      "posts": 1,
+      "first": true,
+      "owner": true,
+      "foreign": 404,
+      "click": 1798803172476.6,
+      "state": "排队第 1 位 · 正在排队，轮到后会自动开始，已等待 1 秒",
+      "link": null,
+      "postStatus": 202,
+      "lookupStatus": 200,
+      "sendMs": 1.7,
+      "postMs": 156.9,
+      "ownerMs": 355.5,
+      "displayMs": 1356.9,
+      "elapsedMs": 1356.9,
+      "commitMs": 91.223,
+      "responseMs": 26.521,
+      "stages": {
+        "pool": 10.932,
+        "sqlCount": 30.0,
+        "otherSql": 46.504,
+        "files": 1.031,
+        "raster": 0.862,
+        "mask": 0.157,
+        "prepare": 29.127,
+        "lockSql": 4.563,
+        "resolve": 7.714,
+        "insertSql": 10.835,
+        "jobInsert": 1.579,
+        "stage": 11.16,
+        "commit": 3.401
+      }
+    },
+    {
+      "actor": "u002",
+      "account": 2,
+      "kind": "classification",
+      "model": [
+        1,
+        1,
+        "1.0.0"
+      ],
+      "inputs": [
+        [
+          3,
+          "0e4b5f5627e24f4f9b4c9f469d2861e6",
+          "1f9b5a1068dd485faadabbaf4a35f0042065e8c924ab832e333f84d08c38f517",
+          null
+        ],
+        [
+          4,
+          "5f2f60d95d13454b9dadd14f8ba76b76",
+          "cbcfb7468a1cddf1c98bb59c3941414c9a8dcc231096d5f0a276f510d46b5de5",
+          null
+        ]
+      ],
+      "requestId": "0ed48a79-9138-49db-9dde-36e1e6776798",
+      "taskId": 3,
+      "businessId": "1",
+      "status": "SUCCEEDED",
+      "notice": "success",
+      "jobs": [
+        {
+          "id": "0d6b08e46e0d4b39a49a8fd6251c8511",
+          "result_id": "91be376743574fedba608f970689337f",
+          "created_at": "2027-01-01 11:32:52.617716+00:00",
+          "started_at": "2027-01-01 11:33:27.837782+00:00",
+          "finished_at": "2027-01-01 11:33:41.849878+00:00",
+          "status": "SUCCEEDED",
+          "failure": null
+        },
+        {
+          "id": "f67d71feb1954f609819343f8f8ede40",
+          "result_id": "08b04170f8014133afd8e055fd5754cc",
+          "created_at": "2027-01-01 11:32:52.625504+00:00",
+          "started_at": "2027-01-01 11:33:42.247567+00:00",
+          "finished_at": "2027-01-01 11:33:56.443004+00:00",
+          "status": "SUCCEEDED",
+          "failure": null
+        }
+      ],
+      "posts": 1,
+      "first": true,
+      "owner": false,
+      "foreign": 404,
+      "click": 1798803172476.6,
+      "state": null,
+      "link": null,
+      "postStatus": 202,
+      "lookupStatus": 200,
+      "sendMs": 0.9,
+      "postMs": 362.0,
+      "ownerMs": 440.8,
+      "displayMs": null,
+      "commitMs": 292.295,
+      "responseMs": 27.591,
+      "stages": {
+        "pool": 143.622,
+        "sqlCount": 201.0,
+        "otherSql": 434.951,
+        "files": 2.766,
+        "raster": 2.33,
+        "mask": 0.41,
+        "prepare": 28.768,
+        "lockSql": 29.608,
+        "resolve": 17.51,
+        "insertSql": 167.253,
+        "jobInsert": 3.104,
+        "stage": 18.319,
+        "commit": 31.384
+      }
+    },
+    {
+      "actor": "u003",
+      "account": 3,
+      "kind": "binary",
+      "model": [
+        2,
+        2,
+        "1.1.0"
+      ],
+      "inputs": [
+        [
+          5,
+          "72426f6f97a448f8998add68a6433c19",
+          "f7a72c82d6137d080e71ed57316361a6104cb54786be229fda89b88a679fac71",
+          null
+        ],
+        [
+          6,
+          "4141a92a2e194f9fba3e60f0c925342c",
+          "9b187392d38127592496f587da54c25dd86d4f77fc43e350de71438487babdf9",
+          null
+        ]
+      ],
+      "requestId": "780d7e63-79e7-4e3f-9467-69406059c5d4",
+      "taskId": 1,
+      "businessId": "800dd5e891324143ad0bc83117e3d41e",
+      "status": "SUCCEEDED",
+      "notice": "success",
+      "jobs": [
+        {
+          "id": "fb275bd43fa14b6e98ee6ebcddc6cd8b",
+          "result_id": "800dd5e891324143ad0bc83117e3d41e",
+          "created_at": "2027-01-01 11:32:52.575274+00:00",
+          "started_at": "2027-01-01 11:32:53.181831+00:00",
+          "finished_at": "2027-01-01 11:33:13.558752+00:00",
+          "status": "SUCCEEDED",
+          "failure": null
+        }
+      ],
+      "posts": 1,
+      "first": true,
+      "owner": true,
+      "foreign": 404,
+      "click": 1798803172476.6,
+      "state": "正在排队，轮到后会自动开始 · LCD-Net · 1.1.0 · 实际判断阈值 0.5",
+      "link": null,
+      "postStatus": 202,
+      "lookupStatus": 200,
+      "sendMs": 0.7,
+      "postMs": 161.5,
+      "ownerMs": 392.7,
+      "displayMs": 411.7,
+      "elapsedMs": 411.7,
+      "commitMs": 116.419,
+      "responseMs": 29.521,
+      "stages": {
+        "pool": 9.313,
+        "sqlCount": 29.0,
+        "otherSql": 44.143,
+        "files": 2.91,
+        "raster": 2.281,
+        "mask": 0.6,
+        "prepare": 17.07,
+        "lockSql": 7.69,
+        "resolve": 7.301,
+        "insertSql": 13.157,
+        "jobInsert": 2.14,
+        "commit": 3.388
+      }
+    }
+  ]
+}
