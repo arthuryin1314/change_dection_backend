@@ -50,7 +50,7 @@ async def resolve_model(
     action: VersionAction = "retry_original",
 ) -> dict:
     # Production switching, offlining and deletion take the same model lock.
-    model, version = await get_model_and_version(db, model_id, version_id=exact_version_id, lock=True)
+    model, version = await get_model_and_version(db, model_id, version_id=exact_version_id, lock_for_admission=True)
     if model is None:
         raise BinaryTaskError(404, "未找到所选模型，请重新选择检测模型", error_code="MODEL_VERSION_NOT_FOUND")
     exact = exact_version_id is not None

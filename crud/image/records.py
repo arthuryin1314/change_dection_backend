@@ -88,6 +88,15 @@ async def get_image_by_id(
     return result.scalar_one_or_none()
 
 
+async def get_task_images(
+    db: AsyncSession, image_ids: tuple[int, ...], user_id: int, *, lock: bool = False,
+) -> dict[int, Image]:
+    query = select(Image).where(Image.id.in_(image_ids), Image.user_id == user_id)
+    if lock:
+        query = query.order_by(Image.id).with_for_update().execution_options(populate_existing=True)
+    return {image.id: image for image in await db.scalars(query)}
+
+
 async def referenced_assets(
     db: AsyncSession, paths: set[str], layers: set[str],
 ) -> tuple[set[str], set[str]]:

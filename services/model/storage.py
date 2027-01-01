@@ -1,5 +1,6 @@
 from collections import OrderedDict
 from dataclasses import dataclass
+from functools import lru_cache
 import hashlib
 import os
 from pathlib import Path
@@ -70,6 +71,11 @@ def _verify_asset(stream: BinaryIO, sha256: str, signature: FileIdentity, *, for
             _verified_assets.popitem(last=False)
 
 
+@lru_cache(maxsize=16)
+def _parse_verified_manifest(content: bytes) -> ModelManifest:
+    return parse_model_manifest(content)
+
+
 def check_model_version_assets(
     version: SystemModelVersion, store: ModelAssetStore, *, force_recheck: bool = False,
 ) -> VerifiedModelAssets:
@@ -101,7 +107,10 @@ def check_model_version_assets(
                 signatures[asset["sha256"]] = signature
                 if path == "manifest.yml":
                     stream.seek(0)
-                    if parse_model_manifest(stream.read()) != manifest:
+                    content = stream.read()
+                    # Cache only parsing of the verified bytes. Compare to the stored contract every time.
+                    parse = parse_model_manifest if force_recheck else _parse_verified_manifest
+                    if parse(content) != manifest:
                         raise InvalidModelAssets("该版本的清单与原验证版本不符。请重新上传新版本并验证。")
     except FileNotFoundError as exc:
         raise InvalidModelAssets("该版本的模型文件缺失。请联系开发人员核对文件，或上传新版本并验证。") from exc

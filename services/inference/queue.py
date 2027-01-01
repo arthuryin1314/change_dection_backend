@@ -21,7 +21,7 @@ class QueuedInferenceRuntime:
         )
 
     async def resolve_model(self, db, model_id, preparation, *, version_id=None, action: VersionAction = "new_task"):
-        model, version = await get_model_and_version(db, model_id, version_id=version_id, lock=True)
+        model, version = await get_model_and_version(db, model_id, version_id=version_id, lock_for_admission=True)
         if model is None and version_id is None:
             raise IdentificationNotFoundError("未找到所选模型，请重新选择模型")
         if version is not None and version.id != preparation.version_id:

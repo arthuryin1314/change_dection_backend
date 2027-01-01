@@ -145,13 +145,26 @@ async def delete_catalog_entry(db: AsyncSession, model: SystemModel, version_ids
 
 
 async def get_model_and_version(
-    db: AsyncSession, model_id: int, *, version_id: int | None = None, lock: bool = False,
+    db: AsyncSession, model_id: int, *, version_id: int | None = None, lock_for_admission: bool = False,
 ) -> tuple[SystemModel | None, SystemModelVersion | None]:
-    model = await lock_system_model(db, model_id) if lock else await get_system_model(db, model_id)
+    if not lock_for_admission:
+        version_reference = SystemModel.production_version_id if version_id is None else version_id
+        query = select(SystemModel, SystemModelVersion).outerjoin(
+            SystemModelVersion, SystemModelVersion.id == version_reference,
+        ).where(SystemModel.id == model_id)
+        row = (await db.execute(query)).one_or_none()
+        return (row[0], row[1]) if row is not None else (None, None)
+
+    # Admissions can share the model row. Catalog writes take its exclusive
+    # lock before changing a production pointer or an available version.
+    locked_model_query = select(SystemModel).where(SystemModel.id == model_id).with_for_update(read=True)
+    model = await db.scalar(locked_model_query.execution_options(populate_existing=True))
     if model is None:
         return None, None
     selected_version = model.production_version_id if version_id is None else version_id
-    version = await get_version(db, selected_version) if selected_version is not None else None
+    # Read version after acquiring the lock so a writer that just finished is visible.
+    version = (await db.get(SystemModelVersion, selected_version, populate_existing=True)
+               if selected_version is not None else None)
     return model, version
 
 

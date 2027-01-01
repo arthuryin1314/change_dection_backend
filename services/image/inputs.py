@@ -124,35 +124,38 @@ def _prepare_input(
     )
 
 
+def _prepare_selected_inputs(
+    selections: tuple[tuple[int, _ImageVersion, str | None], ...], include_mask: bool,
+) -> tuple[PreparedInput, ...]:
+    return tuple(_prepare_input(image_id, version, include_mask, expected) for image_id, version, expected in selections)
+
+
 async def prepare_inputs(
     db: AsyncSession, user_id: int, image_ids: Iterable[int], *, include_mask: bool = True,
     expected_content_versions: Iterable[str | None] | None = None,
 ) -> tuple[PreparedInput, ...]:
     """Verify originals and masks outside the transaction, preserving selection order."""
-    versions: list[tuple[int, _ImageVersion]] = []
-    for image_id in image_ids:
-        image = await records.get_image_by_id(db, image_id, user_id)
-        if image is None:
-            raise WorkflowNotFoundError(IMAGE_NOT_FOUND_MESSAGE)
-        versions.append((image_id, _ImageVersion.from_image(image)))
+    ids = tuple(image_ids)
+    images = await records.get_task_images(db, ids, user_id)
+    if any(image_id not in images for image_id in ids):
+        raise WorkflowNotFoundError(IMAGE_NOT_FOUND_MESSAGE)
+    expected = expected_content_versions if expected_content_versions is not None else (None,) * len(ids)
+    selections = tuple(
+        (image_id, _ImageVersion.from_image(images[image_id]), content_version)
+        for image_id, content_version in zip(ids, expected, strict=True)
+    )
     await db.rollback()
-    selected = expected_content_versions if expected_content_versions is not None else (None,) * len(versions)
-    return tuple([
-        await asyncio.to_thread(_prepare_input, image_id, version, include_mask, expected)
-        for (image_id, version), expected in zip(versions, selected, strict=True)
-    ])
+    return await asyncio.to_thread(_prepare_selected_inputs, selections, include_mask)
 
 
 async def lock_inputs(
     db: AsyncSession, user_id: int, prepared: tuple[PreparedInput, ...],
 ) -> tuple[Image, ...]:
     """The caller holds the account lock. Only check metadata and file identity here."""
-    images: dict[int, Image] = {}
-    for image_id in sorted({source.image_id for source in prepared}):
-        image = await records.get_image_by_id(db, image_id, user_id, lock=True)
-        if image is None:
-            raise WorkflowNotFoundError(IMAGE_NOT_FOUND_MESSAGE)
-        images[image_id] = image
+    ids = tuple(source.image_id for source in prepared)
+    images = await records.get_task_images(db, ids, user_id, lock=True)
+    if any(image_id not in images for image_id in ids):
+        raise WorkflowNotFoundError(IMAGE_NOT_FOUND_MESSAGE)
     for source in prepared:
         version = _ImageVersion.from_image(images[source.image_id])
         if (
