@@ -1,13 +1,12 @@
 from typing import cast
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
-from starlette.concurrency import run_in_threadpool
 
 from config.db_config import get_db
 from router.exports.responses import LeasedDownload, export_http_error
 from router.identification.errors import raise_http_error
+from router.resource.responses import ResultDownload
 from schemas.change.contracts import (
     ChangeArtifactName,
     ChangeRequestId,
@@ -139,11 +138,10 @@ async def get_change_history_artifact(
     current_user=Depends(get_current_user),
 ):
     try:
-        row = await results.get_downloadable_history(db, result_id, current_user.id)
-        path, media_type = await run_in_threadpool(downloads.artifact_path, row, artifact_name)
+        path, media_type = await downloads.lease_artifact(db, current_user.id, result_id, artifact_name)
     except ChangeResultError as exc:
         raise _http_error(exc) from exc
-    return FileResponse(path, media_type=media_type, filename=artifact_name)
+    return ResultDownload(path, media_type=media_type, filename=artifact_name)
 
 
 @router.get("/history/{result_id}/download.zip")
@@ -230,11 +228,10 @@ async def get_change_result_artifact(
     current_user=Depends(get_current_user),
 ):
     try:
-        row = await results.get_downloadable_result(db, str(request_id), current_user.id)
-        path, media_type = await run_in_threadpool(downloads.artifact_path, row, artifact_name)
+        path, media_type = await downloads.lease_artifact(db, current_user.id, str(request_id), artifact_name)
     except ChangeResultError as exc:
         raise _http_error(exc) from exc
-    return FileResponse(path, media_type=media_type, filename=artifact_name)
+    return ResultDownload(path, media_type=media_type, filename=artifact_name)
 
 
 @router.get("/{request_id}/download.zip")

@@ -19,7 +19,7 @@ from services.image import storage
 from services.image.errors import (
     WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError, WorkflowRecordCorruptError,
 )
-from services.resource import files
+from services.resource import downloads, files
 from utils.gis.classification_result_lock import classification_result_lock
 from utils.gis.geoserver import delete_geotiff_layer
 
@@ -368,7 +368,7 @@ async def finish_cleanup(operation_id: str, *, db: AsyncSession | None = None) -
         if identification and result_id in referenced:
             continue
         snapshot = operation["result_directories"].get(str(directory))
-        removed = snapshot is not None and await asyncio.to_thread(
+        removed = snapshot is not None and not downloads.downloading_from(directory) and await asyncio.to_thread(
             _remove_result_directory, directory, snapshot, identification=identification,
         )
         if not removed and result_id not in remaining_results[field]:

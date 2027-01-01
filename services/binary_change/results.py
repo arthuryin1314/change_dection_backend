@@ -5,6 +5,7 @@ from uuid import UUID
 from rasterio.errors import RasterioError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from crud.accounts.users import get_user_by_id
 from crud.binary_change import tasks as task_crud
 from models.binary_change_results import BinaryAreaSummary, BinaryArtifactMetadata, BinaryChangeResult
 from models.inference_jobs import InferenceJob
@@ -15,6 +16,7 @@ from services.binary_change.artifacts import (
 from services.binary_change.errors import BinaryTaskError
 from services.binary_change import report
 from services.binary_change.tasks import get_task, serialize_history_task
+from services.resource import downloads
 from services.resource.heavy_tasks import heavy_tasks
 
 
@@ -95,8 +97,10 @@ async def get_preview(db: AsyncSession, user_id: int, task_id: str) -> bytes:
 
 
 async def get_raster_path(db: AsyncSession, user_id: int, task_id: str) -> Path:
+    await get_user_by_id(db, user_id, lock=True)
     row, _ = await get_completed_task(db, user_id, task_id)
     path, _ = await _require_raster(row)
+    await downloads.lease(db, path)
     return path
 
 

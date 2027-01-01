@@ -2,12 +2,12 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.encoders import jsonable_encoder
-from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.db_config import get_db
 from models.users import User
 from router.exports.responses import LeasedDownload, export_http_error
+from router.resource.responses import ResultDownload
 from schemas.binary_change.contracts import (
     BinaryHistoryPage, BinaryHistoryPageSize, BinaryReportUnit, BinaryRequestId, BinaryTaskId,
     CreateBinaryChangeTask, CreateBinaryRepair, RetryBinaryChangeTask,
@@ -163,7 +163,7 @@ async def download_raster(task_id: BinaryTaskId, db: Database, current_user: Cur
         path = await results.get_raster_path(db, current_user.id, task_id)
     except BinaryTaskError as exc:
         raise _http_error(exc) from exc
-    return FileResponse(path, media_type="image/tiff", filename=f"binary-change-{task_id}.tif")
+    return ResultDownload(path, media_type="image/tiff", filename=f"binary-change-{task_id}.tif")
 
 
 @router.get("/{task_id}/result/vector", deprecated=True)

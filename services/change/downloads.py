@@ -1,6 +1,10 @@
+import asyncio
 from dataclasses import dataclass
 from pathlib import Path
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from crud.accounts.users import get_user_by_id
 from models.change_results import ChangeResult
 from schemas.change.status import SUCCEEDED
 from services.change.artifact_access import (
@@ -8,6 +12,8 @@ from services.change.artifact_access import (
 )
 from services.change.artifacts import ARTIFACT_FILES, ARTIFACT_VERSION, resolve_saved_artifact
 from services.change.errors import ChangeResultError
+from services.change.results import get_downloadable_history, get_downloadable_result
+from services.resource import downloads
 from utils.gis.classification_storage import RasterGrid, saved_raster_grid
 
 
@@ -17,6 +23,17 @@ def artifact_path(row, artifact_name: str) -> tuple[Path, str]:
             grid = saved_raster_grid(row) if kind == "transition_geotiff" else None
             return readable_artifact_path(row.id, row.artifact_metadata, kind, grid), media_type
     raise ChangeResultError(404, "找不到所选成果，请返回任务结果查看可用文件")
+
+
+async def lease_artifact(db: AsyncSession, user_id: int, identity: int | str, artifact_name: str) -> tuple[Path, str]:
+    await get_user_by_id(db, user_id, lock=True)
+    if isinstance(identity, int):
+        row = await get_downloadable_history(db, identity, user_id)
+    else:
+        row = await get_downloadable_result(db, identity, user_id)
+    path, media_type = await asyncio.to_thread(artifact_path, row, artifact_name)
+    await downloads.lease(db, path)
+    return path, media_type
 
 
 @dataclass(frozen=True)

@@ -36,6 +36,7 @@ from utils.web.errors import INTERNAL_ERROR_MESSAGE
 
 MAPPING_OPERATION = "change_mapping"
 _STOPPED_MESSAGE = "转移图已停止生成，原转移矩阵仍可查看。"
+_HISTORY_DELETED = "转移矩阵曾完成保存。历史已删除，制图已停止。"
 _INTERNAL_FAILURE = f"{INTERNAL_ERROR_MESSAGE}。转移矩阵已保存，制图未完成。"
 _RETRY_SECONDS = 5
 _DATABASE_UNAVAILABLE = (OperationalError, InterfaceError, DatabaseTimeout, ConnectionError)
@@ -167,17 +168,30 @@ async def _finish(db: AsyncSession, row: ChangeResult, status: str, *, message: 
     now = datetime.now(timezone.utc)
     error_code = ("CHANGE_MAPPING_STOPPED" if status == "STOPPED" else CHANGE_MAPPING_FAILED) if message is not None else None
     mapping_crud.finish_mapping(row, status, now, message=message, error_code=error_code, metadata=metadata)
+    await _record_mapping_outcome(db, row, now, error_code=error_code, message=message)
+    await db.commit()
+
+
+async def settle_deleted_mapping(db: AsyncSession, row: ChangeResult) -> bool:
+    if row.mapping_status not in ACTIVE_MAPPING_STATES:
+        return False
+    await _record_mapping_outcome(db, row, datetime.now(timezone.utc),
+                                  error_code="CHANGE_MAPPING_HISTORY_DELETED", message=_HISTORY_DELETED)
+    return True
+
+
+async def _record_mapping_outcome(db: AsyncSession, row: ChangeResult, now: datetime, *,
+                                  error_code: str | None, message: str | None) -> None:
     if row.mapping_operation_id is None:
         failure = {"code": error_code, "message": message} if error_code is not None else None
         await record_comparison_outcome(db, row.id, now, failure=failure, partial=error_code is not None)
     else:
-        outcome, description = ("success", "已完成") if status == "SUCCEEDED" else ("partial", "部分完成")
+        outcome, description = ("success", "已完成") if error_code is None else ("partial", "部分完成")
         await finish_operation(
             db, operation_type=MAPPING_OPERATION, operation_id=row.mapping_operation_id, outcome=outcome,
             title=f"转移图补图 #{row.id} {description}", reason=message, target_id=row.id,
             verified_initiator_id=row.user_id,
         )
-    await db.commit()
 
 
 async def _owned_active(db: AsyncSession, row: ChangeResult, owner: str) -> ChangeResult | None:
