@@ -137,22 +137,41 @@ def test_vector_task_and_message_follow_result_deletion(inference_env, monkeypat
 
     history = "/api/identification-results/history/delete"
     preview = _data(env.client.post(f"{history}-preview", json={"result_ids": [result_id]}))
-    deleted = _data(env.client.post(f"{history}-confirm", json={"confirmation_token": preview["confirmation_token"]}))
+    confirmation = {"confirmation_token": preview["confirmation_token"]}
+    deleted = _data(env.client.post(f"{history}-confirm", json=confirmation))
     assert deleted["deleted_ids"] == [result_id]
-    assert _data(env.client.get(ready_path))["export_item"]["status"] == "unavailable"
+    completed = _data(env.client.get(ready_path))
+    assert (completed["status"], completed["export_item"]["status"]) == ("SUCCEEDED", "unavailable")
     historical = _data(env.client.get(f"/api/tasks/{old_id}"))
-    assert historical["export_item"]["status"] == "unavailable"
+    assert (historical["status"], historical["export_item"]["status"]) == ("FAILED", "unavailable")
     assert "已删除" in historical["export_item"]["reason"]
-    failed = _data(env.client.get(queued_path))
-    assert (failed["status"], failed["export_item"]["status"]) == ("FAILED", "unavailable")
-    assert "已删除" in failed["failure_reason"]
+    cancelled = _data(env.client.get(queued_path))
+    assert (cancelled["status"], cancelled["export_item"]["status"]) == ("CANCELLED", "unavailable")
+    (attempt,) = cancelled["attempts"]
+    assert attempt["status"] == "CANCELLED" and attempt["finished_at"] is not None
+    assert "已删除" in cancelled["failure_reason"]
+    assert attempt["failure_reason"] == cancelled["failure_reason"]
     assert env.client.post(f"{queued_path}/removal-preview").status_code == 409
-    failure, existing, earlier = _data(env.client.get("/api/notifications"))["items"]
-    assert existing["id"] == success["id"]
-    assert earlier["id"] == old_message["id"]
-    assert (failure["operation_type"], failure["outcome"]) == ("vector_export", "failed")
-    opened = _data(env.client.post(f"/api/notifications/{failure['id']}/open"))
-    assert opened["target"] == {"status": "available", "task_id": queued_id}
+    notice, existing, earlier = _data(env.client.get("/api/notifications"))["items"]
+    assert (existing["id"], existing["outcome"]) == (success["id"], "success")
+    assert (earlier["id"], earlier["outcome"]) == (old_message["id"], "failed")
+    assert (notice["operation_type"], notice["outcome"], notice["title"]) == (
+        "vector_export", "cancelled", queued["title"],
+    )
+    assert notice["reason"] == cancelled["failure_reason"]
+
+    replayed = env.client.post(f"{history}-confirm", json=confirmation)
+    assert replayed.status_code == 409
+    replayed_data = replayed.json()["data"]
+    assert replayed_data["error_code"] == "HISTORY_DELETE_PREVIEW_CHANGED"
+    assert replayed_data["preview"]["deletable_ids"] == []
+    assert [item["id"] for item in _data(env.client.get("/api/notifications"))["items"]] == [
+        notice["id"], success["id"], old_message["id"],
+    ]
+    for message in (notice, existing, earlier):
+        opened = _data(env.client.post(f"/api/notifications/{message['id']}/open"))
+        assert opened["target"]["status"] == "deleted"
+        assert "task_id" not in opened["target"]
 
     switch_owner(env)
     assert env.client.get(ready_path).status_code == env.client.get(queued_path).status_code == 404
