@@ -9,9 +9,10 @@ from uuid import uuid4
 
 import numpy as np
 import pytest
+from sqlalchemy import text
 
 from config.db_config import get_db
-from services.image import lifecycle, map_publications, storage, upload_sessions
+from services.image import lifecycle, map_publications, storage, upload_receipts, upload_sessions
 from services.resource import cleanup, recovery
 from tests.support.accounts import LEGACY_PASSWORD, VERIFIED_PHONE, authorization, login
 from tests.support.postgres import POSTGRES_MARKS
@@ -102,6 +103,91 @@ def _map_messages(client, owner):
     return [item for item in response.json()["data"]["items"] if item["operation_type"] == "image_map_publication"]
 
 
+@pytest.mark.parametrize("operation", ["replace", "delete"])
+def test_logout_rejects_original_file_write_already_waiting_for_image_lock(uploads, raster, account_database, operation):
+    client, owner, _ = uploads
+    sessions = account_database[-1]
+    created = _payload(raster, chunk_size=512)
+    _upload_all(client, owner, created, raster)
+    image = client.post("/api/images", headers=owner, data=_image_form(created["uploadId"])).json()["data"]
+    image_id = image["id"]
+    image_url = f"/api/images/{image_id}"
+    _ready_image(client, owner, image_id)
+    if operation == "replace":
+        replacement = {**_payload(raster, chunk_size=512), "purpose": "replace", "targetImageId": image_id,
+                       "targetImageVersion": image["image_version"]}
+        receipt_url = _upload_all(client, owner, replacement, raster)
+        method, url, params = "PUT", image_url, {"data": {"uploadId": replacement["uploadId"]}}
+    else:
+        method, url, params = "DELETE", f"/api/images/delete/{image_id}", {"params": {"image_version": image["image_version"]}}
+
+    async def logout_before_releasing_image():
+        async with sessions() as locker, sessions() as observer:
+            blocker_pid = await locker.scalar(text("SELECT pg_backend_pid()"))
+            assert await locker.scalar(text("SELECT id FROM images WHERE id = :image_id FOR UPDATE"), {"image_id": image_id}) == image_id
+            with ThreadPoolExecutor() as pool:
+                pending = asyncio.wrap_future(pool.submit(client.request, method, url, headers=owner, **params))
+                try:
+                    async with asyncio.timeout(5):
+                        while not await observer.scalar(text(
+                            "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE NOT granted "
+                            "AND :pid = ANY(pg_blocking_pids(pid)))"
+                        ), {"pid": blocker_pid}):
+                            assert not pending.done(), "原图请求应已完成认证并等待影像锁"
+                            await asyncio.sleep(0.02)
+                        logout = await asyncio.to_thread(client.post, "/api/users/logout", headers=owner)
+                        assert logout.status_code == 200, logout.text
+                finally:
+                    await locker.rollback()
+                return await asyncio.wait_for(pending, timeout=5)
+
+    rejected = asyncio.run(logout_before_releasing_image())
+    assert rejected.status_code == 401, rejected.text
+    renewed = authorization(login(client, VERIFIED_PHONE))
+    current = client.get(image_url, headers=renewed)
+    assert current.status_code == 200, current.text
+    assert current.json()["data"]["image_version"] == image["image_version"]
+    if operation == "replace":
+        assert client.get(receipt_url, headers=renewed).json()["data"]["status"] == "awaiting_confirmation"
+
+
+def test_logout_during_tiff_staging_leaves_original_and_replacement_receipt_unchanged(uploads, raster, monkeypatch):
+    client, owner, _ = uploads
+    source = _payload(raster, chunk_size=512)
+    _upload_all(client, owner, source, raster)
+    image = client.post("/api/images", headers=owner, data=_image_form(source["uploadId"])).json()["data"]
+    image_url = f"/api/images/{image['id']}"
+    _ready_image(client, owner, image["id"])
+    replacement = {**_payload(raster, chunk_size=512), "purpose": "replace", "targetImageId": image["id"],
+                   "targetImageVersion": image["image_version"]}
+    receipt_url = _upload_all(client, owner, replacement, raster)
+    staged, release = Event(), Event()
+    merge = lifecycle._merge_tif
+
+    def wait_after_staging(*args):
+        result = merge(*args)
+        staged.set()
+        assert release.wait(10)
+        return result
+
+    monkeypatch.setattr(lifecycle, "_merge_tif", wait_after_staging)
+    with ThreadPoolExecutor() as pool:
+        pending = pool.submit(client.put, image_url, headers=owner, data={"uploadId": replacement["uploadId"]})
+        try:
+            assert staged.wait(5)
+            assert len(list(storage.IMAGE_DIR.glob("*.tif"))) == 2
+            logout = client.post("/api/users/logout", headers=owner)
+            assert logout.status_code == 200, logout.text
+        finally:
+            release.set()
+        rejected = pending.result(timeout=5)
+    assert rejected.status_code == 401, rejected.text
+    renewed = authorization(login(client, VERIFIED_PHONE))
+    assert client.get(image_url, headers=renewed).json()["data"]["image_version"] == image["image_version"]
+    assert client.get(receipt_url, headers=renewed).json()["data"]["status"] == "awaiting_confirmation"
+    assert [path.name for path in storage.IMAGE_DIR.glob("*.tif")] == [image["img_path"]]
+
+
 def test_replacing_an_image_retires_other_uploads_bound_to_its_old_version(uploads, raster):
     client, owner, other = uploads
     created = _payload(raster, chunk_size=512)
@@ -174,6 +260,49 @@ def test_deletion_retires_an_inflight_replacement_part(uploads, raster, monkeypa
     assert late_response.status_code == 200, late_response.text
     assert late_response.json()["data"]["status"] == "expired"
     assert not list(upload_sessions.TMP_UPLOAD_DIR.rglob("*.part"))
+
+
+@pytest.mark.parametrize("operation", ["replace", "delete"])
+def test_concurrent_cancel_does_not_overwrite_expired_replacement_receipt(uploads, raster, monkeypatch, operation):
+    client, owner, _ = uploads
+    created = _payload(raster, chunk_size=512)
+    _upload_all(client, owner, created, raster)
+    image = client.post("/api/images", headers=owner, data=_image_form(created["uploadId"])).json()["data"]
+    image_id = image["id"]
+    _ready_image(client, owner, image_id)
+    replacement = {**_payload(raster, chunk_size=512), "purpose": "replace", "targetImageId": image_id,
+                   "targetImageVersion": image["image_version"]}
+    cancel_url = _upload_all(client, owner, replacement, raster)
+    if operation == "replace":
+        winner = {**replacement, "uploadId": uuid4().hex}
+        _upload_all(client, owner, winner, raster)
+    inspected, release = Event(), Event()
+    inspect = upload_receipts.inspect
+
+    async def hold_cancellation(db, receipt):
+        current = await inspect(db, receipt)
+        if receipt.upload_id == replacement["uploadId"] and current["status"] == "awaiting_confirmation":
+            inspected.set()
+            assert await asyncio.to_thread(release.wait, 10)
+        return current
+
+    monkeypatch.setattr(upload_receipts, "inspect", hold_cancellation)
+    with ThreadPoolExecutor() as pool:
+        cancelling = pool.submit(client.delete, cancel_url, headers=owner)
+        try:
+            assert inspected.wait(5)
+            if operation == "replace":
+                changed = client.put(f"/api/images/{image_id}", headers=owner, data={"uploadId": winner["uploadId"]})
+            else:
+                changed = client.delete(f"/api/images/delete/{image_id}", headers=owner,
+                                        params={"image_version": image["image_version"]})
+            assert changed.status_code == 200, changed.text
+        finally:
+            release.set()
+        cancelled = cancelling.result(timeout=5)
+    assert cancelled.status_code == 200, cancelled.text
+    assert cancelled.json()["data"]["status"] == "expired"
+    assert client.get(cancel_url, headers=owner).json()["data"]["status"] == "expired"
 
 
 def test_receipt_counts_confirmed_bytes_once_including_the_short_last_part(uploads):

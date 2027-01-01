@@ -53,7 +53,12 @@ async def _override_db():
 
 
 def _override_user():
-    return SimpleNamespace(id=7)
+    return SimpleNamespace(id=7, token_version=0)
+
+
+@pytest.fixture(autouse=True)
+def account_versions(monkeypatch):
+    monkeypatch.setattr(mutations, "get_user_versions", AsyncMock(return_value=(0, 1)))
 
 
 def _make_client() -> TestClient:
@@ -1218,6 +1223,7 @@ def test_edit_recovers_a_committed_result_from_a_completing_session(image_replac
                 None,
                 None,
                 None,
+                token_version=0,
             ))
 
         assert result is image
@@ -1307,6 +1313,7 @@ def test_edit_persists_old_resource_cleanup_before_commit(image_replacement_file
                 None,
                 None,
                 None,
+                token_version=0,
             ))
 
         db.commit.assert_awaited_once()

@@ -40,7 +40,7 @@ from schemas.image.upload_id import UploadIdError, parse_upload_id
 from schemas.image.resolution import ImageFieldError, read_resolution
 from schemas.resource.heavy_tasks import HeavyTaskId
 from services.image import content, lifecycle, map as image_map, map_publications, mutations, suggestions, upload_receipts, upload_sessions
-from services.image.errors import WorkflowConflictError, WorkflowError, WorkflowNotFoundError
+from services.image.errors import WorkflowConflictError, WorkflowError, WorkflowNotFoundError, WorkflowSessionExpired
 from utils.date_parser import CaptureDateError
 from utils.gis.geoserver import MapRenderError
 from utils.security.get_user_by_token import get_current_user
@@ -57,6 +57,8 @@ def _raise_http_error(
     exc: WorkflowError | UploadIdError | CaptureDateError | ImageFieldError,
     *, headers: dict[str, str] | None = None,
 ) -> NoReturn:
+    if isinstance(exc, WorkflowSessionExpired):
+        raise HTTPException(401, headers={"WWW-Authenticate": "Bearer"}) from exc
     if isinstance(exc, WorkflowNotFoundError):
         status_code = 404
     elif isinstance(exc, WorkflowConflictError):
@@ -303,6 +305,7 @@ async def edit_image(
             form.satellite,
             form.image_type,
             form.region_code,
+            token_version=current_user.token_version,
             region_version=form.region_version,
             task_id=heavy_task_id,
         )
@@ -373,7 +376,7 @@ async def delete_image(
     current_user=Depends(get_current_user),
 ):
     try:
-        deleted = await lifecycle.delete_image(db, current_user.id, image_id, image_version)
+        deleted = await lifecycle.delete_image(db, current_user.id, image_id, image_version, token_version=current_user.token_version)
     except WorkflowError as exc:
         _raise_http_error(exc)
     if not deleted:

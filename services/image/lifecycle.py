@@ -257,7 +257,7 @@ async def edit_image(
     satellite: str | None,
     image_type: str | None,
     region_code: str | None,
-    *, region_version: str | None = None, task_id: UUID | None = None,
+    *, token_version: int, region_version: str | None = None, task_id: UUID | None = None,
 ):
     binding = None
     if raw_upload_id and (public_id := disk_upload_id(raw_upload_id.strip().lower())):
@@ -270,7 +270,7 @@ async def edit_image(
                 return await upload_receipts.saved_image(db, receipt, binding.fingerprint(parse_date()))
     edit = partial(
         _edit_image, db, user_id, image_id, raw_upload_id, image_name, resolution,
-        parse_date, satellite, image_type, region_code, region_version=region_version, binding=binding,
+        parse_date, satellite, image_type, region_code, token_version=token_version, region_version=region_version, binding=binding,
     )
     if not raw_upload_id:
         return await edit()
@@ -283,7 +283,7 @@ async def _edit_image(
     db, user_id: int, image_id: int, raw_upload_id: str | None, image_name: str | None,
     resolution: Resolution | None, parse_date: Callable[[], date | None], satellite: str | None,
     image_type: str | None, region_code: str | None,
-    *, region_version: str | None = None, slot: HeavyTaskSlot | None = None, binding: SaveBinding | None = None,
+    *, token_version: int, region_version: str | None = None, slot: HeavyTaskSlot | None = None, binding: SaveBinding | None = None,
 ):
     receipt = None
     if binding is not None:
@@ -349,6 +349,7 @@ async def _edit_image(
                     upload_id, meta["total_chunks"], public_upload_id=public_id,
                 )
                 tif_path, image_source, verified = await slot.run_sync(_merge_tif, meta, chunk_paths)
+                await mutations.require_current_session(db, user_id, token_version)
                 updates.update(
                     img_path=str(tif_path),
                     bbox=image_source.bbox,
@@ -428,7 +429,7 @@ async def _rollback_image_write(
             logger.exception("未提交的影像资产回收失败 user_id=%s", user_id)
 
 
-async def delete_image(db, user_id: int, image_id: int, image_version: str | None = None) -> bool:
+async def delete_image(db, user_id: int, image_id: int, image_version: str | None, *, token_version: int) -> bool:
     if not await keep_user_for_owned_write(db, user_id):
         return False
     image = await crud_images.get_image_by_id(db, image_id, user_id, lock=True)
@@ -436,6 +437,7 @@ async def delete_image(db, user_id: int, image_id: int, image_version: str | Non
         return False
     await mutations.require_unreferenced_version(db, image, image_version)
     assets = await collect_deletion_assets(db, [image])
+    await mutations.require_current_session(db, user_id, token_version)
     retired_uploads = await expire_replacements(db, user_id, image_id)
     await crud_images.delete_images(db, [image])
     operation_id = await cleanup.prepare_locked_cleanup(

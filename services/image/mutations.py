@@ -3,11 +3,12 @@ from hashlib import sha256
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from crud.accounts.users import get_user_versions
 from crud.image.records import get_image_by_id
 from crud.image.references import ImageReference, list_image_references
 from models.images import Image
 from schemas.image.contracts import ImageMutationPreview, ImageMutationReference
-from services.image.errors import IMAGE_NOT_FOUND_MESSAGE, WorkflowConflictError, WorkflowNotFoundError
+from services.image.errors import IMAGE_NOT_FOUND_MESSAGE, WorkflowConflictError, WorkflowNotFoundError, WorkflowSessionExpired
 
 
 def image_version(image: Image) -> str:
@@ -32,6 +33,13 @@ async def preview(db: AsyncSession, user_id: int, image_id: int) -> ImageMutatio
     if image is None:
         raise WorkflowNotFoundError(IMAGE_NOT_FOUND_MESSAGE)
     return _preview(image, await list_image_references(db, image_id))
+
+
+async def require_current_session(db: AsyncSession, user_id: int, expected_token_version: int) -> None:
+    # Read the token version just before writing. Logout can commit during lock waits or file staging.
+    versions = await get_user_versions(db, user_id)
+    if versions is None or versions[0] != expected_token_version:
+        raise WorkflowSessionExpired("请重新登录后继续操作")
 
 
 async def require_unreferenced_version(db: AsyncSession, image: Image, expected_version: str | None) -> None:

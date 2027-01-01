@@ -231,7 +231,7 @@ def test_deleting_an_image_preserves_legacy_boundary_files(
 
         async with sessions() as db:
             preview = await mutations.preview(db, user_id, image_id)
-            await lifecycle.delete_image(db, user_id, image_id, preview.image_version)
+            await lifecycle.delete_image(db, user_id, image_id, preview.image_version, token_version=0)
 
         async with sessions() as db:
             assert await crud_images.get_image_by_id(db, image_id, user_id) is None
@@ -257,7 +257,7 @@ def test_delete_with_lost_commit_confirmation_keeps_recoverable_cleanup(
             _lose_confirmation(monkeypatch, db)
             with pytest.raises(OSError, match="commit confirmation lost"):
                 preview = await mutations.preview(db, user_id, image_id)
-                await lifecycle.delete_image(db, user_id, image_id, preview.image_version)
+                await lifecycle.delete_image(db, user_id, image_id, preview.image_version, token_version=0)
 
         async with sessions() as db:
             assert await crud_images.get_image_by_id(db, image_id, user_id) is None
@@ -454,6 +454,7 @@ def test_edit_with_lost_commit_confirmation_keeps_the_new_version(
             with pytest.raises(OSError, match="commit confirmation lost"):
                 await lifecycle.edit_image(
                     db, user_id, image_id, upload_id, "renamed", None, lambda: None, None, None, None,
+                    token_version=0,
                 )
 
         if upload_tiff:
@@ -783,7 +784,7 @@ def test_edit_failure_before_commit_compensates_only_uncommitted_assets(
             with pytest.raises(OSError, match="metadata write interrupted|commit interrupted before sending"):
                 await lifecycle.edit_image(
                     db, user_id, image_id, upload_id, None, None, lambda: None, None,
-                    None, "NT-ROLLBACK",
+                    None, "NT-ROLLBACK", token_version=0,
                 )
         if failure == "commit":
             assert upload_sessions.load_session(storage_id)["status"] == "completing"
@@ -831,7 +832,7 @@ def test_superseded_upload_cannot_reapply_an_older_tiff(
             assert image_id is not None
             return await lifecycle.edit_image(
                 db, user_id, image_id, upload_id, None, None, lambda: None, None,
-                None, None,
+                None, None, token_version=0,
             )
 
         async with sessions() as db:
@@ -845,7 +846,7 @@ def test_superseded_upload_cannot_reapply_an_older_tiff(
         async with sessions() as db:
             current = await lifecycle.edit_image(
                 db, user_id, image_id, replacement_upload, None, None, lambda: None, None,
-                None, None,
+                None, None, token_version=0,
             )
 
         current = await _wait_for_layer(sessions, user_id, image_id)

@@ -238,7 +238,8 @@ async def control(
     status = current["status"]
     active = status in ("uploading", "awaiting_confirmation", "paused")
     if action == "cancel" and (active or status == "expired"):
-        receipt.status = "expired" if status == "expired" else "cancelled"
+        await receipts.close_open_receipt(db, user_id, upload_id, "expired" if status == "expired" else "cancelled")
+        receipt = await require_receipt(db, user_id, upload_id)
         await db.commit()
         return await _terminal_snapshot(db, receipt)
     if action != "cancel" and active:

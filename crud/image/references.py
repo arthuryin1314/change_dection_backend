@@ -58,13 +58,18 @@ async def list_image_references(db: AsyncSession, image_id: int) -> list[ImageRe
             comparison.submitted_inputs["before"]["result_id"].as_string() == candidates.c.business_id,
             comparison.submitted_inputs["after"]["result_id"].as_string() == candidates.c.business_id),
     ).exists()
+    # A removed task's primary result may still be the worker's source for another image.
+    unfinished_identification = select(InferenceJob.id).where(
+        InferenceJob.result_id == candidates.c.business_id, InferenceJob.finished_at.is_(None),
+    ).exists()
     rows = await db.execute(
         select(candidates.c.kind, candidates.c.business_id, candidates.c.user_id, owner.c.task_id,
                case((owner.c.status.in_(("CANCELLED", "STOPPING", "STOPPED")), owner.c.status), else_=candidates.c.status),
                candidates.c.history_available)
         .select_from(candidates.outerjoin(owner, true()))
         .where(or_(candidates.c.kind != "identification", candidates.c.status == "SUCCEEDED",
-                   owner.c.task_id.is_not(None), ~covered_by_comparison))
+                   owner.c.task_id.is_not(None),
+                   ~covered_by_comparison & (candidates.c.status.in_(("PROCESSING", "STOPPING")) | unfinished_identification)))
         .order_by(candidates.c.kind, owner.c.task_id, owner.c.attempt_no.desc(), candidates.c.business_id)
     )
     references: dict[tuple[TaskKind, int | str], ImageReference] = {}

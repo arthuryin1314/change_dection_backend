@@ -1,6 +1,7 @@
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import md5
+from shutil import copyfile
 from uuid import uuid4
 
 import pytest
@@ -100,6 +101,13 @@ def test_task_accepted_after_preview_blocks_existing_replacement_and_delete(imag
     assert env.source.is_file()
     task_url = f"/api/tasks/{task['id']}"
     _data(env.client.post(f"{task_url}/cancel", json={"expected_attempt_no": 1}))
+    cancelled = _data(env.client.get(f"{image_url}/mutation-preview"))
+    assert [(ref["task_id"], ref["status"]) for ref in cancelled["references"]] == [(task["id"], "CANCELLED")]
+    for blocked in (
+        env.client.put(image_url, data={"uploadId": upload["uploadId"]}),
+        env.client.delete(delete_url, params={"image_version": cancelled["image_version"]}),
+    ):
+        assert _data(blocked, 409) == {**cancelled, "error_code": "IMAGE_REFERENCED"}
     removed = _data(env.client.post(f"{task_url}/removal-preview"))
     _data(env.client.post(f"{task_url}/remove", json={"confirmation_token": removed["confirmation_token"]}))
     cleared = _data(env.client.get(f"{image_url}/mutation-preview"))
@@ -182,3 +190,53 @@ def test_removing_one_task_keeps_an_old_failed_reference_and_same_bytes_are_inde
             assert _data(blocked, 409)["error_code"] == "IMAGE_REFERENCED"
     assert _data(env.client.get(preview_url))["references"] == []
     assert _data(env.client.get("/api/notifications"))["items"]
+
+
+def test_removed_shared_identification_protects_worker_source_only_until_failure_finishes(images):
+    env = images
+    shared_source = env.root / "shared.tif"
+    copyfile(env.source, shared_source)
+    with env.connection.cursor() as cursor:
+        cursor.execute("INSERT INTO images (user_id, image_name, img_path) VALUES (%s, '同内容另存', %s) RETURNING id",
+                       (env.user.id, str(shared_source)))
+        other_image, = cursor.fetchone()
+    endpoint = "/api/identification-results"
+    model_id = register(env)["model_id"]
+    primary, other = [
+        _data(env.client.post(endpoint, json={"image_id": image_id, "model_id": model_id, "request_id": str(uuid4())}), 202)
+        for image_id in (env.image_id, other_image)
+    ]
+    runtime = Containers()
+    runtime.failure = "TIMEOUT"
+    runtime.release.clear()
+    preview_url = f"/api/images/{env.image_id}/mutation-preview"
+    delete_url = f"/api/images/delete/{env.image_id}"
+    with ThreadPoolExecutor() as pool:
+        execution = pool.submit(lambda: asyncio.run(worker(env, runtime).run_once()))
+        try:
+            assert runtime.started.wait(10)
+            task = f"/api/tasks/{primary['task_id']}"
+            stopped = _data(env.client.post(f"{task}/stop", json={"expected_attempt_no": 1}))
+            assert stopped["status"] == "STOPPED" and stopped["stop_preserves_shared_work"]
+            removal = _data(env.client.post(f"{task}/removal-preview"))
+            _data(env.client.post(f"{task}/remove", json={"confirmation_token": removal["confirmation_token"]}))
+            assert env.client.get(task).status_code == 404
+            running = _data(env.client.get(preview_url))
+            [reference] = running["references"]
+            assert reference["business_id"] == primary["result_id"]
+            assert reference["task_id"] is None
+            denied = env.client.delete(delete_url, params={"image_version": running["image_version"]})
+            assert _data(denied, 409)["error_code"] == "IMAGE_REFERENCED"
+            assert env.source.is_file()
+        finally:
+            runtime.release.set()
+        assert execution.result(timeout=20)
+
+    cleared = _data(env.client.get(preview_url))
+    assert cleared["references"] == []
+    _data(env.client.delete(delete_url, params={"image_version": cleared["image_version"]}))
+    assert not env.source.exists()
+    assert shared_source.is_file()
+    [remaining] = _data(env.client.get(f"/api/images/{other_image}/mutation-preview"))["references"]
+    assert (remaining["task_id"], remaining["status"]) == (other["task_id"], "FAILED")
+    assert _data(env.client.get(f"{endpoint}/{other['result_id']}"))["status"] == "FAILED"

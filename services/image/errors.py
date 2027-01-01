@@ -33,6 +33,10 @@ class WorkflowConflictError(WorkflowError, RuntimeError):
     pass
 
 
+class WorkflowSessionExpired(WorkflowError):
+    pass
+
+
 class WorkflowRecordCorruptError(RuntimeError):
     pass
 

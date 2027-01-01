@@ -151,6 +151,7 @@ def _install_system_seams(monkeypatch, repository, geoserver):
     monkeypatch.setattr(crud_images, "referenced_assets", repository.referenced_assets)
     monkeypatch.setattr(crud_images, "legacy_attachment_references", AsyncMock(return_value=set()))
     monkeypatch.setattr(mutations, "list_image_references", AsyncMock(return_value=[]))
+    monkeypatch.setattr(mutations, "get_user_versions", AsyncMock(return_value=(0, 1)))
     monkeypatch.setattr(lifecycle, "expire_replacements", AsyncMock(return_value=[]))
     monkeypatch.setattr(cleanup.map_publications, "sources_in_use", AsyncMock(return_value=set()))
     monkeypatch.setattr(cleanup, "delete_geotiff_layer", geoserver.delete_layer)
@@ -180,7 +181,7 @@ def test_delete_image_cleans_the_tiff_and_layer_but_preserves_legacy_boundaries(
 
     monkeypatch.setattr(Path, "unlink", unlink_after_commit)
 
-    result = asyncio.run(lifecycle.delete_image(db, 7, image.id, mutations.image_version(image)))
+    result = asyncio.run(lifecycle.delete_image(db, 7, image.id, mutations.image_version(image), token_version=0))
 
     assert result is True
     assert db.committed
@@ -203,7 +204,7 @@ def test_cleanup_failure_is_successfully_retryable(monkeypatch, tmp_path):
 
     geoserver.available = False
 
-    assert asyncio.run(lifecycle.delete_image(db, image.user_id, image.id, mutations.image_version(image))) is True
+    assert asyncio.run(lifecycle.delete_image(db, image.user_id, image.id, mutations.image_version(image), token_version=0)) is True
 
     assert db.committed
     assert geoserver.deleted_layers == set()
@@ -232,7 +233,7 @@ def test_delete_image_rejects_assets_outside_upload_root(monkeypatch, tmp_path):
     _install_system_seams(monkeypatch, repository, geoserver)
 
     with pytest.raises(ValueError):
-        asyncio.run(lifecycle.delete_image(db, image.user_id, image.id, mutations.image_version(image)))
+        asyncio.run(lifecycle.delete_image(db, image.user_id, image.id, mutations.image_version(image), token_version=0))
 
     assert outside_path.exists()
     assert paths["shp"].exists()

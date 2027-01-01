@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, Literal
 
 from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
@@ -36,3 +36,12 @@ async def expire_replacements(db: AsyncSession, user_id: int, image_id: int) -> 
         ).values(status="expired").returning(ImageUploadReceipt.storage_id),
     )
     return [UploadId(storage_id) for storage_id in retired]
+
+
+async def close_open_receipt(
+    db: AsyncSession, user_id: int, upload_id: UploadId, status: Literal["cancelled", "expired"],
+) -> None:
+    await db.execute(update(ImageUploadReceipt).where(
+        ImageUploadReceipt.user_id == user_id, ImageUploadReceipt.upload_id == upload_id,
+        ImageUploadReceipt.status == "open",
+    ).values(status=status))
