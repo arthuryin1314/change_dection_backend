@@ -440,9 +440,14 @@ def test_expired_pdf_requires_explicit_retry_with_original_materials_and_can_be_
     stale = client.post(f"{delete_url}/delete-confirm", json={
         "confirmation_token": initial_deletion["confirmation_token"],
     })
-    assert stale.status_code == 409 and stale.json()["data"]["error_code"] == "PDF_REPORT_DELETE_PREVIEW_CHANGED"
-    deletion = client.post(f"{delete_url}/delete-preview", json=history).json()["data"]
+    assert stale.status_code == 409 and stale.json()["data"]["error_code"] == "HISTORY_DELETE_PREVIEW_CHANGED"
+    deletion = stale.json()["data"]["preview"]
     assert deletion["pdf_reports_to_delete"] == 1 and deletion["pdf_reports_to_stop"] == 1
+    assert {(item["id"], item["unit"], item["operation"], item["action"])
+            for item in deletion["impacts"] if item["kind"] == "pdf_report"} == {
+        (retried["id"], payload["unit"], "reexport", "delete"),
+        (pending["id"], "km2", "initial", "stop"),
+    }
     confirmed = client.post(f"{delete_url}/delete-confirm", json={"confirmation_token": deletion["confirmation_token"]})
     assert confirmed.status_code == 200, confirmed.text
     assert client.get(f"{retry_url}/preview").status_code == 404

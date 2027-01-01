@@ -14,7 +14,7 @@ from crud.image import map_publications, records as crud_images
 from crud.resource.cleanup import list_identification_artifacts, try_asset_record_lock
 from services.binary_change.artifacts import binary_cleanup_directory
 from services.change.storage import comparison_cleanup_directories
-from services.identification.storage import classification_cleanup_directory, classification_result_root
+from services.identification.storage import classification_cleanup_directory, classification_directory_ids
 from services.image import storage
 from services.image.errors import (
     WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError, WorkflowRecordCorruptError,
@@ -180,7 +180,7 @@ async def prepare_account_cleanup(
 ) -> str:
     operation_id = await _new_locked_operation_id(db, "系统正在处理这个账号的相关文件，请稍后再注销")
     directories = await asyncio.to_thread(
-        _identification_directory_ids, await list_identification_artifacts(db, user_id),
+        classification_directory_ids, await list_identification_artifacts(db, user_id),
     )
     retained_paths = set()
     if directories or comparison_result_ids or binary_result_ids:
@@ -199,7 +199,7 @@ async def prepare_history_cleanup(
     comparison_result_ids: tuple[int, ...] = (), binary_result_ids: tuple[str, ...] = (),
 ) -> str:
     operation_id = await _new_locked_operation_id(db, "系统正在处理这些历史记录的文件，请稍后再删除")
-    directories = await asyncio.to_thread(_identification_directory_ids, identification_artifacts)
+    directories = await asyncio.to_thread(classification_directory_ids, identification_artifacts)
     return await asyncio.to_thread(
         _prepare_operation, "history_delete", user_id, operation_id=operation_id,
         identification_result_ids=[result_id for result_id, _, _ in identification_artifacts],
@@ -266,21 +266,6 @@ def cleanup_failed_file_write(user_id: int, *, image_paths: Sequence[Path]) -> N
 def validate_permanent_asset_paths(paths: list[str]) -> None:
     if any(not _is_permanent_asset_path(Path(path)) for path in paths):
         raise WorkflowInputError("影像文件的存放位置异常，系统无法处理该文件。请联系开发人员")
-
-
-def _identification_directory_ids(artifacts: Sequence[tuple[str, str | None, str | None]]) -> set[str]:
-    if not artifacts:
-        return set()
-    root = classification_result_root().resolve()
-    directory_ids = set()
-    for result_id, classes_path, mask_path in artifacts:
-        directory_ids.add(result_id)
-        for path in (classes_path, mask_path):
-            if path is not None:
-                parent = Path(path).parent.resolve()
-                if parent.parent == root and parent.name.casefold() != ".locks":
-                    directory_ids.add(parent.name)
-    return directory_ids
 
 
 def _result_directories(operation: dict):
@@ -360,7 +345,7 @@ async def finish_cleanup(operation_id: str, *, db: AsyncSession | None = None) -
     referenced = set()
     if db is not None and any(field == "identification_directory_ids" for field, _, _ in directories):
         referenced = await asyncio.to_thread(
-            _identification_directory_ids, await list_identification_artifacts(db, operation["user_id"]),
+            classification_directory_ids, await list_identification_artifacts(db, operation["user_id"]),
         )
     remaining_results: dict[str, list] = {field: [] for field in _RESULT_FIELDS}
     for field, result_id, directory in directories:

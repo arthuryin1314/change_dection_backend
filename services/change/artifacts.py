@@ -6,7 +6,7 @@ PNG is only a display derivative and must never be used for statistics.
 
 import json
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextlib import ExitStack, contextmanager
 from hashlib import sha256
 from pathlib import Path
@@ -33,6 +33,7 @@ from services.change.transition_raster import (
     map_transition_codes,
     open_classification_sources,
 )
+from services.resource.files import snapshot_file
 
 
 ARTIFACT_VERSION = "change-artifacts-v1"
@@ -45,6 +46,16 @@ ARTIFACT_FILES = {
     "visualization_png": ("visualization.png", "image/png"),
     "legend": ("legend.json", "application/json"),
 }
+
+
+def deletion_files(result_ids: Sequence[int]):
+    files = []
+    for result_id in result_ids:
+        for filename, _ in ARTIFACT_FILES.values():
+            path = resolve_artifact_file(result_id, filename)
+            if path is not None and (identity := snapshot_file(path)) is not None:
+                files.append((result_id, filename, identity))
+    return files
 
 # A stable color table for the 30 directed, non-diagonal transitions.  The
 # diagonal is intentionally absent because unchanged pixels are not artifacts.

@@ -171,7 +171,7 @@ def test_deletion_reconfirms_when_repair_changes_the_previewed_scope(damaged_his
 
     stale = env.client.post(f"{deletion_url}/delete-confirm", json={"confirmation_token": original["confirmation_token"]})
     assert stale.status_code == 409, stale.text
-    assert stale.json()["data"]["error_code"] == "BINARY_REPAIR_DELETE_PREVIEW_CHANGED"
+    assert stale.json()["data"]["error_code"] == "HISTORY_DELETE_PREVIEW_CHANGED"
     assert env.client.get(url).status_code == 200
 
     updated = preview()
@@ -199,7 +199,7 @@ def test_deletion_reconfirms_after_recheck_restores_a_same_source_copy(same_sour
 
     stale = env.client.post(f"{deletion_url}/delete-confirm", json={"confirmation_token": preview["confirmation_token"]})
     assert stale.status_code == 409, stale.text
-    assert stale.json()["data"]["error_code"] == "BINARY_REPAIR_DELETE_PREVIEW_CHANGED"
+    assert stale.json()["data"]["error_code"] == "HISTORY_DELETE_PREVIEW_CHANGED"
     assert target.read_bytes() == original_bytes
     fresh = env.client.post(f"{deletion_url}/delete-preview", json=result_ids).json()["data"]
     assert preview["binary_rasters_to_delete"] == int(damage == "corrupt")
@@ -210,7 +210,7 @@ def test_deletion_reconfirms_after_recheck_restores_a_same_source_copy(same_sour
 
 
 @pytest.mark.parametrize("legacy_token", [False, True], ids=["with-raster-signatures", "legacy"])
-def test_deletion_keeps_the_preview_for_other_unchanged_history_after_one_is_removed(same_source_history, legacy_token):
+def test_deletion_rechecks_other_history_after_same_selection_changes(same_source_history, legacy_token):
     (env, _, task_id, _, _), copy_id, _ = same_source_history
     deletion_url = "/api/change-results/history"
     first_id, second_id = f"binary:{task_id}", f"binary:{copy_id}"
@@ -225,8 +225,12 @@ def test_deletion_keeps_the_preview_for_other_unchanged_history_after_one_is_rem
     }).json()["data"]["deleted_ids"] == [first_id]
 
     confirmed = env.client.post(f"{deletion_url}/delete-confirm", json={"confirmation_token": batch_token})
-    assert confirmed.status_code == 200, confirmed.text
-    assert confirmed.json()["data"]["deleted_ids"] == [second_id]
+    assert confirmed.status_code == 409, confirmed.text
+    fresh = confirmed.json()["data"]["preview"]
+    assert fresh["deletable_ids"] == [second_id]
+    assert fresh["excluded"][0]["result_id"] == first_id
+    response = env.client.post(f"{deletion_url}/delete-confirm", json={"confirmation_token": fresh["confirmation_token"]})
+    assert response.json()["data"]["deleted_ids"] == [second_id]
 
 
 @pytest.mark.parametrize("repair_wins", [True, False], ids=["repair-lock-first", "closure-lock-first"])

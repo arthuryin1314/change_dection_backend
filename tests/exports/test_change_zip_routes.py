@@ -206,7 +206,7 @@ def test_deletion_preview_rechecks_zip_work_and_deleted_messages_cannot_open_it(
     requested = {"result_id": str(result_id)}
     export_id = client.post(URL, json=requested).json()["data"]["id"]
     stale = client.post(f"{history}/delete-confirm", json={"confirmation_token": preview["confirmation_token"]})
-    assert stale.status_code == 409 and stale.json()["data"]["error_code"] == "CHANGE_ZIP_DELETE_PREVIEW_CHANGED"
+    assert stale.status_code == 409 and stale.json()["data"]["error_code"] == "HISTORY_DELETE_PREVIEW_CHANGED"
     preview = client.post(f"{history}/delete-preview", json={"result_ids": [result_id]}).json()["data"]
     assert (preview["change_zips_to_delete"], preview["change_zips_to_stop"]) == (0, 1)
     confirmed = client.post(f"{history}/delete-confirm", json={"confirmation_token": preview["confirmation_token"]})
@@ -216,7 +216,7 @@ def test_deletion_preview_rechecks_zip_work_and_deleted_messages_cannot_open_it(
     assert client.get(f"/api/change-results/{comparison['request_id']}/download.zip").status_code == 404
     assert client.post(f"{URL}/{export_id}/download").status_code == 404
     (message,) = _messages(client)
-    assert message["outcome"] == "failed"
+    assert message["outcome"] == "cancelled"
     target = client.post(f"/api/notifications/{message['id']}/open").json()["data"]["target"]
     assert target["status"] == "deleted"
 
@@ -233,14 +233,18 @@ def test_a_zip_completed_after_deletion_preview_requires_fresh_confirmation(comp
     assert (pending["change_zips_to_delete"], pending["change_zips_to_stop"]) == (0, 1)
     assert client.portal.call(client.app.state.change_zip.process_next)
     stale = client.post(f"{history}/delete-confirm", json={"confirmation_token": pending["confirmation_token"]})
-    assert stale.status_code == 409 and stale.json()["data"]["error_code"] == "CHANGE_ZIP_DELETE_PREVIEW_CHANGED"
+    assert stale.status_code == 409 and stale.json()["data"]["error_code"] == "HISTORY_DELETE_PREVIEW_CHANGED"
     assert client.post(f"{URL}/{export['id']}/download").status_code == 200
     ready = client.post(f"{history}/delete-preview", json=payload).json()["data"]
     assert (ready["change_zips_to_delete"], ready["change_zips_to_stop"]) == (1, 0)
     with env.connection.cursor() as cursor:
         cursor.execute("UPDATE change_zip_exports SET expires_at=now() WHERE id=%s", (export["id"],))
     client.portal.call(client.app.state.change_zip.cleanup_once)
-    confirmed = client.post(f"{history}/delete-confirm", json={"confirmation_token": ready["confirmation_token"]})
+    expired = client.post(f"{history}/delete-confirm", json={"confirmation_token": ready["confirmation_token"]})
+    assert expired.status_code == 409
+    fresh = expired.json()["data"]["preview"]
+    assert fresh["change_zips_to_delete"] == 0
+    confirmed = client.post(f"{history}/delete-confirm", json={"confirmation_token": fresh["confirmation_token"]})
     assert confirmed.status_code == 200, confirmed.text
 
 

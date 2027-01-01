@@ -41,6 +41,37 @@ def test_generation_admission_preserves_the_source_blocking_error():
 
 
 @pytest.mark.postgres
+def test_history_deletion_requires_review_of_vector_work_added_after_preview(inference_env):
+    from tests.identification.test_identification_results_postgres_integration import _seed_legacy_result
+
+    env = inference_env
+    client = env.client
+    result_id = _seed_legacy_result(env, status="SUCCEEDED")
+    history = "/api/identification-results/history"
+    selected = {"result_ids": [result_id]}
+    old = client.post(f"{history}/delete-preview", json=selected).json()["data"]
+    request = vector_request("identification", result_id, "shp")
+    queued = client.post(VECTOR_URL, json=request)
+    assert queued.status_code == 202, queued.text
+    export = queued.json()["data"]
+
+    rejected = client.post(f"{history}/delete-confirm", json={"confirmation_token": old["confirmation_token"]})
+    assert rejected.status_code == 409, rejected.text
+    conflict = rejected.json()["data"]
+    assert conflict["error_code"] == "HISTORY_DELETE_PREVIEW_CHANGED"
+    fresh = conflict["preview"]
+    (impact,) = [item for item in fresh["impacts"] if item["kind"] == "vector_export"]
+    assert (impact["result_id"], impact["id"], impact["action"], impact["format"]) == (
+        result_id, export["id"], "stop", "shp",
+    )
+    assert client.get(VECTOR_URL, params=request).json()["data"]["status"] == "queued"
+    assert client.post(f"{history}/delete-confirm", json={
+        "confirmation_token": fresh["confirmation_token"],
+    }).json()["data"]["deleted_ids"] == [result_id]
+    assert client.get(VECTOR_URL, params=request).status_code == 404
+
+
+@pytest.mark.postgres
 def test_queue_deduplication_recovery_and_single_use_native_download(inference_env):
     from services.exports.lifecycle import VectorExportLifecycle
     from tests.identification.test_identification_results_postgres_integration import _seed_legacy_result

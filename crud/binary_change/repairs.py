@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.binary_change_results import BinaryChangeRepair, BinaryChangeRepairRequest, BinaryChangeResult
@@ -64,18 +64,12 @@ async def same_source_copies(db: AsyncSession, row: BinaryChangeResult, digest: 
 
 async def deletion_scope(
     db: AsyncSession, user_id: int, result_ids: Sequence[str],
-) -> tuple[list[int], list[int]]:
-    task_id = BinaryChangeRepair.personal_task_id
-    active = InferenceJob.status.in_(("QUEUED", "RUNNING", "STOPPING"))
-    published = InferenceJob.status == "SUCCEEDED"
-    rows = (await db.execute(select(
-        func.max(task_id).filter(active), func.max(task_id).filter(published),
-    ).select_from(BinaryChangeRepair).join(InferenceJob, InferenceJob.binary_repair_id == BinaryChangeRepair.id).where(
-        BinaryChangeRepair.user_id == user_id, BinaryChangeRepair.result_id.in_(result_ids),
-        active | published,
-    ).group_by(BinaryChangeRepair.result_id))).all()
-    return ([active_id for active_id, _ in rows if active_id is not None],
-            [published_id for _, published_id in rows if published_id is not None])
+) -> list[tuple[BinaryChangeRepair, InferenceJob]]:
+    rows = await db.execute(_owner_repairs(user_id).where(
+        BinaryChangeRepair.result_id.in_(result_ids),
+        InferenceJob.status.in_(("QUEUED", "RUNNING", "STOPPING")),
+    ).order_by(BinaryChangeRepair.personal_task_id))
+    return [(repair, job) for repair, job in rows]
 
 
 async def lock_processing_attempts(

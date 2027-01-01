@@ -138,9 +138,13 @@ def test_identification_cleanup_waits_for_the_last_file_reference(deletion_env):
     db.commit()
 
     for result, remaining in ((first, second), (second, None)):
+        plan = client.post(f"{IDENTIFICATION_HISTORY}/delete-preview", headers=_auth(owner.id),
+                           json={"result_ids": [result.id]}).json()["data"]
+        (output_impact,) = [item for item in plan["impacts"] if item["kind"] in ("result_artifact", "classification_source")]
+        assert output_impact["action"] == ("keep" if remaining is not None else "delete")
         response = client.post(
             f"{IDENTIFICATION_HISTORY}/delete-confirm", headers=_auth(owner.id),
-            json=_preview_confirmation(client, owner.id, result.id),
+            json={"confirmation_token": plan["confirmation_token"]},
         )
         assert response.status_code == 200, response.text
         assert response.json()["data"] == {"deleted_ids": [result.id], "skipped": []}
@@ -427,12 +431,15 @@ def test_reference_and_deletion_serialize_in_postgres(deletion_env, reference_fi
                 release_claim.set()
             reference.result(timeout=10)
             response = deletion.result(timeout=10)
-            assert response.status_code == 200
+            assert response.status_code == 409
             change_id = db.scalar(text("SELECT id FROM change_results WHERE request_id = :id"), {"id": request_id})
-            assert response.json()["data"] == {"deleted_ids": [], "skipped": [{
+            preview = response.json()["data"]["preview"]
+            assert preview["deletable_ids"] == []
+            assert preview["confirmation_token"] is None
+            assert preview["excluded"] == [{
                 "result_id": result.id, "reason": "REFERENCED",
                 "references": [{"result_id": change_id, "before_image_name": None, "after_image_name": None}],
-            }]}
+            }]
         else:
             lock_key = int(uuid4().hex[:14], 16)
             _install_deletion_trigger(db, result.id, f"PERFORM pg_advisory_xact_lock({lock_key})")
@@ -524,6 +531,9 @@ def test_identification_cleanup_checks_lost_commit_receipt_before_removing_files
                 client.post(f"{IDENTIFICATION_HISTORY}/delete-confirm", headers=_auth(owner.id), json=confirmation)
 
     assert client.get(f"{IDENTIFICATION_HISTORY}/{result.id}", headers=_auth(owner.id)).status_code == 404
+    checked = client.post(f"{IDENTIFICATION_HISTORY}/delete-preview", headers=_auth(owner.id),
+                          json={"result_ids": [result.id]}).json()["data"]
+    assert checked["deletable_ids"] == [] and checked["excluded"][0]["reason"] == "NOT_AVAILABLE"
     if driver_error:
         assert not directory.exists()
         assert not list(cleanup.OPERATION_DIR.glob("*.json"))
@@ -690,14 +700,18 @@ def test_identification_deletes_only_confirmed_owned_candidates_still_unused(del
     late_reference = _comparison(owner.id, chosen[2].id)
     db.add(late_reference)
     db.commit()
-    confirmed = client.post(f"{IDENTIFICATION_HISTORY}/delete-confirm", headers=owner_headers, json=confirmation)
+    changed = client.post(f"{IDENTIFICATION_HISTORY}/delete-confirm", headers=owner_headers, json=confirmation)
+    assert changed.status_code == 409
+    fresh = changed.json()["data"]["preview"]
+    assert fresh["deletable_ids"] == [chosen_ids[0], *chosen_ids[3:]]
+    assert fresh["excluded"][1]["references"][0]["result_id"] == late_reference.id
+    assert client.get(f"{IDENTIFICATION_HISTORY}/{chosen_ids[3]}", headers=owner_headers).status_code == 200
+    only_unchanged = client.post(f"{IDENTIFICATION_HISTORY}/delete-preview", headers=owner_headers,
+                                 json={"result_ids": chosen_ids[3:]}).json()["data"]
+    confirmed = client.post(f"{IDENTIFICATION_HISTORY}/delete-confirm", headers=owner_headers,
+                            json={"confirmation_token": only_unchanged["confirmation_token"]})
     assert confirmed.status_code == 200
-    assert confirmed.json()["data"] == {
-        "deleted_ids": chosen_ids[3:],
-        "skipped": [{"result_id": chosen_ids[2], "reason": "REFERENCED", "references": [
-            {"result_id": late_reference.id, "before_image_name": "前期影像", "after_image_name": "后期影像"},
-        ]}],
-    }
+    assert confirmed.json()["data"] == {"deleted_ids": chosen_ids[3:], "skipped": []}
     assert {item["result_id"] for item in client.get(
         IDENTIFICATION_HISTORY, headers=owner_headers,
     ).json()["data"]["items"]} == set(chosen_ids[:3])

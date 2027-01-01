@@ -58,7 +58,8 @@ async def delete_identification_history(
             db, current_user.id, "identification", payload.confirmation_token,
         )
     except WorkflowConflictError as exc:
-        raise HTTPException(409, str(exc)) from exc
+        detail = {"message": str(exc), "data": exc.data} if exc.data else str(exc)
+        raise HTTPException(409, detail) from exc
     return api_response(200, _DELETE_CONFIRM_MESSAGE, data)
 
 
