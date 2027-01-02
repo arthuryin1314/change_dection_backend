@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 import time
+from uuid import uuid4
 
 import pytest
 from sqlalchemy import select, text, update
@@ -13,6 +14,7 @@ from models.binary_change_results import BinaryChangeRepair, BinaryChangeResult
 from models.change_results import ChangeRequest, ChangeResult
 from models.classification_results import ClassificationResult
 from models.exports import VectorExport
+from models.image_map_publications import ImageMapPublication
 from models.images import Image
 from models.inference_jobs import InferenceJob
 from models.personal_tasks import PersonalTask
@@ -21,7 +23,10 @@ from models.users import User
 from router.history import routes as history_routes
 from services.image import storage, upload_sessions
 from services.resource import cleanup, recovery
-from tests.support.accounts import VERIFIED_PHONE, authorization, login, mark_verified
+from tests.support.accounts import (
+    ACCOUNT_CLOSURE_PATH, LEGACY_PASSWORD, VERIFIED_PHONE, account_closure_confirmation, authorization,
+    confirm_account_closure, login, mark_verified,
+)
 from tests.support.boundaries import add_legacy_attachment, create_legacy_attachments
 from tests.support.postgres import POSTGRES_MARKS
 from tests.support.resource_cleanup import recover_in_fresh_process
@@ -59,6 +64,107 @@ def closure_env(account_database, monkeypatch, tmp_path):
     return client, sessions, account["userInfo"]["id"], authorization(account), version_id
 
 
+def test_closure_requires_a_new_confirmation_when_an_image_is_replaced_in_the_scope(closure_env):
+    client, sessions, user_id, headers, _ = closure_env
+    path = "/api/users/deleteUser"
+    preview = client.get(path, headers=headers)
+    assert preview.status_code == 200, preview.text
+    previous = preview.json()["data"]
+    assert previous["blockers"] == []
+    assert previous["counts"]["images"] == 1
+
+    async def replace_image_record():
+        async with sessions.begin() as db:
+            original = await db.scalar(select(Image).where(Image.user_id == user_id))
+            await db.delete(original)
+            db.add(Image(user_id=user_id, image_name="在另一个标签页保存的影像"))
+
+    asyncio.run(replace_image_record())
+    response = client.request("DELETE", path, headers=headers,
+                              json={"confirmation_token": previous["confirmation_token"]})
+    assert response.status_code == 409, response.text
+    current = response.json()["data"]
+    assert current["reason_code"] == "ACCOUNT_CLOSURE_PREVIEW_CHANGED"
+    assert current["counts"]["images"] == 1
+    assert client.get("/api/users/info", headers=headers).status_code == 200
+
+    response = client.request("DELETE", path, headers=headers,
+                              json={"confirmation_token": current["confirmation_token"]})
+    assert response.status_code == 200, response.text
+    assert client.get("/api/users/info", headers=headers).status_code == 401
+
+
+def test_logout_keeps_owned_work_and_closure_reports_all_blockers_after_login(closure_env):
+    client, sessions, user_id, headers, _ = closure_env
+
+    async def accept_work():
+        now = datetime.now(timezone.utc)
+        async with sessions.begin() as db:
+            image = await db.scalar(select(Image).where(Image.user_id == user_id))
+            db.add(ImageMapPublication(
+                id=uuid4(), user_id=user_id, image_id=image.id, content_version="c" * 32,
+                source_path="original.tif", status="publishing",
+            ))
+            for task_id in (17, 19):
+                db.add(VectorExport(
+                    user_id=user_id, task_id=task_id, source="identification", result_id="7" * 32,
+                    format="gpkg", status="running", source_key="0" * 64, created_at=now, updated_at=now,
+                ))
+            await db.execute(update(ClassificationResult).where(ClassificationResult.user_id == user_id)
+                             .values(status="PROCESSING"))
+            return image.id
+
+    image_id = asyncio.run(accept_work())
+    assert client.post("/api/users/logout", headers=headers).status_code == 200
+    assert client.get(ACCOUNT_CLOSURE_PATH, headers=headers).status_code == 401
+    headers = authorization(login(client, VERIFIED_PHONE))
+    response = client.get(ACCOUNT_CLOSURE_PATH, headers=headers)
+    assert response.status_code == 200, response.text
+    expected = {
+        "identification": {"kind": "identification", "count": 1, "targets": []},
+        "map_publication": {"kind": "map_publication", "count": 1, "targets": [{"type": "image", "id": str(image_id)}]},
+        "vector_export": {"kind": "vector_export", "count": 2, "targets": [
+            {"type": "task", "id": "17"}, {"type": "task", "id": "19"},
+        ]},
+    }
+    preview = response.json()["data"]
+    assert {item["kind"]: item for item in preview["blockers"]} == expected
+    assert preview["confirmation_token"] is None
+    response = client.delete(ACCOUNT_CLOSURE_PATH, headers=headers)
+    assert response.status_code == 409
+    assert response.json()["data"]["blockers"] == preview["blockers"]
+
+    async def finish_publication():
+        async with sessions.begin() as db:
+            await db.execute(update(ImageMapPublication).where(ImageMapPublication.image_id == image_id)
+                             .values(status="ready"))
+
+    asyncio.run(finish_publication())
+    expected.pop("map_publication")
+    preview = client.get(ACCOUNT_CLOSURE_PATH, headers=headers).json()["data"]
+    assert {item["kind"]: item for item in preview["blockers"]} == expected
+    assert preview["confirmation_token"] is None
+
+
+def test_closure_confirmation_is_bound_to_the_account_and_the_login(closure_env):
+    client, sessions, _, headers, _ = closure_env
+    confirmation = account_closure_confirmation(client, headers=headers)
+    admin_phone = "13900000072"
+    mark_verified(sessions, admin_phone)
+    admin = authorization(login(client, admin_phone, LEGACY_PASSWORD))
+    response = confirm_account_closure(client, headers=admin, confirmation=confirmation)
+    assert response.status_code == 409
+    assert response.json()["data"]["reason_code"] == "ACCOUNT_CLOSURE_PREVIEW_REQUIRED"
+    assert client.get("/api/users/info", headers=admin).status_code == 200
+
+    assert client.post("/api/users/logout", headers=headers).status_code == 200
+    renewed = authorization(login(client, VERIFIED_PHONE))
+    response = confirm_account_closure(client, headers=renewed, confirmation=confirmation)
+    assert response.status_code == 409
+    assert response.json()["data"]["reason_code"] == "ACCOUNT_CLOSURE_PREVIEW_REQUIRED"
+    assert client.get("/api/users/info", headers=renewed).status_code == 200
+
+
 def test_processing_identification_prevents_closure_and_keeps_the_session(closure_env):
     client, sessions, user_id, headers, _ = closure_env
 
@@ -70,10 +176,8 @@ def test_processing_identification_prevents_closure_and_keeps_the_session(closur
     asyncio.run(set_identification_status("PROCESSING"))
     busy = client.delete("/api/users/deleteUser", headers=headers)
     assert busy.status_code == 409
-    assert busy.json() == {
-        "code": 409, "message": "单期地物识别任务还没有完全结束，暂时不能注销账号。请等任务结束后再试。",
-        "data": {"error_code": "CONFLICT"},
-    }
+    assert busy.json()["data"]["reason_code"] == "ACCOUNT_CLOSURE_BLOCKED"
+    assert busy.json()["data"]["blockers"] == [{"kind": "identification", "count": 1, "targets": []}]
     profile = client.get("/api/users/info", headers=headers)
     assert profile.status_code == 200
     assert profile.json() == {
@@ -84,7 +188,7 @@ def test_processing_identification_prevents_closure_and_keeps_the_session(closur
     }
 
     asyncio.run(set_identification_status("SUCCEEDED"))
-    closed = client.delete("/api/users/deleteUser", headers=headers)
+    closed = confirm_account_closure(client, headers=headers)
     assert closed.status_code == 200
     assert closed.json() == {"code": 200, "message": "注销成功", "data": {"id": user_id, "deleted_images": 1}}
     rejected = client.get("/api/users/info", headers=headers)
@@ -112,7 +216,7 @@ def test_closure_invalidates_only_the_closed_accounts_vector_files(closure_env):
             return other_id
 
     other_id = asyncio.run(seed_completed_exports())
-    closed = client.delete("/api/users/deleteUser", headers=headers)
+    closed = confirm_account_closure(client, headers=headers)
     assert closed.status_code == 200, closed.text
 
     async def statuses():
@@ -163,7 +267,7 @@ def test_closure_cleans_all_owned_results_after_source_image_is_gone(closure_env
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"stored contents")
 
-    response = client.delete("/api/users/deleteUser", headers=headers)
+    response = confirm_account_closure(client, headers=headers)
     assert response.status_code == 200
     assert response.json()["data"] == {"id": user_id, "deleted_images": 0}
     assert not any(path.exists() for path in private_files)
@@ -195,7 +299,7 @@ def test_closure_removes_files_kept_under_a_deleted_identification_record(closur
             ))
 
     asyncio.run(register_shared_paths())
-    response = client.delete("/api/users/deleteUser", headers=headers)
+    response = confirm_account_closure(client, headers=headers)
     assert response.status_code == 200, response.text
     assert not original.exists()
 
@@ -287,7 +391,7 @@ def test_failed_history_cleanup_survives_closure_and_fresh_process_without_delet
         assert client.delete("/api/users/deleteUser", headers=headers).status_code == 409
         asyncio.run(recovery.recover_cleanup_operations(sessions))
         assert upload_sessions.load_session(upload_id)["ownership_verified"] is True
-        assert client.delete("/api/users/deleteUser", headers=headers).status_code == 200
+        assert confirm_account_closure(client, headers=headers).status_code == 200
         assert client.get("/api/users/info", headers=headers).status_code == 401
         assert len(list(cleanup.OPERATION_DIR.glob("*.json"))) == 4
 
@@ -300,7 +404,7 @@ def test_failed_history_cleanup_survives_closure_and_fresh_process_without_delet
     assert all(path.read_bytes() == b"new asset at an identical path" for path in (classes, artifact, abandoned_upload))
     assert legacy_path.read_bytes() == b"newer than legacy cleanup"
     assert not any(path.exists() for path in (mask, snapshot, original_image))
-    assert upload_sessions.load_session(upload_id)["status"] == "uploading"
+    assert upload_sessions.find_session(upload_id) is None
     assert not list(cleanup.OPERATION_DIR.glob("*.json"))
 
     async def check_database():
@@ -360,7 +464,7 @@ def test_identification_worker_cleanup_blocks_until_completed(closure_env):
     assert client.get("/api/users/info", headers=headers).status_code == 200
 
     asyncio.run(finish_cleanup())
-    assert client.delete("/api/users/deleteUser", headers=headers).status_code == 200
+    assert confirm_account_closure(client, headers=headers).status_code == 200
 
 
 def test_unresolved_upload_blocks_closure_until_recovery_checks_the_original_asset(closure_env):
@@ -383,13 +487,13 @@ def test_unresolved_upload_blocks_closure_until_recovery_checks_the_original_ass
     upload_id = asyncio.run(record_commit_without_confirmation())
     busy = client.delete("/api/users/deleteUser", headers=headers)
     assert busy.status_code == 409
-    assert "系统还在确认之前的影像或历史记录操作是否成功" in busy.json()["message"]
+    assert "cleanup" in {item["kind"] for item in busy.json()["data"]["blockers"]}
     assert client.get("/api/users/info", headers=headers).status_code == 200
 
     asyncio.run(recovery.recover_cleanup_operations(sessions))
     assert upload_sessions.load_session(upload_id)["status"] == "completed"
     assert image_path.read_bytes() == b"still published"
-    assert client.delete("/api/users/deleteUser", headers=headers).status_code == 200
+    assert confirm_account_closure(client, headers=headers).status_code == 200
     assert not image_path.exists()
 
 
@@ -435,11 +539,11 @@ def test_account_cleanup_preserves_assets_shared_by_a_surviving_account(
     if restart_cleanup:
         with monkeypatch.context() as failure:
             failure.setattr(cleanup, "finish_cleanup", interrupted_cleanup)
-            assert client.delete("/api/users/deleteUser", headers=headers).status_code == 200
+            assert confirm_account_closure(client, headers=headers).status_code == 200
         assert exclusive_path.exists()
         asyncio.run(recovery.recover_cleanup_operations(sessions))
     else:
-        assert client.delete("/api/users/deleteUser", headers=headers).status_code == 200
+        assert confirm_account_closure(client, headers=headers).status_code == 200
     assert shared_path.read_bytes() == b"existing asset"
     assert exclusive_path.exists() == overlaps_original
     assert legacy_boundary.read_bytes() == b"legacy boundary"
@@ -479,7 +583,7 @@ def test_recovery_uses_durable_account_state_after_commit_error(closure_env, mon
     monkeypatch.setattr(cleanup, "delete_geotiff_layer", delete_layer)
     with monkeypatch.context() as fault:
         fault.setattr(AsyncSession, "commit", lose_acknowledgement)
-        response = client.delete("/api/users/deleteUser", headers=headers)
+        response = confirm_account_closure(client, headers=headers)
     assert response.status_code == 500
     assert image_path.read_bytes() == result_path.read_bytes() == b"original"
     assert deleted_layers == []
@@ -517,7 +621,7 @@ def test_ordinary_cleanup_and_cleanup_created_by_closure_do_not_block_it(closure
         ordinary_id = cleanup.prepare_cleanup("image_delete", user_id, [], [], ["retired-layer"])
         unresolved = client.delete("/api/users/deleteUser", headers=headers)
         assert unresolved.status_code == 409
-        assert "系统还在确认之前的影像或历史记录操作是否成功" in unresolved.json()["message"]
+        assert "cleanup" in {item["kind"] for item in unresolved.json()["data"]["blockers"]}
         operation = cleanup.load_operation(ordinary_id)
         operation["status"] = "cleanup_pending"
         cleanup.save_operation(operation)
@@ -525,7 +629,7 @@ def test_ordinary_cleanup_and_cleanup_created_by_closure_do_not_block_it(closure
         unrelated_journal = cleanup.OPERATION_DIR / ("d" * 32 + ".json")
         unrelated_journal.write_text("[", encoding="utf-8")
 
-        response = client.delete("/api/users/deleteUser", headers=headers)
+        response = confirm_account_closure(client, headers=headers)
         assert response.status_code == 200
         assert cleanup.load_operation(ordinary_id)["status"] == "cleanup_pending"
         assert cleanup.load_operation(prior_closure)["status"] == "prepared"
@@ -537,6 +641,7 @@ def test_ordinary_cleanup_and_cleanup_created_by_closure_do_not_block_it(closure
 
     monkeypatch.setattr(cleanup, "delete_geotiff_layer", delete_layer)
     asyncio.run(recovery.recover_cleanup_operations(sessions))
+    asyncio.run(recovery.recover_cleanup_operations(sessions))
     assert deleted_layers == ["retired-layer", "unpublished-layer"]
-    assert upload_sessions.load_session(upload_id)["status"] == "uploading"
+    assert upload_sessions.find_session(upload_id) is None
     assert list(cleanup.OPERATION_DIR.glob("*.json")) == [unrelated_journal]

@@ -157,12 +157,8 @@ async def list_owned_image_names(db: AsyncSession, user_id: int, image_ids: set[
     return {image_id: name for image_id, name in rows}
 
 
-async def lock_images_for_owner(db: AsyncSession, user_id: int) -> list[Image]:
-    result = await db.execute(
-        select(Image)
-        .where(Image.user_id == user_id)
-        .order_by(Image.id)
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    )
-    return list(result.scalars())
+async def images_for_owner(db: AsyncSession, user_id: int, *, lock: bool = False) -> list[Image]:
+    query = select(Image).where(Image.user_id == user_id).order_by(Image.id)
+    if lock:
+        query = query.with_for_update().execution_options(populate_existing=True)
+    return list(await db.scalars(query))

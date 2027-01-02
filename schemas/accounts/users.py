@@ -82,6 +82,12 @@ class UserUpdateRequest(BaseModel):
         return _strip_required(value, "用户名不能为空")
 
 
+class AccountClosureRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    confirmation_token: str = Field(min_length=1, max_length=2048)
+
+
 class ChangePhoneRequest(SmsPhoneRequest):
     model_config = ConfigDict(extra="forbid")
 

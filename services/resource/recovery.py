@@ -16,7 +16,8 @@ _UNRESOLVED_COMMIT_STATUSES = {"prepared", "completing"}
 _OWNER_DEPENDENT_OPERATIONS = {"image_delete", "replacement", "binary_history_delete", "history_delete"}
 
 
-def has_unresolved_account_operations(user_id: int) -> bool:
+def unresolved_account_operations(user_id: int) -> list[str]:
+    pending = []
     for path in cleanup.OPERATION_DIR.glob("*.json"):
         try:
             operation = cleanup.load_operation(path.stem)
@@ -27,9 +28,9 @@ def has_unresolved_account_operations(user_id: int) -> bool:
             continue
         if (operation.get("user_id") == user_id and operation.get("kind") in _OWNER_DEPENDENT_OPERATIONS
                 and operation.get("status") in _UNRESOLVED_COMMIT_STATUSES):
-            return True
+            pending.append(path.stem)
 
-    return False
+    return pending
 
 
 async def recover_operation(db, operation_id: str) -> None:

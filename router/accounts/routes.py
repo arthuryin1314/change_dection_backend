@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette import status
 
 from schemas.accounts.users import (
+    AccountClosureRequest,
     ChangePhoneRequest,
     PasswordResetRequest,
     PasswordResetVerifyRequest,
@@ -28,10 +29,12 @@ from models.users import User
 from router.accounts.login import ACCOUNTS_PREFIX, router as login_router
 from router.accounts.responses import account_error_response, user_profile
 from services.accounts.account_closure import (
-    AccountClosureBlockedError,
+    AccountClosureConflictError,
     AccountClosureFailedError,
     AccountNotFoundError,
+    AccountSessionExpiredError,
     close_account,
+    preview_account_closure,
 )
 from services.accounts import credentials, password_reset, phone_change, registration
 from services.accounts.errors import AccountError
@@ -284,19 +287,44 @@ async def logout(current_user=Depends(get_current_user), db: AsyncSession = Depe
     return success_response(message='退出登录成功')
 
 
+@router.get('/deleteUser', summary='预览注销影响')
+async def preview_delete_user(
+    request: Request,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> JSONResponse:
+    user_id = current_user.id
+    try:
+        data = await preview_account_closure(db, user_id, current_user.token_version)
+    except AccountNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except AccountSessionExpiredError as exc:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED) from exc
+    except AccountClosureFailedError as exc:
+        return internal_error_response(
+            request, exc, data={'reason_code': 'ACCOUNT_CLOSURE_INTERNAL_ERROR'},
+            operation={'user_id': user_id},
+        )
+    return api_response(200, '已核对注销影响', data, headers={'Cache-Control': 'no-store'})
+
+
 @router.delete('/deleteUser', summary='注销用户')
 async def delete_user(
     request: Request,
-    current_user=Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    payload: AccountClosureRequest | None = None,
+) -> JSONResponse:
     user_id = current_user.id
     try:
-        data = await close_account(db, user_id)
+        data = await close_account(db, user_id, current_user.token_version,
+                                   payload.confirmation_token if payload else None)
     except AccountNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
-    except AccountClosureBlockedError as exc:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except AccountSessionExpiredError as exc:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED) from exc
+    except AccountClosureConflictError as exc:
+        return api_response(409, str(exc), exc.data, headers={'Cache-Control': 'no-store'})
     except AccountClosureFailedError as exc:
         return internal_error_response(
             request, exc, data={'reason_code': 'ACCOUNT_CLOSURE_INTERNAL_ERROR'},

@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from services.change import submissions
 from services.image import storage
 from tests.support import binary_change
+from tests.support.accounts import account_closure_confirmation, confirm_account_closure
 from tests.support.inference import Containers, register, wait_for_blocked_request, worker
 from tests.support.postgres import POSTGRES_MARKS
 from utils.security.get_user_by_token import get_current_user
@@ -226,13 +227,14 @@ def test_task_submission_and_account_closure_serialize(inference_env, monkeypatc
             monkeypatch.setattr(submissions, "schedule_change_orchestration", lambda *args: None)
 
     monkeypatch.setattr(storage, "IMAGE_DIR", env.root)
+    confirmation = account_closure_confirmation(env.client)
     entered, release = pause_first_commit(monkeypatch)
 
     def submit_task():
         return env.client.post(endpoint, json=request)
 
     def close_account():
-        return env.client.delete("/api/users/deleteUser")
+        return confirm_account_closure(env.client, confirmation=confirmation)
 
     first, second = (submit_task, close_account) if submission_first else (close_account, submit_task)
     with ThreadPoolExecutor(max_workers=2) as pool:

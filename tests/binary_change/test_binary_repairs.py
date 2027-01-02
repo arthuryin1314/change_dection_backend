@@ -6,6 +6,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import text
 
+from tests.support.accounts import account_closure_confirmation, confirm_account_closure
 from tests.support.binary_change import BinaryContainers, TASKS, consumer, pair, register_binary, submit
 from tests.support.inference import switch_owner, wait_for_blocked_request
 from tests.support.postgres import POSTGRES_MARKS
@@ -241,6 +242,7 @@ def test_repair_acceptance_and_account_closure_use_the_same_account_lock(damaged
 
     env, _, _, url, _ = damaged_history
     monkeypatch.setattr(storage, "IMAGE_DIR", env.root)
+    confirmation = account_closure_confirmation(env.client)
     entered, release = Event(), Event()
     account_lock_holders = []
     if repair_wins:
@@ -254,21 +256,21 @@ def test_repair_acceptance_and_account_closure_use_the_same_account_lock(damaged
 
         monkeypatch.setattr(repairs, "lock_inputs", pause_after_admission_lock)
     else:
-        lock_images = account_closure.crud_images.lock_images_for_owner
+        load_images = account_closure.crud_images.images_for_owner
 
-        async def pause_after_closure_lock(db, *args):
+        async def pause_after_closure_lock(db, *args, **kwargs):
             account_lock_holders.append(await db.scalar(text("SELECT pg_backend_pid()")))
             entered.set()
             assert await asyncio.to_thread(release.wait, 15)
-            return await lock_images(db, *args)
+            return await load_images(db, *args, **kwargs)
 
-        monkeypatch.setattr(account_closure.crud_images, "lock_images_for_owner", pause_after_closure_lock)
+        monkeypatch.setattr(account_closure.crud_images, "images_for_owner", pause_after_closure_lock)
 
     def repair():
         return env.client.post(f"{url}/repairs", json={"request_id": str(uuid4())})
 
     def close():
-        return env.client.delete("/api/users/deleteUser")
+        return confirm_account_closure(env.client, confirmation=confirmation)
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         first = pool.submit(repair if repair_wins else close)
@@ -282,3 +284,8 @@ def test_repair_acceptance_and_account_closure_use_the_same_account_lock(damaged
     accepted, closed = (first_response, second_response) if repair_wins else (second_response, first_response)
     assert accepted.status_code == (202 if repair_wins else 404), accepted.text
     assert closed.status_code == (409 if repair_wins else 200), closed.text
+    if repair_wins:
+        personal_task_id = accepted.json()["data"]["personal_task_id"]
+        assert closed.json()["data"]["blockers"] == [
+            {"kind": "binary_repair", "count": 1, "targets": [{"type": "task", "id": str(personal_task_id)}]},
+        ]

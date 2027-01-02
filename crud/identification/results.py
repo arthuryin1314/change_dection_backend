@@ -270,14 +270,14 @@ async def result_ids_for_owner(db: AsyncSession, user_id: int) -> tuple[str, ...
     return tuple(await db.scalars(select(ClassificationResult.id).where(ClassificationResult.user_id == user_id)))
 
 
-async def has_unfinished_classification(db: AsyncSession, user_id: int) -> bool:
-    return await db.scalar(select(ClassificationResult.id).where(
+async def unfinished_result_ids(db: AsyncSession, user_id: int) -> list[str]:
+    return list(await db.scalars(select(ClassificationResult.id).where(
         ClassificationResult.user_id == user_id,
         or_(ClassificationResult.status.in_((PROCESSING, "STOPPING")), exists().where(
             InferenceJob.result_id == ClassificationResult.id,
             InferenceJob.finished_at.is_(None),
         )),
-    ).limit(1)) is not None
+    )))
 
 
 async def try_area_guard(db: AsyncSession, user_id: int, *, scanning: bool) -> bool:

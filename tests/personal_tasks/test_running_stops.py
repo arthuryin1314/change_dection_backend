@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from psycopg2.errors import CheckViolation
 from sqlalchemy import text
 
+from tests.support.accounts import confirm_account_closure
 from tests.support.binary_change import BinaryContainers, TASKS, consumer, pair, register_binary, submit as submit_binary
 from tests.support.inference import Containers, register, submit, switch_owner, wait_for_blocked_request, worker
 
@@ -130,7 +131,7 @@ def test_exclusive_task_stays_stopping_until_the_worker_releases_it(inference_en
     target = expired.json()["data"]["target"]
     assert target["status"] == "expired" and "task_id" not in target
     assert env.client.delete(model_path).status_code == 200
-    assert env.client.delete("/api/users/deleteUser").status_code == 200
+    assert confirm_account_closure(env.client).status_code == 200
 
 
 @pytest.mark.postgres

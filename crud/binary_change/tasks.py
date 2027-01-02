@@ -132,17 +132,11 @@ def requeue_task(job: InferenceJob, row: BinaryChangeResult) -> None:
     job.created_at = datetime.now(timezone.utc)
 
 
-async def has_unfinished_binary_tasks(db: AsyncSession, user_id: int) -> bool:
-    task_id = await db.scalar(select(InferenceJob.id).outerjoin(
-        BinaryChangeResult, BinaryChangeResult.id == InferenceJob.binary_result_id,
-    ).outerjoin(
-        BinaryChangeRepair, BinaryChangeRepair.id == InferenceJob.binary_repair_id,
-    ).where(
-        or_(BinaryChangeResult.user_id == user_id, BinaryChangeRepair.user_id == user_id),
-        InferenceJob.finished_at.is_(None),
-    ).limit(1))
-    return task_id is not None
-
-
-async def binary_result_ids_for_owner(db: AsyncSession, user_id: int) -> tuple[str, ...]:
-    return tuple(await db.scalars(select(BinaryChangeResult.id).where(BinaryChangeResult.user_id == user_id)))
+async def unfinished_result_and_repair_ids(db: AsyncSession, user_id: int) -> tuple[list[str], list[int]]:
+    results = await db.scalars(select(BinaryChangeResult.id).join(
+        InferenceJob, InferenceJob.binary_result_id == BinaryChangeResult.id,
+    ).where(BinaryChangeResult.user_id == user_id, InferenceJob.finished_at.is_(None)))
+    repairs = await db.scalars(select(BinaryChangeRepair.personal_task_id).join(
+        InferenceJob, InferenceJob.binary_repair_id == BinaryChangeRepair.id,
+    ).where(BinaryChangeRepair.user_id == user_id, InferenceJob.finished_at.is_(None)))
+    return list(results), list(repairs)

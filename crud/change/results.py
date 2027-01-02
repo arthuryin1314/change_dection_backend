@@ -12,7 +12,7 @@ from models.change_results import (
     comparison_history_timestamp,
 )
 from models.classification_results import ClassificationResult
-from schemas.change.status import FAILED, PROCESSING, SUCCEEDED
+from schemas.change.status import ACTIVE_MAPPING_STATES, FAILED, PROCESSING, SUCCEEDED
 from schemas.change.versions import CALCULATION_VERSION, GRID_POLICY_VERSION
 from schemas.identification.status import (
     PROCESSING as CLASSIFICATION_PROCESSING,
@@ -517,14 +517,15 @@ async def set_phase(
     return changed.rowcount == 1
 
 
-async def result_ids_for_owner(db: AsyncSession, user_id: int) -> tuple[int, ...]:
-    return tuple(await db.scalars(select(ChangeResult.id).where(ChangeResult.user_id == user_id)))
-
-
-async def has_processing_comparison(db: AsyncSession, user_id: int) -> bool:
-    return await db.scalar(select(ChangeResult.id).where(
-        ChangeResult.user_id == user_id, ChangeResult.status.in_((PROCESSING, "STOPPING")),
-    ).limit(1)) is not None
+async def unfinished_comparison_and_mapping_ids(db: AsyncSession, user_id: int) -> tuple[list[int], list[int]]:
+    mapping = ChangeResult.mapping_status.in_(ACTIVE_MAPPING_STATES)
+    rows = await db.execute(select(ChangeResult.id, mapping).where(
+        ChangeResult.user_id == user_id, or_(ChangeResult.status.in_((PROCESSING, "STOPPING")), mapping),
+    ))
+    comparisons, mappings = [], []
+    for result_id, is_mapping in rows:
+        (mappings if is_mapping else comparisons).append(result_id)
+    return comparisons, mappings
 
 
 async def mark_period_ready(

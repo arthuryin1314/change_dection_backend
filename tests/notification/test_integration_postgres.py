@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 from sqlalchemy.schema import CreateSchema, DropSchema
 
-from tests.support.accounts import PASSWORD, authorization, login
+from tests.support.accounts import PASSWORD, authorization, confirm_account_closure, login
 from tests.support.model_package_fixtures import package_bytes, valid_manifest
 from tests.support.postgres import POSTGRES_MARKS
 
@@ -249,7 +249,7 @@ def test_deleted_initiator_does_not_block_shared_validation_or_next_queue_item(a
     next_model = upload(client, second, name="注销后的队列下一项")
 
     def close_initiator():
-        data(client.delete("/api/users/deleteUser", headers=first))
+        data(confirm_account_closure(client, headers=first))
         assert client.get(f"{NOTIFICATIONS}/unread", headers=first).status_code == 401
 
     worker = make_worker(acceptance, ValidationRuntime(during_validate=close_initiator))

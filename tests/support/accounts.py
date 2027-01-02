@@ -29,6 +29,21 @@ NEW_PASSWORD = "NewPassword123!"
 VERIFIED_PHONE = "13900000071"
 UNREGISTERED_PHONE = "13900000081"
 RESET = "/api/users/resetPassword"
+ACCOUNT_CLOSURE_PATH = "/api/users/deleteUser"
+
+
+def account_closure_confirmation(client, *, headers=None):
+    preview = client.get(ACCOUNT_CLOSURE_PATH, headers=headers)
+    assert preview.status_code == 200, preview.text
+    token = preview.json()["data"]["confirmation_token"]
+    assert token, preview.text
+    return {"confirmation_token": token}
+
+
+def confirm_account_closure(client, *, headers=None, confirmation=None):
+    if confirmation is None:
+        confirmation = account_closure_confirmation(client, headers=headers)
+    return client.request("DELETE", ACCOUNT_CLOSURE_PATH, headers=headers, json=confirmation)
 
 
 @pytest.fixture

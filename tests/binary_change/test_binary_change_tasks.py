@@ -33,6 +33,7 @@ from services.image import storage, upload_sessions
 from services.resource import cleanup, recovery
 from tests.acceptance.ticket75_acceptance import REFERENCE, RESULTS
 from tests.acceptance.ticket78_acceptance import verify_vector
+from tests.support.accounts import confirm_account_closure
 from tests.support.binary_change import BinaryContainers, TASKS, consumer, pair, register_binary, submit
 from tests.support.worker_fixtures import GPU_IMAGE, gpu_config
 from tests.support.inference import switch_owner, wait_for_blocked_request
@@ -1141,7 +1142,7 @@ def test_account_closure_keeps_version_protected_until_failed_container_is_clean
     runtime.fail_cleanup = False
     asyncio.run(worker.recover())
     assert status(env, task_id)["status"] == "TIMEOUT"
-    closed = env.client.delete("/api/users/deleteUser")
+    closed = confirm_account_closure(env.client)
     assert closed.status_code == 200, closed.text
     assert env.client.get(f"{TASKS}/{task_id}").status_code == 404
 
@@ -1184,7 +1185,7 @@ def test_restart_after_account_closure_cleans_only_its_saved_binary_results(infe
         cursor.execute("DELETE FROM images WHERE user_id=%s", (owner_id,))
     with monkeypatch.context() as failure:
         failure.setattr(cleanup, "finish_cleanup", interrupted_cleanup)
-        closed = env.client.delete("/api/users/deleteUser")
+        closed = confirm_account_closure(env.client)
     assert closed.status_code == 200, closed.text
     assert env.client.get(f"{TASKS}/{owned_task}/result").status_code == 404
     assert owned_result.is_file()

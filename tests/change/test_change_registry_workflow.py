@@ -18,6 +18,7 @@ from rasterio.transform import from_origin
 from inference_worker.worker import InferenceWorker
 from services.change import mapping_execution
 from services.change import orchestration as change_orchestration
+from tests.support.accounts import confirm_account_closure
 from tests.support.binary_change import BinaryContainers, TASKS, consumer, pair, register_binary, submit
 from tests.support.inference import Containers, pause_input_preparation, register, switch_owner, wait_for_blocked_request
 from tests.support.worker_fixtures import GPU_IMAGE, gpu_package
@@ -798,7 +799,7 @@ def test_account_closure_winning_admission_blocks_regeneration(comparison_env, m
         })
         try:
             assert observed.wait(8)
-            closure = clients.submit(env.client.delete, "/api/users/deleteUser").result(timeout=5)
+            closure = clients.submit(confirm_account_closure, env.client).result(timeout=5)
             assert closure.status_code == 200, closure.text
         finally:
             resume.set()
@@ -1389,7 +1390,7 @@ def test_failed_comparison_replay_does_not_requeue_and_retry_respects_closure(co
         retry = requests.submit(env.client.post, f"{RESULTS}/{request_id}/retry", json={"request_id": retry_id})
         try:
             assert hashed.wait(10)
-            closure = requests.submit(env.client.delete, "/api/users/deleteUser").result(timeout=5)
+            closure = requests.submit(confirm_account_closure, env.client).result(timeout=5)
             assert closure.status_code == 200, closure.text
         finally:
             resume.set()

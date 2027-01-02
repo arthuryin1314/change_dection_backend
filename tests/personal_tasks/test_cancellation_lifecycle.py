@@ -8,6 +8,7 @@ from psycopg2.errors import CheckViolation
 import pytest
 from sqlalchemy import text
 
+from tests.support.accounts import ACCOUNT_CLOSURE_PATH, confirm_account_closure
 from tests.support.inference import Containers, register, submit, wait_for_blocked_request, worker
 
 
@@ -68,9 +69,10 @@ def test_cancellation_releases_worker_model_and_account_references(inference_env
     (task,) = response.json()["data"]["items"]
 
     model_path = f"/api/models/{model['model_id']}"
-    account_path = "/api/users/deleteUser"
     assert env.client.delete(model_path).status_code == 409
-    assert env.client.delete(account_path).status_code == 409
+    blocked = env.client.delete(ACCOUNT_CLOSURE_PATH)
+    assert blocked.status_code == 409
+    assert blocked.json()["data"]["reason_code"] == "ACCOUNT_CLOSURE_BLOCKED"
     cancelled = env.client.post(f"/api/tasks/{task['id']}/cancel", json={"expected_attempt_no": 1})
     assert cancelled.status_code == 200, cancelled.text
 
@@ -80,7 +82,7 @@ def test_cancellation_releases_worker_model_and_account_references(inference_env
     deleted_model = env.client.delete(model_path)
     assert deleted_model.status_code == 200, deleted_model.text
     assert env.source.is_file()
-    closed = env.client.delete(account_path)
+    closed = confirm_account_closure(env.client)
     assert closed.status_code == 200, closed.text
 
 
@@ -109,9 +111,12 @@ def test_account_closure_waits_for_the_cancellation_transaction(inference_env, m
         cancelled = executor.submit(env.client.post, f"/api/tasks/{task['id']}/cancel", json={"expected_attempt_no": 1})
         try:
             assert entered.wait(5)
-            closed = executor.submit(env.client.delete, "/api/users/deleteUser")
+            closed = executor.submit(env.client.delete, ACCOUNT_CLOSURE_PATH)
             wait_for_blocked_request(env, backend_pid, closed)
         finally:
             resume.set()
         assert cancelled.result().status_code == 200
-        assert closed.result().status_code == 200
+        response = closed.result()
+        assert response.status_code == 409
+        assert response.json()["data"]["reason_code"] == "ACCOUNT_CLOSURE_PREVIEW_REQUIRED"
+        assert confirm_account_closure(env.client).status_code == 200

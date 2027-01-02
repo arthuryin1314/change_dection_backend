@@ -15,6 +15,7 @@ from sqlalchemy import event
 
 from services.identification.lifecycle import recover_expired_processing_results
 from services.image import storage
+from tests.support.accounts import confirm_account_closure
 from tests.support.identification import seed_legacy_result
 from tests.support.postgres import POSTGRES_MARKS
 from tests.support.inference import Containers, pause_input_preparation, register, submit, switch_owner, worker
@@ -366,7 +367,7 @@ def test_postgres_account_closure_can_win_before_identification_file_recheck(inf
         submission = requests.submit(env.client.post, RESULTS, json=payload)
         try:
             assert hashed.wait(10)
-            closure = requests.submit(env.client.delete, "/api/users/deleteUser").result(timeout=5)
+            closure = requests.submit(confirm_account_closure, env.client).result(timeout=5)
             assert closure.status_code == 200, closure.text
         finally:
             resume.set()
@@ -401,6 +402,9 @@ def test_postgres_area_scan_blocks_account_closure_without_queuing_inference(inf
             assert scan_started.wait(10)
             closure = requests.submit(env.client.delete, "/api/users/deleteUser").result(timeout=5)
             assert closure.status_code == 409, closure.text
+            assert closure.json()["data"]["blockers"] == [
+                {"kind": "identification_area_scan", "count": 1, "targets": []},
+            ]
         finally:
             resume.set()
         calculated = areas.result(timeout=10)
@@ -408,7 +412,7 @@ def test_postgres_area_scan_blocks_account_closure_without_queuing_inference(inf
     assert calculated.status_code == 200, calculated.text
     assert calculated.json()["data"]["class_area_m2"][1] > 0
     assert not asyncio.run(worker(env, Containers()).run_once())
-    assert env.client.delete("/api/users/deleteUser").status_code == 200
+    assert confirm_account_closure(env.client).status_code == 200
 
 
 def test_area_scan_does_not_write_after_the_mask_is_repaired(inference_env, monkeypatch):

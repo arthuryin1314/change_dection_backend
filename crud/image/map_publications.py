@@ -1,7 +1,7 @@
 from collections.abc import Collection
 from uuid import UUID
 
-from sqlalchemy import exists, select, tuple_
+from sqlalchemy import select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.image_map_publications import ImageMapPublication, SidecarFiles
@@ -30,11 +30,11 @@ async def list_current(
     return list(result)
 
 
-async def has_pending(db: AsyncSession, user_id: int) -> bool:
-    return bool(await db.scalar(select(exists().where(
+async def pending_image_ids(db: AsyncSession, user_id: int) -> list[int]:
+    return list(await db.scalars(select(ImageMapPublication.image_id).where(
         ImageMapPublication.user_id == user_id,
         ImageMapPublication.status.in_(("pending", "publishing")),
-    ))))
+    ).order_by(ImageMapPublication.image_id)))
 
 
 async def sources_in_use(db: AsyncSession, paths: set[str]) -> set[str]:
