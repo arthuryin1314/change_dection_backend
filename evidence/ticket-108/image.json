@@ -1,0 +1,151 @@
+{
+  "frontend": "66659d22",
+  "backend": "15f5eaa7",
+  "transfer": {
+    "upload_id": "65ebc49f87c34476b7a13b8bd0268853",
+    "status": "cancelled",
+    "result": null,
+    "inbox": {
+      "before": 0,
+      "after": 0
+    }
+  },
+  "operation_type": "image_map_publication",
+  "publications": [
+    {
+      "scenario": "重试恢复",
+      "operation_id": "a81c3dfa-2cd1-4164-b78e-0165f51ab32a",
+      "image_id": 5,
+      "initiator": 1,
+      "recipient": 1,
+      "before_each_publish": [
+        0,
+        0
+      ],
+      "status": "ready",
+      "notification_id": 1,
+      "outcome": "success",
+      "title": "影像地图预览已就绪",
+      "reason": null,
+      "read_at_on_receipt": null
+    },
+    {
+      "scenario": "连续失败",
+      "operation_id": "c2a6d0b9-e57e-4df3-a9b2-ded8f8486b6f",
+      "image_id": 6,
+      "initiator": 1,
+      "recipient": 1,
+      "before_each_publish": [
+        0,
+        0
+      ],
+      "status": "failed",
+      "notification_id": 2,
+      "outcome": "failed",
+      "title": "原图已保存，地图预览失败",
+      "reason": "地图服务暂时无法生成预览。",
+      "read_at_on_receipt": null,
+      "open": {
+        "status": "available",
+        "image_id": 6,
+        "content_version": "80f7b51ecfd04c27a1f9d689d9d0284a"
+      },
+      "navigation": "reminder → detail → matching failed preview"
+    },
+    {
+      "scenario": "即将替换",
+      "operation_id": "5188e82f-a47a-44d2-836b-d2e8059d15a6",
+      "image_id": 7,
+      "initiator": 1,
+      "recipient": 1,
+      "before_each_publish": [
+        0
+      ],
+      "status": "cancelled",
+      "notification_id": 3,
+      "outcome": "cancelled",
+      "title": "影像地图预览已取消",
+      "reason": "原图已替换或删除。",
+      "read_at_on_receipt": null,
+      "current": {
+        "status": "available",
+        "image_id": 7,
+        "content_version": "809b4ac7c04044caab7ec9b3d2f0728e"
+      }
+    },
+    {
+      "scenario": "最新版本",
+      "operation_id": "6c1268dd-859c-4f53-9b35-3141cbb92a5b",
+      "image_id": 7,
+      "initiator": 1,
+      "recipient": 1,
+      "before_each_publish": [
+        0
+      ],
+      "status": "ready",
+      "notification_id": 4,
+      "outcome": "success",
+      "title": "影像地图预览已就绪",
+      "reason": null,
+      "read_at_on_receipt": null
+    },
+    {
+      "scenario": "删除",
+      "operation_id": "ae2d7814-988e-465e-81f7-3a2c2c193f49",
+      "image_id": 8,
+      "initiator": 1,
+      "recipient": 1,
+      "before_each_publish": [
+        0
+      ],
+      "status": "cancelled",
+      "notification_id": 5,
+      "outcome": "cancelled",
+      "title": "影像地图预览已取消",
+      "reason": "原图已替换或删除。",
+      "read_at_on_receipt": null,
+      "target": {
+        "status": "deleted",
+        "model_id": null,
+        "version_id": null
+      }
+    },
+    {
+      "scenario": "后续正常",
+      "operation_id": "17ac73a5-807d-4fb2-9905-71deba05c8fb",
+      "image_id": 9,
+      "initiator": 1,
+      "recipient": 1,
+      "before_each_publish": [
+        0
+      ],
+      "status": "ready",
+      "notification_id": 6,
+      "outcome": "success",
+      "title": "影像地图预览已就绪",
+      "reason": null,
+      "read_at_on_receipt": null
+    }
+  ],
+  "cleanup": [
+    {
+      "databaseAssetsCredentialsRemoved": true,
+      "geoDataRemoved": true,
+      "samplesRemoved": true,
+      "portsFree": true
+    },
+    {
+      "databaseAssetsCredentialsRemoved": true,
+      "geoDataRemoved": true,
+      "samplesRemoved": true,
+      "portsFree": true
+    }
+  ],
+  "resources": {
+    "connections": 0,
+    "requests": 0,
+    "stagingFiles": 0,
+    "waitingLocks": 0,
+    "resources": []
+  }
+}
