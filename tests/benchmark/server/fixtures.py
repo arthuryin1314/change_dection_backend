@@ -1,6 +1,7 @@
 """Disposable accounts, synthetic imagery and a controlled container boundary."""
 
 import asyncio
+from contextlib import suppress
 from datetime import date
 from io import BytesIO
 from pathlib import Path
@@ -156,3 +157,33 @@ async def prepare_history(sessions, account):
                 raise RuntimeError(f'A1 已有成果准备失败：{row.error_code}')
         await asyncio.sleep(0.05)
     raise RuntimeError('A1 已有成果准备超时')
+
+
+async def prepare_mapped_history(sessions, store, scratch, account):
+    """Prepare the saved comparison and mapping files with a temporary synthetic inference worker."""
+    from inference_worker.worker import InferenceWorker
+    from models.change_results import ChangeResult
+
+    worker = InferenceWorker(sessions, store, SyntheticContainer(), scratch / "jobs",
+                             scratch / "classifications")
+
+    async def run_classifications():
+        while True:
+            if not await worker.run_once():
+                await asyncio.sleep(0.05)
+
+    classification_worker = asyncio.create_task(run_classifications())
+    try:
+        await prepare_history(sessions, account)
+        async with asyncio.timeout(30):
+            while True:
+                async with sessions() as db:
+                    result = await db.get(ChangeResult, account["historyResultId"])
+                    if result.mapping_status == "SUCCEEDED":
+                        break
+                    assert result.mapping_status != "FAILED", result.error_code
+                await asyncio.sleep(0.05)
+    finally:
+        classification_worker.cancel()
+        with suppress(asyncio.CancelledError):
+            await classification_worker

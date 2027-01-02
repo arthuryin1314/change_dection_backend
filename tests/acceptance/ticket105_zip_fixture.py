@@ -11,11 +11,13 @@ from pathlib import Path
 import rasterio
 from sqlalchemy import select
 
-from tests.acceptance.ticket99_pdf_fixture import seed_results, start_benchmark
 from tests.benchmark import seed as history
 from tests.benchmark.server import __main__ as benchmark
-from tests.benchmark.server.fixtures import SyntheticContainer
+from tests.benchmark.server.fixtures import SyntheticContainer, prepare_mapped_history, seed_accounts
 from tests.support.postgres import require_isolated_postgres
+
+
+start_benchmark = benchmark._serve
 
 
 async def serve(directory, scratch, listener, events, args):
@@ -37,7 +39,8 @@ async def serve(directory, scratch, listener, events, args):
     wrap = events.wrap
 
     async def seed(sessions, store, count, assets, images):
-        accounts = await seed_results(sessions, store, count, assets, images)
+        accounts = await seed_accounts(sessions, store, count, assets, images)
+        await prepare_mapped_history(sessions, store, assets, accounts[0])
         owner.update(accounts[0])
         async with sessions() as db:
             password = owner["password"]
@@ -149,11 +152,12 @@ async def serve(directory, scratch, listener, events, args):
                     count = len((await db.scalars(select(ChangeZipExport.id).where(
                         ChangeZipExport.result_id == row.result_id, ChangeZipExport.user_id == row.user_id,
                     ))).all())
-                    benchmark._write_json(directory / "response.json", {
+                    response = {
                         "count": count, "expires": row.expires_at.isoformat() if row.expires_at else None,
                         "updated": row.updated_at.isoformat(), "status": row.status,
                         "activeDownload": change_zip_requests.delivery.downloading(row.id),
-                    })
+                    }
+                benchmark._write_json(directory / "response.json", response)
             await asyncio.sleep(0.025)
 
     fixture = benchmark.ServerFixture(seed, SyntheticContainer, None, lambda *_: nullcontext(),
@@ -252,7 +256,7 @@ if __name__ == "__main__":
         check_downloads(Path(sys.argv[2]), performance_only=sys.argv[1] == "check-performance")
     else:
         async def run(directory, scratch, listener, events, args, fixture=None):
-            args.accounts, args.scenario = 2, "small"
+            args.accounts, args.scenario = 1, "small"
             await serve(directory, scratch, listener, events, args)
 
         benchmark._serve = run

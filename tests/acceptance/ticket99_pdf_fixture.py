@@ -27,7 +27,6 @@ from tests.support.worker_fixtures import GPU_IMAGE, zipped
 async def seed_results(sessions, store, count, scratch, images):
     from inference_worker.worker import InferenceWorker
     from models.binary_change_results import BinaryChangeResult
-    from models.change_results import ChangeResult
     from models.system_models import SystemModel, SystemModelVersion
     from schemas.binary_change.contracts import CreateBinaryChangeTask
     from services.binary_change.submissions import submit_binary_task
@@ -59,29 +58,7 @@ async def seed_results(sessions, store, count, scratch, images):
         model.production_version_id = version.id
         binary_model_id = model.id
 
-    worker = InferenceWorker(sessions, store, fixtures.SyntheticContainer(), scratch / "jobs",
-                             scratch / "classifications")
-
-    async def run_classifications():
-        while True:
-            if not await worker.run_once():
-                await asyncio.sleep(0.05)
-
-    classification_worker = asyncio.create_task(run_classifications())
-    try:
-        await fixtures.prepare_history(sessions, owner)
-        async with asyncio.timeout(30):
-            while True:
-                async with sessions() as db:
-                    result = await db.get(ChangeResult, owner["historyResultId"])
-                    if result.mapping_status == "SUCCEEDED":
-                        break
-                    assert result.mapping_status != "FAILED", result.error_code
-                await asyncio.sleep(0.05)
-    finally:
-        classification_worker.cancel()
-        with suppress(asyncio.CancelledError):
-            await classification_worker
+    await fixtures.prepare_mapped_history(sessions, store, scratch, owner)
 
     async with sessions() as db:
         row, _ = await submit_binary_task(db, owner["id"], CreateBinaryChangeTask(
@@ -174,7 +151,7 @@ async def command(scratch, owner, request):
         return True
 
 
-async def serve(directory, scratch, listener, events, args):
+async def serve(directory, scratch, listener, events, args, _fixture=None):
     require_isolated_postgres(os.environ)
     os.environ.update(PDF_EXPORT_DIR=str(scratch / "pdf"), VECTOR_EXPORT_DIR=str(scratch / "vector"),
                       NO_PROXY="localhost,127.0.0.1")
