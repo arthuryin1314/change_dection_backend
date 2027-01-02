@@ -31,12 +31,22 @@ async def unread_count(db: AsyncSession, user_id: int) -> int:
     return (await db.execute(_unread_count(user_id))).scalar_one()
 
 
-async def unread_summary(db: AsyncSession, user_id: int) -> tuple[int, int]:
+async def unread_summary(
+    db: AsyncSession, user_id: int, *, include_active_count: bool = False,
+) -> tuple[int, int, int | None]:
+    if include_active_count:
+        # A visible list needs to detect removal of older read rows even when the badge and newest row stay the same.
+        result = (await db.execute(select(
+            func.count().filter(OperationNotification.read_at.is_(None)),
+            func.coalesce(func.max(OperationNotification.id), 0),
+            func.count(),
+        ).where(*_active(user_id)))).one()
+        return result[0], result[1], result[2]
     latest = select(OperationNotification.id).where(*_active(user_id)).order_by(
         OperationNotification.id.desc(),
     ).limit(1).scalar_subquery()
     result = (await db.execute(select(_unread_count(user_id).scalar_subquery(), func.coalesce(latest, 0)))).one()
-    return result[0], result[1]
+    return result[0], result[1], None
 
 
 async def list_page(

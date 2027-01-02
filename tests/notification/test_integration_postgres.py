@@ -428,6 +428,35 @@ def test_read_retention_and_clear_confirmation_preserve_unread_messages(acceptan
     assert newest["unread_count"] == 1 and newest["latest_id"] > marked["read_through_id"]
 
 
+def test_visible_inbox_poll_detects_another_page_reading_and_removing_older_messages(acceptance):
+    client = acceptance.client
+    first, second, _ = map(authorization, acceptance.people)
+    asyncio.run(seed_results(acceptance, ["success"] * 3))
+    latest, middle, oldest = (item["id"] for item in messages(client, first)["items"])
+    summary_path = f"{NOTIFICATIONS}/unread"
+
+    def visible_summary(headers):
+        return data(client.get(summary_path, params={"include_active_count": True}, headers=headers))
+
+    original = visible_summary(first)
+    assert original["active_count"] == 3
+    assert "active_count" not in unread(client, first)
+    assert visible_summary(second)["active_count"] == 0
+    data(client.post(f"{NOTIFICATIONS}/{oldest}/read", headers=first))
+    observed_read = visible_summary(first)
+    assert observed_read["active_count"] == 3
+    assert observed_read["unread_count"] == 2
+    assert observed_read["latest_id"] == latest
+    preview = data(client.get(f"{NOTIFICATIONS}/read", headers=first))
+    data(client.post(f"{NOTIFICATIONS}/{middle}/read", headers=first))
+    before_clear = visible_summary(first)
+    data(client.delete(f"{NOTIFICATIONS}/read", params={"before": preview["before"]}, headers=first))
+    after_clear = visible_summary(first)
+    assert after_clear["latest_id"] == before_clear["latest_id"] == latest
+    assert after_clear["unread_count"] == before_clear["unread_count"] == 1
+    assert before_clear["active_count"] == 3 and after_clear["active_count"] == 2
+
+
 def test_current_role_hides_restricted_result_and_expiry_disables_the_target(acceptance):
     client = acceptance.client
     first, _, observer = map(authorization, acceptance.people)

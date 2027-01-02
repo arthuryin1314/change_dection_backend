@@ -61,10 +61,15 @@ async def list_notifications(
 
 
 @router.get("/unread")
-async def unread_notifications(db: Database, user: CurrentUser):
-    unread_count, latest_id = await inbox_records.unread_summary(db, user.id)
+async def unread_notifications(db: Database, user: CurrentUser, include_active_count: bool = False):
+    unread_count, latest_id, active_count = await inbox_records.unread_summary(
+        db, user.id, include_active_count=include_active_count,
+    )
     allowed_types = sorted(inbox.visible_types(ACCESS_RULES, user.is_admin))
-    return success_response(data={"unread_count": unread_count, "latest_id": latest_id, "allowed_types": allowed_types})
+    return success_response(data={
+        "unread_count": unread_count, "latest_id": latest_id, "allowed_types": allowed_types,
+        **({"active_count": active_count} if active_count is not None else {}),
+    })
 
 
 @router.post("/reminders")

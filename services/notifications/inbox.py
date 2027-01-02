@@ -109,7 +109,7 @@ async def open_notification(
 async def mark_all_read(db: AsyncSession, user_id: int) -> tuple[int, int]:
     await _lock_current_account(db, user_id)
     await inbox.mark_all_read(db, user_id)
-    count, latest_id = await inbox.unread_summary(db, user_id)
+    count, latest_id, _ = await inbox.unread_summary(db, user_id)
     await db.commit()
     return count, latest_id
 
