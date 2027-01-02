@@ -1,0 +1,133 @@
+{
+  "runId": "391229e0ac6e47e99acf2789ba8362c3",
+  "inferenceBoundary": "synthetic-containers-with-real-web-and-database",
+  "browser": "159.0.8154.113",
+  "steps": [
+    {
+      "step": "隔离登录与初始操作消息",
+      "owner": 1,
+      "other": 2,
+      "initial": [
+        {
+          "id": 1,
+          "operation": "52034b84-472c-4eb4-bf6f-27230ff28c80",
+          "type": "classification_change",
+          "recipient": 1,
+          "outcome": "success",
+          "title": "地物分类对比任务 #1 已完成",
+          "target": 1,
+          "reason": null,
+          "unread": true
+        },
+        {
+          "id": 2,
+          "operation": "b37e6bc4-f4d9-4e03-b276-1ea8378695fa",
+          "type": "binary_change",
+          "recipient": 1,
+          "outcome": "success",
+          "title": "二值变化检测任务 #2 已完成",
+          "target": 2,
+          "reason": null,
+          "unread": true
+        }
+      ]
+    },
+    {
+      "step": "二值旧消息的已保存结果可直接查看",
+      "notice": {
+        "id": 2,
+        "operation": "b37e6bc4-f4d9-4e03-b276-1ea8378695fa",
+        "type": "binary_change",
+        "recipient": 1,
+        "outcome": "success",
+        "title": "二值变化检测任务 #2 已完成",
+        "target": 2,
+        "reason": null,
+        "unread": true
+      },
+      "route": "/changeDetection/change-history?mode=binary&resultId=binary:918cb29bea9c4f1eaac12a4d2e540f56",
+      "overlay": false
+    },
+    {
+      "step": "Web 重启和重登后五类离线汇总",
+      "route": "/database",
+      "text": "成功 5 条、失败 5 条、部分完成 5 条、已取消 4 条、已停止 4 条",
+      "unread": 24,
+      "restart": {
+        "round": 2
+      },
+      "source": "isolated samples"
+    },
+    {
+      "step": "另一页标读旧页行",
+      "expectedUnread": 23,
+      "rows": 25,
+      "target": "F4 分页样例 00",
+      "unreadMarker": false
+    },
+    {
+      "step": "另一页全部标读",
+      "unread": 0,
+      "rows": 25,
+      "unreadMarkers": 0
+    },
+    {
+      "step": "另一页清空已读只保留未读行",
+      "unread": 1,
+      "remaining": [
+        "F4 清空时保持未读2027/1/2 19:53成功 标为已读 "
+      ]
+    },
+    {
+      "step": "清空已读保留业务成果",
+      "status": 200,
+      "result": 1,
+      "remaining": [
+        {
+          "id": 26,
+          "operation": "db588359-b507-4d3c-9100-4480fb384a2a",
+          "type": "classification_change",
+          "recipient": 1,
+          "outcome": "success",
+          "title": "F4 清空时保持未读",
+          "target": null,
+          "reason": null,
+          "unread": true
+        }
+      ]
+    },
+    {
+      "step": "另一页标读后撤下原提醒卡",
+      "title": "F4 另一页标读的提醒",
+      "unread": 1,
+      "card": "失败\n\nF4 另一页标读的提醒\n查看原因",
+      "failed": true
+    },
+    {
+      "step": "矢量取消的跨页提醒",
+      "text": "F4 矢量导出已取消\n\n已取消\n原历史已删除。\n查看任务",
+      "route": "/database",
+      "source": "isolated cancellation terminal",
+      "expected": "已取消，不显示失败"
+    },
+    {
+      "step": "点击取消消息后只显示已删除",
+      "target": {
+        "status": "deleted",
+        "model_id": null,
+        "version_id": null
+      },
+      "message": {
+        "id": 28,
+        "operation_type": "vector_export",
+        "outcome": "cancelled",
+        "title": "F4 矢量导出已取消",
+        "reason": "原历史已删除。",
+        "created_at": "2027-01-02T11:53:33.071244Z",
+        "read_at": "2027-01-02T11:53:38.588971Z"
+      },
+      "route": "/database"
+    }
+  ],
+  "errors": []
+}

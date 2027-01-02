@@ -1,0 +1,77 @@
+{
+  "runId": "1297ecdb9d3e47b5bbe760a1b0493f25",
+  "inferenceBoundary": "synthetic-containers-with-real-web-and-database",
+  "browser": "159.0.8154.113",
+  "steps": [
+    {
+      "step": "隔离登录与初始操作消息",
+      "owner": 1,
+      "other": 2,
+      "initial": [
+        {
+          "id": 1,
+          "operation": "f7fd2d6f-c4c8-4ca6-b02c-b95e39626ed5",
+          "type": "classification_change",
+          "recipient": 1,
+          "outcome": "success",
+          "title": "地物分类对比任务 #1 已完成",
+          "target": 1,
+          "reason": null,
+          "unread": true
+        },
+        {
+          "id": 2,
+          "operation": "ed701d30-bc5a-4803-82a6-5e4cc298bb79",
+          "type": "binary_change",
+          "recipient": 1,
+          "outcome": "success",
+          "title": "二值变化检测任务 #2 已完成",
+          "target": 2,
+          "reason": null,
+          "unread": true
+        }
+      ]
+    },
+    {
+      "step": "二值旧消息的已保存结果仍被任务弹窗覆盖",
+      "notice": {
+        "id": 2,
+        "operation": "ed701d30-bc5a-4803-82a6-5e4cc298bb79",
+        "type": "binary_change",
+        "recipient": 1,
+        "outcome": "success",
+        "title": "二值变化检测任务 #2 已完成",
+        "target": 2,
+        "reason": null,
+        "unread": true
+      },
+      "route": "/changeDetection/change-history?mode=binary&resultId=binary:174f483dd5fd4624a805f01d0c1bf9b0",
+      "overlay": true,
+      "failed": true
+    },
+    {
+      "step": "Web 重启和重登后五类离线汇总",
+      "route": "/database",
+      "text": "成功 5 条、失败 5 条、部分完成 5 条、已取消 4 条、已停止 4 条",
+      "unread": 24,
+      "restart": {
+        "round": 2
+      },
+      "source": "isolated samples"
+    },
+    {
+      "step": "另一页标读旧页行",
+      "expectedUnread": 23,
+      "rows": 25,
+      "target": "F4 分页样例 00",
+      "unreadMarker": false
+    },
+    {
+      "step": "另一页全部标读",
+      "unread": 0,
+      "rows": 25,
+      "unreadMarkers": 0
+    }
+  ],
+  "errors": []
+}

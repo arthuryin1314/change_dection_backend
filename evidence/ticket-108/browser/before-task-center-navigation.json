@@ -1,0 +1,14 @@
+{
+  "runId": "0270e24af15145f8835e810b499f4cd6",
+  "inferenceBoundary": "synthetic-containers-with-real-web-and-database",
+  "browser": "159.0.8154.113",
+  "steps": [
+    {
+      "step": "完整任务中心打开二值保存结果",
+      "route": "/tasks",
+      "task": 2,
+      "failed": true
+    }
+  ],
+  "errors": []
+}
