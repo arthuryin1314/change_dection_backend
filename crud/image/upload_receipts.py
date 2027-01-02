@@ -16,16 +16,9 @@ async def get_receipt_for_storage(db: AsyncSession, storage_id: UploadId) -> Ima
     return await db.scalar(select(ImageUploadReceipt).where(ImageUploadReceipt.storage_id == storage_id))
 
 
-async def open_for_owner(db: AsyncSession, user_id: int) -> list[ImageUploadReceipt]:
-    rows = await db.scalars(select(ImageUploadReceipt).where(
-        ImageUploadReceipt.user_id == user_id, ImageUploadReceipt.status == "open",
-    ))
+async def list_for_owner(db: AsyncSession, user_id: int) -> list[ImageUploadReceipt]:
+    rows = await db.scalars(select(ImageUploadReceipt).where(ImageUploadReceipt.user_id == user_id))
     return list(rows)
-
-
-async def storage_ids_for_owner(db: AsyncSession, user_id: int) -> list[UploadId]:
-    rows = await db.scalars(select(ImageUploadReceipt.storage_id).where(ImageUploadReceipt.user_id == user_id))
-    return [UploadId(storage_id) for storage_id in rows]
 
 
 async def insert_receipt(

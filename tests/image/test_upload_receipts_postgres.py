@@ -12,6 +12,7 @@ import pytest
 from sqlalchemy import text
 
 from config.db_config import get_db
+from schemas.image.upload_id import parse_upload_id
 from services.image import lifecycle, map_publications, storage, upload_receipts, upload_sessions
 from services.resource import cleanup, recovery
 from tests.support.accounts import LEGACY_PASSWORD, VERIFIED_PHONE, authorization, confirm_account_closure, login
@@ -720,6 +721,32 @@ def test_account_closure_removes_expired_upload_storage_without_touching_other_s
     assert not owner_journal.parent.exists()
     other_endpoint = f"{UPLOADS}/{other_upload['uploadId']}"
     assert client.get(other_endpoint, headers=other).json()["data"]["uploadedChunks"] == [0]
+
+
+def test_account_closure_counts_an_unconfirmed_upload_only_as_cleanup(uploads, raster):
+    client, owner, _ = uploads
+    paused_payload = _payload(b"12345678")
+    assert client.post(UPLOADS, json=paused_payload, headers=owner).status_code == 200
+    paused = client.post(f"{UPLOADS}/{paused_payload['uploadId']}/pause", headers=owner)
+    assert paused.json()["data"]["status"] == "paused"
+
+    legacy_payload = _payload(b"abcdefgh")
+    for key in ("uploadId", "hashAlgorithm", "purpose"):
+        del legacy_payload[key]
+    started = client.post(UPLOADS, json=legacy_payload, headers=owner)
+    assert started.status_code == 200, started.text
+    storage_id = parse_upload_id(started.json()["data"]["uploadId"])
+    metadata = upload_sessions.load_session(storage_id)
+    upload_sessions.save_session(storage_id, {**metadata, "status": "completing"})
+
+    preview = client.get("/api/users/deleteUser", headers=owner)
+    assert preview.status_code == 200, preview.text
+    assert {item["kind"]: item for item in preview.json()["data"]["blockers"]} == {
+        "image_upload": {"kind": "image_upload", "count": 1,
+                         "targets": [{"type": "upload", "id": paused_payload["uploadId"]}]},
+        "cleanup": {"kind": "cleanup", "count": 1, "targets": []},
+    }
+    assert storage_id not in preview.text
 
 
 def test_account_closure_waits_for_its_map_and_preserves_replaced_sidecar(uploads, raster, monkeypatch):

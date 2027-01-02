@@ -14,7 +14,7 @@ from uuid import uuid4
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from crud.image import records as crud_images
-from crud.image.upload_receipts import get_receipt_for_storage, storage_ids_for_owner
+from crud.image.upload_receipts import get_receipt_for_storage
 from crud.resource.cleanup import try_asset_record_lock
 from models.images import Image
 from schemas.image.upload_id import UploadId, disk_upload_id
@@ -131,6 +131,29 @@ def discard_uploaded_chunks(upload_id: UploadId) -> None:
 
 def discard_session(upload_id: UploadId) -> None:
     shutil.rmtree(session_dir(upload_id), ignore_errors=True)
+
+
+def cancel_legacy_session(upload_id: UploadId) -> None:
+    directory = session_dir(upload_id)
+    journal = directory / SESSION_META_FILE
+    try:
+        for path in directory.iterdir():
+            if path == journal:
+                continue
+            if path.is_dir() and not path.is_symlink():
+                shutil.rmtree(path)
+            else:
+                path.unlink(missing_ok=True)
+        journal.unlink(missing_ok=True)
+    except OSError as exc:
+        raise WorkflowConflictError(
+            "暂时无法清理这次上传的文件，请稍后再取消。",
+            error_code="UPLOAD_CLEANUP_PENDING", upload_id=upload_id, retryable=True,
+        ) from exc
+    try:
+        directory.rmdir()
+    except OSError:
+        logger.warning("旧上传已取消，空目录待定期清理 upload_id=%s", upload_id, exc_info=True)
 
 
 def require_uploaded_chunks(
@@ -290,15 +313,12 @@ def account_sessions(user_id: int) -> Iterator[tuple[UploadId, dict]]:
             yield upload_id, meta
 
 
-def has_unresolved_account_uploads(user_id: int) -> bool:
-    return any(meta.get("status") in _UNRESOLVED_COMMIT_STATUSES and meta.get("ownership_verified") is not True
-               for _, meta in account_sessions(user_id))
+def ownership_unresolved(meta: dict) -> bool:
+    return meta.get("status") in _UNRESOLVED_COMMIT_STATUSES and meta.get("ownership_verified") is not True
 
 
-async def account_storage_ids(db: AsyncSession, user_id: int) -> list[UploadId]:
-    stored_ids = await storage_ids_for_owner(db, user_id)
-    journal_ids = await asyncio.to_thread(lambda: [upload_id for upload_id, _ in account_sessions(user_id)])
-    return sorted(set(stored_ids).union(journal_ids))
+def unresolved_account_upload_ids(user_id: int) -> list[UploadId]:
+    return [upload_id for upload_id, meta in account_sessions(user_id) if ownership_unresolved(meta)]
 
 
 def remove_account_session(upload_id: UploadId, user_id: int) -> bool:

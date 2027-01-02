@@ -100,31 +100,39 @@ def _legacy_session(user_id: int, upload_id: UploadId) -> bool:
     return meta is not None and not meta.get("has_receipt") and meta.get("user_id") == user_id
 
 
-async def account_closure_blockers(db: AsyncSession, user_id: int) -> dict[str, list[str | int]]:
-    receipts_for_owner = await receipts.open_for_owner(db, user_id)
-
-    def active_ids() -> list[str | int]:
-        active: set[str] = set()
-        for receipt in receipts_for_owner:
-            storage_id = UploadId(receipt.storage_id)
-            if not _unbound_replacement(receipt) and _blocks_account(storage_id, upload_sessions.find_session(storage_id)):
-                active.add(receipt.upload_id)
-        for upload_id, meta in upload_sessions.account_sessions(user_id):
-            if not meta.get("has_receipt") and _blocks_account(upload_id, meta):
-                active.add(upload_id)
-        return sorted(active)
-
-    active = await asyncio.to_thread(active_ids)
-    return {"image_upload": active} if active else {}
+@dataclass(frozen=True)
+class AccountClosureUploads:
+    blocked_upload_ids: list[str]
+    unresolved_ids: list[UploadId]
+    storage_ids: list[UploadId]
 
 
-def _blocks_account(storage_id: UploadId, meta: dict | None) -> bool:
-    if meta is None:
-        return upload_sessions.has_completion_lock(storage_id)
-    if meta.get("ownership_verified") is True:
+async def inspect_account_closure(db: AsyncSession, user_id: int) -> AccountClosureUploads:
+    owned_receipts = await receipts.list_for_owner(db, user_id)
+    return await asyncio.to_thread(_inspect_account_closure, user_id, owned_receipts)
+
+
+def _inspect_account_closure(user_id: int, owned_receipts: list[ImageUploadReceipt]) -> AccountClosureUploads:
+    journals = dict(upload_sessions.account_sessions(user_id))
+    unresolved = {upload_id for upload_id, meta in journals.items() if upload_sessions.ownership_unresolved(meta)}
+    active = {upload_id for upload_id, meta in journals.items()
+              if not meta.get("has_receipt") and _active_session(upload_id, meta)}
+    storage_ids = set(journals)
+    for receipt in owned_receipts:
+        storage_id = UploadId(receipt.storage_id)
+        if upload_sessions.session_dir(storage_id).exists():
+            storage_ids.add(storage_id)
+        meta = journals.get(storage_id)
+        if receipt.status == "open" and not _unbound_replacement(receipt, journals) and _active_session(storage_id, meta):
+            active.add(UploadId(receipt.upload_id))
+    return AccountClosureUploads(sorted(active), sorted(unresolved), sorted(storage_ids))
+
+
+def _active_session(storage_id: UploadId, meta: dict | None) -> bool:
+    if meta is not None and meta.get("status") != "uploading":
         return False
-    return (upload_sessions.session_has_pending_assets(meta) or upload_sessions.has_completion_lock(storage_id)
-            or (meta.get("status") == "uploading" and not upload_sessions.session_expired(storage_id)))
+    return (upload_sessions.has_completion_lock(storage_id)
+            or (meta is not None and not upload_sessions.session_expired(storage_id)))
 
 
 async def resolve_receipt(db: AsyncSession, user_id: int, upload_id: UploadId) -> ImageUploadReceipt | None:
@@ -294,7 +302,7 @@ async def control(
         snapshot = await _legacy_snapshot(db, user_id, upload_id)
         status = snapshot["status"]
         if action == "cancel" and status in ("uploading", "awaiting_confirmation", "paused", "expired"):
-            await HeavyTaskSlot.complete(asyncio.to_thread(upload_sessions.discard_session, upload_id))
+            await HeavyTaskSlot.complete(asyncio.to_thread(upload_sessions.cancel_legacy_session, upload_id))
             snapshot.update(uploaded_chunks=[], status="expired" if status == "expired" else "cancelled")
         elif action != "cancel" and status in ("uploading", "awaiting_confirmation", "paused"):
             upload_sessions.set_session_paused(upload_id, action == "pause")
@@ -391,10 +399,11 @@ async def ensure_open(db: AsyncSession, receipt: ImageUploadReceipt) -> None:
     )
 
 
-def _unbound_replacement(receipt: ImageUploadReceipt) -> bool:
+def _unbound_replacement(receipt: ImageUploadReceipt, journals: dict[UploadId, dict] | None = None) -> bool:
     if receipt.purpose != "replace":
         return False
-    meta = upload_sessions.find_session(UploadId(receipt.storage_id))
+    storage_id = UploadId(receipt.storage_id)
+    meta = journals.get(storage_id) if journals is not None else upload_sessions.find_session(storage_id)
     return meta is None or not meta.get("target_image_version")
 
 

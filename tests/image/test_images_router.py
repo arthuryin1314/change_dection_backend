@@ -639,6 +639,40 @@ def test_legacy_upload_can_be_checked_and_cancelled_by_its_owner(monkeypatch, tm
     assert not (tmp_path / upload_id).exists()
 
 
+def test_legacy_upload_cancel_keeps_ownership_when_chunk_cleanup_fails(monkeypatch, tmp_path):
+    monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", tmp_path)
+    client = _make_client()
+    started = client.post("/api/images/uploads", json={
+        "fileName": "river.tif", "fileSize": 8, "chunkSize": 4, "totalChunks": 2, "fileHash": "b" * 32,
+    })
+    upload_id = started.json()["data"]["uploadId"]
+    endpoint = f"/api/images/uploads/{upload_id}"
+    assert client.put(f"{endpoint}/chunks/0", files={"chunk": ("part", b"abcd")}).status_code == 200
+    directory = tmp_path / upload_id
+    chunks = directory / upload_sessions.CHUNKS_DIR_NAME
+    journal = directory / upload_sessions.SESSION_META_FILE
+    original = upload_sessions.shutil.rmtree
+
+    def file_access_denied(path, *args, **kwargs):
+        if Path(path) in (directory, chunks):
+            if kwargs.get("ignore_errors"):
+                return
+            raise PermissionError("测试阻止分片删除")
+        return original(path, *args, **kwargs)
+
+    with monkeypatch.context() as blocked:
+        blocked.setattr(upload_sessions.shutil, "rmtree", file_access_denied)
+        refused = client.delete(endpoint)
+        assert refused.status_code == 409, refused.text
+        assert refused.json()["data"]["retryable"] is True
+        assert journal.exists() and (chunks / "0.part").exists()
+        assert client.get(endpoint).status_code == 200
+
+    cancelled = client.delete(endpoint)
+    assert cancelled.json()["data"]["status"] == "cancelled"
+    assert not directory.exists()
+
+
 def test_begin_upload_returns_the_resumable_session_contract():
     client = _make_client()
     session = {
