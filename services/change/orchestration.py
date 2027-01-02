@@ -21,7 +21,7 @@ from services.change.recovery import (
     PERIODS, IdentificationExecutionError, InputVersionError, RecoveryPending,
     set_checking, track_verification, verify_classification_periods,
 )
-from services.change.results import snapshot_failure_periods
+from services.change.results import snapshot_failure_periods, with_period_failure_reasons
 from services.change.reuse import prepare_saved_reuse
 from services.identification.artifacts import check_artifacts
 from services.personal_tasks.attempts import discard_merged_comparison, record_comparison_outcome
@@ -142,8 +142,11 @@ async def _mark_failure(
             return
         period_failures = {period: progress["failure"] for period, progress in error_data["period_progress"].items()
                            if "failure" in progress}
+        reason = message
+        if error_code == IDENTIFICATION_EXECUTION_FAILED and period_failures:
+            reason = with_period_failure_reasons("地物识别失败，无法继续对比", period_failures)
         await record_comparison_outcome(
-            db, result_id, now, failure={"code": error_code, "message": message, "periods": period_failures},
+            db, result_id, now, failure={"code": error_code, "message": reason, "periods": period_failures},
             partial=partial,
         )
         await db.commit()

@@ -243,6 +243,12 @@ def public_period_failure(code: str) -> dict:
     return {"code": code, "message": inference_failure_message(code, binary=False)}
 
 
+def with_period_failure_reasons(summary: str, periods: dict) -> str:
+    details = [f"{label}：{inference_failure_message(periods[period]['code'], binary=False)}"
+               for period, label in (("before", "前期"), ("after", "后期")) if period in periods]
+    return "。".join((summary, *details))
+
+
 def live_period_status(
     row: ChangeResult, period: str, live: ClassificationProgress | None, *, show_failures: bool = True,
 ) -> dict:

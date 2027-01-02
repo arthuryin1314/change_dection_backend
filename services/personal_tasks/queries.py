@@ -31,7 +31,9 @@ from services.change.inputs import comparison_input_unavailable
 from services.change.mapping import mapping_actions, mapping_details
 from services.change.recovery import is_checking
 from services.identification.retry_options import CLEANUP_PENDING, failed_identification_options
-from services.change.results import apply_period_source, live_period_status, public_period_failure, retry_unavailable_reason
+from services.change.results import (
+    apply_period_source, live_period_status, public_period_failure, retry_unavailable_reason, with_period_failure_reasons,
+)
 from services.exports import change_zip_requests
 from services.exports.presentation import to_item as export_item
 from services.exports.requests import detail_from_record as export_detail
@@ -177,9 +179,7 @@ def _failure_reason(kind: TaskKind, failure: dict | None, status: str) -> str | 
     if kind == "classification_change":
         summary = _CHANGE_FAILURES.get(code or "", "分类对比失败，暂时无法确认具体原因")
         periods = failure.get("periods", {}) if failure is not None else {}
-        details = [f"{label}：{inference_failure_message(periods[period]['code'], binary=False)}"
-                   for period, label in (("before", "前期"), ("after", "后期")) if period in periods]
-        return "。".join((summary, *details))
+        return with_period_failure_reasons(summary, periods)
     if code is not None:
         return identification_failure_detail(code) if kind == "identification" else inference_failure_message(code, binary=True)
     return "任务失败，暂时无法确认具体原因"
