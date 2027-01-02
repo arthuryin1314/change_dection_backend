@@ -10,7 +10,7 @@ from utils.content_hash import FileIdentity
 
 @dataclass(frozen=True)
 class ResourceDownload:
-    path: Path
+    path: Path | None
     user_id: int
     target: tuple[str, str]
 
@@ -25,7 +25,7 @@ async def same_file(path: Path, expected: FileIdentity) -> bool:
         return False
 
 
-async def lease(db: AsyncSession, path: Path, user_id: int, target: tuple[str, str]) -> ResourceDownload:
+async def lease(db: AsyncSession, path: Path | None, user_id: int, target: tuple[str, str]) -> ResourceDownload:
     # Account mutations can proceed once the stream is registered.
     download = ResourceDownload(path, user_id, target)
     _active_paths[download] += 1
@@ -48,4 +48,4 @@ def account_transfers(user_id: int) -> list[tuple[str, str]]:
 
 
 def downloading_from(directory: Path) -> bool:
-    return any(download.path.is_relative_to(directory) for download in _active_paths)
+    return any(download.path is not None and download.path.is_relative_to(directory) for download in _active_paths)

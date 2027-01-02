@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.db_config import get_db
 from models.users import User
-from router.exports.responses import LeasedDownload, export_http_error
+from router.exports.responses import LeasedDownload, LeasedLegacyPdf, export_http_error
 from router.resource.responses import ResultDownload
 from schemas.binary_change.contracts import (
     BinaryHistoryPage, BinaryHistoryPageSize, BinaryReportUnit, BinaryRequestId, BinaryTaskId,
@@ -19,6 +19,7 @@ from services.binary_change.errors import BinaryTaskError
 from services.binary_change.submissions import retry_binary_task, submit_binary_task
 from services.exports import downloads as export_downloads
 from services.exports.artifacts import ExportError
+from services.resource import downloads as result_downloads
 from utils.security.get_user_by_token import get_current_user
 from utils.web.disconnect import while_connected
 from utils.web.response import api_response
@@ -177,6 +178,7 @@ async def get_report(
     task_id: PdfBinaryResultId, request: Request, db: Database, current_user: CurrentUser,
     unit: BinaryReportUnit = "ha", heavy_task_id: HeavyTaskId = None,
 ) -> Response:
+    user_id = current_user.id
     try:
         saved = await export_downloads.existing_pdf_preview(
             db, current_user, PdfReportRequest(source="binary_change", result_id=task_id, unit=unit),
@@ -184,7 +186,7 @@ async def get_report(
         if saved is not None:
             return LeasedDownload(saved, export_downloads.pdf, disposition="inline")
         pdf = await while_connected(request, results.get_report(
-            db, current_user.id, task_id, unit, heavy_task_id=heavy_task_id,
+            db, user_id, task_id, unit, heavy_task_id=heavy_task_id,
         ))
     except BinaryTaskError as exc:
         if "missing_items" in exc.data:
@@ -192,4 +194,5 @@ async def get_report(
         raise _http_error(exc) from exc
     except ExportError as exc:
         raise export_http_error(exc) from exc
-    return Response(content=pdf, media_type="application/pdf", headers={"Cache-Control": "no-store"})
+    download = await result_downloads.lease(db, None, user_id, ("binary_change", task_id))
+    return LeasedLegacyPdf(pdf, download)

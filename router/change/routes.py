@@ -1,10 +1,10 @@
 from typing import cast
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.db_config import get_db
-from router.exports.responses import LeasedDownload, export_http_error
+from router.exports.responses import LeasedDownload, LeasedLegacyPdf, export_http_error
 from router.identification.errors import raise_http_error
 from router.resource.responses import ResultDownload
 from schemas.change.contracts import (
@@ -29,6 +29,7 @@ from services.exports import downloads as export_downloads
 from services.exports.artifacts import ExportError
 from services.identification.errors import IdentificationError
 from services.inference.queue import QueuedInferenceRuntime, get_inference_runtime
+from services.resource import downloads as result_downloads
 from utils.security.get_user_by_token import get_current_user
 from utils.web.disconnect import while_connected
 from utils.web.response import api_response
@@ -69,6 +70,7 @@ async def get_change_history_report(
     current_user=Depends(get_current_user),
     heavy_task_id: HeavyTaskId = None,
 ):
+    user_id = current_user.id
     try:
         if unit in REPORT_UNITS:
             saved = await export_downloads.existing_pdf_preview(
@@ -78,13 +80,14 @@ async def get_change_history_report(
             if saved is not None:
                 return LeasedDownload(saved, export_downloads.pdf, disposition="inline")
         content = await while_connected(request, report.build_change_report(
-            db, result_id, current_user.id, unit, task_id=heavy_task_id,
+            db, result_id, user_id, unit, task_id=heavy_task_id,
         ))
     except report.ReportError as exc:
         return api_response(exc.status, exc.message, exc.data)
     except ExportError as exc:
         raise export_http_error(exc) from exc
-    return Response(content=content, media_type="application/pdf", headers={"Cache-Control": "no-store"})
+    download = await result_downloads.lease(db, None, user_id, ("classification_change", str(result_id)))
+    return LeasedLegacyPdf(content, download)
 
 
 @router.get("/history/{result_id}")

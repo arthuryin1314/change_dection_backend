@@ -6,6 +6,7 @@ from services.resource import downloads
 
 class ResultDownload(FileResponse):
     def __init__(self, download: downloads.ResourceDownload, *, media_type: str, filename: str):
+        assert download.path is not None
         super().__init__(download.path, media_type=media_type, filename=filename, headers={"Cache-Control": "no-store"})
         self.download = download
 

@@ -169,7 +169,7 @@ def test_binary_repair_requires_a_valid_request_number(binary_result):
 def test_binary_report_waits_without_holding_database_connection(binary_result):
     async def exercise():
         client, _, _, _ = binary_result
-        db = SimpleNamespace(close=AsyncMock(), scalar=AsyncMock(return_value=None))
+        db = SimpleNamespace(close=AsyncMock(), rollback=AsyncMock(), scalar=AsyncMock(return_value=None))
         client.app.dependency_overrides[get_db] = lambda: db
         task_id = uuid4()
         async with AsyncClient(transport=ASGITransport(app=client.app), base_url="http://test") as http:

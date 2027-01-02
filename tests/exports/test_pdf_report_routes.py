@@ -140,6 +140,53 @@ def test_legacy_report_render_is_visible_and_cannot_deliver_after_history_deleti
 
 
 @pytest.mark.postgres
+@pytest.mark.parametrize("source", ["classification_change", "binary_change"])
+def test_legacy_pdf_response_blocks_closure_until_transfer_finishes(comparison_env, monkeypatch, source):
+    import asyncio
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    from starlette.responses import Response
+
+    env = comparison_env
+    client = env.client
+    if source == "classification_change":
+        _, result_id = _complete_comparison(env)
+        report_url = f"/api/change-results/history/{result_id}/report.pdf"
+    else:
+        result_id = _seed_binary_history(env)
+        report_url = f"/api/binary-change-tasks/{result_id}/result/report.pdf"
+    started, resume = Event(), Event()
+    send_response = Response.__call__
+
+    async def wait_in_transfer(self, scope, receive, send):
+        if scope["path"] != report_url or self.media_type != "application/pdf":
+            return await send_response(self, scope, receive, send)
+
+        async def observe(message):
+            if message["type"] == "http.response.body":
+                started.set()
+                assert await asyncio.to_thread(resume.wait, 10)
+            await send(message)
+
+        await send_response(self, scope, receive, observe)
+
+    monkeypatch.setattr(Response, "__call__", wait_in_transfer)
+    with ThreadPoolExecutor() as threads:
+        active = threads.submit(client.get, report_url)
+        try:
+            assert started.wait(10), active.result(timeout=1).text
+            preview = client.get("/api/users/deleteUser")
+            assert [(item["kind"], item["count"]) for item in preview.json()["data"]["blockers"]] == [
+                ("download_transfer", 1),
+            ]
+        finally:
+            resume.set()
+        assert active.result(timeout=10).content.startswith(b"%PDF-")
+    assert client.get("/api/users/deleteUser").json()["data"]["blockers"] == []
+
+
+@pytest.mark.postgres
 def test_confirmed_pdf_update_creates_a_second_version_and_preserves_the_original(inference_env):
     from concurrent.futures import ThreadPoolExecutor
 
