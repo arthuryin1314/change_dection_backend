@@ -20,6 +20,13 @@ from services.change import mapping_execution
 from services.change import orchestration as change_orchestration
 from tests.support.accounts import confirm_account_closure
 from tests.support.binary_change import BinaryContainers, TASKS, consumer, pair, register_binary, submit
+from tests.support.comparison_workflow import (
+    COMPARISON_RESULTS_URL as RESULTS,
+    ComparisonContainers,
+    comparison_env as comparison_fixture,
+    submit_and_complete_comparison as _complete_comparison,
+    wait_for_comparison_response as _result,
+)
 from tests.support.inference import Containers, pause_input_preparation, register, switch_owner, wait_for_blocked_request
 from tests.support.worker_fixtures import GPU_IMAGE, gpu_package
 from tests.support.postgres import POSTGRES_MARKS
@@ -27,33 +34,8 @@ from utils.gis.classification_result_lock import classification_result_lock
 
 
 pytestmark = POSTGRES_MARKS
-RESULTS = "/api/change-results"
 ZIP = "/api/exports/change-zip"
-
-
-class ComparisonContainers(Containers):
-    def validate(self, manifest, image_digest, workspace, name, *, source_path, cleanup_on_exit,
-                 on_inference_started=None):
-        report, message = super().validate(manifest, image_digest, workspace, name,
-                                           source_path=source_path, cleanup_on_exit=cleanup_on_exit,
-                                           on_inference_started=on_inference_started)
-        with rasterio.open(source_path) as source, rasterio.open(workspace / "output" / "mask.tif", "r+") as output:
-            pixels = output.read(1)
-            source_pixels = source.read(1)
-            pixels[0, :2] = (0, 1) if source_pixels[0, 0] == 5 else (1, 0)
-            output.write(pixels, 1)
-        return report, message
-
-
-def _result(env, request_id, *, status_code=200):
-    deadline = time.monotonic() + 8
-    while True:
-        response = env.client.get(f"{RESULTS}/{request_id}")
-        if response.status_code == status_code:
-            return response.json()["data"]
-        assert response.status_code == 202, response.text
-        assert time.monotonic() < deadline, response.text
-        time.sleep(0.05)
+comparison_env = comparison_fixture
 
 
 def _download_zip(env, result_id):
@@ -74,20 +56,6 @@ def _stored_weight(env, version_id):
         storage_key, assets = cursor.fetchone()
     weight = next(asset for asset in assets if asset["kind"] == "weight")
     return env.store.asset_path(storage_key, weight["sha256"])
-
-
-@pytest.fixture
-def comparison_env(inference_env, monkeypatch):
-    env = inference_env
-    monkeypatch.setattr(change_orchestration, "AsyncSessionLocal", env.sessions)
-    monkeypatch.setenv("CHANGE_INPUT_SNAPSHOT_DIR", str(env.root / "snapshots"))
-    with rasterio.open(env.source, "r+") as source:
-        source.crs = "EPSG:4326"
-        source.transform = from_origin(121, 32, 0.00001, 0.00001)
-    try:
-        yield env
-    finally:
-        env.client.portal.call(change_orchestration.stop_change_orchestration)
 
 
 def test_comparison_progress_reports_wait_reasons_per_period(comparison_env, monkeypatch):
@@ -1539,16 +1507,6 @@ def test_comparison_can_resubmit_original_inputs_after_the_in_flight_candidate_f
         with env.connection.cursor() as cursor:
             cursor.execute("SELECT (SELECT count(*) FROM change_results), (SELECT count(*) FROM inference_jobs)")
             assert cursor.fetchone() == (1, 2)
-
-
-def _complete_comparison(env):
-    payload = {"model_id": register(env)["model_id"], **pair(env), "request_id": str(uuid4())}
-    response = env.client.post(RESULTS, json=payload)
-    assert response.status_code == 202, response.text
-    runner = InferenceWorker(env.sessions, env.store, ComparisonContainers(), env.root / "jobs", env.root / "results")
-    assert asyncio.run(runner.run_once())
-    assert asyncio.run(runner.run_once())
-    return payload, _result(env, payload["request_id"])["result_id"]
 
 
 def test_comparison_pdf_reports_keep_the_saved_matrix_and_require_the_original_legend(comparison_env):

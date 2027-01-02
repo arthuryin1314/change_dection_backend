@@ -5,8 +5,12 @@ from uuid import uuid4
 
 from services.exports import pdf_artifacts
 from tests.acceptance.ticket108_business_evidence import INBOX, data, inbox, print_entry
-from tests.change.test_change_registry_workflow import _complete_comparison, _result, comparison_env as comparison_fixture
 from tests.support.binary_change import BinaryContainers, TASKS, consumer, pair, register_binary, submit
+from tests.support.comparison_workflow import (
+    comparison_env as comparison_fixture,
+    submit_and_complete_comparison,
+    wait_for_comparison_response,
+)
 from tests.support.postgres import POSTGRES_MARKS
 from tests.support.vector_exports import VECTOR_URL, vector_request
 
@@ -58,7 +62,7 @@ def run_export(env, scenario, kind, endpoint, payload, lifecycle, detail_endpoin
 def test_comparison_exports_each_generate_one_message_and_history_deletion_adds_none(comparison_env):
     env, client = comparison_env, comparison_env.client
     before_comparison = inbox(env)
-    comparison, result_id = _complete_comparison(env)
+    comparison, result_id = submit_and_complete_comparison(env)
     after_comparison = inbox(env)
     (success,), _ = after_comparison
     assert success["outcome"] == "success"
@@ -133,8 +137,8 @@ def test_failed_mapping_keeps_one_old_partial_message_after_a_successful_regener
     before = inbox(env)
     with monkeypatch.context() as fault:
         fault.setattr(mapping_execution, "_prepare", fail_mapping)
-        comparison, result_id = _complete_comparison(env)
-    original = _result(env, comparison["request_id"])
+        comparison, result_id = submit_and_complete_comparison(env)
+    original = wait_for_comparison_response(env, comparison["request_id"])
     assert original["matrix_status"] == "READY" and original["mapping_status"] == "FAILED"
     after_failure = inbox(env)
     (old,), _ = after_failure
@@ -143,7 +147,7 @@ def test_failed_mapping_keeps_one_old_partial_message_after_a_successful_regener
     path = f"/api/change-results/history/{result_id}/mapping/regenerate"
     accepted = data(client.post(path, json=regeneration), 200, 202)
     assert accepted["mapping_request_disposition"] == "ACCEPTED"
-    saved = _result(env, comparison["request_id"])
+    saved = wait_for_comparison_response(env, comparison["request_id"])
     assert saved["mapping_status"] == "SUCCEEDED" and saved["matrix_m2"] == original["matrix_m2"]
     final = inbox(env)
     (success, original_notice), _ = final

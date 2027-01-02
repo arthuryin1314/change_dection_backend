@@ -9,7 +9,10 @@ from zipfile import ZipFile
 from fastapi.testclient import TestClient
 import pytest
 
-from tests.change.test_change_registry_workflow import _complete_comparison, comparison_env as comparison_fixture
+from tests.support.comparison_workflow import (
+    comparison_env as comparison_fixture,
+    submit_and_complete_comparison as _complete_comparison,
+)
 
 
 URL = "/api/exports/change-zip"
