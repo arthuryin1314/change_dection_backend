@@ -70,13 +70,17 @@ def sample_zip_download(
             authorization = client.post(path)
             result["authorization_http_status"] = authorization.status_code
             result["authorization_ms"] = milliseconds(perf_counter() - started)
-            authorization.raise_for_status()
+            if authorization.status_code != 200:
+                result["failure"] = "authorization_http_status"
+                return {"response_ms": milliseconds(perf_counter() - started), **result}
             path = authorization.json()["data"]["url"]
 
         transfer_started = perf_counter()
         with client.stream("GET", path) as response:
             result["http_status"] = response.status_code
-            response.raise_for_status()
+            if response.status_code != 200:
+                result["failure"] = "http_status"
+                return {"response_ms": milliseconds(perf_counter() - started), **result}
             with destination.open("wb") if destination is not None else nullcontext() as output:
                 for chunk in response.iter_bytes():
                     if result["first_byte_ms"] is None:
@@ -89,8 +93,6 @@ def sample_zip_download(
                     or response.headers.get("content-length") != str(expected_size)
                     or result["bytes"] != expected_size or expected_size <= 0):
                 result["failure"] = "invalid_zip_response"
-    except httpx.HTTPStatusError:
-        result["failure"] = "authorization_http_status" if result["http_status"] is None else "http_status"
     except (httpx.RequestError, ValueError, KeyError) as error:
         result["failure"] = type(error).__name__
     return {"response_ms": milliseconds(perf_counter() - started), **result}

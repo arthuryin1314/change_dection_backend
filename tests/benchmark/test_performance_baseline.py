@@ -96,6 +96,46 @@ def test_zip_download_distinguishes_first_byte_transfer_and_short_body(tmp_path)
     assert short["failure"] == "invalid_zip_response" and short["bytes"] == 8
 
 
+def test_zip_download_rejects_created_status_for_download_authorization():
+    from tests.benchmark.measurements import sample_zip_download
+
+    requests = []
+
+    def handle(request):
+        requests.append(request.method)
+        if request.method == "POST":
+            return httpx.Response(201, json={"data": {"url": "/file"}})
+        return httpx.Response(
+            200, headers={"content-type": "application/zip", "content-length": "8"}, content=b"download",
+        )
+
+    with httpx.Client(base_url="http://localhost", transport=httpx.MockTransport(handle)) as client:
+        sample = sample_zip_download(client, "/api/exports/change-zip/12/download", 8)
+
+    assert sample["failure"] == "authorization_http_status"
+    assert sample["authorization_http_status"] == 201
+    assert sample["http_status"] is None and sample["bytes"] == 0
+    assert requests == ["POST"]
+
+
+def test_zip_download_rejects_partial_content_status_for_complete_archive(tmp_path):
+    from tests.benchmark.measurements import sample_zip_download
+
+    def handle(request):
+        assert request.method == "GET"
+        return httpx.Response(206, headers={
+            "content-type": "application/zip", "content-length": "8", "content-range": "bytes 0-7/8",
+        }, content=b"download")
+
+    destination = tmp_path / "sample.zip"
+    with httpx.Client(base_url="http://localhost", transport=httpx.MockTransport(handle)) as client:
+        sample = sample_zip_download(client, "/file", 8, direct=True, destination=destination)
+
+    assert sample["failure"] == "http_status" and sample["http_status"] == 206
+    assert sample["bytes"] == 0 and sample["first_byte_ms"] is None
+    assert not destination.exists()
+
+
 @pytest.mark.parametrize("active,expected_p95,expected_max,expected_delta,passed", [
     ([], None, None, None, False),
     ([30] * 29 + [1001], 30, 1001, 10, False),
