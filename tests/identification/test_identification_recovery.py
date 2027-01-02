@@ -7,6 +7,7 @@ from uuid import uuid4
 
 import pytest
 import rasterio
+from sqlalchemy import event
 
 from tests.support.binary_change import pair
 from tests.support.inference import Containers, GPU_IMAGE, gpu_package, register, switch_owner, worker
@@ -30,7 +31,17 @@ def test_lost_receipt_recovers_original_selection_and_rejects_reusing_its_number
     submitted = {"request_id": request_id, "image_id": env.image_id, "model_id": model["model_id"]}
     response = env.client.post(RESULTS, json=submitted)
     assert response.status_code == 202, response.text
-    recovered = env.client.get(status_url)
+    engine = env.sessions.kw["bind"].sync_engine
+    statements = []
+
+    def collect(_connection, _cursor, statement, *_):
+        statements.append(statement)
+
+    event.listen(engine, "before_cursor_execute", collect)
+    try:
+        recovered = env.client.get(status_url)
+    finally:
+        event.remove(engine, "before_cursor_execute", collect)
     assert recovered.status_code == 200, recovered.text
     assert recovered.headers["Cache-Control"] == "no-store"
     original = recovered.json()["data"]
@@ -39,6 +50,8 @@ def test_lost_receipt_recovers_original_selection_and_rejects_reusing_its_number
     assert original["source"]["model"]["version"] == "1.0.0"
     assert original["task_id"] > 0 and original["attempt_no"] == 1
     assert original["result_id"] == response.json()["data"]["result_id"]
+    assert original["task_status"] == "QUEUED" and original["queue_position"] == 1
+    assert len(statements) <= 6, "按号找回排队识别任务的数据库往返超出预算"
     assert env.client.post(RESULTS, json=submitted).json()["data"]["result_id"] == original["result_id"]
 
     conflicting = env.client.post(RESULTS, json={**submitted, "image_id": env.image_id + 1000})

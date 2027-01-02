@@ -55,8 +55,10 @@ async def _load_registry_source(
     if reference is None:
         return None, None
     model_id, version_id = reference
-    version = await crud_catalog.get_version(db, version_id)
-    model = await crud_catalog.get_system_model(db, model_id)
+    model, version = await crud_catalog.get_model_and_version(db, model_id, version_id=version_id)
+    if model is None:
+        # Keep version metadata available for old snapshots with a missing model.
+        version = await crud_catalog.get_version(db, version_id)
     return model, version
 
 
@@ -251,12 +253,16 @@ async def _add_attempt_state(
     return not task.legacy_unverified and is_current, latest_attempt if is_current else None
 
 
-async def get_result(
-    db: AsyncSession, result_id: str, user_id: int, is_admin: bool, *, receipt: IdentificationRequest | None = None,
-) -> dict:
+async def get_result(db: AsyncSession, result_id: str, user_id: int, is_admin: bool) -> dict:
     row = await crud_results.get_result_by_id(db, result_id, user_id)
     if row is None:
         raise IdentificationNotFoundError("未找到这条识别结果，请到“识别历史”核对")
+    return await _result_progress(db, row, user_id, is_admin)
+
+
+async def _result_progress(
+    db: AsyncSession, row: ClassificationResult, user_id: int, is_admin: bool, receipt: IdentificationRequest | None = None,
+) -> dict:
     model, version = await _load_registry_source(db, row)
     data = _serialize_result_for_user(row, is_admin, model, version)
     reference = (row.source_snapshot or {}).get("model", {})
@@ -275,7 +281,7 @@ async def get_result(
         artifacts = await asyncio.to_thread(check_artifacts, row)
         data["artifact_check"] = artifacts.to_dict()
         data["render_status"] = artifacts.status
-    job = await crud_jobs.get_classification_job(db, result_id)
+    job = await crud_jobs.get_classification_job(db, row.id)
     data.update(stop_progress(attempt, can_stop=(
         current_attempt and attempt is not None and attempt.status == "PROCESSING" and row.status == "PROCESSING"
         and job is not None and job.can_request_stop
@@ -304,20 +310,19 @@ async def get_result(
 
 
 async def get_request(db: AsyncSession, request_id: UUID, user_id: int, is_admin: bool) -> dict:
-    receipt = await requests.get_request(db, user_id, request_id)
-    if receipt is None:
+    match = await requests.get_request_with_result(db, user_id, request_id)
+    if match is None:
         raise IdentificationNotFoundError(
             "尚未查到这次提交，请继续核对", request_id=str(request_id), error_code="IDENTIFICATION_REQUEST_UNKNOWN",
         )
+    receipt, row = match
     if receipt.fingerprint is None:
         raise deleted_submission(request_id)
     if receipt.result_id is None:
         raise await rejection_error(db, receipt, verify_inputs=True)
-    try:
-        data = await get_result(db, receipt.result_id, user_id, is_admin, receipt=receipt)
-    except IdentificationNotFoundError as exc:
-        raise deleted_submission(request_id) from exc
-    return data
+    if row is None:
+        raise deleted_submission(request_id)
+    return await _result_progress(db, row, user_id, is_admin, receipt)
 
 
 async def submit_background(

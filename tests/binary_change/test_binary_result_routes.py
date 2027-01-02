@@ -69,7 +69,7 @@ def binary_result(tmp_path, monkeypatch):
     monkeypatch.setattr(task_crud, "get_for_owner", AsyncMock(
         side_effect=lambda db, user_id, task_id: (row, job) if (user_id, task_id) == (7, TASK_ID) else None,
     ))
-    monkeypatch.setattr(task_crud, "task_for_result", AsyncMock(return_value=None))
+    monkeypatch.setattr(task_crud, "task_progress", AsyncMock(return_value=None))
     monkeypatch.setattr(binary_report.image_crud, "get_image_by_id", AsyncMock(return_value=None))
     monkeypatch.setattr(repair_crud, "latest_repair", AsyncMock(return_value=None))
     monkeypatch.setattr(task_service, "get_model_and_version", AsyncMock(return_value=(None, None)))

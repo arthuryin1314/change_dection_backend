@@ -1,15 +1,29 @@
 from collections.abc import Collection
 from uuid import UUID
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import and_, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import ColumnElement
 
+from models.classification_results import ClassificationResult
 from models.identification_requests import IdentificationRequest
 
 
 async def get_request(db: AsyncSession, user_id: int, request_id: UUID) -> IdentificationRequest | None:
     return await db.get(IdentificationRequest, (user_id, request_id), populate_existing=True)
+
+
+async def get_request_with_result(
+    db: AsyncSession, user_id: int, request_id: UUID,
+) -> tuple[IdentificationRequest, ClassificationResult | None] | None:
+    receipt = IdentificationRequest
+    query = select(receipt, ClassificationResult).outerjoin(ClassificationResult, and_(
+        ClassificationResult.id == receipt.result_id, ClassificationResult.user_id == receipt.user_id,
+    )).where(
+        receipt.user_id == user_id, receipt.request_id == request_id,
+    ).execution_options(populate_existing=True)
+    row = (await db.execute(query)).one_or_none()
+    return (row[0], row[1]) if row is not None else None
 
 
 def add_request(db: AsyncSession, user_id: int, request_id: UUID, fingerprint: str) -> IdentificationRequest:

@@ -9,7 +9,6 @@ from starlette.concurrency import run_in_threadpool
 from crud.binary_change import requests, tasks as task_crud
 from crud.image.records import get_image_by_id
 from crud.model.catalog import get_model_and_version, get_version
-from crud.personal_tasks.attempts import get_current_attempt, list_owned_task_attempts
 from models.binary_change_results import BinaryChangeRequest, BinaryChangeResult
 from models.inference_jobs import InferenceJob
 from models.system_models import SystemModel, SystemModelVersion
@@ -44,22 +43,24 @@ async def serialize_task_progress(
 ) -> dict:
     if receipt is not None:
         personal_task_id = receipt.personal_task_id
-    personal = await task_crud.task_for_result(db, row.user_id, row.id, personal_task_id)
-    if personal_task_id is not None and personal is None:
+    progress = await task_crud.task_progress(db, row.user_id, row.id, personal_task_id)
+    if personal_task_id is not None and progress is None:
         raise BinaryTaskError(404, "未找到这项二值检测任务")
     attempts = []
+    personal = None
     current = None
     history_task_id = row.id if row.succeeded_at is not None else None
-    if personal is not None:
-        current = await get_current_attempt(db, personal)
+    if progress is not None:
+        personal, saved_attempts, history_task_id = progress
+        current = next((attempt for attempt in saved_attempts if attempt.attempt_no == personal.current_attempt_no), None)
+        assert current is not None
         if current.business_id != row.id:
             row, job = await get_task(db, row.user_id, current.business_id)
         attempts = [{
             "attempt_no": attempt.attempt_no, "task_id": attempt.business_id, "status": attempt.status,
             "started_at": attempt.started_at, "finished_at": attempt.finished_at,
             "failure": _public_failure(attempt.failure),
-        } for _, attempt in await list_owned_task_attempts(db, personal.user_id, personal.id)]
-        history_task_id = await task_crud.latest_success_for_task(db, row.user_id, personal.id)
+        } for attempt in saved_attempts]
         if receipt is None:
             receipt = await requests.request_for_attempt(db, row.user_id, personal.id, current.attempt_no)
 

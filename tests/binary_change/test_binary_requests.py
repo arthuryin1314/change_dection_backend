@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import event
 
 from model_worker.runtime import RuntimeFailure
 from tests.binary_change.test_binary_change_tasks import (
@@ -28,11 +29,27 @@ def test_overlapping_submissions_keep_one_owner_scoped_receipt(inference_env):
 
     first, second = concurrent_submissions(env, body)
     assert first["task_id"] == second["task_id"]
-    restored = env.client.get(lookup)
+    engine = env.sessions.kw["bind"].sync_engine
+    statements = []
+
+    def collect(_connection, _cursor, statement, *_):
+        statements.append(statement)
+
+    event.listen(engine, "before_cursor_execute", collect)
+    try:
+        restored = env.client.get(lookup)
+    finally:
+        event.remove(engine, "before_cursor_execute", collect)
     assert restored.status_code == 200, restored.text
-    assert restored.json()["data"]["request_id"] == request_id
-    assert restored.json()["data"]["task_id"] == first["task_id"]
-    assert restored.json()["data"]["source"]["before"]["id"] == body["before_image_id"]
+    receipt = restored.json()["data"]
+    assert receipt["request_id"] == request_id
+    assert receipt["task_id"] == first["task_id"]
+    assert receipt["personal_task_id"] == first["personal_task_id"]
+    assert receipt["source"]["before"]["id"] == body["before_image_id"]
+    assert receipt["status"] == "QUEUED" and receipt["attempt_no"] == 1
+    assert [attempt["status"] for attempt in receipt["attempts"]] == ["PROCESSING"]
+    assert receipt["history_succeeded"] is False
+    assert len(statements) <= 5, "按号找回排队二值任务的数据库往返超出预算"
 
     reversed_body = {**body, "before_image_id": body["after_image_id"], "after_image_id": body["before_image_id"]}
     conflict = env.client.post(TASKS, json=reversed_body)

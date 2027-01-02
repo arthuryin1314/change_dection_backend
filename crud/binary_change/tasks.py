@@ -4,6 +4,8 @@ from uuid import uuid4
 
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
+from sqlalchemy.sql import SQLColumnExpression
 
 from crud.inference.jobs import add_job
 from models.binary_change_results import BinaryAreaSummary, BinaryArtifactMetadata, BinaryChangeRepair, BinaryChangeResult
@@ -62,9 +64,7 @@ async def matching_tasks(
     return [(row, job) for row, job in await db.execute(query)]
 
 
-async def task_for_result(
-    db: AsyncSession, user_id: int, result_id: str, personal_task_id: int | None = None, *, current_only: bool = False,
-) -> PersonalTask | None:
+def _select_task_for_result(user_id: int, result_id: str, personal_task_id: int | None, *, current_only: bool = False):
     query = select(PersonalTask).join(PersonalTaskAttempt).where(
         PersonalTask.user_id == user_id, PersonalTask.kind == "binary_change", PersonalTaskAttempt.business_id == result_id,
     )
@@ -77,17 +77,45 @@ async def task_for_result(
     elif personal_task_id is None:
         # A result-only lookup reports the task that still uses the shared job.
         query = query.order_by(uses_result_now.desc())
-    return await db.scalar(query.order_by(is_current.desc(), PersonalTaskAttempt.attempt_no, PersonalTask.id).limit(1)
-                           .execution_options(populate_existing=True))
+    return query.order_by(is_current.desc(), PersonalTaskAttempt.attempt_no, PersonalTask.id).limit(1)
 
 
-async def latest_success_for_task(db: AsyncSession, user_id: int, personal_task_id: int) -> str | None:
-    return await db.scalar(select(BinaryChangeResult.id).join(
+async def task_for_result(
+    db: AsyncSession, user_id: int, result_id: str, personal_task_id: int | None = None, *, current_only: bool = False,
+) -> PersonalTask | None:
+    query = _select_task_for_result(user_id, result_id, personal_task_id, current_only=current_only)
+    return await db.scalar(query.execution_options(populate_existing=True))
+
+
+def _select_latest_success(user_id: int, personal_task_id: int | SQLColumnExpression[int]):
+    return (select(BinaryChangeResult.id).join(
         PersonalTaskAttempt, PersonalTaskAttempt.business_id == BinaryChangeResult.id,
     ).where(BinaryChangeResult.user_id == user_id, BinaryChangeResult.succeeded_at.is_not(None),
             PersonalTaskAttempt.task_id == personal_task_id,
             PersonalTaskAttempt.status.not_in(("CANCELLED", "STOPPING", "STOPPED")))
         .order_by(PersonalTaskAttempt.attempt_no.desc()).limit(1))
+
+
+async def latest_success_for_task(db: AsyncSession, user_id: int, personal_task_id: int) -> str | None:
+    return await db.scalar(_select_latest_success(user_id, personal_task_id))
+
+
+async def task_progress(
+    db: AsyncSession, user_id: int, result_id: str, personal_task_id: int | None,
+) -> tuple[PersonalTask, list[PersonalTaskAttempt], str | None] | None:
+    latest_success = _select_latest_success(user_id, PersonalTask.id).correlate(PersonalTask).scalar_subquery()
+    selected_task = _select_task_for_result(user_id, result_id, personal_task_id).add_columns(
+        latest_success.label("history_task_id"),
+    ).subquery()
+    personal = aliased(PersonalTask, selected_task)
+    attempt = PersonalTaskAttempt
+    query = (select(personal, attempt, selected_task.c.history_task_id).join(attempt, attempt.task_id == personal.id)
+             .order_by(attempt.attempt_no).execution_options(populate_existing=True))
+    rows = (await db.execute(query)).all()
+    if not rows:
+        return None
+    task, _, history_task_id = rows[0]
+    return task, [saved_attempt for _, saved_attempt, _ in rows], history_task_id
 
 
 def add_task(
