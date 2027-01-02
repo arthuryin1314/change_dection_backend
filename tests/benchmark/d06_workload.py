@@ -34,6 +34,7 @@ class ZipWorkload:
         self.timings = defaultdict(ZipTiming)
         self.streams = []
         self.two_streams = Event()
+        self.streams_finished = Event()
         self.stream_lock = Lock()
 
     def observe_compression(self, monkeypatch):
@@ -102,7 +103,10 @@ class ZipWorkload:
                 await app(scope, receive, observe)
             finally:
                 if stream is not None:
-                    stream[1] = perf_counter()
+                    with self.stream_lock:
+                        stream[1] = perf_counter()
+                        if len(self.streams) == 2 and all(window[1] is not None for window in self.streams):
+                            self.streams_finished.set()
 
         return measured_app
 
@@ -143,6 +147,7 @@ def sample_contention(workload, temporary_client, owner, peer, observer, group, 
     ordinary = probe_queries(peer, observer, group, peer_request)
     workload.streams.clear()
     workload.two_streams.clear()
+    workload.streams_finished.clear()
     grant = f"{CHANGE_ZIP_PATH}/{cached['submissions'][0]['export_id']}/download"
     with ThreadPoolExecutor(max_workers=3) as threads:
         transfers = [threads.submit(sample_zip_download, temporary_client, grant, cached["size_bytes"]) for _ in range(2)]
@@ -154,6 +159,7 @@ def sample_contention(workload, temporary_client, owner, peer, observer, group, 
         ))
         created = packaging.result()
         downloaded = [transfer.result() for transfer in transfers]
+        assert workload.streams_finished.wait(15), "未观测到两条下载流的结束"
 
     compression = workload.timings[new_result]
     for entry in busy:
