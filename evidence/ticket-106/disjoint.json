@@ -1,0 +1,63 @@
+{
+  "inputs": [
+    {
+      "name": "A1-u003-after.tif",
+      "grid": [
+        64,
+        64,
+        "EPSG:32651",
+        [
+          0.8,
+          0.0,
+          340131.2,
+          0.0,
+          -0.8,
+          3550000.0
+        ]
+      ],
+      "bounds": [
+        340131.2,
+        3549948.8,
+        340182.4,
+        3550000.0
+      ]
+    },
+    {
+      "name": "A1-u003-before.tif",
+      "grid": [
+        64,
+        64,
+        "EPSG:32651",
+        [
+          0.8,
+          0.0,
+          340000.0,
+          0.0,
+          -0.8,
+          3550000.0
+        ]
+      ],
+      "bounds": [
+        340000.0,
+        3549948.8,
+        340051.2,
+        3550000.0
+      ]
+    }
+  ],
+  "source": "Isolated edge fixture. Formal LCD-Net, Docker GPU worker, Chrome.",
+  "model": {
+    "id": 2,
+    "name": "LCD-Net",
+    "version_id": 2,
+    "version": "1.1.0",
+    "threshold": 0.5
+  },
+  "submitted": 202,
+  "status": "FAILED",
+  "failure": {
+    "code": "NO_SPATIAL_OVERLAP",
+    "message": "两张影像没有重叠区域，请选择覆盖同一地区的两张影像"
+  },
+  "displayed_message": "两张影像没有重叠区域，请选择覆盖同一地区的两张影像"
+}

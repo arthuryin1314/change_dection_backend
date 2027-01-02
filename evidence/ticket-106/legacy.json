@@ -1,0 +1,140 @@
+{
+  "legacy": {
+    "model": 2,
+    "new": 2,
+    "old": 3,
+    "sha256": "4dbfd180c5fe0825dc3f92e13b181e98cce3a944446250b4baf1c6bf7c90aa07",
+    "registered": "9549b49771391205a50510ea6bcbea193c797220ded6a3f441831a438edff2b1"
+  },
+  "registered_grid": {
+    "width": 21141,
+    "height": 22649,
+    "crs": "EPSG:4528",
+    "transform": [
+      1,
+      0,
+      40591232.5,
+      0,
+      -1,
+      3565276.5
+    ],
+    "nodata": 255,
+    "valid_pixels": 478778711
+  },
+  "same": {
+    "personal_task_id": 2,
+    "initial_status": "FAILED",
+    "initial_failure": {
+      "code": "SAME_GRID_REQUIRED",
+      "message": "该模型要求两期影像的网格一致，请选择坐标系、像元大小、行列数和位置都一致的影像"
+    },
+    "attempt_number": 2,
+    "retry_status": "SUCCEEDED",
+    "retry_failure": null,
+    "accepted_model": {
+      "id": 2,
+      "name": "LCD-Net",
+      "version_id": 3,
+      "version": "1.0.0",
+      "threshold": 0.5
+    },
+    "current_model_after_switch": {
+      "id": 2,
+      "name": "LCD-Net",
+      "version_id": 2,
+      "version": "1.1.0",
+      "threshold": 0.5,
+      "status": "CURRENT"
+    }
+  },
+  "different": {
+    "personal_task_id": 1,
+    "initial_status": "FAILED",
+    "initial_failure": {
+      "code": "SAME_GRID_REQUIRED",
+      "message": "该模型要求两期影像的网格一致，请选择坐标系、像元大小、行列数和位置都一致的影像"
+    },
+    "attempt_number": 2,
+    "retry_status": "FAILED",
+    "retry_failure": {
+      "code": "SAME_GRID_REQUIRED",
+      "message": "该模型要求两期影像的网格一致，请选择坐标系、像元大小、行列数和位置都一致的影像"
+    },
+    "accepted_model": {
+      "id": 2,
+      "name": "LCD-Net",
+      "version_id": 3,
+      "version": "1.0.0",
+      "threshold": 0.5
+    },
+    "current_model_after_switch": {
+      "id": 2,
+      "name": "LCD-Net",
+      "version_id": 2,
+      "version": "1.1.0",
+      "threshold": 0.5,
+      "status": "CURRENT"
+    }
+  },
+  "history": {
+    "task_id": "c271db0e2a834c7ab6f9d998f9260e67",
+    "status": "SUCCEEDED",
+    "history_succeeded": true,
+    "original_version_status": "RETAINED",
+    "changed_pixels": 4762970,
+    "valid_area_m2": 478655959.17808276,
+    "changed_area_m2": 4761734.352206549,
+    "change_ratio": 0.009948135525948728
+  },
+  "download_sha256": "b18ab4ac7aa0092259f3a4e5f0a229fe618ad5aa5c12966a174265baef45e785",
+  "equals_current_model_download_on_this_pair": true,
+  "screen_before": [
+    "该模型要求两期影像的网格一致，请选择坐标系、像元大小、行列数和位置都一致的影像",
+    "检测失败 · LCD-Net · 1.0.0 · 实际判断阈值 0.5",
+    "该模型要求两期影像的网格一致，请选择坐标系、像元大小、行列数和位置都一致的影像",
+    "使用当前版本 1.0.0 新建"
+  ],
+  "screen_after": [
+    "检测失败 · LCD-Net · 1.0.0 · 实际判断阈值 0.5",
+    "该模型要求两期影像的网格一致，请选择坐标系、像元大小、行列数和位置都一致的影像",
+    "使用当前版本 1.1.0 新建"
+  ],
+  "new_task_selected": "1.1.0",
+  "new_task_accepted": {
+    "id": 2,
+    "name": "LCD-Net",
+    "version_id": 2,
+    "version": "1.1.0",
+    "threshold": 0.5
+  },
+  "final_browser": {
+    "display": "检测模型与版本\nLCD-Net · 1.1.0",
+    "button": "使用当前版本 1.1.0 新建",
+    "accepted": {
+      "id": 2,
+      "name": "LCD-Net",
+      "version_id": 3,
+      "version": "1.0.0",
+      "threshold": 0.5
+    },
+    "correct_limitation": true,
+    "enabled": true,
+    "observed_switch": true
+  },
+  "switched_jobs": [
+    {
+      "result_id": "027c6c0f1f5f486c999e26c6d5c8a46c",
+      "version_id": 2,
+      "started_at": "2027-01-02 05:42:12.666012+00:00",
+      "finished_at": "2027-01-02 05:51:12.908392+00:00",
+      "status": "SUCCEEDED"
+    },
+    {
+      "result_id": "c271db0e2a834c7ab6f9d998f9260e67",
+      "version_id": 3,
+      "started_at": "2027-01-02 05:36:04.884155+00:00",
+      "finished_at": "2027-01-02 05:42:01.921813+00:00",
+      "status": "SUCCEEDED"
+    }
+  ]
+}
