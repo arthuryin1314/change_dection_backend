@@ -16,7 +16,7 @@ from tests.benchmark.performance_baseline import history_sample
 from tests.benchmark.seed import REVISIONS
 
 
-STREAM_PAUSE_SECONDS = 0.008
+STREAM_PAUSE_SECONDS = 0.024
 TRANSFER_HEADER = "x-d06-transfer-probe"
 
 

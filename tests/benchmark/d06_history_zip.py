@@ -25,6 +25,7 @@ from tests.benchmark.seed import HISTORY_GROUPS, HISTORY_ROWS, REVISIONS
 
 
 REPRODUCE = "python scripts/verify_torch_free_backend.py --level postgres tests/benchmark/d06_history_zip.py -q -s"
+CONTENTION_REPEATS = 2
 scratch = scratch_fixture
 
 
@@ -144,7 +145,7 @@ def verify_package(owner, other, result_id, request_id, cached, source_manifest,
 @pytest.mark.usefixtures("isolated_postgres")
 def test_collect_d06_history_zip(monkeypatch, scratch):
     count = WARMUPS + REPEATS
-    owners = ("same-version",) * (2 * count) + ("mixed-versions",) * 2
+    owners = ("same-version",) * (2 * count - 1 + CONTENTION_REPEATS) + ("mixed-versions",) * (1 + CONTENTION_REPEATS)
     workload = ZipWorkload()
     workload.observe_compression(monkeypatch)
     history = []
@@ -182,20 +183,28 @@ def test_collect_d06_history_zip(monkeypatch, scratch):
             cached = cold[0]
             reuse = [sample_zip_round(owner, str(result_id)) for _ in range(REPEATS)]
             package = verify_package(owner, other, result_id, request_id, cached, fixture["zip_sample"]["files"], scratch)
-            same_new, mixed_cached, mixed_new = comparisons[-3:]
+            same_new = comparisons[2 * count:2 * count + CONTENTION_REPEATS]
+            mixed_cached, *mixed_new = comparisons[2 * count + CONTENTION_REPEATS:]
             mixed_package = sample_zip_round(other, str(mixed_cached[1]))
-            contention = [
-                sample_contention(workload, throttled["same-version"], owner, other, observer, "mixed-versions",
-                                  mixed_cached[0], same_new[1], cached),
-                sample_contention(workload, throttled["mixed-versions"], other, owner, observer, "same-version",
-                                  request_id, mixed_new[1], mixed_package),
-            ]
+            contention = []
+            for index, (same, mixed) in enumerate(zip(same_new, mixed_new, strict=True), start=1):
+                mixed_reader = sample_contention(workload, throttled["same-version"], owner, other, observer, "mixed-versions",
+                                                 mixed_cached[0], same[1], cached)
+                same_reader = sample_contention(workload, throttled["mixed-versions"], other, owner, observer, "same-version",
+                                                request_id, mixed[1], mixed_package)
+                contention.extend(({"iteration": index, **mixed_reader}, {"iteration": index, **same_reader}))
 
     timestamp = datetime.now(timezone.utc)
     directory = ROOT / "evidence" / "ticket-105"
     directory.mkdir(parents=True, exist_ok=True)
     output = directory / f"d06-{timestamp.strftime('%Y%m%dT%H%M%S%fZ')}.json"
-    summaries = {batch["group"]: validate_contention(batch) for batch in contention}
+    summaries = {
+        group: validate_contention({
+            phase: [sample for run in contention if run["group"] == group for sample in run[phase]]
+            for phase in ("idle", "busy")
+        })
+        for group in HISTORY_GROUPS
+    }
     report = {
         "run_utc": timestamp.isoformat(), "version": version_metadata(), "reproduction_command": REPRODUCE,
         "warmups_per_case": WARMUPS, "repeats_per_case": REPEATS, "http_timeout_seconds": HTTP_TIMEOUT,
@@ -206,7 +215,7 @@ def test_collect_d06_history_zip(monkeypatch, scratch):
         "history_rows_per_owner": HISTORY_ROWS, "history": history, "source_sample": fixture["zip_sample"],
         "zip_concurrency": ZIP_CONCURRENCY, "cold_zip": cold, "reuse_zip": reuse, "package": package,
         "contention_download_preparation": mixed_package,
-        "contention": contention, "contention_summary": summaries,
+        "contention_repeats_per_group": CONTENTION_REPEATS, "contention": contention, "contention_summary": summaries,
     }
     output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"D06 性能证据：{output.relative_to(ROOT).as_posix()}", flush=True)
