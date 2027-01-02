@@ -307,6 +307,61 @@ def test_owner_can_query_real_queue_and_view_detail(inference_env, monkeypatch):
 
 @pytest.mark.postgres
 @pytest.mark.parametrize("inference_env", ["orm"], indirect=True)
+def test_interleaved_task_details_remain_current_and_private(inference_env):
+    from crud.inference.worker_status import record_heartbeat
+    from utils.security.get_user_by_token import get_current_user
+    from utils.security.jwt_utils import create_access_token
+
+    env = inference_env
+    model = register(env)
+    first_user = env.user.id
+    switch_owner(env)
+    second_user = env.user.id
+    with env.connection.cursor() as cursor:
+        cursor.execute("UPDATE user_info SET is_admin = false WHERE id = %s", (first_user,))
+        cursor.execute(
+            "INSERT INTO images (user_id, image_name, img_path) "
+            "SELECT %s, image_name, img_path FROM images WHERE id = %s RETURNING id",
+            (second_user, env.image_id),
+        )
+        second_image = cursor.fetchone()[0]
+    env.client.app.dependency_overrides.pop(get_current_user)
+    first_headers = {"Authorization": f"Bearer {create_access_token(first_user)}"}
+    second_headers = {"Authorization": f"Bearer {create_access_token(second_user)}"}
+
+    def submit_identification(headers, image_id):
+        request_id = str(uuid4())
+        response = env.client.post("/api/identification-results", headers=headers, json={
+            "image_id": image_id, "model_id": model["model_id"], "request_id": request_id,
+        })
+        assert response.status_code == 202, response.text
+        return f"/api/tasks/{response.json()['data']['task_id']}", request_id
+
+    first_path, first_request = submit_identification(first_headers, env.image_id)
+    second_path, second_request = submit_identification(second_headers, second_image)
+    first = _data(env.client.get(first_path, headers=first_headers))
+    assert (first["target"]["request_id"], first["queue_position"], first["wait_reason"]) == (first_request, 1, "WORKER_OFFLINE")
+    assert env.client.get(first_path, headers=second_headers).status_code == 404
+    second = _data(env.client.get(second_path, headers=second_headers))
+    assert (second["target"]["request_id"], second["queue_position"], second["wait_reason"]) == (second_request, 2, "WORKER_OFFLINE")
+    assert env.client.get(second_path, headers=first_headers).status_code == 404
+
+    async def announce_worker():
+        async with env.sessions.begin() as db:
+            await record_heartbeat(db, "detail-worker")
+
+    asyncio.run(announce_worker())
+    response = env.client.post(f"{first_path}/cancel", headers=first_headers, json={"expected_attempt_no": 1})
+    assert response.status_code == 200, response.text
+    second = _data(env.client.get(second_path, headers=second_headers))
+    assert (second["target"]["request_id"], second["queue_position"], second["wait_reason"]) == (second_request, 1, "QUEUED")
+    first = _data(env.client.get(first_path, headers=first_headers))
+    assert first["target"]["request_id"] == first_request and first["status"] == "CANCELLED"
+    assert env.client.get(first_path, headers=second_headers).status_code == 404
+
+
+@pytest.mark.postgres
+@pytest.mark.parametrize("inference_env", ["orm"], indirect=True)
 def test_failed_history_is_page_bounded_and_detail_keeps_earlier_reason(inference_env):
     env = inference_env
     with env.connection.cursor() as cursor:

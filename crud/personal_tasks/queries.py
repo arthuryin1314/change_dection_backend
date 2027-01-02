@@ -1,8 +1,9 @@
 from dataclasses import dataclass
 from datetime import datetime
+from functools import cache
 from uuid import UUID
 
-from sqlalchemy import BigInteger, String, and_, case, cast, func, or_, select, true
+from sqlalchemy import BigInteger, String, and_, bindparam, case, cast, func, or_, select, true
 from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute, aliased, load_only, undefer
@@ -80,7 +81,7 @@ def _stored_id(value):
     return cast(case((value.op("~")(r"^[0-9]{1,10}$"), value)), BigInteger)
 
 
-def _current_tasks(user_id: int, task_id: int | None):
+def _current_tasks(user_id: int | ColumnElement[int], task_id: int | ColumnElement[int] | None):
     task, attempt = PersonalTask, PersonalTaskAttempt
     identification, binary, change, job = ClassificationResult, BinaryChangeResult, ChangeResult, InferenceJob
     status = case(
@@ -155,10 +156,10 @@ def _attempt_history():
     ).correlate(PersonalTask).scalar_subquery()
 
 
-async def snapshots(
-    db: AsyncSession, user_id: int, *, offset: int = 0, limit: int = 1, kind: TaskKind | None = None,
-    status: TaskStatusFilter | None = None, task_id: int | None = None,
-) -> tuple[list[TaskSnapshot], int, int]:
+def _snapshot_statement(
+    user_id: int | ColumnElement[int], *, offset: int = 0, limit: int = 1, kind: TaskKind | None = None,
+    status: TaskStatusFilter | None = None, task_id: int | ColumnElement[int] | None = None,
+):
     current = _current_tasks(user_id, task_id)
     filters = []
     if kind is not None:
@@ -279,7 +280,26 @@ async def snapshots(
             ))
             .options(load_only(BinaryChangeRequest.selection), undefer(PdfReportExport.snapshot))
         )
-    rows = (await db.execute(query)).all()
+    return query
+
+
+@cache
+def _detail_statement():
+    return _snapshot_statement(
+        bindparam("detail_user_id", type_=PersonalTask.user_id.type),
+        task_id=bindparam("detail_task_id", type_=PersonalTask.id.type),
+    )
+
+
+async def snapshots(
+    db: AsyncSession, user_id: int, *, offset: int = 0, limit: int = 1, kind: TaskKind | None = None,
+    status: TaskStatusFilter | None = None, task_id: int | None = None,
+) -> tuple[list[TaskSnapshot], int, int]:
+    if task_id is not None and (offset, limit, kind, status) == (0, 1, None, None):
+        result = await db.execute(_detail_statement(), {"detail_user_id": user_id, "detail_task_id": task_id})
+    else:
+        result = await db.execute(_snapshot_statement(user_id, offset=offset, limit=limit, kind=kind, status=status, task_id=task_id))
+    rows = result.all()
     total, active_count = rows[0][:2]
     return [TaskSnapshot(*row[2:]) for row in rows if row[2] is not None], total, active_count
 
