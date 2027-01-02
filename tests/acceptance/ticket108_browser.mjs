@@ -185,6 +185,7 @@ async function multipage(primary, recordFailure) {
   record('清空已读保留业务成果', { status: history.status(), result: owner.historyResultId,
     remaining: await control('inventory') })
   await crossPageReminder(a, b, recordFailure)
+  await crossPageReminderOutsideInbox(a, b, recordFailure)
   await b.context.close()
   return a
 }
@@ -207,6 +208,38 @@ async function crossPageReminder(a, b, recordFailure) {
     record('另一页标读后撤下原提醒卡', { title, unread: 1 })
   } catch {
     recordFailure('另一页标读后撤下原提醒卡', { title, unread: 1, card: await card.innerText() })
+  }
+}
+
+async function crossPageReminderOutsideInbox(a, b, recordFailure) {
+  const title = 'F4 影像目录上的已清提醒'
+  await b.context.setOffline(true)
+  const firstPoll = a.page.waitForResponse(response => new URL(response.url()).pathname === '/api/notifications/unread')
+  await a.page.goto(origin + '/database')
+  await firstPoll
+  await control('issue', { samples: [{ outcome: 'failed', title }] })
+  const card = reminders(a.page).locator('.reminder-card').filter({ hasText: title })
+  await card.waitFor()
+  await b.context.setOffline(false)
+  await b.page.bringToFront()
+  await row(b.page, title).waitFor()
+  await button(row(b.page, title), '标为已读').click()
+  await unreadCount(b.page, 1)
+  await dismissReminders(b.page)
+  await button(b.page, '清空已读').click()
+  await button(b.page.getByRole('dialog'), '确认清空').click()
+  await row(b.page, title).waitFor({ state: 'hidden' })
+  await a.page.bringToFront()
+  await unreadCount(a.page, 1)
+  assert.equal(routeFor(a.page), '/database')
+  assert.equal(await rows(a.page).count(), 0)
+  try {
+    await card.waitFor({ state: 'hidden', timeout: 7000 })
+    record('影像目录未打开消息列表时撤下另一页已清提醒', { title, unread: 1, route: routeFor(a.page) })
+  } catch {
+    recordFailure('影像目录未打开消息列表时撤下另一页已清提醒', {
+      title, unread: 1, route: routeFor(a.page), card: await card.innerText(),
+    })
   }
 }
 
@@ -278,8 +311,12 @@ async function findNotice(predicate) {
 }
 
 async function recentMessage(page, notice) {
+  const initialClaim = page.waitForResponse(response => new URL(response.url()).pathname === '/api/notifications/reminders'
+    && response.request().postDataJSON().mode === 'offline')
   await allMessages(page)
   const buttonToOpen = row(page, notice.title).locator('.notification-entry').first()
+  await initialClaim
+  await dismissReminders(page)
   const result = await openMessage(page, '', buttonToOpen)
   assert.equal(result.data.item.id, notice.id)
   assert.equal(result.data.target.task_id ?? result.data.target.change_result_id, notice.target)

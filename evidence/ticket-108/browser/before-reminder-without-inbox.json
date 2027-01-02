@@ -1,0 +1,12 @@
+{
+  "runId": "8b5e414bb9b940588d07805a0f3a7369",
+  "browser": "159.0.8154.113",
+  "step": {
+    "step": "影像目录未打开消息列表时撤下另一页已清提醒",
+    "title": "F4 影像目录上的已清提醒",
+    "unread": 1,
+    "route": "/database",
+    "card": "失败\n\nF4 影像目录上的已清提醒\n查看原因",
+    "failed": true
+  }
+}
