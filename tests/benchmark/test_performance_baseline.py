@@ -3,6 +3,7 @@ from threading import Lock
 
 import httpx
 from PIL import Image
+import pytest
 import rasterio
 
 
@@ -69,3 +70,49 @@ def test_zip_round_records_one_background_job_and_detects_download_failure():
     assert first["failure"] is None
     assert failed["http_status"] == 500
     assert failed["failure"] == "http_status"
+
+
+def test_zip_download_distinguishes_first_byte_transfer_and_short_body(tmp_path):
+    from tests.benchmark.measurements import sample_zip_download
+
+    def handle(request):
+        if request.method == "POST":
+            assert request.url.path == "/api/exports/change-zip/12/download"
+            return httpx.Response(200, json={"data": {"url": "/file"}})
+        return httpx.Response(
+            200, headers={"content-type": "application/zip", "content-length": "8"}, content=b"download",
+        )
+
+    destination = tmp_path / "sample.zip"
+    with httpx.Client(base_url="http://localhost", transport=httpx.MockTransport(handle)) as client:
+        sample = sample_zip_download(client, "/api/exports/change-zip/12/download", 8, destination=destination)
+        short = sample_zip_download(client, "/file", 9, direct=True)
+
+    assert sample["authorization_http_status"] == sample["http_status"] == 200
+    assert sample["failure"] is None and sample["bytes"] == 8
+    assert 0 <= sample["first_byte_ms"] <= sample["transfer_ms"] <= sample["response_ms"]
+    assert destination.read_bytes() == b"download"
+    assert short["authorization_http_status"] is None
+    assert short["failure"] == "invalid_zip_response" and short["bytes"] == 8
+
+
+@pytest.mark.parametrize("active,expected_p95,expected_max,expected_delta,passed", [
+    ([], None, None, None, False),
+    ([30] * 29 + [1001], 30, 1001, 10, False),
+    ([220] * 30, 220, 220, 200, True),
+    ([221] * 30, 221, 221, 201, False),
+])
+def test_contention_budget_distinguishes_missing_p95_and_per_request_limits(
+    active, expected_p95, expected_max, expected_delta, passed,
+):
+    from tests.benchmark.d06_history_zip import validate_contention
+
+    ordinary = {"query": "history-20", "failure": None}
+    busy = {**ordinary, "during_compression": True, "download_streams": 2}
+    summary = validate_contention({
+        "idle": [{**ordinary, "latency_ms": 20}] * 30,
+        "busy": [{**busy, "latency_ms": latency} for latency in active],
+    })["history-20"]["busy"]["compression_and_two_downloads"]
+
+    assert summary == {"samples": len(active), "failures": 0, "p95_ms": expected_p95,
+                       "max_ms": expected_max, "p95_increase_ms": expected_delta, "pass": passed}

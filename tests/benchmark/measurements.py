@@ -1,9 +1,11 @@
 """Observe history SQL and the separate ZIP submission, readiness and download requests."""
 
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from contextvars import ContextVar
 from dataclasses import dataclass
 import re
+from pathlib import Path
 from threading import Barrier
 from time import perf_counter, sleep
 
@@ -54,6 +56,46 @@ class RequestObserver:
                 trace.model_statements += 1
 
 
+def sample_zip_download(
+    client: httpx.Client, path: str, expected_size: int, *,
+    direct: bool = False, destination: Path | None = None,
+) -> dict:
+    started = perf_counter()
+    result = {
+        "authorization_http_status": None, "authorization_ms": None, "first_byte_ms": None,
+        "transfer_ms": None, "http_status": None, "bytes": 0, "failure": None,
+    }
+    try:
+        if not direct:
+            authorization = client.post(path)
+            result["authorization_http_status"] = authorization.status_code
+            result["authorization_ms"] = milliseconds(perf_counter() - started)
+            authorization.raise_for_status()
+            path = authorization.json()["data"]["url"]
+
+        transfer_started = perf_counter()
+        with client.stream("GET", path) as response:
+            result["http_status"] = response.status_code
+            response.raise_for_status()
+            with destination.open("wb") if destination is not None else nullcontext() as output:
+                for chunk in response.iter_bytes():
+                    if result["first_byte_ms"] is None:
+                        result["first_byte_ms"] = milliseconds(perf_counter() - transfer_started)
+                    result["bytes"] += len(chunk)
+                    if output is not None:
+                        output.write(chunk)
+            result["transfer_ms"] = milliseconds(perf_counter() - transfer_started)
+            if (response.headers.get("content-type") != "application/zip"
+                    or response.headers.get("content-length") != str(expected_size)
+                    or result["bytes"] != expected_size or expected_size <= 0):
+                result["failure"] = "invalid_zip_response"
+    except httpx.HTTPStatusError:
+        result["failure"] = "authorization_http_status" if result["http_status"] is None else "http_status"
+    except (httpx.RequestError, ValueError, KeyError) as error:
+        result["failure"] = type(error).__name__
+    return {"response_ms": milliseconds(perf_counter() - started), **result}
+
+
 def sample_zip_round(client: httpx.Client, result_id: str) -> dict:
     requests_ready = Barrier(ZIP_CONCURRENCY)
     batch_started = perf_counter()
@@ -72,41 +114,9 @@ def sample_zip_round(client: httpx.Client, result_id: str) -> dict:
                 sample["failure"] = "http_status"
         except (httpx.RequestError, ValueError, KeyError) as error:
             sample["failure"] = type(error).__name__
-        return {"response_ms": milliseconds(perf_counter() - started), **sample}
-
-    def download():
-        started = perf_counter()
-        status = None
-        size = 0
-        failure = None
-        authorization_ms = None
-        first_byte_ms = None
-        try:
-            authorization = client.post(f"{detail_path}/download")
-            authorization_ms = milliseconds(perf_counter() - started)
-            if authorization.status_code != 200:
-                return {"authorization_http_status": authorization.status_code,
-                        "authorization_ms": authorization_ms, "failure": "authorization_http_status"}
-            path = authorization.json()["data"]["url"]
-            transfer_started = perf_counter()
-            with client.stream("GET", path) as response:
-                status = response.status_code
-                for chunk in response.iter_bytes():
-                    if first_byte_ms is None:
-                        first_byte_ms = milliseconds(perf_counter() - transfer_started)
-                    size += len(chunk)
-                if status != 200:
-                    failure = "http_status"
-                elif (response.headers.get("content-type") != "application/zip"
-                      or response.headers.get("content-length") != str(size)
-                      or size != ready_size or size == 0):
-                    failure = "invalid_zip_response"
-        except (httpx.RequestError, ValueError, KeyError) as error:
-            failure = type(error).__name__
-        return {
-            "response_ms": milliseconds(perf_counter() - started), "authorization_ms": authorization_ms,
-            "first_byte_ms": first_byte_ms, "http_status": status, "bytes": size, "failure": failure,
-        }
+        completed = perf_counter()
+        return {"response_ms": milliseconds(completed - started),
+                "accepted_at_ms": milliseconds(completed - batch_started), **sample}
 
     result = {"submissions": [], "progress": [], "downloads": [], "failure": None}
     with ThreadPoolExecutor(max_workers=ZIP_CONCURRENCY) as executor:
@@ -128,8 +138,15 @@ def sample_zip_round(client: httpx.Client, result_id: str) -> dict:
                 result["progress"].append({"state": state, "response_ms": elapsed, "progress": item.get("progress")})
                 if state == "ready":
                     result["ready_ms"] = milliseconds(perf_counter() - batch_started)
-                    ready_size = item["size_bytes"]
-                    result["downloads"] = list(executor.map(lambda _: download(), range(ZIP_CONCURRENCY)))
+                    accepted_at = next((entry["accepted_at_ms"] for entry in submissions if entry["created"]), None)
+                    result["accepted_to_ready_ms"] = round(result["ready_ms"] - accepted_at, 3) if accepted_at is not None else None
+                    result["size_bytes"] = item["size_bytes"]
+                    result["expires_at"] = item.get("expires_at")
+                    result["downloads"] = list(executor.map(
+                        lambda _: sample_zip_download(client, f"{detail_path}/download", result["size_bytes"]),
+                        range(ZIP_CONCURRENCY),
+                    ))
+                    result["total_ms"] = milliseconds(perf_counter() - batch_started)
                     return result
                 if state not in ("queued", "running"):
                     result["failure"] = f"terminal_{state}"
