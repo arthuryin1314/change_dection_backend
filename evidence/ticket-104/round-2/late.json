@@ -1,0 +1,186 @@
+{
+  "runId": "6ef24f0233e14f5c8891da19340240f1",
+  "build": "0b3cf45456886c15d15798c48af6d75d745fb854870f46a3dab4d31e570e81dc",
+  "tasks": [
+    {
+      "user_id": 1,
+      "kind": "identification",
+      "id": 2,
+      "current_attempt_no": 1,
+      "attempt_no": 1,
+      "business_id": "9bd480af71f848278392a9161acb92f1",
+      "operation_id": "1aa90da1-b12a-4ca6-a289-6efae32788c4",
+      "status": "PROCESSING",
+      "started_at": "2027-01-02 02:01:52.353193+00:00",
+      "finished_at": null,
+      "failure": null
+    },
+    {
+      "user_id": 2,
+      "kind": "classification_change",
+      "id": 3,
+      "current_attempt_no": 1,
+      "attempt_no": 1,
+      "business_id": "1",
+      "operation_id": "dd69afc7-1218-4178-a68f-7ee914367a83",
+      "status": "PROCESSING",
+      "started_at": "2027-01-02 02:01:52.387453+00:00",
+      "finished_at": null,
+      "failure": null
+    },
+    {
+      "user_id": 3,
+      "kind": "binary_change",
+      "id": 1,
+      "current_attempt_no": 1,
+      "attempt_no": 1,
+      "business_id": "0eafa35dfe8b42adb336b958c608940c",
+      "operation_id": "095157d1-aecf-4025-8f1c-c78e94745fca",
+      "status": "PROCESSING",
+      "started_at": "2027-01-02 02:01:52.341935+00:00",
+      "finished_at": null,
+      "failure": null
+    }
+  ],
+  "jobs": [
+    {
+      "user_id": 1,
+      "id": "683b9e7d9ff44e509180ffe39edf41da",
+      "result_id": "9bd480af71f848278392a9161acb92f1",
+      "version_id": 1,
+      "status": "QUEUED",
+      "created_at": "2027-01-02 02:01:52.353193+00:00",
+      "started_at": null,
+      "finished_at": null,
+      "failure": null,
+      "image_id": 1,
+      "digest": "98c4f8b3b8fdd971a859fcb85a9bcd7e63e8addaf9fc0cb92e01c6a429afbb31",
+      "content_version": "3b684fea1348464694605026e76a0c4d",
+      "mask": null,
+      "after_id": null,
+      "after_digest": null,
+      "after_version": null,
+      "after_mask": null
+    },
+    {
+      "user_id": 2,
+      "id": "6dfcd4ecda20440691fab2294ea09736",
+      "result_id": "b1e92a49b3364c5db0364594bde2fa81",
+      "version_id": 1,
+      "status": "QUEUED",
+      "created_at": "2027-01-02 02:01:52.364549+00:00",
+      "started_at": null,
+      "finished_at": null,
+      "failure": null,
+      "image_id": 3,
+      "digest": "1f9b5a1068dd485faadabbaf4a35f0042065e8c924ab832e333f84d08c38f517",
+      "content_version": "5e219cc62ead4e7c89eccfc27cfe54b6",
+      "mask": null,
+      "after_id": null,
+      "after_digest": null,
+      "after_version": null,
+      "after_mask": null
+    },
+    {
+      "user_id": 2,
+      "id": "717b1956f28f4a94a4e858ec33315b2a",
+      "result_id": "594ca63f293e4547b60bb505a1502aa3",
+      "version_id": 1,
+      "status": "QUEUED",
+      "created_at": "2027-01-02 02:01:52.370170+00:00",
+      "started_at": null,
+      "finished_at": null,
+      "failure": null,
+      "image_id": 4,
+      "digest": "cbcfb7468a1cddf1c98bb59c3941414c9a8dcc231096d5f0a276f510d46b5de5",
+      "content_version": "459be6c79e4543469aea6777d0766aac",
+      "mask": null,
+      "after_id": null,
+      "after_digest": null,
+      "after_version": null,
+      "after_mask": null
+    },
+    {
+      "user_id": 3,
+      "id": "ff492b00488147eeb5d51c3d0dba6ae8",
+      "result_id": "0eafa35dfe8b42adb336b958c608940c",
+      "version_id": 2,
+      "status": "QUEUED",
+      "created_at": "2027-01-02 02:01:52.341935+00:00",
+      "started_at": null,
+      "finished_at": null,
+      "failure": null,
+      "image_id": 5,
+      "digest": "f7a72c82d6137d080e71ed57316361a6104cb54786be229fda89b88a679fac71",
+      "content_version": "1efa75edc20146f0b4581cbcd6f113c9",
+      "mask": null,
+      "after_id": "6",
+      "after_digest": "9b187392d38127592496f587da54c25dd86d4f77fc43e350de71438487babdf9",
+      "after_version": "9cc0d01eb9bc4a3babf03278e6306abe",
+      "after_mask": null
+    }
+  ],
+  "recoveries": [
+    {
+      "actor": "u001",
+      "kind": "identification",
+      "posts": [
+        {
+          "status": 202,
+          "requestId": "40d44f68-5f9f-4b2e-87f0-ea787cdde94c",
+          "taskId": 2
+        }
+      ],
+      "start": 1798855312388.7358,
+      "startedLookup": 1798855316296.7102,
+      "delivered": 1798855317801.248,
+      "displayed": 1798855318211.116,
+      "visibleState": [
+        "排队第 2 位 · 推理服务尚未启动，任务会继续等待，已等待 5 秒"
+      ],
+      "released": 1798855318213.376,
+      "taskCenter": {
+        "status": 200,
+        "taskId": 2,
+        "requestId": "40d44f68-5f9f-4b2e-87f0-ea787cdde94c"
+      },
+      "valid": true
+    },
+    {
+      "actor": "u002",
+      "kind": "classification",
+      "posts": [
+        {
+          "status": 202,
+          "requestId": "a98615d0-5c1f-4111-bd53-fcec362de801",
+          "taskId": 3
+        }
+      ],
+      "displayed": 1798855312490.7625,
+      "taskCenter": {
+        "status": 200,
+        "taskId": 3,
+        "requestId": "a98615d0-5c1f-4111-bd53-fcec362de801"
+      },
+      "valid": true
+    },
+    {
+      "actor": "u003",
+      "kind": "binary",
+      "posts": [
+        {
+          "status": 202,
+          "requestId": "140b9fcd-11df-4f5f-8dc8-9b7814c766d7",
+          "taskId": 1
+        }
+      ],
+      "displayed": 1798855312475.524,
+      "taskCenter": {
+        "status": 200,
+        "taskId": 1,
+        "requestId": "140b9fcd-11df-4f5f-8dc8-9b7814c766d7"
+      },
+      "valid": true
+    }
+  ]
+}

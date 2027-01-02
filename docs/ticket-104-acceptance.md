@@ -1,5 +1,7 @@
 # 前端 #104（G2）集中提交三类新任务并查到受理结果
 
+最新结果见[第二轮优化和逐人核账](ticket-104-round-2.md)。以下为第一轮记录。
+
 2027-01-01 在两仓 `perf/104-task-admission` 进行本地验收。[#104](https://github.com/arthuryin1314/change_detection/issues/104) **未通过**。两次完整的队列采集中，小图和整图各有 158 条首次提交在数据库中受理，分别只有 153、150 人收到首轮回执并同时具备本人查询与页面状态证据。两轮均无人能证明在 1 秒内完成全部步骤。发压机饱和，不能外推到生产环境。保留 [#109](https://github.com/arthuryin1314/change_detection/issues/109) 和 [#111](https://github.com/arthuryin1314/change_detection/issues/111) 的验收依赖。
 
 ## 范围与版本
