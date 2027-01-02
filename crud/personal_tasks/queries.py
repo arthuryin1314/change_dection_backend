@@ -10,7 +10,7 @@ from sqlalchemy.sql import ColumnElement
 
 from crud.inference.jobs import QUEUE_ORDER, classification_job_reference
 from crud.inference.worker_status import WorkerAvailability, select_availability
-from models.binary_change_results import BinaryChangeRepair, BinaryChangeResult
+from models.binary_change_results import BinaryChangeRepair, BinaryChangeRequest, BinaryChangeResult
 from models.change_results import ChangeRequest, ChangeResult, comparison_has_saved_matrix
 from models.change_zip_exports import ChangeZipExport
 from models.classification_results import ClassificationResult
@@ -64,6 +64,7 @@ class TaskSnapshot:
     repair: BinaryChangeRepair | None = None
     pdf_report: PdfReportExport | None = None
     change_zip: ChangeZipExport | None = None
+    binary_receipt: BinaryChangeRequest | None = None
 
 
 def _owned_classification_job(result, job):
@@ -269,7 +270,15 @@ async def snapshots(
         ).order_by(page.c.created_at.desc(), page.c.id.desc())
     )
     if task_id is not None:
-        query = query.options(undefer(PdfReportExport.snapshot))
+        query = (
+            query.add_columns(BinaryChangeRequest)
+            .outerjoin(BinaryChangeRequest, and_(
+                task.kind == "binary_change", BinaryChangeRequest.user_id == task.user_id,
+                BinaryChangeRequest.personal_task_id == task.id, BinaryChangeRequest.attempt_no == attempt.attempt_no,
+                BinaryChangeRequest.is_primary.is_(True),
+            ))
+            .options(load_only(BinaryChangeRequest.selection), undefer(PdfReportExport.snapshot))
+        )
     rows = (await db.execute(query)).all()
     total, active_count = rows[0][:2]
     return [TaskSnapshot(*row[2:]) for row in rows if row[2] is not None], total, active_count

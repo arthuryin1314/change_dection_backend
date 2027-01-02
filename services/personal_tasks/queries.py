@@ -5,7 +5,6 @@ from typing import cast
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from crud.binary_change.requests import request_for_attempt as binary_request_for_attempt
 from crud.binary_change.tasks import latest_success_for_task
 from crud.change.results import STALE_AFTER, get_history_by_id
 from crud.exports import change_zip, pdf_reports, records as vector_exports
@@ -403,7 +402,7 @@ async def get_detail(db: AsyncSession, user_id: int, task_id: int) -> TaskDetail
         if len(attempts) > 1 and item.target.result_id is None:
             item.target.result_id = await latest_success_for_task(db, user_id, task_id)
             item.target.history_succeeded = item.target.result_id is not None
-        receipt = await binary_request_for_attempt(db, user_id, task_id, item.current_attempt_no)
+        receipt = snapshot.binary_receipt
         if receipt is not None:
             item.target.request_id = str(receipt.request_id)
             selection = receipt.selection or {}

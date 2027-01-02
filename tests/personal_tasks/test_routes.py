@@ -194,7 +194,11 @@ def test_owner_can_query_real_queue_and_view_detail(inference_env, monkeypatch):
         "image_id": env.image_id, "model_id": identification["model_id"],
     })
     assert first.status_code == 202, first.text
-    second = submit(env, {**image_pair, "model_id": binary["model_id"]})
+    binary_request_id = str(uuid4())
+    second = submit(env, {
+        **image_pair, "model_id": binary["model_id"], "request_id": binary_request_id,
+        "selected_version_id": binary["version_id"], "selected_version": "1.0.0",
+    })
     comparison = env.client.post("/api/change-results", json={
         **image_pair, "model_id": identification["model_id"], "request_id": str(uuid4()),
     })
@@ -223,11 +227,25 @@ def test_owner_can_query_real_queue_and_view_detail(inference_env, monkeypatch):
     assert comparison_task["periods"]["before"]["queue_position"] == 1
     assert comparison_task["periods"]["after"]["queue_position"] == 3
     path = f"/api/tasks/{second_task['id']}"
-    detail = _data(env.client.get(path))
+    engine = env.sessions.kw["bind"].sync_engine
+    statements = []
+
+    def collect(_connection, _cursor, statement, *_):
+        statements.append(statement)
+
+    event.listen(engine, "before_cursor_execute", collect)
+    try:
+        detail = _data(env.client.get(path))
+    finally:
+        event.remove(engine, "before_cursor_execute", collect)
     assert detail["target"]["id"] == second["task_id"]
+    assert detail["target"]["request_id"] == binary_request_id
+    assert detail["target"]["selected_model_version_id"] == binary["version_id"]
+    assert detail["target"]["selected_model_version"] == "1.0.0"
     assert detail["queue_position"] == 2
     assert detail["revision"] >= second_task["revision"]
     assert [(attempt["number"], attempt["status"]) for attempt in detail["attempts"]] == [(1, "PROCESSING")]
+    assert len(statements) == 1, "排队任务详情应在一次数据库读取内返回任务状态和原提交回执"
     assert _data(env.client.get(f"{TASKS}/{second['task_id']}"))["status"] == "QUEUED"
     assert _data(env.client.get("/api/tasks?page=10&limit=20")) == {"total": 3, "active_count": 3, "items": []}
 
