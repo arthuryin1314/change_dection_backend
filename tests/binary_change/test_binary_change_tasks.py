@@ -314,8 +314,10 @@ def test_switch_production_while_v1_is_running_does_not_change_its_weights(infer
             assert switched.status_code == 200, switched.text
             second = submit(env, request)
             assert second["task_id"] != first["task_id"]
-            assert status(env, first["task_id"])["source"]["model"]["version_id"] == v1["version_id"]
-            assert status(env, first["task_id"])["status"] == "RUNNING"
+            live = status(env, first["task_id"])
+            assert live["source"]["model"]["version_id"] == v1["version_id"]
+            assert live["current_model"]["version_id"] == v2["version_id"]
+            assert live["status"] == "RUNNING"
         finally:
             runtime.release.set()
         assert running.result(timeout=10)
@@ -344,7 +346,11 @@ def test_switch_production_while_v1_is_running_does_not_change_its_weights(infer
     assert report.status_code == 200, report.text
     assert "影像的坐标信息无法用于计算变化面积" in PdfReader(BytesIO(report.content)).pages[0].extract_text()
     history = env.client.get(f"{TASKS}/history").json()["data"]
-    assert {item["task_id"] for item in history["items"]} == {first["task_id"], second["task_id"]}
+    history_models = {item["task_id"]: item["source"]["model"] for item in history["items"]}
+    assert {key: (model["version_id"], model["version"], model["threshold"]) for key, model in history_models.items()} == {
+        first["task_id"]: (v1["version_id"], "1.0.0", 0.25),
+        second["task_id"]: (v2["version_id"], "2.0.0", 0.85),
+    }
     switch_owner(env)
     assert env.client.get(saved["preview_url"]).status_code == 404
 

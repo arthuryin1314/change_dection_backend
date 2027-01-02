@@ -51,8 +51,9 @@ def _write_pair(
 
 
 def test_transition_matrix_has_all_before_rows_and_after_columns(tmp_path):
-    before_classes = np.repeat(np.arange(6, dtype=np.uint8), 6)[None, :]
-    after_classes = np.tile(np.arange(6, dtype=np.uint8), 6)[None, :]
+    # Each pair appears once, with a second 1 → 4 pixel to distinguish the row and column order.
+    before_classes = np.array([[*np.repeat(np.arange(6), 6), 1]], dtype=np.uint8)
+    after_classes = np.array([[*np.tile(np.arange(6), 6), 4]], dtype=np.uint8)
     valid = np.ones_like(before_classes, dtype=np.uint8)
     transform = Affine(0.01, 0, 110, 0, -0.01, 30)
     before = _write_pair(tmp_path / "before", before_classes, valid, transform=transform)
@@ -60,14 +61,22 @@ def test_transition_matrix_has_all_before_rows_and_after_columns(tmp_path):
 
     result = compute_transition_matrix_m2(*before, *after)
 
-    expected = np.full((6, 6), GEOGRAPHIC_PIXEL_M2)
-    assert np.asarray(result.matrix_m2) == pytest.approx(expected, rel=1e-10, abs=1e-5)
+    expected_pixels = np.ones((6, 6), dtype=int)
+    expected_pixels[1, 4] = 2
+    matrix = np.asarray(result.matrix_m2)
+    assert matrix == pytest.approx(expected_pixels * GEOGRAPHIC_PIXEL_M2, rel=1e-10, abs=1e-5)
+    assert matrix.sum(axis=1) == pytest.approx(np.array([6, 7, 6, 6, 6, 6]) * GEOGRAPHIC_PIXEL_M2)
+    assert matrix.sum(axis=0) == pytest.approx(np.array([6, 6, 6, 6, 7, 6]) * GEOGRAPHIC_PIXEL_M2)
+    assert result.unchanged_pixel_count == 6
+    assert result.unchanged_area_m2 == pytest.approx(6 * GEOGRAPHIC_PIXEL_M2)
+    np.fill_diagonal(expected_pixels, 0)
+    assert result.transition_pixel_counts == expected_pixels.ravel().tolist()
     assert result.common_valid_area_m2 == pytest.approx(
-        36 * GEOGRAPHIC_PIXEL_M2,
+        37 * GEOGRAPHIC_PIXEL_M2,
         rel=1e-10,
         abs=1e-5,
     )
-    assert result.grid.width == 36
+    assert result.grid.width == 37
     assert result.grid.height == 1
     assert result.analysis["alignment_mode"] == "DIRECT"
 

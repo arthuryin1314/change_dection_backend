@@ -10,7 +10,7 @@ from psycopg2.extras import Json
 import pytest
 import rasterio
 from rasterio.transform import from_origin
-from shapely.geometry import Point, shape
+from shapely.geometry import Point, box, shape
 
 
 from crud.change import results as crud_results
@@ -59,7 +59,10 @@ def vector_case(tmp_path, monkeypatch):
 def download_vector(file_format, directory):
     source = asyncio.run(get_vector_source(None, 7, "41"))
     artifacts.build(source, 41, file_format)
-    path = artifacts.product(41, file_format)
+    return read_vector(artifacts.product(41, file_format), directory, file_format)
+
+
+def read_vector(path, directory, file_format):
     if file_format == "shp":
         with ZipFile(path) as archive:
             assert set(archive.namelist()) == {
@@ -162,8 +165,8 @@ def test_saved_grid_damage_fails_generation_without_hiding_the_source(vector_cas
 
 
 @pytest.mark.postgres
-@pytest.mark.parametrize("mapping_status", ["FAILED", "STOPPED"])
-def test_partial_comparison_needs_a_registered_raster_for_a_new_vector(inference_env, mapping_status):
+@pytest.mark.parametrize("mapping_status, file_format, other_format", [("FAILED", "gpkg", "shp"), ("STOPPED", "shp", "gpkg")])
+def test_partial_comparison_needs_a_registered_raster_for_a_new_vector(inference_env, mapping_status, file_format, other_format):
     env = inference_env
     with env.connection.cursor() as cursor:
         cursor.execute("""
@@ -176,7 +179,7 @@ def test_partial_comparison_needs_a_registered_raster_for_a_new_vector(inference
             RETURNING id
         """, (str(uuid4()), env.user.id, mapping_status, Json([[0] * 6 for _ in range(6)]), Json(list(TRANSFORM)[:6])))
         result_id, = cursor.fetchone()
-    payload = vector_request("classification_change", result_id)
+    payload = vector_request("classification_change", result_id, file_format)
 
     rejected = env.client.post(VECTOR_URL, json=payload)
 
@@ -204,7 +207,17 @@ def test_partial_comparison_needs_a_registered_raster_for_a_new_vector(inference
     grant = env.client.post(f"/api/exports/{item['id']}/download")
     assert grant.status_code == 200, grant.text
     downloaded = env.client.get(grant.json()["data"]["url"])
-    assert downloaded.status_code == 200 and downloaded.content.startswith(b"SQLite format 3\0")
-    new_format = env.client.post(VECTOR_URL, json=vector_request("classification_change", result_id, "shp"))
+    assert downloaded.status_code == 200, downloaded.text
+    path = env.root / ("classification-change.gpkg" if file_format == "gpkg" else "classification-change.zip")
+    path.write_bytes(downloaded.content)
+    features = read_vector(path, env.root, file_format)
+    (geometry, attributes), = features
+    assert geometry.equals(box(500000, 3499990, 500010, 3500000))
+    assert attributes == {
+        "before_cls": "林地", "after_cls": "道路", "change_typ": "林地 → 道路",
+        "area_m2": pytest.approx(100.08, rel=1e-4),
+    }
+
+    new_format = env.client.post(VECTOR_URL, json=vector_request("classification_change", result_id, other_format))
     assert new_format.status_code == 409, new_format.text
     assert new_format.json()["data"]["error_code"] == "CHANGE_MAPPING_RASTER_REQUIRED"

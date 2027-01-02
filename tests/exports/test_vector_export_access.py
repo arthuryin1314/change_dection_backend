@@ -1,7 +1,9 @@
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 
+import fiona
 import pytest
+from shapely.geometry import shape
 
 from tests.support.identification import seed_legacy_result
 from tests.support.vector_exports import VECTOR_URL, process_export, vector_request
@@ -28,7 +30,23 @@ def test_first_parallel_downloads_work_without_a_browser_session_cookie(inferenc
         grants = list(threads.map(lambda path: client.post(path, headers={"Cookie": ""}), paths))
     assert [grant.status_code for grant in grants] == [200, 200]
     urls = [grant.json()["data"]["url"] for grant in grants]
-    assert [client.get(url).status_code for url in urls] == [200, 200]
+    for file_format, url in zip(("gpkg", "shp"), urls, strict=True):
+        downloaded = client.get(url)
+        assert downloaded.status_code == 200, downloaded.text
+        path = env.root / ("identification.gpkg" if file_format == "gpkg" else "identification.zip")
+        path.write_bytes(downloaded.content)
+        vector_path = str(path) if file_format == "gpkg" else f"zip://{path.as_posix()}!identification.shp"
+        with fiona.open(vector_path) as layer:
+            assert layer.crs.to_epsg() == 4326
+            feature, = layer
+            geometry = shape(feature.geometry)
+            if geometry.geom_type == "MultiPolygon":
+                geometry, = geometry.geoms
+            assert geometry.bounds == pytest.approx((121, 31.99993, 121.00009, 32), abs=1e-10)
+            hole, = geometry.interiors
+            assert hole.bounds == pytest.approx((121.00002, 31.99998, 121.00003, 31.99999), abs=1e-10)
+            assert feature.properties["class_name"] == "水系"
+            assert feature.properties["area_m2"] == pytest.approx(65.0, abs=0.1)
     assert [client.get(url).status_code for url in urls] == [401, 401]
     assert all("HttpOnly" in grant.headers["set-cookie"] for grant in grants)
     assert BROWSER_COOKIE not in client.cookies

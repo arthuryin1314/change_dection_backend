@@ -15,7 +15,7 @@ from rasterio.windows import Window
 from schemas.model.manifest import ModelManifest
 from .alignment import (
     ALIGNMENT_FAILURES, AlignmentValidationError, NoCommonValidPixelsError,
-    band_validity, check_overlap, validate_alignment,
+    band_validity, check_overlap, same_grid, validate_alignment,
 )
 
 
@@ -181,8 +181,7 @@ def run(
             datasets = _prepare_pair(stack, datasets, sources, output, adapter, manifest.input_bands)
         elif len(datasets) == 2:
             after = datasets[1]
-            if (after.crs, after.transform, after.width, after.height, after.res) != (
-                    source.crs, source.transform, source.width, source.height, source.res):
+            if not same_grid(after, source):
                 raise SameGridRequiredError("两期 CRS/transform/像素尺寸/网格必须一致，不自动重采样")
             if not any(np.any(band_validity(source, manifest.input_bands, window)
                               & band_validity(after, manifest.input_bands, window))

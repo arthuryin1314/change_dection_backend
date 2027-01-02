@@ -56,3 +56,14 @@ def test_render_preserves_nearest_pixel_colors_and_transparency(tmp_path):
                 [(0, 0, 0, 0), (0, 0, 255, 180), (128, 128, 128, 0)],
             ],
         )
+
+    # The map's five enabled legend entries leave valid background and NoData transparent.
+    all_five = render_classification_png(
+        str(classes), str(valid_mask), bbox="0,0,4,4", width=4, height=4, srs="EPSG:3857", classes=[1, 2, 3, 4, 5],
+    )
+    with Image.open(BytesIO(all_five)) as image:
+        assert [image.getpixel(point) for point in ((0, 0), (1, 0), (2, 0), (3, 0), (2, 1))] == [
+            (0, 0, 255, 180), (0, 128, 0, 180), (128, 128, 128, 180), (0, 255, 0, 180), (255, 0, 0, 180),
+        ]
+        assert image.getpixel((3, 1))[3] == 0  # Valid class 0, included in area statistics.
+        assert image.getpixel((1, 1))[3] == 0  # Invalid pixel with class 1.

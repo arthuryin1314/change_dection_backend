@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import sys
 
+from affine import Affine
 import numpy as np
 import pytest
 import rasterio
@@ -11,7 +12,7 @@ from rasterio.errors import NodataShadowWarning
 from rasterio.transform import from_origin
 
 from model_worker.runtime import DockerRuntime
-from rs_runner import run
+from rs_runner import SameGridRequiredError, run
 from rs_runner.alignment import AlignmentValidationError, NoCommonValidPixelsError, NoSpatialOverlapError
 from schemas.model.manifest import ModelManifest
 from tests.fixtures.pair_alignment import align_pair
@@ -66,6 +67,38 @@ def test_aligned_result_accepts_gdal_rewrite_of_original_cgcs2000_metadata(tmp_p
     assert result.valid_pixels == 39
     report = DockerRuntime._check_output(manifest, inputs, output, business=True)
     assert report["histogram"] == {"0": 39, "255": 24}
+
+
+def test_legacy_binary_model_accepts_equivalent_cgcs2000_and_rejects_a_shifted_grid(tmp_path):
+    manifest = ModelManifest.model_validate(change_manifest(version="1.0.0"))
+    before = Path(__file__).resolve().parents[1] / "fixtures" / "cgcs2000-zone40-2024.tif"
+    after = tmp_path / "after.tif"
+    result = tmp_path / "result.tif"
+
+    with rasterio.open(before) as source:
+        grid = source.transform
+        bands = source.read()
+        bands[0, 0, 0] += 1
+        write_raster(after, bands, transform=grid, nodata=source.nodata)
+
+    run(manifest, [before, after], result, ComparePair())
+    with rasterio.open(result) as saved:
+        assert (saved.crs.to_epsg(), saved.transform, saved.shape, saved.nodata) == (
+            4528, grid, (7, 9), 255,
+        )
+        expected = np.zeros((7, 9), dtype=np.uint8)
+        expected[0, 0] = 1
+        expected[1, 2] = 255
+        np.testing.assert_array_equal(saved.read(1), expected)
+    report = DockerRuntime._check_output(manifest, [before, after], result, business=True)
+    assert report["histogram"] == {"0": 61, "1": 1, "255": 1}
+
+    with rasterio.open(after, "r+") as shifted:
+        shifted.transform = grid * Affine.translation(1, 0)
+    rejected = tmp_path / "rejected.tif"
+    with pytest.raises(SameGridRequiredError, match="网格必须一致"):
+        run(manifest, [before, after], rejected, ComparePair())
+    assert not rejected.exists()
 
 
 @pytest.mark.parametrize("crs", [
