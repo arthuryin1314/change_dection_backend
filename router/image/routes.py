@@ -39,7 +39,7 @@ from schemas.image.contracts import (
 from schemas.image.upload_id import UploadIdError, parse_upload_id
 from schemas.image.resolution import ImageFieldError, read_resolution
 from schemas.resource.heavy_tasks import HeavyTaskId
-from services.image import content, lifecycle, map as image_map, map_publications, mutations, suggestions, upload_receipts, upload_sessions
+from services.image import content, lifecycle, map as image_map, map_publications, mutations, suggestions, upload_receipts
 from services.image.errors import WorkflowConflictError, WorkflowError, WorkflowNotFoundError, WorkflowSessionExpired
 from utils.date_parser import CaptureDateError
 from utils.gis.geoserver import MapRenderError
@@ -128,15 +128,7 @@ async def begin_upload(
 ):
     try:
         if payload.upload_id is None:
-            session = await asyncio.to_thread(
-                upload_sessions.begin_upload_session,
-                current_user.id,
-                file_name=payload.file_name,
-                file_size=payload.file_size,
-                chunk_size=payload.chunk_size,
-                total_chunks=payload.total_chunks,
-                file_hash=payload.file_hash,
-            )
+            session = await upload_receipts.begin_legacy(db, current_user.id, payload)
         else:
             session = await upload_receipts.begin(db, current_user.id, parse_upload_id(payload.upload_id), payload)
     except (WorkflowError, UploadIdError) as exc:
@@ -151,8 +143,7 @@ async def get_upload_receipt(
     current_user: Annotated[User, Depends(get_current_user)],
 ):
     try:
-        receipt = await upload_receipts.require_receipt(db, current_user.id, parse_upload_id(upload_id))
-        session = await upload_receipts.inspect(db, receipt)
+        session = await upload_receipts.inspect_owned(db, current_user.id, parse_upload_id(upload_id))
     except (WorkflowError, UploadIdError) as exc:
         _raise_http_error(exc, headers=PRIVATE_NO_STORE)
     return api_response(200, "已获取上传状态", _session_data(session), headers=PRIVATE_NO_STORE)

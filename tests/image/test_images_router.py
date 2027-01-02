@@ -622,6 +622,23 @@ def test_query_images_uses_one_escaped_filter_for_count_and_page():
     assert total == 12
 
 
+def test_legacy_upload_can_be_checked_and_cancelled_by_its_owner(monkeypatch, tmp_path):
+    monkeypatch.setattr(upload_sessions, "TMP_UPLOAD_DIR", tmp_path)
+    client = _make_client()
+    started = client.post("/api/images/uploads", json={
+        "fileName": "river.tif", "fileSize": 8, "chunkSize": 4, "totalChunks": 2, "fileHash": "b" * 32,
+    })
+    upload_id = started.json()["data"]["uploadId"]
+    path = f"/api/images/uploads/{upload_id}"
+    status = client.get(path)
+    assert status.status_code == 200, status.text
+    assert status.json()["data"]["status"] == "uploading"
+    cancelled = client.delete(path)
+    assert cancelled.status_code == 200, cancelled.text
+    assert cancelled.json()["data"]["status"] == "cancelled"
+    assert not (tmp_path / upload_id).exists()
+
+
 def test_begin_upload_returns_the_resumable_session_contract():
     client = _make_client()
     session = {

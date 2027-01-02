@@ -51,7 +51,9 @@ def _changed_artifact(result_id: int, artifact_name: str) -> ChangeResultError:
     })
 
 
-async def lease_artifact(db: AsyncSession, user_id: int, identity: int | str, artifact_name: str) -> tuple[Path, str]:
+async def lease_artifact(
+    db: AsyncSession, user_id: int, identity: int | str, artifact_name: str,
+) -> tuple[downloads.ResourceDownload, str]:
     async def owned_history() -> ChangeResult:
         if isinstance(identity, int):
             return await get_downloadable_history(db, identity, user_id)
@@ -70,8 +72,7 @@ async def lease_artifact(db: AsyncSession, user_id: int, identity: int | str, ar
     if (current.id != result_id or current.artifact_metadata != metadata or current_grid != grid
             or not await downloads.same_file(path, expected)):
         raise _changed_artifact(result_id, artifact_name)
-    await downloads.lease(db, path)
-    return path, media_type
+    return await downloads.lease(db, path, user_id, ("classification_change", str(result_id))), media_type
 
 
 @dataclass(frozen=True)

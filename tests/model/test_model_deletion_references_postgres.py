@@ -9,6 +9,9 @@ from psycopg2.errors import CheckViolation
 from psycopg2.extras import Json
 
 from model_worker.runtime import RuntimeFailure
+from services.image import storage
+from services.model.builds import begin_validation, claim_build, publish_build
+from tests.support.accounts import confirm_account_closure
 from tests.support.inference import Containers, register, submit, worker
 from tests.support.worker_fixtures import GPU_IMAGE, gpu_package
 from utils.security.get_user_by_token import get_current_user
@@ -79,6 +82,65 @@ def _account(scope, **records):
             for record_type, count in sorted(records.items())
         ],
     }
+
+
+def test_shared_validation_finishes_after_uploader_closes_account(inference_env, monkeypatch):
+    env = inference_env
+    monkeypatch.setattr(storage, "IMAGE_DIR", env.root)
+    env.client.app.dependency_overrides.pop(get_current_user)
+    uploader_headers = _headers(env.user.id)
+    response = env.client.post("/api/models/upload", data={
+        "model_name": "独立于上传人的共享验证", "submission_id": str(uuid4()),
+    }, headers=uploader_headers, files={"file": ("model.zip", gpu_package("success"), "application/zip")})
+    assert response.status_code == 200, response.text
+    model = response.json()["data"]
+    url = f"/api/models/{model['model_id']}"
+    version_id = model["version_id"]
+    submission_id = model["submission_id"]
+    employee_source = env.root / "employee.tif"
+    employee_source.write_bytes(env.source.read_bytes())
+    with env.connection.cursor() as cursor:
+        another_admin = _create_user(cursor, "second-admin", "13800138001", admin=True)
+        employee = _create_user(cursor, "employee", "13800138002")
+        cursor.execute("INSERT INTO images (user_id, image_name, img_path) VALUES (%s, %s, %s) RETURNING id",
+                       (employee, "员工影像", str(employee_source)))
+        employee_image = cursor.fetchone()[0]
+
+    async def validate_after_closure():
+        async with env.sessions() as db:
+            claimed = await claim_build(db)
+            assert claimed is not None
+            version, attempt, _, _ = claimed
+            assert version.id == version_id
+            await begin_validation(db, version, attempt, GPU_IMAGE, "")
+
+            blocked = await asyncio.to_thread(env.client.delete, url, headers=_headers(another_admin))
+            assert blocked.status_code == 409, blocked.text
+            assert blocked.json()["data"]["versions"] == [{
+                "version_id": version_id, "version": "1.0.0", "accounts": [],
+                "system_records": [{"record_type": "version_processing", "count": 1}],
+            }]
+            closed = await asyncio.to_thread(confirm_account_closure, env.client, headers=uploader_headers)
+            assert closed.status_code == 200, closed.text
+            await publish_build(db, version, attempt, digest=GPU_IMAGE, result={}, logs="")
+
+    asyncio.run(validate_after_closure())
+    assert env.client.get(f"/api/models/uploads/{submission_id}", headers=_headers(another_admin)).status_code == 404
+    version_url = f"{url}/versions/{version_id}"
+    assert env.client.post(f"{version_url}/production", headers=_headers(another_admin)).status_code == 200
+    employee_version = env.client.get(version_url, headers=_headers(employee))
+    assert employee_version.status_code == 200, employee_version.text
+    assert employee_version.json()["data"]["status"] == "AVAILABLE"
+    assert env.client.delete(url, headers=_headers(employee)).status_code == 403
+    accepted = env.client.post("/api/identification-results", headers=_headers(employee), json={
+        "model_id": model["model_id"], "image_id": employee_image,
+    })
+    assert accepted.status_code == 202, accepted.text
+    blocked = env.client.delete(url, headers=_headers(another_admin))
+    assert blocked.status_code == 409, blocked.text
+    assert blocked.json()["data"]["versions"][0]["accounts"] == [
+        _account("ordinary_users", identification_task=(1, "QUEUED")),
+    ]
 
 
 @pytest.mark.parametrize("inference_env", ["orm"], indirect=True)

@@ -98,7 +98,7 @@ async def get_preview(db: AsyncSession, user_id: int, task_id: str) -> bytes:
         raise _raster_error(await asyncio.to_thread(_read_failure_status, row.id, row.artifact)) from exc
 
 
-async def get_raster_path(db: AsyncSession, user_id: int, task_id: str) -> Path:
+async def lease_raster(db: AsyncSession, user_id: int, task_id: str) -> downloads.ResourceDownload:
     row, _ = await get_completed_task(db, user_id, task_id)
     result_id, artifact = row.id, row.artifact
     await db.rollback()
@@ -111,8 +111,7 @@ async def get_raster_path(db: AsyncSession, user_id: int, task_id: str) -> Path:
     assert inspected.identity is not None
     if current.artifact != artifact or not await downloads.same_file(inspected.path, inspected.identity):
         raise _raster_error("temporarily_unreadable")
-    await downloads.lease(db, inspected.path)
-    return inspected.path
+    return await downloads.lease(db, inspected.path, user_id, ("binary_change", task_id))
 
 
 async def get_report(

@@ -71,6 +71,44 @@ def test_history_deletion_requires_review_of_vector_work_added_after_preview(inf
 
 
 @pytest.mark.postgres
+def test_active_vector_transfer_blocks_account_closure_until_response_finishes(inference_env, monkeypatch):
+    from router.exports.responses import LeasedDownload
+
+    client = inference_env.client
+    result_id = seed_legacy_result(inference_env, status="SUCCEEDED")
+    queued = client.post(VECTOR_URL, json=vector_request("identification", result_id, "shp"))
+    assert queued.status_code == 202, queued.text
+    export_id = queued.json()["data"]["id"]
+    assert client.portal.call(client.app.state.vector_exports.process_next)
+    granted = client.post(f"/api/exports/{export_id}/download")
+    assert granted.status_code == 200, granted.text
+    download_url = granted.json()["data"]["url"]
+    started, resume = Event(), Event()
+    send_file = LeasedDownload.__call__
+
+    async def wait_in_transfer(self, scope, receive, send):
+        async def observe(message):
+            if message["type"] == "http.response.start":
+                started.set()
+                assert await asyncio.to_thread(resume.wait, 10)
+            await send(message)
+
+        await send_file(self, scope, receive, observe)
+
+    monkeypatch.setattr(LeasedDownload, "__call__", wait_in_transfer)
+    with ThreadPoolExecutor() as threads:
+        transferring = threads.submit(client.get, download_url)
+        try:
+            assert started.wait(10)
+            blocked = client.delete("/api/users/deleteUser")
+            assert blocked.status_code == 409 and "download_transfer" in blocked.text, blocked.text
+        finally:
+            resume.set()
+        assert transferring.result(timeout=10).status_code == 200
+    assert "download_transfer" not in client.get("/api/users/deleteUser").text
+
+
+@pytest.mark.postgres
 def test_queue_deduplication_recovery_and_single_use_native_download(inference_env):
     from services.exports.lifecycle import VectorExportLifecycle
     from tests.support.inference import switch_owner

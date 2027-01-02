@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from hashlib import md5, sha256
 import os
 from threading import Event
-from time import monotonic, sleep
+from time import monotonic, sleep, time
 from uuid import uuid4
 
 import numpy as np
@@ -14,7 +14,7 @@ from sqlalchemy import text
 from config.db_config import get_db
 from services.image import lifecycle, map_publications, storage, upload_receipts, upload_sessions
 from services.resource import cleanup, recovery
-from tests.support.accounts import LEGACY_PASSWORD, VERIFIED_PHONE, authorization, login
+from tests.support.accounts import LEGACY_PASSWORD, VERIFIED_PHONE, authorization, confirm_account_closure, login
 from tests.support.postgres import POSTGRES_MARKS
 from tests.support.rasters import write_raster
 from utils.gis.geoserver import GeoServerRequestError
@@ -676,6 +676,52 @@ def test_late_map_can_only_clean_its_batch_after_image_deletion_or_replacement(u
     assert sorted(item["outcome"] for item in messages) == (["cancelled", "success"] if replace else ["cancelled"])
 
 
+def test_paused_upload_blocks_account_closure_until_cancelled(uploads, raster):
+    client, owner, other = uploads
+    owner_upload = _payload(b"12345678")
+    other_upload = _payload(b"abcdefgh")
+    for payload, headers in ((owner_upload, owner), (other_upload, other)):
+        assert client.post(UPLOADS, json=payload, headers=headers).status_code == 200
+        endpoint = f"{UPLOADS}/{payload['uploadId']}"
+        assert client.put(f"{endpoint}/chunks/0", headers=headers, files={"chunk": ("part", b"abcd")}).status_code == 200
+        paused = client.post(f"{endpoint}/pause", headers=headers)
+        assert paused.json()["data"]["status"] == "paused"
+
+    blocked = client.delete("/api/users/deleteUser", headers=owner)
+    assert blocked.status_code == 409, blocked.text
+    assert owner_upload["uploadId"] in blocked.text
+    assert other_upload["uploadId"] not in blocked.text
+
+    owner_endpoint = f"{UPLOADS}/{owner_upload['uploadId']}"
+    assert client.delete(owner_endpoint, headers=owner).json()["data"]["status"] == "cancelled"
+    assert confirm_account_closure(client, headers=owner).status_code == 200
+    other_endpoint = f"{UPLOADS}/{other_upload['uploadId']}"
+    assert client.get(other_endpoint, headers=other).json()["data"]["uploadedChunks"] == [0]
+
+
+def test_account_closure_removes_expired_upload_storage_without_touching_other_sessions(uploads, raster):
+    client, owner, other = uploads
+    owner_upload = _payload(b"12345678")
+    other_upload = _payload(b"abcdefgh")
+    for payload, headers in ((owner_upload, owner), (other_upload, other)):
+        assert client.post(UPLOADS, json=payload, headers=headers).status_code == 200
+        endpoint = f"{UPLOADS}/{payload['uploadId']}"
+        assert client.put(f"{endpoint}/chunks/0", headers=headers, files={"chunk": ("part", b"abcd")}).status_code == 200
+    owner_storage_id = next(upload_id for upload_id in upload_sessions.iter_upload_session_ids()
+                            if upload_sessions.load_session(upload_id)["file_hash"] == owner_upload["fileHash"])
+    owner_journal = upload_sessions.session_dir(owner_storage_id) / upload_sessions.SESSION_META_FILE
+    expired_at = time() - upload_sessions.UPLOAD_TTL_SECONDS - 1
+    os.utime(owner_journal, (expired_at, expired_at))
+    owner_endpoint = f"{UPLOADS}/{owner_upload['uploadId']}"
+    assert client.get(owner_endpoint, headers=owner).json()["data"]["status"] == "expired"
+
+    closed = confirm_account_closure(client, headers=owner)
+    assert closed.status_code == 200, closed.text
+    assert not owner_journal.parent.exists()
+    other_endpoint = f"{UPLOADS}/{other_upload['uploadId']}"
+    assert client.get(other_endpoint, headers=other).json()["data"]["uploadedChunks"] == [0]
+
+
 def test_account_closure_waits_for_its_map_and_preserves_replaced_sidecar(uploads, raster, monkeypatch):
     client, owner, other = uploads
     payload = _payload(raster, chunk_size=512)
@@ -710,7 +756,7 @@ def test_account_closure_waits_for_its_map_and_preserves_replaced_sidecar(upload
     unrelated = source.with_suffix(".unrelated")
     unrelated.write_bytes(b"different file at the same path")
     unrelated.replace(sidecar)
-    closed = client.delete("/api/users/deleteUser", headers=owner)
+    closed = confirm_account_closure(client, headers=owner)
     assert closed.status_code == 200, closed.text
     assert not source.exists()
     assert not source.with_suffix(".tif.ovr").exists()

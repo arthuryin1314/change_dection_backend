@@ -12,10 +12,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.image import map_publications, records as crud_images
 from crud.resource.cleanup import list_identification_artifacts, try_asset_record_lock
+from schemas.image.upload_id import disk_upload_id
 from services.binary_change.artifacts import binary_cleanup_directory
 from services.change.storage import comparison_cleanup_directories
 from services.identification.storage import classification_cleanup_directory, classification_directory_ids
-from services.image import storage
+from services.image import storage, upload_sessions
 from services.image.errors import (
     WorkflowConflictError, WorkflowInputError, WorkflowNotFoundError, WorkflowRecordCorruptError,
 )
@@ -190,7 +191,7 @@ async def prepare_account_cleanup(
         retained_paths=retained_paths,
         image_paths=image_paths, layer_names=layer_names, map_sidecars=await _find_map_sidecars(db, layer_names),
         identification_directory_ids=sorted(directories), comparison_result_ids=comparison_result_ids,
-        binary_result_ids=binary_result_ids,
+        binary_result_ids=binary_result_ids, upload_storage_ids=await upload_sessions.account_storage_ids(db, user_id),
     )
 
 
@@ -359,8 +360,20 @@ async def finish_cleanup(operation_id: str, *, db: AsyncSession | None = None) -
         if not removed and result_id not in remaining_results[field]:
             remaining_results[field].append(result_id)
 
-    if pending_paths or pending_layers or any(remaining_results.values()):
-        operation.update(image_paths=pending_paths, layer_names=pending_layers, **remaining_results)
+    pending_uploads = []
+    if db is not None and operation["kind"] == "user_image_delete":
+        for value in operation.get("upload_storage_ids", ()):
+            if (upload_id := disk_upload_id(value)) is not None and (
+                not await try_asset_record_lock(db, upload_id)
+                or not await asyncio.to_thread(upload_sessions.remove_account_session, upload_id, operation["user_id"])
+            ):
+                pending_uploads.append(upload_id)
+    else:
+        pending_uploads.extend(operation.get("upload_storage_ids", ()))
+
+    if pending_paths or pending_layers or any(remaining_results.values()) or pending_uploads:
+        operation.update(image_paths=pending_paths, layer_names=pending_layers,
+                         upload_storage_ids=pending_uploads, **remaining_results)
         await asyncio.to_thread(save_operation, operation)
         return False
     cancel_cleanup(operation_id)

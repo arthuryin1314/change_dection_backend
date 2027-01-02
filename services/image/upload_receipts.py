@@ -24,7 +24,7 @@ from services.image import mutations, upload_sessions
 from services.image.errors import (
     IMAGE_NOT_FOUND_MESSAGE, UPLOAD_NOT_FOUND_MESSAGE, UploadBusyError, WorkflowConflictError, WorkflowNotFoundError,
 )
-from services.resource.heavy_tasks import heavy_tasks
+from services.resource.heavy_tasks import HeavyTaskSlot, heavy_tasks
 
 
 logger = logging.getLogger(__name__)
@@ -100,6 +100,33 @@ def _legacy_session(user_id: int, upload_id: UploadId) -> bool:
     return meta is not None and not meta.get("has_receipt") and meta.get("user_id") == user_id
 
 
+async def account_closure_blockers(db: AsyncSession, user_id: int) -> dict[str, list[str | int]]:
+    receipts_for_owner = await receipts.open_for_owner(db, user_id)
+
+    def active_ids() -> list[str | int]:
+        active: set[str] = set()
+        for receipt in receipts_for_owner:
+            storage_id = UploadId(receipt.storage_id)
+            if not _unbound_replacement(receipt) and _blocks_account(storage_id, upload_sessions.find_session(storage_id)):
+                active.add(receipt.upload_id)
+        for upload_id, meta in upload_sessions.account_sessions(user_id):
+            if not meta.get("has_receipt") and _blocks_account(upload_id, meta):
+                active.add(upload_id)
+        return sorted(active)
+
+    active = await asyncio.to_thread(active_ids)
+    return {"image_upload": active} if active else {}
+
+
+def _blocks_account(storage_id: UploadId, meta: dict | None) -> bool:
+    if meta is None:
+        return upload_sessions.has_completion_lock(storage_id)
+    if meta.get("ownership_verified") is True:
+        return False
+    return (upload_sessions.session_has_pending_assets(meta) or upload_sessions.has_completion_lock(storage_id)
+            or (meta.get("status") == "uploading" and not upload_sessions.session_expired(storage_id)))
+
+
 async def resolve_receipt(db: AsyncSession, user_id: int, upload_id: UploadId) -> ImageUploadReceipt | None:
     """A missing result denotes a matching legacy session. Internal storage IDs are never public."""
     if _legacy_session(user_id, upload_id):
@@ -118,6 +145,16 @@ async def require_receipt(db: AsyncSession, user_id: int, upload_id: UploadId) -
     if receipt is None:
         raise WorkflowNotFoundError(UPLOAD_NOT_FOUND_MESSAGE)
     return receipt
+
+
+async def begin_legacy(db: AsyncSession, user_id: int, payload: UploadSessionRequest) -> dict:
+    if not await keep_user_for_owned_write(db, user_id):
+        raise WorkflowNotFoundError("未找到当前账号，请重新登录")
+    return await HeavyTaskSlot.complete(asyncio.to_thread(
+        upload_sessions.begin_upload_session, user_id,
+        file_name=payload.file_name, file_size=payload.file_size, chunk_size=payload.chunk_size,
+        total_chunks=payload.total_chunks, file_hash=payload.file_hash,
+    ))
 
 
 async def begin(db: AsyncSession, user_id: int, upload_id: UploadId, payload: UploadSessionRequest) -> dict:
@@ -188,6 +225,32 @@ async def inspect(db: AsyncSession, receipt: ImageUploadReceipt) -> dict:
     return await _refresh_snapshot(db, receipt, _transfer_status(storage_id, parts, receipt.total_chunks), parts)
 
 
+async def inspect_owned(db: AsyncSession, user_id: int, upload_id: UploadId) -> dict:
+    receipt = await resolve_receipt(db, user_id, upload_id)
+    if receipt is None:
+        return await _legacy_snapshot(db, user_id, upload_id)
+    return await inspect(db, receipt)
+
+
+async def _legacy_snapshot(db: AsyncSession, user_id: int, upload_id: UploadId) -> dict:
+    if await _processing(db, upload_id):
+        status = "processing"
+    else:
+        status = None
+    meta = upload_sessions.load_session(upload_id)
+    if meta.get("has_receipt") or meta.get("user_id") != user_id:
+        raise WorkflowNotFoundError(UPLOAD_NOT_FOUND_MESSAGE)
+    parts = upload_sessions.uploaded_chunks(upload_id)
+    if status is None:
+        if meta.get("status") == "completed":
+            status = "saved"
+        elif upload_sessions.session_expired(upload_id):
+            status = "expired"
+        else:
+            status = _transfer_status(upload_id, parts, meta["total_chunks"])
+    return {"upload_id": upload_id, "uploaded_chunks": parts, "total_chunks": meta["total_chunks"], "status": status}
+
+
 def _transfer_status(storage_id: UploadId, parts: list[int], total_chunks: int) -> str:
     if upload_sessions.session_paused(storage_id):
         return "paused"
@@ -224,7 +287,19 @@ async def control(
 ) -> dict:
     if not await keep_user_for_owned_write(db, user_id):
         raise WorkflowNotFoundError("未找到当前账号，请重新登录")
-    receipt = await require_receipt(db, user_id, upload_id)
+    receipt = await resolve_receipt(db, user_id, upload_id)
+    if receipt is None:
+        if not await try_asset_record_lock(db, upload_id):
+            raise UploadBusyError(upload_id)
+        snapshot = await _legacy_snapshot(db, user_id, upload_id)
+        status = snapshot["status"]
+        if action == "cancel" and status in ("uploading", "awaiting_confirmation", "paused", "expired"):
+            await HeavyTaskSlot.complete(asyncio.to_thread(upload_sessions.discard_session, upload_id))
+            snapshot.update(uploaded_chunks=[], status="expired" if status == "expired" else "cancelled")
+        elif action != "cancel" and status in ("uploading", "awaiting_confirmation", "paused"):
+            upload_sessions.set_session_paused(upload_id, action == "pause")
+            snapshot["status"] = _transfer_status(upload_id, snapshot["uploaded_chunks"], snapshot["total_chunks"])
+        return snapshot
     if receipt.status != "open":
         return await _terminal_snapshot(db, receipt)
     storage_id = UploadId(receipt.storage_id)
@@ -262,7 +337,7 @@ async def receive_chunk(
         async with chunk as source:
             upload_id = parse_upload_id(raw_upload_id)
             receipt = await resolve_receipt(db, user_id, upload_id)
-            if receipt is not None and not await keep_user_for_owned_write(db, user_id):
+            if not await keep_user_for_owned_write(db, user_id):
                 raise WorkflowNotFoundError("未找到当前账号，请重新登录")
             storage_id = UploadId(receipt.storage_id) if receipt is not None else upload_id
             if not await try_asset_record_lock(db, storage_id):
@@ -270,6 +345,7 @@ async def receive_chunk(
                     raise UploadBusyError(upload_id)
                 await lock_asset_record(db, storage_id)
             if receipt is None:
+                require_legacy_open(upload_id)
                 return await slot.run_sync(upload_sessions.save_upload_chunk, user_id, upload_id, chunk_index, source)
             receipt = await require_receipt(db, user_id, upload_id)
             await ensure_open(db, receipt)
@@ -282,6 +358,15 @@ async def receive_chunk(
                 # A concurrent deletion or replacement can retire the receipt during a staged write.
                 return await _refresh_snapshot(db, receipt, status, parts)
             return _snapshot(receipt, status, parts)
+
+
+def require_legacy_open(upload_id: UploadId) -> None:
+    status = ("expired" if upload_sessions.session_expired(upload_id) else
+              "paused" if upload_sessions.session_paused(upload_id) else None)
+    if status is not None:
+        message = ("这次上传已结束，请先核对上传结果。" if status == "expired" else
+                   "这次上传已暂停，请手动继续后再上传或保存。")
+        raise WorkflowConflictError(message, error_code="UPLOAD_NOT_OPEN", upload_id=upload_id, status=status)
 
 
 async def ensure_open(db: AsyncSession, receipt: ImageUploadReceipt) -> None:

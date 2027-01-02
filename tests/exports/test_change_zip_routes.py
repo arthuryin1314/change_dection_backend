@@ -169,7 +169,8 @@ def test_expiry_refuses_new_streams_and_keeps_zip_until_two_existing_streams_end
         try:
             assert all(began.wait(10) for began, _ in streams.values())
             blocked = client.delete("/api/users/deleteUser")
-            assert blocked.status_code == 409 and "仍在打包或下载" in blocked.json()["message"]
+            assert blocked.status_code == 409
+            assert [(item["kind"], item["count"]) for item in blocked.json()["data"]["blockers"]] == [("download_transfer", 2)]
             with env.connection.cursor() as cursor:
                 cursor.execute("UPDATE change_zip_exports SET expires_at=now() WHERE id=%s", (export_id,))
             assert client.get(URL, params=requested).json()["data"]["status"] == "expired"
@@ -193,7 +194,43 @@ def test_expiry_refuses_new_streams_and_keeps_zip_until_two_existing_streams_end
     assert restarted.status_code == 202 and restarted.json()["data"]["id"] != export_id
     assert client.portal.call(lifecycle.process_next)
     assert [message["outcome"] for message in _messages(client)] == ["success", "success"]
-    assert client.delete("/api/users/deleteUser").status_code == 200
+    from tests.support.accounts import confirm_account_closure
+
+    assert confirm_account_closure(client).status_code == 200
+
+
+@pytest.mark.postgres
+def test_direct_artifact_transfer_points_to_its_current_personal_task(comparison_env, monkeypatch):
+    from router.resource.responses import ResultDownload
+
+    client = comparison_env.client
+    _, result_id = _complete_comparison(comparison_env)
+    (task,) = client.get("/api/tasks?kind=classification_change").json()["data"]["items"]
+    started, resume = Event(), Event()
+    send_file = ResultDownload.__call__
+
+    async def wait_in_transfer(self, scope, receive, send):
+        async def observe(message):
+            if message["type"] == "http.response.start":
+                started.set()
+                assert await asyncio.to_thread(resume.wait, 10)
+            await send(message)
+
+        await send_file(self, scope, receive, observe)
+
+    monkeypatch.setattr(ResultDownload, "__call__", wait_in_transfer)
+    with ThreadPoolExecutor() as threads:
+        transferring = threads.submit(client.get, f"/api/change-results/history/{result_id}/artifacts/visualization.png")
+        try:
+            assert started.wait(10)
+            preview = client.get("/api/users/deleteUser")
+            (blocker,) = preview.json()["data"]["blockers"]
+            assert blocker == {"kind": "download_transfer", "count": 1,
+                               "targets": [{"type": "task", "id": str(task["id"])}]}
+        finally:
+            resume.set()
+        assert transferring.result(timeout=10).status_code == 200
+    assert client.get("/api/users/deleteUser").json()["data"]["blockers"] == []
 
 
 @pytest.mark.postgres
@@ -291,13 +328,17 @@ def test_zip_admission_and_account_closure_share_the_owner_lock(comparison_env, 
             blocked = closing.result(timeout=10)
         assert blocked.status_code == 409 and "分类对比 ZIP" in blocked.json()["message"]
     else:
+        from tests.support.accounts import account_closure_confirmation
+
+        confirmation = account_closure_confirmation(client)["confirmation_token"]
+
         async def close_before_submission(threads):
             async with env.sessions() as db:
                 await get_user_by_id(db, owner_id, lock=True)
                 lock_owner = await db.scalar(text("SELECT pg_backend_pid()"))
                 submitting = threads.submit(client.post, URL, json=requested)
                 await asyncio.to_thread(wait_for_blocked_request, env, lock_owner, submitting)
-                assert (await close_account(db, owner_id))["id"] == owner_id
+                assert (await close_account(db, owner_id, env.user.token_version, confirmation))["id"] == owner_id
                 return submitting
 
         with ThreadPoolExecutor(1) as threads:

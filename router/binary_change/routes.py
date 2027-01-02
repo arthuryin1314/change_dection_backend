@@ -160,10 +160,10 @@ async def get_preview(task_id: BinaryTaskId, db: Database, current_user: Current
 @router.get("/{task_id}/result/raster")
 async def download_raster(task_id: BinaryTaskId, db: Database, current_user: CurrentUser):
     try:
-        path = await results.get_raster_path(db, current_user.id, task_id)
+        download = await results.lease_raster(db, current_user.id, task_id)
     except BinaryTaskError as exc:
         raise _http_error(exc) from exc
-    return ResultDownload(path, media_type="image/tiff", filename=f"binary-change-{task_id}.tif")
+    return ResultDownload(download, media_type="image/tiff", filename=f"binary-change-{task_id}.tif")
 
 
 @router.get("/{task_id}/result/vector", deprecated=True)

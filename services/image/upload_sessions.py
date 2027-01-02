@@ -14,7 +14,7 @@ from uuid import uuid4
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from crud.image import records as crud_images
-from crud.image.upload_receipts import get_receipt_for_storage
+from crud.image.upload_receipts import get_receipt_for_storage, storage_ids_for_owner
 from crud.resource.cleanup import try_asset_record_lock
 from models.images import Image
 from schemas.image.upload_id import UploadId, disk_upload_id
@@ -181,7 +181,7 @@ def begin_upload_session(
             continue
         if not meta.get("has_receipt") and meta.get("status") == "uploading" and all(
             meta.get(key) == value for key, value in expected.items()
-        ):
+        ) and not session_expired(upload_id):
             return _session_snapshot(upload_id, meta)
 
     upload_id = UploadId(uuid4().hex)
@@ -277,19 +277,42 @@ def session_has_pending_assets(meta: dict) -> bool:
     )
 
 
-def has_unresolved_account_uploads(user_id: int) -> bool:
+def account_sessions(user_id: int) -> Iterator[tuple[UploadId, dict]]:
     for upload_id in iter_upload_session_ids():
         try:
             meta = load_session(upload_id)
         except WorkflowNotFoundError:
             continue
         except WorkflowRecordCorruptError:
-            logger.warning("无法识别待恢复的上传会话 upload_id=%s", upload_id, exc_info=True)
+            logger.warning("无法识别上传会话 upload_id=%s", upload_id, exc_info=True)
             continue
-        if (meta.get("user_id") == user_id and meta.get("status") in _UNRESOLVED_COMMIT_STATUSES
-                and meta.get("ownership_verified") is not True):
-            return True
-    return False
+        if meta.get("user_id") == user_id:
+            yield upload_id, meta
+
+
+def has_unresolved_account_uploads(user_id: int) -> bool:
+    return any(meta.get("status") in _UNRESOLVED_COMMIT_STATUSES and meta.get("ownership_verified") is not True
+               for _, meta in account_sessions(user_id))
+
+
+async def account_storage_ids(db: AsyncSession, user_id: int) -> list[UploadId]:
+    stored_ids = await storage_ids_for_owner(db, user_id)
+    journal_ids = await asyncio.to_thread(lambda: [upload_id for upload_id, _ in account_sessions(user_id)])
+    return sorted(set(stored_ids).union(journal_ids))
+
+
+def remove_account_session(upload_id: UploadId, user_id: int) -> bool:
+    try:
+        meta = find_session(upload_id)
+    except WorkflowRecordCorruptError:
+        # A durable upload receipt established ownership when the cleanup was prepared.
+        meta = None
+    if meta is not None and meta.get("user_id") != user_id:
+        return True
+    if meta is not None and session_has_pending_assets(meta):
+        return False
+    discard_session(upload_id)
+    return not session_dir(upload_id).exists()
 
 
 async def save_prepared_assets(upload_id: UploadId, meta: dict) -> None:

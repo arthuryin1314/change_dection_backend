@@ -74,12 +74,6 @@ async def latest_version(db: AsyncSession, user_id: int, request: PdfReportReque
     return await db.scalar(_by_scope(user_id, request).where(PdfReportExport.version_key == key).limit(1))
 
 
-async def has_active_reports(db: AsyncSession, user_id: int) -> bool:
-    return await db.scalar(select(exists().where(
-        PdfReportExport.user_id == user_id, PdfReportExport.status.in_(ACTIVE_STATUSES),
-    ))) is True
-
-
 async def get_for_task(db: AsyncSession, user_id: int, task_id: int) -> PdfReportExport | None:
     return await db.scalar(select(PdfReportExport).where(
         PdfReportExport.user_id == user_id, PdfReportExport.task_id == task_id,

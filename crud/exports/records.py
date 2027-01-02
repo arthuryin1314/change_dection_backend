@@ -34,12 +34,6 @@ async def latest(
     return await db.scalar(query.with_for_update() if lock else query)
 
 
-async def has_active_exports(db: AsyncSession, user_id: int) -> bool:
-    return (await db.scalar(select(VectorExport.id).where(
-        VectorExport.user_id == user_id, VectorExport.status.in_(ACTIVE_STATUSES),
-    ).limit(1))) is not None
-
-
 def _results_filter(user_id: int, source: ExportSource, result_ids: Collection[str | int]):
     return (
         VectorExport.user_id == user_id, VectorExport.source == source,

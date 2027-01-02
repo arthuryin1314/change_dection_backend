@@ -203,6 +203,7 @@ async def _create_image(
             completed = await upload_sessions.reconcile_upload_result(db, user_id, upload_id, meta, "create")
             if completed is not None:
                 return completed
+            upload_receipts.require_legacy_open(public_id)
 
         tif_path = None
         publication = None

@@ -138,10 +138,10 @@ async def get_change_history_artifact(
     current_user=Depends(get_current_user),
 ):
     try:
-        path, media_type = await downloads.lease_artifact(db, current_user.id, result_id, artifact_name)
+        download, media_type = await downloads.lease_artifact(db, current_user.id, result_id, artifact_name)
     except ChangeResultError as exc:
         raise _http_error(exc) from exc
-    return ResultDownload(path, media_type=media_type, filename=artifact_name)
+    return ResultDownload(download, media_type=media_type, filename=artifact_name)
 
 
 @router.get("/history/{result_id}/download.zip")
@@ -228,10 +228,10 @@ async def get_change_result_artifact(
     current_user=Depends(get_current_user),
 ):
     try:
-        path, media_type = await downloads.lease_artifact(db, current_user.id, str(request_id), artifact_name)
+        download, media_type = await downloads.lease_artifact(db, current_user.id, str(request_id), artifact_name)
     except ChangeResultError as exc:
         raise _http_error(exc) from exc
-    return ResultDownload(path, media_type=media_type, filename=artifact_name)
+    return ResultDownload(download, media_type=media_type, filename=artifact_name)
 
 
 @router.get("/{request_id}/download.zip")

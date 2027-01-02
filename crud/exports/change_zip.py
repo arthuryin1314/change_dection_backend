@@ -32,13 +32,6 @@ async def latest(db: AsyncSession, user_id: int, result_id: int, *, lock: bool =
     return await db.scalar(query.with_for_update() if lock else query)
 
 
-async def has_active(db: AsyncSession, user_id: int, downloading_ids: tuple[int, ...]) -> bool:
-    return bool(await db.scalar(select(ChangeZipExport.id).where(
-        ChangeZipExport.user_id == user_id,
-        or_(ChangeZipExport.status.in_(ACTIVE_STATUSES), ChangeZipExport.id.in_(downloading_ids)),
-    ).limit(1)))
-
-
 async def deletion_scope(
     db: AsyncSession, user_id: int, result_ids: Collection[int], *, lock: bool,
 ) -> list[ChangeZipExport]:

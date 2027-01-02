@@ -36,6 +36,10 @@ class LegacyPdfGeneration:
 _generations: dict[str, LegacyPdfGeneration] = {}
 
 
+def account_generation_ids(user_id: int) -> list[str]:
+    return [generation.id for generation in _generations.values() if generation.user_id == user_id]
+
+
 def affected_generations(
     user_id: int, comparison_ids: Sequence[int], binary_ids: Sequence[str],
 ) -> list[LegacyPdfGeneration]:

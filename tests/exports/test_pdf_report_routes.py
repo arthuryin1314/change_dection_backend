@@ -54,9 +54,13 @@ def _seed_binary_history(env):
 
     from tests.binary_change.test_binary_change_tasks import seed_saved_binary_result
 
-    return seed_saved_binary_result(
+    result_id = seed_saved_binary_result(
         env, np.ones((10, 11), dtype=np.uint8), "EPSG:6933", from_origin(100000, 3100000, 100, 100),
     )
+    with env.connection.cursor() as cursor:
+        cursor.execute("UPDATE personal_task_attempts SET status='SUCCEEDED', finished_at=now() WHERE business_id=%s",
+                       (result_id,))
+    return result_id
 
 
 def _change_image(env, name, date):
@@ -628,6 +632,10 @@ def test_pdf_admission_and_account_closure_share_the_owner_lock(inference_env, m
         assert blocked.status_code == 409 and "PDF 报告" in blocked.json()["message"]
         assert client.get(PDF_URL, params=payload).json()["data"]["status"] == "queued"
     else:
+        from tests.support.accounts import account_closure_confirmation
+
+        confirmation = account_closure_confirmation(client)["confirmation_token"]
+
         async def close_while_submit_waits():
             async with env.sessions() as db:
                 await get_user_by_id(db, owner_id, lock=True)
@@ -636,7 +644,7 @@ def test_pdf_admission_and_account_closure_share_the_owner_lock(inference_env, m
                     submitted = executor.submit(client.post, PDF_URL, json=submission)
                     try:
                         await asyncio.to_thread(wait_for_blocked_request, env, blocker, submitted)
-                        assert (await close_account(db, owner_id))["id"] == owner_id
+                        assert (await close_account(db, owner_id, env.user.token_version, confirmation))["id"] == owner_id
                     finally:
                         await db.rollback()
                     return submitted.result(timeout=10)
