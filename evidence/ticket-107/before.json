@@ -1,0 +1,34 @@
+{
+  "accountRows": {
+    "user_info": 1,
+    "binary_change_repair_requests": 0,
+    "binary_change_repairs": 0,
+    "binary_change_requests": 0,
+    "binary_change_results": 0,
+    "change_mapping_requests": 0,
+    "change_requests": 2,
+    "change_results": 2,
+    "change_zip_exports": 1,
+    "classification_results": 4,
+    "identification_requests": 0,
+    "image_map_publications": 0,
+    "image_metadata_preferences": 0,
+    "image_upload_receipts": 1,
+    "images": 4,
+    "notification_reminder_progress": 1,
+    "operation_notifications": 2,
+    "pdf_report_exports": 0,
+    "personal_tasks": 3,
+    "vector_exports": 0
+  },
+  "otherImages": 2,
+  "models": 1,
+  "ownerFiles": [
+    "A1-u001-after.tif",
+    "A1-u001-before.tif"
+  ],
+  "otherFiles": [
+    "A1-u002-after.tif",
+    "A1-u002-before.tif"
+  ]
+}

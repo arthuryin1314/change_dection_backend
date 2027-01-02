@@ -1,0 +1,32 @@
+{
+  "runId": "0db1e2a1a7e64e338e82ab7a6554700e",
+  "steps": [
+    {
+      "step": "role guards and foreign image id",
+      "result": [
+        [
+          "employee",
+          404
+        ],
+        [
+          "admin",
+          404
+        ]
+      ]
+    },
+    {
+      "step": "area guard, fallback link, release and refresh",
+      "result": [
+        [
+          "identification_area_scan"
+        ],
+        "/changeDetection/identification-history",
+        []
+      ]
+    },
+    {
+      "step": "new login in another tab invalidates old preview and retains new session",
+      "result": true
+    }
+  ]
+}

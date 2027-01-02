@@ -1,0 +1,88 @@
+{
+  "runId": "efc0809808864ad6aeb082c576e2c905",
+  "steps": [
+    {
+      "step": "role guards and foreign image id",
+      "result": [
+        [
+          "employee",
+          404
+        ],
+        [
+          "admin",
+          404
+        ]
+      ]
+    },
+    {
+      "step": "simultaneous blockers",
+      "result": [
+        "classification_change",
+        "image_upload",
+        "download_transfer"
+      ]
+    },
+    {
+      "step": "task link, private upload, task and history",
+      "result": true
+    },
+    {
+      "step": "after cancelling upload",
+      "result": [
+        "classification_change",
+        "download_transfer"
+      ]
+    },
+    {
+      "step": "previously authorized file completed",
+      "result": 1408
+    },
+    {
+      "step": "admin model restrictions",
+      "result": "版本 1.0.0\n普通用户合计\n地物分类对比历史：1 条\n地物分类对比任务（处理中）：1 条\n地物识别历史：2 条\n地物识别任务（排队中）：2 条"
+    },
+    {
+      "step": "accepted comparison survived logout",
+      "result": "SUCCEEDED"
+    },
+    {
+      "step": "old tab still displaying prior image",
+      "result": false
+    },
+    {
+      "step": "promotion and refreshed privileges",
+      "result": true
+    },
+    {
+      "step": "offline precheck recovered",
+      "result": {
+        "images": 4,
+        "identifications": 4,
+        "comparisons": 2,
+        "binary_results": 0,
+        "vector_exports": 0,
+        "pdf_reports": 0,
+        "change_zips": 1,
+        "tasks": 3
+      }
+    },
+    {
+      "step": "stale scope rejected",
+      "result": [
+        409,
+        "ACCOUNT_CLOSURE_PREVIEW_CHANGED"
+      ]
+    },
+    {
+      "step": "lost final HTTP reply rechecked session once without resubmission",
+      "result": {
+        "deletes": 1,
+        "session": 401
+      }
+    },
+    {
+      "step": "closure, foreign image, shared model, saved file",
+      "result": true
+    }
+  ]
+}
