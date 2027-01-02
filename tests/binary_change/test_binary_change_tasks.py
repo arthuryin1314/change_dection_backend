@@ -1113,7 +1113,10 @@ def test_timed_out_task_protects_model_until_worker_confirms_cleanup(inference_e
         assert result(env, task_id)["source"]["model"]["version_id"] == model["version_id"]
 
 
-def test_account_closure_keeps_version_protected_until_failed_container_is_cleaned(inference_env, monkeypatch):
+@pytest.mark.parametrize("failure, blocker_kind", [("TIMEOUT", "binary_change"), (None, "cleanup")])
+def test_account_closure_keeps_version_protected_until_container_is_cleaned(
+    inference_env, monkeypatch, failure, blocker_kind,
+):
     from model_worker.runtime import RuntimeFailure
 
     env = inference_env
@@ -1125,23 +1128,35 @@ def test_account_closure_keeps_version_protected_until_failed_container_is_clean
     monkeypatch.setattr(cleanup, "OPERATION_DIR", operations)
     task_id = submit(env, request)["task_id"]
     runtime = BinaryContainers()
-    runtime.failure = "TIMEOUT"
-    runtime.fail_cleanup = True
+    runtime.failure = failure
+    runtime.fail_cleanup = failure is not None
     worker = consumer(env, runtime)
-    try:
-        asyncio.run(worker.run_once())
-    except RuntimeFailure as error:
-        assert error.code == "CLEANUP_FAILED"
-    assert status(env, task_id)["cleanup_pending"]
+
+    async def workspace_occupied(_name):
+        raise OSError("已发布成果的工作目录仍在使用")
+
+    if failure is None:
+        with monkeypatch.context() as occupied:
+            occupied.setattr(worker, "remove_workspace", workspace_occupied)
+            assert asyncio.run(worker.run_once())
+    else:
+        with pytest.raises(RuntimeFailure) as error:
+            asyncio.run(worker.run_once())
+        assert error.value.code == "CLEANUP_FAILED"
+    assert status(env, task_id)["status"] == (failure or "SUCCEEDED")
 
     closed = env.client.delete("/api/users/deleteUser")
     assert closed.status_code == 409, closed.text
+    blockers = closed.json()["data"]["blockers"]
+    assert len(blockers) == 1 and blockers[0]["kind"] == blocker_kind and blockers[0]["count"] == 1
+    if failure is None:
+        assert blockers[0]["targets"] == []
     assert env.source.is_file()
     assert env.client.delete(f'/api/models/{model["model_id"]}').status_code == 409
 
     runtime.fail_cleanup = False
     asyncio.run(worker.recover())
-    assert status(env, task_id)["status"] == "TIMEOUT"
+    assert status(env, task_id)["status"] == (failure or "SUCCEEDED")
     closed = confirm_account_closure(env.client)
     assert closed.status_code == 200, closed.text
     assert env.client.get(f"{TASKS}/{task_id}").status_code == 404

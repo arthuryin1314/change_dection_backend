@@ -1,24 +1,18 @@
-import asyncio
 import binascii
 import json
 import logging
-from collections.abc import Sequence
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from crud.accounts import closure
 from crud.accounts.users import delete_user as delete_user_record
 from crud.accounts.users import get_user_by_id
 from crud.exports.records import invalidate_user
 from crud.exports import change_zip, pdf_reports
-from crud.identification.results import try_area_guard
 from crud.image import records as crud_images
-from crud.image.map_publications import pending_image_ids
-from models.images import Image
-from services.exports.account_closure import account_closure_blockers as export_blockers
-from services.image import lifecycle, upload_receipts, upload_sessions
+from services.accounts import closure_checks
+from services.image import lifecycle
 from services.image.errors import WorkflowConflictError
 from services.resource import cleanup, recovery
 from utils.security.jwt_utils import sign_token, verify_signed_token
@@ -38,7 +32,7 @@ _BLOCKER_MESSAGES = {
     "download_transfer": "仍有文件正在下载，请等待下载结束后再试。",
     "image_upload": "仍有未结束的影像上传，请完成或取消上传后再试。",
     "map_publication": "地图预览仍在处理，暂时不能注销账号。请在影像管理查看地图状态。",
-    "cleanup": "系统还在确认之前的影像或历史记录操作是否成功，暂时不能注销账号。请稍后再试。",
+    "cleanup": "系统还在清理相关资源或核对操作结果，暂时不能注销账号。请稍后再试。",
 }
 
 
@@ -60,63 +54,31 @@ class AccountClosureFailedError(Exception):
     pass
 
 
-async def _require_account(db: AsyncSession, user_id: int, token_version: int, *, lock: bool = False) -> None:
-    user = await get_user_by_id(db, user_id, lock=lock, refresh=True)
+async def _check_account(
+    db: AsyncSession, user_id: int, token_version: int, *, closing: bool = False,
+) -> tuple[closure_checks.ClosureWork, dict, str]:
+    user = await get_user_by_id(db, user_id, lock=closing, refresh=True)
     if user is None:
         raise AccountNotFoundError("用户不存在")
     if user.token_version != token_version:
         raise AccountSessionExpiredError
+    work = await closure_checks.inspect(db, user_id, closing=closing)
+    preview, scope_hash = _preview(user_id, token_version, work)
+    return work, preview, scope_hash
 
 
-def _blocker(kind: str, entries: Sequence[str | int | None]) -> dict:
-    if kind == "image_upload":
-        targets = [{"type": "upload", "id": str(entry)} for entry in entries if isinstance(entry, str)]
-    elif kind == "map_publication":
-        targets = [{"type": "image", "id": str(entry)} for entry in sorted({entry for entry in entries if isinstance(entry, int)})]
-    else:
-        targets = [{"type": "task", "id": str(entry)} for entry in sorted({entry for entry in entries if isinstance(entry, int)})]
-    return {"kind": kind, "count": len(entries), "targets": targets}
-
-
-async def _cleanup_blockers(user_id: int) -> list[str]:
-    operations = await asyncio.to_thread(recovery.unresolved_account_operations, user_id)
-    if await asyncio.to_thread(upload_sessions.has_unresolved_account_uploads, user_id):
-        operations.append("upload")
-    return operations
-
-
-async def _blockers(db: AsyncSession, user_id: int, *, closing: bool = False) -> list[dict]:
-    items: dict[str, Sequence[str | int | None]] = {}
-    items.update(await closure.unfinished_inference_and_comparisons(db, user_id))
-    items["map_publication"] = await pending_image_ids(db, user_id)
-    items.update(await upload_receipts.account_closure_blockers(db, user_id))
-    items.update(await export_blockers(db, user_id))
-    items["cleanup"] = await _cleanup_blockers(user_id)
-    if closing:
-        area_idle = await try_area_guard(db, user_id, scanning=False)
-    else:
-        # A preview only samples the already running scans and releases its lock immediately.
-        async with db.begin_nested() as probe:
-            area_idle = await try_area_guard(db, user_id, scanning=False)
-            await probe.rollback()
-    if not area_idle:
-        items["identification_area_scan"] = [None]
-    return [_blocker(kind, entries) for kind, entries in items.items() if entries]
-
-
-def _preview(user_id: int, token_version: int, images: list[Image], scope: dict[str, list[tuple]],
-             blockers: list[dict]) -> tuple[dict, str]:
-    image_scope = [(image.id, image.content_version, image.img_path) for image in images]
-    scope_hash = sha256(json.dumps([image_scope, scope], default=str, sort_keys=True).encode()).hexdigest()
+def _preview(user_id: int, token_version: int, work: closure_checks.ClosureWork) -> tuple[dict, str]:
+    image_scope = [(image.id, image.content_version, image.img_path) for image in work.images]
+    scope_hash = sha256(json.dumps([image_scope, work.scope], default=str, sort_keys=True).encode()).hexdigest()
     token = None
-    if not blockers:
+    if not work.blockers:
         token = sign_token(_TOKEN_TYPE, {
             "sub": str(user_id), "ver": token_version, "scope": scope_hash,
             "exp": int((datetime.now(timezone.utc) + timedelta(minutes=15)).timestamp()),
         })
     return {
-        "blockers": blockers,
-        "counts": {"images": len(images), **{kind: len(entries) for kind, entries in scope.items()}},
+        "blockers": work.blockers,
+        "counts": {"images": len(work.images), **{kind: len(entries) for kind, entries in work.scope.items()}},
         "confirmation_token": token,
     }, scope_hash
 
@@ -150,11 +112,8 @@ def _work_conflict(preview: dict) -> AccountClosureConflictError:
 
 async def preview_account_closure(db: AsyncSession, user_id: int, token_version: int) -> dict:
     try:
-        await _require_account(db, user_id, token_version)
-        blockers = await _blockers(db, user_id)
-        images = await crud_images.images_for_owner(db, user_id)
-        scope = await closure.owned_scope(db, user_id)
-        return _preview(user_id, token_version, images, scope, blockers)[0]
+        _, preview, _ = await _check_account(db, user_id, token_version)
+        return preview
     except (AccountNotFoundError, AccountSessionExpiredError):
         raise
     except Exception as exc:
@@ -165,23 +124,20 @@ async def preview_account_closure(db: AsyncSession, user_id: int, token_version:
 async def close_account(db: AsyncSession, user_id: int, token_version: int,
                         confirmation_token: str | None) -> dict[str, int]:
     try:
-        await _require_account(db, user_id, token_version, lock=True)
-        blockers = await _blockers(db, user_id, closing=True)
-        images = await crud_images.images_for_owner(db, user_id, lock=not blockers)
-        scope = await closure.owned_scope(db, user_id)
-        preview, scope_hash = _preview(user_id, token_version, images, scope, blockers)
+        work, preview, scope_hash = await _check_account(db, user_id, token_version, closing=True)
         _require_confirmation(confirmation_token, user_id, token_version, scope_hash, preview)
         try:
-            assets = await lifecycle.collect_deletion_assets(db, images)
+            assets = await lifecycle.collect_deletion_assets(db, work.images)
             operation_id = await cleanup.prepare_account_cleanup(
                 db, user_id, image_paths=assets.image_paths, layer_names=assets.layer_names,
-                comparison_result_ids=tuple(identity for identity, *_ in scope["comparisons"]),
-                binary_result_ids=tuple(identity for identity, *_ in scope["binary_results"]),
+                comparison_result_ids=tuple(identity for identity, *_ in work.scope["comparisons"]),
+                binary_result_ids=tuple(identity for identity, *_ in work.scope["binary_results"]),
+                upload_storage_ids=work.upload_storage_ids,
             )
         except WorkflowConflictError as exc:
             raise AccountClosureConflictError(
                 "ACCOUNT_CLOSURE_BLOCKED", str(exc),
-                {**preview, "blockers": [_blocker("cleanup", [None])], "confirmation_token": None},
+                {**preview, "blockers": [closure_checks.blocker("cleanup", [None])], "confirmation_token": None},
             ) from exc
     except (AccountNotFoundError, AccountSessionExpiredError, AccountClosureConflictError):
         await db.rollback()
@@ -196,14 +152,16 @@ async def close_account(db: AsyncSession, user_id: int, token_version: int,
         await invalidate_user(db, user_id)
         await pdf_reports.invalidate_user(db, user_id)
         await change_zip.invalidate_user(db, user_id)
-        await crud_images.delete_images(db, images)
+        await crud_images.delete_images(db, work.images)
         deleted = await delete_user_record(db, user_id)
         if not deleted:
             raise AccountNotFoundError("用户不存在")
         # The flushed deletes wait for in-flight changes to the original resource rows.
-        unresolved = await _cleanup_blockers(user_id)
+        unresolved = await closure_checks.unresolved_after_delete(user_id)
         if unresolved:
-            raise _work_conflict({**preview, "blockers": [_blocker("cleanup", unresolved)], "confirmation_token": None})
+            raise _work_conflict({
+                **preview, "blockers": [closure_checks.blocker("cleanup", unresolved)], "confirmation_token": None,
+            })
         commit_started = True
         await db.commit()
     except (AccountNotFoundError, AccountClosureConflictError):
@@ -226,5 +184,5 @@ async def close_account(db: AsyncSession, user_id: int, token_version: int,
 
     return {
         "id": user_id,
-        "deleted_images": len(images),
+        "deleted_images": len(work.images),
     }

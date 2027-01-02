@@ -165,6 +165,31 @@ def test_closure_confirmation_is_bound_to_the_account_and_the_login(closure_env)
     assert client.get("/api/users/info", headers=renewed).status_code == 200
 
 
+def test_closure_rolls_back_when_a_cleanup_becomes_unresolved_after_the_initial_check(closure_env, monkeypatch):
+    from crud.image import records as image_records
+
+    client, sessions, user_id, headers, _ = closure_env
+    confirmation = account_closure_confirmation(client, headers=headers)
+    delete_images = image_records.delete_images
+    pending = []
+
+    async def delete_with_concurrent_cleanup(db, images):
+        await delete_images(db, images)
+        pending.append(cleanup.prepare_cleanup("image_delete", user_id, [], [], []))
+
+    with monkeypatch.context() as racing:
+        racing.setattr(image_records, "delete_images", delete_with_concurrent_cleanup)
+        response = confirm_account_closure(client, headers=headers, confirmation=confirmation)
+    assert response.status_code == 409, response.text
+    assert response.json()["data"]["blockers"] == [{"kind": "cleanup", "count": 1, "targets": []}]
+    assert client.get("/api/users/info", headers=headers).status_code == 200
+    assert client.get(ACCOUNT_CLOSURE_PATH, headers=headers).json()["data"]["counts"]["images"] == 1
+    assert {operation.stem for operation in cleanup.OPERATION_DIR.glob("*.json")} == set(pending)
+
+    asyncio.run(recovery.recover_cleanup_operations(sessions))
+    assert confirm_account_closure(client, headers=headers).status_code == 200
+
+
 def test_processing_identification_prevents_closure_and_keeps_the_session(closure_env):
     client, sessions, user_id, headers, _ = closure_env
 
@@ -440,16 +465,18 @@ def test_unfinished_comparison_prevents_closure(closure_env, mapping_status):
     assert client.get("/api/users/info", headers=headers).status_code == 200
 
 
-def test_identification_worker_cleanup_blocks_until_completed(closure_env):
+@pytest.mark.parametrize("job_status, blocker_kind", [("TIMEOUT", "identification"), ("SUCCEEDED", "cleanup")])
+def test_identification_worker_cleanup_blocks_until_completed(closure_env, job_status, blocker_kind):
     client, sessions, user_id, headers, version_id = closure_env
 
-    async def record_failed_job():
+    async def record_unsettled_job():
         async with sessions.begin() as db:
             result_id = await db.scalar(update(ClassificationResult).where(ClassificationResult.user_id == user_id)
-                                        .values(status="FAILED").returning(ClassificationResult.id))
+                                        .values(status="SUCCEEDED" if job_status == "SUCCEEDED" else "FAILED")
+                                        .returning(ClassificationResult.id))
             db.add(InferenceJob(
                 id="f" * 32, result_id=result_id, version_id=version_id,
-                image_path="test.tif", status="TIMEOUT", container_name="test-pending-container",
+                image_path="test.tif", status=job_status, container_name="test-pending-container",
             ))
 
     async def finish_cleanup():
@@ -457,10 +484,10 @@ def test_identification_worker_cleanup_blocks_until_completed(closure_env):
             job = await db.get(InferenceJob, "f" * 32)
             job.finish_cleanup()
 
-    asyncio.run(record_failed_job())
+    asyncio.run(record_unsettled_job())
     busy = client.delete("/api/users/deleteUser", headers=headers)
     assert busy.status_code == 409
-    assert "单期地物识别任务还没有完全结束" in busy.json()["message"]
+    assert busy.json()["data"]["blockers"] == [{"kind": blocker_kind, "count": 1, "targets": []}]
     assert client.get("/api/users/info", headers=headers).status_code == 200
 
     asyncio.run(finish_cleanup())

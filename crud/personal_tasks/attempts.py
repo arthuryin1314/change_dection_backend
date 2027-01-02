@@ -163,6 +163,18 @@ async def get_owned_current_attempt(
     return (row[0], row[1]) if row is not None else None
 
 
+async def list_owner_current_attempts(
+    db: AsyncSession, user_id: int, kinds: Collection[TaskKind],
+) -> list[tuple[TaskKind, str, int, AttemptStatus]]:
+    rows = await db.execute(select(
+        PersonalTask.kind, PersonalTaskAttempt.business_id, PersonalTask.id, PersonalTaskAttempt.status,
+    ).join(PersonalTaskAttempt, PersonalTaskAttempt.task_id == PersonalTask.id).where(
+        PersonalTask.user_id == user_id, PersonalTask.current_attempt_no == PersonalTaskAttempt.attempt_no,
+        PersonalTask.kind.in_(kinds),
+    ))
+    return [(kind, business_id, task_id, status) for kind, business_id, task_id, status in rows]
+
+
 async def has_active_job_user(db: AsyncSession, job_id: str) -> bool:
     return (await db.execute(pending_attempts(inference_job_id=job_id).limit(1))).first() is not None
 

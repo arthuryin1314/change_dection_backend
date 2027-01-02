@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from crud.image import map_publications, records as crud_images
 from crud.resource.cleanup import list_identification_artifacts, try_asset_record_lock
-from schemas.image.upload_id import disk_upload_id
+from schemas.image.upload_id import UploadId, disk_upload_id
 from services.binary_change.artifacts import binary_cleanup_directory
 from services.change.storage import comparison_cleanup_directories
 from services.identification.storage import classification_cleanup_directory, classification_directory_ids
@@ -178,6 +178,7 @@ async def prepare_account_cleanup(
     db: AsyncSession, user_id: int, *,
     image_paths: list[str], layer_names: list[str],
     comparison_result_ids: tuple[int, ...], binary_result_ids: tuple[str, ...],
+    upload_storage_ids: Sequence[UploadId],
 ) -> str:
     operation_id = await _new_locked_operation_id(db, "系统正在处理这个账号的相关文件，请稍后再注销")
     directories = await asyncio.to_thread(
@@ -191,7 +192,7 @@ async def prepare_account_cleanup(
         retained_paths=retained_paths,
         image_paths=image_paths, layer_names=layer_names, map_sidecars=await _find_map_sidecars(db, layer_names),
         identification_directory_ids=sorted(directories), comparison_result_ids=comparison_result_ids,
-        binary_result_ids=binary_result_ids, upload_storage_ids=await upload_sessions.account_storage_ids(db, user_id),
+        binary_result_ids=binary_result_ids, upload_storage_ids=upload_storage_ids,
     )
 
 

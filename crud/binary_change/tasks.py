@@ -132,11 +132,14 @@ def requeue_task(job: InferenceJob, row: BinaryChangeResult) -> None:
     job.created_at = datetime.now(timezone.utc)
 
 
-async def unfinished_result_and_repair_ids(db: AsyncSession, user_id: int) -> tuple[list[str], list[int]]:
-    results = await db.scalars(select(BinaryChangeResult.id).join(
+async def unfinished_results_and_repairs(
+    db: AsyncSession, user_id: int,
+) -> tuple[list[tuple[str, str, str]], list[tuple[int, str, str]]]:
+    results = await db.execute(select(BinaryChangeResult.id, InferenceJob.id, InferenceJob.status).join(
         InferenceJob, InferenceJob.binary_result_id == BinaryChangeResult.id,
     ).where(BinaryChangeResult.user_id == user_id, InferenceJob.finished_at.is_(None)))
-    repairs = await db.scalars(select(BinaryChangeRepair.personal_task_id).join(
+    repairs = await db.execute(select(BinaryChangeRepair.personal_task_id, InferenceJob.id, InferenceJob.status).join(
         InferenceJob, InferenceJob.binary_repair_id == BinaryChangeRepair.id,
     ).where(BinaryChangeRepair.user_id == user_id, InferenceJob.finished_at.is_(None)))
-    return list(results), list(repairs)
+    return ([(result_id, job_id, status) for result_id, job_id, status in results],
+            [(task_id, job_id, status) for task_id, job_id, status in repairs])

@@ -25,16 +25,13 @@ def _stubs(monkeypatch, *, user=True, cleanup=False):
         "delete_user_record",
         AsyncMock(return_value={"user_id": 7}),
     )
-    monkeypatch.setattr(account_closure, "_blockers", AsyncMock(return_value=[]))
+    work = account_closure.closure_checks.ClosureWork([], [], {"comparisons": [], "binary_results": []}, [])
+    monkeypatch.setattr(account_closure.closure_checks, "inspect", AsyncMock(return_value=work))
     monkeypatch.setattr(account_closure, "invalidate_user", AsyncMock())
     monkeypatch.setattr(account_closure.pdf_reports, "invalidate_user", AsyncMock())
     monkeypatch.setattr(account_closure.change_zip, "invalidate_user", AsyncMock())
-    monkeypatch.setattr(account_closure, "_cleanup_blockers", AsyncMock(return_value=[]))
-    monkeypatch.setattr(account_closure.crud_images, "images_for_owner", AsyncMock(return_value=[]))
+    monkeypatch.setattr(account_closure.closure_checks, "unresolved_after_delete", AsyncMock(return_value=[]))
     monkeypatch.setattr(account_closure.crud_images, "delete_images", AsyncMock())
-    monkeypatch.setattr(account_closure.closure, "owned_scope", AsyncMock(return_value={
-        "comparisons": [], "binary_results": [],
-    }))
     monkeypatch.setattr(account_closure.cleanup, "prepare_account_cleanup", AsyncMock(return_value="op-1"))
     finish_cleanup = AsyncMock(return_value=cleanup)
     monkeypatch.setattr(
