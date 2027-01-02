@@ -1,0 +1,210 @@
+{
+  "runId": "74617aed96d04635bbaba09600a4abb3",
+  "pymupdf": "1.28.2",
+  "pdfs": [
+    {
+      "source": "classification_change",
+      "label": "classification",
+      "resultId": 1,
+      "id": 1,
+      "unit": "m2",
+      "matchedPreview": true,
+      "file": "classification.pdf",
+      "bytes": 24006,
+      "sha256": "3addd9a7c8922c8aa61003f60c1f201f7cda2e5a92c5ce37840a7f5a9637ee43",
+      "matrixCells": 36,
+      "matrixPdfM2": [
+        [
+          1848,
+          2184,
+          714,
+          1785,
+          2373,
+          861
+        ],
+        [
+          1701,
+          1197,
+          2310,
+          1365,
+          966,
+          2373
+        ],
+        [
+          1659,
+          2163,
+          1050,
+          1932,
+          2310,
+          798
+        ],
+        [
+          1512,
+          945,
+          2478,
+          1092,
+          1008,
+          2100
+        ],
+        [
+          1680,
+          1722,
+          987,
+          1890,
+          2394,
+          672
+        ],
+        [
+          1554,
+          1008,
+          2310,
+          1155,
+          1134,
+          2268
+        ]
+      ],
+      "changeDirections": 30,
+      "embeddedTransitionPixelDisagreements": 0,
+      "embeddedTransitionSize": [
+        51,
+        59
+      ],
+      "pages": 6,
+      "imagesPerPage": [
+        0,
+        4,
+        1,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "source": "binary_change",
+      "label": "binary",
+      "resultId": "832062b63a2d482cbf746b7affde1d08",
+      "id": 2,
+      "unit": "m2",
+      "matchedPreview": true,
+      "file": "binary.pdf",
+      "bytes": 15865,
+      "sha256": "54947b1a3dd2de858f6bde0e953a3a4f9985ab0d0ddb23dc1be15fe60f9767c2",
+      "stats": [
+        "47649 平方米",
+        "57498 平方米",
+        "82.87%"
+      ],
+      "embeddedBinaryPixelDisagreements": 0,
+      "embeddedBinarySize": [
+        64,
+        64
+      ],
+      "grayNoDataPixels": 1358,
+      "pages": 1,
+      "imagesPerPage": [
+        3
+      ]
+    },
+    {
+      "source": "classification_change",
+      "label": "classification-zero",
+      "resultId": 2,
+      "id": 3,
+      "unit": "m2",
+      "matchedPreview": true,
+      "file": "classification-zero.pdf",
+      "bytes": 18592,
+      "sha256": "1505405059cfdfa25826843dc740d9152178155baee963253b6144c306a25440",
+      "matrixCells": 36,
+      "matrixPdfM2": [
+        [
+          13503,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          13272,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          13146,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          12327,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          12831,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          12999
+        ]
+      ],
+      "changeDirections": 0,
+      "embeddedTransitionPixelDisagreements": 0,
+      "embeddedTransitionSize": [
+        64,
+        64
+      ],
+      "pages": 4,
+      "imagesPerPage": [
+        0,
+        3,
+        1,
+        0
+      ]
+    },
+    {
+      "source": "binary_change",
+      "label": "binary-zero",
+      "resultId": "e8c7dbc23be24866b608f7457b285c3a",
+      "id": 4,
+      "unit": "m2",
+      "matchedPreview": true,
+      "file": "binary-zero.pdf",
+      "bytes": 14755,
+      "sha256": "2c7d984641b57c6b63a59e693c7a962c7e9bf220b45bf31af632882085396483",
+      "stats": [
+        "0 平方米",
+        "78078 平方米",
+        "0%"
+      ],
+      "embeddedBinaryPixelDisagreements": 0,
+      "embeddedBinarySize": [
+        64,
+        64
+      ],
+      "grayNoDataPixels": 378,
+      "pages": 1,
+      "imagesPerPage": [
+        3
+      ]
+    }
+  ]
+}

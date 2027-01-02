@@ -1,0 +1,1081 @@
+{
+  "runId": "74617aed96d04635bbaba09600a4abb3",
+  "browser": "159.0.8154.113",
+  "identification": {
+    "labels": [
+      "房屋建筑",
+      "水系",
+      "种植土地",
+      "林地",
+      "道路",
+      "其他（透明背景）"
+    ],
+    "colors": [
+      "rgb(255, 0, 0)",
+      "rgb(0, 0, 255)",
+      "rgb(0, 255, 0)",
+      "rgb(0, 128, 0)",
+      "rgb(128, 128, 128)"
+    ],
+    "transparentBackgroundPixels": 643,
+    "transparentInvalidPixels": 378
+  },
+  "comparisons": {
+    "classification": {
+      "classes": [
+        "其他／背景",
+        "水系",
+        "林地",
+        "道路",
+        "种植土地",
+        "房屋建筑"
+      ],
+      "matrixCells": 36,
+      "matrixPixels": [
+        [
+          88,
+          104,
+          34,
+          85,
+          113,
+          41
+        ],
+        [
+          81,
+          57,
+          110,
+          65,
+          46,
+          113
+        ],
+        [
+          79,
+          103,
+          50,
+          92,
+          110,
+          38
+        ],
+        [
+          72,
+          45,
+          118,
+          52,
+          48,
+          100
+        ],
+        [
+          80,
+          82,
+          47,
+          90,
+          114,
+          32
+        ],
+        [
+          74,
+          48,
+          110,
+          55,
+          54,
+          108
+        ]
+      ],
+      "matrixM2Ideal": [
+        [
+          1848,
+          2184,
+          714,
+          1785,
+          2373,
+          861
+        ],
+        [
+          1701,
+          1197,
+          2310,
+          1365,
+          966,
+          2373
+        ],
+        [
+          1659,
+          2163,
+          1050,
+          1932,
+          2310,
+          798
+        ],
+        [
+          1512,
+          945,
+          2478,
+          1092,
+          1008,
+          2100
+        ],
+        [
+          1680,
+          1722,
+          987,
+          1890,
+          2394,
+          672
+        ],
+        [
+          1554,
+          1008,
+          2310,
+          1155,
+          1134,
+          2268
+        ]
+      ],
+      "matrixM2Raw": [
+        [
+          1847.9999960588164,
+          2183.9999951075956,
+          713.9999985117864,
+          1784.9999955829699,
+          2372.9999960020527,
+          860.9999986488716
+        ],
+        [
+          1700.9999971129073,
+          1196.9999972475475,
+          2309.9999954818727,
+          1364.9999974743344,
+          965.9999977861455,
+          2372.999994234931
+        ],
+        [
+          1658.999996519153,
+          2162.9999950873416,
+          1049.99999766652,
+          1931.9999947818135,
+          2309.9999961020562,
+          797.9999987768903
+        ],
+        [
+          1511.999997397795,
+          944.9999978587969,
+          2477.999995399246,
+          1091.999997656873,
+          1007.999997582499,
+          2099.9999947742167
+        ],
+        [
+          1679.9999965148993,
+          1721.9999959905697,
+          986.999998162073,
+          1889.9999954981656,
+          2393.9999958980998,
+          671.9999990237916
+        ],
+        [
+          1553.9999974312354,
+          1007.9999978312081,
+          2309.9999957307878,
+          1154.9999979755753,
+          1133.9999975282055,
+          2267.9999944532105
+        ]
+      ],
+      "beforeRowTotals": [
+        465,
+        472,
+        472,
+        435,
+        445,
+        449
+      ],
+      "afterColumnTotals": [
+        474,
+        439,
+        469,
+        439,
+        485,
+        432
+      ],
+      "diagonalPixels": [
+        88,
+        57,
+        50,
+        52,
+        114,
+        108
+      ],
+      "validPixels": 2738,
+      "changedPixels": 2269,
+      "nodataPixels": 271,
+      "directedCodes": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34
+      ],
+      "grid": {
+        "crs": "EPSG:4528",
+        "transform": [
+          7,
+          0,
+          40500091,
+          0,
+          -3,
+          3549985
+        ],
+        "width": 51,
+        "height": 59,
+        "bounds": [
+          40500091,
+          3549808,
+          40500448,
+          3549985
+        ]
+      },
+      "rounding": {
+        "pageM2": [
+          [
+            1848.0,
+            2184.0,
+            714.0,
+            1785.0,
+            2373.0,
+            861.0
+          ],
+          [
+            1701.0,
+            1197.0,
+            2310.0,
+            1365.0,
+            966.0,
+            2373.0
+          ],
+          [
+            1659.0,
+            2163.0,
+            1050.0,
+            1932.0,
+            2310.0,
+            798.0
+          ],
+          [
+            1512.0,
+            945.0,
+            2478.0,
+            1092.0,
+            1008.0,
+            2100.0
+          ],
+          [
+            1680.0,
+            1722.0,
+            987.0,
+            1890.0,
+            2394.0,
+            672.0
+          ],
+          [
+            1554.0,
+            1008.0,
+            2310.0,
+            1155.0,
+            1134.0,
+            2268.0
+          ]
+        ],
+        "pageHa": [
+          [
+            0.1848,
+            0.2184,
+            0.0714,
+            0.1785,
+            0.2373,
+            0.0861
+          ],
+          [
+            0.1701,
+            0.1197,
+            0.231,
+            0.1365,
+            0.0966,
+            0.2373
+          ],
+          [
+            0.1659,
+            0.2163,
+            0.105,
+            0.1932,
+            0.231,
+            0.0798
+          ],
+          [
+            0.1512,
+            0.0945,
+            0.2478,
+            0.1092,
+            0.1008,
+            0.21
+          ],
+          [
+            0.168,
+            0.1722,
+            0.0987,
+            0.189,
+            0.2394,
+            0.0672
+          ],
+          [
+            0.1554,
+            0.1008,
+            0.231,
+            0.1155,
+            0.1134,
+            0.2268
+          ]
+        ],
+        "m2AbsErrorMaximum": 5.7650690905575175e-06
+      }
+    },
+    "classification-zero": {
+      "classes": [
+        "其他／背景",
+        "水系",
+        "林地",
+        "道路",
+        "种植土地",
+        "房屋建筑"
+      ],
+      "matrixCells": 36,
+      "matrixPixels": [
+        [
+          643,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          632,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          626,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          587,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          611,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          619
+        ]
+      ],
+      "matrixM2Ideal": [
+        [
+          13503,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          13272,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          13146,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          12327,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          12831,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          12999
+        ]
+      ],
+      "matrixM2Raw": [
+        [
+          13502.999976863708,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          13271.999975538354,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          13145.999974446586,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          12326.999979362237,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          12830.999979741246,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          12998.999978879438
+        ]
+      ],
+      "beforeRowTotals": [
+        643,
+        632,
+        626,
+        587,
+        611,
+        619
+      ],
+      "afterColumnTotals": [
+        643,
+        632,
+        626,
+        587,
+        611,
+        619
+      ],
+      "diagonalPixels": [
+        643,
+        632,
+        626,
+        587,
+        611,
+        619
+      ],
+      "validPixels": 3718,
+      "changedPixels": 0,
+      "nodataPixels": 378,
+      "directedCodes": [],
+      "grid": {
+        "crs": "EPSG:4528",
+        "transform": [
+          7,
+          0,
+          40500000,
+          0,
+          -3,
+          3550000
+        ],
+        "width": 64,
+        "height": 64,
+        "bounds": [
+          40500000,
+          3549808,
+          40500448,
+          3550000
+        ]
+      },
+      "rounding": {
+        "pageM2": [
+          [
+            13503.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            13272.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            13146.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            12327.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            12831.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            12999.0
+          ]
+        ],
+        "pageHa": [
+          [
+            1.3503,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.3272,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.3146,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.2327,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.2831,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.2999
+          ]
+        ],
+        "m2AbsErrorMaximum": 2.555341416154988e-05
+      }
+    },
+    "binary": {
+      "validPixels": 2738,
+      "unchangedPixels": 469,
+      "changedPixels": 2269,
+      "nodataPixels": 1358,
+      "ratioRaw": 0.8287070854745537,
+      "pageStats": [
+        "47,649 平方米",
+        "57,498 平方米",
+        "82.87%"
+      ],
+      "grid": {
+        "width": 64,
+        "height": 64,
+        "crs": "EPSG:4528",
+        "transform": [
+          7,
+          0,
+          40500000,
+          0,
+          -3,
+          3550000
+        ],
+        "nodata": 255,
+        "valid_pixels": 2738
+      },
+      "raster": {
+        "file": "binary.tif",
+        "bytes": 4526,
+        "sha256": "fac331c25ccfdf570b0711a092370d5d5e0a73a211fc00eae61ffce3b77f19a9"
+      }
+    },
+    "binary-zero": {
+      "validPixels": 3718,
+      "unchangedPixels": 3718,
+      "changedPixels": 0,
+      "nodataPixels": 378,
+      "ratioRaw": 0,
+      "pageStats": [
+        "0 平方米",
+        "78,078 平方米",
+        "0%"
+      ],
+      "grid": {
+        "width": 64,
+        "height": 64,
+        "crs": "EPSG:4528",
+        "transform": [
+          7,
+          0,
+          40500000,
+          0,
+          -3,
+          3550000
+        ],
+        "nodata": 255,
+        "valid_pixels": 3718
+      },
+      "raster": {
+        "file": "binary-zero.tif",
+        "bytes": 4526,
+        "sha256": "91463cbf9d4c63a349d8fefa565618b0351e867c482de57db094430d86589af6"
+      }
+    }
+  },
+  "vectors": [
+    {
+      "source": "identification",
+      "label": "identification",
+      "format": "gpkg",
+      "resultId": "4a9aaa295ee2406e9cb9b8e2896b9d5a",
+      "id": 1,
+      "accepted": 202,
+      "ready": "ready",
+      "expires": "2027-01-03T05:45:09.655132Z",
+      "digestStable": true,
+      "file": "identification.gpkg",
+      "bytes": 114688,
+      "sha256": "b444241d715e4e971903260db71e2a3777305542bb4c7a1c856eadba25736b9e",
+      "driver": "GPKG",
+      "crs": "EPSG:4528",
+      "fields": [
+        "class_name",
+        "area_m2"
+      ],
+      "bounds": [
+        40500000.0,
+        3549808.0,
+        40500448.0,
+        3550000.0
+      ],
+      "features": 77,
+      "pixelCount": 3718,
+      "pixelDisagreements": 0,
+      "areaM2": 78077.999862,
+      "geometryAreaM2": 78078.0
+    },
+    {
+      "source": "identification",
+      "label": "identification",
+      "format": "shp",
+      "resultId": "4a9aaa295ee2406e9cb9b8e2896b9d5a",
+      "id": 2,
+      "accepted": 202,
+      "ready": "ready",
+      "expires": "2027-01-03T05:45:13.107407Z",
+      "digestStable": true,
+      "file": "identification.zip",
+      "bytes": 3478,
+      "sha256": "aa886d900cfbc713add5f0342d5bda3dbffa1d9b4821df40b6e031a7c2f676bd",
+      "driver": "ESRI Shapefile",
+      "crs": "EPSG:4528",
+      "fields": [
+        "class_name",
+        "area_m2"
+      ],
+      "bounds": [
+        40500000.0,
+        3549808.0,
+        40500448.0,
+        3550000.0
+      ],
+      "features": 77,
+      "pixelCount": 3718,
+      "pixelDisagreements": 0,
+      "areaM2": 78077.999862,
+      "geometryAreaM2": 78078.0
+    },
+    {
+      "source": "classification_change",
+      "label": "classification",
+      "format": "gpkg",
+      "resultId": 1,
+      "id": 3,
+      "accepted": 202,
+      "ready": "ready",
+      "expires": "2027-01-03T05:45:20.869444Z",
+      "digestStable": true,
+      "file": "classification.gpkg",
+      "bytes": 159744,
+      "sha256": "e1e345ee4884f16f85427f6b849453a45964ad456b85b9e532ce367baf4be7b0",
+      "driver": "GPKG",
+      "crs": "EPSG:4528",
+      "fields": [
+        "before_cls",
+        "after_cls",
+        "change_typ",
+        "area_m2"
+      ],
+      "bounds": [
+        40500091.0,
+        3549808.0,
+        40500448.0,
+        3549979.0
+      ],
+      "features": 227,
+      "pixelCount": 2269,
+      "pixelDisagreements": 0,
+      "areaM2": 47648.999903,
+      "geometryAreaM2": 47649.0
+    },
+    {
+      "source": "classification_change",
+      "label": "classification",
+      "format": "shp",
+      "resultId": 1,
+      "id": 4,
+      "accepted": 202,
+      "ready": "ready",
+      "expires": "2027-01-03T05:45:24.282938Z",
+      "digestStable": true,
+      "file": "classification.zip",
+      "bytes": 8909,
+      "sha256": "7b9149d17059d355f5aec845d3108f0b1cb19d8427412dc38c7aa424aa26a6cb",
+      "driver": "ESRI Shapefile",
+      "crs": "EPSG:4528",
+      "fields": [
+        "before_cls",
+        "after_cls",
+        "change_typ",
+        "area_m2"
+      ],
+      "bounds": [
+        40500091.0,
+        3549808.0,
+        40500448.0,
+        3549979.0
+      ],
+      "features": 227,
+      "pixelCount": 2269,
+      "pixelDisagreements": 0,
+      "areaM2": 47648.999903,
+      "geometryAreaM2": 47649.0
+    },
+    {
+      "source": "binary_change",
+      "label": "binary",
+      "format": "gpkg",
+      "resultId": "832062b63a2d482cbf746b7affde1d08",
+      "id": 5,
+      "accepted": 202,
+      "ready": "ready",
+      "expires": "2027-01-03T05:45:31.445410Z",
+      "digestStable": true,
+      "file": "binary.gpkg",
+      "bytes": 106496,
+      "sha256": "fc924c83e5d3b0c65b0d171e4ed8274a53dda73a918c843f65e1780c9208ec64",
+      "driver": "GPKG",
+      "crs": "EPSG:4528",
+      "fields": [
+        "change_typ",
+        "area_m2"
+      ],
+      "bounds": [
+        40500091.0,
+        3549808.0,
+        40500448.0,
+        3549979.0
+      ],
+      "features": 6,
+      "pixelCount": 2269,
+      "pixelDisagreements": 0,
+      "areaM2": 47648.999903,
+      "geometryAreaM2": 47649.0
+    },
+    {
+      "source": "binary_change",
+      "label": "binary",
+      "format": "shp",
+      "resultId": "832062b63a2d482cbf746b7affde1d08",
+      "id": 6,
+      "accepted": 202,
+      "ready": "ready",
+      "expires": "2027-01-03T05:45:34.916310Z",
+      "digestStable": true,
+      "file": "binary.zip",
+      "bytes": 1742,
+      "sha256": "ddf561f87be4828ecd8eecd0f03643ab1c25f6d3dfa4ced017b9929b823f056c",
+      "driver": "ESRI Shapefile",
+      "crs": "EPSG:4528",
+      "fields": [
+        "change_typ",
+        "area_m2"
+      ],
+      "bounds": [
+        40500091.0,
+        3549808.0,
+        40500448.0,
+        3549979.0
+      ],
+      "features": 6,
+      "pixelCount": 2269,
+      "pixelDisagreements": 0,
+      "areaM2": 47648.999903,
+      "geometryAreaM2": 47649.0
+    },
+    {
+      "source": "classification_change",
+      "label": "classification-zero",
+      "format": "gpkg",
+      "resultId": 2,
+      "id": 7,
+      "accepted": 202,
+      "ready": "ready",
+      "expires": "2027-01-03T05:45:44.414219Z",
+      "digestStable": true,
+      "file": "classification-zero.gpkg",
+      "bytes": 98304,
+      "sha256": "2ac51fcabeb48e0b944ea54f8fe4615302435876aafe8a4861bfdc5cedcc4839",
+      "driver": "GPKG",
+      "crs": "EPSG:4528",
+      "fields": [
+        "before_cls",
+        "after_cls",
+        "change_typ",
+        "area_m2"
+      ],
+      "bounds": null,
+      "features": 0,
+      "pixelCount": 0,
+      "pixelDisagreements": 0,
+      "areaM2": 0.0,
+      "geometryAreaM2": 0.0
+    },
+    {
+      "source": "classification_change",
+      "label": "classification-zero",
+      "format": "shp",
+      "resultId": 2,
+      "id": 8,
+      "accepted": 202,
+      "ready": "ready",
+      "expires": "2027-01-03T05:45:47.756145Z",
+      "digestStable": true,
+      "file": "classification-zero.zip",
+      "bytes": 1046,
+      "sha256": "8f03eed1f12c83c5a7a1d7237a7e60793c7aae4bb2733902ffc70b3d0cf24f30",
+      "driver": "ESRI Shapefile",
+      "crs": "EPSG:4528",
+      "fields": [
+        "before_cls",
+        "after_cls",
+        "change_typ",
+        "area_m2"
+      ],
+      "bounds": null,
+      "features": 0,
+      "pixelCount": 0,
+      "pixelDisagreements": 0,
+      "areaM2": 0.0,
+      "geometryAreaM2": 0.0
+    },
+    {
+      "source": "binary_change",
+      "label": "binary-zero",
+      "format": "gpkg",
+      "resultId": "e8c7dbc23be24866b608f7457b285c3a",
+      "id": 9,
+      "accepted": 202,
+      "ready": "ready",
+      "expires": "2027-01-03T05:45:54.558573Z",
+      "digestStable": true,
+      "file": "binary-zero.gpkg",
+      "bytes": 98304,
+      "sha256": "6cbbc8e6fee9ecfaf913be56bb83351bb5b007870684bcfcd5d09a43c7b1663f",
+      "driver": "GPKG",
+      "crs": "EPSG:4528",
+      "fields": [
+        "change_typ",
+        "area_m2"
+      ],
+      "bounds": null,
+      "features": 0,
+      "pixelCount": 0,
+      "pixelDisagreements": 0,
+      "areaM2": 0.0,
+      "geometryAreaM2": 0.0
+    },
+    {
+      "source": "binary_change",
+      "label": "binary-zero",
+      "format": "shp",
+      "resultId": "e8c7dbc23be24866b608f7457b285c3a",
+      "id": 10,
+      "accepted": 202,
+      "ready": "ready",
+      "expires": "2027-01-03T05:45:58.092965Z",
+      "digestStable": true,
+      "file": "binary-zero.zip",
+      "bytes": 942,
+      "sha256": "9349346469f69044ac52bcf7bdf0c11acde9805cc0e74afb2757368b3977757f",
+      "driver": "ESRI Shapefile",
+      "crs": "EPSG:4528",
+      "fields": [
+        "change_typ",
+        "area_m2"
+      ],
+      "bounds": null,
+      "features": 0,
+      "pixelCount": 0,
+      "pixelDisagreements": 0,
+      "areaM2": 0.0,
+      "geometryAreaM2": 0.0
+    }
+  ],
+  "boundaries": {
+    "noOverlap": {
+      "classification": {
+        "status": "FAILED",
+        "httpStatus": 422,
+        "code": "NO_COMMON_VALID_AREA",
+        "message": "两张影像覆盖的地区没有重叠。请选择覆盖同一地区的两张影像。",
+        "resultStatus": 404,
+        "exportStatus": 404
+      },
+      "binary": {
+        "status": "FAILED",
+        "httpStatus": 200,
+        "code": "NO_SPATIAL_OVERLAP",
+        "message": "两张影像没有重叠区域，请选择覆盖同一地区的两张影像",
+        "resultStatus": 404,
+        "exportStatus": 404
+      }
+    },
+    "noCommonValidPixels": {
+      "classification": {
+        "status": "FAILED",
+        "httpStatus": 422,
+        "code": "NO_COMMON_VALID_AREA",
+        "message": "两期影像没有可共同用于统计的区域。请核对两期影像的地理范围，确认重叠区域内两期都有有效数据。",
+        "resultStatus": 404,
+        "exportStatus": 404
+      },
+      "binary": {
+        "status": "FAILED",
+        "httpStatus": 200,
+        "code": "NO_COMMON_VALID_PIXELS",
+        "message": "两张影像有重叠，但重叠处没有共同有效像素。请选择重叠处都有有效数据的影像",
+        "resultStatus": 404,
+        "exportStatus": 404
+      }
+    },
+    "otherAccountHistoryCannotDownload": true
+  }
+}
