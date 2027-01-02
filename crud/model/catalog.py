@@ -197,6 +197,20 @@ async def list_model_version_references(db: AsyncSession, version_ids: list[int]
     ).where(
         InferenceJob.version_id.in_(version_ids),
     )
+    # Published jobs still awaiting cleanup also block deletion. Count that reason
+    # at the job's primary target so shared identification histories cannot multiply it.
+    published_job_cleanup = select(
+        InferenceJob.version_id,
+        func.coalesce(ClassificationResult.user_id, BinaryChangeResult.user_id),
+        case((InferenceJob.result_id.is_not(None), "identification_cleanup_pending"),
+             else_="binary_change_cleanup_pending"),
+        cast(literal(None), String),
+    ).select_from(InferenceJob).outerjoin(
+        ClassificationResult, ClassificationResult.id == InferenceJob.result_id,
+    ).outerjoin(BinaryChangeResult, BinaryChangeResult.id == InferenceJob.binary_result_id).where(
+        InferenceJob.version_id.in_(version_ids), successful_job, InferenceJob.finished_at.is_(None),
+        (ClassificationResult.status == "SUCCEEDED") | InferenceJob.binary_result_id.is_not(None),
+    )
     # A later execution can release its version while history still points to the saved version.
     binary_version = BinaryChangeResult.model["version_id"].as_string()
     binary_histories = select(
@@ -216,7 +230,7 @@ async def list_model_version_references(db: AsyncSession, version_ids: list[int]
     ).select_from(ChangeResult).join(SystemModelVersion, cast(SystemModelVersion.id, String) == comparison_version).where(
         active_comparison | comparison_has_history(), SystemModelVersion.id.in_(version_ids),
     )
-    records = union_all(jobs, comparisons, binary_histories).subquery()
+    records = union_all(jobs, published_job_cleanup, comparisons, binary_histories).subquery()
     scope = case(
         (User.id == viewer_id, "self"),
         (User.is_admin, "other_admins"),

@@ -1,4 +1,5 @@
 import asyncio
+import shutil
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from uuid import uuid4
@@ -232,7 +233,8 @@ def test_model_delete_reports_version_reference_totals_without_account_identity(
         _identification(cursor, another, v2, "SUCCEEDED")
         _identification(cursor, admin, v2, "FAILED", cleaned=False)
         _identification(cursor, admin, None, "FAILED")
-        _binary_change(cursor, admin, binary["version_id"], "SUCCEEDED")
+        uncleaned = _binary_change(cursor, admin, binary["version_id"], "SUCCEEDED", cleaned=False)
+        cursor.execute("UPDATE binary_change_results SET succeeded_at=now() WHERE id=%s", (uncleaned,))
         later_failed = _binary_change(cursor, another_admin, binary["version_id"], "SUCCEEDED")
         cursor.execute("UPDATE binary_change_results SET succeeded_at=now() WHERE id=%s", (later_failed,))
         cursor.execute("UPDATE inference_jobs SET status='FAILED', version_id=NULL WHERE binary_result_id=%s", (later_failed,))
@@ -269,7 +271,7 @@ def test_model_delete_reports_version_reference_totals_without_account_identity(
     assert response.json()["data"] == {"error_code": "MODEL_DELETE_REFERENCED", "versions": [
         {"version_id": binary["version_id"], "version": "1.0.0", "accounts": [
             _account("self", binary_change_cleanup_pending=1),
-            _account("other_admins", binary_change_history=2),
+            _account("other_admins", binary_change_cleanup_pending=1, binary_change_history=2),
         ], "system_records": []},
     ]}
     assert {path.name for path in env.store.root.iterdir()} == private_assets
@@ -282,7 +284,7 @@ def test_model_delete_reports_version_reference_totals_without_account_identity(
         assert cursor.fetchone() == (2,)
 
 
-def test_model_delete_counts_each_shared_history_and_keeps_the_remaining_reference(inference_env):
+def test_model_delete_counts_shared_history_and_pending_cleanup_separately(inference_env, monkeypatch):
     env = inference_env
     with rasterio.open(env.source, "r+") as source:
         source.crs = "EPSG:4326"
@@ -309,8 +311,20 @@ def test_model_delete_counts_each_shared_history_and_keeps_the_remaining_referen
 
     assert_blocked(identification_task=(1, "QUEUED"))
     runtime = Containers()
-    assert asyncio.run(worker(env, runtime).run_once())
+    consumer = worker(env, runtime)
+    rmtree = shutil.rmtree
+
+    def block_workspace_cleanup(path, *args, **kwargs):
+        if Path(path).parent == consumer.work_root:
+            raise PermissionError("测试工作目录仍被占用")
+        return rmtree(path, *args, **kwargs)
+
+    with monkeypatch.context() as cleanup:
+        cleanup.setattr(shutil, "rmtree", block_workspace_cleanup)
+        assert asyncio.run(consumer.run_once())
+        assert_blocked(identification_cleanup_pending=1, identification_history=2)
     assert len(runtime.used_devices) == 1
+    asyncio.run(consumer.recover())
     assert_blocked(identification_history=2)
 
     history = "/api/identification-results/history"
