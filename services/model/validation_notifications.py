@@ -21,6 +21,7 @@ _PUBLIC_FAILURES = {
     "GPU_UNAVAILABLE": "平台暂时没有可用的显卡。",
     "WORKER_INTERRUPTED": "模型验证中断。可用原模型包重新验证。",
     "NONZERO_EXIT": "模型运行中途退出。",
+    "ASSET_MISSING": "平台保存的模型文件缺失，请联系开发人员恢复原文件后重新验证。",
     "ASSET_CHANGED": "平台保存的模型文件与上传时不一致，请联系开发人员。",
     "ENVIRONMENT_NOT_APPROVED": "模型包的运行要求与平台环境不匹配，请联系模型提供方核对。",
     "RESOURCE_POLICY": "模型所需的资源超出平台上限，请联系模型提供方核对。",

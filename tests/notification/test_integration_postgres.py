@@ -5,6 +5,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from hashlib import sha256
 import os
 from pathlib import Path
 from typing import Callable
@@ -171,7 +172,8 @@ def execute_sql(acceptance, statement, **parameters):
     return asyncio.run(execute())
 
 
-def test_same_model_failed_upload_and_successful_revalidation_notify_only_the_initiators(acceptance):
+@pytest.mark.parametrize("asset_missing", [False, True], ids=["timeout", "asset-missing"])
+def test_same_model_failed_upload_and_successful_revalidation_notify_only_the_initiators(acceptance, asset_missing):
     from models.system_models import ModelBuildAttempt, SystemModelVersion
     from services.model.builds import fail_build
 
@@ -181,10 +183,19 @@ def test_same_model_failed_upload_and_successful_revalidation_notify_only_the_in
     model_path = f'/api/models/{received["model_id"]}'
     version_path = f'{model_path}/versions/{received["version_id"]}'
     assert client.get(version_path, headers=observer).status_code == 200
-    assert asyncio.run(make_worker(acceptance, ValidationRuntime(fail=True)).run_once())
+    if asset_missing:
+        namespace, = (acceptance.directory / "models").iterdir()
+        asset = namespace / sha256(b"fixture-weight").hexdigest()
+        asset.unlink()
+    assert asyncio.run(make_worker(acceptance, ValidationRuntime(fail=not asset_missing)).run_once())
     failed = data(client.get(version_path + "/diagnostics", headers=observer))
-    assert failed["status"] == "VALIDATION_FAILED"
-    assert "private stack" in failed["attempts"][0]["logs"]
+    if asset_missing:
+        assert failed["status"] == "BUILD_FAILED"
+        assert failed["attempts"][0]["failure"]["code"] == "ASSET_MISSING"
+        asset.write_bytes(b"fixture-weight")
+    else:
+        assert failed["status"] == "VALIDATION_FAILED"
+        assert "private stack" in failed["attempts"][0]["logs"]
 
     async def repeat_failure():
         async with acceptance.sessions() as db:
@@ -213,8 +224,9 @@ def test_same_model_failed_upload_and_successful_revalidation_notify_only_the_in
     (original,) = messages(client, first)["items"]
     (revalidated,) = messages(client, second)["items"]
     assert original["outcome"] == "failed"
-    assert "模型验证超时" in original["reason"]
+    assert ("模型文件缺失" if asset_missing else "模型验证超时") in original["reason"]
     assert "private stack" not in str(original)
+    assert str(acceptance.directory) not in str(original)
     assert revalidated["outcome"] == "success"
     assert "尚未启用" in revalidated["title"]
     assert messages(client, observer)["items"] == []
