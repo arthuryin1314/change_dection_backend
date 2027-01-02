@@ -34,10 +34,13 @@ async def list_owned_classification_results(
     ).order_by(ClassificationResult.id))).all()
 
 
-async def records_for_computation(db: AsyncSession, user_id: int, identity_sha256: str) -> list[ClassificationResult]:
-    rows = await db.scalars(select(ClassificationResult).filter_by(user_id=user_id, identity_sha256=identity_sha256)
-                            .order_by(ClassificationResult.created_at.desc(), ClassificationResult.id.desc())
-                            .execution_options(populate_existing=True))
+async def records_for_computation(db: AsyncSession, user_id: int, *identities: str) -> list[ClassificationResult]:
+    rows = await db.scalars(
+        select(ClassificationResult)
+        .where(ClassificationResult.user_id == user_id, ClassificationResult.identity_sha256.in_(identities))
+        .order_by(ClassificationResult.created_at.desc(), ClassificationResult.id.desc())
+        .execution_options(populate_existing=True)
+    )
     return list(rows)
 
 

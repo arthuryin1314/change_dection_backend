@@ -181,8 +181,12 @@ async def claim_submission(
     unaccepted_input_hash: str | None = None,
     selection: dict | None = None,
     reused: ChangeResult | None = None,
+    request_checked: bool = False,
 ) -> SubmissionClaim:
-    binding = await crud_results.get_request_binding(db, request_id, user_id)
+    # The HTTP submission has already checked this number under the account lock.
+    binding = None
+    if not request_checked or unaccepted_input_hash is not None:
+        binding = await crud_results.get_request_binding(db, request_id, user_id)
     if binding is not None:
         if binding.unaccepted_inputs_sha256 is None:
             return await _existing_claim(db, binding, request_fingerprint)
@@ -311,6 +315,7 @@ async def _claim(
                 unaccepted_input_hash=unaccepted_input_hash,
                 selection=selection,
                 reused=reused,
+                request_checked=True,
             )
     except _PreparationRace:
         # The savepoint rolls back staged jobs while the account lock protects the rejection record.

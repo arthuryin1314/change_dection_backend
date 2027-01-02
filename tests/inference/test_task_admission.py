@@ -6,7 +6,7 @@ from threading import Event
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from services.change import submissions
@@ -23,6 +23,79 @@ pytestmark = POSTGRES_MARKS
 
 IDENTIFICATION = "/api/identification-results"
 COMPARISON = "/api/change-results"
+
+
+@pytest.mark.parametrize("same_pixels", [False, True], ids=["distinct-pixels", "shared-pixels"])
+def test_new_comparison_checks_submission_and_periods_within_query_budget(inference_env, monkeypatch, same_pixels):
+    env = inference_env
+    model = register(env)
+    payload = {**binary_change.pair(env), "model_id": model["model_id"], "request_id": str(uuid4())}
+    if same_pixels:
+        (env.root / "after.tif").write_bytes(env.source.read_bytes())
+    monkeypatch.setattr(submissions, "schedule_change_orchestration", lambda *args: None)
+    engine = env.sessions.kw["bind"].sync_engine
+    submission_queries = []
+    classification_queries = []
+
+    def count_queries(conn, cursor, statement, parameters, context, executemany):
+        if statement.startswith("SELECT") and "change_requests" in statement:
+            submission_queries.append(statement)
+        if statement.startswith("SELECT") and "classification_results" in statement:
+            classification_queries.append(statement)
+
+    event.listen(engine, "before_cursor_execute", count_queries)
+    try:
+        response = env.client.post(COMPARISON, json=payload)
+    finally:
+        event.remove(engine, "before_cursor_execute", count_queries)
+
+    assert response.status_code == 202, response.text
+    receipt = env.client.get(f'{COMPARISON}/{payload["request_id"]}')
+    assert receipt.status_code == 202, receipt.text
+    assert receipt.json()["data"]["task_id"] == response.json()["data"]["task_id"]
+    assert len(submission_queries) <= 3
+    # Shared pixels also look up the job staged for the first image.
+    assert len(classification_queries) <= (6 if same_pixels else 5)
+    periods = response.json()["data"]["periods"]
+    assert periods["before"]["source"] == "CREATED"
+    assert periods["after"]["source"] == ("WAITING" if same_pixels else "CREATED")
+
+
+@pytest.mark.parametrize(("endpoint", "receipt_table", "task_field"), [
+    (IDENTIFICATION, "identification_requests", "task_id"),
+    (binary_change.TASKS, "binary_change_requests", "personal_task_id"),
+])
+def test_new_attempt_records_primary_receipt_within_query_budget(inference_env, endpoint, receipt_table, task_field):
+    env = inference_env
+    if endpoint == IDENTIFICATION:
+        model = register(env)
+        selected = {"image_id": env.image_id}
+    else:
+        model = binary_change.register_binary(env)
+        selected = binary_change.pair(env)
+    request_id = str(uuid4())
+    payload = {**selected, "model_id": model["model_id"], "request_id": request_id}
+    engine = env.sessions.kw["bind"].sync_engine
+    receipt_queries = []
+
+    def count_receipts(conn, cursor, statement, parameters, context, executemany):
+        if statement.startswith("SELECT") and receipt_table in statement:
+            receipt_queries.append(statement)
+
+    event.listen(engine, "before_cursor_execute", count_receipts)
+    try:
+        response = env.client.post(endpoint, json=payload)
+    finally:
+        event.remove(engine, "before_cursor_execute", count_receipts)
+
+    assert response.status_code == 202, response.text
+    data = response.json()["data"]
+    assert data["request_id"] == request_id
+    assert data[task_field] is not None
+    recovered = env.client.get(f"{endpoint}/requests/{request_id}")
+    assert recovered.status_code == 200, recovered.text
+    assert recovered.json()["data"][task_field] == data[task_field]
+    assert len(receipt_queries) <= 3
 
 
 def pause_first_commit(monkeypatch) -> tuple[Future[int], Event]:

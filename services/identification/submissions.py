@@ -76,17 +76,16 @@ async def prepare_classifications(db, user_id, model_id, sources, *, version_id=
             classification_identity(user_id, source.sha256, version, mask_sha256=source.mask_sha256).sha256()
             for source in sources
         )
-        for identity in dict.fromkeys(identities):
-            for row in await crud_results.records_for_computation(db, user_id, identity):
-                if row.status != SUCCEEDED:
-                    continue
-                key = artifact_paths(row)
-                if key not in candidates or row.area_status != SUCCEEDED:
-                    candidates[key] = SimpleNamespace(
-                        classes_path=row.classes_path, valid_mask_path=row.valid_mask_path, crs=row.crs,
-                        transform=row.transform, raster_width=row.raster_width, raster_height=row.raster_height,
-                        needs_area=row.area_status != SUCCEEDED,
-                    )
+        for row in await crud_results.records_for_computation(db, user_id, *dict.fromkeys(identities)):
+            if row.status != SUCCEEDED:
+                continue
+            key = artifact_paths(row)
+            if key not in candidates or row.area_status != SUCCEEDED:
+                candidates[key] = SimpleNamespace(
+                    classes_path=row.classes_path, valid_mask_path=row.valid_mask_path, crs=row.crs,
+                    transform=row.transform, raster_width=row.raster_width, raster_height=row.raster_height,
+                    needs_area=row.area_status != SUCCEEDED,
+                )
     model_assets = await prepare_version_assets(db, model, version, "land-cover", exact=version_id is not None)
     started = perf_counter()
     inspected = {}

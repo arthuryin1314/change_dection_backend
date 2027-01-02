@@ -331,17 +331,18 @@ async def _accept(
     row, job = staged.result, staged.job
     if staged.disposition == "CREATED":
         job.created_at = datetime.now(timezone.utc)
-    matched = await find_identification_attempt(db, user_id, row.id) if not staged.created_result else None
-    attempt = matched
-    if task is not None or attempt is None:
+    matched = await find_identification_attempt(db, user_id, row.id) if task is None and not staged.created_result else None
+    if matched is None:
         reused = staged.disposition == "REUSED"
         attempt = await accept_task(
             db, user_id=user_id, kind="identification", business_id=row.id, inference_job_id=job.id,
             task=task, status="SUCCEEDED" if reused else "PROCESSING", notify=not reused,
         )
+    else:
+        attempt = matched
     if request_id is not None:
         assert fingerprint is not None
-        primary = await requests.request_for_attempt(db, user_id, attempt.task_id, attempt.attempt_no)
+        primary = await requests.request_for_attempt(db, user_id, attempt.task_id, attempt.attempt_no) if matched is not None else None
         if receipt is None:
             receipt = requests.add_request(db, user_id, request_id, fingerprint)
         receipt.result_id = row.id

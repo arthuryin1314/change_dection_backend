@@ -130,9 +130,7 @@ def test_two_uncached_identifications_are_checked_concurrently(tmp_path, monkeyp
     )
     monkeypatch.setattr(submissions, "get_model_and_version", AsyncMock(return_value=(model, version)))
     monkeypatch.setattr(submissions, "prepare_version_assets", AsyncMock(return_value=None))
-    monkeypatch.setattr(submissions.crud_results, "records_for_computation", AsyncMock(
-        side_effect=[[candidate] for candidate in candidates],
-    ))
+    monkeypatch.setattr(submissions.crud_results, "records_for_computation", AsyncMock(return_value=candidates))
     barrier = Barrier(2, timeout=2)
     read = rasterio.io.DatasetReader.read
 

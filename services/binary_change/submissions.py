@@ -254,6 +254,7 @@ async def _accept(
                               error_code="BINARY_RESUBMISSION_EXHAUSTED")
 
     attempt = None
+    primary = None
     if reusable is not None:
         row, job = reusable
         if personal is None:
@@ -264,6 +265,8 @@ async def _accept(
             attempt = await accept_task(db, user_id=user_id, kind="binary_change", business_id=row.id,
                                         inference_job_id=job.id, task=personal,
                                         status="SUCCEEDED" if row.succeeded_at is not None else "PROCESSING", notify=False)
+        elif request_id is not None:
+            primary = await requests.request_for_attempt(db, user_id, attempt.task_id, attempt.attempt_no)
     else:
         shared = (original is not None and personal is not None and await results_with_other_task(
             db, user_id, "binary_change", {original.id}, except_task_id=personal.id,
@@ -281,7 +284,7 @@ async def _accept(
         attempt = await accept_task(db, user_id=user_id, kind="binary_change", business_id=row.id,
                                     inference_job_id=job.id, task=personal)
     if request_id is not None:
-        await _record_receipt(db, row, attempt, request_id, fingerprint, receipt, selection)
+        _record_receipt(db, row, attempt, request_id, fingerprint, receipt, selection, is_primary=primary is None)
     await db.commit()
     return row, job
 
@@ -310,15 +313,14 @@ async def _find_match(matching: Sequence[BinaryTask], *, retry: bool) -> tuple[B
     return active, blocker
 
 
-async def _record_receipt(
+def _record_receipt(
     db: AsyncSession, row: BinaryChangeResult, attempt: PersonalTaskAttempt, request_id: UUID, fingerprint: str,
-    receipt: BinaryChangeRequest | None, selection: CreateBinaryChangeTask | None,
+    receipt: BinaryChangeRequest | None, selection: CreateBinaryChangeTask | None, *, is_primary: bool,
 ) -> None:
-    primary = await requests.request_for_attempt(db, row.user_id, attempt.task_id, attempt.attempt_no)
     if receipt is None:
         receipt = requests.add_request(db, row.user_id, request_id, fingerprint)
     receipt.result_id, receipt.personal_task_id, receipt.attempt_no = row.id, attempt.task_id, attempt.attempt_no
-    receipt.is_primary = primary is None
+    receipt.is_primary = is_primary
     receipt.selection = {"selected_version_id": selection.selected_version_id if selection is not None else None,
                          "selected_version": selection.selected_version if selection is not None else None}
     receipt.rejection = None
